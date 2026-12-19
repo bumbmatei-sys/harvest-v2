@@ -22,6 +22,7 @@ import { SignOutConfirmHost } from "@/components/sign-out-confirm";
 import { themeStyles } from "@/lib/theme-registry";
 import { metadataBase } from "@/lib/site-address";
 import "./globals.css";
+import { MotionProvider } from "@/components/motion-provider";
 /** Edge to edge (founder, 26 Nov): pages draw under the notch and home bar; each shell, bar and sheet keeps its content clear with env(safe-area-inset-*). */
 export const viewport: Viewport = { viewportFit: "cover", colorScheme: "light dark" };
 export async function generateMetadata(): Promise<Metadata> {
@@ -43,5 +44,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       if (!(error instanceof AccessError)) console.error("workspace_theme_load_failed");
     }
   }
-  return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}{children}<Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider>{children}</MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }

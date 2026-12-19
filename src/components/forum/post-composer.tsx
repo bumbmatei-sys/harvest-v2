@@ -42,6 +42,7 @@ import { mapsHref } from "@/lib/maps-link";
 import type { RichDoc } from "@/lib/rich-text";
 import { videoEmbed } from "@/lib/video-embed";
 import { cn } from "@/lib/utils";
+import { prefersReducedMotion } from "@/lib/motion";
 
 export type ComposerCategory = { id: string; name: string; emoji: string | null; hostsOnly: boolean };
 export type ComposerFile = { id: string; name: string };
@@ -101,7 +102,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   // An opened panel (location, feeling, people, attach, picker) is brought into view above the icon row.
   useEffect(() => {
     if (!panel) return;
-    const frame = requestAnimationFrame(() => document.getElementById("post-panel")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+    const frame = requestAnimationFrame(() => document.getElementById("post-panel")?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" }));
     return () => cancelAnimationFrame(frame);
   }, [panel]);
 

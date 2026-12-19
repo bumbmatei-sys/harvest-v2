@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
+import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { chromeDuration, initialChrome, nextChrome, type ChromeState } from "@/lib/scroll-chrome";
 
 /**
@@ -46,7 +47,7 @@ function scroller(target: EventTarget | null): Element | null {
   return target instanceof HTMLElement && (target.id === "main-content" || target.hasAttribute("data-scroll-chrome-root")) ? target : null;
 }
 function attach() {
-  const media = matchMedia(phone), motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const media = matchMedia(phone), motion = matchMedia(REDUCED_MOTION_QUERY);
   const root = document.documentElement;
   const duration = () => root.style.setProperty("--chrome-duration", `${chromeDuration(motion.matches)}ms`);
   const onScroll = (event: Event) => {

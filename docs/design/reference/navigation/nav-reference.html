@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#111113;--top:#1b1b1e;--card:#202023;--line:#2b2b2f;--muted:#99999f;--fg:#f1f1f3;--accent:#a9bcff}
+body{margin:0;background:#09090b;color:var(--fg);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;text-align:inherit;padding:0;-webkit-tap-highlight-color:transparent;transition:background .15s,transform .15s}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid #879cff;outline-offset:3px}
+#app{max-width:470px;height:100dvh;min-height:440px;margin:auto;background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column}
+header{background:var(--top);padding:17px 15px 16px;flex-shrink:0}
+.row,.between,.identity,.search,.nav,.dock,.line,.grouphead,.tag,.action,.quicktop,.chips{display:flex;align-items:center}
+.row{gap:10px}
+.between,.grouphead,.quicktop{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1,h2,h3,p{margin:0}
+h1{font-size:21px;font-weight:650;letter-spacing:-.65px}
+h2{font-size:17px;letter-spacing:-.4px}
+h3{font-size:14px;font-weight:550}
+p{color:var(--muted);font-size:13px;line-height:1.55}
+small,.small{font-size:12px;color:var(--muted)}
+.identity{gap:8px;font-size:17px;font-weight:600;letter-spacing:-.4px;max-width:78%}
+.logo{width:30px;height:30px;flex-shrink:0;display:grid;place-items:center;background:linear-gradient(145deg,#39415b,#20283b);border:1px solid #454c62;border-radius:9px}
+.logo svg{width:20px;height:23px}
+.avatar{width:33px;height:33px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;color:#f6e8df;background:linear-gradient(140deg,#a57666,#503f48);position:relative}
+.avatar.large{width:48px;height:48px;font-size:16px}
+.avatar.online:after{content:"";position:absolute;bottom:0;right:0;width:8px;height:8px;border-radius:50%;background:#74c397;border:2px solid var(--top)}
+.iconbtn{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;flex-shrink:0;position:relative;color:#d4d4d9}
+.iconbtn:hover{background:#ffffff0b}
+.dot{width:7px;height:7px;border-radius:50%;background:#8aa2ff;position:absolute;right:5px;top:5px;border:1px solid var(--top)}
+.search{background:#29292d;height:43px;gap:9px;border-radius:12px;padding:0 12px;color:#a6a6af;flex:1;min-width:0;font-size:14px}
+.search input{background:none;outline:0;border:0;width:100%;min-width:0;font-size:16px}
+.search input::placeholder{color:#9999a2}
+.searchbar{display:flex;gap:8px;margin-top:16px}
+.filterbtn{display:grid;place-items:center;width:42px;height:43px;flex-shrink:0;background:#29292d;border-radius:12px;color:#b9bac2}
+#content{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 15px 119px;margin-top:-3px;animation:fade .22s}
+#content::-webkit-scrollbar,.scroll::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+@keyframes fade{from{opacity:.35;transform:translateY(4px)}to{opacity:1;transform:none}}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:1px 0 17px}
+.quick button{background:var(--card);border-radius:14px;min-width:0;padding:11px 9px 10px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;position:relative;overflow:hidden}
+.quick button:first-child{background:linear-gradient(130deg,#283052,#202128)}
+.quicktop{width:100%;margin-bottom:5px}
+.quick b{font-size:16px;font-weight:550}
+.quick strong{font-size:12px;font-weight:500;max-width:100%;white-space:nowrap;letter-spacing:-.35px}
+.quick small{font-size:11px;white-space:nowrap}
+.quick.two{grid-template-columns:1fr 1fr;gap:9px}
+.quick.two button{padding:14px;gap:7px}
+.quick.two strong{font-size:14px}
+.quick.two b{font-size:19px}
+.tile{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;background:var(--c,#708ae7);color:white;box-shadow:inset 0 1px 1px #ffffff30}
+.tile.sm{width:24px;height:24px;border-radius:7px}
+.tile.big{width:40px;height:40px;border-radius:12px}
+.group{margin:0 -15px;padding:11px 15px 13px;border-top:1px solid #222226}
+.grouphead{min-height:34px;gap:7px;margin-bottom:5px}
+.grouphead>button:first-child{display:flex;align-items:center;gap:6px;flex:1;font-size:13px;font-weight:550;color:#aeafb7;min-height:34px}
+.grouphead .iconbtn{width:30px;height:30px;color:var(--muted)}
+.line{width:100%;min-height:48px;text-align:left;gap:11px;padding:8px 0;position:relative}
+.line:hover{background:#ffffff05}
+.line .title{display:block;font-size:14px;font-weight:480;line-height:1.4;letter-spacing:-.15px}
+.line .subtitle{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:3px}
+.line .end{color:#8e8f99;flex-shrink:0;display:flex;align-items:center;gap:5px;font-size:12px}
+.lines .line+.line{border-top:1px solid #222226}
+.scroll{display:flex;gap:17px;overflow-x:auto;scrollbar-width:none;padding:7px 0}
+.shortcut{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11px;min-width:52px;color:#d5d5da}
+.shortcut .tile{height:40px;width:40px;border-radius:12px}
+.check{height:19px;width:19px;display:grid;place-items:center;flex-shrink:0;border:1.6px solid #676874;border-radius:50%}
+.check.done{background:#7ac4a4;border-color:#7ac4a4;color:#14251e}
+.strike{text-decoration:line-through;color:var(--muted)}
+.tag{display:inline-flex;gap:4px;padding:4px 8px;font-weight:500;font-size:11px;border-radius:7px;color:var(--c,#aabcf8);background:color-mix(in srgb,var(--c,#aabcf8) 13%,transparent)}
+.chips{gap:7px;overflow:auto;scrollbar-width:none;padding:0 0 15px}
+.chip{border:1px solid #343438;font-size:12px;color:#c5c6cf;padding:7px 12px;border-radius:30px;white-space:nowrap}
+.chip.active{background:#303136;color:#fff;border-color:#45464c}
+.dock{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:15px;right:15px;gap:10px;z-index:15;align-items:flex-end;pointer-events:none}
+.navwrap{flex:1;border:1px solid #35353b;background:#202023ed;backdrop-filter:blur(24px);border-radius:31px;box-shadow:0 7px 26px #0007;overflow:hidden;pointer-events:auto}
+.navwrap.expanded{border-radius:24px 24px 31px 31px;background:#1f1f22;animation:up .2s ease-out}
+.nav{height:58px;padding:5px 6px;gap:2px}
+.nav button{flex:1;display:flex;justify-content:center;align-items:center;gap:3px;color:#b2b3bc;min-width:0;height:100%;border-radius:25px;position:relative}
+.nav button.active{background:linear-gradient(115deg,#38496e,#323e68 55%,#443861);color:#e4eaff;box-shadow:inset 0 0 12px #8997ff27}
+.nav button.active svg{filter:drop-shadow(0 0 6px #9caaff88)}
+.nav .unread{position:absolute;top:5px;right:17%;width:7px;height:7px;background:#91a7ff;border:1px solid #202023;border-radius:50%}
+.plus{height:58px;width:58px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:#222225;border:1px solid #3b3b40;color:#f1f1f4;box-shadow:0 5px 18px #0006;pointer-events:auto}
+.fadebottom{position:absolute;bottom:0;left:0;right:0;height:100px;pointer-events:none;background:linear-gradient(transparent,#111113ef 75%);z-index:4}
+.toolgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 5px;padding:16px 8px 13px;max-height:58dvh;overflow-y:auto;scrollbar-width:none}
+.toolgrid button{display:flex;align-items:center;flex-direction:column;gap:6px;font-size:11px;color:#c3c4cc;white-space:nowrap;letter-spacing:-.2px;min-width:0}
+.toolgrid .slot{width:50px;height:48px;display:grid;place-items:center;border-radius:14px;background:#2c2d31;position:relative}
+.toolgrid .slot.selected{outline:1.5px solid #e6e6ec}
+.toolgrid .tile{width:28px;height:28px;border-radius:8px}
+.gridhead{display:flex;padding:14px 15px 0;justify-content:space-between;align-items:center;color:#b5b6be;font-size:12px}
+.gridhead button{font-size:12px;color:var(--accent)}
+#shade{position:absolute;inset:0;background:#0006;z-index:10;animation:fade .18s}
+#overlay{position:absolute;inset:0;background:#0009;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;backdrop-filter:blur(3px);animation:fade .18s}
+.sheet{max-height:92%;background:#19191c;border:1px solid #303036;border-radius:23px 23px 0 0;overflow-y:auto;scrollbar-width:none;padding:10px 16px max(24px,env(safe-area-inset-bottom));animation:up .24s ease-out}
+.sheet.full{height:92%;background:#141416}
+@keyframes up{from{opacity:.2;transform:translateY(24px)}to{opacity:1;transform:none}}
+.grip{width:34px;height:4px;background:#424248;border-radius:5px;margin:0 auto 13px}
+.sheethead{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;gap:8px}
+.sheethead .iconbtn{background:#29292e}
+.sheethead h2{flex:1;text-align:center}
+.sheet .search{margin-bottom:16px;background:#252529}
+.sheet .line{min-height:56px}
+.action{width:100%;padding:11px 4px;gap:12px;border-radius:12px}
+.action:hover{background:#232327}
+.action .tile{width:37px;height:37px;border-radius:11px}
+.action h3{font-size:15px}
+.action p{font-size:12px;margin-top:2px}
+.sectionlabel{font-size:12px;color:#92939e;font-weight:550;margin:16px 0 6px;letter-spacing:.1px}
+.primary,.secondary{width:100%;min-height:48px;border-radius:13px;display:flex;justify-content:center;align-items:center;gap:7px;padding:11px 14px;text-align:center;font-size:14px;font-weight:600;margin-top:12px}
+.primary{background:#f0f0f3;color:#171719}
+.secondary{background:#29292e;border:1px solid #36363b}
+.primary:disabled{opacity:.4}
+.field{display:block;margin:15px 0}
+.field span{display:block;font-size:12px;color:#b3b4be;margin-bottom:7px}
+.field input,.field select,.field textarea{font-size:16px;width:100%;padding:13px;background:#242428;border:1px solid #36363b;border-radius:12px;outline:0;min-height:48px}
+.field textarea{resize:vertical;min-height:96px}
+.field input:focus,.field textarea:focus{border-color:#7b8cc1}
+.panel{padding:15px;border-radius:15px;background:var(--card);border:1px solid var(--line);margin:0 0 16px}
+.panel h2{margin-bottom:5px}
+.panel p{margin:5px 0}
+.panel .line:last-child{padding-bottom:0}
+.amount{font-size:29px;letter-spacing:-1px;font-weight:650;margin:5px 0 16px}
+.progress{height:5px;background:#ffffff16;border-radius:5px;overflow:hidden;margin:12px 0 6px}
+.progress i{display:block;height:100%;border-radius:5px;background:#91a9fa}
+.verse{font:21px/1.45 Georgia,serif;margin:14px 0 19px;letter-spacing:-.15px}
+.verseCard{background:radial-gradient(ellipse at 100% 0%,#3f4157,#25272d 60%,#202126);padding:18px;border-radius:17px;border:1px solid #363840;margin-bottom:18px}
+.verseCard .between{color:#c6c8d6}
+.booktext{font:20px/1.7 Georgia,serif;color:#e5e3df;letter-spacing:.1px;margin:14px 0}
+.booktext sup{color:#93949f;font:12px Arial;margin-right:6px}
+.highlight{background:#80623180}
+.empty{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:11px;padding:60px 20px 30px}
+.empty .tile{width:56px;height:56px;border-radius:17px;margin-bottom:5px}
+#toast{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);background:#eeeef0;color:#18181b;padding:12px 17px;max-width:92%;white-space:nowrap;border-radius:30px;font-size:13px;font-weight:550;z-index:60;box-shadow:0 5px 18px #0005}
+.message{padding:11px 14px;border-radius:17px 17px 17px 4px;max-width:86%;background:#2b2b31;margin:12px 0;font-size:14px}
+.message.mine{margin-left:auto;background:#35476d;border-radius:17px 17px 4px 17px}
+.faint{font-size:11px;color:#83848f;text-align:center;margin:15px 0}
+@media(min-width:600px){#app{border-inline:1px solid #2b2b30}}
+@media(max-width:350px){.quick button{padding:9px 6px}.quick strong{font-size:11px}.quick small{font-size:10px}.toolgrid .slot{width:42px;height:42px}.toolgrid button{font-size:10px}.dock{left:10px;right:10px;gap:7px}.plus{width:53px;height:53px}.nav{height:53px}.identity{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const app=document.getElementById('app'),$=s=>document.querySelector(s);
+const P={
+home:'M3 10l9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 15q4 4 8 0',
+inbox:'M3 15l3-10h12l3 10v5H3zM3 14h5l2 3h4l2-3h5',
+people:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 3a5 5 0 0 1 5 5v2',
+user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+plus:'M12 4v16M4 12h16',down:'M6 9l6 6 6-6',up:'M6 15l6-6 6 6',right:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',close:'M6 6l12 12M6 18L18 6',
+search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+filter:'M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z',
+bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 10h18c0-3-3-3-3-10M10 21h4',
+check:'M5 12l4 4L19 6',
+task:'M4 5h16v16H4zM9 3h6v4H9zM8 13l3 3 5-6',
+calendar:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h3m4 0h3m-10 3h3',
+clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+folder:'M3 5h7l2 3h9v12H3z',
+money:'M12 2v20M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',
+heart:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-5 5 1 11 8 16 7-5 13-11 8-16Z',
+send:'M3 3l18 9-18 9 3-9zM6 12h15',
+mail:'M3 5h18v14H3zM3 6l9 7 9-7',
+file:'M5 2h9l5 5v15H5zM14 2v6h6M9 12h6m-6 4h6',
+book:'M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15',
+store:'M4 10v11h16V10M2 10l3-7h14l3 7q-2 4-5 0-3 4-5 0-3 4-5 0-3 4-5 0M9 21v-7h6v7',
+globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 6-6 14 0 20 6-6 6-14 0-20',
+chart:'M4 20V10m5 10V4m5 16v-7m5 7V7',
+note:'M4 3h16v13l-5 5H4zM15 21v-5h5M8 8h8m-8 4h6',
+message:'M3 4h18v14H9l-6 4zM7 9h10m-10 4h6',
+star:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',
+bookmark:'M6 3h12v18l-6-4-6 4z',
+church:'M3 21h18M5 21V10l7-5 7 5v11M12 1v6M9 3h6M10 21v-6a2 2 0 0 1 4 0v6',
+pen:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+more:'M5 12h.1M12 12h.1M19 12h.1',
+settings:'M4 7h16M4 17h16M8 4v6m8 4v6',
+lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+video:'M3 5h13v14H3zM16 10l6-4v12l-6-4',
+qr:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v7h-4M13 21h1',
+pin:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0M14 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+};
+function I(k,n=20){return `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==='more'?3.5:1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]||P.grid}"/></svg>`}
+const logo=`<span class="logo"><svg viewBox="0 0 24 30" fill="#edbe67" shape-rendering="crispEdges"><path d="M10 1h4v3h2v5h-3v3h-2V9H8V4h2zM2 7h4v2h3v3h2v4H7v-2H4v-3H2zM22 7h-4v2h-3v3h-2v4h4v-2h3v-3h2zM2 15h4v2h3v2h2v4H7v-2H4v-3H2zM22 15h-4v2h-3v2h-2v4h4v-2h3v-3h2zM11 12h2v17h-2z"/></svg></span>`;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const apps={
+Home:['home','#778de7'],Inbox:['inbox','#617ee5'],People:['people','#648dec'],Tools:['grid','#969ab1'],Projects:['folder','#678af0'],Tasks:['task','#8365e8'],Calendar:['calendar','#e0768d'],Finance:['chart','#3ba68b'],Giving:['heart','#db6888'],Social:['send','#9370e5'],Newsletter:['mail','#d58e48'],Forms:['file','#7868d5'],Communities:['people','#3d9d9b'],Courses:['book','#508ec7'],Store:['store','#df9159'],Events:['calendar','#e19645'],Docs:['file','#438fda'],Files:['folder','#d8a54e'],Website:['globe','#4f9bac'],Reports:['chart','#b060c5'],Discover:['search','#6387df'],Connect:['message','#479e92'],Bible:['book','#b58a54'],Library:['bookmark','#7687d5'],Notes:['note','#d29a42'],Saved:['bookmark','#9373d2'],Serving:['heart','#c8778f'],Prayer:['heart','#9c76dc'],Churches:['church','#559a9d'],Learning:['book','#6689d4'],Messages:['message','#4da99f'],Settings:['settings','#797e8e']
+};
+const ministryTools=['Projects','Tasks','Calendar','Finance','Giving','Social','Newsletter','Forms','Communities','Courses','Store','Events','Docs','Files','Website','Reports'];
+const personalTools=['Bible','Library','Learning','Notes','Saved','Events','Serving','Prayer','Churches','Communities','Calendar','Settings'];
+let mode='ministry',page='Home',last={ministry:'Tools',personal:'Bible'},expanded=false,editing=false,filter='All',fn=[],collapsed={},toastTimer;
+let fav={ministry:['People','Projects','Finance','Social'],personal:['Bible','Learning','Notes','Prayer']};
+let tasks=[['Call Daniel about the outreach','Today · 10:00','Follow-ups',false],['Review Tanzania budget','Today · 14:00','Tanzania',false],['Prepare Sunday message','Today · 18:00','Ministry',false],['Book team transport','Tomorrow','Tanzania',false],['Send partner update','Overdue','Partners',false]];
+let people=[['Ruth Lane','Team · Ministry','Team'],['Daniel Grant','Ministry partner · Follow up today','Partners'],['Ruth Coleman','Volunteer · Orlando','Volunteers'],['James Carter','Partner · Monthly support','Partners'],['Grace Church','Church · Florida','Churches'],['Anna Williams','New contact · Yesterday','All']];
+let conversations=[['Daniel Grant','Can we meet tomorrow morning?','WhatsApp','9:42',true],['Grace Church','Re: Partnership opportunity','Email','8:15',true],['Young Adults','See you at Bible study tonight!','Harvest','Yesterday',true],['Alex Morgan','We are praying for Tanzania.','Instagram','Yesterday',false],['Hope Ministries','Your event has been confirmed.','Email','Monday',false]];
+let personalChats=[['Young Adults','Bible study starts at 7 tonight.','Community','18:10',true],['Ruth Lane','I saved the lesson for you.','Message','16:25',true],['Discipleship Group','New reading plan available.','Community','Yesterday',false]];
+let projects=[['Tanzania outreach','Mission trip · 8 tasks',62],['Orlando ministry','Discipleship · 5 tasks',38],['Partner development','Fundraising · 3 tasks',75]];
+let tx=[['Ministry partner','Monthly gift',150],['Transportation','Tanzania outreach',-85],['One-time gift','Ministry support',250],['Equipment','Orlando ministry',-45]];
+let records={
+Calendar:[['Team meeting','Today · 14:00'],['Partner call','Tomorrow · 10:30'],['Sunday gathering','Sunday · 11:00']],
+Giving:[['Tanzania outreach','Fundraiser · $4,200 raised'],['Monthly partners','12 active partners'],['General ministry','Giving page']],
+Social:[['Christmas update','Instagram · Draft'],['Tanzania mission','Facebook · Scheduled'],['Sunday message','YouTube · Published']],
+Newsletter:[['December update','Draft'],['From the mission field','Sent · Example campaign']],
+Forms:[['Outreach response','Active · 12 responses'],['Volunteer application','Draft'],['Prayer request','Active']],
+Communities:[['Young Adults','24 members'],['Discipleship Group','12 members'],['Ministry partners','Private community']],
+Courses:[['Foundations of Faith','8 lessons'],['Learning to pray','6 lessons'],['Evangelism essentials','Draft']],
+Store:[['Discipleship guide','Digital resource · $9'],['Prayer devotional','Free resource']],
+Events:[['Sunday gathering','Sunday · 11:00'],['Community outreach','Saturday · 10:00'],['Bible study','Friday · 19:00']],
+Docs:[['CfaN School of Ministry','Private document'],['Grace Church','Ministry vision'],['Tanzania outreach plan','Shared with team']],
+Files:[['Ministry resources','Folder · 8 files'],['Event photos','Folder · 24 files'],['Partnership presentation.pdf','Document']],
+Website:[['Public ministry page','theharvestos.com/@gracechurch'],['Link in Bio','Draft'],['Journal','3 articles']],
+Reports:[['Ministry overview','People and activity'],['Giving report','Income and expenses'],['Project progress','Active projects']],
+Library:[['Foundations of Faith','Continue lesson 3'],['Prayer devotional','Saved resource'],['Matthew 5:16','Highlighted verse']],
+Learning:[['Foundations of Faith','3 of 8 lessons'],['Learning to pray','1 of 6 lessons']],
+Notes:[['The love of the Father','Personal note'],['Sermon on the Mount','Bible study notes']],
+Saved:[['Matthew 5:16','Bible highlight'],['Discipleship guide','Resource']],
+Serving:[['Community outreach','Saturday · Volunteers needed'],['Hospitality team','Sunday · 9:00']],
+Prayer:[['Tanzania outreach','Personal prayer'],['Family and friends','Personal prayer']],
+Churches:[['Grace Church','Orlando · Sunday 10 AM'],['Hope Fellowship','Orlando · Sunday 11 AM']]
+};
+let highlights=false,replies={},hidden=new Set(),recent=['Projects','People','Docs'];
+function bind(f){fn.push(f);return `run(${fn.length-1})`}
+function run(i){fn[i]?.()}
+function B(t,f,c='primary'){return `<button class="${c}" onclick="${bind(f)}">${t}</button>`}
+function tile(k,c,sz=''){return `<span class="tile ${sz}" style="--c:${c}">${I(k,sz==='sm'?15:sz==='big'?23:18)}</span>`}
+function appTile(a,sz=''){let [k,c]=apps[a]||apps.Tools;return tile(k,c,sz)}
+function avatar(n,i=0,cl=''){return `<span class="avatar ${cl}" style="background:${['linear-gradient(145deg,#a67e66,#593d43)','linear-gradient(145deg,#6587a7,#32445e)','linear-gradient(145deg,#8878a9,#443951)','linear-gradient(145deg,#629e8c,#2e554a)'][i%4]}">${esc(n.split(' ').map(w=>w[0]).slice(0,2).join(''))}</span>`}
+function line(t,d,left,f,end='',chev=true){return `<button class="line" onclick="${bind(f)}">${left}<span class="grow"><span class="title">${esc(t)}</span>${d?`<span class="subtitle ellipsis">${esc(d)}</span>`:''}</span><span class="end">${end}${chev?I('right',15):''}</span></button>`}
+function tag(t,c='#91aafa'){return `<span class="tag" style="--c:${c}">${esc(t)}</span>`}
+function group(t,html,add=null){
+let key=mode+t,shut=collapsed[key];
+return `<section class="group"><div class="grouphead">${B(esc(t)+I(shut?'right':'down',14),()=>{collapsed[key]=!shut;render(true)},'')}${add?B(I('plus',18),add,'iconbtn'):''}</div>${shut?'':html}</section>`
+}
+function shortcuts(list){return `<div class="scroll">${list.map(t=>B(appTile(t)+`<span>${esc(t)}</span>`,()=>navTo(t),'shortcut')).join('')}</div>`}
+function navigate(t){page=t;filter='All';expanded=false;editing=false;render()}
+function navTo(t){
+if(t==='Settings'){settings();return}
+let tools=mode==='ministry'?ministryTools:personalTools;
+if(tools.includes(t))last[mode]=t;
+if(mode==='ministry'&&t!=='Home')recent=[t,...recent.filter(x=>x!==t)].slice(0,4);
+navigate(t)
+}
+function changeMode(m){mode=m;closeSheet();navigate('Home')}
+function toast(t){clearTimeout(toastTimer);$('#toast')?.remove();let d=document.createElement('div');d.id='toast';d.textContent=t;app.appendChild(d);toastTimer=setTimeout(()=>d.remove(),2300)}
+function closeSheet(){$('#overlay')?.remove()}
+function sheet(t,html,full=false){
+closeSheet();let el=document.createElement('div');el.id='overlay';
+el.innerHTML=`<div class="sheet ${full?'full':''}"><div class="grip"></div><div class="sheethead"><span style="width:34px"></span><h2>${esc(t)}</h2>${B(I('close',20),closeSheet,'iconbtn')}</div>${html}</div>`;
+el.onclick=e=>{if(e.target===el)closeSheet()};app.appendChild(el)
+}
+function switcher(){
+sheet('Switch account',`<div class="sectionlabel">Personal</div>${line('Paul Grant','Personal · Free',avatar('Paul Grant'),()=>changeMode('personal'),mode==='personal'?I('check',18):'',false)}<div class="sectionlabel">Ministries</div>${line('Grace Church','Owner · Ministry workspace',logo,()=>changeMode('ministry'),mode==='ministry'?I('check',18):'',false)}${line('Start a ministry','Create another authorized workspace',tile('plus','#464850'),()=>form('Ministry','Projects'),'',false)}<div class="faint">One account · Two experiences</div>`)
+}
+function profile(){
+sheet('Your account',`<div class="row panel">${avatar('Paul Grant',0,'large')}<div><h2>Paul Grant</h2><p>${mode==='ministry'?'Grace Church · Owner':'Personal account'}</p></div></div>${line('Switch workspace','Personal or Ministry',I('people'),switcher)}${line('Settings','Manage your preferences',I('settings'),settings)}${line('Customize Home','Favorites and sections',I('star'),customize)}${line('Notifications','Recent activity',I('bell'),notifications)}${line('Help and support','Explore Harvest',I('message'),()=>detail('Help and support','This is a mobile navigation prototype. Explore both experiences using the workspace switcher.'))}`)
+}
+function settings(){
+let a=mode==='ministry'?[['Ministry profile','church','Name, @handle, logo and locations'],['Members and access','people','Invitations, permissions and ownership'],['Preferences','settings','Time zone, currency and defaults'],['Applications','grid','Module configuration'],['Connections','globe','Social, email and integrations'],['Plan and usage','chart','Free workspace'],['Data and security','lock','Exports, activity and administration']]:[['Profile','user','Name, photo, bio and city'],['Account','mail','Email and language'],['Appearance','star','Theme and display'],['Notifications','bell','Alerts and delivery'],['Privacy and security','lock','Personal data and devices'],['My ministries','church','Memberships'],['Integrations','globe','Calendar and applications'],['Help and support','message','Resources and policies']];
+sheet('Settings',`<div class="chips">${B('Ministry',()=>{mode='ministry';navigate('Home');settings()},'chip '+(mode==='ministry'?'active':''))}${B('Personal',()=>{mode='personal';navigate('Home');settings()},'chip '+(mode==='personal'?'active':''))}</div>${a.map(([t,k,d])=>line(t,d,tile(k,'#383940'),()=>{if(t==='Applications'){closeSheet();expanded=true;render(true)}else if(t==='Ministry profile'){sheet(t,`<div class="panel"><h2>Grace Church</h2><p>Missionary · @gracechurch</p></div>${['Ministry information','Public identity','Branding','Locations and service times'].map(v=>line(v,'',I('right'),()=>detail(v,v==='Public identity'?'theharvestos.com/@gracechurch':'Manage '+v.toLowerCase()+' here.'))).join('')}`)}else detail(t,d)})).join('')}<div class="faint">Simplified settings overview</div>`)
+}
+function customize(){
+let a=mode==='ministry'?['People',...ministryTools]:personalTools;
+sheet('Customize Home',`<p>Choose your favorite applications.</p><div style="height:12px"></div>${a.map(t=>line(t,'',appTile(t),()=>{let x=fav[mode];if(x.includes(t))x.splice(x.indexOf(t),1);else x.push(t);render(true);customize()},fav[mode].includes(t)?I('check',19):I('plus',17),false)).join('')}${B('Done',()=>{closeSheet();render(true)})}`)
+}
+function notifications(){sheet('Notifications',line('Follow-up due','Daniel Grant · Today',tile('clock','#d58c45'),()=>{closeSheet();navTo('People')})+line('New message','Young Adults',tile('message','#449d89'),()=>{closeSheet();navTo(mode==='ministry'?'Inbox':'Connect')})+line('Upcoming event','Sunday gathering',tile('calendar','#9671dc'),()=>{closeSheet();navTo('Events')}))}
+function detail(t,d){sheet(t,`<div class="panel"><h2>${esc(t)}</h2><p>${esc(d)}</p></div>${B('Done',closeSheet,'secondary')}`)}
+function quick(t,n,k,c,f,sub=''){return B(`<div class="quicktop">${tile(k,c,'sm')}<b>${n}</b></div><strong>${esc(t)}</strong>${sub?`<small>${esc(sub)}</small>`:''}`,f,'')}
+function taskLine(t,i){
+return `<div class="line"><button class="check ${t[3]?'done':''}" aria-label="Toggle completed" onclick="${bind(()=>{t[3]=!t[3];render(true);toast(t[3]?'Task completed':'Task reopened')})}">${t[3]?I('check',13):''}</button><button class="grow" onclick="${bind(()=>taskDetail(i))}"><span class="title ${t[3]?'strike':''}">${esc(t[0])}</span><span class="subtitle">${esc(t[2])}</span></button><span class="end" style="${t[1]==='Overdue'?'color:#e48181':''}">${esc(t[1].replace('Today · ',''))}</span></div>`
+}
+function taskDetail(i){let t=tasks[i];sheet('Task',`<h2>${esc(t[0])}</h2><p style="margin-top:8px">${esc(t[1])} · ${esc(t[2])}</p><div style="height:15px"></div>${B(t[3]?'Mark incomplete':'Complete task',()=>{t[3]=!t[3];closeSheet();render(true);toast('Task updated')})}${B('Close',closeSheet,'secondary')}`)}
+function projectLine(p,i){return line(p[0],p[1],appTile('Projects'),()=>projectDetail(i),esc(p[2])+'%')}
+function projectDetail(i){
+let p=projects[i];sheet(p[0],`<div class="panel"><div class="between"><h3>Project progress</h3>${tag(p[2]+'%')}</div><div class="progress"><i style="width:${p[2]}%"></i></div><p>${esc(p[1])}</p></div>${['Overview','Tasks','Team','Budget'].map((t,j)=>line(t,'',I(['grid','task','people','money'][j]),()=>{if(t==='Tasks'){closeSheet();navTo('Tasks')}else if(t==='Budget'){closeSheet();navTo('Finance')}else detail(t,p[0]+' · '+t)})).join('')}${B('Add task',()=>form('Task','Tasks'))}`)
+}
+function ministryHome(){
+let unread=conversations.filter(c=>c[4]).length;
+return `<div class="quick">${quick('Today',tasks.filter(t=>!t[3]&&t[1].startsWith('Today')).length,'task','#7358d8',()=>navTo('Tasks'),'1 overdue')}${quick('Follow-ups',2,'people','#497fc7',()=>{navTo('People');filter='Follow-ups';render()},'Due today')}${quick('Messages',unread,'message','#399981',()=>navTo('Inbox'),'Unread')}${quick('Upcoming',3,'calendar','#ca7a4b',()=>navTo('Calendar'),'Events')}</div>`+
+group('Favorites',shortcuts(fav.ministry),customize)+
+group('My work',tasks.slice(0,3).map((t,i)=>taskLine(t,i)).join(''),()=>form('Task','Tasks'))+
+group('Active projects',projects.slice(0,2).map(projectLine).join(''),()=>form('Project','Projects'))+
+group('Recent',recent.map(t=>line(t,'',appTile(t,'sm'),()=>navTo(t))).join(''))+
+group('Pinned',line('Tanzania outreach plan','Document',appTile('Docs','sm'),()=>navTo('Docs'))+line('Ministry partners','People list',appTile('People','sm'),()=>navTo('People')))+
+B(I('settings',15)+' Customize Home',customize,'secondary')
+}
+function personalHome(){
+return `<div class="verseCard"><div class="between"><small>Verse of the day</small>${I('book',19)}</div><div class="verse">“Ye are the light of the world. A city that is set on an hill cannot be hid.”</div><div class="between"><button onclick="${bind(()=>navTo('Bible'))}">Matthew 5:14 ${I('right',13)}</button><button aria-label="Save verse" onclick="${bind(()=>{highlights=!highlights;render(true);toast(highlights?'Verse saved':'Verse unsaved')})}" style="color:${highlights?'#ecc080':'inherit'}">${I('bookmark')}</button></div></div>`+
+group('Favorites',shortcuts(fav.personal),customize)+
+group('Continue learning',`<button class="panel" style="width:100%;margin:4px 0" onclick="${bind(()=>navTo('Learning'))}"><div class="row">${appTile('Learning')}<div class="grow"><h3>Foundations of Faith</h3><p>Lesson 3 · Learning to pray</p></div>${I('right',16)}</div><div class="progress"><i style="width:38%"></i></div><small>3 of 8 lessons</small></button>`)+
+group('My communities',records.Communities.slice(0,2).map((r,i)=>line(r[0],r[1],avatar(r[0],i+1),()=>navTo('Connect'),i===0?tag('2 new'):'')).join(''))+
+group('Upcoming events',records.Events.slice(0,2).map(r=>line(r[0],r[1],appTile('Events'),()=>navTo('Events'))).join(''))+
+group('Recently saved',records.Saved.map(r=>line(r[0],r[1],I('bookmark'),()=>navTo('Saved'))).join(''))
+}
+function chips(a){return `<div class="chips">${a.map(t=>B(esc(t),()=>{filter=t;render(true)},'chip '+(filter===t?'active':''))).join('')}</div>`}
+function peoplePage(){
+return chips(['All','Partners','Volunteers','Follow-ups','Churches','Team'])+`<div class="lines">${people.map((p,i)=>filter==='All'||p[2]===filter||filter==='Follow-ups'&&i<2?line(p[0],p[1],avatar(p[0],i),()=>person(i)):'').join('')}</div>`
+}
+function person(i){let p=people[i];sheet(p[0],`<div class="row panel">${avatar(p[0],i,'large')}<div><h2>${esc(p[0])}</h2><p>${esc(p[1])}</p></div></div>${line('Send message','Start a conversation',I('message'),()=>form('Message','Inbox'))}${line('Add note','Record a conversation',I('note'),()=>form('Note','Docs'))}${line('Schedule follow-up','Set a reminder',I('clock'),()=>form('Follow-up','Tasks'))}${line('Record gift','Add to Finance',I('money'),()=>form('Gift','Finance'))}`)}
+function inbox(){
+let data=mode==='ministry'?conversations:personalChats;
+let f=data.filter(c=>filter==='All'||filter==='Unread'&&c[4]||c[2]===filter);
+return chips(mode==='ministry'?['All','Unread','Email','Harvest','WhatsApp','Instagram']:['All','Unread','Message','Community'])+
+`<div class="between" style="margin:0 0 12px"><h3>${filter==='All'?'Primary':filter}</h3>${B('Mark all read',()=>{data.forEach(c=>c[4]=false);render(true);toast('All caught up')},'small')}</div>`+
+(f.length?`<div class="lines">${f.map(c=>line(c[0],c[1],avatar(c[0],data.indexOf(c)),()=>chat(c),`<span style="text-align:right"><small>${esc(c[3])}</small><br>${c[4]?tag(c[2]):`<small>${esc(c[2])}</small>`}</span>`,false)).join('')}</div>`:empty('inbox','You’re all caught up!','There are no messages in this view.'))
+}
+function chat(c){
+c[4]=false;render(true);
+let key=mode+c[0];
+sheet(c[0],`<div class="center faint">${esc(c[2])} · ${esc(c[3])}</div><div class="message">${esc(c[1])}</div>${(replies[key]||[]).map(t=>`<div class="message mine">${esc(t)}</div>`).join('')}<label class="field"><textarea id="reply" placeholder="Write a reply…"></textarea></label>${B('Send in preview',()=>{let t=$('#reply').value.trim();if(!t)return;(replies[key]??=[]).push(t);chat(c)})}<div class="faint">No external messages are sent</div>`)
+}
+function taskPage(){return `<div class="quick two">${quick('Today',tasks.filter(t=>!t[3]&&t[1].startsWith('Today')).length,'task','#815de5',()=>{filter='Today';render(true)})}${quick('Overdue',tasks.filter(t=>!t[3]&&t[1]==='Overdue').length,'bell','#d85866',()=>{filter='Overdue';render(true)})}${quick('Upcoming',tasks.filter(t=>!t[3]&&t[1]==='Tomorrow').length,'calendar','#e19b35',()=>{filter='Upcoming';render(true)})}${quick('Completed',tasks.filter(t=>t[3]).length,'check','#36a18c',()=>{filter='Completed';render(true)})}</div>`+chips(['All','Today','Overdue','Upcoming','Completed'])+`<div class="lines">${tasks.map((t,i)=>filter==='All'||filter==='Today'&&t[1].startsWith('Today')&&!t[3]||filter==='Overdue'&&t[1]==='Overdue'&&!t[3]||filter==='Upcoming'&&t[1]==='Tomorrow'&&!t[3]||filter==='Completed'&&t[3]?taskLine(t,i):'').join('')||empty('check','No tasks here','Choose a different filter.')}</div>`}
+function finance(){
+let gifts=tx.filter(t=>t[2]>0).reduce((a,t)=>a+t[2],0),expenses=-tx.filter(t=>t[2]<0).reduce((a,t)=>a+t[2],0);
+return `<div class="panel"><small>Available balance · USD</small><div class="amount">$${(gifts-expenses).toLocaleString('en-US',{minimumFractionDigits:2})}</div><div class="between"><div><small>Income</small><h2 style="color:#7dcaad">$${gifts.toLocaleString()}</h2></div><div><small>Expenses</small><h2>$${expenses.toLocaleString()}</h2></div>${appTile('Finance')}</div></div>`+chips(['All','Income','Expenses'])+group('Transactions',tx.filter(t=>filter==='All'||filter==='Income'&&t[2]>0||filter==='Expenses'&&t[2]<0).map(t=>line(t[0],t[1],appTile(t[2]>0?'Giving':'Finance'),()=>detail(t[0],t[1]+' · $'+Math.abs(t[2])),`<span style="color:${t[2]>0?'#84cdb1':'#eee'}">${t[2]>0?'+':'−'}$${Math.abs(t[2])}</span>`,false)).join(''),create)
+}
+function discover(){
+return chips(['All','Churches','Communities','Courses','Events','Serving'])+['Churches','Communities','Courses','Events','Serving'].filter(t=>filter==='All'||filter===t).map(t=>group(t,records[t].slice(0,2).map(r=>line(r[0],r[1],appTile(t),()=>detail(r[0],r[1]))).join(''))).join('')
+}
+function bible(){
+return `<div class="between"><h2>Matthew 5</h2><button class="chip" onclick="${bind(()=>toast('King James Version'))}">KJV</button></div><div class="booktext"><sup>14</sup>Ye are the light of the world. A city that is set on an hill cannot be hid.</div><div class="booktext"><sup>15</sup>Neither do men light a candle, and put it under a bushel, but on a candlestick; and it giveth light unto all that are in the house.</div><div class="booktext"><sup>16</sup><span class="${highlights?'highlight':''}">Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.</span></div>${B(I('pen',17)+(highlights?' Remove highlight':' Highlight verse 16'),()=>{highlights=!highlights;render(true)},'secondary')}${B(I('note',17)+' Add a note',()=>form('Note','Notes'),'secondary')}`
+}
+function empty(k,t,d){return `<div class="empty">${tile(k,'#313b52','big')}<h2>${esc(t)}</h2><p>${esc(d)}</p></div>`}
+function body(){
+if(page==='Home')return mode==='ministry'?ministryHome():personalHome();
+if(page==='Inbox'||page==='Connect')return inbox();
+if(page==='People')return peoplePage();
+if(page==='Tasks')return taskPage();
+if(page==='Finance')return finance();
+if(page==='Discover')return discover();
+if(page==='Bible')return bible();
+if(page==='Projects')return chips(['All','Active','Completed'])+(filter==='Completed'?empty('folder','No completed projects','Completed projects will appear here.'):projects.map((p,i)=>`<button class="panel" style="display:block;width:100%" onclick="${bind(()=>projectDetail(i))}"><div class="row">${appTile('Projects')}<div class="grow"><h3>${esc(p[0])}</h3><p>${esc(p[1])}</p></div>${I('right',16)}</div><div class="progress"><i style="width:${p[2]}%"></i></div><small>${p[2]}% complete</small></button>`).join(''));
+let list=records[page]||[];
+let f=page==='Docs'?['All','Created by me','Shared with me','Private']:['All','Recent','Favorites'];
+let actual=filter==='All'?list:filter==='Recent'?list.slice(0,2):filter==='Favorites'?list.slice(0,1):filter==='Private'?list.filter(r=>r[1].includes('Private')):filter==='Shared with me'?list.filter(r=>r[1].includes('Shared')):list.slice(0,2);
+return chips(f)+(actual.length?`<div class="lines">${actual.map(r=>line(r[0],r[1],appTile(page,'sm'),()=>detail(r[0],r[1]))).join('')}</div>`:empty(apps[page]?.[0]||'folder','Nothing here yet','Use the + button to get started.'))
+}
+const actions=[
+['Person','People','Save someone you’ve just met'],['Task','Tasks','Assign work or track a next step'],['Gift','Finance','Record financial support'],['Expense','Finance','Track ministry spending'],['Note','Notes','Capture a thought or conversation'],['Message','Inbox','Start a conversation'],['Follow-up','Tasks','Remember to reconnect'],['Project','Projects','Plan a mission or ministry initiative'],['Event','Events','Organize a gathering'],['Fundraiser','Giving','Set a fundraising goal'],['Form','Forms','Collect information and responses'],['QR code','Forms','Share a response form'],['Social post','Social','Prepare a post for your audience'],['Newsletter','Newsletter','Write an email campaign'],['Community','Communities','Bring people together'],['Course','Courses','Create a learning experience'],['Document','Docs','Write and collaborate'],['File','Files','Select a ministry file'],['Reminder','Tasks','Set a personal reminder'],['Invitation','People','Invite someone to your team'],['Prayer','Prayer','Add a personal prayer'],['Bookmark','Saved','Save a resource for later']
+];
+function create(){
+if(expanded){expanded=false;render(true)}
+let a=actions.filter(x=>mode==='ministry'?!['Prayer','Bookmark'].includes(x[0]):['Note','Message','Prayer','Bookmark','Reminder'].includes(x[0]));
+let target=page==='Connect'?'Inbox':page;
+a.sort((x,y)=>Number(y[1]===target)-Number(x[1]===target));
+sheet('Create',`<div class="search">${I('search',19)}<input id="createSearch" placeholder="Search actions…" oninput="document.querySelectorAll('.action').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(this.value.toLowerCase())?'flex':'none')"></div>${a.map(([t,k,d],i)=>`<button class="action" onclick="${bind(()=>form(t,k))}">${t==='Expense'?tile('money','#d87950'):t==='QR code'?tile('qr','#7487a2'):t==='Follow-up'?tile('clock','#d5a04b'):appTile(k)}<span class="grow"><h3>${esc(t)}</h3><p>${esc(d)}</p></span>${i<2&&k===target?tag('Suggested'):''}</button>`).join('')}`,true)
+}
+function form(t,k){
+let money=['Gift','Expense','Fundraiser'].includes(t);
+let label=money?'Description':t==='Person'?'Full name':t==='Message'?'Recipient':t==='Invitation'?'Email address':'Title';
+let date=['Task','Follow-up','Event','Reminder','Social post'].includes(t);
+sheet('New '+t.toLowerCase(),`<label class="field"><span>${label}</span><input id="name" placeholder="Enter ${label.toLowerCase()}" autocomplete="off"></label>${money?'<label class="field"><span>Amount · USD</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="0.00"></label>':''}${date?'<label class="field"><span>Date</span><input id="date" type="date"></label>':''}${t==='File'?'<input id="upload" type="file">':''}${t==='Person'?'<label class="field"><span>Relationship</span><select id="relationship"><option>Partners</option><option>Volunteers</option><option>Team</option><option>Churches</option></select></label>':''}<label class="field"><span>${t==='Message'?'Message':'Details · Optional'}</span><textarea id="details" placeholder="Add details…"></textarea></label>${B(t==='Message'?'Save message draft':money?'Record '+t.toLowerCase():'Create '+t.toLowerCase(),()=>{
+let v=$('#name').value.trim()||$('#upload')?.files?.[0]?.name;
+if(!v){toast('Enter a '+label.toLowerCase());return}
+let d=$('#details').value.trim(),n=Number($('#amount')?.value);
+if(money&&!(n>0)){toast('Enter an amount');return}
+if(t==='Person')people.unshift([v,d||$('#relationship').value,$('#relationship').value]);
+else if(t==='Gift'||t==='Expense')tx.unshift([v,d||t,t==='Gift'?n:-n]);
+else if(k==='Tasks')tasks.unshift([v,$('#date')?.value||'Today',d||'My work',false]);
+else if(t==='Project')projects.unshift([v,d||'New project',0]);
+else if(t==='Message')(mode==='ministry'?conversations:personalChats).unshift([v,d||'Draft','Draft','Now',false]);
+else if(t==='Invitation'){closeSheet();toast('Invitation prepared locally');return}
+else if(t==='Ministry'){closeSheet();toast('Workspace draft prepared');return}
+else (records[k]??=[]).unshift([v,money?'Goal · $'+n:d||'New '+t.toLowerCase()]);
+closeSheet();
+if(mode==='personal'&&k==='Inbox')navTo('Connect');else if(mode==='personal'&&k==='Tasks'){records.Notes.unshift([v,'Reminder']);navTo('Notes')}else navTo(k);
+toast(t+' saved in preview')
+})}<div class="faint">Local preview · Nothing is sent or published</div>`)
+}
+function search(){
+let tools=mode==='ministry'?['People','Inbox',...ministryTools]:['Discover','Connect',...personalTools];
+let data=tools.map(t=>[t,'Application',()=>{closeSheet();navTo(t)},t]);
+if(mode==='ministry'){
+people.forEach((p,i)=>data.push([p[0],p[1],()=>person(i),'People']));
+projects.forEach((p,i)=>data.push([p[0],p[1],()=>projectDetail(i),'Projects']));
+tasks.forEach((p,i)=>data.push([p[0],p[1],()=>taskDetail(i),'Tasks']));
+}
+for(let t of tools)(records[t]||[]).forEach(r=>data.push([r[0],t,()=>detail(r[0],r[1]),t]));
+sheet('Search',`<div class="search">${I('search',19)}<input id="global" placeholder="${page==='Home'?'Search Harvest…':'Search '+page.toLowerCase()+'…'}"></div><div id="results"></div>`,true);
+function update(q){let a=data.filter(r=>(r[0]+' '+r[1]).toLowerCase().includes(q.toLowerCase()));if(page!=='Home')a.sort((x,y)=>Number(y[3]===page)-Number(x[3]===page));$('#results').innerHTML=`<div class="sectionlabel">${q?'Results':'Suggested'}</div>`+(a.slice(0,q?25:8).map(([t,d,f,k])=>line(t,d,appTile(k),f)).join('')||empty('search','No results','Try a different search.'))}
+update('');$('#global').oninput=e=>update(e.target.value);$('#global').focus()
+}
+function filters(){
+if(page==='Home'){customize();return}
+sheet('View options',line('Search '+page,'Find records',I('search'),search)+line('Favorites',fav[mode].includes(page)?'Remove from Home':'Pin to Home',I('star'),()=>{let a=fav[mode];if(a.includes(page))a.splice(a.indexOf(page),1);else a.push(page);closeSheet();toast('Favorites updated')})+line('Settings','Open configuration',I('settings'),settings))
+}
+function toggleTools(){expanded=!expanded;editing=false;render(true)}
+function dock(){
+let fixed=mode==='ministry'?['Home','Inbox','People']:['Home','Discover','Connect'];
+let tools=mode==='ministry'?ministryTools:personalTools;
+let cur=last[mode],active=tools.includes(page);
+return `${expanded?`<div id="shade" onclick="toggleTools()"></div>`:''}<div class="fadebottom"></div><div class="dock"><div class="navwrap ${expanded?'expanded':''}">${expanded?`<div class="gridhead"><span>${editing?'Tap an app to pin or unpin':mode==='ministry'?'Ministry apps':'Personal apps'}</span>${B(editing?'Done':'Edit',()=>{editing=!editing;render(true)},'')}</div><div class="toolgrid">${tools.map(t=>`<button aria-label="${t}" onclick="${bind(()=>{if(editing){let a=fav[mode];if(a.includes(t))a.splice(a.indexOf(t),1);else a.push(t);render(true)}else navTo(t)})}"><span class="slot ${cur===t&&!editing||editing&&fav[mode].includes(t)?'selected':''}">${appTile(t)}${editing&&fav[mode].includes(t)?`<span style="position:absolute;top:-5px;right:-5px;background:#8ba3ea;color:#101827;border-radius:50%;display:grid;place-items:center;width:17px;height:17px">${I('check',13)}</span>`:''}</span><span>${t}</span></button>`).join('')}</div>`:''}<nav class="nav">${fixed.map(t=>`<button title="${t}" aria-label="${t}" class="${page===t&&!expanded?'active':''}" onclick="${bind(()=>navTo(t))}">${I(apps[t][0],23)}${['Inbox','Connect'].includes(t)&&(mode==='ministry'?conversations:personalChats).some(c=>c[4])?'<span class="unread"></span>':''}</button>`).join('')}<button title="${cur} · All applications" aria-label="Open applications" class="${active||expanded?'active':''}" onclick="toggleTools()">${I(apps[cur][0],22)}${I(expanded?'up':'down',13)}</button></nav></div><button class="plus" onclick="create()" aria-label="Create">${I('plus',26)}</button></div>`
+}
+function render(keep=false){
+let pos=keep?$('#content')?.scrollTop||0:0;fn=[];
+app.innerHTML=`<header><div class="between">${page==='Home'?`<button class="identity" onclick="switcher()">${mode==='ministry'?logo:avatar('Paul Grant')}<span class="ellipsis">${mode==='ministry'?'Grace Church':'Personal'}</span>${I('down',16)}</button>`:`<button class="identity" onclick="switcher()"><h1>${esc(page)}</h1>${I('down',15)}</button>`}<div class="row">${B(I('bell',20)+'<span class="dot"></span>',notifications,'iconbtn')}<button aria-label="Account" onclick="profile()">${avatar('Paul Grant',0,'online')}</button></div></div><div class="searchbar">${B(I('search',19)+`<span>${page==='Home'?'Search':page==='Bible'?'Search Scripture':'Search '+page.toLowerCase()+'…'}</span>`,search,'search')}${B(I(page==='Home'?'filter':'more',20),filters,'filterbtn')}</div></header><main id="content">${body()}</main>${dock()}`;
+$('#content').scrollTop=pos
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#overlay'))closeSheet();else if(expanded)toggleTools();else navigate('Home')}});
+render()
+</script>
+</body>
+</html>
