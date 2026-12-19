@@ -34,6 +34,8 @@ type Props = {
   firstSteps: FirstStepPaths;
   /** Where a personal account with no chosen goal goes after setup (a safe source path, else the free Home). */
   home?: string;
+  /** Set when the person came from somewhere (a Connect/QR claim, an invitation, an office exit): saving or skipping the profile returns there at once, never into the goal, type or tour steps. */
+  returnTo?: string;
 };
 
 // Pieces are module-level components: defined inside FirstRun they would be new types on every render and remount the inputs under them.
@@ -55,7 +57,7 @@ export function Primary({ children, ...props }: React.ComponentProps<typeof Butt
 function Problem({ error }: { error: string }) { return error ? <p role="alert" className="ob-alert">{error}</p> : null; }
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) { return <><label className="ob-label" htmlFor={id}>{label}</label>{children}</>; }
 
-export function FirstRun({ start, email: knownEmail = "", name: knownName = "", firstSteps, home = personalHomePath }: Props) {
+export function FirstRun({ start, email: knownEmail = "", name: knownName = "", firstSteps, home = personalHomePath, returnTo }: Props) {
   const t = useTranslations("Onboarding");
   const [step, setStep] = useState<Step>(start), [history, setHistory] = useState<{ step: Step; slide: number }[]>([]);
   const [work, setWork] = useState(false), [slide, setSlide] = useState(0), [signin, setSignin] = useState(false), [signedIn, setSignedIn] = useState(start === "profile");
@@ -157,6 +159,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
       const response = await fetch("/api/account/onboarding", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(skip ? { action: "skip" } : { action: "save", name: name.trim(), locale: lang, cityRegion: city.trim() || null }) });
       if (!response.ok) { setError(t("profile.saveFailed")); return; }
+      if (returnTo) { window.location.replace(returnTo); return; }
       go(work ? "type" : "pgoal");
     } catch { setError(t("profile.saveFailed")); }
     finally { setBusy(false); }

@@ -32,3 +32,13 @@ Preview code 123456 · Tap to fill; Simulated verification · No email sent; Res
 - **Languages**: the seven mockup options are stored as `users.locale` (plain text, no migration; the profile API and the profile / preferences forms accept all seven). The interface stays English (`locales = ["en"]`).
 - **Profile Back arrow** returns to the previous step; once signed in it skips the email and code screens.
 - Not verifiable here: Matthew 5:14–16 is not in the Bible data (only John 1 and Psalm 23), so the verse of the day stands in; there is no Church Discover type, so Church and Serve show a community; Home on the Personal side is the founder-approved free Home, not the mockup's four-row Home.
+
+## Review follow-ups (19 Dec)
+
+- **Arriving from somewhere (`from`)**: a Connect/QR claim, an invitation or an office exit opens `/account/onboarding?from=<source>`. The profile step keeps "Skip" and, on skip or save, returns at once to `/account/welcome?from=<source>` (the page that links back to the claim). It never continues into the goal, type or tour steps (`returnTo` on FirstRun). hc06b-association, hc06c-d-integrated, hc07-invitations and office-exit-test (1280 and 390) assert that URL. Consent and account separation: Skip needs no name, so a guest who confirms a claim for their account can skip the profile; the claim itself is unchanged, it was confirmed before this step, and the profile is optional (the account stays "skipped" and the personal welcome offers Finish setup).
+- Only a finished profile is redirected away from `/account/onboarding`. A pending profile with a ministry (the welcome sends it there) sees the profile step; redirecting it back looped.
+- **Kit-gate waiver, relayed**: the founder's instruction was "Use everything as in the layout. No exception." The onboarding screens are built from his mockup (`docs/design/reference/onboarding/`), not from kit items; see docs/ui-sources.md.
+- **Languages**: seven options (English, Română, Deutsch, Español, Français, Português, Kiswahili), stored in `users.locale`; the interface stays English. (An earlier line of this file said one language; that is superseded.)
+- **Signed-out `/` goes to `/welcome`**, intended. Returning people use "I already have an account" (same email and code, then their normal Home).
+- **Artwork text under 12px**: the illustrated scenes (tour, welcome cards, covers) are drawn at the mockup's size and scaled down on narrow screens, so words inside the artwork can render under 12px. They are decorative (hidden from assistive technology); all readable copy is at least 12px.
+- The 32px "See all" failure in the earlier-menus job is not from this PR (fixed in #640).
