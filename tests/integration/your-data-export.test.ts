@@ -7,6 +7,8 @@ import { testDatabase } from "../database";
 import { seedYourData, ydPeople, ydStorage } from "../helpers/your-data-seed";
 import { exportMyData, EXPORT_LINK_SECONDS } from "../../src/server/your-data";
 import { withUser } from "../../src/server/tenancy";
+import sharp from "sharp";
+import { removeAccountPhoto, setAccountPhoto } from "../../src/server/account-photo";
 
 // "Your data" (27 Nov), part 1: the export holds the caller's own rows.
 // The fixture runs migrations as a non-superuser owner, so the definer's owner policies (FORCE RLS) are exercised for real.
@@ -197,4 +199,14 @@ it("blanks every app.* flag any owner-role policy reads (compared with pg_polici
   expect(flags.filter((flag) => flag !== "app.user_id" && !fn.prosrc.includes(`'${flag}'`)).sort()).toEqual([]);
   for (const blog of ["app.blog_public_file", "app.blog_public_handle", "app.blog_public_tenant", "app.blog_publish"]) expect(fn.prosrc).toContain(`'${blog}'`);
   expect(fn.prosrc).not.toContain("pg_settings");
+});
+
+it("includes the personal photo as the stored WebP (base64), and null without one", async () => {
+  expect((await exportMyData(f.db, ydStorage, me)).photo).toBeNull();
+  await setAccountPhoto(f.db, me, await sharp({ create: { width: 64, height: 64, channels: 3, background: "#aa5533" } }).webp().toBuffer());
+  const { photo } = await exportMyData(f.db, ydStorage, me);
+  expect(photo?.mime).toBe("image/webp");
+  expect((await sharp(Buffer.from(photo!.base64, "base64")).metadata()).format).toBe("webp");
+  expect((await exportMyData(f.db, ydStorage, peer)).photo).toBeNull();
+  await removeAccountPhoto(f.db, me);
 });

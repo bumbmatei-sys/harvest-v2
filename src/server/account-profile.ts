@@ -9,7 +9,7 @@ import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
 
 export type OnboardingStatus = "pending" | "completed" | "skipped";
-export type AccountProfile = { email: string; name: string; locale: string | null; cityRegion: string | null; bio: string | null; timeZone: string | null; onboarding: OnboardingStatus };
+export type AccountProfile = { email: string; name: string; locale: string | null; cityRegion: string | null; country: string | null; bio: string | null; timeZone: string | null; onboarding: OnboardingStatus };
 
 const bounded = (max: number) => z.string().trim().min(1).max(max);
 export const accountProfileInput = z.object({
@@ -17,6 +17,7 @@ export const accountProfileInput = z.object({
   locale: z.enum(locales).nullable(),
   cityRegion: bounded(200).nullable(),
   bio: bounded(500).nullish(),
+  country: bounded(100).nullish(),
   timeZone: bounded(64).refine(isValidTimeZone).nullish(),
 }).strict();
 
@@ -26,17 +27,17 @@ export const statusOf = (completedAt: Date | null, skippedAt: Date | null): Onbo
 async function read(tx: Transaction, userId: string): Promise<AccountProfile> {
   const [row] = await tx.select({
     email: users.email, name: users.name, locale: users.locale, cityRegion: userProfiles.cityRegion,
-    bio: userProfiles.bio, timeZone: userProfiles.timeZone,
+    bio: userProfiles.bio, country: userProfiles.country, timeZone: userProfiles.timeZone,
     completedAt: userProfiles.onboardingCompletedAt, skippedAt: userProfiles.onboardingSkippedAt,
   }).from(users).leftJoin(userProfiles, eq(userProfiles.userId, users.id)).where(eq(users.id, userId));
   if (!row) throw new AccessError(404, message("Errors.accountNotFound"));
-  return { email: row.email, name: row.name, locale: row.locale, cityRegion: row.cityRegion ?? null, bio: row.bio, timeZone: row.timeZone, onboarding: statusOf(row.completedAt ?? null, row.skippedAt ?? null) };
+  return { email: row.email, name: row.name, locale: row.locale, cityRegion: row.cityRegion ?? null, country: row.country ?? null, bio: row.bio, timeZone: row.timeZone, onboarding: statusOf(row.completedAt ?? null, row.skippedAt ?? null) };
 }
 
 async function write(tx: Transaction, userId: string, raw: unknown, complete: boolean) {
   const input = accountProfileInput.parse(raw), now = new Date();
   await tx.update(users).set({ name: input.name, locale: input.locale, updatedAt: now }).where(eq(users.id, userId));
-  const fields = { cityRegion: input.cityRegion, updatedAt: now, bio: input.bio, timeZone: input.timeZone,
+  const fields = { cityRegion: input.cityRegion, updatedAt: now, bio: input.bio, country: input.country, timeZone: input.timeZone,
     ...(complete ? { onboardingCompletedAt: now } : {}) };
   await tx.insert(userProfiles).values({ userId, ...fields })
     .onConflictDoUpdate({ target: userProfiles.userId, set: fields });
