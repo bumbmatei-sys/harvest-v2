@@ -17,10 +17,12 @@ export function HomeGroup({ id, title, open, onOpenChange, action, children }: {
     <Collapsible open={open} onOpenChange={onOpenChange} asChild>
       <section data-home-group={id} aria-labelledby={headId} className="border-t border-[var(--hv-row-line)] py-1.5">
         <div className="flex min-h-11 items-center gap-1.5">
-          <CollapsibleTrigger className="text-muted-foreground flex min-h-11 flex-1 items-center gap-1.5 text-start text-[13px] font-[550] outline-none focus-visible:underline">
-            <h2 id={headId} className="text-[13px] font-[550]">{title}</h2>
-            {open ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />}
-          </CollapsibleTrigger>
+          <h2 id={headId} className="flex min-w-0 flex-1">
+            <CollapsibleTrigger className="text-muted-foreground flex min-h-11 flex-1 items-center gap-1.5 text-start text-[13px] font-[550] outline-none focus-visible:underline">
+              {title}
+              {open ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />}
+            </CollapsibleTrigger>
+          </h2>
           {action && (action.href ? <Link href={action.href} aria-label={action.label} className={button}><Plus aria-hidden="true" className="size-[18px]" /></Link>
             : <button type="button" aria-label={action.label} onClick={action.onClick} className={button}><Plus aria-hidden="true" className="size-[18px]" /></button>)}
         </div>
