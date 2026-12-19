@@ -553,7 +553,18 @@ export function resolveFreePhoneNavigation({ tab: current, page: currentPage, si
   const tabs = build(false), tab = tabs.find((item) => item.active) ?? null;
   const section = tab?.sections.find((item) => item.active) ?? null;
   const create = signedIn && options && freeCreateEligible(tab, section) ? freeCreateGroups(options) : [];
-  return { nav: { tabs, tab, section, create, dock: true, landing: section !== null && phoneSectionPage(section) === null, createHere: true }, search: build(true).filter((item) => item.sections.length > 0) };
+  return { nav: { tabs, tab, section, create, pagePills: false, dock: true, landing: section !== null && phoneSectionPage(section) === null, createHere: true }, search: build(true).filter((item) => item.sections.length > 0) };
+}
+
+/**
+ * The free app's underline tabs (founder's layout reference, 18 Dec 2026): the open tab's pages, one tab each (Home: Dashboard, Activity, Communities; the
+ * others: all their pages). Each tab is a section of one page, so the shared section row draws plain tabs with no page menu. Home's "Discover communities"
+ * page is Discover's own Communities chip and is left out here.
+ */
+export function freeTabRow(tab: PhoneTab): PhoneTab {
+  const items = tab.sections.flatMap((section) => section.items).filter((item) => !(tab.id === "home" && item.id === "discoverCommunities"))
+    .map((item): NavItem => tab.id === "home" && item.id === "yours" ? { ...item, label: "communities" } : item);
+  return { ...tab, sections: items.map((item): PhoneSection => ({ id: item.id, label: item.label, items: [item], href: item.href, active: item.active })) };
 }
 
 /**

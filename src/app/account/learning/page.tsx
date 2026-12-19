@@ -13,6 +13,7 @@ import { LearningPathCard } from "@/components/catalog/learning/learning-path-ca
 import { ProgressStatisticsCard } from "@/components/catalog/learning/progress-statistics-card";
 import { MyLearningPhone } from "@/components/catalog/learning/my-learning-phone";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export default async function MyLearning() {
   const phone: FreePhoneProps = { tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: "/account/learning" };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    headerClassName={freePhoneHeaderClass}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4 lg:space-y-6" data-slot="my-learning">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>

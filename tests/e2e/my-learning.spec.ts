@@ -82,7 +82,7 @@ test("Library > Learning lists the person's own courses with real counts, and an
   await learner.reload();
   const dock = learner.locator("[data-phone-dock]");
   await expect(dock.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Library" })).toHaveAttribute("aria-current", "page");
-  await expect(dock.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Learning" })).toHaveAttribute("aria-current", "page");
+  await expect(learner.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "My learning" })).toHaveAttribute("aria-current", "page");
   await expect(learner.locator("[data-learning-course]")).toHaveCount(3);
   await expect(learner.locator(`[data-learning-course="${walk}"]`)).toContainText("2 of 3 lessons · In progress");
   await expect(table).toBeHidden();

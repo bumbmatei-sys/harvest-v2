@@ -10,6 +10,7 @@ import { filtersToParams, parseFilters } from "@/lib/discover-ui";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { DiscoverBrowser } from "@/components/discover/discover-browser";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { discoverTypes } from "@/lib/discover-taxonomy";
 import { LegacyDiscover, type Props } from "./legacy";
@@ -39,7 +40,7 @@ export default async function DiscoverPage(props: Props) {
   const phone: FreePhoneProps = { tab: "discover", signedIn: session !== null, name: session?.user.name, returnTo: discoverHref(filters.type),
     discover: { hrefs: { all: discoverHref(), community: discoverHref("community"), course: discoverHref("course"), product: discoverHref("product") }, active: filters.type ?? "all" } };
   return <DiscoverFrame signedIn={session !== null} tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    headerClassName={freePhoneHeaderClass}
     mainClassName={`pt-1 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
       <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only lg:mb-6">{t("title")}</h1>

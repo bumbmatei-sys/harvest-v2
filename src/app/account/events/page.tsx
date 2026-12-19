@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/empty-state";
 import { InlineRsvp } from "@/components/events/inline-rsvp";
 import { EventCard } from "@/components/events/event-card";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
   if (events === undefined) notFound();
   const phone: FreePhoneProps = { tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
   return <DiscoverFrame signedIn tab="events" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    headerClassName={freePhoneHeaderClass}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4" data-personal-events={view}>
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>

@@ -13,6 +13,7 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
   const meta = (row: PersonalActivityRow) => row.kind === "note" ? (row.course ? t("noteIn", { course: row.course }) : t("note"))
     : row.kind === "course" ? t("lessons", { count: row.completed }) : t("member");
   return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    headerClassName={freePhoneHeaderClass}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4" data-personal-activity="">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>

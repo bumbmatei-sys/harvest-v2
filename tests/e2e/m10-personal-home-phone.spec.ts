@@ -89,9 +89,9 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up");
   await audit(member, "home-empty");
   // Nothing to create yet (no community, FA-3): no +; since FA-8 the section has Dashboard and Activity, so its page pills draw the dock row.
-  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" }).getByRole("link")).toHaveText(["Dashboard", "Activity"]);
+  await expect(member.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["Dashboard", "Activity", "Communities"]);
   await expect(member.locator("[data-phone-create]")).toHaveCount(0);
-  await expect(member.locator("[data-phone-dock]")).toHaveAttribute("data-dock-row", "");
+  await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
 
   // Join, enrol and finish one lesson; the host then posts an announcement.
   await member.goto(`/communities/${slug}`);
@@ -131,11 +131,10 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   // The app shell, not a guest page: no public footer line, and the Overview pages (Activity since FA-8).
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
   await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link")).toHaveCount(5);
-  await expect(member.locator("[data-phone-dock]").getByRole("link", { name: "Activity" })).toHaveAttribute("href", "/account/activity");
+  await expect(member.locator("[data-free-phone-header]").getByRole("link", { name: "Activity" })).toHaveAttribute("href", "/account/activity");
   // The member can now post in Youth Group, so the FA-3 + shares the dock row with the page pills (the last block still clears the dock below).
-  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" })).toHaveCount(1);
   await expect(member.locator("[data-phone-create]")).toBeVisible();
-  await expect(member.locator("[data-phone-dock]")).toHaveAttribute("data-dock-row", "");
+  await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
   // The dock stays pinned to the bottom of the screen while the page scrolls, and the last block clears it at the bottom.
   for (const value of ["light", "dark"] as const) {
     await scheme(member, value);

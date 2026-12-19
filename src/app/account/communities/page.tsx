@@ -15,6 +15,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { defineStatusTones } from "@/lib/status-tone";
 import { Button } from "@/components/ui/button";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -63,7 +64,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   const brand = (await getTranslations("Invitations"))("personalBrand");
   // Desktop: the free app's rail with Communities current.
   return <DiscoverFrame signedIn tab="communities" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    headerClassName={freePhoneHeaderClass}
     mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div data-phone-shell="list" data-density="compact"><PhoneListHead className="space-y-6" data-my-communities="">
       <div className="flex flex-wrap items-center justify-between gap-3 max-lg:contents">

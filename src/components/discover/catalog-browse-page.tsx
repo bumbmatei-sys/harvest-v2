@@ -14,6 +14,7 @@ import type { DiscoverType } from "@/lib/discover-taxonomy";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { DiscoverBrowser, type DiscoverPage, type DiscoverShelves } from "@/components/discover/discover-browser";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
 type Kind = Extract<DiscoverType, "course" | "product">;
@@ -53,7 +54,7 @@ export async function CatalogBrowsePage({ kind, searchParams }: { kind: Kind; se
   const phone: FreePhoneProps = { tab: "discover", signedIn: session !== null, name: session?.user.name, returnTo: `${base}?${filtersToParams(filters)}`.replace(/\?$/, ""),
     discover: { hrefs: { all: pill(), community: pill("community"), course: pill("course"), product: pill("product") }, active: kind } };
   return <DiscoverFrame signedIn={session !== null} tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    headerClassName={freePhoneHeaderClass}
     mainClassName={`pt-1 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
       <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only lg:mb-6">{t(`types.${kind}`)}</h1>

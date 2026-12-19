@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bell, BookOpen, Bookmark, Church, CircleHelp, GraduationCap, LogOut, MessagesSquare, NotebookPen, Plus, Receipt, Palette, ShieldCheck, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
+import { memberInitials } from "@/lib/community-members";
 import { ownsMinistry } from "@/lib/ministry-landing";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -72,7 +73,8 @@ export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolea
     ] },
   ];
   return <Sheet open={open} onOpenChange={setOpen}>
-    <PhoneRoundButton label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{icon}</PhoneRoundButton>
+    <PhoneRoundButton plain label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{name
+      ? <Avatar aria-hidden="true" className="size-[34px] border-0 bg-[var(--hv-avatar)] text-[15px] font-semibold"><AvatarFallback className="bg-transparent uppercase">{memberInitials(name).slice(0, 1)}</AvatarFallback></Avatar> : icon}</PhoneRoundButton>
     <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-3 pt-0 sm:max-w-none" data-free-account-menu="">
       <SheetTitle className="sr-only">{t("account")}</SheetTitle>
       <PhoneDetailHeader title={t("account")} backLabel={t("menuBack")} onBack={() => setOpen(false)} />

@@ -9,6 +9,7 @@ import { getDb } from "@/db/client";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { EmptyState } from "@/components/empty-state";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export default async function ComingSoon({ params }: { params: Promise<{ tab: st
     <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
     <FreePhoneHeader {...phone} />
   </>;
-  return <PublicFrame personal notice={false} header={header} headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+  return <PublicFrame personal notice={false} header={header} headerClassName={freePhoneHeaderClass}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <h1 className="sr-only">{shell(def.label)}</h1>
     <div data-coming-soon={id}><EmptyState icon={def.icon} title={t("comingSoon")} description={t(`comingSoonBody.${id}`)} headingLevel={2} /></div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterPhoneCreate, freeCreateGroups, freeTabs, phoneDockRow, resolveFreePhoneNavigation, type NavLabelKey } from "../../src/lib/navigation";
+import { filterPhoneCreate, freeCreateGroups, freeTabRow, freeTabs, phoneDockRow, resolveFreePhoneNavigation, type NavLabelKey } from "../../src/lib/navigation";
 import messages from "../../messages/en.json";
 
 // Free (personal) app phone menu (Harvest Mobile M2, founder 4 Dec 2026; prototype freeNavs).
@@ -52,15 +52,17 @@ describe("Library pills (free app follow-ups, 12 Dec 2026)", () => {
 });
 
 describe("dock pill row (founder, 11 Dec 2026)", () => {
-  it("draws the page pills only when the open section has more than one page", () => {
-    // FA-8: Home > Overview has Dashboard and Activity, so its pills show; Home > Communities > Yours keeps its own pair.
+  it("draws no dock pill row (the pages are the header's underline tabs, freeTabRow)", () => {
+    // Home > Overview has Dashboard and Activity; its pages and Yours become the tabs Dashboard, Activity, Communities.
     const home = resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true }).nav;
     expect(home.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["dashboard", "/account/welcome", true], ["activity", "/account/activity", false]]);
-    expect(phoneDockRow(home).pills?.items).toHaveLength(2);
+    expect(phoneDockRow(home).pills).toBeNull();
+    expect(freeTabRow(home.tab!).sections.map((section) => [section.id, section.label, section.active])).toEqual([["dashboard", "phoneDashboard", true], ["activity", "phoneActivity", false], ["yours", "communities", false]]);
     const events = resolveFreePhoneNavigation({ tab: "events", signedIn: true }).nav;
     expect(events.section?.items).toHaveLength(3);
     const discover = resolveFreePhoneNavigation({ tab: "discover", signedIn: true, discover: { hrefs, active: "all" } }).nav;
-    expect(phoneDockRow(discover).pills?.items).toHaveLength(4);
+    expect(phoneDockRow(discover).pills).toBeNull();
+    expect(freeTabRow(discover.tab!).sections.map((section) => section.id)).toEqual(["all", "community", "course", "product"]);
   });
   it("keeps the + on a Home section page even without pills", () => {
     const nav = { section: { id: "s", label: "overview" as NavLabelKey, items: [], href: "/", active: true }, create: [{ id: "g", label: "office" as NavLabelKey, items: [] }],

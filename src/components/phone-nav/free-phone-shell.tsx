@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo } from "react";
-import { resolveFreePhoneNavigation, type FreeCreateOptions, type FreeDiscoverPage, type FreeTabId } from "@/lib/navigation";
+import { freeTabRow, resolveFreePhoneNavigation, type FreeCreateOptions, type FreeDiscoverPage, type FreeTabId } from "@/lib/navigation";
+import { useTranslations } from "next-intl";
 import { FreeAccountMenu } from "./free-account-menu";
 import { PhoneDock } from "./phone-nav";
 import { PhoneSearch } from "./search";
@@ -20,12 +21,17 @@ export type FreePhoneProps = { tab: FreeTabId; page?: string; signedIn: boolean;
 function useFreeNavigation({ tab, page, signedIn, discover, create }: FreePhoneProps) {
   return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create }), [tab, page, signedIn, discover, create]);
 }
+/**
+ * The free app's one-row header (founder's People reference, 18 Dec 2026): the profile button, the open tab as the title and search, then the open tab's pages as
+ * plain underline tabs (`freeTabRow`) under it. The page's frame supplies the rule, the header colour and the padding (`freePhoneHeaderClass`).
+ */
 export function FreePhoneHeader(props: FreePhoneProps) {
-  const { nav, search } = useFreeNavigation(props);
-  return <div data-free-phone-header="" className="flex w-full items-center gap-[9px] lg:hidden">
-    <div className="flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} /></div>
-    {nav.tab && <PhoneSectionPills tab={nav.tab} />}
+  const { nav, search } = useFreeNavigation(props), t = useTranslations("ComponentsAppShell");
+  return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
+    <div data-phone-account="" className="-mx-[5px] -my-[0.5px] flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} /></div>
+    {nav.tab && <span data-phone-destination="" className="min-w-0 flex-1 truncate text-[21px] leading-[43px] font-[680] tracking-[-0.7px]">{t(nav.tab.label)}</span>}
     <PhoneSearch tabs={search} />
+    {nav.tab && <div className="mt-2 flex basis-full"><PhoneSectionPills tab={freeTabRow(nav.tab)} pageMenu /></div>}
   </div>;
 }
 export function FreePhoneDock(props: FreePhoneProps) {
