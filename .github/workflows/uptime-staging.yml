@@ -14,6 +14,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
+    # Forks copy the schedule; only this repository checks its own staging.
+    if: github.repository == 'bumbmatei-sys/harvest-v2'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
