@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { calendarMarkColors as k, driveMarkColors as d, mailMarkColors as c } from "@/lib/theme-registry";
 import type { OfficePlatform } from "@/lib/office/mail";
 import { HarvestLogo } from "@/components/brand/harvest-logo";

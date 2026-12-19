@@ -1,7 +1,6 @@
 /** Derived from Shadcn UI Kit item onboarding-screen3 (premium), registry retrieved 2026-12-18, approved 2026-12-17 (Start a ministry wizard). Local changes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
