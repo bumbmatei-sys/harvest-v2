@@ -25,7 +25,7 @@ export const maxQuickActions = 8;
 export const defaultQuickActions: readonly QuickActionId[] = ["task", "event", "person", "socialPost"];
 const defaultQuickCount = 4;
 
-/** The collapsible groups of the ministry Home (founder's navigation reference, 19 Dec 2026); a collapsed one stays collapsed for this person (0257). */
+/** The collapsible groups of the ministry Home (founder's navigation reference, 19 Dec 2026); a collapsed one stays collapsed for this person (0263). */
 export const homeGroupIds = ["favorites", "myWork", "activeProjects", "recent", "pinned"] as const;
 export type HomeGroupId = typeof homeGroupIds[number];
 /** The most apps a person can pin to Home. */

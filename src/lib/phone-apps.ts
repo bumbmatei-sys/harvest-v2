@@ -3,7 +3,7 @@ import { navEntries, visibleTo, type NavEntry, type NavFeature } from "./navigat
 import type { Audience } from "./audience";
 
 /**
- * The phone app grid's apps (founder's navigation reference, 19 Dec 2026). The ids are what a person's Home favorites store (home_layouts.favorites, 0257),
+ * The phone app grid's apps (founder's navigation reference, 19 Dec 2026). The ids are what a person's Home favorites store (home_layouts.favorites, 0263),
  * so the database check and `src/lib/home-layout.ts` use this list; a unit test keeps the SQL and the list equal. People is a dock destination as well
  * and can still be a favorite.
  */
@@ -95,3 +95,11 @@ export const personalTools: readonly PersonalApp[] = [
   { id: "settings", label: "settings", icon: Settings, tone: "slate", href: "/account/preferences", active: under("/account/preferences", "/account/profile") },
 ];
 export const toolsPlaceholder = { icon: LayoutGrid };
+
+/** The personal app's pinnable tools (those with a screen today) and Home groups, saved on the person's own profile (`user_profiles.personal_favorites`, 0263). */
+export const personalAppIds = ["bible", "library", "learning", "notes", "saved", "events", "serving", "prayer", "churches", "communities", "calendar", "settings"] as const;
+export type PersonalAppId = typeof personalAppIds[number];
+export const personalGroupIds = ["favorites", "continueLearning", "myCommunities", "upcomingEvents", "recentlySaved"] as const;
+export type PersonalGroupId = typeof personalGroupIds[number];
+/** What a person pins before choosing: the reference's first tools that have a screen. */
+export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "events"];

@@ -1,0 +1,44 @@
+name: Uptime staging
+# A small uptime check we own (U01-12, free monitoring; docs/runbooks/monitoring-free.md). Every 30 minutes it asks the staging site for two cheap pages. When
+# either does not answer 200 after three tries the run FAILS, and GitHub's own notification email for a failed run is the alert. It sends nothing else, calls no
+# third-party service and uses no secret: the origin is the public value already in cloudflare/staging.json.
+# Scheduled runs happen on the default branch only; Run workflow (workflow_dispatch) checks by hand.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: uptime-staging
+  cancel-in-progress: false
+jobs:
+  check:
+    # Forks copy the schedule; only this repository checks its own staging.
+    if: github.repository == 'bumbmatei-sys/harvest-v2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: cloudflare/staging.json
+          sparse-checkout-cone-mode: false
+      - name: Staging answers
+        run: |
+          set -euo pipefail
+          origin=$(jq -r .CF07_STAGING_ORIGIN cloudflare/staging.json)
+          case "$origin" in https://*) ;; *) echo "No https staging origin in cloudflare/staging.json"; exit 1 ;; esac
+          # /sign-in is the signed-out page (no database read) and /manifest.webmanifest a dynamic route with no database: both are cheap and both need the Worker to be up.
+          # There is no /api/health route; adding one that touches the database would wake Neon's free compute on every check, so it is a separate decision.
+          failed=0
+          for path in /sign-in /manifest.webmanifest; do
+            ok=0
+            for attempt in 1 2 3; do
+              status=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$origin$path" || true)
+              echo "$path attempt $attempt: HTTP ${status:-none}"
+              if [ "$status" = "200" ]; then ok=1; break; fi
+              sleep 15
+            done
+            if [ "$ok" != "1" ]; then failed=1; fi
+          done
+          if [ "$failed" = "1" ]; then echo "::error::Staging did not answer 200 on every check"; exit 1; fi

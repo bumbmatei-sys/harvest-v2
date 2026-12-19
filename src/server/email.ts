@@ -92,15 +92,22 @@ export function signInRoute(to: string, staging?: StagingRealSignInMail | null):
 }
 
 export async function sendSignInCode(email: string, otp: string, locale: Locale = "en", config?: MailConfig, staging?: StagingRealSignInMail | null) {
+  await sendCodeMail(email, message("Email.signInSubject", undefined, locale), message("Email.signInBody", { otp }, locale), config, staging);
+}
+
+/** The code that confirms a new sign-in address (Settings → Account). Same routing and failure behaviour as a sign-in code. */
+export async function sendEmailChangeCode(email: string, code: string, locale: Locale = "en", config?: MailConfig, staging?: StagingRealSignInMail | null) {
+  await sendCodeMail(email, message("Email.changeEmailSubject", undefined, locale), message("Email.changeEmailBody", { code }, locale), config, staging);
+}
+
+async function sendCodeMail(email: string, subject: string, text: string, config?: MailConfig, staging?: StagingRealSignInMail | null) {
   const route = signInRoute(email, staging);
   try {
     if (route === "refused") {
       console.warn("staging_sign_in_email_refused");
       throw new Error("EMAIL_RECIPIENT_REFUSED");
     }
-    await emailSender(route === "real" ? staging!.mail : config ?? mailConfigFromEnvironment()).send({
-      to: email, subject: message("Email.signInSubject", undefined, locale), text: message("Email.signInBody", { otp }, locale),
-    });
+    await emailSender(route === "real" ? staging!.mail : config ?? mailConfigFromEnvironment()).send({ to: email, subject, text });
     if (route === "real") console.log("staging_real_sign_in_email_sent", { to: maskAddress(email) });
   } catch {
     throw new Error(message("Errors.emailDeliveryFailedPleaseTryAgainLater"));

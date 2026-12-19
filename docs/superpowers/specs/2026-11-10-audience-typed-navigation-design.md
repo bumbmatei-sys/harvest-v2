@@ -1,6 +1,6 @@
 # Three-audience workspace onboarding and typed module navigation — design
 
-Status: design approved by the founder on 10 November 2026. PR A merged as #51 (plan `docs/superpowers/plans/2026-11-10-typed-navigation-pr-a.md`); PR B and PR C ship together (founder decision 11 Nov, plan `docs/superpowers/plans/2026-11-11-audience-and-ministry-wording-pr-bc.md`). Planning only: no code, migration, merge, deployment or production activation is authorized by this document.
+Status: design approved by the founder on 10 November 2026. PR A merged as #51 (plan `docs/superpowers/plans/2026-11-10-typed-navigation-pr-a.md`); PR B and PR C ship together (founder decision 11 Nov, plan `docs/superpowers/plans/2026-11-11-audience-and-ministry-wording-pr-bc.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-11-audience-and-ministry-wording-pr-bc.md`)). Planning only: no code, migration, merge, deployment or production activation is authorized by this document.
 
 Position in the approved sequence: item 4 of the first proposed sequence in [the audit proposal](../../plans/professional-v1-audit-proposal.md) (shared filters and HC-06 are merged). It extends the existing `AppShell`; it does not create a second shell. Harvest Connect continues with HC-08 afterwards.
 

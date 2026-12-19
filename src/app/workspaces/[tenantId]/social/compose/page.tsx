@@ -7,7 +7,7 @@ import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { Composer } from "@/components/social/composer";
 
-type Props = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ draft?: string }> };
+type Props = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ draft?: string; text?: string }> };
 
 // Social Publish screen. 404 before any session work while the non-production gate is closed; owner and admin only; the data comes from the Publish routes.
 export default async function ComposePage({ params, searchParams }: Props) {
@@ -16,6 +16,6 @@ export default async function ComposePage({ params, searchParams }: Props) {
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "social:schedule")) return <AccessState />;
-  const draft = (await searchParams).draft;
-  return <Composer tenantId={tenantId} ministryName={workspace.name} initialDraftId={draft && uuidInput.safeParse(draft).success ? draft : null} />;
+  const { draft, text } = await searchParams;
+  return <Composer tenantId={tenantId} ministryName={workspace.name} initialDraftId={draft && uuidInput.safeParse(draft).success ? draft : null} initialText={(text ?? "").slice(0, 2000)} />;
 }

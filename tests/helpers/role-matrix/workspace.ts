@@ -68,6 +68,12 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     verify: (text) => expect(JSON.parse(text).timeZone).toBe("America/Denver"),
   },
   {
+    path: "/name", method: "PATCH", ...settings, tables: [workspaces],
+    // The shared fixture keeps its name: the profile cases read it back.
+    prepare: () => ({ body: { name: ownName } }),
+    verify: (text) => expect(JSON.parse(text)).toEqual({ name: ownName }),
+  },
+  {
     path: "/invitations", method: "GET", ...manageMembers, prepare: () => ({ excluded: [otherInvite] }),
     verify: (text) => expect(text).toContain(ownInvite),
   },

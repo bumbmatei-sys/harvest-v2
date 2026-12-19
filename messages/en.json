@@ -1118,6 +1118,7 @@
     "blogNotReady": "Add a title, an address and some text before publishing.",
     "reviewAlreadyRequested": "A review request is already open.",
     "reviewRequestLimited": "Too many review requests today. Try again tomorrow.",
+    "emailChangeLimited": "Too many email change requests today. Try again tomorrow.",
     "rightsExtensionNotAllowed": "The deadline can be extended once, with a reason, before the first deadline and to no more than three months after receipt.",
     "rightsRefusalReasonRequired": "Choose a reason when refusing a request, and only then.",
     "rightsExportNotReady": "Export needs an open, verified access or portability request linked to a person who is not erased.",
@@ -1148,7 +1149,13 @@
     "language": "Language",
     "automatic": "Use browser language",
     "languages": {
-      "en": "English"
+      "en": "English",
+      "ro": "Română",
+      "de": "Deutsch",
+      "es": "Español",
+      "fr": "Français",
+      "pt": "Português",
+      "sw": "Kiswahili"
     },
     "help": "Your language preference follows your account. English is currently available. Browser language is used when no preference is saved.",
     "save": "Save profile",
@@ -1212,7 +1219,9 @@
   },
   "Email": {
     "signInSubject": "Your Harvest sign-in code",
-    "signInBody": "Your Harvest sign-in code is {otp}. It expires in 10 minutes. If you did not request it, ignore this email."
+    "signInBody": "Your Harvest sign-in code is {otp}. It expires in 10 minutes. If you did not request it, ignore this email.",
+    "changeEmailSubject": "Confirm your new Harvest email address",
+    "changeEmailBody": "Your Harvest confirmation code is {code}. It expires in 10 minutes. If you did not request it, ignore this email and nothing changes."
   },
   "Pwa": {
     "title": "Offline | Harvest",
@@ -9863,7 +9872,7 @@
       "handle": "Address name",
       "handleChecking": "Checking…",
       "handleAvailable": "Available.",
-      "handleLocked": "Unpublish to change the address.",
+      "handleLocked": "Your address is permanent once published.",
       "checklist": "Before you publish",
       "checkName": "Add your name",
       "checkBlock": "Show at least one link or block",
@@ -9876,7 +9885,6 @@
         "reserved": "That address is reserved.",
         "taken": "That address is already taken."
       },
-      "prefix": "/l/",
       "checkPhoto": "Add a profile photo"
     },
     "tabs": {
@@ -9948,7 +9956,6 @@
       "summary": "Your page",
       "edit": "Edit",
       "blocks": "{count, plural, one {# block shown} other {# blocks shown}}",
-      "address": "/l/{handle}",
       "views": "Page views",
       "clicks": "Link clicks",
       "last30": "Last 30 days",
@@ -12211,7 +12218,7 @@
       "reason": "Reason",
       "note": "Details",
       "page": "Page",
-      "pageRef": "Link in bio /l/{ref}",
+      "pageRef": "Link in bio {ref}",
       "reported": "Reported",
       "giving": "Giving details",
       "actions": "Actions",
@@ -13781,7 +13788,8 @@
     "markRead": "Mark as read",
     "addTask": "+ Add",
     "calendarLink": "Calendar",
-    "couldNotUpdate": "Could not update. Try again."
+    "couldNotUpdate": "Could not update. Try again.",
+    "savedDraft": "Saved draft"
   },
   "CampaignCharts": {
     "title": "Project charts",
@@ -13852,8 +13860,17 @@
     "privacy": "Privacy and data"
   },
   "PersonalHome": {
-    "join": "Join", "forYourDay": "For your day", "readChapter": "Read chapter", "verseLine": "{reference} · {version}", "verseQuote": "“{text}”",
-    "events": { "title": "Events", "upcomingEmpty": "No upcoming events.", "goingEmpty": "You are not going to any events yet.", "pastEmpty": "No past events." },
+    "join": "Join",
+    "forYourDay": "For your day",
+    "readChapter": "Read chapter",
+    "verseLine": "{reference} · {version}",
+    "verseQuote": "“{text}”",
+    "events": {
+      "title": "Events",
+      "upcomingEmpty": "No upcoming events.",
+      "goingEmpty": "You are not going to any events yet.",
+      "pastEmpty": "No past events."
+    },
     "greeting": "Good to see you, {name}.",
     "greetingNoName": "Good to see you.",
     "greetingLine": "A little space to grow today.",
@@ -15649,5 +15666,454 @@
       "title": "Record"
     },
     "newProject": "New project"
+  },
+  "Onboarding": {
+    "brand": "Harvest",
+    "back": "Go back",
+    "skip": "Skip",
+    "continue": "Continue",
+    "next": "Next",
+    "getStarted": "Get started",
+    "step": "Step {n} of {total}",
+    "welcome": {
+      "haveAccount": "I already have an account",
+      "title": "What brings you here?",
+      "lead": "Choose where to start. You can use both with one account.",
+      "personalTitle": "Grow in my faith",
+      "personalTicks": {
+        "0": "Read the Bible and take notes",
+        "1": "Find churches and join communities",
+        "2": "Explore courses and ways to serve"
+      },
+      "personalBadge": "Free forever",
+      "ministryTitle": "Start or manage a ministry",
+      "ministryTicks": {
+        "0": "Organize people, projects, and giving",
+        "1": "Build communities and teach courses",
+        "2": "Communicate with your team"
+      },
+      "ministryBadge": "Free to start",
+      "show": "Show me",
+      "footer": "One Harvest account. Switch anytime."
+    },
+    "tour": {
+      "personal": {
+        "bible": {
+          "eyebrow": "Your Bible",
+          "title": "Make time for Scripture",
+          "body": "Read the Bible, highlight verses, and keep your notes with you wherever you go."
+        },
+        "church": {
+          "eyebrow": "Discover",
+          "title": "Find a church near you",
+          "body": "Explore churches, service times, and gatherings in a city you choose."
+        },
+        "community": {
+          "eyebrow": "Community",
+          "title": "Grow together",
+          "body": "Join a community, stay in touch, and see what’s happening this week."
+        },
+        "course": {
+          "eyebrow": "Your library",
+          "title": "Keep learning",
+          "body": "Continue a course, revisit a lesson, or return to something you saved."
+        },
+        "serve": {
+          "eyebrow": "Serving",
+          "title": "Put your faith into action",
+          "body": "Find opportunities to serve and use your gifts to help others."
+        }
+      },
+      "ministry": {
+        "workspace": {
+          "eyebrow": "Your workspace",
+          "title": "Bring your ministry together",
+          "body": "Keep your people, projects, and next steps in one place."
+        },
+        "people": {
+          "eyebrow": "People",
+          "title": "Remember every conversation",
+          "body": "Organize contacts, keep notes, and know who needs a follow-up."
+        },
+        "projects": {
+          "eyebrow": "Projects",
+          "title": "Plan your next outreach",
+          "body": "Bring tasks, gatherings, budgets, and response forms into one project."
+        },
+        "giving": {
+          "eyebrow": "Giving",
+          "title": "See where support goes",
+          "body": "Track gifts and expenses alongside the project they belong to."
+        },
+        "courses": {
+          "eyebrow": "Community & courses",
+          "title": "Make disciples beyond the event",
+          "body": "Create a community, teach a course, and help people take their next step."
+        },
+        "inbox": {
+          "eyebrow": "Inbox & publishing",
+          "title": "Stay connected",
+          "body": "Keep conversations together and prepare your next update for the people you serve."
+        }
+      }
+    },
+    "email": {
+      "title": "Enter your email",
+      "lead": "Sign up or sign in to get started.",
+      "label": "Email address",
+      "placeholder": "you@email.com",
+      "note": "Start free · No card or deadline",
+      "sendFailed": "We couldn’t send the code. Please try again.",
+      "connectionFailed": "Could not connect. Please try again."
+    },
+    "verify": {
+      "title": "Check your email",
+      "leadBefore": "Enter the six-digit code for",
+      "leadAfter": "{email}.",
+      "label": "Six-digit verification code",
+      "invalid": "Incorrect code. Please try again.",
+      "resend": "Resend code",
+      "resendIn": "Resend code in {n}s",
+      "resent": "A new code is on its way.",
+      "different": "Use a different email",
+      "digit": "Digit {n}"
+    },
+    "verified": {
+      "title": "Email verified",
+      "newLead": "Let’s make Harvest yours.",
+      "backLead": "Welcome back to Harvest."
+    },
+    "profile": {
+      "eyebrow": "Your profile",
+      "title": "What should we call you?",
+      "lead": "Tell us a little about yourself. You can edit these details later.",
+      "name": "Display name",
+      "namePlaceholder": "Your name",
+      "language": "Preferred language",
+      "city": "City · Optional",
+      "cityPlaceholder": "Your city",
+      "note": "Your personal details stay private unless you choose to share them.",
+      "saveFailed": "We couldn’t save your profile. Please try again."
+    },
+    "languages": {
+      "en": "English",
+      "ro": "Română",
+      "de": "Deutsch",
+      "es": "Español",
+      "fr": "Français",
+      "pt": "Português",
+      "sw": "Kiswahili"
+    },
+    "pgoal": {
+      "eyebrow": "Personal · Free forever",
+      "title": "Where would you like to start?",
+      "lead": "Choose one thing to explore first.",
+      "own": "Explore on my own",
+      "goals": {
+        "church": "Find a local church",
+        "community": "Join a Christian community",
+        "bible": "Read the Bible",
+        "courses": "Explore Christian courses",
+        "serve": "Find opportunities to serve"
+      }
+    },
+    "type": {
+      "eyebrow": "Ministry workspace",
+      "title": "What kind of ministry is it?",
+      "lead": "We’ll tailor your workspace to you. You can change this later.",
+      "types": {
+        "church": "Church",
+        "evangelist": "Evangelist",
+        "missionary": "Missionary",
+        "ministry": "Ministry / nonprofit",
+        "creator": "Christian creator",
+        "other": "Other"
+      }
+    },
+    "org": {
+      "title": "What’s your ministry called?",
+      "lead": "Choose a name your team will recognize.",
+      "name": "Ministry name",
+      "namePlaceholder": "e.g. Living Hope Ministries",
+      "zone": "Time zone",
+      "startFree": "Start for free",
+      "noCard": "No credit card required.",
+      "note": "Add a logo, team members, and public details later."
+    },
+    "mgoal": {
+      "title": "What would you like to do first?",
+      "lead": "We’ll take you straight there after setup.",
+      "home": "Take me to Home instead",
+      "goals": {
+        "church": {
+          "0": "Connect with my congregation",
+          "1": "Organize church events",
+          "2": "Manage giving",
+          "3": "Build a community"
+        },
+        "evangelist": {
+          "0": "Prepare an outreach",
+          "1": "Collect salvation responses",
+          "2": "Organize follow-up",
+          "3": "Raise ministry funds"
+        },
+        "missionary": {
+          "0": "Plan a mission trip",
+          "1": "Manage ministry partners",
+          "2": "Raise ministry funds",
+          "3": "Create a discipleship community"
+        },
+        "ministry": {
+          "0": "Organize projects",
+          "1": "Manage contacts",
+          "2": "Coordinate volunteers",
+          "3": "Raise funds"
+        },
+        "creator": {
+          "0": "Create a course",
+          "1": "Build a community",
+          "2": "Publish content",
+          "3": "Offer digital resources"
+        },
+        "other": {
+          "0": "Organize projects",
+          "1": "Manage relationships",
+          "2": "Create a community",
+          "3": "Publish content"
+        }
+      }
+    },
+    "plan": {
+      "title": "Start your ministry for free",
+      "lead": "Get started today and upgrade when you need more.",
+      "free": "Free",
+      "noCard": "No card required",
+      "price": "$0",
+      "perMonth": " / month",
+      "ticks": {
+        "0": "1 admin and 100 contacts",
+        "1": "1 active project and 50 tasks",
+        "2": "1 community with up to 50 members",
+        "3": "1 active course",
+        "4": "1 form, QR code, event and fundraiser",
+        "5": "500 MB of storage"
+      },
+      "firstStep": "Your first step",
+      "note": "Your personal account remains free forever.",
+      "continueFree": "Continue for free",
+      "viewPlans": "View plans",
+      "soon": "Coming soon",
+      "createFailed": "We couldn’t create your ministry. Please try again."
+    },
+    "plans": {
+      "title": "Plans are coming soon",
+      "lead": "For now, you can get started with the free workspace.",
+      "eyebrow": "Harvest for ministries",
+      "freeBody": "Everything you need to begin organizing your ministry.",
+      "available": "Available",
+      "paid": "Paid plans",
+      "paidBody": "More room for your team, projects, contacts, and communication.",
+      "ticks": {
+        "0": "Additional team members",
+        "1": "Higher workspace limits",
+        "2": "Social publishing and newsletters",
+        "3": "More storage and automation"
+      },
+      "backFree": "Back to free plan"
+    },
+    "scene": {
+      "faceA": "AM",
+      "faceB": "JR",
+      "faceC": "EL",
+      "faceMore": "+8",
+      "faceJS": "JS",
+      "projects": "Projects",
+      "summerOutreach": "Summer outreach",
+      "goTogether": "Go together",
+      "mission": "MISSION",
+      "teamGathering": "Team gathering",
+      "saturday": "Saturday",
+      "followUp": "Follow-up",
+      "threeTasks": "3 tasks",
+      "giving": "Giving",
+      "amount": "$3,150",
+      "people": "People",
+      "ministryTeam": "Ministry team",
+      "sermon": "The Sermon\non the Mount",
+      "bibleStudy": "BIBLE STUDY",
+      "walkingWithJesus": "Walking with Jesus",
+      "lesson3of8": "Lesson 3 of 8",
+      "myCommunities": "My communities",
+      "youngAdults": "Young Adults",
+      "matthew5": "Matthew 5",
+      "v14": "14",
+      "verse14": "Ye are the light of the world. A city that is set on an hill cannot be hid.",
+      "v16": "16",
+      "verse16Mark": "Let your light so shine before men",
+      "ellipsis": "…",
+      "kjv": "King James Version",
+      "highlight": "Highlight",
+      "addNote": "+ Note",
+      "save": "Save",
+      "savedToLibrary": "Saved to your library",
+      "orlando": "Orlando, Florida",
+      "graceChurch": "Grace Church",
+      "sunday10": "SUNDAY · 10 AM",
+      "downtown": "Downtown · 2.4 mi",
+      "viewChurch": "View church",
+      "hopeFellowship": "Hope Fellowship",
+      "sunday11": "Sunday · 11 AM",
+      "anna": "Anna",
+      "today942": "Today · 9:42 AM",
+      "annaMessage": "We’re meeting at 7 tonight. Bring your Bible and a friend!",
+      "bibleStudyEvent": "Bible study",
+      "friday7": "Friday · 7:00 PM",
+      "going": "Going",
+      "addedToCalendar": "Added to your calendar",
+      "foundations": "Foundations of Faith",
+      "course": "COURSE",
+      "learningToPray": "Learning to pray",
+      "lesson3of8Time": "Lesson 3 of 8 · 12 min",
+      "lifeOfJesus": "The life of Jesus",
+      "sixLessons": "6 lessons",
+      "discipleshipGuide": "A guide to discipleship",
+      "readingGuide": "Reading guide",
+      "serveCity": "Serve the city",
+      "opportunities": "OPPORTUNITIES",
+      "communityOutreach": "Community outreach",
+      "saturdayHours": "Saturday · 10 AM – 2 PM",
+      "volunteersWelcome": "Volunteers welcome",
+      "hospitality": "Hospitality team",
+      "exploreWays": "Explore ways to help",
+      "everythingInOne": "Everything in one workspace",
+      "jordanSmith": "Jordan Smith",
+      "ministryPartner": "Ministry partner",
+      "lastConversation": "Last conversation",
+      "jordanNote": "Interested in joining our next outreach.",
+      "volunteer": "Volunteer",
+      "orlandoTag": "Orlando",
+      "followUpJordan": "Follow up with Jordan",
+      "tomorrow10": "Tomorrow · 10:00 AM",
+      "reminderAdded": "Reminder added",
+      "project": "PROJECT",
+      "teamTasks": "Team tasks",
+      "confirmVenue": "Confirm the venue",
+      "completed": "Completed",
+      "volunteerBriefing": "Volunteer briefing",
+      "friday6": "Friday · 6 PM",
+      "responseForm": "Response form",
+      "draft": "Draft",
+      "summerGifts": "Summer outreach · Gifts",
+      "expenses": "Expenses",
+      "expenseAmount": "$850",
+      "remaining": "Remaining",
+      "remainingAmount": "$2,300",
+      "newGift": "New gift",
+      "giftLine": "$150 · Summer outreach",
+      "recordedInFinance": "Recorded in Finance",
+      "inbox": "Inbox",
+      "threeNew": "3 new",
+      "communityMessage": "Community message",
+      "canIJoin": "Can I join the outreach?",
+      "teamEmail": "Team email",
+      "venueConfirmed": "Venue confirmed",
+      "comment": "Comment",
+      "prayingNote": "We’ll be praying!",
+      "newPostDraft": "New post · Draft",
+      "postBody": "Thank you to everyone who served with us this weekend.",
+      "draftSaved": "Draft saved"
+    },
+    "draft": {
+      "badge": "Free workspace",
+      "lead": "Your workspace is ready. Let’s take your first step.",
+      "name": "Name or title",
+      "namePlaceholder": "Enter a name",
+      "tools": "Available project tools",
+      "toolList": [
+        "Tasks",
+        "Team",
+        "Events",
+        "Response forms",
+        "Follow-up",
+        "Budget"
+      ],
+      "note": "Saved as a draft. Nothing is published or sent.",
+      "save": "Save draft",
+      "home": "Go to Home",
+      "saveFailed": "We couldn’t save the draft. Try again.",
+      "titles": {
+        "church": {
+          "0": "Add a contact",
+          "1": "Create a gathering",
+          "2": "Record a gift",
+          "3": "Create a community"
+        },
+        "evangelist": {
+          "0": "Create an outreach project",
+          "1": "Create a response form",
+          "2": "Schedule a follow-up",
+          "3": "Create a fundraiser"
+        },
+        "missionary": {
+          "0": "Create a mission trip",
+          "1": "Add a ministry partner",
+          "2": "Create a fundraiser",
+          "3": "Create a discipleship community"
+        },
+        "ministry": {
+          "0": "Create a project",
+          "1": "Add a contact",
+          "2": "Organize volunteers",
+          "3": "Create a fundraiser"
+        },
+        "creator": {
+          "0": "Create a course",
+          "1": "Create a community",
+          "2": "Draft a post",
+          "3": "Create a resource"
+        },
+        "other": {
+          "0": "Create a project",
+          "1": "Add a contact",
+          "2": "Create a community",
+          "3": "Draft a post"
+        }
+      }
+    },
+    "landing": {
+      "badge": "Personal",
+      "eyebrow": "Welcome to Harvest",
+      "lead": "Your account is ready.",
+      "discover": "DISCOVER",
+      "example": "Example",
+      "save": "Save for later",
+      "saved": "Saved",
+      "saveFailed": "We couldn’t save that. Try again.",
+      "highlight": "Highlight verse {n}",
+      "highlighted": "Highlight saved",
+      "bibleLine": "{reference} · {version}",
+      "verse": "{n}",
+      "home": "Go to Home",
+      "saveLabel": "Save {name} for later",
+      "highlightFailed": "We couldn’t save the highlight. Try again.",
+      "examples": {
+        "church": {
+          "name": "Grace Church",
+          "meta": "Sunday · 10 AM"
+        },
+        "community": {
+          "name": "Young Adults",
+          "meta": "Weekly · Friday evenings"
+        },
+        "courses": {
+          "name": "Foundations of Faith",
+          "meta": "8 lessons · Beginner"
+        },
+        "serve": {
+          "name": "Community outreach",
+          "meta": "Explore ways to help"
+        }
+      }
+    }
   }
 }

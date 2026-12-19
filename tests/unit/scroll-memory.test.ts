@@ -68,14 +68,13 @@ describe("what a tab remembers is for one person (U01-09)", () => {
     expect([...storage.data.keys()].sort()).toEqual(["hv:user", "other"]);
     expect(storage.data.get("hv:user")).toBe("u2");
   });
-  it("forgets the phone dock's last tool and personal favorites at sign-out (localStorage, hv: prefix) and not other keys", async () => {
-    const { toolKey, favoritesKey, writeLastTool, readLastTool, writePersonalFavorites, readPersonalFavorites } = await import("../../src/lib/phone-memory");
+  it("forgets the phone dock's last tool at sign-out (localStorage, hv: prefix) and not other keys", async () => {
+    const { toolKey, writeLastTool, readLastTool } = await import("../../src/lib/phone-memory");
     const storage = store({ other: "keep" });
     vi.stubGlobal("window", { dispatchEvent: () => true });
-    writeLastTool("u1", "ministry", "finance", storage); writeLastTool("u1", "personal", "bible", storage); writePersonalFavorites("u1", ["bible", "nope", "bible"], storage);
+    writeLastTool("u1", "ministry", "finance", storage); writeLastTool("u1", "personal", "bible", storage);
     expect(readLastTool("u1", "ministry", storage)).toBe("finance");
-    expect(readPersonalFavorites("u1", ["bible", "notes"], storage)).toEqual(["bible"]);
-    expect([...storage.data.keys()].sort()).toEqual([favoritesKey("u1"), "other", toolKey("u1", "ministry"), toolKey("u1", "personal")].sort());
+    expect([...storage.data.keys()].sort()).toEqual(["other", toolKey("u1", "ministry"), toolKey("u1", "personal")].sort());
     forgetRemembered(storage);
     expect([...storage.data.keys()]).toEqual(["other"]);
     vi.unstubAllGlobals();

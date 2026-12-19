@@ -2,6 +2,7 @@ import { sharedScope } from "./shared-scope";
 import { blogPath } from "./blog";
 import { publicLinkUrls } from "./connect-links";
 import { publicFilePath } from "./files";
+import { bioPath } from "./link-in-bio";
 
 export interface SiteAddressEnvironment {
   BETTER_AUTH_URL?: string;
@@ -128,7 +129,8 @@ export const connectLinks = (link: Parameters<typeof publicLinkUrls>[1]) => publ
 export const blogLink = (handle: string, slug?: string) => appLink(blogPath(handle, slug));
 export const blogRssLink = (handle: string) => appLink(`${blogPath(handle)}/rss.xml`);
 export const blogImageLink = (handle: string, id: string) => appLink(`${blogPath(handle)}/images/${segment(id)}`);
-export const bioLink = (handle: string) => new URL(`/@${segment(handle)}`, marketingOrigin()).href;
+export { bioPath };
+export const bioLink = (handle: string) => new URL(bioPath(handle), marketingOrigin()).href;
 /** The address a creator page or a catalogue item is shared at. With no configured app address (a local run) the path alone is returned, so a screen still has something to show. */
 const shareable = (path: string) => (appOriginIfConfigured() ? appLink(path) : path);
 export const creatorLink = (tenant: string) => shareable(`/creators/${segment(tenant)}`);

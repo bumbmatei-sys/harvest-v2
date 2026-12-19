@@ -1,6 +1,6 @@
 # Communities C15b: notification email, digests and unsubscribe (design)
 
-Status: approved by the founder on 13 Nov 2026 ("Important instant, digest opt-in"; backend only). Plan: `docs/superpowers/plans/2026-11-13-communities-c15b-email.md`. Migration `0042_community_email`. Builds on C15a (#67, migration 0041).
+Status: approved by the founder on 13 Nov 2026 ("Important instant, digest opt-in"; backend only). Plan: `docs/superpowers/plans/2026-11-13-communities-c15b-email.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-13-communities-c15b-email.md`). Migration `0042_community_email`. Builds on C15a (#67, migration 0041).
 
 References: C15a design (`2026-11-12-communities-c15a-notifications-design.md`, founder decision 1), PRD §6.7, ADR 0013 §4a.
 

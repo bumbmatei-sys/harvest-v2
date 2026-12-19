@@ -105,4 +105,13 @@ test("personal dock: Home, Discover, Connect (coming soon), the grid with tools 
   await expect(page.locator("[data-app-grid]").getByRole("button", { name: "Prayer, coming soon" })).toBeDisabled();
   await expect(page.locator("[data-app-grid]").getByRole("link", { name: "Bible" })).toHaveAttribute("href", "/bible");
   await checks(page, "personal-grid");
+  // Edit pins to the person's own profile: the choice survives a reload.
+  await page.locator("[data-app-edit]").click();
+  const notes = page.locator("[data-app-grid]").getByRole("button", { name: /^Notes, / });
+  const was = await notes.getAttribute("aria-pressed");
+  const saved = page.waitForResponse((r) => r.url().includes("/api/account/home-prefs") && r.request().method() === "PUT");
+  await notes.click();
+  expect((await saved).ok()).toBe(true);
+  const prefs = await (await page.request.get("/api/account/home-prefs")).json();
+  expect(prefs.favorites.includes("notes")).toBe(was !== "true");
 });

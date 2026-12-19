@@ -1,6 +1,6 @@
 # Ministry type (PR B) and ministry wording (PR C) — acceptance record
 
-Design: `docs/superpowers/specs/2026-11-10-audience-typed-navigation-design.md`. Plan: `docs/superpowers/plans/2026-11-11-audience-and-ministry-wording-pr-bc.md`. Author-executed evidence; independent review pending. Founder decision (11 Nov): PR B and PR C ship together.
+Design: `docs/superpowers/specs/2026-11-10-audience-typed-navigation-design.md`. Plan: `docs/superpowers/plans/2026-11-11-audience-and-ministry-wording-pr-bc.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-11-audience-and-ministry-wording-pr-bc.md`). Author-executed evidence; independent review pending. Founder decision (11 Nov): PR B and PR C ship together.
 
 ## Outcome
 

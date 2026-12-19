@@ -17,7 +17,9 @@ import type { ConnectPurpose, formVersionStatuses, responseConsentActors, respon
 import { associationConsentPurposes } from "../lib/consent-purposes";
 import type { FollowUpCaseState } from "../lib/follow-up-cases";
 import { sql } from "drizzle-orm";
-import { pgTable, type AnyPgColumn, text, timestamp, boolean, integer, bigint, uuid, primaryKey, uniqueIndex, unique, index, foreignKey, check, jsonb, doublePrecision, date, numeric } from "drizzle-orm/pg-core";
+import { pgTable, type AnyPgColumn, text, timestamp, boolean, integer, bigint, uuid, primaryKey, uniqueIndex, unique, index, foreignKey, check, jsonb, doublePrecision, date, numeric, customType } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(), name: text("name").notNull(), email: text("email").notNull().unique(),
@@ -30,18 +32,42 @@ export const userProfiles = pgTable("user_profiles", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   cityRegion: text("city_region"),
   bio: text("bio"),
+  // Settings rework (Dec 2026): the country beside the city or region, private to the person like the rest of the profile.
+  country: text("country"),
   timeZone: text("time_zone"),
+  // 0263: the personal app's Home favorites (null = the defaults) and the Home groups the person collapsed. Lists match src/lib/phone-apps.ts.
+  personalFavorites: text("personal_favorites").array(),
+  personalCollapsedGroups: text("personal_collapsed_groups").array().notNull().default(sql`'{}'::text[]`),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
   communityCalendarHash: text("community_calendar_hash"),
   communityCalendarCreatedAt: timestamp("community_calendar_created_at", { withTimezone: true }),
+  // Settings rework: the person's own photo, a small re-encoded WebP kept on the profile row so it is deleted and exported with it. The app role
+  // may write the bytes but never select them in a query (column grant); only public.user_photo_read serves them, to the person and to people who share a ministry or community with them.
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  photoHash: text("photo_hash"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("user_profiles_community_calendar_hash_idx").on(t.communityCalendarHash).where(sql`${t.communityCalendarHash} is not null`),
   check("user_profile_community_calendar", sql`(${t.communityCalendarHash} is null and ${t.communityCalendarCreatedAt} is null)
     or (${t.communityCalendarHash} is not null and ${t.communityCalendarCreatedAt} is not null and ${t.communityCalendarHash} ~ '^[0-9a-f]{64}$')`),
   check("user_profile_bio", sql`length(${t.bio}) between 1 and 500`),
   check("user_profile_time_zone", sql`length(${t.timeZone}) between 1 and 64`),
-  check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`)]);
+  check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`),
+  check("user_profile_country", sql`${t.country} is null or length(${t.country}) between 1 and 100`),
+  check("user_profile_personal_favorites", sql`${t.personalFavorites} is null or (${t.personalFavorites} <@ ARRAY['bible','library','learning','notes','saved','events','serving','prayer','churches','communities','calendar','settings']::text[] and cardinality(${t.personalFavorites}) <= 12)`),
+  check("user_profile_personal_collapsed", sql`${t.personalCollapsedGroups} <@ ARRAY['favorites','continueLearning','myCommunities','upcomingEvents','recentlySaved']::text[] and cardinality(${t.personalCollapsedGroups}) <= 5`),
+  check("user_profile_photo", sql`(${t.photo} is null and ${t.photoMime} is null and ${t.photoHash} is null)
+    or (${t.photo} is not null and ${t.photoMime} = 'image/webp' and ${t.photoHash} ~ '^[0-9a-f]{64}$' and octet_length(${t.photo}) between 1 and 262144)`)]);
+// Settings rework: one pending email change per person. Holds only a keyed hash of the new address and the code (the address is typed again to confirm), so no
+// address is stored and nothing is left behind when the account is deleted. Rows older than the code's lifetime are replaced by the next request.
+export const emailChangeRequests = pgTable("email_change_requests", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [check("email_change_request_hash", sql`${t.codeHash} ~ '^[0-9a-f]{64}$'`), check("email_change_request_attempts", sql`${t.attempts} between 0 and 10`)]);
 // "Your data" (27 Nov): one row per self-serve export, for the rolling rate limit. Written only by public.account_export (0134); the app role has no grant.
 export const accountExportRequests = pgTable("account_export_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -5709,7 +5735,7 @@ export const homeLayouts = pgTable("home_layouts", {
   blockOrder: text("block_order").array().notNull(),
   hiddenBlocks: text("hidden_blocks").array().notNull(),
   quickActions: text("quick_actions").array().notNull(),
-  // 0257: the apps pinned to Home (null = the ministry type's defaults) and the Home groups this person collapsed. Lists match src/lib/phone-apps.ts and home-layout.ts.
+  // 0263: the apps pinned to Home (null = the ministry type's defaults) and the Home groups this person collapsed. Lists match src/lib/phone-apps.ts and home-layout.ts.
   favorites: text("favorites").array(),
   collapsedGroups: text("collapsed_groups").array().notNull().default(sql`'{}'::text[]`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

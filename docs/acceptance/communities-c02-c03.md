@@ -1,6 +1,6 @@
 # Communities C02 + C03 — acceptance record
 
-Ships in PR #57 with ADR 0013 (C01). Plan: `docs/superpowers/plans/2026-11-11-communities-c02-c03.md`. Data and access foundation only: no routes, pages or member-facing UI; Communities remain unreachable from the app.
+Ships in PR #57 with ADR 0013 (C01). Plan: `docs/superpowers/plans/2026-11-11-communities-c02-c03.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-11-communities-c02-c03.md`). Data and access foundation only: no routes, pages or member-facing UI; Communities remain unreachable from the app.
 
 ## What shipped
 

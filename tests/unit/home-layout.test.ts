@@ -12,8 +12,8 @@ describe("Edit Home layout (M19)", () => {
     expect(sql).toContain(`ARRAY[${homeBlockIds.map((id) => `'${id}'`).join(",")}]::text[]`);
   });
 
-  it("keeps the app ids and Home group ids the database checks (0257) equal to the lists", () => {
-    const sql = readFileSync("drizzle/0257_phone_favorites.sql", "utf8");
+  it("keeps the app ids and Home group ids the database checks (0263) equal to the lists", () => {
+    const sql = readFileSync("drizzle/0263_phone_favorites.sql", "utf8");
     expect(sql).toContain(`ARRAY[${ministryAppIds.map((id) => `'${id}'`).join(",")}]::text[]`);
     expect(sql).toContain(`ARRAY[${homeGroupIds.map((id) => `'${id}'`).join(",")}]::text[]`);
     expect(maxFavorites).toBe(17);
