@@ -1,6 +1,6 @@
 # Compact mobile navigation for Personal and Ministry
 
-**Proposal for design and engineering review · 19 December 2026**  
+**Proposal for design and engineering review · 19 December 2026** · Targets the `ui-rework` integration branch (founder decision 19 Dec). The founder's layout reference is `docs/design/reference/navigation/nav-reference.html`; where this PRD and that layout differ, the layout wins.  
 **Owners** Product decides placement and rollout. The shell builder owns shared navigation. Module owners retain their routes, records and actions.
 
 [Interactive reference](../design/mobile-compact/index.html) · [Navigation model](../../src/lib/compact-phone-navigation.ts) · [React hook](../../src/components/phone-nav/use-compact-phone-navigation.ts) · [Dock and page picker](../../src/components/phone-nav/compact-phone-dock.tsx) · [Tests](../../tests/unit/compact-phone-navigation.test.ts)
@@ -9,7 +9,7 @@
 
 Open the HTML file locally in a browser. GitHub displays source. From a checkout, run `python3 -m http.server 8787 --directory docs/design/mobile-compact` and open [the preview](http://localhost:8787). No sign-in, packages or service credentials are required. Reload to clear the sample data.
 
-1. In The Bumbs, open the fourth button, choose Finance and record a gift with **+**. Return Home and check the fourth icon. Open the grid again, select Edit and change a favorite.
+1. In Grace Church, open the fourth button, choose Finance and record a gift with **+**. Return Home and check the fourth icon. Open the grid again, select Edit and change a favorite.
 2. Open People, choose a person and add a follow-up. Check Tasks. Open Inbox, read a conversation and save a draft.
 3. Tap the account name and choose Personal. Open the verse, then create a note. Explore Events and switch back. The two sets of shortcuts and records stay separate.
 
@@ -35,7 +35,7 @@ This proposal changes phone placement under the existing lg breakpoint. The curr
 | Edit | Let the user toggle eligible Home favorites, including fixed links. Apply immediately, with a visible check and pressed state. Done returns to the grid. An intentionally empty list stays empty with a Customize Home action. |
 | + | Open the existing searchable Create sheet. Rank relevant actions first while retaining all allowed actions. Choosing an action opens its existing route or composer. Cancel restores the original list, filter and scroll. |
 
-Use three columns at narrow widths and four when labels fit. Allow wrapping and vertical scrolling. The mockup expands directly above the dock. The optional React component uses the shared modal PhoneSheet for focus, backdrop and dismissal. Verify this variation with Product before settling on the animation. Do not mount two independent active sheets. Back or Escape dismisses the top layer before navigating. Closing returns focus to the opener. Selecting a page moves focus to the new title. Preserve unsaved-work guards on context changes.
+Use three columns at narrow widths and four when labels fit. Allow wrapping and vertical scrolling. **Founder decision 19 Dec 2026:** the grid expands inside the dock, directly above the dock row, as in the founder's layout (`docs/design/reference/navigation/nav-reference.html` on `ui-rework`); it is not a separate bottom sheet. It still traps focus, has a backdrop that dismisses it and closes on Back or Escape. The optional React component's PhoneSheet variant is superseded. Do not mount two independent active sheets. Back or Escape dismisses the top layer before navigating. Closing returns focus to the opener. Selecting a page moves focus to the new title. Preserve unsaved-work guards on context changes.
 
 ## Personal
 
@@ -94,7 +94,7 @@ const dock = <CompactPhoneDock model={model} labels={labels} />
 ```
 
 3. Provide localized navigation, apps, close, edit and done strings and a group function keyed by group.id. Use ComponentsAppShell for existing page labels. Place pages under the title and dock in the reserved slot. Remove the old tab bar, shell pills and floating + only in that branch. Retain PhoneSearch, notifications, Back, scroll reset, safe-area padding and any page-owned controls. Reconcile section swipe with the visible page order. Disable swipe across unrelated groups and while a modal is open.
-4. Render model.favorites using each target.href and registry icon. Keep badge counts from existing authorized sources. The hook stores versioned IDs for the last tool and favorite order per mode, user and tenant. Never store messages, record IDs, search terms or URLs. A corrupt value falls back to defaults. Storage failure leaves the mounted session usable. Honor account erasure and sign-out cleanup policy. Signed-out preferences stay in memory.
+4. Render model.favorites using each target.href and registry icon. Keep badge counts from existing authorized sources. **Founder decision 19 Dec 2026:** Home favorites and collapsed Home groups are stored on the server so they follow the person across devices: `home_layouts.favorites` and `collapsed_groups` for a ministry, `personal_home_prefs` for Personal (migration 0257, the shell builder's PR A on `ui-rework`). Only the last-used tool stays on the device, under the `hv:` prefix that sign-out clears. Never store messages, record IDs, search terms or URLs. A corrupt or unknown value falls back to defaults.
 5. The shared PhoneCreateMenu controls its own modal. Do not also open a second Create sheet from dispatch. Use the existing phone modal history integration for Android Back. Finish route-driven dismissal and badge integration in the host. Connect Home sections incrementally to existing data. The prototype is never an application data source.
 
 ## Acceptance and rollout

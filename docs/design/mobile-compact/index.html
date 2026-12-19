@@ -135,17 +135,17 @@ function sheet(title,body){
 }
 function detail(t,d){sheet(t,'<p>'+esc(d)+'</p>'+button('Done',()=>modal.close(),'primary'))}
 const states=[
- {name:'The Bumbs',fixed:['Home','Inbox','People'],tools,last:'Tools',fav:['People','Projects','Finance','Social'],data:{
- People:['Larisa Bumb|Team','Daniel Grant|Partners','Ruth Coleman|Volunteers','James Carter|Partners','Grace Church|Churches'],
+ {name:'Grace Church',fixed:['Home','Inbox','People'],tools,last:'Tools',fav:['People','Projects','Finance','Social'],data:{
+ People:['Ruth Lane|Team','Daniel Grant|Partners','Ruth Coleman|Volunteers','James Carter|Partners','Grace Church|Churches'],
  Inbox:['Daniel Grant|WhatsApp','Grace Church|Email','Young Adults|Harvest','Alex Morgan|Instagram'],
  Projects:['Tanzania outreach|Mission trip · 8 tasks','Orlando ministry|Discipleship · 5 tasks','Partner development|Fundraising · 3 tasks'],
  Tasks:['Call Daniel about the outreach|Today','Review Tanzania budget|Today','Prepare Sunday message|Today','Book team transport|Upcoming','Send partner update|Overdue'],
  Calendar:['Team meeting|14:00','Partner call|Tomorrow','Sunday gathering|Sunday'],
  Finance:['Ministry partner|150','Transportation|-85','One-time gift|250','Equipment|-45'],
- Giving:['Tanzania outreach|Fundraiser','Monthly partners|12 partners'],Social:['Christmas update|Draft','Tanzania mission|Scheduled'],Newsletter:['December update|Draft'],Forms:['Outreach response|Active','Volunteer application|Draft'],Communities:['Young Adults|24 members','Discipleship Group|12 members'],Courses:['Foundations of Faith|8 lessons'],Store:['Discipleship guide|Digital resource'],Events:['Sunday gathering|11:00'],Docs:['School of Ministry|Private','Ministry vision|Private','Tanzania outreach plan|Shared'],Files:['Event photos|Folder'],Website:['Public ministry page|@thebumbs'],Reports:['Giving report|Income and expenses']}},
+ Giving:['Tanzania outreach|Fundraiser','Monthly partners|12 partners'],Social:['Christmas update|Draft','Tanzania mission|Scheduled'],Newsletter:['December update|Draft'],Forms:['Outreach response|Active','Volunteer application|Draft'],Communities:['Young Adults|24 members','Discipleship Group|12 members'],Courses:['Foundations of Faith|8 lessons'],Store:['Discipleship guide|Digital resource'],Events:['Sunday gathering|11:00'],Docs:['School of Ministry|Private','Ministry vision|Private','Tanzania outreach plan|Shared'],Files:['Event photos|Folder'],Website:['Public ministry page|@gracechurch'],Reports:['Giving report|Income and expenses']}},
  {name:'Personal',fixed:['Home','Discover','Connect'],tools:personal,last:'Bible',fav:['Bible','Learning','Notes','Prayer'],data:{
  Discover:['Grace Church|Churches','Foundations of Faith|Learning','Young Adults|Communities','Bible study|Events','Outreach|Serving'],
- Connect:['Young Adults|Community','Larisa Bumb|Message','Discipleship Group|Community'],
+ Connect:['Young Adults|Community','Ruth Lane|Message','Discipleship Group|Community'],
  Bible:['Matthew 5|King James Version'],Library:['Prayer devotional|Resource'],Learning:['Foundations of Faith|3 of 8 lessons'],Notes:['The love of the Father|Private note'],Saved:['Matthew 5:16|Highlight'],Events:['Sunday gathering|Sunday · 11:00','Bible study|Friday · 19:00'],Serving:['Hospitality team|Sunday'],Prayer:['Tanzania outreach|Private prayer'],Churches:['Grace Church|Orlando'],Communities:['Young Adults|24 members','Discipleship Group|12 members'],Calendar:['Bible study|Friday']}}
 ]
 for(const s of states){
@@ -162,11 +162,11 @@ function go(t){
  page=t;filter='All';expanded=editing=false;render()
 }
 function switcher(){
- sheet('Switch account',[1,0].map(i=>line(states[i].name,i?'Matei Bumb · Free':'Owner · Ministry workspace',i?avatar:logo,()=>{mode=i;s=states[i];go('Home')},mode===i?'✓':'')).join(''))
+ sheet('Switch account',[1,0].map(i=>line(states[i].name,i?'Paul Grant · Free':'Owner · Ministry workspace',i?avatar:logo,()=>{mode=i;s=states[i];go('Home')},mode===i?'✓':'')).join(''))
 }
 function settings(){
  const list=mode?['Profile','Account','Appearance','Notifications','Privacy and security','My ministries','Integrations','Help and support']:['Ministry profile','Members and access','Preferences','Applications','Connections','Plan and usage','Data and security']
- sheet('Settings',list.map(t=>line(t,t==='Ministry profile'?'Name, @handle, logo and locations':'',icon('filter'),()=>t==='Applications'?(modal.close(),toggleTools()):detail(t,t==='Ministry profile'?'The Bumbs · @thebumbs · Missionary':'Settings destination in this layout reference.'))).join(''))
+ sheet('Settings',list.map(t=>line(t,t==='Ministry profile'?'Name, @handle, logo and locations':'',icon('filter'),()=>t==='Applications'?(modal.close(),toggleTools()):detail(t,t==='Ministry profile'?'Grace Church · @gracechurch · Missionary':'Settings destination in this layout reference.'))).join(''))
 }
 function profile(){
  sheet('Your account',line('Switch account',s.name,avatar,switcher)+line('Settings','',icon('filter'),settings)+line('Customize Home','Choose favorites',icon('bookmark'),()=>{modal.close();expanded=editing=true;render(true)}))
