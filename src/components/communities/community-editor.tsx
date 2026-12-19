@@ -53,6 +53,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { communityFieldTargets, fieldForControl, type CommunityField, type CommunityPreviewTab, type PreviewViewer } from "@/lib/editor-preview";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { checklistStep, communityAddressLocked, nextSlug, slugFollowsName, comingSoonSteps, communityEditorSteps, publishChecklist, stepNeedsAttention, type CommunityEditorStep } from "@/lib/community-editor";
+import { prefersReducedMotion } from "@/lib/motion";
 
 export type EditableCommunity = { id: string; slug: string; name: string; tagline: string | null; status: "draft" | "published" | "archived";
   visibility: "listed" | "unlisted" | "hidden"; allowOpen: boolean; allowApply: boolean; allowInvite: boolean; allowEntitlement: boolean; version: number; /** M20: member invite links (saved at once, outside the draft). */ memberInvitesEnabled?: boolean;
@@ -122,7 +123,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     if (!focusField) return;
     const node = document.getElementById(focusField.id);
     if (!node) return;
-    node.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    node.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
     if (!(node as HTMLButtonElement).disabled) node.focus({ preventScroll: true });
   }, [focusField]);
   /** Click-to-field and the Edit this list: show the field's step, then scroll to and focus the control. */
