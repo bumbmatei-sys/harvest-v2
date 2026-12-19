@@ -38,7 +38,7 @@ The section swipe now releases the placeholder's finished fade-out (it kept its 
    the header; both are visual decisions for approval.
 3. The + button is on Home's Today only, as before (founder, 4 Dec 2026). Contextual create on the other destinations is a separate decision.
 
-## Differences from the founder's mockup (`mobile-reference.tsx`)
+## Differences from the founder's mockup (`mobile-reference.tsx`, removed in the docs clean-up; `git show cc3c7ed8:docs/design/mobile-unified-workspace/mobile-reference.tsx`)
 
 Layout and order are followed; per the founder's later decision the phone reuses the existing approved pieces unchanged (bottom bar and press-and-slide, top pill switcher, search pill, list header, hide-on-scroll, themes, Home screens) and only the areas and sections they show changed.
 

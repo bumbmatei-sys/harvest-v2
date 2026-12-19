@@ -1,6 +1,6 @@
 # Communities PR 3 — C05 public pages + Discover, C06 joining, C08 invitations
 
-Design: `docs/superpowers/specs/2026-11-11-communities-pr3-public-join-invites-design.md`. Plan: `docs/superpowers/plans/2026-11-11-communities-pr3-public-join-invites.md`. ADR 0013. Migration `0036_community_joining`.
+Design: `docs/superpowers/specs/2026-11-11-communities-pr3-public-join-invites-design.md`. Plan: `docs/superpowers/plans/2026-11-11-communities-pr3-public-join-invites.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-11-communities-pr3-public-join-invites.md`). ADR 0013. Migration `0036_community_joining`.
 
 ## Founder decisions (11 Nov)
 

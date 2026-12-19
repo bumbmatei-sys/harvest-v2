@@ -2,11 +2,11 @@ import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
 import { qrColors, qrMatrix, qrPng, qrSvg } from "./connect-qr";
 import { lookupPublicBio } from "./link-in-bio";
-import { readSiteAddresses, type SiteAddressEnvironment } from "../lib/site-address";
+import { bioPath, readSiteAddresses, type SiteAddressEnvironment } from "../lib/site-address";
 
 /** The page's public address on the configured site (the shared site-address module), never from a request's Host header. */
 export function bioPageUrl(handle: string, env: Record<string, string | undefined> = process.env) {
-  try { return new URL(`/@${encodeURIComponent(handle)}`, readSiteAddresses(env as SiteAddressEnvironment).marketing).href; } catch { return null; }
+  try { return new URL(bioPath(handle), readSiteAddresses(env as SiteAddressEnvironment).marketing).href; } catch { return null; }
 }
 
 /**

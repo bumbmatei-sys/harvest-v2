@@ -1,6 +1,6 @@
 # Communities PR 3 — C05 public pages + Discover, C06 joining, C08 invitations (design)
 
-Status: design approved by the founder on 11 Nov 2026. Implementation plan: `docs/superpowers/plans/2026-11-11-communities-pr3-public-join-invites.md`.
+Status: design approved by the founder on 11 Nov 2026. Implementation plan: `docs/superpowers/plans/2026-11-11-communities-pr3-public-join-invites.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-11-communities-pr3-public-join-invites.md`).
 
 Inputs: `docs/prd/harvest-communities.md` (§3, §5.2, §8.1, §8.3, §8.9, §8A), ADR 0013 (§2, §4, §4a, §6, §7, §11), C04 editor (#58).
 

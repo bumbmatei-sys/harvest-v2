@@ -1,6 +1,6 @@
 # Communities C15b: notification email, digests and unsubscribe (backend only)
 
-Design: `docs/superpowers/specs/2026-11-13-communities-c15b-email-design.md`. Plan: `docs/superpowers/plans/2026-11-13-communities-c15b-email.md`. Migration `0042_community_email`. Builds on C15a (#67, migration 0041). **No screen, component or template changed.**
+Design: `docs/superpowers/specs/2026-11-13-communities-c15b-email-design.md`. Plan: `docs/superpowers/plans/2026-11-13-communities-c15b-email.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-13-communities-c15b-email.md`). Migration `0042_community_email`. Builds on C15a (#67, migration 0041). **No screen, component or template changed.**
 
 ## Delivered
 

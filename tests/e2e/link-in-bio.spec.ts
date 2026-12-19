@@ -163,6 +163,10 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await audit(page, "editor", "[data-bio-preview]");
   await page.getByRole("button", { name: "Publish", exact: true }).first().click();
   await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  // The address is shown as /@handle (the address copy-link produces), and it is locked once published.
+  await expect(page.getByTestId("bio-prefix")).toHaveText(/\/@$/);
+  await expect(page.getByLabel("Address name")).toBeDisabled();
+  await expect(page.getByText("Your address is permanent once published.")).toBeVisible();
 
   // Public page: anonymous visitor, noindex-free published page, light and dark, three widths.
   // A unique visitor address: the per-visitor message limits must not be shared with other specs on the same server.
@@ -263,6 +267,15 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await page.getByRole("alertdialog").getByRole("button", { name: "Unpublish", exact: true }).click();
   await expect(page.getByText(/Unpublished\./)).toBeVisible({ timeout: 90_000 });
   expect((await page.request.get(`/l/${handle}`)).status()).toBe(404);
+  // Unpublished is not unlocked: the first publication locks the address for good (migration 0256), also after a reload.
+  for (const reload of [false, true]) {
+    if (reload) { await page.reload(); await expect(page.locator("[data-hydrated=true]")).toBeVisible(); }
+    await step(page, "Publish").click();
+    await expect(page.getByLabel("Address name")).toBeDisabled();
+    await expect(page.getByLabel("Address name")).toHaveValue(handle);
+    await expect(page.getByText("Your address is permanent once published.")).toBeVisible();
+    await expect(page.getByText("Unpublish to change the address.")).toHaveCount(0);
+  }
   expect((await page.request.get("/l/no-such-page")).status()).toBe(404);
   expect(errors).toEqual([]);
 });

@@ -1,6 +1,6 @@
 # Connect retention and erasure jobs (HC-DEC3 and HC-DEC4 engineering, design)
 
-Status: approved by the founder on 13 Nov 2026 (directions from the HC-02 decision sheet: 30-day maximum for unverified entries, a short-lived coarse tombstone, small groups hidden; tombstone period 90 days; small-group threshold fewer than 5). Plan: `docs/superpowers/plans/2026-11-13-hc-retention-erasure.md`. Migration `0043_connect_retention`.
+Status: approved by the founder on 13 Nov 2026 (directions from the HC-02 decision sheet: 30-day maximum for unverified entries, a short-lived coarse tombstone, small groups hidden; tombstone period 90 days; small-group threshold fewer than 5). Plan: `docs/superpowers/plans/2026-11-13-hc-retention-erasure.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-13-hc-retention-erasure.md`). Migration `0043_connect_retention`.
 
 **All five HC-02 activation gates stay UNAPPROVED.** This builds toward the selected directions only. Real collection, real invitation delivery and deployment stay hard-disabled. Database and server only: no screen changes.
 

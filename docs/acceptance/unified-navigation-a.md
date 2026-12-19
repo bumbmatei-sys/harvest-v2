@@ -56,7 +56,7 @@ copied, so `dashboard-dropdown6` (approved 17 Dec) is not used here either. **No
 4. **My tasks vs Projects on the phone.** Tasks is Home > My tasks on the desktop and, because the phone's Home has only three sections, a page of Connect > Projects there (PR B).
 5. **Production switch and parity run.** CI runs the default (unified) configuration; the earlier menus are covered by `HARVEST_UNIFIED_NAV=disabled` runs only.
 
-## Differences from the founder's mockup (`docs/design/desktop-unified-workspace/desktop-reference.tsx`)
+## Differences from the founder's mockup (`docs/design/desktop-unified-workspace/desktop-reference.tsx` (removed in the docs clean-up; `git show cc3c7ed8:docs/design/desktop-unified-workspace/desktop-reference.tsx`))
 
 The mockup is followed for areas, sections, order and flow; its plain styling is not copied (existing shell, cards, header and create menu are reused).
 
