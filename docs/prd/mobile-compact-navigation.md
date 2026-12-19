@@ -21,7 +21,7 @@ Users on a phone lose time scanning multiple navigation levels before they can r
 
 **Release criteria** From any supported list screen, a visible fixed destination takes one tap, an available tool takes two, and an eligible creation form takes at most two before any required entity selection. Every previously reachable authorized page remains reachable. No forbidden links, duplicate global Create controls or cross-account data flashes are acceptable. A person with no ministry can use Personal independently.
 
-This proposal changes phone placement under the existing lg breakpoint. The current [unified navigation acceptance criteria](../acceptance/unified-navigation-a.md) remain in effect until rollout approval. Preserve desktop, public pages, existing sign-in return paths, [onboarding](unified-onboarding.md), entitlement rules, record editors and billing. The PR supplies optional components. It leaves existing shell imports and defaults intact.
+This proposal changes phone placement under the existing lg breakpoint. The current [unified navigation acceptance criteria](../acceptance/unified-navigation-a.md) remain in effect until rollout approval. Preserve desktop, public pages, existing sign-in return paths, [onboarding](../acceptance/first-run-onboarding.md), entitlement rules, record editors and billing. The PR supplies optional components. It leaves existing shell imports and defaults intact.
 
 ## Anatomy and behavior
 
