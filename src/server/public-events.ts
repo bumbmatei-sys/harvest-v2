@@ -1,3 +1,4 @@
+import type { BioView } from "../lib/link-in-bio";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
@@ -65,4 +66,11 @@ export async function rsvpPublicEvent(db: Database, user: string, handle: string
     sql`select public.event_public_rsvp(${handle}, ${slug}, ${state}) as result`)).rows[0].result);
   if (result.outcome === "not_found") throw missing();
   return result;
+}
+
+// Listed event slugs take precedence. Older links used the visible bio block ID.
+export function publishedEventLink(view: BioView | null, slug: string) {
+  if (!eventsEnabled()) return null;
+  const block = view?.tabs.flatMap(tab => tab.blocks).find(item => item.id === slug);
+  return block?.type === "event" ? block.url : null;
 }

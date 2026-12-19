@@ -41,7 +41,7 @@ const builders: [() => string, string][] = [
   [() => blogLink("news", "first"), "/blog/news/first"],
   [() => blogRssLink("news"), "/blog/news/rss.xml"],
   [() => blogImageLink("news", "image"), "/blog/news/images/image"],
-  [() => bioLink("hello"), "/l/hello"],
+  [() => bioLink("hello"), "/@hello"],
   [() => giveLink("fund"), "/give/fund"],
   [() => giveCoverLink("fund"), "/give/fund/cover"],
   [() => communityLink("members"), "/communities/members"],
@@ -194,4 +194,10 @@ describe("the committed staging site address", () => {
     vi.stubEnv("BETTER_AUTH_URL", deploy.CF07_STAGING_ORIGIN);
     for (const [build, path] of builders) expect(build()).toBe(deploy.CF07_STAGING_ORIGIN + path);
   });
+});
+
+it("shares the public ministry address while authentication stays on the app", () => {
+  vi.stubEnv("MARKETING_ORIGIN", "https://public.example.invalid");
+  expect(bioLink("synthetic")).toBe("https://public.example.invalid/@synthetic");
+  expect(appOrigin()).toBe(app);
 });

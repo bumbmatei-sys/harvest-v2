@@ -24,7 +24,7 @@ export function BioMessageForm({ handle, title, notice, inert = false }: { handl
   const [fields, setFields] = useState({ name: "", email: "", message: "", website: "" }), [agreed, setAgreed] = useState(false);
   const loadProof = useCallback(async () => {
     try {
-      const response = await fetch(`/l/${encodeURIComponent(handle)}/message`, { headers: { Accept: "application/json" }, cache: "no-store" });
+      const response = await fetch(`/@${encodeURIComponent(handle)}/message`, { headers: { Accept: "application/json" }, cache: "no-store" });
       if (!response.ok) { setProof(null); setState(response.status === 404 ? "unavailable" : "limited"); return null; }
       const data = await response.json() as { proof?: string };
       setProof(data.proof ?? null); proofAt.current = Date.now();
@@ -44,7 +44,7 @@ export function BioMessageForm({ handle, title, notice, inert = false }: { handl
     const wait = MINIMUM_FILL_MS - (Date.now() - proofAt.current);
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     try {
-      const response = await fetch(`/l/${encodeURIComponent(handle)}/message`, { method: "POST", headers: { "Content-Type": "application/json" },
+      const response = await fetch(`/@${encodeURIComponent(handle)}/message`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ proof: current, name: fields.name, email: fields.email, message: fields.message, consent: true, ...(fields.website ? { website: fields.website } : {}) }) });
       if (response.ok) { setState("sent"); setFields({ name: "", email: "", message: "", website: "" }); setAgreed(false); setProof(null); return; }
       if (response.status === 429) setState("limited");
