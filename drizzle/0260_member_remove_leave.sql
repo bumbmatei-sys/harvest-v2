@@ -13,6 +13,8 @@ DECLARE actor text := nullif(current_setting('app.user_id', true), ''); t uuid :
 BEGIN
   IF actor IS NULL OR t IS NULL OR p_user IS NULL OR actor = p_user THEN RETURN '{"outcome":"forbidden"}'::jsonb; END IF;
   PERFORM set_config('app.access_tenant', t::text, true);
+  -- Owner rows are locked in a fixed order first, so two owners leaving (or an owner change racing a removal) serialise and each sees the other's result.
+  PERFORM 1 FROM public.workspace_members WHERE tenant_id = t AND role_id = 'owner' ORDER BY user_id FOR UPDATE;
   SELECT role_id, can_manage_admins INTO actor_role, actor_flag FROM public.workspace_members WHERE tenant_id = t AND user_id = actor FOR SHARE;
   IF actor_role IS NULL OR actor_role NOT IN ('owner', 'admin') THEN PERFORM set_config('app.access_tenant', '', true); RETURN '{"outcome":"forbidden"}'::jsonb; END IF;
   SELECT role_id INTO target_role FROM public.workspace_members WHERE tenant_id = t AND user_id = p_user FOR UPDATE;
@@ -34,6 +36,8 @@ DECLARE actor text := nullif(current_setting('app.user_id', true), ''); t uuid :
 BEGIN
   IF actor IS NULL OR t IS NULL THEN RETURN '{"outcome":"forbidden"}'::jsonb; END IF;
   PERFORM set_config('app.access_tenant', t::text, true);
+  -- Owner rows are locked in a fixed order first, so two owners leaving (or an owner change racing a removal) serialise and each sees the other's result.
+  PERFORM 1 FROM public.workspace_members WHERE tenant_id = t AND role_id = 'owner' ORDER BY user_id FOR UPDATE;
   SELECT role_id INTO own_role FROM public.workspace_members WHERE tenant_id = t AND user_id = actor FOR UPDATE;
   IF own_role IS NULL THEN PERFORM set_config('app.access_tenant', '', true); RETURN '{"outcome":"not_found"}'::jsonb; END IF;
   -- The last owner transfers ownership (or deletes the ministry) first: a ministry is never left without an owner.

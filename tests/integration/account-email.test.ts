@@ -56,3 +56,12 @@ it("a code expires after ten minutes and locks after five wrong tries", async ()
   expect(await status(confirmEmailChange(f.db, "em-b", at(20), null, { email: "new-b@example.invalid", code: fresh }, deps, at(23)))).toBe(400);
   expect(wrong).toBeDefined();
 });
+it("caps requests per person (5 a day) and per target address (3 a day)", async () => {
+  await f.db.insert(users).values(["em-c", "em-d"].map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
+  const day = new Date("2026-12-20T12:00:00Z"), fresh = new Date("2026-12-20T11:55:00Z");
+  const minute = (n: number) => new Date(day.getTime() + n * 61_000);
+  for (let i = 0; i < 3; i++) await requestEmailChange(f.db, "em-c", fresh, { email: "shared@example.invalid" }, deps, minute(i));
+  expect(await status(requestEmailChange(f.db, "em-d", fresh, { email: "shared@example.invalid" }, deps, minute(4)))).toBe(429);
+  for (let i = 0; i < 2; i++) await requestEmailChange(f.db, "em-c", fresh, { email: `other-${i}@example.invalid` }, deps, minute(5 + i));
+  expect(await status(requestEmailChange(f.db, "em-c", fresh, { email: "another@example.invalid" }, deps, minute(8)))).toBe(429);
+});

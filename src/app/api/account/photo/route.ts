@@ -1,5 +1,6 @@
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
+import { readBoundedBytes } from "@/server/request-json";
 import { photoUploadLimit, removeAccountPhoto, setAccountPhoto } from "@/server/account-photo";
 
 export const runtime = "nodejs";
@@ -10,8 +11,7 @@ export async function PUT(request: Request) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
-    if (Number(request.headers.get("content-length") ?? 0) > photoUploadLimit) return Response.json({ error: "too_large" }, { status: 413, headers: noStore });
-    return Response.json(await setAccountPhoto(getDb(), user, Buffer.from(await request.arrayBuffer())), { headers: noStore });
+    return Response.json(await setAccountPhoto(getDb(), user, await readBoundedBytes(request, photoUploadLimit)), { headers: noStore });
   } catch (error) { return errorResponse(error); }
 }
 

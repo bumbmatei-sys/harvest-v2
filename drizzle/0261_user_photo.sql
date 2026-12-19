@@ -41,23 +41,25 @@ REVOKE ALL ON FUNCTION public.user_photo_read(text) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.user_photo_read(text) TO harvest_app;
 --> statement-breakpoint
--- The policies above read app.photo_viewer and app.photo_owner. blog_scope_clear() and account_self_reset() blank every app.* flag an owner-role policy reads
--- (see 0153): patch the live definitions, so entries other migrations add are kept.
-DO $$
-DECLARE fn text; def text; patched text;
-  anchor constant text := '''app.connect_join_tenant'',';
-  added constant text := '''app.connect_join_tenant'',''app.photo_viewer'',''app.photo_owner'',';
+-- The policies above read app.photo_viewer and app.photo_owner, so every scope reset that clears the definer flags must clear them too (as 0246 did for
+-- app.access_target): blog_scope_clear, account_self_reset and community_definer_reset. The anchor must match exactly once in each definition.
+DO $reset$
+DECLARE signature text; definition text;
+  anchor constant text := quote_literal('app.access_target') || ',';
+  addition constant text := quote_literal('app.photo_viewer') || ',' || quote_literal('app.photo_owner') || ',';
 BEGIN
-  FOREACH fn IN ARRAY ARRAY['public.blog_scope_clear()','public.account_self_reset()'] LOOP
-    def := pg_catalog.pg_get_functiondef(fn::regprocedure);
-    patched := pg_catalog.replace(def, anchor, added);
-    IF pg_catalog.length(patched) - pg_catalog.length(def) <> pg_catalog.length(added) - pg_catalog.length(anchor) THEN
-      RAISE EXCEPTION '%: expected exactly one ''app.connect_join_tenant'' entry to extend', fn;
+  FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_catalog.pg_get_functiondef(signature::regprocedure);
+    IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, anchor, '')) <> pg_catalog.length(anchor) THEN
+      RAISE EXCEPTION 'expected one access_target anchor in %', signature;
     END IF;
-    EXECUTE patched;
+    EXECUTE pg_catalog.replace(definition, anchor, anchor || addition);
   END LOOP;
-END $$;
+END
+$reset$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.blog_scope_clear() FROM PUBLIC, harvest_app;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.account_self_reset() FROM PUBLIC, harvest_app;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.community_definer_reset() FROM PUBLIC, harvest_app;

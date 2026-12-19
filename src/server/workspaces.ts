@@ -53,7 +53,7 @@ export async function updateWorkspaceName(db: Database, userId: string, workspac
     const [row] = await tx.update(workspaces).set({ name }).where(eq(workspaces.tenantId, tenantId)).returning();
     await tx.update(ministryProfileFields).set({ value: name }).where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "name")));
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.rename", targetId: tenantId, metadata: { name, ...(previous ? { previousName: previous.name } : {}) } });
-    return row;
+    return { name: row.name };
   });
 }
 

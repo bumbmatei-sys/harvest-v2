@@ -1077,6 +1077,7 @@
     "blogNotReady": "Add a title, an address and some text before publishing.",
     "reviewAlreadyRequested": "A review request is already open.",
     "reviewRequestLimited": "Too many review requests today. Try again tomorrow.",
+    "emailChangeLimited": "Too many email change requests today. Try again tomorrow.",
     "rightsExtensionNotAllowed": "The deadline can be extended once, with a reason, before the first deadline and to no more than three months after receipt.",
     "rightsRefusalReasonRequired": "Choose a reason when refusing a request, and only then.",
     "rightsExportNotReady": "Export needs an open, verified access or portability request linked to a person who is not erased.",

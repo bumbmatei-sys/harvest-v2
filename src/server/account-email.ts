@@ -1,4 +1,4 @@
-import { randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
@@ -6,6 +6,7 @@ import { auditLogs, emailChangeRequests, users } from "../db/schema";
 import type { Locale } from "../i18n/locale";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
+import { chargeRateLimit } from "./request-rate-limit";
 import { assertFreshSignIn } from "./platform/staff";
 import { withUser } from "./tenancy";
 
@@ -15,7 +16,7 @@ import { withUser } from "./tenancy";
  * the new address (verified), ends the person's other sessions and is audited with no address in the log. The old address is never told which new one was chosen.
  */
 export type EmailChangeDeps = { hash: (email: string, code: string) => string; send: (email: string, code: string, locale: Locale) => Promise<void> };
-const FRESH_MINUTES = 15, CODE_MINUTES = 10, COOLDOWN_SECONDS = 60, ATTEMPTS = 5;
+const DAILY_PER_USER = 5, DAILY_PER_ADDRESS = 3, FRESH_MINUTES = 15, CODE_MINUTES = 10, COOLDOWN_SECONDS = 60, ATTEMPTS = 5;
 const requestInput = z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email()) }).strict();
 const confirmInput = z.object({ email: requestInput.shape.email, code: z.string().regex(/^\d{6}$/) }).strict();
 const invalidCode = () => new AccessError(400, message("Errors.checkTheSuppliedDetails"), { code: "INVALID_CODE" });
@@ -24,6 +25,11 @@ export async function requestEmailChange(db: Database, userId: string, signedInA
   assertFreshSignIn(signedInAt, now, FRESH_MINUTES);
   const { email } = requestInput.parse(raw);
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  // Daily caps on top of the one-a-minute cooldown: five requests per person and three per target address, so neither a person nor a stranger's inbox is flooded.
+  const day = 24 * 60 * 60_000, sweep = Math.random() < 0.02;
+  for (const [prefix, key, max] of [["email-change-user:", userId, DAILY_PER_USER], ["email-change-address:", createHash("sha256").update(email).digest("hex"), DAILY_PER_ADDRESS]] as const) {
+    if ((await chargeRateLimit(db, prefix, key, max, day, now.getTime(), sweep)).limited) throw new AccessError(429, message("Errors.emailChangeLimited"));
+  }
   const prepared = await withUser(db, userId, async (tx) => {
     const [me] = await tx.select({ email: users.email, locale: users.locale }).from(users).where(eq(users.id, userId));
     if (!me) throw new AccessError(404, message("Errors.accountNotFound"));

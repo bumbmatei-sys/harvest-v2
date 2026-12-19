@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import { testDatabase } from "../database";
+import * as schema from "../../src/db/schema";
 import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { changeMemberAccess, leaveMinistry, removeMember } from "../../src/server/access";
@@ -57,4 +60,17 @@ it("a member leaves; the last owner cannot, a second owner can", async () => {
   await leaveMinistry(f.db, "rl-owner", tenant);
   expect(await isMember("rl-owner")).toBe(false);
   expect(await status(leaveMinistry(f.db, "rl-owner", tenant))).toBe(403);
+});
+it("two owners leaving at the same moment: exactly one leaves, the other is refused (no ownerless ministry)", async () => {
+  await f.db.insert(users).values(["rl-r1", "rl-r2"].map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
+  const racing = (await createWorkspace(f.db, "rl-r1", "Race Fellowship", "church")).tenantId;
+  await putMember(f.db, "rl-r1", racing, "rl-r2@example.invalid", "member");
+  await changeMemberAccess(f.db, "rl-r1", racing, { userId: "rl-r2", role: "owner" });
+  // Two real connections (the fixture pool holds one), so both transactions are open at once.
+  const second = new Pool({ connectionString: f.appURL, max: 1 }), other = drizzle(second, { schema });
+  const outcomes = await Promise.allSettled([leaveMinistry(f.db, "rl-r1", racing), leaveMinistry(other, "rl-r2", racing)]).finally(() => second.end());
+  expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+  const refused = outcomes.find((o) => o.status === "rejected") as PromiseRejectedResult;
+  expect((refused.reason as AccessError).status).toBe(409);
+  expect((await f.admin.query("select 1 from workspace_members where tenant_id=$1 and role_id='owner'", [racing])).rowCount).toBe(1);
 });
