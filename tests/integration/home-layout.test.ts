@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
-import { getHomeLayout, resetHomeLayout, saveHomeLayout } from "../../src/server/home-layout";
+import { getHomeLayout, resetHomeLayout, saveHomeFavorites, saveHomeLayout } from "../../src/server/home-layout";
 import { defaultHomeLayout, homeBlockIds } from "../../src/lib/home-layout";
 import { AccessError } from "../../src/server/permissions";
 import { withUser } from "../../src/server/tenancy";
@@ -43,6 +43,17 @@ describe("Edit Home layouts (M19)", () => {
     for (const bad of [{ favorites: ["bible"] }, { favorites: ["people", "people"] }, { collapsedGroups: ["notAGroup"] }])
       await expect(saveHomeLayout(f.db, people.member, people.tenant, { ...layout, ...bad })).rejects.toBeInstanceOf(ZodError);
     await expect(f.db.execute(sql`update public.home_layouts set favorites = ARRAY['bible'] where user_id = ${people.member}`)).rejects.toBeTruthy();
+    await resetHomeLayout(f.db, people.member, people.tenant);
+  });
+
+  it("pins apps without a saved layout (the row starts at the defaults), keeps the block layout when one exists, and refuses unknown apps", async () => {
+    await resetHomeLayout(f.db, people.member, people.tenant);
+    expect(await saveHomeFavorites(f.db, people.member, people.tenant, { favorites: ["tasks", "docs"] })).toMatchObject({ favorites: ["tasks", "docs"], hidden: [], collapsedGroups: [] });
+    await saveHomeLayout(f.db, people.member, people.tenant, { ...layout, quick: ["task"] });
+    expect(await saveHomeFavorites(f.db, people.member, people.tenant, { favorites: [] })).toMatchObject({ favorites: [], hidden: ["figures"], quick: ["task"] });
+    for (const bad of [{ favorites: ["bible"] }, { favorites: ["tasks", "tasks"] }, { favorites: [], hidden: [] }, null])
+      await expect(saveHomeFavorites(f.db, people.member, people.tenant, bad)).rejects.toBeInstanceOf(ZodError);
+    await expect(saveHomeFavorites(f.db, people.outsider, people.tenant, { favorites: [] })).rejects.toBeInstanceOf(AccessError);
     await resetHomeLayout(f.db, people.member, people.tenant);
   });
 

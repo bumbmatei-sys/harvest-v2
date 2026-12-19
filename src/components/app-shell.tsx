@@ -10,8 +10,9 @@ import { resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, type UnifiedDe
 import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
 import { SectionPageMenu } from "@/components/shell/section-page-menu";
 import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
+import { MinistryPhoneDock } from "@/components/phone-nav/ministry-dock";
 import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
-import { PhoneBackButton, PhoneDock, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
+import { PhoneBackButton, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { useSectionSwipe } from "@/components/phone-nav/section-swipe";
 import { SectionPlaceholder } from "@/components/phone-nav/section-placeholder";
 import { ScrollMemory } from "@/components/scroll-memory";
@@ -329,7 +330,7 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
 }
 /** The breadcrumb separator between the destination and the open page (a machine value, not copy). */
 const breadcrumbSlash = "/";
-export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, phoneMenu = false, assistant = false, settings = {} }: {
+export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, homeFavorites = null, phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
   settings?: ShellSettings;
@@ -338,6 +339,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   /** Unified menu (src/server/unified-nav.ts): five destinations with their sections in the sidebar instead of the mode switcher and its groups. Off keeps the earlier menus exactly. */
   unifiedNav?: boolean;
   /** The signed-in person's id, so the remembered sections are theirs on a shared device. */ memoryUser?: string;
+  /** The person's saved Home favorites for the phone dock's app grid (null: the ministry type's defaults). */ homeFavorites?: readonly string[] | null;
   /** Harvest Mobile phone menu (bottom tabs, section and page pills, create button) below lg; on by default in the ministry layout. Off (HARVEST_PHONE_MENU=disabled) keeps the earlier phone layout. */
   phoneMenu?: boolean;
   /** Phase 0 S6 switch (src/server/assistant-panel.ts): the assistant view of the side pane. Off hides it entirely. */
@@ -486,7 +488,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       {dock && <SectionPlaceholder handle={attachPlaceholder} label={t("loadingSection")} />}
     </SidebarInset>
     <SidePane />
-    {dock && <PhoneDock nav={dock} />}
+    {phone && selected && workspace && <MinistryPhoneDock tenantId={selected} user={memoryUser ?? email} role={workspace.role} audience={workspace.audience} features={features} pathname={navPath} favorites={homeFavorites} create={createGroups} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;

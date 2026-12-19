@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { KEEP, load, reachable, recall, remember, STORAGE_KEY } from "../../src/lib/scroll-memory";
 
 describe("scroll memory (U01-09)", () => {
@@ -67,6 +67,18 @@ describe("what a tab remembers is for one person (U01-09)", () => {
     expect(adoptUser(storage, "u2")).toBe(true);
     expect([...storage.data.keys()].sort()).toEqual(["hv:user", "other"]);
     expect(storage.data.get("hv:user")).toBe("u2");
+  });
+  it("forgets the phone dock's last tool and personal favorites at sign-out (localStorage, hv: prefix) and not other keys", async () => {
+    const { toolKey, favoritesKey, writeLastTool, readLastTool, writePersonalFavorites, readPersonalFavorites } = await import("../../src/lib/phone-memory");
+    const storage = store({ other: "keep" });
+    vi.stubGlobal("window", { dispatchEvent: () => true });
+    writeLastTool("u1", "ministry", "finance", storage); writeLastTool("u1", "personal", "bible", storage); writePersonalFavorites("u1", ["bible", "nope", "bible"], storage);
+    expect(readLastTool("u1", "ministry", storage)).toBe("finance");
+    expect(readPersonalFavorites("u1", ["bible", "notes"], storage)).toEqual(["bible"]);
+    expect([...storage.data.keys()].sort()).toEqual([favoritesKey("u1"), "other", toolKey("u1", "ministry"), toolKey("u1", "personal")].sort());
+    forgetRemembered(storage);
+    expect([...storage.data.keys()]).toEqual(["other"]);
+    vi.unstubAllGlobals();
   });
   it("does nothing when storage is unavailable", () => expect(adoptUser(undefined, "u1")).toBe(false));
   it("forgets filters, scroll and the remembered person at sign-out, and nothing else", () => {

@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { homeLayouts } from "../db/schema";
-import { defaultHomeLayout, homeLayoutInput, type HomeBlockId, type HomeGroupId, type HomeLayout, type QuickActionId } from "../lib/home-layout";
+import { defaultBlockOrder, defaultHomeLayout, defaultQuickActions, homeLayoutInput, favoritesInput, type HomeBlockId, type HomeGroupId, type HomeLayout, type QuickActionId } from "../lib/home-layout";
 import type { MinistryAppId } from "../lib/phone-apps";
 import { withTenant } from "./tenancy";
 
@@ -40,5 +40,18 @@ export async function resetHomeLayout(db: Database, user: string, workspace: str
   return withTenant(db, user, z.uuid().parse(workspace), "workspace:read", async (tx, tenant) => {
     await tx.delete(homeLayouts).where(own(tenant, user));
     return defaultHomeLayout;
+  });
+}
+
+/**
+ * The app grid's Edit mode (founder's navigation reference): pins and unpins apps on Home without touching the block layout. With no row yet the row is
+ * made with the default layout, so the person's other choices stay "default" (later default changes still reach them).
+ */
+export async function saveHomeFavorites(db: Database, user: string, workspace: string, body: unknown): Promise<HomeLayout> {
+  const { favorites } = favoritesInput.parse(body);
+  return withTenant(db, user, z.uuid().parse(workspace), "workspace:read", async (tx, tenant) => {
+    await tx.insert(homeLayouts).values({ tenantId: tenant, userId: user, blockOrder: [...defaultBlockOrder], hiddenBlocks: [], quickActions: [...defaultQuickActions], favorites, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: [homeLayouts.tenantId, homeLayouts.userId], set: { favorites, updatedAt: new Date() } });
+    return read(tx, tenant, user);
   });
 }

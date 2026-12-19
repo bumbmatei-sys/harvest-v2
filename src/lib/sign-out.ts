@@ -25,7 +25,7 @@ export async function signOut<R extends { error: unknown } = Awaited<ReturnType<
   const ask = options.ask === undefined ? question : options.ask;
   if (waiting > 0 && ask && !(await ask(waiting))) return null;
   let result: R;
-  const forget = async () => { await deleteCheckInDevice(); await deleteOfflineFiles(); deleteBibleDeviceData(); forgetRemembered(typeof window === "undefined" ? undefined : window.sessionStorage); };
+  const forget = async () => { await deleteCheckInDevice(); await deleteOfflineFiles(); deleteBibleDeviceData(); forgetRemembered(typeof window === "undefined" ? undefined : window.sessionStorage); try { forgetRemembered(typeof window === "undefined" ? undefined : window.localStorage); } catch { /* blocked storage */ } };
   try { result = await end(); } catch (error) { if (options.force) await forget(); throw error; }
   if (!result.error || options.force) await forget();
   return result;

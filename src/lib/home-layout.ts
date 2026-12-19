@@ -45,6 +45,8 @@ export const homeLayoutInput = z.object({
   collapsedGroups: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
 }).strict();
 export type HomeLayoutInput = z.infer<typeof homeLayoutInput>;
+/** The app grid saves only its pins (PUT .../home-layout/favorites). */
+export const favoritesInput = z.object({ favorites: z.array(z.enum(ministryAppIds)).max(maxFavorites).refine(unique) }).strict();
 
 /** Block order for this person: their saved order, with any block missing from it in its default place after the saved ones. */
 export function homeBlockOrder(layout: HomeLayout, fallback: readonly HomeBlockId[] = defaultBlockOrder): HomeBlockId[] {

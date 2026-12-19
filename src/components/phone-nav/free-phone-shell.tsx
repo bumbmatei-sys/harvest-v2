@@ -3,7 +3,7 @@ import { useEffect, useMemo } from "react";
 import { freeTabRow, resolveFreePhoneNavigation, type FreeCreateOptions, type FreeDiscoverPage, type FreeTabId } from "@/lib/navigation";
 import { useTranslations } from "next-intl";
 import { FreeAccountMenu } from "./free-account-menu";
-import { PhoneDock } from "./phone-nav";
+import { PersonalPhoneDock } from "./personal-dock";
 import { PhoneSearch } from "./search";
 import { PhoneSectionPills } from "./section-pills";
 import { forgetCommunityReturns } from "@/components/communities/community-return";
@@ -42,5 +42,5 @@ export function FreePhoneHeader(props: FreePhoneProps) {
 export function FreePhoneDock(props: FreePhoneProps) {
   // In the free app now: its communities go back to My communities, not to a ministry page remembered earlier in this tab.
   useEffect(() => { forgetCommunityReturns(); }, []);
-  return <PhoneDock nav={useFreeNavigation(props).nav} />;
+  return <PersonalPhoneDock name={props.name} create={useFreeNavigation(props).nav.create} />;
 }
