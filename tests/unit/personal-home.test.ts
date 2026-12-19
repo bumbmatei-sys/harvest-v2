@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { personalAppIds, personalGroupIds, personalTools, personalDock, defaultPersonalFavorites } from "@/lib/phone-apps";
+import { personalAppIds, personalGroupIds, personalExtraApps } from "@/lib/phone-apps";
 vi.mock("server-only", () => ({}));
 import { personalHomeInput } from "../../src/server/personal-home";
 
@@ -10,10 +10,13 @@ describe("personal app Home preferences (0263)", () => {
     expect(sql).toContain(`ARRAY[${personalAppIds.map((id) => `'${id}'`).join(",")}]::text[]`);
     expect(sql).toContain(`ARRAY[${personalGroupIds.map((id) => `'${id}'`).join(",")}]::text[]`);
   });
-  it("lists the personal grid's tools in the same order as the ids, and defaults only to tools that have a screen", () => {
-    expect(personalTools.map((tool) => tool.id)).toEqual([...personalAppIds]);
-    for (const id of defaultPersonalFavorites) expect(personalTools.find((tool) => tool.id === id)?.href).not.toBeNull();
-    expect(personalDock.map((app) => app.id)).toEqual(["home", "discover", "connect"]);
+  it("only extras with a real route can be pinned, and the tools without a screen are disabled, never invented", () => {
+    for (const app of personalExtraApps("/")) {
+      expect(personalAppIds).toContain(app.id as never);
+      if (app.href === null) expect(app.pinnable).toBe(false);
+      else expect(app.href.startsWith("/account/")).toBe(true);
+    }
+    expect(personalExtraApps("/account/saved").find((app) => app.id === "saved")?.active).toBe(true);
   });
   it("accepts known distinct apps and groups, either one alone, and refuses anything else", () => {
     expect(personalHomeInput.parse({ favorites: ["bible", "notes"] })).toEqual({ favorites: ["bible", "notes"] });

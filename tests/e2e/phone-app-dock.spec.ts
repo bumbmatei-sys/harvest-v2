@@ -89,7 +89,7 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await expect(dock(page).getByRole("button", { name: "Create" }).or(page.getByRole("button", { name: "Create" }))).toBeVisible();
 });
 
-test("personal dock: Home, Discover, Connect (coming soon), the grid with tools that have no screen disabled", async ({ page }) => {
+test("personal dock: Home, Discover, Connect, the grid with tools that have no screen disabled", async ({ page }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -99,9 +99,9 @@ test("personal dock: Home, Discover, Connect (coming soon), the grid with tools 
   await expect(dock(page)).toBeVisible();
   await expect(dock(page).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   await expect(dock(page).getByRole("link", { name: "Discover" })).toBeVisible();
-  await expect(dock(page).getByRole("button", { name: "Connect, coming soon" })).toBeDisabled();
+  await expect(dock(page).getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/account/communities"); // the person's communities
   await dock(page).getByRole("button", { name: "Open applications" }).click();
-  await expect(page.locator("[data-app-grid] li")).toHaveCount(12);
+  expect((await page.locator("[data-app-grid] li").allInnerTexts()).map((n) => n.trim())).toEqual(expect.arrayContaining(["Bible", "Library", "Learning", "Notes", "Events", "Saved", "Serving", "Prayer", "Churches", "Calendar", "Settings"]));
   await expect(page.locator("[data-app-grid]").getByRole("button", { name: "Prayer, coming soon" })).toBeDisabled();
   await expect(page.locator("[data-app-grid]").getByRole("link", { name: "Bible" })).toHaveAttribute("href", "/bible");
   await checks(page, "personal-grid");

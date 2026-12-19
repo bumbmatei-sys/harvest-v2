@@ -1,21 +1,22 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { PhoneCreateGroup } from "@/lib/navigation";
-import { defaultPersonalFavorites, personalDock, personalTools } from "@/lib/phone-apps";
+import type { PhoneCreateGroup, PhoneNavigation, PhoneTab } from "@/lib/navigation";
+import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
+import { appsFromGroups, defaultPersonalFavorites, personalAppIds, personalExtraApps } from "@/lib/phone-apps";
 import { writeLastTool } from "@/lib/phone-memory";
 import { userKey } from "@/lib/scroll-memory";
 import { PhoneCreateMenu } from "./create-menu";
-import { PhoneAppDock, dockPlusClass, type DockApp } from "./app-dock";
+import { PhoneAppDock, dockPlusClass } from "./app-dock";
 
 /**
- * The personal app's phone dock (founder's navigation reference): Home, Discover, Connect and the app grid, with the same component as the ministry's. A tool without a
- * screen yet (Connect, Serving, Prayer, Churches, Calendar) is shown disabled. Pins are kept on the person's own profile (`/api/account/home-prefs`, 0263), so they follow
+ * The personal app\'s phone dock (founder\'s navigation reference): Home, Discover, Connect and the app grid, with the same component as the ministry\'s; the page groups come from the compact navigation model (`resolveCompactPhone`). A tool without a
+ * screen yet (Serving, Prayer, Churches, Calendar) is shown disabled. Pins are kept on the person's own profile (`/api/account/home-prefs`, 0263), so they follow
  * the person across devices; the last tool stays on this device.
  */
-export function PersonalPhoneDock({ name, create }: { name?: string; create: PhoneCreateGroup[] }) {
+export function PersonalPhoneDock({ name, nav, search, create }: { name?: string; nav: PhoneNavigation; search: readonly PhoneTab[]; create: PhoneCreateGroup[] }) {
   const t = useTranslations("ComponentsAppShell");
   const pathname = usePathname(), user = userKey(name);
   const [saved, setSaved] = useState<string[] | null>(null);
@@ -26,8 +27,9 @@ export function PersonalPhoneDock({ name, create }: { name?: string; create: Pho
     return () => { live = false; };
   }, []);
   const pinned = saved ?? [...defaultPersonalFavorites];
-  const fixed: DockApp[] = personalDock.map((app) => ({ ...app, active: app.active(pathname) }));
-  const apps: DockApp[] = personalTools.map((app) => ({ ...app, active: app.active(pathname) }));
+  const model = useMemo(() => resolveCompactPhone({ mode: "personal", nav, search }), [nav, search]);
+  const fixed = useMemo(() => appsFromGroups(model.fixed, personalAppIds), [model.fixed]);
+  const apps = useMemo(() => [...appsFromGroups(model.tools, personalAppIds), ...personalExtraApps(pathname)], [model.tools, pathname]);
   const tool = apps.find((app) => app.active);
   useEffect(() => { if (tool) writeLastTool(user, "personal", tool.id); }, [user, tool]);
   const change = (ids: string[]) => {

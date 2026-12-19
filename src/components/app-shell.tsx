@@ -488,7 +488,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       {dock && <SectionPlaceholder handle={attachPlaceholder} label={t("loadingSection")} />}
     </SidebarInset>
     <SidePane />
-    {dock && selected && workspace && <MinistryPhoneDock tenantId={selected} user={memoryUser ?? email} role={workspace.role} audience={workspace.audience} features={features} pathname={navPath} favorites={homeFavorites} create={createGroups} />}
+    {dock && selected && workspace && <MinistryPhoneDock tenantId={selected} user={memoryUser ?? email} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={createGroups} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;

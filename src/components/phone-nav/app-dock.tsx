@@ -5,10 +5,9 @@ import { useTranslations } from "next-intl";
 import { Check, ChevronDown, ChevronUp, LayoutGrid, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
-import type { PhoneTone } from "@/lib/phone-apps";
+import type { PhoneApp, PhoneTone } from "@/lib/phone-apps";
 
-/** One dock destination or grid app. A null `href` is a tool without a screen yet: shown disabled ("coming soon"), never invented. */
-export type DockApp = { id: string; /** Key under ComponentsAppShell.phoneApps. */ label: string; icon: LucideIcon; tone: PhoneTone; href: string | null; active: boolean; unread?: boolean };
+export type DockApp = PhoneApp & { unread?: boolean };
 
 const toneBg: Record<PhoneTone, string> = {
   blue: "bg-[var(--hv-tile-blue)]", violet: "bg-[var(--hv-tile-violet)]", rose: "bg-[var(--hv-tile-rose)]", teal: "bg-[var(--hv-tile-teal)]",
@@ -29,7 +28,7 @@ function subscribe(listener: () => void) {
 /**
  * The phone dock (founder's navigation reference, 19 Dec 2026): three fixed destinations and a fourth button that shows the last tool opened and expands
  * the app grid inside the dock, plus a separate round + button. The grid's Edit mode pins apps to Home favorites. Ministry and personal modes draw the same
- * dock; the page passes what each can open (the registry, `resolveMinistryApps`), so nothing here knows about permissions. Phones only.
+ * dock; the page passes what each can open (the compact navigation model, `resolveCompactPhone`), so nothing here knows about permissions. Phones only.
  */
 export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinnedChange, create }: {
   mode: DockMode; user: string; pathname: string; fixed: DockApp[]; apps: DockApp[]; pinned: readonly string[]; onPinnedChange: (ids: string[]) => void; create: ReactNode;
@@ -68,7 +67,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
               const label = <span className="max-w-full truncate">{name(app)}</span>;
               return <li key={app.id} className="flex justify-center">
                 {editing
-                  ? <button type="button" disabled={app.href === null} aria-pressed={on} aria-label={t(on ? "phoneAppsPinned" : "phoneAppsNotPinned", { app: name(app) })} onClick={() => pin(app.id)} className={cls}>{slot}{label}</button>
+                  ? <button type="button" disabled={app.href === null || !app.pinnable} aria-pressed={on} aria-label={t(on ? "phoneAppsPinned" : "phoneAppsNotPinned", { app: name(app) })} onClick={() => pin(app.id)} className={cls}>{slot}{label}</button>
                   : app.href === null
                     ? <button type="button" disabled aria-label={t("phoneAppsComingSoon", { app: name(app) })} className={cls}>{slot}{label}</button>
                     : <Link href={app.href} prefetch={false} aria-label={name(app)} aria-current={app.active ? "page" : undefined} onClick={() => setSession(null)} className={cls}>{slot}{label}</Link>}

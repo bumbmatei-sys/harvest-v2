@@ -42,5 +42,6 @@ export function FreePhoneHeader(props: FreePhoneProps) {
 export function FreePhoneDock(props: FreePhoneProps) {
   // In the free app now: its communities go back to My communities, not to a ministry page remembered earlier in this tab.
   useEffect(() => { forgetCommunityReturns(); }, []);
-  return <PersonalPhoneDock name={props.name} create={useFreeNavigation(props).nav.create} />;
+  const { nav, search } = useFreeNavigation(props);
+  return <PersonalPhoneDock name={props.name} nav={nav} search={search} create={nav.create} />;
 }
