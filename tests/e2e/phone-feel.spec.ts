@@ -102,4 +102,30 @@ test.describe("desktop", () => {
     expect(skeleton!).toBeLessThan(1500);
     if (production) expect(flashed).toBe(0);
   });
+
+  test("a tap the unsaved-changes guard stops never hides the editor behind the skeleton", async ({ page }) => {
+    test.skip(!unifiedNavOn, "measured on the unified menu");
+    test.setTimeout(240_000);
+    const tenant = await ministry(page);
+    const created = await page.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Guard Test", slug: "guard-test" } });
+    expect(created.status()).toBe(201);
+    const id = (await created.json()).id as string;
+    await page.goto(`/workspaces/${tenant}/communities/${id}/edit`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    const tagline = page.getByLabel("Tagline (optional)", { exact: true });
+    await tagline.fill("Unsaved words");
+    const back = page.getByRole("link", { name: "Back to Communities", exact: true });
+    await (await back.count() ? back : page.getByRole("link", { name: "Communities", exact: true }).first()).click();
+    await expect(page.getByRole("alertdialog", { name: "Leave without saving?" })).toBeVisible();
+    await page.getByRole("button", { name: "Stay", exact: true }).click();
+    const stayedAt = Date.now();
+    await expect(tagline).toBeVisible({ timeout: 500 });
+    await expect(page.locator("[data-route-skeleton]")).toHaveCount(0);
+    await expect(page.locator("[data-shell-content][data-pending]")).toHaveCount(0);
+    // And it stays that way past the skeleton's own delay.
+    await page.waitForTimeout(400);
+    await expect(tagline).toBeVisible();
+    await expect(tagline).toHaveValue("Unsaved words");
+    expect(Date.now() - stayedAt).toBeLessThan(5000);
+  });
 });

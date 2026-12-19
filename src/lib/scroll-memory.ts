@@ -41,3 +41,13 @@ export function adoptUser(storage: Pick<Storage, "getItem" | "setItem" | "remove
     return known !== null && doomed.length > 0;
   } catch { return false; }
 }
+
+/** Sign-out: forget every saved scroll position, list filter and the remembered person, so the next person in this tab starts clean (U01-09). */
+export function forgetRemembered(storage: Pick<Storage, "removeItem" | "key" | "length"> | undefined): void {
+  try {
+    if (!storage) return;
+    const doomed: string[] = [];
+    for (let index = 0; index < storage.length; index++) { const name = storage.key(index); if (name && (name === USER_KEY || PREFIXES.some((prefix) => name.startsWith(prefix)))) doomed.push(name); }
+    for (const name of doomed) storage.removeItem(name);
+  } catch { /* storage unavailable: nothing was kept */ }
+}

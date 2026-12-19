@@ -46,7 +46,7 @@ describe("remembered views (U01-09)", () => {
   });
 });
 
-import { adoptUser, userKey } from "../../src/lib/scroll-memory";
+import { adoptUser, forgetRemembered, userKey } from "../../src/lib/scroll-memory";
 describe("what a tab remembers is for one person (U01-09)", () => {
   const store = (seed: Record<string, string> = {}) => {
     const data = new Map(Object.entries(seed));
@@ -69,4 +69,10 @@ describe("what a tab remembers is for one person (U01-09)", () => {
     expect(storage.data.get("hv:user")).toBe("u2");
   });
   it("does nothing when storage is unavailable", () => expect(adoptUser(undefined, "u1")).toBe(false));
+  it("forgets filters, scroll and the remembered person at sign-out, and nothing else", () => {
+    const storage = store({ "hv:scroll": "[]", "hv:view:ledger:t": "{}", "hv:user": "u1", other: "keep" });
+    forgetRemembered(storage);
+    expect([...storage.data.keys()]).toEqual(["other"]);
+    expect(() => forgetRemembered(undefined)).not.toThrow();
+  });
 });
