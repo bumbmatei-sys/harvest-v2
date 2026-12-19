@@ -3,7 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  acceptsLegacyCallback, appLink, appOrigin, bioLink, blogImageLink, blogLink, blogRssLink, campaignInvitationLink,
+  acceptsLegacyCallback, appLink, appOrigin, bioLink, bioPath, blogImageLink, blogLink, blogRssLink, campaignInvitationLink,
   communityInviteLink, communityLink, communityPostLink, communityUnsubscribeLinks, connectClaimLink, connectExportLink, connectLinks, deploySiteAddressVars,
   eventCalendarLink, giveCoverLink, giveLink, legacyRedirect, marketingOrigin, metadataBase, newsletterFileLink, newsletterSignupLink,
   newsletterUnavailableLink, newsletterUnsubscribeLink, readSiteAddresses, readWorkerSiteAddresses, servesRequestOrigin, signInLink,
@@ -200,4 +200,12 @@ it("shares the public ministry address while authentication stays on the app", (
   vi.stubEnv("MARKETING_ORIGIN", "https://public.example.invalid");
   expect(bioLink("synthetic")).toBe("https://public.example.invalid/@synthetic");
   expect(appOrigin()).toBe(app);
+});
+
+describe("the public page address (link in bio)", () => {
+  it("is /@handle everywhere: the path helper and the absolute link agree", () => {
+    expect(bioPath("grace-church")).toBe("/@grace-church");
+    expect(bioPath("")).toBe("/@");
+    expect(bioLink("grace-church")).toBe(`${new URL(bioLink("grace-church")).origin}${bioPath("grace-church")}`);
+  });
 });

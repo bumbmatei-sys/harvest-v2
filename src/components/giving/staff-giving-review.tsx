@@ -1,4 +1,5 @@
 "use client";
+import { bioPath } from "@/lib/link-in-bio";
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Check, Eye, EyeOff, Flag, MoreHorizontal, X } from "lucide-react";
@@ -49,7 +50,7 @@ export function StaffGivingReview({ role, initialOpen }: { role: "reviewer" | "a
   ];
   const rows: DataTableRow[] = reports.map((r) => ({ id: r.id, label: r.ministry, cells: {
     ministry: <span className="break-words font-medium">{r.ministry}</span>, reason: tr(`reasons.${r.reason as "other"}`), note: r.note ? <span className="break-words">{r.note}</span> : t("none"),
-    page: t("pageRef", { ref: r.ref }), reported: format.dateTime(new Date(r.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }),
+    page: t("pageRef", { ref: bioPath(r.ref) }), reported: format.dateTime(new Date(r.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }),
     giving: <StatusBadge tone={r.hidden ? "danger" : "success"} label={t(r.hidden ? "hidden" : "shown")} dot />,
     // One row menu, like the other DataTable screens: three wide buttons clipped the table at desktop widths.
     actions: r.status !== "open" && role !== "admin" ? null : <DropdownMenu><DropdownMenuTrigger asChild>
