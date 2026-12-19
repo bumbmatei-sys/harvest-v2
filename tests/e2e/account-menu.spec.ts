@@ -1,3 +1,4 @@
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { mkdir, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -64,8 +65,24 @@ test("account menu on a phone: the founder's mockup next to the app, light and d
   await expect(menu.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Sign out", exact: true })).toBeVisible();
   expect(await menu.innerText()).not.toMatch(/workspace/i);
-  await expect(page.locator("[data-account-shade]")).toBeVisible();
+  // On the unified phone this menu is the shared bottom sheet (founder, 19 Dec 2026): the name and "Harvest account" are its header, the backdrop is the sheet's own.
+  if (unifiedNavOn) await expect(menu.locator("[data-sheet-title]")).toContainText("paulgrant");
+  else await expect(page.locator("[data-account-shade]")).toBeVisible();
 
+  if (unifiedNavOn) {
+    const sheet = await box(menu), viewport = page.viewportSize()!;
+    expect(sheet.x).toBeLessThanOrEqual(1);
+    expect(sheet.width).toBeGreaterThanOrEqual(viewport.width - 1);
+    expect(Math.abs(sheet.y + sheet.height - viewport.height)).toBeLessThanOrEqual(1);
+    for (const mode of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+      await settleForAxe(page);
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+      expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${mode} axe`).toEqual([]);
+      await page.screenshot({ path: `${dir}/app-${mode}.png` });
+    }
+  } else {
   // ---- Geometry against the mockup (390 wide) --------------------------------------------------------------------------------------------------------
   const app = await box(menu), appRadius = await style(menu, "border-top-left-radius"), appBorder = await style(menu, "border-top-width");
   expect(app.x).toBe(12);
@@ -103,6 +120,8 @@ test("account menu on a phone: the founder's mockup next to the app, light and d
     await other.context().close(); await pair.close();
   }
 
+  }
+
   // ---- Escape closes it and focus returns to the avatar ---------------------------------------------------------------------------------------------------
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
@@ -111,7 +130,7 @@ test("account menu on a phone: the founder's mockup next to the app, light and d
   // A tap outside closes it too (the shade is outside the menu).
   await trigger.click();
   await expect(menu).toBeVisible();
-  await page.mouse.click(200, 700);
+  await page.mouse.click(200, unifiedNavOn ? 30 : 700);
   await expect(menu).toHaveCount(0);
 
   // ---- Settings and Plan and usage open from the menu ---------------------------------------------------------------------------------------------------

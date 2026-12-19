@@ -65,6 +65,13 @@ test("reference screens at 390: People empty and with items, the menu, the â€¢â€
   await page.goto(`${root}/calendar`); await ready(); await shoot("home-calendar");
   await page.locator("[data-home-calendar-phone] [data-phone-more]").click(); await expect(page.getByRole("button", { name: "Connect calendar" })).toBeVisible(); await shoot("home-calendar-more");
   await page.keyboard.press("Escape");
+  // The account menu and the create menu are the same bottom sheet as every other phone menu.
+  await page.goto(`${root}/crm/people`); await ready();
+  await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu" }).click(); await expect(page.getByRole("menu").locator("[data-sheet-title]")).toBeVisible(); await shoot("account-sheet");
+  await page.keyboard.press("Escape");
+  await page.goto(`${root}/home`); await ready();
+  await page.locator("[data-phone-fab]").click(); await expect(page.getByRole("dialog", { name: "Create" })).toBeVisible(); await shoot("create-sheet");
+  await page.keyboard.press("Escape");
   await page.goto(`${root}/campaigns`); await ready();
   await page.locator("[data-phone-more]:visible").click(); await expect(page.getByRole("link", { name: "Drafts" })).toBeVisible(); await shoot("campaigns-more");
   await page.keyboard.press("Escape");

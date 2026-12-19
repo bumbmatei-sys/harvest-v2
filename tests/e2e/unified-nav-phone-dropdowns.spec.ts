@@ -43,10 +43,13 @@ test("each phone section tab with other pages opens the shared title dropdown, l
       if (!(await page.getByRole("menu").isVisible())) await tab.click(); // tapping the open section opens its dropdown
       await expect(page.getByRole("menu")).toBeVisible();
       const label = (await tab.innerText()).trim();
-      // The menu is centred under its tab, clamped to the 16px gutters only when centring would overflow (People, at the left edge, stays left).
-      const tabBox = (await tab.boundingBox())!, menuBox = (await page.getByRole("menu").boundingBox())!;
-      const clamped = menuBox.x <= 16.5 || menuBox.x + menuBox.width >= 390 - 16.5;
-      if (!clamped) expect(Math.abs(menuBox.x + menuBox.width / 2 - (tabBox.x + tabBox.width / 2)), `${destination} ${label} menu centre`).toBeLessThanOrEqual(4);
+      // Every phone menu is the shared bottom sheet (founder, 19 Dec 2026): full width, on the bottom edge, with the handle, a title row (the section's name) and a close button.
+      const menuBox = (await page.getByRole("menu").boundingBox())!, viewport = page.viewportSize()!;
+      expect(menuBox.x, `${destination} ${label} sheet left`).toBeLessThanOrEqual(1);
+      expect(menuBox.width, `${destination} ${label} sheet width`).toBeGreaterThanOrEqual(viewport.width - 1);
+      expect(Math.abs(menuBox.y + menuBox.height - viewport.height), `${destination} ${label} sheet on the bottom edge`).toBeLessThanOrEqual(1);
+      await expect(page.getByRole("menu").locator("[data-sheet-title]")).toBeVisible();
+      await expect(page.getByRole("menu").locator("[data-sheet-title] button")).toBeVisible();
       const name = `${destination}-${index + 1}-${label}`.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       seen.push(name);
       for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.waitForTimeout(200); await page.screenshot({ path: `${dir}/${name}-${mode}.png` }); }
