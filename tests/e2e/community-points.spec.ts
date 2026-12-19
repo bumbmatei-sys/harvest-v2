@@ -92,11 +92,11 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     // Points are off by default: no tab for members, a plain notice at the address, and a switch for the owner.
     await expect(ruth.getByRole("link", { name: "Points", exact: true })).toHaveCount(0);
     await ruth.goto(`/communities/${slug}/points`);
-    await expect(ruth.getByText("Points are not turned on in this community")).toBeVisible();
+    await expect(ruth.getByText("Points are not turned on in this community").filter({ visible: true })).toBeVisible();
     expect((await ruth.request.get(`${points}?view=summary`)).status()).toBe(404);
     await owner.goto(hostPage);
     await expect(owner.getByRole("heading", { name: "Points", level: 1 })).toBeVisible();
-    await expect(owner.getByText("Points are off", { exact: true })).toBeVisible();
+    await expect(owner.getByText("Points are off", { exact: true }).filter({ visible: true })).toBeVisible();
     await scene(owner, "off-host");
     await owner.getByRole("button", { name: "Turn on points" }).click();
     const form = owner.getByRole("dialog", { name: "Points settings" });
@@ -140,7 +140,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     // list-block6: ranked rows with the period toggle in the card header; the leader's bar is full.
     const board = ruth.getByTestId("points-leaderboard");
     await expect(board.getByRole("link", { name: "View profile of Samuel Cole" })).toBeVisible();
-    await expect(board.getByText("You", { exact: true })).toBeVisible();
+    await expect(board.getByText("You", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(board.locator("li").first()).toContainText("Samuel Cole");
     await expect(board.getByRole("progressbar", { name: "Samuel Cole: 5 points" })).toHaveAttribute("aria-valuenow", "100");
     await expect(board.getByRole("progressbar", { name: "Ruth Adams: 2 points" })).toHaveAttribute("aria-valuenow", "40");
@@ -152,7 +152,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await board.getByRole("radio", { name: "7 days" }).click();
     await expect(ruth).toHaveURL(/period=7/);
     await expect(board.getByRole("radio", { name: "7 days" })).toHaveAttribute("aria-checked", "true");
-    await expect(board.getByText("Samuel Cole")).toBeVisible();
+    await expect(board.getByText("Samuel Cole").filter({ visible: true })).toBeVisible();
     await scene(ruth, "leaderboard-7-days", true);
 
     // Phone: the level card keeps the badge, figures and next-level bar; the rest opens from "How points work" as a full-screen sheet, so the
@@ -189,13 +189,13 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect(board.getByText("Ruth Adams")).toHaveCount(0);
     await sam.goto(`/communities/${slug}/points`);
     const samBoard = sam.getByTestId("points-leaderboard");
-    await expect(samBoard.getByText("Samuel Cole")).toBeVisible();
+    await expect(samBoard.getByText("Samuel Cole").filter({ visible: true })).toBeVisible();
     await expect(samBoard.getByText("Ruth Adams")).toHaveCount(0);
     await optOut.click();
     await expect(optOut).toBeChecked();
-    await expect(board.getByText("Ruth Adams")).toBeVisible();
+    await expect(board.getByText("Ruth Adams").filter({ visible: true })).toBeVisible();
     await sam.reload();
-    await expect(samBoard.getByText("Ruth Adams")).toBeVisible();
+    await expect(samBoard.getByText("Ruth Adams").filter({ visible: true })).toBeVisible();
     // A host hides Samuel: his switch is off and disabled with one line, and he cannot undo it through the API either.
     const samUser = decodeURIComponent((await samBoard.getByRole("link", { name: "View profile of Samuel Cole" }).getAttribute("href"))!.split("/").pop()!);
     expect((await owner.request.post(points, { headers, data: { action: "hide", input: { userId: samUser, hidden: true } } })).ok()).toBe(true);
@@ -203,7 +203,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     const samSwitch = sam.getByTestId("points-level-card").getByRole("switch", { name: /Show me on the leaderboard/ });
     await expect(samSwitch).not.toBeChecked();
     await expect(samSwitch).toBeDisabled();
-    await expect(sam.getByTestId("points-level-card").getByText("Hidden by a host")).toBeVisible();
+    await expect(sam.getByTestId("points-level-card").getByText("Hidden by a host").filter({ visible: true })).toBeVisible();
     await expect(samBoard.getByText("Samuel Cole")).toHaveCount(0);
     const blocked = await sam.request.post(points, { headers, data: { action: "set_my_leaderboard_visibility", input: { hidden: false } } });
     expect(blocked.status()).toBe(409);
@@ -215,20 +215,20 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     // Challenges: list, filters, search, no host controls.
     await ruth.getByRole("link", { name: "Challenges", exact: true }).click();
     const list = ruth.getByTestId("challenge-list");
-    await expect(list.getByText("3 challenges")).toBeVisible();
+    await expect(list.getByText("3 challenges").filter({ visible: true })).toBeVisible();
     await expect(ruth.getByRole("button", { name: "New challenge" })).toHaveCount(0);
     await expect(ruth.getByRole("button", { name: "More" })).toHaveCount(0);
     await list.getByRole("button", { name: "Active", exact: true }).click();
-    await expect(list.getByText("1 challenge", { exact: true })).toBeVisible();
+    await expect(list.getByText("1 challenge", { exact: true }).filter({ visible: true })).toBeVisible();
     await list.getByRole("button", { name: "Upcoming", exact: true }).click();
     await expect(list.getByRole("link", { name: /Early bird/ })).toBeVisible();
     await list.getByRole("button", { name: "Ended", exact: true }).click();
     await expect(list.getByRole("link", { name: /Last month/ })).toBeVisible();
     await list.getByRole("button", { name: "Joined", exact: true }).click();
-    await expect(list.getByText("No challenges match")).toBeVisible();
+    await expect(list.getByText("No challenges match").filter({ visible: true })).toBeVisible();
     await list.getByRole("button", { name: "All", exact: true }).click();
     await list.getByRole("searchbox", { name: "Search challenges" }).fill("early");
-    await expect(list.getByText("1 challenge", { exact: true })).toBeVisible();
+    await expect(list.getByText("1 challenge", { exact: true }).filter({ visible: true })).toBeVisible();
     await list.getByRole("searchbox", { name: "Search challenges" }).fill("");
     await list.getByRole("searchbox", { name: "Search challenges" }).blur();
     // Phone: the search is the shared 38px pill inside a 44px field (globals.css data-phone-pill-search, the phone list header's rule).
@@ -252,23 +252,23 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await list.getByRole("link", { name: /Write a post/ }).click();
     await expect(ruth).toHaveURL(new RegExp(`/points/challenges/${first.id}`));
     await expect(ruth.getByRole("heading", { name: "Write a post", level: 2 })).toBeVisible();
-    await expect(ruth.getByText("Counts from when you join")).toBeVisible();
+    await expect(ruth.getByText("Counts from when you join").filter({ visible: true })).toBeVisible();
     await expect(ruth.locator("[data-stat=target] dd")).toHaveText("1");
     await scene(ruth, "challenge-detail", true);
     // Phone: a full-screen detail; the community header and bottom bar are hidden, the round back button and the title stay.
     await ruth.setViewportSize({ width: 390, height: 844 });
-    await expect(ruth.locator("[data-community-header]")).toBeHidden();
-    await expect(ruth.locator("[data-community-bar]")).toBeHidden();
+    await expect(ruth.locator("[data-community-phone-header]")).toBeHidden();
+    await expect(ruth.locator("[data-community-phone-bar]")).toBeHidden();
     await expect(ruth.getByTestId("phone-detail-back")).toBeVisible();
     await ruth.setViewportSize({ width: 1280, height: 900 });
     await expect(ruth.locator("[data-community-header]")).toBeVisible();
     await ruth.getByRole("button", { name: "Join challenge" }).click();
-    await expect(ruth.getByText(/^Joined /)).toBeVisible();
-    await expect(ruth.getByText("0 of 1")).toBeVisible();
+    await expect(ruth.getByText(/^Joined /).filter({ visible: true })).toBeVisible();
+    await expect(ruth.getByText("0 of 1").filter({ visible: true })).toBeVisible();
     expect((await ruth.request.post(`/api/communities/${slug}/posts`, { headers, data: { categoryId: categories[0].id, title: "My first post", body: doc("Hello everyone."),
       videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
     await ruth.reload();
-    await expect(ruth.getByText("1 of 1")).toBeVisible();
+    await expect(ruth.getByText("1 of 1").filter({ visible: true })).toBeVisible();
     await expect(ruth.getByText("Completed", { exact: true }).first()).toBeVisible();
     await expect(ruth.getByRole("progressbar", { name: "Your progress: 1 of 1" })).toHaveAttribute("aria-valuenow", "100");
     await scene(ruth, "challenge-completed", true);
@@ -293,7 +293,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await ruth.getByRole("link", { name: "View profile of Ruth Adams" }).click();
     const map = ruth.getByTestId("activity-heatmap");
     await expect(map.getByRole("heading", { name: "Activity" })).toBeVisible();
-    await expect(map.getByText(/\d+ activit(?:y|ies) in/)).toBeVisible();
+    await expect(map.getByText(/\d+ activit(?:y|ies) in/).filter({ visible: true })).toBeVisible();
     await expect(ruth.getByTestId("profile-level")).toContainText("Level");
     await map.getByRole("group", { name: /Activity calendar for/ }).focus();
     await expect(map.getByText(/on .*\d/).first()).toBeVisible();
@@ -316,7 +316,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await owner.goto(hostPage);
     const community_map = owner.getByTestId("activity-heatmap");
     await expect(community_map.getByRole("heading", { name: "Community activity" })).toBeVisible();
-    await expect(community_map.getByText(/\d+ activit(?:y|ies) in/)).toBeVisible();
+    await expect(community_map.getByText(/\d+ activit(?:y|ies) in/).filter({ visible: true })).toBeVisible();
     await expect(owner.getByTestId("points-leaderboard").getByRole("link", { name: "View profile of Samuel Cole" })).toBeVisible();
     await expect(owner.getByRole("link", { name: "Communities", exact: true }).first()).toHaveAttribute("aria-current", "page");
     await scene(owner, "points-host");
@@ -330,7 +330,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await dialog.getByRole("button", { name: "Create" }).click();
     await expect(dialog).toBeHidden();
     await expect(owner.getByTestId("challenge-list").getByRole("link", { name: /Study together/ })).toBeVisible();
-    await expect(owner.getByTestId("challenge-list").getByText("4 challenges")).toBeVisible();
+    await expect(owner.getByTestId("challenge-list").getByText("4 challenges").filter({ visible: true })).toBeVisible();
     await owner.getByRole("button", { name: "More" }).click();
     await owner.getByRole("menuitem", { name: "Points settings" }).click();
     await expect(owner.getByRole("dialog", { name: "Points settings" }).getByLabel("Points needed for each level")).toHaveValue("10, 20, 40");

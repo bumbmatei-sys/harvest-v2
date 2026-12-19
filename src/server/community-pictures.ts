@@ -30,7 +30,7 @@ const summary = ({ id, name, mime, size, status }: FileRow) => ({ id, name, mime
 const parse = (scope: Scope) => ({ tenant: uuidInput.parse(scope.tenantId), community: uuidInput.parse(scope.communityId) });
 
 async function community(tx: Transaction, tenantId: string, id: string) {
-  const [row] = await tx.select({ id: communities.id, version: communities.version, pictureFileId: communities.pictureFileId }).from(communities)
+  const [row] = await tx.select({ id: communities.id, version: communities.version, pictureFileId: communities.pictureFileId, coverFileId: communities.coverFileId }).from(communities)
     .where(and(eq(communities.tenantId, tenantId), eq(communities.id, id)));
   if (!row) throw new AccessError(404, message("Errors.communityNotFound"));
   return row;
@@ -74,45 +74,52 @@ export async function confirmCommunityPictureUpload(db: Database, user: string, 
   return summary(file);
 }
 
-/** Chooses a ready file as the picture, or clears it. The community version must be current; the replaced file is retired. Audited. */
-export async function setCommunityPicture(db: Database, user: string, scope: Scope, raw: unknown) {
+type Slot = "pictureFileId" | "coverFileId";
+const column = { pictureFileId: communities.pictureFileId, coverFileId: communities.coverFileId } as const;
+const audit = { pictureFileId: "community.picture", coverFileId: "community.cover" } as const;
+/** Chooses a ready file as the picture (or, for the hero, the cover), or clears it. The community version must be current; the replaced file is retired. Audited. */
+async function setImage(slot: Slot, db: Database, user: string, scope: Scope, raw: unknown) {
   const { fileId, version } = pictureInput.parse(raw), { tenant, community: communityId } = parse(scope);
   return withTenant(db, user, tenant, "communities:manage", async (tx, tenantId) => {
-    const current = await community(tx, tenantId, communityId);
+    const current = await community(tx, tenantId, communityId), held = current[slot];
     if (current.version !== version) {
       // A repeated request after a lost response answers with the state it already made.
-      if (current.version === version + 1 && current.pictureFileId === fileId) return { coverFileId: current.pictureFileId, version: current.version };
+      if (current.version === version + 1 && held === fileId) return { coverFileId: held, version: current.version };
       throw new AccessError(409, message("Errors.communityChanged"));
     }
-    if (current.pictureFileId === fileId) return { coverFileId: current.pictureFileId, version: current.version };
+    if (held === fileId) return { coverFileId: held, version: current.version };
     if (fileId) {
       const file = await fileOf(tx, tenantId, communityId, fileId);
       if (file.status !== "ready") throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
     }
-    const [row] = await tx.update(communities).set({ pictureFileId: fileId, version: version + 1, updatedAt: new Date() })
+    const [row] = await tx.update(communities).set({ [slot]: fileId, version: version + 1, updatedAt: new Date() })
       .where(and(eq(communities.tenantId, tenantId), eq(communities.id, communityId), eq(communities.version, version)))
-      .returning({ pictureFileId: communities.pictureFileId, version: communities.version });
+      .returning({ chosen: column[slot], version: communities.version });
     if (!row) throw new AccessError(409, message("Errors.communityChanged"));
-    if (current.pictureFileId) await tx.update(communityPictureFiles).set({ retiredAt: new Date() })
-      .where(and(eq(communityPictureFiles.tenantId, tenantId), eq(communityPictureFiles.id, current.pictureFileId), isNull(communityPictureFiles.retiredAt)));
-    // The picture is a public Discover field: a new one sends an approved listing back to review (refresh compares the reviewed fields).
-    await refreshDiscoverListing(tx, tenantId, "community", communityId);
-    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "community.picture", targetId: communityId, metadata: { version: String(row.version), cleared: String(fileId === null) } });
-    return { coverFileId: row.pictureFileId, version: row.version };
+    if (held) await tx.update(communityPictureFiles).set({ retiredAt: new Date() })
+      .where(and(eq(communityPictureFiles.tenantId, tenantId), eq(communityPictureFiles.id, held), isNull(communityPictureFiles.retiredAt)));
+    // The picture is a public Discover field: a new one sends an approved listing back to review (refresh compares the reviewed fields). The cover is member-only.
+    if (slot === "pictureFileId") await refreshDiscoverListing(tx, tenantId, "community", communityId);
+    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: audit[slot], targetId: communityId, metadata: { version: String(row.version), cleared: String(fileId === null) } });
+    return { coverFileId: row.chosen, version: row.version };
   });
 }
+export const setCommunityPicture = (db: Database, user: string, scope: Scope, raw: unknown) => setImage("pictureFileId", db, user, scope, raw);
+/** The hero cover (0253): chosen like the picture, through its own routes; members read it, the public page and Discover do not. */
+export const setCommunityCover = (db: Database, user: string, scope: Scope, raw: unknown) => setImage("coverFileId", db, user, scope, raw);
 
-/** The current picture's storage object, for anyone who may read the ministry's communities; 404 when none is set. */
-async function currentPicture(db: Database, user: string, scope: Scope) {
+/** The current picture's (or cover's) storage object, for anyone who may read the ministry's communities; 404 when none is set. */
+async function currentImage(slot: Slot, db: Database, user: string, scope: Scope) {
   const { tenant, community: communityId } = parse(scope);
   return withTenant(db, user, tenant, "communities:read", async (tx, tenantId) => {
-    const { pictureFileId } = await community(tx, tenantId, communityId);
-    if (!pictureFileId) throw missing();
-    const file = await fileOf(tx, tenantId, communityId, pictureFileId);
+    const held = (await community(tx, tenantId, communityId))[slot];
+    if (!held) throw missing();
+    const file = await fileOf(tx, tenantId, communityId, held);
     if (file.status !== "ready") throw missing();
     return file;
   });
 }
+const currentPicture = (db: Database, user: string, scope: Scope) => currentImage("pictureFileId", db, user, scope);
 
 /** A one-minute signed address for the editor's preview (the cover picker's GET). */
 export async function getCommunityPictureUrl(db: Database, user: string, scope: Scope, storage: Storage) {
@@ -133,3 +140,13 @@ export async function communityPictureRedirect(db: Database, user: string, scope
 export const communityPictureSrc = (tenantId: string, communityId: string, pictureFileId: string | null) =>
   pictureFileId ? `/api/workspaces/${tenantId}/communities/${communityId}/picture?v=${pictureFileId}` : null;
 
+
+/** A one-minute signed address for the editor's cover preview (the cover picker's GET). */
+export async function getCommunityCoverUrl(db: Database, user: string, scope: Scope, storage: Storage) {
+  const file = await currentImage("coverFileId", db, user, scope);
+  return { url: await storage().presignDownload(file.key, file.name, { inlineImage: file.mime }), expiresIn: 60 };
+}
+export async function communityCoverRedirect(db: Database, user: string, scope: Scope, storage: Storage) {
+  const { url } = await getCommunityCoverUrl(db, user, scope, storage);
+  return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "private, max-age=45" } });
+}

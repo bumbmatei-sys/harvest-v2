@@ -90,7 +90,7 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     }
     // Your access is a page of Manage's Products section with the unified menu (a tab), the Store tab's own section before.
     if (unifiedNavOn) {
-      await expect(phone.locator('[data-phone-sections] [aria-current="page"]')).toHaveText("Products");
+      await expect(phone.locator('[data-phone-sections] [aria-current="page"]')).toHaveText("Your access"); // the open tab names the open page (the page menu)
       await expect(await phonePageEntry(phone, "Your access")).toHaveAttribute("aria-current", "page");
     } else {
       await expect(phone.locator("[data-phone-sections] [data-phone-section-segment]")).toHaveText(["Selling", "Your access", "Analytics"]);

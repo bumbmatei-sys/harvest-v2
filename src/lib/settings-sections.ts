@@ -1,4 +1,4 @@
-import { BookUser, Building2, Cable, Gauge, Network, Palette, UserRound, UserRoundCog, UsersRound, Waypoints, type LucideIcon } from "lucide-react";
+import { Bell, Building2, Cable, CalendarSync, CircleHelp, Database, Gauge, LayoutGrid, Lock, Network, Palette, Receipt, Bookmark, Church, ShieldCheck, UserRound, UserRoundCog, UsersRound, Waypoints, type LucideIcon } from "lucide-react";
 import { can } from "./permissions";
 import type { NavFeature } from "./navigation";
 
@@ -7,18 +7,27 @@ import type { NavFeature } from "./navigation";
  * A section appears only when it already has a screen: Privacy and data and Plan billing (checkout) are not built and are not listed. Plan and usage (13 Dec 2026, owners only) is listed.
  * Presentation only: every route and API behind a section still enforces its own permissions.
  */
-export const settingsSectionIds = ["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "crm"] as const;
+export const settingsSectionIds = ["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "modules", "data", "purchases", "saved", "help"] as const;
 export type SettingsSectionId = typeof settingsSectionIds[number];
-export type SettingsGroupId = "you" | "ministry";
-export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; icon: LucideIcon };
+/** The reference layout (docs/design/settings/settings-reference.html, 18 Dec 2026): You, Ministry (in a ministry), Your activity (the personal view) and Support. */
+export type SettingsGroupId = "you" | "ministry" | "activity" | "support";
+/** Which view of the Settings home a section belongs to: the open ministry's, or the person's own (free app) view. `both` shows in either. */
+export type SettingsContext = "ministry" | "personal";
+export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; icon: LucideIcon; /** Absent: shown in both views. */ context?: SettingsContext };
 /** What the server tells the shell about the settings screens that exist: communities the person can edit a profile in, and the non-production test credential. */
-export type ShellSettings = { communities?: readonly { slug: string; name: string }[]; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; socialTestCredential?: string };
+export type ShellSettings = { communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; socialTestCredential?: string };
 
 const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => boolean })[] = [
   { id: "profile", group: "you", icon: UserRound, visible: ({ settings }) => settings.communities !== undefined },
   { id: "account", group: "you", icon: UserRoundCog, visible: () => true },
   // Day/Night/System and the theme for everyone; the ministry theme inside it for owners and admins of an open ministry.
   { id: "appearance", group: "you", icon: Palette, visible: () => true },
+  { id: "notifications", group: "you", icon: Bell, visible: () => true },
+  { id: "calendar", group: "you", icon: CalendarSync, visible: ({ settings }) => settings.calendar === true },
+  // Ministries the person belongs to (the list the account menu uses), with a way to start one.
+  { id: "ministries", group: "you", icon: Church, visible: () => true },
+  { id: "privacy", group: "you", icon: ShieldCheck, visible: () => true },
+  { id: "security", group: "you", icon: Lock, visible: () => true },
   { id: "ministry", group: "ministry", icon: Building2, visible: ({ staff }) => staff },
   // Plan and usage (13 Dec 2026, owners only): the ministry's plan and each meter's usage; reads refuse everyone else (plan:read is owner only). No purchase yet.
   { id: "plan", group: "ministry", icon: Gauge, visible: ({ staff, role }) => staff && can(role ?? "", "plan:read") },
@@ -29,17 +38,27 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   // Referrals (HC-18 screens, 10 Dec 2026): the referral liaisons; owners and admins, as the liaison route; only while synthetic referrals are on (never in production).
   { id: "referrals", group: "ministry", icon: Waypoints, visible: ({ staff, role, features }) => staff && can(role ?? "", "members:write") && features.includes("churchReferrals") },
   { id: "connections", group: "ministry", icon: Cable, visible: ({ staff, role, features }) => staff && features.includes("social") && can(role ?? "", "social:connect") },
-  { id: "crm", group: "ministry", icon: BookUser, visible: ({ staff }) => staff },
+  // Module setup: the setup pages each module already has (CRM fields and pipelines, Social inbox hours, Newsletter sender, Giving receipts, Connect).
+  { id: "modules", group: "ministry", icon: LayoutGrid, visible: ({ staff }) => staff },
+  // Data and migration: the CRM export and import that exist today (other exports, Recently deleted and the retention setting have no backing).
+  { id: "data", group: "ministry", icon: Database, visible: ({ staff, role }) => staff && can(role ?? "", "crm:export") },
+  { id: "purchases", group: "activity", icon: Receipt, context: "personal", visible: () => true },
+  { id: "saved", group: "activity", icon: Bookmark, context: "personal", visible: () => true },
+  { id: "help", group: "support", icon: CircleHelp, visible: () => true },
 ];
 export type SettingsViewer = { role?: string; /** True when a ministry is open and the viewer is its owner or admin. */ staff: boolean; features: readonly NavFeature[]; settings: ShellSettings };
-export const settingsGroups: readonly SettingsGroupId[] = ["you", "ministry"];
+export const settingsGroups: readonly SettingsGroupId[] = ["you", "ministry", "activity", "support"];
 
 export function settingsViewer({ role, hasMinistry, features = [], settings = {} }: { role?: string; hasMinistry: boolean; features?: readonly NavFeature[]; settings?: ShellSettings }): SettingsViewer {
   return { role, staff: hasMinistry && role !== undefined && can(role, "settings:write"), features, settings };
 }
 /** Sections the viewer can open, in display order. Owners and admins see Ministry; every other role sees only You. */
 export function resolveSettingsSections(viewer: SettingsViewer): SettingsSection[] {
-  return all.filter((section) => section.visible(viewer)).map(({ id, group, icon }) => ({ id, group, icon }));
+  return all.filter((section) => section.visible(viewer)).map(({ id, group, icon, context }) => ({ id, group, icon, ...(context ? { context } : {}) }));
+}
+/** The sections of one view: the ministry view omits Your activity; the personal view omits the Ministry group. */
+export function sectionsForContext(sections: readonly SettingsSection[], context: SettingsContext): SettingsSection[] {
+  return sections.filter((section) => (context === "ministry" ? section.group !== "activity" : section.group !== "ministry"));
 }
 /** The section a `?settings=` value opens: the named one when the viewer may see it, else the first available, else null (nothing to open). */
 export function openSection(value: string | null, sections: readonly SettingsSection[]): SettingsSectionId | null {

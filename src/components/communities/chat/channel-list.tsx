@@ -32,6 +32,24 @@ function ChannelMark({ channel }: { channel: ChatChannel }) {
     : <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><Icon className="size-5" aria-hidden="true" /></span>;
 }
 
+/** The host's per-channel menu: edit, move, archive, delete (each action is authorized again by the server). */
+export function ChannelOptions({ channel, manage, index }: { channel: ChatChannel; manage: ChannelManage; index: number }) {
+  const t = useTranslations("CommunityChat");
+  return <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="size-11 shrink-0 rounded-full" aria-label={t("channelOptions", { name: channel.name })}><Ellipsis aria-hidden="true" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem className="min-h-11" disabled={manage.busy} onSelect={() => manage.onEdit(channel.id)}><Pencil aria-hidden="true" />{t("editChannel")}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" disabled={manage.busy || index < 1} onSelect={() => manage.onMove(channel.id, -1)}><ArrowUp aria-hidden="true" />{t("moveUp", { name: channel.name })}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" disabled={manage.busy || index === manage.order.length - 1} onSelect={() => manage.onMove(channel.id, 1)}><ArrowDown aria-hidden="true" />{t("moveDown", { name: channel.name })}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="min-h-11" disabled={manage.busy} onSelect={() => manage.onArchive(channel.id)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" variant="destructive" disabled={manage.busy} onSelect={() => manage.onDelete(channel.id)}><Trash2 aria-hidden="true" />{t("deleteChannel")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>;
+}
+
 export function ChannelList({ channels, current, onSelect, manage, unreadOnly, onUnreadOnly }: {
   channels: ChatChannel[];
   current?: string;
@@ -74,19 +92,7 @@ export function ChannelList({ channels, current, onSelect, manage, unreadOnly, o
                 </span>
               </span>
             </Button>
-            {manage && <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-11 shrink-0 rounded-full" aria-label={t("channelOptions", { name: channel.name })}><Ellipsis aria-hidden="true" /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem className="min-h-11" disabled={manage.busy} onSelect={() => manage.onEdit(channel.id)}><Pencil aria-hidden="true" />{t("editChannel")}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" disabled={manage.busy || index < 1} onSelect={() => manage.onMove(channel.id, -1)}><ArrowUp aria-hidden="true" />{t("moveUp", { name: channel.name })}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" disabled={manage.busy || index === manage.order.length - 1} onSelect={() => manage.onMove(channel.id, 1)}><ArrowDown aria-hidden="true" />{t("moveDown", { name: channel.name })}</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="min-h-11" disabled={manage.busy} onSelect={() => manage.onArchive(channel.id)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" variant="destructive" disabled={manage.busy} onSelect={() => manage.onDelete(channel.id)}><Trash2 aria-hidden="true" />{t("deleteChannel")}</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>}
+            {manage && <ChannelOptions channel={channel} manage={manage} index={index} />}
           </li>;
         }) : <li className="mt-4 text-center text-sm text-muted-foreground">{t("noChannelsFound")}</li>}
       </ul>

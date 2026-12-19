@@ -194,8 +194,8 @@ test("phone chat is full screen with a one-line composer and an admin can manage
 
   // Phone (Eden 30, founder 11 Dec 2026): the channel list sits under the community header with the floating dock; no search or tabs of its own.
   await expect(page.getByRole("heading", { name: "Channels", exact: true })).toBeAttached();
-  await expect(page.locator("[data-community-header]")).toBeVisible();
-  await expect(page.locator("[data-community-bar]")).toBeVisible();
+  await expect(page.locator("[data-community-phone-header]")).toBeVisible();
+  await expect(page.locator("[data-community-phone-bar]")).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search channels" })).toBeHidden();
 
   // Admin controls are in the chat itself.
@@ -209,8 +209,9 @@ test("phone chat is full screen with a one-line composer and an admin can manage
   // Channel view: composer is one line, send is a 44px target, still no bottom bar.
   const field = page.getByRole("textbox", { name: "Write a message" });
   await expect(field).toBeVisible();
-  await expect(page.locator("[data-community-bar]")).toBeHidden();
-  await expect(page.locator("[data-community-header]")).toBeHidden();
+  // Founder mockup: the community header and bar stay in an open channel; the composer floats above the bar.
+  await expect(page.locator("[data-community-phone-bar]")).toBeVisible();
+  await expect(page.locator("[data-community-phone-header]")).toBeVisible();
   const box = await field.boundingBox();
   expect(box?.height).toBeLessThanOrEqual(56);
   const send = await page.getByRole("button", { name: "Send message" }).boundingBox();

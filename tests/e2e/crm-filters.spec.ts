@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { moreFilters } from "./helpers/unified-nav";
 import { expect, test } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -32,6 +33,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
     await expect(grid.getByRole("row")).toHaveCount(3);
     const initialURL = page.url();
     await trigger.click();
+    await moreFilters(page);
     await panel.getByPlaceholder("Search fields").fill("Name");
     await panel.getByRole("option", { name: /^Name\s*Text$/ }).click();
     await panel.getByLabel("Value", { exact: true }).fill("North");
@@ -95,14 +97,17 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
         await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
         // The Filters trigger is a Radix control: wait for hydration, or the click is lost (see crm.spec.ts hydrated()).
         await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+        // Measured while closed: the unified phone's open sheet is a modal that hides the button from the accessibility tree.
+        const triggerWidth = width < 1024 ? (await trigger.boundingBox())!.width : null;
         await trigger.click();
+        await moreFilters(page);
         await expect(panel).toBeVisible();
         const box = await panel.boundingBox();
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
         expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
         if (width < 1024) {
-          expect((await trigger.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+          expect(triggerWidth!).toBeGreaterThanOrEqual(44);
           expect((await panel.getByRole("button", { name: "Apply filter", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         await page.screenshot({ path: `${evidence}/${route}-${width}-${mode}-panel.png` });
@@ -137,6 +142,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
   expect((await page.request.put(`${api}/members`, { data: { email, role: "collaborator", grants: { crm: "view" } }, headers: { origin } })).status()).toBe(200);
   await other.goto(`${root}/crm/people`);
   await other.getByRole("button", { name: "Filters", exact: true }).click();
+  await moreFilters(other);
   await other.getByRole("option", { name: /^Name\s*Text$/ }).click();
   await other.getByLabel("Value", { exact: true }).fill("No matches");
   await other.getByRole("button", { name: "Apply filter", exact: true }).click();

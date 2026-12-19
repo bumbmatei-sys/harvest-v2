@@ -158,6 +158,17 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     path: campaignPath + "/budget/expenses/[expenseId]", method: "DELETE", staff: managers, denied: 403, tables: [ministryExpenses],
     prepare: updateBudget("expense", version),
   },
+  {
+    path: campaignPath + "/budget/transactions", method: "GET", staff: managers, denied: 403, prepare: ownCampaign, foreign: foreignCampaign,
+    verify: (text) => { const result = JSON.parse(text); expect(result.currency).toBe("USD"); expect(Array.isArray(result.transactions)).toBe(true); },
+  },
+  {
+    path: campaignPath + "/budget/plan", method: "PUT", ...manage, tables: [campaignBudgetLines],
+    prepare: async (fixture, records) => ({
+      ...campaign(records), params: { campaignId: await newCampaign(fixture) },
+      body: { set: [{ category: "venue", plannedCents: "5000", version: null }], remove: [] },
+    }),
+  },
   { path: campaignPath + "/team", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign, verify: campaignIsVisible },
   {
     path: campaignPath + "/team", method: "POST", staff: managers, denied: 403, tables: [volunteers, campaignDraftInvitations],

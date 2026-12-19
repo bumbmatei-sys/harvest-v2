@@ -101,7 +101,8 @@ describe("unified navigation: coverage (a page reachable in the old menu has a p
   });
   it.each(screens)("shows nothing the earlier %s menu hid (role, area, audience and switch rules are the registry's own)", (screen) => {
     // The Home activity feed was phone-only; the desktop now lists it under Home (founder direction).
-    const added = screen === "desktop" ? ["homeActivity"] : [];
+    // The phone also lists the Volunteers views (teams, requests, availability) as pages of the Volunteers dropdown.
+    const added = screen === "desktop" ? ["homeActivity"] : ["volunteersTeams", "volunteersRequests", "volunteersAvailability"];
     for (const role of roles) for (const features of featureSets) {
       const before = new Set(oldIds(role, features, screen));
       const extra = newIds(role, features, screen).filter((id) => !before.has(id) && !added.includes(id));
@@ -227,12 +228,12 @@ describe("unified phone shell (bottom bar and top row, no page pill row)", () =>
     expect(phone("owner", `${root}/home`).tab?.sections.map((section) => label(section.label))).toEqual(["Today", "Calendar", "Activity"]);
     expect(phone("owner", `${root}/giving/ledger`).tab?.sections.map((section) => label(section.label))).toEqual(["Finance", "Products", "Files", "Automations"]);
   });
-  it("has no page pill row: the dock keeps the + only, on Home's Today", () => {
+  it("has no page pill row: the dock keeps the round + (and the assistant) on every main screen", () => {
     const nav = phone("owner", `${root}/crm/people`);
     expect(nav.pagePills).toBe(false);
     expect(nav.section!.items.length).toBeGreaterThan(1);
     expect(phoneDockRow(nav).pills).toBeNull();
-    expect(phoneDockRow(nav).create).toBe(false);
+    expect(phoneDockRow(nav).create).toBe(true); // founder prototype 18 Dec 2026: the floating + sits on every main screen
     const home = phone("owner", `${root}/home`);
     expect(home.landing).toBe(true);
     expect(phoneDockRow(home).create).toBe(true);

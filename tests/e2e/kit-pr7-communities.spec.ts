@@ -158,7 +158,7 @@ test("community screens: member list, moderation queue, Discover and feed cards,
     await test.step("feed: post cards show author, category, replies and likes", async () => {
       const a = author.page;
       await a.goto(`/communities/${slug}/forum`);
-      const cards = a.getByRole("main").locator("article");
+      const cards = a.getByRole("main").locator("article:visible");
       await expect(cards).toHaveCount(2);
       await expect(cards.first().getByRole("link", { name: /replies|reply/ })).toBeVisible();
       await expect(cards.first().getByRole("button", { name: /^Like / })).toBeVisible();

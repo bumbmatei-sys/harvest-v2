@@ -1,4 +1,5 @@
 import { mkdir, readFile } from "node:fs/promises";
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
@@ -98,10 +99,10 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await expect(phone.locator("main").getByText("Harvest supper")).toBeVisible();
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 event");
     await audit(phone, "events-390-past", true);
-    await phone.locator("[data-events-more]").click();
-    await expect(phone.getByRole("menuitem", { name: "Month" })).toBeVisible();
+    await phone.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-events-more]").click();
+    await expect(phone.getByRole(unifiedNavOn ? "link" : "menuitem", { name: "Month" })).toBeVisible();
     await phone.screenshot({ path: `${dir}/events-390-more.png` });
-    await phone.getByRole("menuitem", { name: "Month" }).click();
+    await phone.getByRole(unifiedNavOn ? "link" : "menuitem", { name: "Month" }).click();
     await expect(phone).toHaveURL(/view=calendar/);
 
     // Event detail: the top bar's More (Attendees, Cancel event), the Eden 22 date tile and title, Publish at the bottom; no breadcrumb.

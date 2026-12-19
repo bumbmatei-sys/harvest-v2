@@ -133,9 +133,9 @@ test("another ministry's community opens inside the ministry shell on the deskto
     viewer.waitForURL((url) => url.pathname === `/communities/${slug}/forum`),
     viewer.goto(`${base}/forum`, { waitUntil: "commit" }).catch((error) => { if (!/ERR_ABORTED/.test(String(error))) throw error; }),
   ]);
-  await expect(viewer.locator("[data-community-bar]")).toBeVisible();
+  await expect(viewer.locator("[data-community-phone-bar]")).toBeVisible();
   // 14 Dec: the community's back button returns to the ministry page it came from (here Discover), not to the free app.
-  const back = (name: string) => viewer.locator("[data-community-header]").getByRole("link", { name, exact: true });
+  const back = (name: string) => viewer.locator("[data-community-phone-header]").getByRole("link", { name, exact: true });
   await expect(back("Back to your ministry")).toHaveAttribute("href", `${root}/discover?type=community`);
   await viewer.screenshot({ path: `${shots}/community-forum-phone-390-light.png`, fullPage: true });
   // The page forwards a phone while it loads; the forward can abort goto's own navigation, so wait for the new address alongside it.

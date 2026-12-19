@@ -4,16 +4,20 @@ import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { phoneSettingsQuery, settingsHome, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
+import { phoneSettingsQuery, sectionsForContext, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SettingsSearch } from "@/components/settings/settings-search";
+import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
+import { CalendarPanel, DataPanel, MinistriesPanel, ModulesPanel, NotificationsPanel, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import type { SettingsShell } from "@/components/settings/settings-host";
-import { AccountPanel, ConnectionsPanel, CrmPanel, MinistryPanel } from "@/components/settings/settings-panels";
+import { AccountPanel, ConnectionsPanel, MinistryPanel } from "@/components/settings/settings-panels";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { MembersPanel } from "@/components/settings/members/members-panel";
 import { ChurchNetworkPanel } from "@/components/settings/church-network/church-network-panel";
@@ -34,6 +38,11 @@ type Props = {
 export function SettingsDialog({ open, section, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
   const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery);
   const list = phone && home, detail = phone && !home;
+  // The view (Ministry or Personal) the list shows: a ministry's, while one is open; a section of the other view opens that view, so a deep link or a search result lands where it belongs.
+  const hasMinistry = sections.some((item) => item.group === "ministry"), [chosen, setChosen] = useState<SettingsContext>(hasMinistry ? "ministry" : "personal"), [searching, setSearching] = useState(false);
+  const current = sections.find((item) => item.id === section);
+  const view: SettingsContext = !hasMinistry ? "personal" : current?.group === "activity" ? "personal" : current?.group === "ministry" ? "ministry" : chosen;
+  const shown = sectionsForContext(sections, view);
   // Unsaved edits in a panel: closing the pop-up or opening another section first asks, so a stray Escape or click cannot drop them.
   // The flag lives in a ref as well as state: a panel reports it from an effect, so a key press right after typing (Escape) must still see the edit, not last render's value.
   const dirtyRef = useRef(false), [pending, setPending] = useState<(() => void) | null>(null);
@@ -48,13 +57,17 @@ export function SettingsDialog({ open, section, home, sections, shell, onSection
         : <div className="flex shrink-0 flex-col border-b bg-muted/40 md:w-60 md:border-b-0 md:border-e">
           <DialogHeader className="px-4 pt-3 pe-14 md:px-5 md:pt-5 md:pe-5"><DialogTitle className="text-lg">{t("title")}</DialogTitle>
             <DialogDescription className="sr-only">{t("description")}</DialogDescription></DialogHeader>
-          <SettingsNav sections={sections} section={section} onSection={(next) => { if (next !== section) guard(() => onSection(next)); }} />
+          <div className="flex items-center gap-1 px-2 md:px-3">
+            {hasMinistry && <SettingsViewTabs view={view} onView={setChosen} className="flex-1" />}
+            <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-9" aria-label={t("search.open")} onClick={() => setSearching(true)}><Search aria-hidden="true" className="size-4" /></Button>
+          </div>
+          <SettingsNav sections={shown} section={section} onSection={(next) => { if (next !== section) guard(() => onSection(next)); }} />
         </div>}
       {/* The list scrolls below its top band (the round close button), so rows never pass under it. */}
       {list && <div className="flex shrink-0 justify-end px-4 pt-2 pb-1" data-settings-top-bar="">
         <DialogClose asChild><PhoneRoundButton label={t("home.close")}><X aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DialogClose>
       </div>}
-      {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} onSection={onSection} /></div>}
+      {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={onSection} onSearch={() => setSearching(true)} /></div>}
       {detail && section && <PhoneDetailHeader title={t(`sectionNames.${section}`)} backLabel={t("home.back")} onBack={() => guard(() => onSection(settingsHome))} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
@@ -68,10 +81,18 @@ export function SettingsDialog({ open, section, home, sections, shell, onSection
           {section === "churchNetwork" && shell.tenantId && <ChurchNetworkPanel tenantId={shell.tenantId} />}
           {section === "referrals" && shell.tenantId && <ReferralLiaisonsPanel tenantId={shell.tenantId} />}
           {section === "connections" && shell.tenantId && <ConnectionsPanel tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={can(shell.role ?? "", "social:inbox")} />}
-          {section === "crm" && shell.tenantId && <CrmPanel tenantId={shell.tenantId} />}
+          {section === "notifications" && <NotificationsPanel shell={shell} />}
+          {section === "calendar" && <CalendarPanel />}
+          {section === "ministries" && <MinistriesPanel />}
+          {section === "privacy" && <PrivacyPanel shell={shell} />}
+          {section === "security" && <SecurityPanel shell={shell} />}
+          {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} />}
+          {section === "data" && shell.tenantId && <DataPanel shell={shell} />}
+          {(section === "purchases" || section === "saved" || section === "help") && <PersonalLinksPanel kind={section} />}
         </>}
       </section>}
     </DialogContent>
+    <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
   </Dialog>;

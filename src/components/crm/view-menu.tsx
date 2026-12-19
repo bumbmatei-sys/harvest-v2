@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, ChevronDown, Layers, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Layers, RotateCcw, Save, Trash2, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ObjectType, ViewState } from "@/lib/crm-fields";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -47,7 +47,7 @@ export function PeopleChips({ tags, className }: { tags: readonly PeopleTag[]; c
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
   return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred") }).map((chip) => ({
-    id: chip.id, label: chip.label, active: chip.active, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }),
+    id: chip.id, label: chip.label, active: chip.active, icon: chip.kind === "starred" ? Star : undefined, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }),
   }))} />;
 }
 

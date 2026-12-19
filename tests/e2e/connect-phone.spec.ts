@@ -1,3 +1,4 @@
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
@@ -73,7 +74,7 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       await expect(page.getByText("No links match").filter({ visible: true })).toBeVisible();
       await page.getByRole("link", { name: "All", exact: true }).filter({ visible: true }).click();
       // The round + opens the new-link form full screen, with the campaign to choose.
-      await page.getByRole("button", { name: "New link" }).filter({ visible: true }).click();
+      if (unifiedNavOn) await page.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await page.getByRole("button", { name: "New link" }).filter({ visible: true }).click(); // unified: the header add is hidden, the blue button runs it
       const form = page.getByRole("dialog");
       await expect(form.getByLabel("Campaign")).toBeVisible();
       const box = (await form.boundingBox())!;

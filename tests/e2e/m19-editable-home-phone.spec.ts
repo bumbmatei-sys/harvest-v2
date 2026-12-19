@@ -57,7 +57,7 @@ test("phone Home: own quick-action tiles and Edit Home, saved per person; deskto
 
   await test.step("default Home: the tiles under the communities and Edit Home at the end", async () => {
     await page.goto(`${root}/home`);
-    await expect(headings(page)).toHaveText(["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"]);
+    await expect(headings(page)).toHaveText(["Needs attention", "Today’s schedule", "My tasks", "Ministry analytics", "Your communities", "Quick actions"]);
     await expect(tiles(page).first()).toHaveText("Task");
     expect(await tiles(page).count()).toBe(4);
     await expect(tiles(page).first()).toHaveAttribute("href", `${root}/crm/tasks?create=task`);
@@ -76,14 +76,14 @@ test("phone Home: own quick-action tiles and Edit Home, saved per person; deskto
     expect(Math.round(box.width)).toBe(390);
     await expect(editor.getByRole("heading", { name: "Blocks" })).toBeVisible();
     const blocks = editor.getByTestId("edit-home-blocks").getByRole("listitem");
-    await expect(blocks).toHaveText(["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"].map((name) => new RegExp(name)));
-    await expect(editor.getByRole("button", { name: "Move Your communities up" })).toBeDisabled();
+    await expect(blocks).toHaveText(["Needs attention", "My tasks", "Ministry analytics", "Your communities", "Quick actions"].map((name) => new RegExp(name)));
+    await expect(editor.getByRole("button", { name: "Move Needs attention up" })).toBeDisabled();
     await expect(editor.getByTestId("edit-home-quick")).toContainText(`${defaults.length} of 8`);
     await tapTargets(page, "[data-testid=edit-home]");
     await editor.evaluate((el) => el.scrollTo(0, 0));
     await audit(page, "edit-home", 390);
-    // Today's focus to the top, Ministry analytics and Your communities hidden.
-    for (let i = 0; i < 4; i++) await editor.getByRole("button", { name: "Move Today’s focus up" }).click();
+    // My tasks to the top, Ministry analytics and Your communities hidden.
+    await editor.getByRole("button", { name: "Move My tasks up" }).click();
     await editor.getByRole("switch", { name: "Ministry analytics" }).click();
     await editor.getByRole("switch", { name: "Your communities" }).click();
     // Tiles: drop Task, add Document, and move it first.
@@ -97,7 +97,7 @@ test("phone Home: own quick-action tiles and Edit Home, saved per person; deskto
   const expected = ["Document", ...defaults.filter((name) => name !== "Task")];
   await test.step("the Home follows the saved layout, also after a reload", async () => {
     for (let i = 0; i < 2; i++) {
-      await expect(headings(page)).toHaveText(["Today’s focus", "Quick actions", "Notifications"]);
+      await expect(headings(page)).toHaveText(["Today’s schedule", "My tasks", "Needs attention", "Quick actions"]);
       await expect(tiles(page)).toHaveText(expected);
       await page.reload();
     }
@@ -138,7 +138,7 @@ test("phone Home: own quick-action tiles and Edit Home, saved per person; deskto
     await page.getByTestId("edit-home-open").click();
     await page.getByTestId("edit-home-reset").click();
     await expect(page.getByTestId("edit-home")).toBeHidden();
-    await expect(headings(page)).toHaveText(["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"]);
+    await expect(headings(page)).toHaveText(["Needs attention", "Today’s schedule", "My tasks", "Ministry analytics", "Your communities", "Quick actions"]);
     await expect(tiles(page)).toHaveText(defaults);
     await page.reload();
     await expect(tiles(page)).toHaveText(defaults);
