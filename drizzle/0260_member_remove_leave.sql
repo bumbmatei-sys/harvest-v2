@@ -1,3 +1,4 @@
+-- These functions test the stored base role (role_id) on purpose: owner and admin are never grant-derived, so public.access_role is not consulted.
 -- Settings rework (Dec 2026): removing a member and leaving a ministry. Both are audited definers like workspace_access_change (0113): the application role
 -- has no direct way to delete a membership. A ministry always keeps an owner (an owner is never removed here and cannot leave as the last owner), and
 -- only an owner or an admin who manages admins removes an admin.
