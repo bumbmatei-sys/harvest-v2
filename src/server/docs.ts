@@ -142,6 +142,11 @@ async function favoriteLinks(tx: Transaction, tenantId: string, user: string, pl
   return tx.select({ id: docs.id, title: docs.title }).from(docFavorites).innerJoin(docs, eq(docs.id, docFavorites.docId))
     .where(and(eq(docFavorites.tenantId, tenantId), eq(docFavorites.userId, user), eq(docFavorites.placement, placement), isNull(docs.deletedAt), isNull(docs.archivedAt))).orderBy(desc(docFavorites.createdAt)).limit(12);
 }
+/** The person's top-of-list favorites, for the Home "Pinned" group (docs they can still read). */
+export async function listPinnedDocs(db: Database, user: string, workspace: string): Promise<FavoriteLink[]> {
+  requireDocsEnabled();
+  return withTenant(db, user, id(workspace), "docs:read", (tx, tenantId) => favoriteLinks(tx, tenantId, user, "top"));
+}
 export async function listDocs(db: Database, user: string, workspace: string, raw: unknown): Promise<DocsList> {
   requireDocsEnabled();
   const query = listQuery.parse(raw ?? {});

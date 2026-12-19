@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // FA-8 (founder approval 11-12 Dec 2026): the free app Home on phones in the prototype's order (communities, greeting with the bell, continue learning,
 // notifications, your space as pills, coming up) and Home > Overview > Activity with category chips. Desktop keeps the welcome page. Synthetic data only.
@@ -101,52 +102,64 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
     videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
 
   await member.goto("/account/welcome");
-  // The prototype's order, with the verse of the day (picked by date from the reader's own content) and no Purchases block.
-  expect(await home.locator("[data-home-block]").evaluateAll((blocks) => blocks.map((block) => block.getAttribute("data-home-block"))))
-    .toEqual(["greeting", "communities", "learning", "verse", "notifications", "quick", "events"]);
-  await expect(home.getByRole("heading", { name: "For your day" })).toBeVisible();
-  await expect(home.locator("[data-home-verse] a")).toHaveAttribute("href", /^\/bible\?v=KJV&ref=(JHN\.1|PSA\.23)&verse=\d+$/);
-  await expect(home.locator("[data-home-communities] [data-home-join]")).toHaveAttribute("href", "/discover?type=community");
-  await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toHaveAttribute("href", `/communities/${slug}/forum`);
+  // The unified menu's Home is the new body (UI rework R2, covered in r2-personal-home.spec.ts): the greeting and bell stay, the sections change.
+  if (unifiedNavOn) {
   // The bell: a dot and the unread count in its name; it opens the notifications on the page.
   await expect(home.locator("[data-home-bell]")).toHaveAccessibleName(/^Notifications, \d+ unread$/);
   await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeVisible();
   await expect(home.locator("[data-home-bell]")).toHaveAttribute("href", "/account/notifications");
-  const bell = (await home.locator("[data-home-bell]").boundingBox())!;
-  expect([bell.width, bell.height]).toEqual([44, 44]);
-  // Continue learning: one card for the course, opening the next lesson.
-  const learning = home.locator("[data-home-continue]");
-  await expect(learning).toContainText("Pick up where you left off");
-  await expect(learning.getByRole("link", { name: "Walking with God" })).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
-  await expect(learning.getByText("1 of 3 lessons completed")).toBeVisible();
-  // No cover: the course initial on a tile tinted in the series colours, never a grey box.
-  const tile = learning.locator("[data-continue-tile]");
-  await expect(tile).toHaveText("W");
-  await expect(tile).toHaveClass(/bg-accent-(sage|blue|violet|sand)-soft/);
-  await expect(home.locator("[data-home-block=learning]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/learning");
-  // Notifications: the announcement.
-  await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Youth Group");
-  // Who it is from: the poster's initials, tinted (the bell's line already names them; pictures wait for server work).
-  await expect(home.locator("[data-personal-notifications] a").first().locator("[data-notice-avatar]")).toHaveText("GO");
-  await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Grace Owner");
-  // Your space: the same four actions as 44px pills, two to a row.
-  const quick = home.locator("[data-personal-quick] a");
-  await expect(home.getByRole("heading", { name: "Your space" })).toBeVisible();
-  await expect(quick).toHaveText(["Notes", "Saved", "Learning", "Discover"]);
-  const boxes = await quick.evaluateAll((links) => links.map((link) => { const box = link.getBoundingClientRect(); return { top: Math.round(box.top), height: box.height, radius: getComputedStyle(link).borderTopLeftRadius }; }));
-  expect(boxes.map((box) => box.height)).toEqual([44, 44, 44, 44]);
-  expect([boxes[0].top === boxes[1].top, boxes[2].top === boxes[3].top, boxes[0].top < boxes[2].top]).toEqual([true, true, true]);
-  expect(parseFloat(boxes[0].radius)).toBeGreaterThanOrEqual(22);
-  // Coming up: the community's next event, opening it in the community.
-  const event = home.locator("[data-home-event] a");
-  await expect(event).toContainText("Sunday gathering");
-  await expect(event).toHaveAttribute("href", `/communities/${slug}/events/${eventId}`);
-  // The calendar tile: the month on the red band over the day number (founder, 12 Dec 2026).
-  const start = new Date(now + 3 * day);
-  const calendar = event.locator("[data-calendar-tile]");
-  await expect(calendar.locator("span").first()).toHaveText(new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(start), { ignoreCase: true });
-  await expect(calendar.locator("span").first()).toHaveClass(/bg-destructive/);
-  await expect(calendar.locator("span").nth(1)).toHaveText(String(start.getUTCDate()));
+    await expect(home.locator("[data-personal-home-body]").getByRole("heading", { level: 2 })).toHaveText(["Favorites", "Continue learning", "My communities", "Upcoming events", "Recently saved"]);
+    await expect(home.locator("[data-home-continue]")).toContainText("Walking with God");
+    await expect(home.locator('[data-home-group="communities"]').getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
+    await expect(home.locator("[data-home-event] a")).toHaveAttribute("href", `/communities/${slug}/events/${eventId}`);
+  } else {
+    // The prototype's order, with the verse of the day (picked by date from the reader's own content) and no Purchases block.
+    expect(await home.locator("[data-home-block]").evaluateAll((blocks) => blocks.map((block) => block.getAttribute("data-home-block"))))
+      .toEqual(["greeting", "communities", "learning", "verse", "notifications", "quick", "events"]);
+    await expect(home.getByRole("heading", { name: "For your day" })).toBeVisible();
+    await expect(home.locator("[data-home-verse] a")).toHaveAttribute("href", /^\/bible\?v=KJV&ref=(JHN\.1|PSA\.23)&verse=\d+$/);
+    await expect(home.locator("[data-home-communities] [data-home-join]")).toHaveAttribute("href", "/discover?type=community");
+    await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toHaveAttribute("href", `/communities/${slug}/forum`);
+    // The bell: a dot and the unread count in its name; it opens the notifications on the page.
+    await expect(home.locator("[data-home-bell]")).toHaveAccessibleName(/^Notifications, \d+ unread$/);
+    await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeVisible();
+    await expect(home.locator("[data-home-bell]")).toHaveAttribute("href", "/account/notifications");
+    const bell = (await home.locator("[data-home-bell]").boundingBox())!;
+    expect([bell.width, bell.height]).toEqual([44, 44]);
+    // Continue learning: one card for the course, opening the next lesson.
+    const learning = home.locator("[data-home-continue]");
+    await expect(learning).toContainText("Pick up where you left off");
+    await expect(learning.getByRole("link", { name: "Walking with God" })).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
+    await expect(learning.getByText("1 of 3 lessons completed")).toBeVisible();
+    // No cover: the course initial on a tile tinted in the series colours, never a grey box.
+    const tile = learning.locator("[data-continue-tile]");
+    await expect(tile).toHaveText("W");
+    await expect(tile).toHaveClass(/bg-accent-(sage|blue|violet|sand)-soft/);
+    await expect(home.locator("[data-home-block=learning]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/learning");
+    // Notifications: the announcement.
+    await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Youth Group");
+    // Who it is from: the poster's initials, tinted (the bell's line already names them; pictures wait for server work).
+    await expect(home.locator("[data-personal-notifications] a").first().locator("[data-notice-avatar]")).toHaveText("GO");
+    await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Grace Owner");
+    // Your space: the same four actions as 44px pills, two to a row.
+    const quick = home.locator("[data-personal-quick] a");
+    await expect(home.getByRole("heading", { name: "Your space" })).toBeVisible();
+    await expect(quick).toHaveText(["Notes", "Saved", "Learning", "Discover"]);
+    const boxes = await quick.evaluateAll((links) => links.map((link) => { const box = link.getBoundingClientRect(); return { top: Math.round(box.top), height: box.height, radius: getComputedStyle(link).borderTopLeftRadius }; }));
+    expect(boxes.map((box) => box.height)).toEqual([44, 44, 44, 44]);
+    expect([boxes[0].top === boxes[1].top, boxes[2].top === boxes[3].top, boxes[0].top < boxes[2].top]).toEqual([true, true, true]);
+    expect(parseFloat(boxes[0].radius)).toBeGreaterThanOrEqual(22);
+    // Coming up: the community's next event, opening it in the community.
+    const event = home.locator("[data-home-event] a");
+    await expect(event).toContainText("Sunday gathering");
+    await expect(event).toHaveAttribute("href", `/communities/${slug}/events/${eventId}`);
+    // The calendar tile: the month on the red band over the day number (founder, 12 Dec 2026).
+    const start = new Date(now + 3 * day);
+    const calendar = event.locator("[data-calendar-tile]");
+    await expect(calendar.locator("span").first()).toHaveText(new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(start), { ignoreCase: true });
+    await expect(calendar.locator("span").first()).toHaveClass(/bg-destructive/);
+    await expect(calendar.locator("span").nth(1)).toHaveText(String(start.getUTCDate()));
+  }
   await audit(member, "home");
 
   // Activity: the note, the course progress and the membership, with category chips.

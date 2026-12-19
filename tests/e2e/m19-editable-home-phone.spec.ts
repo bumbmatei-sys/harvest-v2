@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M19 (founder approval 11 Dec 2026): the ministry phone Home with the person's own quick-action tiles and the full-screen Edit Home
 // view (reorder and hide blocks, choose tiles, Reset to default), saved per person and ministry. Desktop unchanged. Synthetic data only.
@@ -43,6 +44,8 @@ async function tapTargets(page: Page, scope: string) {
 const headings = (page: Page) => page.locator("main").getByRole("heading", { level: 2 });
 const tiles = (page: Page) => page.getByTestId("home-quick").locator("a");
 
+// Edit Home belongs to the earlier phone Home; the unified menu replaces it with Customize Home (UI rework R2, r2-ministry-home.spec.ts).
+test.skip(unifiedNavOn, "the unified phone Home has Customize Home instead of Edit Home");
 test("phone Home: own quick-action tiles and Edit Home, saved per person; desktop unchanged", async ({ page, browser }) => {
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });

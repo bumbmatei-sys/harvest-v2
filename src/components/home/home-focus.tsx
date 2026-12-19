@@ -35,16 +35,19 @@ export function HomeFocus({ rows, sheet }: { rows: readonly FocusRow[]; /** The 
   );
 }
 
+/** Marks a CRM task done through its own endpoint (it needs the task's current version). Resolves to whether it worked. */
+export async function completeTask(tenantId: string, taskId: string): Promise<boolean> {
+  const url = `/api/workspaces/${tenantId}/crm/tasks/${taskId}`;
+  const task = await fetch(url, { cache: "no-store" }); if (!task.ok) return false;
+  const { version } = await task.json() as { version: number };
+  return (await fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "done", version }) })).ok;
+}
+
 /** A CRM task completes through its own endpoint (it needs the task's current version); campaign tasks and events only open. */
 function focusActions(row: FocusRow, sheet: HomeSheetConfig): RowAction[] {
   const open: RowAction = { id: "open", label: sheet.open, href: row.href };
   if (row.kind !== "task") return [open];
-  const url = `/api/workspaces/${sheet.tenantId}/crm/tasks/${row.id}`;
-  return [{ id: "complete", label: sheet.complete, primary: true, run: async () => {
-    const task = await fetch(url, { cache: "no-store" }); if (!task.ok) return false;
-    const { version } = await task.json() as { version: number };
-    return (await fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "done", version }) })).ok;
-  } }, open];
+  return [{ id: "complete", label: sheet.complete, primary: true, run: () => completeTask(sheet.tenantId, row.id) }, open];
 }
 
 function body(row: FocusRow, Icon: (typeof icons)[FocusRow["kind"]], sheet?: HomeSheetConfig) {
