@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { createTask, updateTask } from "../../src/server/crm-tasks";
 import { createTaskProject } from "../../src/server/task-projects";
-import { ministryHomeBody, myFollowUpCount } from "../../src/server/home-body";
+import { ministryHomeBody, myFollowUpCount, upcomingEventCount } from "../../src/server/home-body";
 
 // UI rework R2: the ministry Home body's own reads. Each answers null for a member who may not read that module, and the project progress comes
 // from the real done and open task counts. Synthetic data and the disposable test database only.
@@ -20,6 +20,15 @@ beforeAll(async () => {
 afterAll(async () => { await f?.close(); });
 
 describe("ministry Home body reads", () => {
+  it("counts every upcoming published event, not just the five a chart lists", async () => {
+    const day = 86_400_000, at = (n: number) => new Date(Date.now() + n * day).toISOString();
+    for (let n = 1; n <= 7; n++) await f.admin.query("insert into events (tenant_id, id, title, time_zone, starts_at, ends_at, status, published_at) values ($1, $2, $3, 'UTC', $4, $5, 'published', now())",
+      [tenant, randomUUID(), `Synthetic event ${n}`, at(n), at(n + 0.1)]);
+    await f.admin.query("insert into events (tenant_id, id, title, time_zone, starts_at, ends_at, status) values ($1, $2, 'Synthetic draft', 'UTC', $3, $4, 'draft')", [tenant, randomUUID(), at(2), at(2.1)]);
+    await f.admin.query("insert into events (tenant_id, id, title, time_zone, starts_at, ends_at, status, published_at) values ($1, $2, 'Synthetic past', 'UTC', $3, $4, 'published', now())", [tenant, randomUUID(), at(-3), at(-2.9)]);
+    expect(await upcomingEventCount(f.db, owner, tenant)).toBe(7);
+    expect(await upcomingEventCount(f.db, guest, tenant).catch(() => null)).toBeNull();
+  });
   it("counts a project's open and done tasks for its progress", async () => {
     const project = await createTaskProject(f.db, owner, tenant, { name: "Easter outreach" });
     await createTask(f.db, owner, tenant, { title: "Open one", projectId: project.id });

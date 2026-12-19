@@ -139,8 +139,8 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     const quickCards: QuickCard[] = [];
     if (dash?.tasks) quickCards.push({ id: "tasks", count: todays.length, sub: overdueCount > 0 ? b("overdueCount", { count: overdueCount }) : b("dueToday"), href: `${root}/crm/tasks?assignee=me` });
     if (body.followUps !== null) quickCards.push({ id: "followUps", count: body.followUps, sub: b("toDo"), href: `${root}/connect/follow-up` });
-    if (body.messages !== null) quickCards.push({ id: "messages", count: body.messages, sub: b("unreadLabel"), href: `${root}/social/inbox` });
-    if (dash?.upcomingEvents) quickCards.push({ id: "events", count: dash.upcomingEvents.length, sub: b("eventsLabel"), href: `${root}/events` });
+    if (body.messages !== null) quickCards.push({ id: "messages", count: body.messages.count, sub: b("unreadLabel"), href: body.messages.source === "social" ? `${root}/social/inbox` : `${root}/communities` });
+    if (body.upcomingEvents !== null) quickCards.push({ id: "events", count: body.upcomingEvents, sub: b("eventsLabel"), href: `${root}/events` });
     const work = home.focus === undefined ? null : focus.filter((row) => row.kind === "task").map((row) => ({ id: row.id, title: row.title, subtitle: row.overdue ? b("workOverdue") : b("workToday"),
       end: row.meta.split(" · ").at(-1) ?? "", overdue: row.overdue, href: row.href }));
     const projects = body.projects?.map((project) => { const total = project.open + project.done;

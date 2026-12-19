@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { communities, communityMemberships } from "../db/schema";
+import { eventsEnabled, listEvents } from "./events";
 import { chatUnreadTotal } from "../lib/chat-view";
 import { chatState, communityChatEnabled } from "./community-chat";
 import { withUser } from "./tenancy";
@@ -15,8 +16,10 @@ import { withTenant } from "./tenancy";
  * not read it (or the module is off), so the Home shows only what they can open. Nothing here writes.
  */
 export type HomeProject = { id: string; name: string; color: string | null; open: number; done: number };
-export type MinistryHomeBody = { followUps: number | null; messages: number | null; projects: HomeProject[] | null; pinned: FavoriteLink[] | null };
+/** `messages.source` is where the Messages card opens: the social inbox when the member can read it, else the communities' messages. */
+export type MinistryHomeBody = { followUps: number | null; messages: { count: number; source: "social" | "community" } | null; upcomingEvents: number | null; projects: HomeProject[] | null; pinned: FavoriteLink[] | null };
 
+/** A read the member may not make (or a module that is off) answers null; every other failure is thrown, never swallowed. */
 const orNull = async <T,>(run: () => Promise<T>): Promise<T | null> => {
   try { return await run(); } catch (error) { if (error instanceof AccessError || (error as { status?: number })?.status) return null; throw error; }
 };
@@ -35,13 +38,16 @@ export async function socialUnreadCount(db: Database, userId: string, workspace:
   return (await inboxSidebar(db, userId, workspace)).folders.unread;
 }
 
+/** At most this many of the member's communities are read for unread chat (one read each). */
+export const communityUnreadLimit = 10;
+
 /** Unread chat (channels that are not muted) and direct-message conversations in the ministry's communities the member belongs to. Reads only what they may read. */
 export async function communityUnreadCount(db: Database, userId: string, workspace: string) {
   if (!communityChatEnabled()) return null;
   const joined = await withUser(db, userId, (tx) => tx.select({ slug: communities.slug }).from(communityMemberships)
     .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
     .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.tenantId, workspace), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
-    .limit(20));
+    .limit(communityUnreadLimit));
   let total = 0;
   for (const { slug } of joined) {
     const state = await chatState(db, userId, slug).catch(() => null);
@@ -51,18 +57,32 @@ export async function communityUnreadCount(db: Database, userId: string, workspa
   return total;
 }
 
-/** Messages unread: community chat and DMs plus the social inbox, each only where the member may read it; null when they may read neither. */
-export async function unreadMessageCount(db: Database, userId: string, workspace: string) {
-  const [social, community] = await Promise.all([socialUnreadCount(db, userId, workspace).catch(() => null), communityUnreadCount(db, userId, workspace).catch(() => null)]);
-  return social === null && community === null ? null : (social ?? 0) + (community ?? 0);
+/** Messages unread: community chat and DMs plus the social inbox, each only where the member may read it; null when they may read neither. The link goes to the social inbox when it is readable, else to the communities. */
+export async function unreadMessages(db: Database, userId: string, workspace: string): Promise<{ count: number; source: "social" | "community" } | null> {
+  const [social, community] = await Promise.all([orNull(() => socialUnreadCount(db, userId, workspace)), orNull(() => communityUnreadCount(db, userId, workspace))]);
+  if (social === null && community === null) return null;
+  return { count: (social ?? 0) + (community ?? 0), source: social !== null ? "social" : "community" };
+}
+
+/**
+ * Published events that have not started, from the same list the Events screen reads (`listEvents`): published, starting from now, for members who may read
+ * communities. The list allows a window of 100 days and 100 events, so this counts the next 99 days (at most 100); the dashboard chart lists five at most.
+ */
+export async function upcomingEventCount(db: Database, userId: string, workspace: string, now = new Date()) {
+  if (!eventsEnabled()) return null;
+  const permitted = await withTenant(db, userId, workspace, "communities:read", async () => true);
+  if (!permitted) return null;
+  const list = await listEvents(db, userId, workspace, { from: now.toISOString(), to: new Date(now.getTime() + 99 * 86_400_000).toISOString() }) as { status: string; startsAt: string }[];
+  return list.filter((event) => event.status === "published" && Date.parse(event.startsAt) >= now.getTime()).length;
 }
 
 export async function ministryHomeBody(db: Database, userId: string, workspace: string): Promise<MinistryHomeBody> {
-  const [followUps, messages, projects, pinned] = await Promise.all([
+  const [followUps, messages, upcomingEvents, projects, pinned] = await Promise.all([
     orNull(() => myFollowUpCount(db, userId, workspace)),
-    orNull(() => unreadMessageCount(db, userId, workspace)),
+    unreadMessages(db, userId, workspace),
+    orNull(() => upcomingEventCount(db, userId, workspace)),
     orNull(async () => (await listTaskProjects(db, userId, workspace)).projects.map(({ id, name, color, open, done }) => ({ id, name, color, open, done }))),
     orNull(() => listPinnedDocs(db, userId, workspace)),
   ]);
-  return { followUps, messages, projects, pinned };
+  return { followUps, messages, upcomingEvents, projects, pinned };
 }
