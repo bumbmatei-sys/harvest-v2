@@ -6,6 +6,9 @@
 import sharp from "sharp";
 import { join } from "node:path";
 
+// Lossless PNG: the best zlib level and adaptive filtering (no palette, so every visible pixel is the source pixel).
+const png = { compressionLevel: 9, effort: 10, adaptiveFiltering: true } as const;
+
 const root = join(import.meta.dirname, "..");
 const concepts = join(root, "docs/design/reference/harvest-logo-concepts");
 
@@ -16,10 +19,12 @@ async function wheat() {
   for (let i = 0; i < data.length; i += 4) {
     const a = data[i + 3];
     data[i + 3] = a < 64 ? 0 : a >= 192 ? 255 : Math.round(((a - 64) / 128) * 255);
+    // Colour under a fully transparent pixel is noise: zero it so the file compresses well without changing a visible pixel.
+    if (data[i + 3] === 0) data[i] = data[i + 1] = data[i + 2] = 0;
     if (data[i + 3] > 0) { const p = i / 4, x = p % info.width, y = Math.floor(p / info.width); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   }
   const box = { left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
-  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).extract(box).png().toBuffer();
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).extract(box).png(png).toBuffer();
 }
 
 async function square(size: number, wheatBuffer: Buffer, scale: number) {
@@ -29,16 +34,16 @@ async function square(size: number, wheatBuffer: Buffer, scale: number) {
   const gradient = Buffer.alloc(size * size * 3);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) for (let c = 0; c < 3; c++) gradient[(y * size + x) * 3 + c] = Math.round(top[c] + ((bottom[c] - top[c]) * y) / (size - 1));
   return sharp(gradient, { raw: { width: size, height: size, channels: 3 } })
-    .composite([{ input: mark, left: Math.round((size - meta.width!) / 2), top: Math.round((size - meta.height!) / 2) }]).removeAlpha().png({ compressionLevel: 9 }).toBuffer();
+    .composite([{ input: mark, left: Math.round((size - meta.width!) / 2), top: Math.round((size - meta.height!) / 2) }]).removeAlpha().png(png).toBuffer();
 }
 
 const cut = await wheat();
-const padded = await sharp(cut).resize({ width: 512, height: 512, fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png({ compressionLevel: 9 }).toBuffer();
+const padded = await sharp(cut).resize({ width: 512, height: 512, fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png(png).toBuffer();
 await sharp(padded).toFile(join(root, "public/brand/harvest-wheat.png"));
 
 // The tile as drawn (rounded corners, transparent outside): cropped to its edge, then to the two installed sizes.
 const tile = await sharp(join(concepts, "app-icon-blue.png")).trim({ threshold: 8 }).toBuffer();
-for (const size of [192, 512]) await sharp(tile).resize(size, size, { fit: "fill", kernel: "lanczos3" }).png({ compressionLevel: 9 }).toFile(join(root, `public/icons/icon-${size}.png`));
+for (const size of [192, 512]) await sharp(tile).resize(size, size, { fit: "fill", kernel: "lanczos3" }).png(png).toFile(join(root, `public/icons/icon-${size}.png`));
 await sharp(await square(512, cut, 0.58)).toFile(join(root, "public/icons/icon-maskable-512.png"));
 await sharp(await square(180, cut, 0.66)).toFile(join(root, "public/icons/apple-touch-icon-180.png"));
 console.log("Brand assets written");
