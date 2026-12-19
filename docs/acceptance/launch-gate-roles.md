@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 792 |
+| Explicit API methods | 795 |
 | Role matrix | 702 |
-| Not covered by ministry roles | 90 |
+| Not covered by ministry roles | 93 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -111,6 +111,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/learning` | GET | GET |
 | `/api/account/notes` | GET, POST | GET, POST |
 | `/api/account/onboarding` | POST | POST |
+| `/api/account/photo` | PUT, DELETE | — |
+| `/api/account/photo/[userId]` | GET | — |
 | `/api/account/profile` | GET, PUT | GET, PUT |
 | `/api/account/resources` | GET | GET |
 | `/api/auth/[...all]` | GET, POST | — |
@@ -680,6 +682,8 @@ These methods follow the authorization contract listed in the table. The invento
 
 | Route | Methods | Reason |
 | --- | --- | --- |
+| `/api/account/photo` | PUT, DELETE | The signed-in person's own photo only. [Integration cases](../../tests/integration/account-photo.test.ts) |
+| `/api/account/photo/[userId]` | GET | Served to the person and to people who share a ministry or community. [Integration cases](../../tests/integration/account-photo.test.ts) |
 | `/api/auth/[...all]` | GET, POST | Better Auth endpoint, session and origin policy |
 | `/api/bible/books` | GET | Public, published Bible text only |
 | `/api/bible/chapter` | GET | Public, published Bible text only |
@@ -769,7 +773,7 @@ GET with `?details=1` and PUT with `{version, details}` require bio:manage (owne
 
 ### Public ministry addresses
 
-The existing 792 API methods include 702 covered by the role matrix and 90 exclusions. The profile requests above reuse two covered methods. The [public route cases](../../tests/integration/launch-gate-roles-ministry-address.test.ts) run separately from the API inventory. They cover two additions and the existing RSVP PUT.
+The existing 795 API methods include 702 covered by the role matrix and 93 exclusions. The profile requests above reuse two covered methods. The [public route cases](../../tests/integration/launch-gate-roles-ministry-address.test.ts) run separately from the API inventory. They cover two additions and the existing RSVP PUT.
 
 | Public address | Method | Signed out | Signed in, including non-members |
 | --- | --- | --- | --- |

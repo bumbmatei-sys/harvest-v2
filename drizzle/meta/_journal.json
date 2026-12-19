@@ -1751,6 +1751,13 @@
       "when": 1797708188483,
       "tag": "0260_member_remove_leave",
       "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1797708982170,
+      "tag": "0261_user_photo",
+      "breakpoints": true
     }
   ]
 }
