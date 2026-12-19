@@ -59,7 +59,7 @@ test.describe("desktop", () => {
   test("a slow page change shows the shell's skeleton; a quick one does not flash it", async ({ page }) => {
     test.skip(!unifiedNavOn, "measured on the unified menu");
     test.setTimeout(240_000);
-    await ministry(page);
+    const tenant = await ministry(page);
     const link = (name: string) => page.getByRole("navigation", { name: /^Ministry navigation/ }).getByRole("link", { name, exact: true }).first();
     await page.evaluate(() => {
       const w = window as unknown as { __skel: number[]; __tap: number };
@@ -70,11 +70,11 @@ test.describe("desktop", () => {
     let flashed: number | null = null;
     if (production) {
       await page.evaluate(() => { (window as unknown as { __tap: number }).__tap = performance.now(); });
-      await link("Organizations").click();
-      await expect(page).toHaveURL(/crm\/companies/);
+      await link("Projects").click();
+      await expect(page).toHaveURL(/\/campaigns/);
       await page.waitForTimeout(300);
       flashed = await page.evaluate(() => (window as unknown as { __skel: number[] }).__skel.length);
-      await page.goto(`${page.url().split("/crm/")[0]}/crm/people`);
+      await page.goto(`/workspaces/${tenant}/crm/people`);
       await expect(page.locator("[data-hydrated=true]")).toBeVisible();
       await page.evaluate(() => { const w = window as unknown as { __skel: number[] }; w.__skel = []; });
     }

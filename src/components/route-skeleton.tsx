@@ -21,8 +21,8 @@ export function RouteSkeleton() {
       if (!anchor) return;
       const target = pendingTarget({
         button: event.button, modifier: event.metaKey || event.ctrlKey || event.shiftKey || event.altKey, defaultPrevented: event.defaultPrevented,
-        href: anchor.getAttribute("href"), target: anchor.getAttribute("target"), download: anchor.hasAttribute("download"),
-        inOwnPlaceholder: anchor.closest("[data-phone-sections], [data-phone-tabs]") !== null, origin: window.location.origin, currentPath: window.location.pathname,
+        href: (anchor as HTMLAnchorElement).href, target: anchor.getAttribute("target"), download: anchor.hasAttribute("download"),
+        inOwnPlaceholder: anchor.closest("[data-phone-sections], [data-phone-tabs]") !== null, currentHref: window.location.href,
       });
       if (!target) return;
       clear();
