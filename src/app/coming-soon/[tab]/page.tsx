@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { Wheat } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { freeTabs, type FreeTabId } from "@/lib/navigation";
 import { communitiesEnabled } from "@/server/communities-mode";
@@ -10,6 +9,7 @@ import { PublicFrame } from "@/components/connect/public-frame";
 import { EmptyState } from "@/components/empty-state";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -26,7 +26,7 @@ export default async function ComingSoon({ params }: { params: Promise<{ tab: st
   const create = session ? await freeCreateOptions(getDb(), session.user.id) : undefined;
   const phone: FreePhoneProps = { tab: id, signedIn: session !== null, name: session?.user.name, returnTo: `/coming-soon/${id}`, create };
   const header = <>
-    <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
+    <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><HarvestLogo className="size-6 text-foreground" />{brand}</p>
     <FreePhoneHeader {...phone} />
   </>;
   return <PublicFrame personal notice={false} header={header} headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"

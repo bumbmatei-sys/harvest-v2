@@ -3,9 +3,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Wheat, type LucideIcon } from "lucide-react";
+import { type LucideIcon } from "lucide-react";
 
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 export type RailItem = { id: string; icon: LucideIcon; soon?: true; href?: string; badge?: number };
 export type RailLabels = { navigation: string; /** The name of the pinned list when there is one. */ endNavigation?: string; comingSoon: string; /** The tooltip of a disabled item. */ soon: (name: string) => string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string };
@@ -22,7 +23,7 @@ export function IconRailSidebar({ items, endItems = [], isActive, label, home, l
               className="text-primary hover:text-primary size-12 justify-center rounded-lg data-[slot=sidebar-menu-button]:p-1.5!"
             >
               <Link href={home.href} prefetch={false}>
-                <Wheat className="size-8" aria-hidden="true" />
+                <HarvestLogo className="size-8" />
                 <span className="sr-only">{home.label}</span>
               </Link>
             </SidebarMenuButton>
