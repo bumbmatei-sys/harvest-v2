@@ -14,15 +14,16 @@ import { forgetBibleDataAfterSignIn } from "@/lib/bible/device-store";
 import { signInDestination } from "@/lib/sign-in-destination";
 import { browserTimeZone, timeZoneChoices } from "@/lib/time-zone";
 import { personalHomePath, ministryHomePath } from "@/lib/ministry-landing";
-import { locales } from "@/i18n/locale";
+import { preferredLanguages } from "@/i18n/locale";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { Artwork, Ic, Scene, Tick, Tile } from "./scenes";
-import { MINISTRY_STEPS, PERSONAL_STEPS, RESEND_SECONDS, goals, ministrySlideScene, ministrySlides, personalDestination, personalGoalIcons, personalGoalIds, personalSlides, typeAudience, typeIcons, typeIds, validEmail,
+import { MINISTRY_STEPS, PERSONAL_STEPS, RESEND_SECONDS, goals, ministrySlideScene, ministrySlides, personalGoalIcons, personalGoalIds, personalLandingPath, personalSlides, typeAudience, typeIcons, typeIds, validEmail,
   type PersonalGoalId, type Step, type TypeId } from "@/lib/first-run";
 import type { FirstStepPaths } from "@/lib/first-run-paths";
+import { draftCall, fallbackPath } from "@/lib/first-run-draft";
 import { cn } from "@/lib/utils";
 import "./onboarding.css";
 
@@ -37,7 +38,7 @@ type Props = {
 };
 
 // Pieces are module-level components: defined inside FirstRun they would be new types on every render and remount the inputs under them.
-function Brand() { const t = useTranslations("Onboarding"); return <div className="ob-brand"><HarvestLogo className="ob-logo" />{t("brand")}</div>; }
+export function Brand() { const t = useTranslations("Onboarding"); return <div className="ob-brand"><HarvestLogo className="ob-logo" />{t("brand")}</div>; }
 function Header({ index = 0, total = 0, skip, onBack, noBack = false }: { index?: number; total?: number; skip?: () => void; onBack?: () => void; noBack?: boolean }) {
   const t = useTranslations("Onboarding");
   return <header className="ob-header">
@@ -46,22 +47,23 @@ function Header({ index = 0, total = 0, skip, onBack, noBack = false }: { index?
     {skip ? <Button type="button" variant="ghost" className="ob-link" onClick={skip}>{t("skip")}</Button> : <span style={{ width: 30 }} />}
   </header>;
 }
-function Heading({ title, lead, eyebrow }: { title: string; lead?: string; eyebrow?: string }) { return <>{eyebrow && <div className="ob-eyebrow">{eyebrow}</div>}<h1>{title}</h1>{lead && <p>{lead}</p>}</>; }
+export function Heading({ title, lead, eyebrow }: { title: string; lead?: string; eyebrow?: string }) { return <>{eyebrow && <div className="ob-eyebrow">{eyebrow}</div>}<h1>{title}</h1>{lead && <p>{lead}</p>}</>; }
 function Option({ label, icon, selected, onClick }: { label: string; icon: Parameters<typeof Ic>[0]["name"]; selected: boolean; onClick: () => void }) {
   return <Button type="button" variant="ghost" className={cn("ob-option", selected && "ob-selected")} aria-pressed={selected} onClick={onClick}><Tile name={icon} /><strong>{label}</strong><span className="ob-radio">{selected && <Check aria-hidden="true" width={14} height={14} strokeWidth={1.7} />}</span></Button>;
 }
-function Note({ children, icon = <Lock aria-hidden="true" width={16} height={16} strokeWidth={1.7} /> }: { children: ReactNode; icon?: ReactNode }) { return <div className="ob-note">{icon}<span>{children}</span></div>; }
-function Primary({ children, ...props }: React.ComponentProps<typeof Button>) { return <Button type="button" className="ob-primary" {...props}>{children}</Button>; }
+export function Note({ children, icon = <Lock aria-hidden="true" width={16} height={16} strokeWidth={1.7} /> }: { children: ReactNode; icon?: ReactNode }) { return <div className="ob-note">{icon}<span>{children}</span></div>; }
+export function Primary({ children, ...props }: React.ComponentProps<typeof Button>) { return <Button type="button" className="ob-primary" {...props}>{children}</Button>; }
 function Problem({ error }: { error: string }) { return error ? <p role="alert" className="ob-alert">{error}</p> : null; }
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) { return <><label className="ob-label" htmlFor={id}>{label}</label>{children}</>; }
 
 export function FirstRun({ start, email: knownEmail = "", name: knownName = "", firstSteps, home = personalHomePath }: Props) {
   const t = useTranslations("Onboarding");
   const [step, setStep] = useState<Step>(start), [history, setHistory] = useState<{ step: Step; slide: number }[]>([]);
-  const [work, setWork] = useState(false), [slide, setSlide] = useState(0), [signin, setSignin] = useState(false);
+  const [work, setWork] = useState(false), [slide, setSlide] = useState(0), [signin, setSignin] = useState(false), [signedIn, setSignedIn] = useState(start === "profile");
   const [email, setEmail] = useState(knownEmail), [code, setCode] = useState(""), [invalid, setInvalid] = useState(false), [resendAt, setResendAt] = useState(0), [now, setNow] = useState(() => Date.now());
-  const [name, setName] = useState(knownName), [lang, setLang] = useState<string>(locales[0]), [city, setCity] = useState("");
+  const [name, setName] = useState(knownName), [lang, setLang] = useState<string>(preferredLanguages[0]), [city, setCity] = useState("");
   const [type, setType] = useState<TypeId | null>(null), [org, setOrg] = useState(""), [zone, setZone] = useState("UTC"), [goal, setGoal] = useState<number | null>(null), [personal, setPersonal] = useState<PersonalGoalId | null>(null);
+  const [tenant, setTenant] = useState(""), [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [note, setNote] = useState("");
   const emailRef = useRef<HTMLInputElement>(null), codeRef = useRef<HTMLInputElement>(null), verifyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -78,12 +80,15 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
   const back = useCallback(() => {
     clearTimeout(verifyTimer.current);
     setError(""); setNote("");
-    const last = history[history.length - 1];
-    if (last) { setHistory((list) => list.slice(0, -1)); setStep(last.step); setSlide(last.slide); } else setStep("welcome");
-  }, [history]);
+    // Signed in already (after the code), Back skips the email and code screens: it returns to the tour, and from the first screen to the Personal / Ministry choice.
+    let rest = history;
+    while (signedIn && rest.length && (rest[rest.length - 1].step === "email" || rest[rest.length - 1].step === "verify")) rest = rest.slice(0, -1);
+    const last = rest[rest.length - 1];
+    if (last) { setHistory(rest.slice(0, -1)); setStep(last.step); setSlide(last.slide); } else { setHistory([]); setStep("welcome"); }
+  }, [history, signedIn]);
 
   const slides = work ? ministrySlides : personalSlides;
-  const nextTour = useCallback(() => { if (slide < slides.length - 1) setSlide(slide + 1); else go("email"); }, [slide, slides.length, go]);
+  const nextTour = useCallback(() => { if (slide < slides.length - 1) setSlide(slide + 1); else go(signedIn ? "profile" : "email"); }, [slide, slides.length, go, signedIn]);
   const tourBack = useCallback(() => { if (slide) setSlide(slide - 1); else back(); }, [slide, back]);
   useEffect(() => {
     if (step !== "tour") return;
@@ -113,7 +118,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
     finally { setBusy(false); }
   }
   async function afterSignIn(existing: boolean) {
-    setHistory([]); setStep("verified"); setNote("");
+    setSignedIn(true); setStep("verified"); setNote("");
     verifyTimer.current = setTimeout(() => {
       if (existing) window.location.replace(signInDestination(new URLSearchParams(window.location.search)));
       else setStep("profile");
@@ -157,7 +162,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
     } catch { setError(t("profile.saveFailed")); }
     finally { setBusy(false); }
   }
-  const finishPersonal = (id: PersonalGoalId | null) => { window.location.replace(personalDestination(id, home)); };
+  const finishPersonal = (id: PersonalGoalId | null) => { window.location.replace(id ? personalLandingPath(id, home) : home); };
   async function createMinistry() {
     if (busy || !org.trim()) return;
     setBusy(true); setError("");
@@ -168,9 +173,42 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
       const created = await response.json() as { tenantId?: string; id?: string };
       const id = created.tenantId ?? created.id;
       if (!id) { setError(t("plan.createFailed")); return; }
-      const path = type && goal !== null ? firstSteps[type][goal] : null;
-      window.location.replace(path ? `/workspaces/${id}${path}` : ministryHomePath(id));
+      // The ministry now exists: a chosen first step opens its draft screen (name, then the real item as a draft); no goal goes straight to Home.
+      if (type && goal !== null) { setTenant(id); setHistory([]); setStep("draft"); window.scrollTo(0, 0); return; }
+      window.location.replace(ministryHomePath(id));
     } catch { setError(t("plan.createFailed")); }
+    finally { setBusy(false); }
+  }
+
+  /** "Save draft": the real item as a draft through its existing create, then Home shows it. Kinds that need more than a name open their real create screen with the name filled in. */
+  async function saveDraft() {
+    if (busy || !type || goal === null || !draft.trim()) return;
+    // A goal with no real create here (none for it yet, or its feature is off for this ministry: no first-step path) goes to Home; nothing is saved.
+    const kind = firstSteps[type][goal] === null ? null : goals[type][goal].kind;
+    if (!kind) { window.location.replace(ministryHomePath(tenant)); return; }
+    const fallback = fallbackPath(kind, draft);
+    if (fallback) { window.location.replace(`/workspaces/${tenant}${fallback}`); return; }
+    const base = `/api/workspaces/${tenant}`, tail = crypto.randomUUID().slice(0, 4);
+    const call = draftCall(kind, draft, { campaignType: goals[type][goal].campaign, key: crypto.randomUUID(), tail });
+    if (!call) { window.location.replace(ministryHomePath(tenant)); return; }
+    setBusy(true); setError("");
+    try {
+      const post = (path: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+      const response = await post(call.path, call.body, call.headers);
+      if (!response.ok) { setError(t("draft.saveFailed")); return; }
+      const created = await response.json() as { id?: string; contact?: { id?: string }; campaign?: { id?: string }; community?: { id?: string }; item?: { id?: string }; fundraiser?: { id?: string } };
+      const id = created.id ?? created.contact?.id ?? created.campaign?.id ?? created.community?.id ?? created.item?.id ?? created.fundraiser?.id;
+      if (!id) { setError(t("draft.saveFailed")); return; }
+      // A form is made from its template, then given the name.
+      if (kind === "form") {
+        const loaded = await fetch(`${base}/crm/forms/${id}`, { cache: "no-store" });
+        if (!loaded.ok) { setError(t("draft.saveFailed")); return; }
+        const { definition } = await loaded.json() as { definition: { revision: number; title?: string } & Record<string, unknown> };
+        const saved = await fetch(`${base}/crm/forms/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ definition: { ...definition, title: draft.trim() }, revision: definition.revision }) });
+        if (!saved.ok) { setError(t("draft.saveFailed")); return; }
+      }
+      window.location.replace(`${ministryHomePath(tenant)}?saved=${kind}.${id}`);
+    } catch { setError(t("draft.saveFailed")); }
     finally { setBusy(false); }
   }
 
@@ -197,7 +235,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
       const id = work ? ministrySlides[slide] : personalSlides[slide], key = work ? `tour.ministry.${id}` : `tour.personal.${id}`;
       const scene = work ? ministrySlideScene[ministrySlides[slide]] : personalSlides[slide];
       screen = <>
-        <Header index={slide} total={slides.length} skip={slide < slides.length - 1 ? () => go("email") : undefined} onBack={tourBack} />
+        <Header index={slide} total={slides.length} skip={slide < slides.length - 1 ? () => go(signedIn ? "profile" : "email") : undefined} onBack={tourBack} />
         <div className="ob-stage" key={`${work}-${slide}`}><Scene id={scene} /></div>
         <Heading title={t(`${key}.title`)} lead={t(`${key}.body`)} eyebrow={t(`${key}.eyebrow`)} />
         <footer className="ob-footer"><Primary onClick={nextTour}>{slide === slides.length - 1 ? t("getStarted") : t("next")}</Primary></footer></>;
@@ -235,11 +273,11 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
       break;
     case "profile":
       screen = <>
-        <Header onBack={back} index={0} total={work ? MINISTRY_STEPS : PERSONAL_STEPS} skip={() => void saveProfile(true)} noBack />
+        <Header onBack={back} index={0} total={work ? MINISTRY_STEPS : PERSONAL_STEPS} skip={() => void saveProfile(true)} />
         <Heading title={t("profile.title")} lead={t("profile.lead")} eyebrow={t("profile.eyebrow")} />
         <div className="ob-fields">
           <Field id="ob-name" label={t("profile.name")}><Input id="ob-name" className="ob-field" maxLength={100} placeholder={t("profile.namePlaceholder")} value={name} autoComplete="name" onChange={(event) => setName(event.target.value)} /></Field>
-          <Field id="ob-lang" label={t("profile.language")}><div className="ob-select"><NativeSelect id="ob-lang" className="ob-field" value={lang} onChange={(event) => setLang(event.target.value)}>{locales.map((code) => <option key={code} value={code}>{t(`languages.${code}`)}</option>)}</NativeSelect></div></Field>
+          <Field id="ob-lang" label={t("profile.language")}><div className="ob-select"><NativeSelect id="ob-lang" className="ob-field" value={lang} onChange={(event) => setLang(event.target.value)}>{preferredLanguages.map((code) => <option key={code} value={code}>{t(`languages.${code}`)}</option>)}</NativeSelect></div></Field>
           <Field id="ob-city" label={t("profile.city")}><Input id="ob-city" className="ob-field" maxLength={200} placeholder={t("profile.cityPlaceholder")} value={city} autoComplete="address-level2" onChange={(event) => setCity(event.target.value)} /></Field>
         </div>
         <Note>{t("profile.note")}</Note><Problem error={error} />
@@ -300,6 +338,18 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
           {([0, 1, 2, 3] as const).map((i) => <Tick key={i}>{t(`plans.ticks.${i}`)}</Tick>)}</div><Problem error={error} />
         <footer className="ob-footer"><Primary disabled={busy} onClick={() => void createMinistry()}>{t("plan.continueFree")}</Primary><Button type="button" variant="ghost" className="ob-plain" onClick={back}>{t("plans.backFree")}</Button></footer></>;
       break;
+    case "draft": {
+      const index = goal ?? 0, title = t(`draft.titles.${typeNow}.${index}`), project = goals[typeNow][index].kind === "campaign";
+      screen = <>
+        <header className="ob-header"><Brand /><span className="ob-badge">{t("draft.badge")}</span></header>
+        <div className="ob-bigicon"><Ic name={goals[typeNow][index].icon} size={30} /></div>
+        <Heading title={title} lead={t("draft.lead")} eyebrow={org} />
+        <div className="ob-fields"><Field id="ob-draft" label={t("draft.name")}><Input id="ob-draft" className="ob-field" maxLength={100} placeholder={t("draft.namePlaceholder")} value={draft} onChange={(event) => setDraft(event.target.value)} /></Field></div>
+        {project && <div className="ob-panel"><h3>{t("draft.tools")}</h3><div style={{ marginTop: 12 }}>{([0, 1, 2, 3, 4, 5] as const).map((i) => <span key={i} className="ob-tag">{t(`draft.toolList.${i}`)}</span>)}</div></div>}
+        <Note>{t("draft.note")}</Note><Problem error={error} />
+        <footer className="ob-footer"><Primary disabled={busy || !draft.trim()} onClick={() => void saveDraft()}>{t("draft.save")}</Primary><Button type="button" variant="ghost" className="ob-plain" onClick={() => window.location.replace(ministryHomePath(tenant))}>{t("draft.home")}</Button></footer></>;
+      break;
+    }
   }
   return <div className="ob" data-onboarding={step}>
     <main id="main-content" tabIndex={-1} className="ob-app" onTouchStart={(event) => { touch.current = { x: event.changedTouches[0].clientX, y: event.changedTouches[0].clientY }; }}

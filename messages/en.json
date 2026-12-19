@@ -1107,7 +1107,13 @@
     "language": "Language",
     "automatic": "Use browser language",
     "languages": {
-      "en": "English"
+      "en": "English",
+      "ro": "Română",
+      "de": "Deutsch",
+      "es": "Español",
+      "fr": "Français",
+      "pt": "Português",
+      "sw": "Kiswahili"
     },
     "help": "Your language preference follows your account. English is currently available. Browser language is used when no preference is saved.",
     "save": "Save profile",
@@ -13740,7 +13746,8 @@
     "markRead": "Mark as read",
     "addTask": "+ Add",
     "calendarLink": "Calendar",
-    "couldNotUpdate": "Could not update. Try again."
+    "couldNotUpdate": "Could not update. Try again.",
+    "savedDraft": "Saved draft"
   },
   "CampaignCharts": {
     "title": "Project charts",
@@ -13811,8 +13818,17 @@
     "privacy": "Privacy and data"
   },
   "PersonalHome": {
-    "join": "Join", "forYourDay": "For your day", "readChapter": "Read chapter", "verseLine": "{reference} · {version}", "verseQuote": "“{text}”",
-    "events": { "title": "Events", "upcomingEmpty": "No upcoming events.", "goingEmpty": "You are not going to any events yet.", "pastEmpty": "No past events." },
+    "join": "Join",
+    "forYourDay": "For your day",
+    "readChapter": "Read chapter",
+    "verseLine": "{reference} · {version}",
+    "verseQuote": "“{text}”",
+    "events": {
+      "title": "Events",
+      "upcomingEmpty": "No upcoming events.",
+      "goingEmpty": "You are not going to any events yet.",
+      "pastEmpty": "No past events."
+    },
     "greeting": "Good to see you, {name}.",
     "greetingNoName": "Good to see you.",
     "greetingLine": "A little space to grow today.",
@@ -15738,7 +15754,13 @@
       "saveFailed": "We couldn’t save your profile. Please try again."
     },
     "languages": {
-      "en": "English"
+      "en": "English",
+      "ro": "Română",
+      "de": "Deutsch",
+      "es": "Español",
+      "fr": "Français",
+      "pt": "Português",
+      "sw": "Kiswahili"
     },
     "pgoal": {
       "eyebrow": "Personal · Free forever",
@@ -15958,6 +15980,98 @@
       "newPostDraft": "New post · Draft",
       "postBody": "Thank you to everyone who served with us this weekend.",
       "draftSaved": "Draft saved"
+    },
+    "draft": {
+      "badge": "Free workspace",
+      "lead": "Your workspace is ready. Let’s take your first step.",
+      "name": "Name or title",
+      "namePlaceholder": "Enter a name",
+      "tools": "Available project tools",
+      "toolList": [
+        "Tasks",
+        "Team",
+        "Events",
+        "Response forms",
+        "Follow-up",
+        "Budget"
+      ],
+      "note": "Saved as a draft. Nothing is published or sent.",
+      "save": "Save draft",
+      "home": "Go to Home",
+      "saveFailed": "We couldn’t save the draft. Try again.",
+      "titles": {
+        "church": {
+          "0": "Add a contact",
+          "1": "Create a gathering",
+          "2": "Record a gift",
+          "3": "Create a community"
+        },
+        "evangelist": {
+          "0": "Create an outreach project",
+          "1": "Create a response form",
+          "2": "Schedule a follow-up",
+          "3": "Create a fundraiser"
+        },
+        "missionary": {
+          "0": "Create a mission trip",
+          "1": "Add a ministry partner",
+          "2": "Create a fundraiser",
+          "3": "Create a discipleship community"
+        },
+        "ministry": {
+          "0": "Create a project",
+          "1": "Add a contact",
+          "2": "Organize volunteers",
+          "3": "Create a fundraiser"
+        },
+        "creator": {
+          "0": "Create a course",
+          "1": "Create a community",
+          "2": "Draft a post",
+          "3": "Create a resource"
+        },
+        "other": {
+          "0": "Create a project",
+          "1": "Add a contact",
+          "2": "Create a community",
+          "3": "Draft a post"
+        }
+      }
+    },
+    "landing": {
+      "badge": "Personal",
+      "eyebrow": "Welcome to Harvest",
+      "lead": "Your account is ready.",
+      "discover": "DISCOVER",
+      "example": "Example",
+      "save": "Save for later",
+      "saved": "Saved",
+      "saveFailed": "We couldn’t save that. Try again.",
+      "highlight": "Highlight verse {n}",
+      "highlighted": "Highlight saved",
+      "bibleLine": "{reference} · {version}",
+      "verse": "{n}",
+      "home": "Go to Home",
+      "saveLabel": "Save {name} for later",
+      "highlightFailed": "We couldn’t save the highlight. Try again.",
+      "examples": {
+        "church": {
+          "name": "Grace Church",
+          "meta": "Sunday · 10 AM"
+        },
+        "community": {
+          "name": "Young Adults",
+          "meta": "Weekly · Friday evenings"
+        },
+        "courses": {
+          "name": "Foundations of Faith",
+          "meta": "8 lessons · Beginner"
+        },
+        "serve": {
+          "name": "Community outreach",
+          "meta": "Explore ways to help"
+        }
+      }
     }
   }
 }

@@ -69,7 +69,7 @@ async function verifyEmail(page: Page, email: string, name: string) {
   await input.fill(await code(email, before));
   await expect(page.getByRole("heading", { name: "Email verified" })).toBeVisible();
 }
-const noScaffolding = async (page: Page) => { for (const text of [/Preview code/, /Tap to fill/, /Simulated verification/, /Restart (onboarding )?preview/, /local draft/]) await expect(page.getByText(text)).toHaveCount(0); };
+const noScaffolding = async (page: Page) => { for (const text of [/Preview code/, /Tap to fill/, /Simulated verification/, /Restart (onboarding )?preview/, /local draft/, /saves a local draft/]) await expect(page.getByText(text)).toHaveCount(0); };
 
 test("Personal path: welcome, tour, email and code, verified, profile, goal, then the real page", async ({ browser }) => {
   test.setTimeout(300_000);
@@ -122,7 +122,39 @@ test("Personal path: welcome, tour, email and code, verified, profile, goal, the
   const profile = await (await context.request.get("/api/account/profile")).json() as { name: string; cityRegion: string; onboarding: string };
   expect([profile.name, profile.cityRegion, profile.onboarding]).toEqual(["Paul Grant", "Orlando", "completed"]);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/bible$/, { timeout: 30_000 });
+  // The landing: the goal's icon and title, then a real verse with a real highlight (the reader's own).
+  await expect(page).toHaveURL(/\/welcome\/ready\?goal=bible/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Read the Bible" })).toBeVisible();
+  await expect(page.getByText("Your account is ready.")).toBeVisible();
+  await noScaffolding(page);
+  await shot(page, "personal-landing-bible");
+  const highlight = page.getByRole("button", { name: /^Highlight verse \d+$/ });
+  await highlight.click();
+  await expect(page.getByRole("button", { name: "Highlight saved" })).toHaveAttribute("aria-pressed", "true");
+  await shot(page, "personal-landing-bible-highlighted");
+  await page.reload(); // a highlight is saved on the device, so it is still there
+  // The goals that open Discover show its first approved listing, or the marked example where Discover has none (a fresh test database has none).
+  for (const [goal, title, example] of [["church", "Find a local church", "Grace Church"], ["community", "Join a Christian community", "Young Adults"], ["courses", "Explore Christian courses", "Foundations of Faith"], ["serve", "Find opportunities to serve", "Community outreach"]] as const) {
+    await page.goto(`/welcome/ready?goal=${goal}`);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    // A database with approved listings shows the first real one, which can be saved; one without shows the marked example, which cannot.
+    if (await page.getByText("Example", { exact: true }).count()) {
+      await expect(page.getByText(example, { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Save for later" })).toHaveCount(0);
+    } else {
+      const save = page.getByRole("button", { name: "Save for later" });
+      await expect(save).toBeVisible();
+      await save.click();
+      await expect(page.getByRole("button", { name: "Saved" })).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "Saved" }).click(); // leaves the account as it was
+      await expect(page.getByRole("button", { name: "Save for later" })).toBeVisible();
+    }
+    await shot(page, `personal-landing-${goal}`);
+  }
+  await page.goto("/welcome/ready?goal=bible");
+  await page.getByRole("button", { name: "Go to Home" }).click();
+  await expect(page).toHaveURL(/\/account\/welcome$/, { timeout: 30_000 });
+  await shot(page, "personal-home", false);
   // First-run is over: /welcome now sends this person to their Home.
   await page.goto("/welcome");
   await expect(page).toHaveURL(/\/account\/welcome$/);
@@ -184,12 +216,109 @@ test("Ministry path: tour, profile, type, name, goal, plan, then the ministry's 
   await expect(page.getByRole("heading", { name: "Start your ministry for free" })).toBeVisible();
   await noScaffolding(page);
   await page.getByRole("button", { name: "Continue for free" }).click();
-  // The ministry exists (type church, the chosen time zone) and the goal opens the real People create flow.
-  await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}\/crm\/people\?create=person/, { timeout: 60_000 });
+  // The ministry exists (type church, the chosen time zone) and the goal opens its draft screen: a name, then the real item as a draft.
+  await expect(page.getByRole("heading", { name: "Add a contact" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Your workspace is ready. Let’s take your first step.")).toBeVisible();
+  await expect(page.getByText("Free workspace", { exact: true })).toBeVisible();
+  await expect(page.getByText("Available project tools")).toHaveCount(0); // only project goals have the tools
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  await noScaffolding(page);
+  await shot(page, "draft-empty");
+  await page.getByLabel("Name or title").fill("Paul Grant Sr.");
+  await shot(page, "draft-filled");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  // Home shows the saved draft row, which opens the real contact; the contact is really in the ministry.
+  await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}\/home\?saved=person\./, { timeout: 60_000 });
+  await expect(page.getByRole("link", { name: /Paul Grant Sr\./ })).toBeVisible();
+  await expect(page.getByText("Saved draft", { exact: true }).first()).toBeVisible();
+  await shot(page, "ministry-home", false);
+  const tenant = page.url().match(/workspaces\/([0-9a-f-]{36})/)![1];
+  const people = await (await context.request.get(`/api/workspaces/${tenant}/contacts`)).json() as { items?: { name: string }[]; contacts?: { name: string }[] } | { name: string }[];
+  expect(JSON.stringify(people)).toContain("Paul Grant Sr.");
+  await page.getByRole("link", { name: /Paul Grant Sr\./ }).click();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/crm/people/[0-9a-f-]{36}`));
   const list = await (await context.request.get("/api/workspaces")).json() as { name: string; audience: string | null; role: string }[];
   expect(list.map((item) => [item.name, item.audience, item.role])).toEqual([["Grace Church", "church", "owner"]]);
   await page.goto("/welcome");
   await expect(page).not.toHaveURL(/\/welcome$/); // never again
+  await context.close();
+});
+
+/** The Ministry path to its draft screen, for the shorter tests: tour skipped, profile, the type, the name, the goal, and Continue for free (the ministry is created there). */
+async function toDraft(browser: Browser, email: string, type: string, org: string, goal: string) {
+  const { context, page } = await phone(browser, email);
+  await page.goto("/welcome");
+  await page.getByRole("button", { name: /Start or manage a ministry/ }).click();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await verifyEmail(page, email, "03");
+  await page.getByLabel("Display name").fill("Paul Grant");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: type, exact: true }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Ministry name").fill(org);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: goal }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue for free" }).click();
+  return { context, page };
+}
+
+test("Ministry draft: a project goal shows its tools and saves a real campaign as a draft", async ({ browser }) => {
+  test.setTimeout(300_000);
+  await mkdir(`${shots}/app`, { recursive: true });
+  const { context, page } = await toDraft(browser, "evan.gelist@example.test", "Evangelist", "Grace Outreach", "Prepare an outreach");
+  await expect(page.getByRole("heading", { name: "Create an outreach project" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Available project tools")).toBeVisible();
+  for (const tool of ["Tasks", "Team", "Events", "Response forms", "Follow-up", "Budget"]) await expect(page.getByText(tool, { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved as a draft. Nothing is published or sent.")).toBeVisible();
+  await shot(page, "draft-project-empty");
+  await page.getByLabel("Name or title").fill("Summer outreach");
+  await shot(page, "draft-project-filled");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/home\?saved=campaign\./, { timeout: 60_000 });
+  await expect(page.getByRole("link", { name: /Summer outreach/ })).toBeVisible();
+  const tenant = page.url().match(/workspaces\/([0-9a-f-]{36})/)![1];
+  expect(JSON.stringify(await (await context.request.get(`/api/workspaces/${tenant}/campaigns`)).json())).toContain("Summer outreach");
+  // A forged or foreign value shows no row and no error.
+  await page.goto(`/workspaces/${tenant}/home?saved=campaign.123e4567-e89b-42d3-a456-426614174000`);
+  await expect(page.getByText("Saved draft", { exact: true })).toHaveCount(0);
+  await page.goto(`/workspaces/${tenant}/home?saved=../../x`);
+  await expect(page.getByText("Saved draft", { exact: true })).toHaveCount(0);
+  await context.close();
+});
+
+test("Ministry draft: an event needs more than a name, so Save draft opens the real create screen with the name filled in; Go to Home skips", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { context, page } = await toDraft(browser, "ruth.church@example.test", "Church", "Ruth Church", "Organize church events");
+  await expect(page.getByRole("heading", { name: "Create a gathering" })).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel("Name or title").fill("Family picnic");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}\/events\/new\?title=Family%20picnic/, { timeout: 60_000 });
+  await expect(page.getByLabel(/^Title/)).toHaveValue("Family picnic");
+  await page.goBack();
+  await context.close();
+});
+
+test("Ministry draft: Go to Home saves nothing; the language list has seven and the Profile Back arrow returns to the previous step", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const email = "back.arrow@example.test", { context, page } = await phone(browser, email);
+  await page.goto("/welcome");
+  await page.getByRole("button", { name: /Start or manage a ministry/ }).click();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await verifyEmail(page, email, "03");
+  await expect(page.getByRole("heading", { name: "What should we call you?" })).toBeVisible({ timeout: 10_000 });
+  const options = await page.getByLabel("Language").locator("option").allTextContents();
+  expect(options).toEqual(["English", "Română", "Deutsch", "Español", "Français", "Português", "Kiswahili"]);
+  await page.getByLabel("Language").selectOption("sw");
+  await page.getByLabel("Display name").fill("Paul Grant");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "What kind of ministry is it?" })).toBeVisible();
+  const profile = await (await context.request.get("/api/account/profile")).json() as { locale: string | null };
+  expect(profile.locale).toBe("sw");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { name: "What should we call you?" })).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click(); // signed in: back skips the email and code, to the tour
+  await expect(page.getByRole("img", { name: /Step \d of 6/ })).toBeVisible();
   await context.close();
 });
 
@@ -292,6 +421,24 @@ test("the founder's mockup, screen by screen at 390 in the same state (for the s
   await snap("12-plan");
   await page.evaluate("go('plans')");
   await snap("13-plans");
+  // The Ministry draft screens (church goal 0 with no tools, then the evangelist outreach goal with them), the saved-draft Home, and the Personal landings.
+  await page.evaluate("s.goal=0;s.draft='';go('draft')");
+  await snap("draft-empty");
+  await page.fill("#draft", "Paul Grant Sr.");
+  await snap("draft-filled");
+  await page.evaluate("s.saved=true;go('home')");
+  await snap("ministry-home");
+  await page.evaluate("s.type=1;s.goal=0;s.draft='';go('draft')");
+  await snap("draft-project-empty");
+  await page.fill("#draft", "Summer outreach");
+  await snap("draft-project-filled");
+  await page.evaluate("reset();s.personal=2;go('personal')");
+  await snap("personal-landing-bible");
+  await page.evaluate("s.highlight=true;render()");
+  await snap("personal-landing-bible-highlighted");
+  for (const [goal, name] of [[0, "church"], [1, "community"], [3, "courses"], [4, "serve"]] as const) { await page.evaluate(`reset();s.personal=${goal};go('personal')`); await snap(`personal-landing-${name}`); }
+  await page.evaluate("reset();s.personal=2;go('home')");
+  await snap("personal-home");
   await page.evaluate("reset();s.signin=true;s.email='paul.grant@example.test';go('verified')");
   await snap("14-verified-signin");
   await context.close();

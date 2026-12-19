@@ -26,8 +26,9 @@ function Landscape({ kind }: { kind: number }) {
     {kind === 1 && <><g fill={f}><path d="M256 113V80l14-12 15 12v33M264 71V53l6-10 6 10v18" /><path stroke={f} strokeWidth="2" d="M270 36v12m-5-8h10" /></g><path fill={c} d="M267 110V96q3-6 6 0v14M260 86h4v7h-4M277 86h4v7h-4" /></>}
   </svg>;
 }
-function Cover({ title, kind = 0, sub }: { title: string; kind?: number; sub: string }) {
-  return <div className="ob-cover"><Landscape kind={kind} /><div className="ob-covertext" style={{ whiteSpace: "pre-line" }}><small>{sub}</small>{title}</div></div>;
+export function Cover({ title, kind = 0, sub, image }: { title: string; kind?: number; sub: string; /** A real cover image from Harvest's own file route; none draws the landscape. */ image?: string | null }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <div className="ob-cover">{image ? <img src={image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Landscape kind={kind} />}<div className="ob-covertext" style={{ whiteSpace: "pre-line" }}><small>{sub}</small>{title}</div></div>;
 }
 function Ava({ text, i = 0 }: { text: string; i?: number }) { return <span className="ob-avatar" style={{ background: `var(--ob-avatar-${(i % 4) + 1})` }}>{text}</span>; }
 function Faces() { const t = useTranslations("Onboarding.scene"); return <div className="ob-faces"><Ava text={t("faceA")} /><Ava text={t("faceB")} i={1} /><Ava text={t("faceC")} i={2} /><Ava text={t("faceMore")} i={3} /></div>; }

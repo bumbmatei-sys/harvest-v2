@@ -43,10 +43,10 @@ import { browserTimeZone } from "@/lib/social/time";
 
 const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊️", "🌟", "🔥", "👏", "💛", "☀️", "🌿", "🎶", "📣", "📅", "📍", "✨", "😇", "🤝", "💬", "🙂", "😍"];
 
-export function Composer({ tenantId, initialDraftId, ministryName = null }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null }) {
+export function Composer({ tenantId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
   const t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]), phone = useIsMobile();
-  const [state, setState] = useState<ComposerState>(() => emptyComposer()), [draft, setDraft] = useState<{ id: string; version: number } | null>(null);
+  const [state, setState] = useState<ComposerState>(() => ({ ...emptyComposer(), content: initialText })), [draft, setDraft] = useState<{ id: string; version: number } | null>(null);
   const [previews, setPreviews] = useState<DestinationPreview[]>([]), [previewing, setPreviewing] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState<"" | "save" | "schedule" | "publish">("");
   const [error, setError] = useState(""), [notice, setNotice] = useState<{ kind: "saved" | "scheduled"; id?: string } | null>(null);

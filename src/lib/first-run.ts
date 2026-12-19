@@ -24,14 +24,14 @@ export const typeAudience: Record<TypeId, Audience | null> = { church: "church",
 
 /** What a goal opens: a create kind of the phone create menu (`phoneCreateKinds` in navigation.ts), or nothing (Home) where that kind has no create screen yet. */
 export type CreateKindId = "person" | "event" | "community" | "campaign" | "form" | "fundraiser" | "course" | "digitalProduct" | "socialPost";
-export type Goal = { icon: IconKey; kind: CreateKindId | null };
+export type Goal = { icon: IconKey; kind: CreateKindId | null; /** The campaign type a project goal drafts as. */ campaign?: "local_outreach" | "mission_trip" | "custom_project" };
 export const goals: Record<TypeId, readonly [Goal, Goal, Goal, Goal]> = {
   church: [{ icon: "people", kind: "person" }, { icon: "calendar", kind: "event" }, { icon: "money", kind: null }, { icon: "heart", kind: "community" }],
-  evangelist: [{ icon: "globe", kind: "campaign" }, { icon: "grid", kind: "form" }, { icon: "clock", kind: null }, { icon: "heart", kind: "fundraiser" }],
-  missionary: [{ icon: "globe", kind: "campaign" }, { icon: "people", kind: "person" }, { icon: "heart", kind: "fundraiser" }, { icon: "book", kind: "community" }],
-  ministry: [{ icon: "folder", kind: "campaign" }, { icon: "user", kind: "person" }, { icon: "people", kind: null }, { icon: "heart", kind: "fundraiser" }],
+  evangelist: [{ icon: "globe", kind: "campaign", campaign: "local_outreach" }, { icon: "grid", kind: "form" }, { icon: "clock", kind: null }, { icon: "heart", kind: "fundraiser" }],
+  missionary: [{ icon: "globe", kind: "campaign", campaign: "mission_trip" }, { icon: "people", kind: "person" }, { icon: "heart", kind: "fundraiser" }, { icon: "book", kind: "community" }],
+  ministry: [{ icon: "folder", kind: "campaign", campaign: "custom_project" }, { icon: "user", kind: "person" }, { icon: "people", kind: null }, { icon: "heart", kind: "fundraiser" }],
   creator: [{ icon: "book", kind: "course" }, { icon: "people", kind: "community" }, { icon: "pen", kind: "socialPost" }, { icon: "folder", kind: "digitalProduct" }],
-  other: [{ icon: "folder", kind: "campaign" }, { icon: "people", kind: "person" }, { icon: "heart", kind: "community" }, { icon: "pen", kind: "socialPost" }],
+  other: [{ icon: "folder", kind: "campaign", campaign: "custom_project" }, { icon: "people", kind: "person" }, { icon: "heart", kind: "community" }, { icon: "pen", kind: "socialPost" }],
 };
 
 export const personalGoalIds = ["church", "community", "bible", "courses", "serve"] as const;
@@ -41,8 +41,18 @@ export const personalGoalIcons: Record<PersonalGoalId, IconKey> = { church: "chu
 export const personalGoalPath: Record<PersonalGoalId, string | null> = { church: null, community: "/discover?type=community", bible: "/bible", courses: "/discover?type=course", serve: null };
 export const personalDestination = (goal: PersonalGoalId | null, fallback: string = personalHomePath) => (goal ? personalGoalPath[goal] : null) ?? fallback;
 
+/**
+ * The Personal landing (the mockup's "Your account is ready."): every goal ends on /welcome/ready, which shows the real thing for it. `next` is where "Go to Home" goes (a safe path the
+ * server checks again). There is no church Discover type, so Church and Serve show a real community (outreach first for Serve); courses show a course.
+ */
+export const landingDiscover: Record<Exclude<PersonalGoalId, "bible">, { type: "community" | "course"; category?: string }> = {
+  church: { type: "community" }, community: { type: "community" }, courses: { type: "course" }, serve: { type: "community", category: "outreach" } };
+export const personalLandingPath = (goal: PersonalGoalId | null, next?: string) => `/welcome/ready?${new URLSearchParams({ ...(goal ? { goal } : {}), ...(next ? { next } : {}) })}`;
+/** The Bible landing's verses: the reader holds a sample of the text (no Matthew), so the verse of the day stands in; the highlight colour a tap saves. */
+export const landingHighlightColor = "sand" as const;
+
 /** First-run steps, in the mockup's order. */
-export const steps = ["welcome", "tour", "email", "verify", "verified", "profile", "pgoal", "type", "org", "mgoal", "plan", "plans"] as const;
+export const steps = ["welcome", "tour", "email", "verify", "verified", "profile", "pgoal", "type", "org", "mgoal", "plan", "plans", "draft"] as const;
 export type Step = typeof steps[number];
 export const MINISTRY_STEPS = 5, PERSONAL_STEPS = 2;
 /** The wait before a code can be sent again: the server's own cooldown for sign-in codes (otpPolicy.cooldownSeconds), so Resend never fails for being early. The mockup's demo waits 30s. */
