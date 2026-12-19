@@ -2674,6 +2674,7 @@ export const homeAppColors = {
 } as const;
 const homeAppVars = (deepen: boolean) => ({
   ...Object.fromEntries(Object.entries(homeAppColors).map(([id, color]) => [`--app-${id}`, deepen ? `color-mix(in srgb, ${color} 86%, #000)` : color])),
+  "--app-ink": "#ffffff",
   "--hv-hero": deepen ? "linear-gradient(130deg, #3d4a86, #2b3160)" : "linear-gradient(130deg, #283052, #202128)",
 });
 /** The semantic mapping of the phone chrome: every colour comes from the theme's own tokens, so each of the other palettes recolours it (light and dark). */

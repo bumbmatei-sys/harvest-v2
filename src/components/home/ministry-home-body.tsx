@@ -59,10 +59,10 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
           const Icon = quickIcons[card.id];
           return <li key={card.id} className="min-w-0">
             <Link href={card.href} data-home-quick-card={card.id} className={cn("flex min-h-[88px] flex-col items-start gap-[5px] rounded-[14px] px-[9px] pt-[11px] pb-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              index === 0 ? "bg-[image:var(--hv-hero)] text-white" : "bg-card text-card-foreground border")}>
+              index === 0 ? "bg-[image:var(--hv-hero)] text-[color:var(--app-ink)]" : "bg-card text-card-foreground border")}>
               <span className="mb-[5px] flex w-full items-center justify-between"><HomeTile icon={Icon} app={quickApp[card.id]} size="sm" /><b className="text-base font-[550]">{card.count}</b></span>
               <span className="max-w-full truncate text-xs font-medium tracking-[-0.35px]">{t(`quick.${card.id}`)}</span>
-              <span className={cn("max-w-full truncate text-xs", index === 0 ? "text-white" : "text-muted-foreground")}>{card.sub}</span>
+              <span className={cn("max-w-full truncate text-xs", index === 0 ? "text-[color:var(--app-ink)]" : "text-muted-foreground")}>{card.sub}</span>
             </Link>
           </li>;
         })}

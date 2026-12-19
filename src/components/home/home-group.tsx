@@ -48,6 +48,6 @@ export function HomeLine({ href, title, subtitle, left, end, chevron = true, str
 /** The reference's app tile: a rounded square filled with the app's identity colour (a theme token, `--app-<id>`) holding a white icon. */
 export function HomeTile({ icon: Icon, app, size = "md" }: { icon: React.ComponentType<{ className?: string; "aria-hidden"?: "true" }>; app: string; size?: "sm" | "md" | "lg" }) {
   const box = size === "lg" ? "size-10 rounded-xl" : size === "sm" ? "size-6 rounded-[7px]" : "size-8 rounded-[9px]";
-  return <span aria-hidden="true" style={{ background: `var(--app-${app}, var(--muted))` }} className={cn("flex shrink-0 items-center justify-center text-white shadow-[inset_0_1px_1px_#ffffff30]", box)}>
+  return <span aria-hidden="true" style={{ background: `var(--app-${app}, var(--muted))` }} className={cn("flex shrink-0 items-center justify-center text-[color:var(--app-ink)] shadow-[inset_0_1px_1px_color-mix(in_srgb,var(--app-ink)_19%,transparent)]", box)}>
     <Icon aria-hidden="true" className={size === "sm" ? "size-3.5" : size === "lg" ? "size-5" : "size-4"} /></span>;
 }
