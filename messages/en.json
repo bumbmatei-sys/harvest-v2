@@ -13749,6 +13749,7 @@
         "events": "Upcoming"
       },
       "overdueCount": "{count, plural, one {# overdue} other {# overdue}}",
+        "toDo": "To do",
       "dueToday": "Due today",
       "unreadLabel": "Unread",
       "eventsLabel": "Events",

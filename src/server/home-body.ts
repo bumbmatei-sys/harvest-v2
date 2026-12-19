@@ -1,4 +1,8 @@
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { communities, communityMemberships } from "../db/schema";
+import { chatUnreadTotal } from "../lib/chat-view";
+import { chatState, communityChatEnabled } from "./community-chat";
+import { withUser } from "./tenancy";
 import type { Database } from "../db/client";
 import { listPinnedDocs, type FavoriteLink } from "./docs";
 import { AccessError } from "./permissions";
@@ -27,8 +31,30 @@ export function myFollowUpCount(db: Database, userId: string, workspace: string)
 }
 
 /** Unread conversations in the ministry's connected social inbox, when the member may read it. */
-export async function unreadMessageCount(db: Database, userId: string, workspace: string) {
+export async function socialUnreadCount(db: Database, userId: string, workspace: string) {
   return (await inboxSidebar(db, userId, workspace)).folders.unread;
+}
+
+/** Unread chat (channels that are not muted) and direct-message conversations in the ministry's communities the member belongs to. Reads only what they may read. */
+export async function communityUnreadCount(db: Database, userId: string, workspace: string) {
+  if (!communityChatEnabled()) return null;
+  const joined = await withUser(db, userId, (tx) => tx.select({ slug: communities.slug }).from(communityMemberships)
+    .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
+    .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.tenantId, workspace), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
+    .limit(20));
+  let total = 0;
+  for (const { slug } of joined) {
+    const state = await chatState(db, userId, slug).catch(() => null);
+    if (!state || "notModified" in state) continue;
+    total += chatUnreadTotal(state.channels ?? []) + (state.dm?.unreadConversations ?? 0);
+  }
+  return total;
+}
+
+/** Messages unread: community chat and DMs plus the social inbox, each only where the member may read it; null when they may read neither. */
+export async function unreadMessageCount(db: Database, userId: string, workspace: string) {
+  const [social, community] = await Promise.all([socialUnreadCount(db, userId, workspace).catch(() => null), communityUnreadCount(db, userId, workspace).catch(() => null)]);
+  return social === null && community === null ? null : (social ?? 0) + (community ?? 0);
 }
 
 export async function ministryHomeBody(db: Database, userId: string, workspace: string): Promise<MinistryHomeBody> {

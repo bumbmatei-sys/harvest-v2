@@ -16,7 +16,6 @@ import { defaultHomePrefs, ministryHomeAppIds, resolveHomeFavorites } from "@/li
 import { ministryHomeBody } from "@/server/home-body";
 import { MinistryHomeBody, type HomeApp, type QuickCard } from "@/components/home/ministry-home-body";
 import { arrangeHomeBlocks, defaultBlockOrder, defaultHomeLayout, homeBlockIds, resolveQuickActions, type HomeBlockId, type QuickActionId } from "@/lib/home-layout";
-import { EditHome } from "@/components/home/edit-home";
 import { QuickActionTiles } from "@/components/home/quick-action-tiles";
 import { dayKey } from "@/lib/event-view";
 import { uuidInput } from "@/lib/contact-input";
@@ -136,7 +135,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
     const overdueCount = todays.filter(taskOverdue).length;
     const quickCards: QuickCard[] = [];
     if (dash?.tasks) quickCards.push({ id: "tasks", count: todays.length, sub: overdueCount > 0 ? b("overdueCount", { count: overdueCount }) : b("dueToday"), href: `${root}/crm/tasks?assignee=me` });
-    if (body.followUps !== null) quickCards.push({ id: "followUps", count: body.followUps, sub: b("dueToday"), href: `${root}/connect/follow-up` });
+    if (body.followUps !== null) quickCards.push({ id: "followUps", count: body.followUps, sub: b("toDo"), href: `${root}/connect/follow-up` });
     if (body.messages !== null) quickCards.push({ id: "messages", count: body.messages, sub: b("unreadLabel"), href: `${root}/social/inbox` });
     if (dash?.upcomingEvents) quickCards.push({ id: "events", count: dash.upcomingEvents.length, sub: b("eventsLabel"), href: `${root}/events` });
     const work = home.focus === undefined ? null : focus.filter((row) => row.kind === "task").map((row) => ({ id: row.id, title: row.title, subtitle: row.overdue ? b("workOverdue") : b("workToday"),
@@ -203,12 +202,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   // Edit Home (M19): the person's order and hidden blocks apply on phones only; a hidden block that desktop also shows stays on desktop.
   const editable = (block: HomeBlock): block is HomeBlock & { id: HomeBlockId } => block.on !== "desktop" && (homeBlockIds as readonly string[]).includes(block.id);
   const arranged = arrangeHomeBlocks(blocks, layout, unified ? defaultBlockOrder : homeBlockIds);
-  const names: Record<HomeBlockId, string> = { communities: t("yourCommunities"), quick: t("edit.quick"), figures: t("analytics"), notifications: unified ? t("notifications") : t("notificationsEarlier"),
-    focus: unified ? t("todaysFocus") : t("todaysFocusEarlier"), recent: t("recentlyOpened") };
-  const shown = arranged.filter(editable).map((block) => ({ id: block.id, label: names[block.id] }));
   let placed = arranged.flatMap((block): HomeBlock[] => !editable(block) || !layout.hidden.includes(block.id) ? [block] : block.on === "both" ? [{ ...block, on: "desktop" }] : []);
-  const editHome = (shown.length > 0 || creatable.length > 0) ? <EditHome tenantId={tenantId} layout={layout} blocks={shown} actions={creatable.map(({ id, label }) => ({ id, label }))} chosen={quick.map((item) => item.id)} icon={unified} /> : null;
-  if (editHome && !unified) placed.push({ id: "edit", on: "phone", label: t("edit.title"), node: <div className="flex justify-center">{editHome}</div> });
   // The greeting and date open the phone Home (not editable, always first).
   const hour = Number(format.dateTime(new Date(), { hour: "numeric", hourCycle: "h23", timeZone: home.timeZone }));
   const first = (session.user.name ?? "").trim().split(/\s+/)[0] || t("greetingFallback");
@@ -220,7 +214,6 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
       <p className="text-2xl font-semibold [[data-unified-phone]_&]:max-lg:text-[23px] [[data-unified-phone]_&]:max-lg:font-bold [[data-unified-phone]_&]:max-lg:tracking-[-0.85px] [[data-unified-phone]_&]:max-lg:leading-[1.3]">{t(hour < 12 ? "greetingMorning" : hour < 18 ? "greetingAfternoon" : "greetingEvening", { name: first })}</p>
       <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", ...(unified ? { year: "numeric" } : {}), timeZone: home.timeZone })}</p>
     </div>
-    {unified && !homeBody && editHome}
   </div> });
   if (homeBody) placed.splice(1, 0, { id: "home-body", on: "phone", label: t("pageTitle"), node: homeBody });
   return <HomeDashboard title={t("pageTitle")} blocks={placed} />;
