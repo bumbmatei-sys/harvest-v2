@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import type { PhoneTab } from "@/lib/navigation";
 import {
   COMMIT_MAX_MS, IOS_EASE, SPRING_BACK_MS, blockReason, decideRelease, directionOf, dragOffset, dragProgress, hasNeighbour, lerp, lockAxis,
@@ -37,7 +38,7 @@ export type SectionSwipe = {
 };
 
 const PHONE = "(max-width: 1023.98px)";
-const REDUCED = "(prefers-reduced-motion: reduce)";
+const REDUCED = REDUCED_MOTION_QUERY;
 /** The cross-fade from the placeholder to the new section, and the whole change under reduced motion (opacity only). */
 const REVEAL_MS = 150;
 /**

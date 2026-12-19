@@ -269,3 +269,13 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 
 /* Volunteers' four view pills fill the row (the count sits in the header block, not over them). */
 [data-unified-phone] [data-volunteers-tabs] { padding-right: 0 !important; }
+
+/* Instant tap feedback on the phone's navigation (U01-07): the pressed control dims and sinks on touch-down, before the page answers. Opacity and a 3% shrink
+   only, 70 ms in; reduced motion keeps the dimming and drops the shrink (the transition rule above already removes the animation). */
+@media (max-width: 1023.98px) {
+  [data-phone-tab], [data-phone-section-segment], [data-phone-create], [data-phone-fab] { transition: opacity 70ms ease-out, transform 70ms ease-out; -webkit-tap-highlight-color: transparent; }
+  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active, [data-phone-fab]:active { opacity: 0.6; transform: scale(0.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active, [data-phone-fab]:active { transform: none; }
+}
