@@ -44,8 +44,11 @@ test("phone Home overview: communities, figures, notifications and today's focus
   expect((await post(page, `${api}/crm/tasks`, { title: "Prepare Sunday update", assigneeUserId: me, dueAt: ago(5) })).status()).toBe(201);
   expect((await post(page, `${api}/crm/tasks`, { title: "Call the new family", assigneeUserId: me, dueAt: ago(26 * 60) })).status()).toBe(201);
 
-  for (const [title, minutes] of [["Prayer gathering", 20], ["Team planning", 45]] as const) {
-    const id = randomUUID(), start = Date.now() + minutes * 60_000;
+  // Today's focus lists events dated today (UTC, the ministry's zone) that have not started yet. Seeding at now + 20 and 45 minutes crossed midnight late in the day,
+  // and fixed clock times pass during it, so the two events sit a third and two thirds of the way through what is left of today: always today, always upcoming, in this order.
+  const startOfNextDay = new Date().setUTCHours(24, 0, 0, 0), left = startOfNextDay - Date.now();
+  for (const [title, share] of [["Prayer gathering", 1 / 3], ["Team planning", 2 / 3]] as const) {
+    const id = randomUUID(), start = Date.now() + Math.floor(left * share);
     expect((await page.request.put(`${api}/events/${id}`, { headers: { origin }, data: { version: 0, title, description: "", timeZone: "UTC", capacity: 40, reminderMinutes: null, joinUrl: null, startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString() } })).ok()).toBe(true);
     expect((await page.request.patch(`${api}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } })).ok()).toBe(true);
   }

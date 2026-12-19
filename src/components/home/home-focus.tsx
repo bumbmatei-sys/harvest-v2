@@ -50,7 +50,7 @@ function focusActions(row: FocusRow, sheet: HomeSheetConfig): RowAction[] {
 function body(row: FocusRow, Icon: (typeof icons)[FocusRow["kind"]], sheet?: HomeSheetConfig) {
   // The unified phone Home (founder's reference): an event is its time over "Today" with a blue rule, a task a 20px open circle.
   if (sheet && row.kind === "event" && row.time) return <>
-    <span className="flex min-w-[54px] flex-col self-stretch justify-center border-e-[3px] border-[var(--hv-blue)]/70 pe-2"><span className="text-[13px] font-[650]">{row.time}</span><span className="text-muted-foreground text-[10px]">{sheet.today}</span></span>
+    <span className="flex min-w-[54px] flex-col self-stretch justify-center border-e-[3px] border-[var(--hv-blue)]/70 pe-2"><span className="text-[13px] font-[650]">{row.time}</span><span className="text-muted-foreground text-xs">{sheet.today}</span></span>
     <div className="min-w-0 flex-1"><p className="truncate text-sm leading-[1.35] font-[550]">{row.title}</p><p className="text-muted-foreground mt-[3px] text-xs">{sheet.event}</p></div>
     <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
   </>;

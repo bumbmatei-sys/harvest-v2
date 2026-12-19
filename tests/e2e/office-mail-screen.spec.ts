@@ -220,7 +220,15 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await expect(page.getByTestId("send")).toHaveAccessibleDescription(/Sending is not available yet/);
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("delete-draft")).toBeVisible();
-  await audit(page, "composer", async () => { await expect(composer).toBeVisible(); }, async () => { if (!(await composer.isVisible())) { if ((page.viewportSize()?.width ?? 1280) < 1024 && unifiedNavOn) await tapAdd(page); else await pressHidden(page.getByTestId("compose-new")); } await expect(composer).toBeVisible(); });
+  await audit(page, "composer", async () => { await expect(composer).toBeVisible(); }, async () => {
+    // The page was just reloaded: the compose button is hidden behind the floating button on the unified phone (a script click, no actionability wait), so wait for hydration
+    // and retry the click until the composer shows (a click before hydration does nothing).
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    await expect(async () => {
+      if (!(await composer.isVisible())) { if ((page.viewportSize()?.width ?? 1280) < 1024 && unifiedNavOn) await tapAdd(page); else await pressHidden(page.getByTestId("compose-new")); }
+      await expect(composer).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+  });
 
   // Invalid recipients are refused before any request.
   await page.setViewportSize({ width: 1280, height: 900 });
