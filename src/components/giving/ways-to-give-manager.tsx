@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Search, ShieldAlert, Trash2 } from "lucide-react";
 
@@ -109,6 +110,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup>
       </div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+        <PhoneMoreSheet title={t("title")} />
         <PhoneRoundButton label={t("add")} data-list-add disabled={full} onClick={() => setEditing("new")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
       <div {...phoneListSlot("chips")}><ChipRow label={t("showFilter")} labelHidden className="mx-0 px-0" chips={(["all", "shown", "hidden"] as const).map((value) => ({
         id: value, label: t(`chips.${value}`), active: show === value, onSelect: () => setShow(value) }))} /></div>

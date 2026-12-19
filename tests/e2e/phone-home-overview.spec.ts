@@ -24,6 +24,8 @@ const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOSt
 
 test("phone Home overview: communities, figures, notifications and today's focus, light and dark with axe", async ({ page, browser }) => {
   test.setTimeout(600_000);
+  // Today's events must stay today while the test runs: in the last 10 minutes before 00:00 UTC there is no room for them.
+  test.skip(new Date().setUTCHours(24, 0, 0, 0) - Date.now() < 10 * 60_000, "too close to midnight UTC for events that stay today");
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -48,7 +50,7 @@ test("phone Home overview: communities, figures, notifications and today's focus
   // and fixed clock times pass during it, so the two events sit a third and two thirds of the way through what is left of today: always today, always upcoming, in this order.
   const startOfNextDay = new Date().setUTCHours(24, 0, 0, 0), left = startOfNextDay - Date.now();
   for (const [title, share] of [["Prayer gathering", 1 / 3], ["Team planning", 2 / 3]] as const) {
-    const id = randomUUID(), start = Date.now() + Math.floor(left * share);
+    const id = randomUUID(), start = Date.now() + Math.max(Math.floor(left * share), 5 * 60_000); // never sooner than 5 minutes from now
     expect((await page.request.put(`${api}/events/${id}`, { headers: { origin }, data: { version: 0, title, description: "", timeZone: "UTC", capacity: 40, reminderMinutes: null, joinUrl: null, startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString() } })).ok()).toBe(true);
     expect((await page.request.patch(`${api}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } })).ok()).toBe(true);
   }

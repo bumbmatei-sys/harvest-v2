@@ -29,7 +29,7 @@ export function GiveFlow({ model, give }: { model: PublicMinistryModel; give: Pu
   const chosen = give.funds.find((f) => f.slug === fund) ?? null, currency = chosen?.currency ?? null, money = useMoney(currency);
   const value = Number(amount), valid = amount.trim() !== "" && Number.isFinite(value) && value >= 1 && /^\d+(\.\d{1,2})?$/.test(amount.trim());
   const total = valid ? (monthly ? t("perMonth", { amount: money.text(value) }) : money.text(value)) : "—";
-  const base = `/l/${encodeURIComponent(model.handle)}`;
+  const base = `/@${encodeURIComponent(model.handle)}`;
   // On every step change (forward or back) focus moves to the new step's heading, so a screen reader hears where it is.
   const heading = useRef<HTMLHeadingElement>(null), first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } heading.current?.focus(); }, [step]);

@@ -56,3 +56,18 @@ export function ministryMapsLink(address: Address) {
   ].filter(Boolean).join(", ") }).toString();
   return url.href;
 }
+
+export const denominations = ["Non-denominational", "Baptist", "Pentecostal", "Charismatic", "Evangelical", "Methodist",
+  "Presbyterian", "Lutheran", "Anglican", "Reformed", "Adventist", "Orthodox", "Catholic", "Other"] as const;
+export const ministryDetailsInput = z.strictObject({
+  version: z.number().int().min(0).max(2147483646),
+  details: z.strictObject({
+    denomination: z.enum(denominations).nullish(),
+    description: z.string().trim().min(1).max(800).nullish(),
+    website: httpsUrl.nullish(),
+    serviceTimes: z.array(label(160)).max(20).nullish(),
+    email: z.strictObject({ value: z.email().max(254), showOnPublicPage: z.boolean().default(false) }).nullish(),
+    phone: z.strictObject({ value: label(40), showOnPublicPage: z.boolean().default(false) }).nullish(),
+    locations: z.array(locationInput.omit({ visibility: true })).max(30).optional(),
+  }),
+});

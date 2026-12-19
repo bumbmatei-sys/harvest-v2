@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PhoneLinksSheet } from "@/components/phone-nav/phone-links-sheet";
 import { getTranslations } from "next-intl/server";
 import { ChevronRight, Ellipsis, FileText, Flag, LockKeyhole, Plus } from "lucide-react";
 import { getDb } from "@/db/client";
@@ -52,7 +53,8 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <Button variant="outline" asChild className="min-h-11"><Link href={`${root}/drafts`}>{wizard("drafts")}</Link></Button>}
         {canStart && <Button asChild className="min-h-11"><Link href={`${root}/new`}>{wizard("newCampaign")}</Link></Button>}
         </div>
-        {canStart && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden" data-campaigns-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        {canStart && <PhoneLinksSheet title={t("title")} label={t("moreActions")} links={[{ id: "drafts", label: wizard("drafts"), href: `${root}/drafts` }]} />}
+        {canStart && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden" data-campaigns-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuItem asChild className="min-h-11"><Link href={`${root}/drafts`}><FileText aria-hidden="true" />{wizard("drafts")}</Link></DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu>}

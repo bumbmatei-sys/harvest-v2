@@ -15,7 +15,7 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref }: { handle: str
   if (!signedIn) return <Button asChild variant="outline" className="min-h-11 w-full"><a href={signInHref}>{t("signInRsvp")}</a></Button>;
   async function answer(state: Answer) {
     setBusy(true); setMessage("");
-    const result = await request<{ outcome: "ok" | "full"; rsvp?: Answer }>(`/l/${encodeURIComponent(handle)}/events/${encodeURIComponent(slug)}/rsvp`, { method: "PUT", body: { state } });
+    const result = await request<{ outcome: "ok" | "full"; rsvp?: Answer }>(`/@${encodeURIComponent(handle)}/events/${encodeURIComponent(slug)}/rsvp`, { method: "POST", body: { state } });
     if (!result.ok) setMessage(result.status === 404 ? t("rsvpMembers") : t("rsvpFailed"));
     else if (result.data.outcome === "full") setMessage(t("rsvpFull"));
     else { setAnswered(state); setMessage(t("rsvpSaved", { answer: t(state === "going" ? "rsvpGoing" : "rsvpNotGoing") })); }

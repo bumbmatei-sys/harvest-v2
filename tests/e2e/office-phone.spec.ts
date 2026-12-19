@@ -53,6 +53,13 @@ function smallText(page: Page) {
     return found;
   });
 }
+/** The unified phone's Calendar tab shows the day's schedule; the Office calendar (the screen these steps cover) is behind "Connect calendar" in its ••• sheet. */
+async function openOfficeCalendar(page: Page) {
+  if (!unifiedNavOn) return;
+  await page.locator("[data-home-calendar-phone] [data-phone-more]").click();
+  await page.getByRole("button", { name: "Connect calendar" }).click();
+}
+
 async function check(page: Page, name: string, scope: Locator, shot = true, exclude?: string) {
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
@@ -196,12 +203,14 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   // Calendar is Home's second section with the unified menu (the bottom bar's Home, then the top row), an Office page pill before.
   if (unifiedNavOn) { await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Home", exact: true }).click(); await phoneTopRow(page).getByRole("link", { name: "Calendar" }).click(); }
   else await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Calendar" }).click();
+  await openOfficeCalendar(page);
+  const calScope = unifiedNavOn ? page.getByRole("dialog", { name: "Connect calendar" }) : main; // the unified phone shows the Office calendar in its sheet
   await expect(page.getByTestId("calendar")).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toBeVisible();
   const day = page.getByTestId("phone-day");
   await expect(day.getByTestId("agenda-row")).toHaveText([/Team prayer/, /Pastoral visit/]);
   await expect(page.getByTestId("view-switch").getByRole("radio")).toHaveText(["Month", "Week", "Day", "Agenda", "Availability"]);
-  await check(page, "calendar-month", main);
+  await check(page, "calendar-month", calScope);
 
   await page.getByTestId("phone-calendars").click();
   const options = page.getByTestId("phone-calendar-options");
@@ -238,7 +247,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   for (const view of ["agenda", "week"] as const) {
     await page.getByTestId(`view-${view}`).click();
     await expect(page.getByTestId("calendar")).toHaveAttribute("data-view", view);
-    await check(page, `calendar-${view}`, main);
+    await check(page, `calendar-${view}`, calScope);
   }
 
   // ---- Prototype scale (398 × 804 at 2x, dark) for the side-by-side comparisons -----------------------------------------------------------------------
@@ -247,6 +256,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await stubOffice(scaled);
   for (const [name, path, ready] of [["mail", "/mail", "row"], ["calendar", "/calendar", "phone-day"]] as const) {
     await scaled.goto(`${root}${path}`);
+    if (name === "calendar") await openOfficeCalendar(scaled);
     await expect(scaled.getByTestId(ready).first()).toBeVisible();
     await scheme(scaled, "dark");
     await scaled.screenshot({ path: `${dir}/${name}-398x2-dark.png` });
@@ -261,6 +271,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await scheme(scaled, "dark");
   await scaled.screenshot({ path: `${dir}/mail-compose-398x2-dark.png` });
   await scaled.goto(`${root}/calendar`);
+  await openOfficeCalendar(scaled);
   await scaled.getByTestId("new-event").click();
   await expect(scaled.getByTestId("event-form")).toBeVisible();
   await scheme(scaled, "dark");

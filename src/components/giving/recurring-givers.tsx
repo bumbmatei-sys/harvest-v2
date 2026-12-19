@@ -4,6 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   CalendarClock,
@@ -208,6 +209,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
             <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("recurring.search")} aria-label={t("recurring.search")} /></InputGroup>
         </div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+          <PhoneMoreSheet title={t("recurring.title")} />
           <PhoneRoundButton label={t("recurring.add")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
         <div {...phoneListSlot("chips")}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={phoneChips} /></div>
         <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("recurring.phoneCount", { count: rows.length })}</p>

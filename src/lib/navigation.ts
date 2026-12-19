@@ -1,4 +1,4 @@
-import { Calculator, ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon, ArrowLeftRight, CalendarX2 } from "lucide-react";
+import { Calculator, ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CircleCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon, ArrowLeftRight, CalendarX2 } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -17,7 +17,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
-  | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneUpcoming" | "phonePast" | "createCommunityPost"
+  | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneMyLearning" | "phoneUpcoming" | "phoneGoing" | "phonePast" | "createCommunityPost"
   // Unified navigation (founder direction #586/#587, 17 Dec 2026): the Manage destination and the section names the five destinations add.
   | "navSocialDashboard" | "navSocialAnalytics" | "navNewsletterDashboard" | "navNewsletterAnalytics" | "navManage" | "navToday" | "navMyTasks" | "navProjects" | "navConnections" | "navAll" | "navEmail" | "navTeam" | "navContent" | "navPages" | "navFinance" | "navFiles" | "navAutomations" | "navSections";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
@@ -507,7 +507,8 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
     { id: "read", label: "phoneRead", icon: BookOpen, href: "/bible" }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: null }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: "/account/bible/saved" },
   ] }] },
   { id: "events", label: "events", icon: CalendarCheck, sections: [{ id: "gatherings", label: "phoneGatherings", pages: [
-    { id: "upcoming", label: "phoneUpcoming", icon: CalendarCheck, href: null }, { id: "past", label: "phonePast", icon: History, href: null },
+    { id: "upcoming", label: "phoneUpcoming", icon: CalendarCheck, href: "/account/events" }, { id: "going", label: "phoneGoing", icon: CircleCheck, href: "/account/events?view=going" },
+    { id: "past", label: "phonePast", icon: History, href: "/account/events?view=past" },
   ] }] },
 ];
 /**
@@ -521,7 +522,7 @@ export const freeRail: readonly FreeRailItem[] = [
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
   { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
-  { id: "events", label: "events", icon: CalendarCheck, href: null },
+  { id: "events", label: "events", icon: CalendarCheck, href: "/account/events" },
   { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities" },
   { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", end: true },
 ];
@@ -533,7 +534,7 @@ const signInFirst = (href: string) => `/sign-in?next=${encodeURIComponent(href)}
  * The free app's phone menu for one screen. `discover` gives the Discover pills' links (the open search with each type, so the page URL stays the
  * state) and the open type. `search` is the same tabs with only built pages, for the header's search sheet.
  */
-export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options }: { tab: FreeTabId; page?: string; signedIn: boolean;
+export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options, unified = true }: { tab: FreeTabId; page?: string; signedIn: boolean; /** false (HARVEST_UNIFIED_NAV=disabled): the earlier menu with the dock page pills. */ unified?: boolean;
   discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions }): { nav: PhoneNavigation; search: PhoneTab[] } {
   const build = (builtOnly: boolean) => freeTabs.map((tab): PhoneTab => {
     const open = tab.id === current;
@@ -551,18 +552,30 @@ export function resolveFreePhoneNavigation({ tab: current, page: currentPage, si
   });
   const tabs = build(false), tab = tabs.find((item) => item.active) ?? null;
   const section = tab?.sections.find((item) => item.active) ?? null;
-  const create = signedIn && options && freeCreateEligible(tab, section) ? freeCreateGroups(options) : [];
-  return { nav: { tabs, tab, section, create, dock: true, landing: section !== null && phoneSectionPage(section) === null, createHere: true }, search: build(true).filter((item) => item.sections.length > 0) };
+  const create = signedIn && options && freeCreateEligible(tab, section, unified) ? freeCreateGroups(options) : [];
+  return { nav: { tabs, tab, section, create, ...(unified ? { pagePills: false as const } : {}), dock: true, landing: section !== null && phoneSectionPage(section) === null, createHere: true }, search: build(true).filter((item) => item.sections.length > 0) };
 }
 
 /**
- * The free app's + (FA-3; prototype `showGlobalCreate` and docs/personal-experience.md "Shared layout"): it shares the page pill row on the main
- * screens only. Not on Home > Communities or Library > Learning (the prototype leaves them out), and never on a screen that is not one of the
- * tabs' own pages (detail, course, purchases: no open section). Community screens have their own shell and never draw this dock.
+ * The free app's underline tabs (founder's layout reference, 18 Dec 2026): the open tab's pages, one tab each (Home: Dashboard, Activity, Communities; the
+ * others: all their pages). Each tab is a section of one page, so the shared section row draws plain tabs with no page menu. Home's "Discover communities"
+ * page is Discover's own Communities chip and is left out here.
  */
-export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: PhoneSection | null): boolean {
+export function freeTabRow(tab: PhoneTab): PhoneTab {
+  const items = tab.sections.flatMap((section) => section.items).filter((item) => !(tab.id === "home" && item.id === "discoverCommunities"))
+    .map((item): NavItem => tab.id === "home" && item.id === "yours" ? { ...item, label: "communities" } : item.id === "learning" ? { ...item, label: "phoneMyLearning" } : item);
+  return { ...tab, sections: items.map((item): PhoneSection => ({ id: item.id, label: item.label, items: [item], href: item.href, active: item.active })) };
+}
+
+/**
+ * The free app's floating + (founder rule, 18 Dec 2026): only where there is a real create action and the list has items. Today that is a post in a joined
+ * community, offered on Home > Communities (its list of joined communities); every other screen has no + (the groups are empty when nothing can be created).
+ */
+export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: PhoneSection | null, unified = true): boolean {
   if (!tab || !section) return false;
-  return section.id !== "communities" && !section.items.some((item) => item.active && item.id === "learning");
+  // The earlier menu (flag off): the + on the main screens, not on Home > Communities or Library > Learning (the prototype leaves them out).
+  if (!unified) return section.id !== "communities" && !section.items.some((item) => item.active && item.id === "learning");
+  return section.id === "communities" && section.items.some((item) => item.active && item.id === "yours");
 }
 /** What a free account can create, read by the page (server) from data that already exists: joined communities whose forum lets this person post. */
 export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[] };

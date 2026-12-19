@@ -305,6 +305,7 @@
     "phoneGatherings": "Gatherings",
     "phoneYours": "Yours",
     "phoneLearning": "Learning",
+    "phoneMyLearning": "My learning",
     "phoneNotes": "Notes",
     "phoneResources": "Resources",
     "phoneDownloads": "Downloads",
@@ -312,6 +313,7 @@
     "phonePlans": "Plans",
     "phoneBookmarks": "Bookmarks",
     "phoneUpcoming": "Upcoming",
+    "phoneGoing": "Going",
     "phonePast": "Past",
     "gifts": "Gifts",
     "recurringGifts": "Recurring gifts",
@@ -13616,6 +13618,13 @@
     "todaysFocus": "My tasks",
     "todaysFocusEarlier": "Today’s focus",
     "notificationsEarlier": "Notifications",
+    "calendarTab": {
+      "title": "Calendar",
+      "schedule": "Schedule",
+      "addEvent": "+ Event",
+      "connect": "Connect calendar",
+      "empty": "Nothing scheduled today"
+    },
     "todaysSchedule": "Today’s schedule",
     "noScheduleToday": "Nothing scheduled today",
     "greetingFallback": "there",
@@ -13802,6 +13811,8 @@
     "privacy": "Privacy and data"
   },
   "PersonalHome": {
+    "join": "Join", "forYourDay": "For your day", "readChapter": "Read chapter", "verseLine": "{reference} · {version}", "verseQuote": "“{text}”",
+    "events": { "title": "Events", "upcomingEmpty": "No upcoming events.", "goingEmpty": "You are not going to any events yet.", "pastEmpty": "No past events." },
     "greeting": "Good to see you, {name}.",
     "greetingNoName": "Good to see you.",
     "greetingLine": "A little space to grow today.",

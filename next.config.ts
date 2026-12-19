@@ -50,6 +50,13 @@ export default function config(phase: string): NextConfig {
     env: { NEXT_PUBLIC_HARVEST_APP_VERSION: appVersionFor(process.env), NEXT_PUBLIC_HARVEST_ROUTE_SEGMENTS: routeSegments() },
     ...(localE2eBuild ? { distDir: ".next/e2e" } : {}),
     poweredByHeader: false,
+    // Resolve after proxy so the legacy /l redirect never runs on the internal destination.
+    async rewrites() {
+      return { beforeFiles: [
+        { source: "/@:handle([a-z0-9-]+)/:rest*", destination: "/l/:handle/:rest*" },
+        { source: "/creators/:tenantId([a-fA-F0-9-]{36})", destination: "/creator-address/:tenantId" },
+      ], afterFiles: [], fallback: [] };
+    },
     // Phase 8 speed: kit components import primitives from the all-in-one "radix-ui" package. Webpack kept every primitive it re-exports
     // (navigation menu, toast, one-time password field and more, about 99 kB unpacked) on 35 ministry pages; this rewrites each import to the
     // single @radix-ui/react-* package it names. Same components, less code.

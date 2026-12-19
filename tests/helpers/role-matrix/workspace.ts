@@ -77,16 +77,16 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     verify: (text) => expect(JSON.parse(text).delivered).toBe(false),
   },
   {
-    path: "/profile", method: "GET", staff: writers, denied: 404,
+    path: "/profile", method: "GET", grants: ["website", "manage"], staff: writers, denied: 404,
     prepare: () => ({ excluded: [otherName] }), verify: (text) => expect(text).toContain(ownName),
   },
   {
-    path: "/profile", method: "PUT", staff: managers, denied: 404, tables: [ministryProfiles, ministryProfileFields, ministryLocations],
+    path: "/profile", method: "PUT", grants: ["website", "manage"], staff: managers, denied: 404, tables: [ministryProfiles, ministryProfileFields, ministryLocations],
     prepare: (_, records, actor) => ({
-      body: { version: records.profileVersion + (actor.label === "owner" ? 0 : 1), fields: profile(`Synthetic updated profile ${actor.label}`) },
+      body: { version: records.profileVersion + (actor.label === "owner" ? 0 : actor.label === "admin" ? 1 : 2), details: { denomination: "Other", description: `Synthetic updated profile ${actor.label}` } },
       excluded: [otherName],
     }),
-    verify: (text, records, actor) => expect(JSON.parse(text)).toEqual({ published: true, version: records.profileVersion + (actor.label === "owner" ? 1 : 2) }),
+    verify: (text, records, actor) => expect(JSON.parse(text)).toEqual({ published: true, version: records.profileVersion + (actor.label === "owner" ? 1 : actor.label === "admin" ? 2 : 3) }),
   },
   { path: "/home-layout", method: "GET", ...membership },
   {

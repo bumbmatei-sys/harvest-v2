@@ -20,6 +20,9 @@ import { BlockHeading } from "@/components/home/block-heading";
 import { CommunityShortcuts } from "@/components/home/community-shortcuts";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeEmptyCard } from "@/components/home/home-focus";
+import { VerseOfTheDayCard } from "@/components/home/verse-of-the-day-card";
+import { verseOfTheDay } from "@/lib/bible/verse-of-the-day";
+import { bibleScreensEnabled } from "@/server/bible-mode";
 import { ContinueLearningCard } from "@/components/home/continue-learning-card";
 import { HomeGreeting } from "@/components/home/home-greeting";
 import { PersonalNotifications } from "@/components/home/personal-notifications";
@@ -29,13 +32,15 @@ import { Button } from "@/components/ui/button";
 import { Wheat } from "lucide-react";
 import { freeCreateOptions } from "@/server/free-create";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { unifiedNavEnabled } from "@/server/unified-nav";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 export const dynamic="force-dynamic";
 export const metadata={robots:{index:false,follow:false},referrer:"no-referrer"};
 
 /**
  * The personal account's Home. Desktop keeps the welcome page with its buttons. Phones (the free app's Home tab, Harvest Mobile M10, FA-8) show the
- * personal Home in the prototype's order: your communities, the greeting with the bell, continue learning, notifications, your space (the four quick
+ * personal Home in the prototype's order: the greeting with the bell (founder's layout reference, 18 Dec 2026), your communities, continue learning, notifications, your space (the four quick
  * actions as pills) and the next event. Every block reads through a list that already exists (joined communities, each community's own notification
  * list, My learning, each ministry's member event list). The prototype's daily Scripture card waits for the Bible feature. The welcome buttons live in
  * the account menu on phones.
@@ -49,9 +54,9 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  const {owns}=await landingFor(db,session.user.id,undefined);
  // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
  // FA-3: the + on Home offers what this person can create today (a post in a joined community that lets them post).
- const phone:FreePhoneProps|null=communitiesEnabled()?{tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
+ const phone:FreePhoneProps|null=communitiesEnabled()?{unified:unifiedNavEnabled(),tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
  const frame=phone?{header:<><p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true"/>{t("personalBrand")}</p><FreePhoneHeader {...phone}/></>,
-  headerClassName:"max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3",mainClassName:`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`,after:<FreePhoneDock {...phone}/>}:{};
+  headerClassName:freePhoneHeaderClass(phone.unified),mainClassName:`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`,after:<FreePhoneDock {...phone}/>}:{};
  const welcome=<div className="space-y-6"><h1 className="text-3xl font-semibold">{t("welcomeTitle")}</h1><p className="max-w-prose">{t("welcomeBody")}</p>
  <div className="flex flex-wrap gap-3"><Button asChild className="min-h-11"><Link href="/resources/start" prefetch={false}>{t("resources")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/profile">{t("profile")}</Link></Button>{communitiesEnabled()&&<><Button asChild variant="outline" className="min-h-11"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/communities" prefetch={false}>{t("myCommunities")}</Link></Button></>}{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="outline" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}<Button asChild variant="outline" className="min-h-11"><Link href="/connect/rights" prefetch={false}>{t("responseRights")}</Link></Button></div><PersonalSignOut/></div>;
  if(!phone)return <PublicFrame personal notice={false} {...frame}>{welcome}</PublicFrame>;
@@ -69,12 +74,12 @@ async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;
  const [notices,next]=await Promise.all([personalNoticeSummary(db,userId,personalHomeRows,joined),nextPersonalEvent(db,userId,now)]);
  const first=name.trim().split(/\s+/)[0]??"";
  const blocks:HomeBlock[]=[];
- blocks.push({id:"communities",on:"phone",labelledBy:"home-communities",node:<>
-  <BlockHeading id="home-communities" title={t("yourCommunities")} href="/account/communities" seeAll={t("seeAll")}/>
-  {joined.length?<CommunityShortcuts communities={joined.map((community)=>({id:community.slug,name:community.name,picture:null,href:`/communities/${community.slug}/forum`}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
- </>});
  blocks.push({id:"greeting",on:"phone",node:<HomeGreeting title={first?t("greeting",{name:first}):t("greetingNoName")} description={t("greetingLine")}
   bell={{href:"/account/notifications",label:notices.unread?t("bellUnread",{count:notices.unread}):t("bell"),unread:notices.unread}}/>});
+ blocks.push({id:"communities",on:"phone",labelledBy:"home-communities",node:<>
+  <BlockHeading id="home-communities" title={t("yourCommunities")} href="/account/communities" seeAll={t("seeAll")}/>
+  {joined.length?<CommunityShortcuts join={{href:"/discover?type=community",label:t("join")}} communities={joined.map((community)=>({id:community.slug,name:community.name,picture:null,href:`/communities/${community.slug}/forum`}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
+ </>});
  if(courses){
   const path=courses.find((course)=>course.lessons>0&&course.completed<course.lessons);
   blocks.push({id:"learning",on:"phone",labelledBy:"home-learning",node:<>
@@ -82,6 +87,11 @@ async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;
    {path?<ContinueLearningCard course={path}/>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")}/>}
   </>});
  }
+ const verse=bibleScreensEnabled()?verseOfTheDay(now):null;
+ if(verse)blocks.push({id:"verse",on:"phone",labelledBy:"home-verse",node:<>
+  <BlockHeading id="home-verse" title={t("forYourDay")} seeAll={t("seeAll")}/>
+  <VerseOfTheDayCard verse={verse}/>
+ </>});
  blocks.push({id:"notifications",on:"phone",labelledBy:"home-notifications",node:<>
   <BlockHeading id="home-notifications" title={t("notifications")} href="/account/notifications" seeAll={t("seeAll")}/>
   {notices.items.length?<PersonalNotifications items={notices.items}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}
@@ -93,5 +103,5 @@ async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;
    :<HomeEmptyCard id="events" text={t("noEvents")}/>}
  </>});
  if(hasExtras)blocks.push({id:"extras",on:"phone",node:extras});
- return <div data-personal-home=""><HomeDashboard title={title} blocks={blocks}/></div>;
+ return <div data-personal-home="" data-unified-phone={unifiedNavEnabled()?"":undefined}><HomeDashboard title={title} blocks={blocks}/></div>;
 }

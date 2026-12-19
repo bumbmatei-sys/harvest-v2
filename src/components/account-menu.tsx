@@ -80,7 +80,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
           <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs [[data-unified-phone]_[data-phone-account]_&]:size-[34px] [[data-unified-phone]_[data-phone-account]_&]:border-0 [[data-unified-phone]_[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-unified-phone]_[data-phone-account]_&]:text-[15px] [[data-unified-phone]_[data-phone-account]_&]:font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent container={container ?? undefined} side={side} align="start" sideOffset={phone ? 4 : 8} collisionPadding={12} data-account-menu=""
+      <DropdownMenuContent sheetTitle={name} sheetSubtitle={menu("harvestAccount")} container={container ?? undefined} side={side} align="start" sideOffset={phone ? 4 : 8} collisionPadding={12} data-account-menu=""
         className={cn("w-[min(302px,calc(100vw-24px))] gap-0 rounded-[18px] border bg-popover p-0 shadow-soft", phone && "max-h-[calc(100dvh-74px)]")}
         onCloseAutoFocus={(event) => { if (pending.current) { pending.current = false; event.preventDefault(); } }}>
         <div className={cn(block, "px-[18px] py-4")} data-account-identity="">
@@ -123,7 +123,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-    {open && phone && typeof document !== "undefined" && createPortal(<div aria-hidden="true" data-account-shade="" className="fixed inset-x-0 bottom-0 z-40 bg-overlay" style={{ top: shadeTop }} />, document.body)}
+    {open && phone && typeof document !== "undefined" && !document.querySelector("[data-unified-phone]") && createPortal(<div aria-hidden="true" data-account-shade="" className="fixed inset-x-0 bottom-0 z-40 bg-overlay" style={{ top: shadeTop }} />, document.body)}
     <MinistrySearchDialog ministries={ministries} selected={selected} open={searchOpen} onOpenChange={setSearchOpen} onNavigate={onNavigate}
       onCloseAutoFocus={(event) => { event.preventDefault(); triggerRef.current?.focus(); }} />
   </>;

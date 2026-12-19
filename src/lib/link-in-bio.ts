@@ -253,6 +253,7 @@ export const telHref = (value: string) => `tel:${value.trim().startsWith("+") ? 
 export const whatsappHref = (value: string) => `https://wa.me/${phoneDigits(value)}`;
 export const mapsHref = (address: string) => `https://www.openstreetmap.org/search?query=${encodeURIComponent(address.trim())}`;
 export type BioView = {
+  details?: Record<string, unknown>;
   /** `bio` is the one-line short bio under the name. */
   /** The stored handle of the page (empty in the editor's preview before the address is saved). */
   handle: string; ministryName: string; name: string; bio: string;
