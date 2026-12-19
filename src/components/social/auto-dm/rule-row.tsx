@@ -59,7 +59,7 @@ export function RuleRow({ tenantId, rule, account, stats, busy, onSwitch }: {
         </div>
       </div>
       <div className="min-w-0 space-y-1.5">
-        <dl className="grid grid-cols-4 gap-2 text-center sm:text-left">{counts.map(([key, value]) => <div key={key} data-testid={`row-count-${key}`}><dt className="text-[11px] text-muted-foreground">{t(`counts.${key}`)}</dt>
+        <dl className="grid grid-cols-4 gap-2 text-center sm:text-left">{counts.map(([key, value]) => <div key={key} data-testid={`row-count-${key}`}><dt className="text-xs text-muted-foreground">{t(`counts.${key}`)}</dt>
           <dd className="text-sm font-medium tabular-nums">{value === null ? (stats?.state === "error" ? sym.dash : sym.pending) : value}</dd></div>)}</dl>
         <p className="text-xs text-muted-foreground" data-testid="row-last">{stats?.state === "ready" ? (stats.lastAt ? t("last", { when: formatWhen(stats.lastAt) }) : t("never")) : " "}</p>
       </div>
