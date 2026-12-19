@@ -1,6 +1,6 @@
 # Communities PR 4b — C09 member layout + C10 forum (full Eden post)
 
-Design: `docs/superpowers/specs/2026-11-11-communities-pr4b-forum-design.md`. Plan: `docs/superpowers/plans/2026-11-11-communities-pr4b-forum.md`. Migration `0038_community_forum`.
+Design: `docs/superpowers/specs/2026-11-11-communities-pr4b-forum-design.md`. Plan: `docs/superpowers/plans/2026-11-11-communities-pr4b-forum.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-11-communities-pr4b-forum.md`). Migration `0038_community_forum`.
 
 ## Founder decisions (11 Nov)
 

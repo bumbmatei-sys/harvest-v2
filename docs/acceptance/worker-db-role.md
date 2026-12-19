@@ -1,6 +1,6 @@
 # Worker database role (migration 0044)
 
-Date: 13 Nov 2026. Branch `worker-db-role`. Spec `docs/superpowers/specs/2026-11-13-worker-db-role-design.md`, plan `docs/superpowers/plans/2026-11-13-worker-db-role.md`, runbook `docs/setup/worker-role.md`. **Approves no activation, deployment or production migration.** Closes the "dedicated worker role" activation gate asked for by the reviews of #72 (community email) and #73 (Connect retention) in code; the role itself still has to be provisioned in each real environment.
+Date: 13 Nov 2026. Branch `worker-db-role`. Spec `docs/superpowers/specs/2026-11-13-worker-db-role-design.md`, plan `docs/superpowers/plans/2026-11-13-worker-db-role.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-13-worker-db-role.md`), runbook `docs/setup/worker-role.md`. **Approves no activation, deployment or production migration.** Closes the "dedicated worker role" activation gate asked for by the reviews of #72 (community email) and #73 (Connect retention) in code; the role itself still has to be provisioned in each real environment.
 
 ## Delivered
 

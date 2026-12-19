@@ -1,6 +1,6 @@
 # Communities PR 4a — C07 applications, shared question builder, rules list
 
-Design: `docs/superpowers/specs/2026-11-11-communities-pr4a-applications-questions-design.md`. Plan: `docs/superpowers/plans/2026-11-11-communities-pr4a-applications-questions.md`. Migration `0037_community_applications`.
+Design: `docs/superpowers/specs/2026-11-11-communities-pr4a-applications-questions-design.md`. Plan: `docs/superpowers/plans/2026-11-11-communities-pr4a-applications-questions.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-11-communities-pr4a-applications-questions.md`). Migration `0037_community_applications`.
 
 ## Founder decisions (11 Nov)
 

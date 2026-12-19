@@ -1,6 +1,6 @@
 # Communities C12b: warnings, appeals, edit history (design)
 
-Status: approved by the founder on 12 Nov 2026 as the second half of C12 ("Use the Studio Admin design"). Plan: `docs/superpowers/plans/2026-11-12-communities-c12b-moderation.md`. Migration `0040_community_moderation_b`. Stacked on C12a (PR #63).
+Status: approved by the founder on 12 Nov 2026 as the second half of C12 ("Use the Studio Admin design"). Plan: `docs/superpowers/plans/2026-11-12-communities-c12b-moderation.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-12-communities-c12b-moderation.md`). Migration `0040_community_moderation_b`. Stacked on C12a (PR #63).
 
 References: C12a design (`2026-11-12-communities-c12a-moderation-design.md`), ADR 0013 §4a and §5.
 

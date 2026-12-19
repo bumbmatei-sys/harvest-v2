@@ -4,10 +4,10 @@ Regenerated for the 01b follow-ups after review r3; see [the acceptance record](
 
 The shell uses Harvest branding above a separate workspace menu, v2 navigation, floating sidebar and content panels, an internal page scroller, breadcrumb, footer account/theme/collapse controls, and an icon rail. Card and content-surface tokens now provide at least 1.1:1 separation in all four palettes, with a one-pixel card border. Studio light uses white cards on an off-white content surface. Group labels use 85% sidebar foreground because the reference's 70% yielded only 4.10:1 in Harvest light and 80% still yielded 4.34:1 in Studio light; the stronger color passes AA.
 
-The [v1-shell-ref comparison](../../design/reference/v1-shell/) contains Harvest's own reference PNGs from v1 `c29539f`. Compare side by side:
+The v1 shell comparison PNGs (Harvest's own reference captures from v1 `c29539f`) were removed from the repository in the docs clean-up; read them with `git show cc3c7ed8:docs/design/reference/v1-shell/<file>`. Compare side by side:
 
-- [shell-expanded-harvest-light.png](shell-expanded-harvest-light.png) vs [v1-expanded-light.png](../../design/reference/v1-shell/v1-expanded-light.png).
-- [shell-collapsed-harvest-dark.png](shell-collapsed-harvest-dark.png) vs [v1-collapsed-dark.png](../../design/reference/v1-shell/v1-collapsed-dark.png).
+- [shell-expanded-harvest-light.png](shell-expanded-harvest-light.png) vs `v1-expanded-light.png` (`git show cc3c7ed8:docs/design/reference/v1-shell/v1-expanded-light.png`).
+- [shell-collapsed-harvest-dark.png](shell-collapsed-harvest-dark.png) vs `v1-collapsed-dark.png` (`git show cc3c7ed8:docs/design/reference/v1-shell/v1-collapsed-dark.png`).
 
 Each shell set has `harvest-light`, `harvest-dark`, `studio-light`, and `studio-dark` variants:
 
