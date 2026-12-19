@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 import { X } from "lucide-react"
@@ -42,6 +43,8 @@ function useMenuSheet(enabled: boolean) {
   return sheet
 }
 
+const closeSheet = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+
 function DropdownMenuContent({
   className,
   sideOffset = 4,
@@ -59,6 +62,7 @@ function DropdownMenuContent({
 }) {
   const asSheet = useMenuSheet(sheet)
   const pressedInside = React.useRef(false)
+  const t = useTranslations("ComponentsAppShell")
   // The opener is still focused when the content first renders: its name titles the sheet.
   const [opener] = React.useState(() => (typeof document === "undefined" ? "" : document.activeElement?.getAttribute("aria-label") ?? ""))
   if (asSheet) {
@@ -70,23 +74,26 @@ function DropdownMenuContent({
           data-sheet-menu=""
           sideOffset={sideOffset}
           collisionPadding={0}
+          role="presentation"
+          aria-orientation={undefined}
           className="z-50 w-full border-0 bg-transparent p-0 shadow-none outline-none" // the popover sizing passed for the dropdown does not apply to the sheet
           {...props}
         >
-          {/* The shaded backdrop is a fixed child behind the sheet: it exists only while the menu is open. */}
-          <div aria-hidden="true" data-slot="phone-sheet-overlay" className="pointer-events-none fixed inset-0 -z-10 bg-[var(--hv-shade)]" />
+          {/* The shaded backdrop is a fixed child behind the sheet: it exists only while the menu is open, and a tap on it closes the sheet without reaching the page underneath. */}
+          <div aria-hidden="true" data-slot="phone-sheet-overlay" onClick={closeSheet} className="fixed inset-0 -z-10 bg-[var(--hv-shade)]" />
           <div
             // The sheet appears under the finger that opened it: releasing that press (one that began outside the sheet) must not choose the row beneath it.
             onPointerDownCapture={() => { pressedInside.current = true }}
             onPointerUpCapture={(event) => { if (!pressedInside.current) event.stopPropagation(); pressedInside.current = false }}
             className="max-h-[88dvh] overflow-x-hidden overflow-y-auto rounded-t-[23px] bg-[var(--hv-menu)] px-5 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground">
             <div aria-hidden="true" className="mx-auto mb-[15px] h-1 w-[38px] rounded-[5px] bg-[var(--hv-handle)]" />
-            <div data-sheet-title="" role="presentation" className="mb-3.5 flex items-center justify-between gap-3">
+            <div data-sheet-title="" className="mb-3.5 flex items-center justify-between gap-3">
               <div className="min-w-0"><p className="truncate text-xl font-[650] tracking-[-0.55px]">{title}</p>{sheetSubtitle && <p className="text-muted-foreground truncate text-xs">{sheetSubtitle}</p>}</div>
-              <button type="button" aria-hidden="true" tabIndex={-1} onClick={() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))}
+              <button type="button" aria-label={t("phoneBack")} onClick={closeSheet}
                 className="relative flex size-11 shrink-0 items-center justify-center rounded-[12px] outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50"><X aria-hidden="true" className="size-5" /></button>
             </div>
-            {children}
+            {/* Only the rows are the menu: the title and close button sit beside it, so the menu's children stay menu items. */}
+            <div role="menu" aria-orientation="vertical" aria-label={title} data-sheet-items="">{children}</div>
           </div>
         </DropdownMenuPrimitive.Content>
       </DropdownMenuPrimitive.Portal>

@@ -64,10 +64,17 @@ test("reference screens at 390: People empty and with items, the menu, the •�
   }
   await page.goto(`${root}/calendar`); await ready(); await shoot("home-calendar");
   await page.locator("[data-home-calendar-phone] [data-phone-more]").click(); await expect(page.getByRole("button", { name: "Connect calendar" })).toBeVisible(); await shoot("home-calendar-more");
+  // The Connect calendar sheet is modal: focus moves into it, the page behind is inert, and focus returns to the ••• on close.
+  await page.getByRole("button", { name: "Connect calendar" }).click();
+  const calendarSheet = page.getByRole("dialog", { name: "Connect calendar" });
+  await expect(calendarSheet).toBeFocused();
+  await expect(page.locator("[data-home-calendar-phone]")).toHaveJSProperty("inert", true);
   await page.keyboard.press("Escape");
+  await expect(calendarSheet).toHaveCount(0);
+  await expect(page.locator("[data-home-calendar-phone] [data-phone-more]")).toBeFocused();
   // The account menu and the create menu are the same bottom sheet as every other phone menu.
   await page.goto(`${root}/crm/people`); await ready();
-  await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu" }).click(); await expect(page.getByRole("menu").locator("[data-sheet-title]")).toBeVisible(); await shoot("account-sheet");
+  await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu" }).click(); await expect(page.locator("[data-sheet-menu] [data-sheet-title]")).toBeVisible(); await shoot("account-sheet");
   await page.keyboard.press("Escape");
   await page.goto(`${root}/home`); await ready();
   await page.locator("[data-phone-fab]").click(); await expect(page.getByRole("dialog", { name: "Create" })).toBeVisible(); await shoot("create-sheet");
