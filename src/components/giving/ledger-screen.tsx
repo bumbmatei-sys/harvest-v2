@@ -1,7 +1,7 @@
 /** Derived from Shadcn UI Kit item tables16 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the transaction table's layout (entry with a muted reference line, category badge, date, signed amount on the right, an edit action) on Harvest's DataTable, without TanStack Table. Local changes: docs/ui-sources.md. */
 "use client";
 import { usePhoneList } from "@/hooks/use-phone-list";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { Coins, Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, Trash2, TriangleAlert, Wallet } from "lucide-react";
@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { formatCents } from "@/lib/fundraising";
+import { ledgerFiltersSchema, recallView, rememberView } from "@/lib/remembered-view";
+import { justTraversed } from "@/lib/traversal";
 import { dayDate, editable, leadCurrency, ledgerQuery, signedCents, type LedgerEntry, type LedgerFilters, type LedgerPage, type LedgerType } from "@/lib/ministry-ledger";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -68,7 +70,13 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     setState("ready");
     setPage((current) => offset ? { ...result.data, entries: [...current.entries, ...result.data.entries] } : result.data);
   }, [api, request]);
-  const apply = (next: LedgerFilters) => { setFilters(next); void load(next); };
+  const apply = (next: LedgerFilters) => { setFilters(next); rememberView(window.sessionStorage, `ledger:${tenantId}`, next); void load(next); };
+  // Returning by Back or Forward brings the filters the person last chose (U01-09); a fresh visit by a link starts clean, as before. The first page then loads under them.
+  useEffect(() => {
+    if (!justTraversed()) return;
+    const saved = recallView(window.sessionStorage, `ledger:${tenantId}`, ledgerFiltersSchema);
+    if (saved) queueMicrotask(() => { setFilters(saved); void load(saved); });
+  }, [tenantId, load]);
   const reload = () => { setOpen(null); void load(filters); };
 
   const shown = useMemo(() => {

@@ -15,6 +15,7 @@ import { PhoneNotifications } from "@/components/phone-nav/notifications-button"
 import { PhoneBackButton, PhoneDock, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { useSectionSwipe } from "@/components/phone-nav/section-swipe";
 import { SectionPlaceholder } from "@/components/phone-nav/section-placeholder";
+import { ScrollMemory } from "@/components/scroll-memory";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
 import { ModeSwitcher, modeLabelKey } from "@/components/mode-switcher";
 import { menuButton } from "@/components/shell-styles";
@@ -467,6 +468,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {/* Keeps the title pill centred when the page has no header actions (the prototype's 38px spacer). */}
         {phone && !pills && <span aria-hidden="true" className="size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
       </header>
+      <ScrollMemory />
       {/* Phone section swipe: sideways drags belong to the page, up-and-down and pinch stay with the browser. The pills it moves sit in the header. */}
       <main ref={attachSurface} id="main-content" data-section-swipe-surface={swipeEnabled ? "" : undefined} className={cn("min-h-0 flex-1 overflow-y-auto", swipeEnabled && "max-lg:touch-pan-y max-lg:touch-pinch-zoom")}>
         {/* Workspace screens use the full width beside the sidebar with compact gutters

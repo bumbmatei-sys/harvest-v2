@@ -1,13 +1,13 @@
 /** Derived from Shadcn UI Kit item customer-reviews9 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Link in bio rework). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useState } from "react";
+import { prefersReducedMotion } from "@/lib/motion";
 import { useTranslations } from "next-intl";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 /**
  * Photo gallery: a grid of square thumbnails (three across, four on wide screens); a tap opens a full-screen viewer that swipes (embla-carousel, MIT) and
@@ -40,10 +40,10 @@ function Viewer({ fileIds, start, src }: { fileIds: string[]; start: number; src
   const [viewport, api] = useEmblaCarousel({ startIndex: start, duration: 22 });
   const [index, setIndex] = useState(start);
   useEffect(() => { if (!api) return; const select = () => setIndex(api.selectedScrollSnap()); api.on("select", select); return () => { api.off("select", select); }; }, [api]);
-  const go = (by: number) => api?.scrollTo(Math.min(fileIds.length - 1, Math.max(0, index + by)), reducedMotion());
+  const go = (by: number) => api?.scrollTo(Math.min(fileIds.length - 1, Math.max(0, index + by)), prefersReducedMotion());
   // Arrow keys work wherever focus is inside the open viewer (a disabled end button drops focus to the dialog).
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "ArrowLeft") api?.scrollPrev(reducedMotion()); if (event.key === "ArrowRight") api?.scrollNext(reducedMotion()); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "ArrowLeft") api?.scrollPrev(prefersReducedMotion()); if (event.key === "ArrowRight") api?.scrollNext(prefersReducedMotion()); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [api]);

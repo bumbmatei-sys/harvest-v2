@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import type { PhoneTab } from "@/lib/navigation";
 import {
   COMMIT_MAX_MS, IOS_EASE, SPRING_BACK_MS, blockReason, decideRelease, directionOf, dragOffset, dragProgress, hasNeighbour, lerp, lockAxis,
@@ -37,7 +38,7 @@ export type SectionSwipe = {
 };
 
 const PHONE = "(max-width: 1023.98px)";
-const REDUCED = "(prefers-reduced-motion: reduce)";
+const REDUCED = REDUCED_MOTION_QUERY;
 /** The cross-fade from the placeholder to the new section, and the whole change under reduced motion (opacity only). */
 const REVEAL_MS = 150;
 /**
@@ -185,13 +186,26 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     // the tapped one then never followed. Keep the placeholder up and ask for the tapped section again, now that nothing else is in flight.
     if (state.path !== pathname && state.superseded.includes(pathname)) { router.replace(state.href); return; }
     if (state.path !== pathname) { finish(false); return; }
-    state.arrived = true;
-    // A new section opens at its top, wherever the old one was scrolled to. The router may have scrolled the new page into view while it sat
-    // off to the side, which also scrolls the clipped shell sideways: put it back before this frame paints.
     const surface = surfaceRef.current, inset = surface?.parentElement;
-    surface?.scrollTo({ top: 0, behavior: "instant" });
-    if (inset && inset.scrollLeft !== 0) inset.scrollTo({ left: 0, behavior: "instant" });
-    if (state.slid) finish(true);
+    const arrive = () => {
+      state.arrived = true;
+      // A new section opens at its top, wherever the old one was scrolled to. The router may have scrolled the new page into view while it sat
+      // off to the side, which also scrolls the clipped shell sideways: put it back before this frame paints.
+      surface?.scrollTo({ top: 0, behavior: "instant" });
+      if (inset && inset.scrollLeft !== 0) inset.scrollTo({ left: 0, behavior: "instant" });
+      if (state.slid) finish(true);
+    };
+    // The ministry's loading skeleton (U01-07) commits the new address before the section's data is in. The swipe already shows its own placeholder for that
+    // wait, so it keeps doing so: the section has arrived when the skeleton is gone, as it had when the address only committed with the data.
+    if (surface?.querySelector("[data-route-skeleton]")) {
+      const observer = new MutationObserver(() => {
+        if (change.current !== state) { observer.disconnect(); return; }
+        if (!surface.querySelector("[data-route-skeleton]")) { observer.disconnect(); arrive(); }
+      });
+      observer.observe(surface, { childList: true, subtree: true });
+      return;
+    }
+    arrive();
   }, [pathname, finish, router]);
 
   // The neighbouring sections load ahead, so a swipe never waits on the network. Phones only: the desktop layout has no section swipe, and each

@@ -1,12 +1,12 @@
 "use client";
+import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 
-const query = "(prefers-reduced-motion: reduce)";
 /** The system setting, read live. The server and the first render report false. */
 export function useReducedMotion() {
   return useSyncExternalStore(
-    (callback) => { const media = window.matchMedia(query); media.addEventListener("change", callback); return () => media.removeEventListener("change", callback); },
-    () => window.matchMedia(query).matches,
+    (callback) => { const media = window.matchMedia(REDUCED_MOTION_QUERY); media.addEventListener("change", callback); return () => media.removeEventListener("change", callback); },
+    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
     () => false);
 }
 

@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { KEEP, load, reachable, recall, remember, STORAGE_KEY } from "../../src/lib/scroll-memory";
+
+describe("scroll memory (U01-09)", () => {
+  it("keeps one position per address, newest last, and no more than KEEP", () => {
+    let positions = remember([], "/a?x=1", 120.4);
+    positions = remember(positions, "/b", 5);
+    positions = remember(positions, "/a?x=1", 300);
+    expect(positions).toEqual([["/b", 5], ["/a?x=1", 300]]);
+    for (let index = 0; index < KEEP + 10; index++) positions = remember(positions, `/p${index}`, index);
+    expect(positions).toHaveLength(KEEP);
+    expect(recall(positions, "/p49")).toBe(49);
+    expect(recall(positions, "/b")).toBeNull();
+  });
+  it("never stores a negative position", () => expect(recall(remember([], "/a", -40), "/a")).toBe(0));
+  it("waits until the page is tall enough", () => {
+    expect(reachable(900, 1200, 700)).toBe(false);
+    expect(reachable(500, 1200, 700)).toBe(true);
+  });
+  it("loads only well-formed saved positions", () => {
+    const storage = (value: string | null) => ({ getItem: (key: string) => key === STORAGE_KEY ? value : null });
+    expect(load(storage(JSON.stringify([["/a", 10], ["/b", "x"], 7, ["/c", 3]])))).toEqual([["/a", 10], ["/c", 3]]);
+    expect(load(storage("not json"))).toEqual([]);
+    expect(load(storage(null))).toEqual([]);
+    expect(load(undefined)).toEqual([]);
+  });
+});
+
+import { recallView, rememberView, ledgerFiltersSchema } from "../../src/lib/remembered-view";
+describe("remembered views (U01-09)", () => {
+  const store = () => { const data = new Map<string, string>(); return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key) }; };
+  it("keeps the ledger filters and gives them back through the schema", () => {
+    const storage = store();
+    rememberView(storage, "ledger:t", { type: "expense", from: "2026-12-01" });
+    expect(recallView(storage, "ledger:t", ledgerFiltersSchema)).toEqual({ type: "expense", from: "2026-12-01" });
+    rememberView(storage, "ledger:t", {});
+    expect(recallView(storage, "ledger:t", ledgerFiltersSchema)).toBeNull();
+  });
+  it("drops an entry that does not fit the schema", () => {
+    const storage = store();
+    storage.setItem("hv:view:ledger:t", JSON.stringify({ type: "everything", extra: 1 }));
+    expect(recallView(storage, "ledger:t", ledgerFiltersSchema)).toBeNull();
+    storage.setItem("hv:view:ledger:t", "{broken");
+    expect(recallView(storage, "ledger:t", ledgerFiltersSchema)).toBeNull();
+    expect(recallView(undefined, "ledger:t", ledgerFiltersSchema)).toBeNull();
+  });
+});
