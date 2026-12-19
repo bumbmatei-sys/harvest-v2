@@ -9822,7 +9822,7 @@
       "handle": "Address name",
       "handleChecking": "Checking…",
       "handleAvailable": "Available.",
-      "handleLocked": "Unpublish to change the address.",
+      "handleLocked": "Your address is permanent once published.",
       "checklist": "Before you publish",
       "checkName": "Add your name",
       "checkBlock": "Show at least one link or block",
@@ -9835,7 +9835,6 @@
         "reserved": "That address is reserved.",
         "taken": "That address is already taken."
       },
-      "prefix": "/l/",
       "checkPhoto": "Add a profile photo"
     },
     "tabs": {
@@ -9907,7 +9906,6 @@
       "summary": "Your page",
       "edit": "Edit",
       "blocks": "{count, plural, one {# block shown} other {# blocks shown}}",
-      "address": "/l/{handle}",
       "views": "Page views",
       "clicks": "Link clicks",
       "last30": "Last 30 days",
@@ -12170,7 +12168,7 @@
       "reason": "Reason",
       "note": "Details",
       "page": "Page",
-      "pageRef": "Link in bio /l/{ref}",
+      "pageRef": "Link in bio {ref}",
       "reported": "Reported",
       "giving": "Giving details",
       "actions": "Actions",

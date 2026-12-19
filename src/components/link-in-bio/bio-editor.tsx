@@ -36,7 +36,7 @@ import { BioTabsEditor } from "@/components/link-in-bio/bio-tabs-editor";
 import { BioBlockRow } from "@/components/link-in-bio/blocks/bio-block-row";
 import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields";
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
-import { bioIcons, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
+import { bioHandleLocked, bioIcons, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
   type BioBlock, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
@@ -118,6 +118,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const phone = useIsMobile(), [editing, setEditing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
   const [handleState, setHandleState] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean }>({ value: initial.handle, problem: null, checking: false });
   const dirty = !same(fields, saved), published = data.status === "published";
+  // The address is permanent after the first publication, also while the page is unpublished: the server (handleLocked, migration 0256) says so, the field follows it.
+  const locked = bioHandleLocked(data);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || coverBusy);
   const photo = useEventCoverUrl(`${endpoint}/photo`, data.photoFileId), banner = useEventCoverUrl(`${endpoint}/banner`, data.coverFileId);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -131,13 +133,13 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const setDefinition = (patch: Partial<BioDefinition>) => { setNotice(""); setFields((previous) => ({ ...previous, definition: { ...previous.definition, ...patch } })); };
   const setBlocks = (change: (blocks: BioBlock[]) => BioBlock[]) => setDefinition({ blocks: change(definition.blocks) });
   const patchBlock = (id: string, patch: Record<string, unknown>) => setBlocks((blocks) => blocks.map((b) => b.id === id ? { ...b, ...patch } as BioBlock : b));
-  const path = `${base}/@${fields.handle}`;
+  const path = `${base}${bioPath(fields.handle)}`;
 
   // Handle availability: checked shortly after the person stops typing.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     const value = fields.handle;
-    if (value === saved.handle || published) return;
+    if (value === saved.handle || locked) return;
     const local = handleProblem(value);
     if (timer.current) clearTimeout(timer.current);
     if (local) { timer.current = setTimeout(() => setHandleState({ value, problem: local, checking: false }), 0); return; }
@@ -147,7 +149,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       setHandleState({ value, problem: result.ok ? result.data.problem : null, checking: false });
     }, 350);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [fields.handle, saved.handle, published, endpoint, request]);
+  }, [fields.handle, saved.handle, locked, endpoint, request]);
   const handleProblemNow = fields.handle !== saved.handle ? (handleProblem(fields.handle) ?? (handleState.value === fields.handle ? handleState.problem : null)) : null;
 
   function fail(result: { status: number; error: string }) { setStale(result.status === 409); setError(result.error); }
@@ -258,7 +260,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
         <div className="px-4 pb-4"><BioHeader view={view} photo={photo.url && data.photoFileId ? photo.url : null} preview Title="h2" /></div>
         <div className="flex flex-col gap-3 border-t px-4 py-3">
           <div className="flex min-w-0 items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-sm text-muted-foreground" dir="ltr">{t("phone.address", { handle: fields.handle })}</span>{status}
+            <span className="min-w-0 truncate text-sm text-muted-foreground" dir="ltr">{bioPath(fields.handle)}</span>{status}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Button type="button" className="min-h-11" onClick={() => setEditing(true)} data-bio-edit><Pencil aria-hidden="true" />{t("phone.edit")}</Button>
@@ -372,16 +374,16 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       {step === "publish" && <FormSection title={<span className="sr-only">{t("steps.publish")}</span>}>
         <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
           <div className="flex min-h-11 items-stretch rounded-md border border-input has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50">
-            <span className="flex items-center whitespace-nowrap rounded-l-md bg-muted px-3 text-sm text-muted-foreground" data-testid="bio-prefix">{base}{t("publishing.prefix")}</span>
-            <input id="bio-handle" className="min-h-11 min-w-0 flex-1 rounded-r-md bg-transparent px-3 text-base outline-none disabled:opacity-60" value={fields.handle} maxLength={30} disabled={published}
+            <span className="flex items-center whitespace-nowrap rounded-l-md bg-muted px-3 text-sm text-muted-foreground" data-testid="bio-prefix">{base}{bioPath("")}</span>
+            <input id="bio-handle" className="min-h-11 min-w-0 flex-1 rounded-r-md bg-transparent px-3 text-base outline-none disabled:opacity-60" value={fields.handle} maxLength={30} disabled={locked}
               aria-invalid={handleProblemNow ? true : undefined} aria-describedby="bio-handle-status" autoCapitalize="none" spellCheck={false}
               onChange={(e) => { setNotice(""); setFields((previous) => ({ ...previous, handle: e.target.value.toLowerCase() })); }} />
           </div>
-          <p id="bio-handle-status" className="text-sm" role="status">{published ? <span className="text-muted-foreground">{t("publishing.handleLocked")}</span>
+          <p id="bio-handle-status" className="text-sm" role="status">{locked ? <span className="text-muted-foreground">{t("publishing.handleLocked")}</span>
             : handleProblemNow ? <span className="text-destructive">{t(`publishing.problems.${handleProblemNow}`)}</span>
             : fields.handle !== saved.handle ? <span className="text-muted-foreground">{handleState.checking || handleState.value !== fields.handle ? t("publishing.handleChecking") : t("publishing.handleAvailable")}</span> : null}</p></Field>
         {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
-          <CopyButton value={`${origin}/@${data.handle}`} label={t("copyLink")} /></div>}
+          <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} /></div>}
         <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.checklist")}</p>
           <ul className="space-y-1 text-sm text-muted-foreground" data-bio-checklist>
             <li className="flex items-center gap-2">{checklist.includes("name") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkName")}</span></li>
