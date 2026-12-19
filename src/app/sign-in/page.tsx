@@ -79,7 +79,7 @@ export default function SignIn() {
         <h1 className="text-page-title font-semibold leading-tight tracking-[-0.7px]">{t("signInToHarvest")}</h1>
       </div>
       {error && <Alert id="sign-in-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      <form className="space-y-5" onSubmit={sent ? (event) => void verify(otp, event) : (event) => { event.preventDefault(); void send(); }}>
+      <form className="space-y-5" onSubmit={sent ? (event) => { if (otp.length !== 6) { event.preventDefault(); return; } void verify(otp, event); } : (event) => { event.preventDefault(); void send(); }}>
         <FieldGroup>
           {sent
             ? <SignInCodeStep email={email} otp={otp} busy={busy} invalid={codeInvalid}
