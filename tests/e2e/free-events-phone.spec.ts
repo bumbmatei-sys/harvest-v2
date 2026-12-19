@@ -1,3 +1,4 @@
+import { openDockApp } from "./helpers/unified-nav";
 import { mkdir, readFile } from "node:fs/promises";
 import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -117,7 +118,7 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
 
   // The Events tab of the bottom bar opens this screen; the event opens in its community.
   await member.goto("/account/welcome");
-  await member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Events" }).click();
+  await openDockApp(member, "Events");
   await expect(member).toHaveURL(/\/account\/events$/);
   expect(errors).toEqual([]);
 });

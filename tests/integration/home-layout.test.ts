@@ -42,7 +42,8 @@ describe("Edit Home layouts (M19)", () => {
     expect(kept).toMatchObject({ quick: ["task"], favorites: ["people", "finance"], collapsedGroups: ["recent"] });
     for (const bad of [{ favorites: ["bible"] }, { favorites: ["people", "people"] }, { collapsedGroups: ["notAGroup"] }])
       await expect(saveHomeLayout(f.db, people.member, people.tenant, { ...layout, ...bad })).rejects.toBeInstanceOf(ZodError);
-    await expect(f.db.execute(sql`update public.home_layouts set favorites = ARRAY['bible'] where user_id = ${people.member}`)).rejects.toBeTruthy();
+    await saveHomeLayout(f.db, people.member, people.tenant, layout);
+    await expect(asApp(people.member, people.tenant, (tx) => tx.execute(sql`update public.home_layouts set favorites = ARRAY['bible']`))).rejects.toBeTruthy();
     await resetHomeLayout(f.db, people.member, people.tenant);
   });
 

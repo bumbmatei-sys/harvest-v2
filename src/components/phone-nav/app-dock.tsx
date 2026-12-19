@@ -78,7 +78,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
         </>}
         <nav aria-label={t("phoneMenu")} data-phone-tabs="" className="flex h-[58px] items-center gap-0.5 px-1.5 py-[5px]">
           {fixed.map((app) => {
-            const Icon = app.icon, cls = cn("relative flex h-full min-w-0 flex-1 items-center justify-center rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45",
+            const Icon = app.icon, cls = cn("relative flex h-full min-w-0 flex-1 items-center justify-center rounded-[25px] text-xs text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45",
               app.active && !expanded && "bg-[var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[inset_0_0_12px_color-mix(in_srgb,var(--hv-dock-active-fg)_14%,transparent)]");
             const body = <><Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{app.unread && <span data-unread-dot="" aria-hidden="true" className="absolute top-[5px] right-[17%] size-[7px] rounded-full border border-[var(--hv-dock-open)] bg-[var(--hv-dot)]" />}</>;
             return app.href === null

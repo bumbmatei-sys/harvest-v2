@@ -107,7 +107,8 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(page.getByRole("button", { name: /audio|listen|play/i })).toHaveCount(0);
   // The Bible tab's pills: Read and Bookmarks are built, Plans is still Coming soon.
   const tabs = page.locator("[data-phone-tabs]");
-  await expect(tabs.getByRole("link", { name: "Bible" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-app-dock]")).toBeVisible(); // Bible is a tool of the personal grid: the dock shows no destination as current
+  await expect(page.locator("[data-app-dock] [aria-current=page]")).toHaveCount(0);
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "reader visitor", 390, mode); await shot(page, `reader-visitor-390-${mode}`); }
   await scheme(page, "light");
   // A visitor's verse actions offer Copy and Share link, and sign-in to save.

@@ -100,3 +100,12 @@ export async function moreFilters(page: Page) {
 export async function pressHidden(locator: ReturnType<Page["locator"]>) {
   if (await locator.isVisible().catch(() => false)) await locator.click(); else await locator.evaluate((el) => (el as HTMLElement).click());
 }
+
+/** The phone dock (R1, founder's navigation reference): Home, Inbox, People, the tools button and the +. */
+export const phoneDock = (page: Page) => page.locator("[data-app-dock]");
+/** Opens an app from the dock's grid the way a person does: the tools button, then the app. */
+export async function openDockApp(page: Page, name: string) {
+  const tools = phoneDock(page).getByRole("button", { name: "Open applications" });
+  if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
+  await page.locator("[data-app-grid]").getByRole("link", { name, exact: true }).click();
+}

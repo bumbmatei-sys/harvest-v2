@@ -93,6 +93,10 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     path: "/home-layout", method: "PUT", ...membership, tables: [homeLayouts],
     prepare: () => ({ body: { order: ["recent", "focus", "notifications", "figures", "quick", "communities"], hidden: ["figures"], quick: ["task"] } }),
   },
+  {
+    path: "/home-layout/favorites", method: "PUT", ...membership, tables: [homeLayouts],
+    prepare: () => ({ body: { favorites: ["tasks", "docs"] } }),
+  },
   { path: "/home-layout", method: "DELETE", ...membership, tables: [homeLayouts] },
   { path: "/notifications/preferences", method: "GET", ...membership },
   {
