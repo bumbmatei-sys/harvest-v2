@@ -2688,6 +2688,7 @@ export const onboardingChrome = {
     "--ob-line": "#303136",
     "--ob-muted": "#a5a6ae",
     "--ob-gold": "#eabf72",
+    "--ob-wheat": "#edbe67",
     "--ob-green": "#87c8af",
     "--ob-text": "#f2f2f3",
     "--ob-p": "#b5b6bc",

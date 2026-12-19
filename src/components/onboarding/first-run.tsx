@@ -18,8 +18,7 @@ import { preferredLanguages } from "@/i18n/locale";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { HarvestLogo } from "@/components/brand/harvest-logo";
-import { Artwork, Ic, Scene, Tick, Tile } from "./scenes";
+import { Artwork, Ic, PixelWheat, Scene, Tick, Tile } from "./scenes";
 import { MINISTRY_STEPS, PERSONAL_STEPS, RESEND_SECONDS, goals, ministrySlideScene, ministrySlides, personalGoalIcons, personalGoalIds, personalLandingPath, personalSlides, typeAudience, typeIcons, typeIds, validEmail,
   type PersonalGoalId, type Step, type TypeId } from "@/lib/first-run";
 import type { FirstStepPaths } from "@/lib/first-run-paths";
@@ -38,7 +37,7 @@ type Props = {
 };
 
 // Pieces are module-level components: defined inside FirstRun they would be new types on every render and remount the inputs under them.
-export function Brand() { const t = useTranslations("Onboarding"); return <div className="ob-brand"><HarvestLogo className="ob-logo" />{t("brand")}</div>; }
+export function Brand() { const t = useTranslations("Onboarding"); return <div className="ob-brand"><PixelWheat className="ob-logo" />{t("brand")}</div>; }
 function Header({ index = 0, total = 0, skip, onBack, noBack = false }: { index?: number; total?: number; skip?: () => void; onBack?: () => void; noBack?: boolean }) {
   const t = useTranslations("Onboarding");
   return <header className="ob-header">
@@ -245,7 +244,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
       tone = "ob-auth";
       screen = <form onSubmit={(event: FormEvent) => { event.preventDefault(); void sendCode(); }} style={{ display: "flex", flexDirection: "column", flex: 1 }} noValidate>
         <Button type="button" variant="ghost" className="ob-back" aria-label={t("back")} onClick={back}><ChevronLeft aria-hidden="true" width={22} height={22} strokeWidth={1.7} /></Button>
-        <div className="ob-authlogo"><HarvestLogo /></div>
+        <div className="ob-authlogo"><PixelWheat /></div>
         <h1>{t("email.title")}</h1><p>{t("email.lead")}</p>
         <div className="ob-authmiddle"><Input ref={emailRef} className="ob-emailinput" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} aria-label={t("email.label")} placeholder={t("email.placeholder")}
           value={email} onChange={(event) => { setEmail(event.target.value); }} style={{ fontSize: `${Math.max(16, Math.min(24, 300 / Math.max(1, email.length) * 1.75))}px` }} required /></div>
@@ -256,7 +255,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
       tone = "ob-auth";
       const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
       screen = <>
-        <div className="ob-authlogo"><HarvestLogo /></div>
+        <div className="ob-authlogo"><PixelWheat /></div>
         <h1>{t("verify.title")}</h1><p>{t("verify.leadBefore")}<br />{t("verify.leadAfter", { email })}</p>
         <div className="ob-authmiddle"><div className="ob-codewrap">
           {Array.from({ length: 6 }, (_, i) => <div key={i} aria-hidden="true" className={cn("ob-codebox", invalid ? "ob-invalid" : i === code.length ? "ob-current" : i < code.length && "ob-filled")}>{code[i] ?? ""}</div>)}

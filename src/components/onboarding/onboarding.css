@@ -15,6 +15,7 @@
 .ob-header { height: 42px; position: relative; margin-bottom: 22px; }
 .ob-brand { font-size: 19px; letter-spacing: -.7px; font-weight: 650; gap: 8px; }
 .ob-brand img, .ob-logo { width: 24px; height: 29px; }
+.ob-logo, .ob-authlogo svg { color: var(--ob-wheat, var(--ob-gold)); flex: none; }
 .ob h1 { font-size: 26px; letter-spacing: -.95px; line-height: 1.2; font-weight: 650; }
 .ob h2 { font-size: 18px; letter-spacing: -.5px; font-weight: 650; }
 .ob h3 { font-size: 15px; letter-spacing: -.25px; font-weight: 650; }
@@ -99,7 +100,7 @@
 .ob-auth { position: relative; padding-inline: 27px; padding-top: 30px; text-align: center; }
 .ob-auth .ob-back { position: absolute; left: 22px; top: 20px; margin: 0; }
 .ob-authlogo { display: flex; align-items: center; justify-content: center; margin: 15px auto 17px; }
-.ob-authlogo img { width: 25px; height: 29px; }
+.ob-authlogo img, .ob-authlogo svg { width: 25px; height: 29px; }
 .ob-auth h1 { font-size: 21px; letter-spacing: -.65px; }
 .ob-auth p { font-size: 14px; margin-top: 8px; overflow-wrap: anywhere; }
 .ob-authmiddle { display: flex; align-items: center; justify-content: center; flex: 1; flex-direction: column; min-height: 200px; width: 100%; padding: 23px 0; }

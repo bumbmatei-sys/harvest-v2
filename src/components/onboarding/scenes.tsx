@@ -79,3 +79,9 @@ export function Scene({ id }: { id: SceneId }) {
   };
   return <div className="ob-scene">{body[id]}</div>;
 }
+
+/** The mockup's pixel wheat (its inline `logo` SVG, 24 x 30, crisp edges), filled by the onboarding gold token. Onboarding screens only; the app's own mark stays HarvestLogo. */
+export function PixelWheat({ className }: { className?: string }) {
+  return <svg className={className} viewBox="0 0 24 30" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+    <path d="M10 1h4v3h2v5h-3v3h-2V9H8V4h2zM2 7h4v2h3v3h2v4H7v-2H4v-3H2zM22 7h-4v2h-3v3h-2v4h4v-2h3v-3h2zM2 15h4v2h3v2h2v4H7v-2H4v-3H2zM22 15h-4v2h-3v2h-2v4h4v-2h3v-3h2zM11 12h2v17h-2z" /></svg>;
+}
