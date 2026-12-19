@@ -50,7 +50,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
     <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[100px] bg-[linear-gradient(transparent,color-mix(in_srgb,var(--hv-fade)_94%,transparent)_75%)] lg:hidden" />
     <div data-phone-dock="" data-app-dock={mode} data-unified-dock="" onKeyDown={(event) => { if (event.key === "Escape" && expanded) { event.stopPropagation(); setSession(null); } }}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-end gap-2.5 pb-[calc(15px+env(safe-area-inset-bottom))] pl-[calc(15px+env(safe-area-inset-left))] pr-[calc(15px+env(safe-area-inset-right))] lg:hidden">
-      <div data-app-dock-panel="" data-expanded={expanded ? "" : undefined} className={cn("pointer-events-auto min-w-0 flex-1 overflow-hidden border border-[var(--hv-dock-line)] shadow-[var(--hv-dock-shadow)] backdrop-blur-[24px]",
+      <div data-app-dock-panel="" data-phone-tabs-slot="" data-expanded={expanded ? "" : undefined} className={cn("pointer-events-auto min-w-0 flex-1 overflow-hidden border border-[var(--hv-dock-line)] shadow-[var(--hv-dock-shadow)] backdrop-blur-[24px]",
         expanded ? "rounded-t-[24px] rounded-b-[31px] bg-[var(--hv-dock-open)]" : "rounded-[31px] bg-[var(--hv-dock)]")}>
         {expanded && <>
           <div className="flex items-center justify-between px-[15px] pt-1.5 text-xs text-[var(--hv-count)]">
