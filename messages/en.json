@@ -13618,6 +13618,13 @@
     "todaysFocus": "My tasks",
     "todaysFocusEarlier": "Today’s focus",
     "notificationsEarlier": "Notifications",
+    "calendarTab": {
+      "title": "Calendar",
+      "schedule": "Schedule",
+      "addEvent": "+ Event",
+      "connect": "Connect calendar",
+      "empty": "Nothing scheduled today"
+    },
     "todaysSchedule": "Today’s schedule",
     "noScheduleToday": "Nothing scheduled today",
     "greetingFallback": "there",

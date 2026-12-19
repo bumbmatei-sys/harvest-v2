@@ -51,7 +51,7 @@ export function SharePermissions({ tenantId, docId, pageId, scope, ownerName, on
         <InputGroup className="min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput id="share-person" autoComplete="off" placeholder={t("searchPeople")} value={chosen ? chosen.name : query} onChange={(e) => { setChosen(null); setQuery(e.target.value); }} /></InputGroup>
         {matches.length > 0 && <ul className="absolute inset-x-0 top-full z-10 mt-1 rounded-md border bg-popover p-1 shadow-md" aria-label={t("people")}>{matches.map((p) => <li key={p.userId}>
-          <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-start text-sm hover:bg-accent" onClick={() => setChosen(p)}><UserAvatar name={p.name} className="size-6" />{p.name}</button></li>)}</ul>}
+          <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-start text-sm hover:bg-accent" onClick={() => setChosen(p)}><UserAvatar name={p.name} className="size-6 text-xs" />{p.name}</button></li>)}</ul>}
         {needle && !chosen && matches.length === 0 && <p className="text-xs text-muted-foreground">{t("noPeopleMatch")}</p>}
       </Field>
       {roleSelect(role, setRole, t("inviteRole"))}

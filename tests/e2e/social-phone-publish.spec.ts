@@ -291,6 +291,7 @@ test("phone analytics: period chips, stat pair, views per day, best and top post
     await expect(page.getByText("More figures")).toHaveCount(0);
     // The Analytics page is the current tab (the Social analytics page of Publish's Analytics section) with the unified menu, the Analytics page pill before.
     await expect(unifiedNavOn ? await phonePageEntry(page, "Social analytics") : page.locator("[data-phone-dock]").getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
+    if (unifiedNavOn) await page.keyboard.press("Escape"); // the page menu is a sheet with a shade now: close it before tapping the page
     await check(page, "ministry-publish-social-analytics", scheme, page.getByTestId("analytics-page"));
   }
   // A platform chip narrows the report; Bottom posts from the menu.

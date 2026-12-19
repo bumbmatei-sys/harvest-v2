@@ -22,8 +22,8 @@ export function PhoneMoreSheet({ title, label, actions = [], children, className
   return <PhoneSheet open={open} onOpenChange={(value) => { setOpen(value); setAdd(value ? document.querySelector<HTMLElement>("main [data-phone-list-head] [data-list-add]") : null); }}>
     <PhoneSheetTrigger asChild><PhoneRoundButton plain label={label ?? t("phoneMoreActions")} data-phone-more className={cn("hidden [[data-unified-phone]_&]:flex lg:hidden", className)}><Ellipsis aria-hidden="true" className="size-[21px] stroke-[3]" /></PhoneRoundButton></PhoneSheetTrigger>
     <PhoneSheetContent title={title} closeLabel={t("phoneBack")}>
-      <div className="flex flex-col items-stretch [&_[data-button]]:h-[49px] [&_[data-button]]:w-full [&_[data-button]]:justify-start [&_[data-button]]:gap-[13px] [&_[data-button]]:rounded-none [&_[data-button]]:px-0 [&_[data-button]]:text-[15px] [&_[data-button]]:font-normal">
-        {add && <button type="button" className={phoneSheetOption} onClick={() => { setOpen(false); add.click(); }}><Plus aria-hidden="true" />{add.getAttribute("aria-label")}</button>}
+      <div className="flex flex-col items-stretch [&_[data-button]]:h-[49px] [&_[data-button]]:w-full [&_[data-button]]:justify-start [&_[data-button]]:gap-[13px] [&_[data-button]]:rounded-none [&_[data-button]]:px-0 [&_[data-button]]:text-[15px] [&_[data-button]]:font-normal [&_[data-button]]:border-0 [&_[data-button]]:border-b [&_[data-button]]:border-[var(--hv-line)] [&_[data-button]]:bg-transparent [&_[data-button]]:shadow-none [&_[data-button]:hover]:bg-transparent [&_[data-button]:last-child]:border-b-0">
+        {add && <button type="button" disabled={(add as HTMLButtonElement).disabled || add.getAttribute("aria-disabled") === "true"} className={cn(phoneSheetOption, "disabled:opacity-50")} onClick={() => { setOpen(false); add.click(); }}><Plus aria-hidden="true" />{add.getAttribute("aria-label")}</button>}
         {actions.filter((action) => !action.hidden).map((action) => {
           const Icon = action.icon;
           const body = <>{Icon && <Icon aria-hidden="true" />}{action.label}<PhoneSheetCheck show={action.checked === true} /></>;

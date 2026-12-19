@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowLeftRight, CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Plus, Search, UserCheck, UsersRound } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
@@ -88,6 +89,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
         {count && <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{count}</p>}</div>
       {canAdd && <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
         <Button className="max-lg:hidden" onClick={() => setCreating(add)} data-volunteers-add=""><Plus aria-hidden="true" />{addLabel}</Button>
+        <PhoneMoreSheet title={t("title")} />
         <PhoneRoundButton label={addLabel} className="lg:hidden" data-list-add onClick={() => setCreating(add)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>}
     </div>

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
@@ -43,6 +44,7 @@ export async function CatalogListPage({ params, searchParams, kind }: { params: 
   return <PhoneListHead className="min-w-0 space-y-6">
     <div {...phoneListFlat} className="flex items-center justify-between gap-3"><div {...phoneListFlat} className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t(kind === "course" ? "coursesTitle" : "productsTitle")}</h1>
       <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t(kind === "course" ? "phoneCountCourses" : "phoneCountProducts", { count: kind === "all" ? items.length : items.filter((item) => item.kind === kind).length })}</p></div>
+      {can(workspace.role, "catalog:manage") && <PhoneMoreSheet title={t(kind === "course" ? "coursesTitle" : "productsTitle")} />}
       {can(workspace.role, "catalog:manage") && <PhoneRoundButton asChild label={t(kind === "course" ? "newCourse" : "newProduct")} data-list-add {...phoneListSlot("actions")} className="hidden phone-list:inline-flex">
         <Link href={`/workspaces/${tenantId}/products/new${kind === "all" ? "" : `/${kind}`}`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}</div>
     {views}
