@@ -6,6 +6,11 @@ import { getWorkspace } from "@/server/workspaces";
 import { requireOfficeScreens } from "@/server/office-gate";
 import { socialPublishGateOpen } from "@/server/social-publish-gate";
 import { AccessError, can } from "@/server/permissions";
+import { getFormatter } from "next-intl/server";
+import { unifiedNavEnabled } from "@/server/unified-nav";
+import { ministryHomeOverview, type OverviewFocus } from "@/server/home-overview";
+import { HomeCalendarPhone } from "@/components/home/home-calendar-phone";
+import type { FocusRow } from "@/components/home/home-focus";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { OfficeCalendar } from "@/components/office/calendar/calendar";
@@ -24,5 +29,20 @@ export default async function CalendarPage({ params }: { params: Promise<{ tenan
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "office:calendar")) return <AccessState />;
-  return <OfficeCalendar tenantId={tenantId} socialOverlay={socialPublishGateOpen() && can(workspace.role, "social:schedule")} />;
+  const calendar = <OfficeCalendar tenantId={tenantId} socialOverlay={socialPublishGateOpen() && can(workspace.role, "social:schedule")} />;
+  if (!unifiedNavEnabled()) return calendar;
+  // The unified phone: the day's schedule as in Today (events and due tasks); the Office calendar stays for desktop and behind "Connect calendar" in the ••• sheet.
+  const home = await ministryHomeOverview(getDb(), session.user.id, tenantId).catch(() => null);
+  const format = await getFormatter(), t = await getTranslations("MinistryHome"), d = await getTranslations("MinistryHome.dashboard");
+  const timeZone = home?.timeZone ?? "UTC";
+  const when = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? format.dateTime(new Date(`${row.at}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" })
+    : format.dateTime(new Date(row.at), row.overdue ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone } : { hour: "numeric", minute: "2-digit", timeZone });
+  const rows: FocusRow[] = (home?.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href, time: row.kind === "event" && row.at ? when(row) : undefined,
+    meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
+  return <>
+    <HomeCalendarPhone date={format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", timeZone })} rows={rows} connect={calendar}
+      sheet={{ tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") }}
+      addEventHref={can(workspace.role, "communities:manage") ? `/workspaces/${tenantId}/events/new` : null} />
+    <div className="max-lg:hidden">{calendar}</div>
+  </>;
 }

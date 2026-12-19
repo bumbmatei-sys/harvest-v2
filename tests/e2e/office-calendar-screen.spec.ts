@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { expect as base, test, type Browser, type Page, type Route } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -36,7 +37,8 @@ async function audit(page: Page, name: string, ready: () => Promise<void>, resto
     await page.setViewportSize({ width, height });
     await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false });
     await page.evaluate(() => document.fonts.ready.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
-    await ready();
+    // The unified phone shows the day's schedule here (the Office calendar sits behind "Connect calendar" in its ••• sheet); the audit below still covers it.
+    if (width < 1024 && unifiedNavOn) await expect(page.locator("[data-home-calendar-phone]")).toBeVisible(); else await ready();
     await expect(page.locator('[data-slot="skeleton"], [aria-busy="true"]'), `${name} ${scheme} ${width} still loading`).toHaveCount(0);
     await settleForAxe(page);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
