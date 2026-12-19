@@ -239,7 +239,8 @@
     "ministryPage": "Ministry page",
     "newsletterAutomations": "Automations",
     "waysToGive": "Ways to give",
-    "ledger": "Income and expenses",
+    "ledger": "Finance",
+    "ledgerBudget": "Project budget",
     "phoneHome": "Home",
     "phonePublish": "Publish",
     "phoneScheduled": "Scheduled",
@@ -259,7 +260,7 @@
     "createPipeline": "Pipeline",
     "createForm": "Form",
     "createFundraiser": "Fundraiser",
-    "createExpense": "Expense",
+    "createExpense": "Gift or expense",
     "createSocialPost": "Social post",
     "createNewsletter": "Newsletter",
     "createAutomation": "Automation",
@@ -292,6 +293,10 @@
     "notificationMarkAll": "Mark all as read",
     "phoneBack": "Back",
     "phoneActivity": "Activity",
+    "volunteersRota": "Rota",
+    "volunteersTeams": "Teams",
+    "volunteersRequests": "Requests",
+    "volunteersAvailability": "Availability",
     "phoneAll": "All",
     "phoneLibrary": "Library",
     "phoneBible": "Bible",
@@ -328,6 +333,7 @@
     "navAutomations": "Automations",
     "navSections": "In this section",
     "navChoosePage": "{page}, choose a page",
+    "phoneMoreActions": "More actions",
     "navDestinations": "Destinations",
     "navCollapse": "Hide {section} sections",
     "navExpand": "Show {section} sections",
@@ -1235,6 +1241,9 @@
     "noRecordsOnThisPage": "No records on this page",
     "privacyNote": "People are private to this ministry. Adding someone or linking an organization never grants marketing consent and never merges records.",
     "moreListActions": "More actions",
+    "sortAndFilter": "Sort & filter",
+    "moreFiltersRow": "More filters",
+    "starredOnly": "Starred only",
     "phoneAll": "All",
     "phoneSearchPlaceholder": "{type, select, organization {Search organizations} other {Search people}}",
     "phoneViews": "Saved lists",
@@ -1574,7 +1583,7 @@
     "callAction": "Call",
     "lastActivityColumn": "Last activity",
     "tagsColumn": "Tags",
-    "importSpreadsheet": "Import a spreadsheet",
+    "importSpreadsheet": "Import spreadsheet",
     "noTags": "No tags",
     "savedLists": "Saved lists"
   },
@@ -6280,19 +6289,30 @@
     "discard": "Discard",
     "groups": {
       "you": "You",
-      "ministry": "Ministry"
+      "ministry": "Ministry",
+      "activity": "Your activity",
+      "support": "Support"
     },
     "sectionNames": {
       "profile": "Profile",
       "account": "Account",
       "appearance": "Appearance",
+      "notifications": "Notifications",
+      "calendar": "Calendar",
+      "ministries": "Ministries",
+      "privacy": "Privacy and data",
+      "security": "Security",
       "ministry": "Ministry details",
       "plan": "Plan and usage",
-      "members": "Members",
+      "members": "Members and access",
       "churchNetwork": "Church network",
       "referrals": "Referrals",
       "connections": "Connections",
-      "crm": "CRM"
+      "modules": "Module setup",
+      "data": "Data and migration",
+      "purchases": "Purchases and receipts",
+      "saved": "Saved items",
+      "help": "Help and support"
     },
     "profile": {
       "community": "Community",
@@ -6384,7 +6404,8 @@
         "volunteers": "Volunteers",
         "ministryAdministration": "Ministry admin"
       },
-      "close": "Close"
+      "close": "Close",
+      "personal": "Personal"
     },
     "signOutEverywhere": {
       "row": "Sign out everywhere",
@@ -6393,6 +6414,68 @@
       "cancel": "Cancel",
       "busy": "Signing out…",
       "failed": "Couldn’t sign out everywhere. Try again."
+    },
+    "autosave": {
+      "saving": "Saving…",
+      "saved": "Changes saved",
+      "failed": "Changes not saved. Try again."
+    },
+    "views": {
+      "label": "Settings view",
+      "ministry": "Ministry",
+      "personal": "Personal"
+    },
+    "search": {
+      "open": "Search settings",
+      "title": "Search settings",
+      "description": "Type to find a setting.",
+      "placeholder": "Find a setting",
+      "none": "No matching settings",
+      "keywords": {
+        "profile": "name photo bio community links",
+        "account": "email language city sign in",
+        "appearance": "theme colour color mode dark light night day",
+        "notifications": "alerts reminders tasks email push",
+        "calendar": "events subscribe link sync",
+        "ministries": "churches organisations switch start new",
+        "privacy": "data download delete account response permissions",
+        "security": "sign out sessions devices password",
+        "ministry": "name time zone type church",
+        "plan": "billing usage seats limits subscription",
+        "members": "people team invite roles admin access",
+        "churchNetwork": "churches linked partners",
+        "referrals": "liaison referral",
+        "connections": "social accounts channels inbox",
+        "modules": "crm pipelines fields newsletter giving receipts social setup",
+        "data": "export import csv records migration",
+        "purchases": "receipts orders courses payments",
+        "saved": "bookmarks saved posts",
+        "help": "support questions faq contact"
+      }
+    },
+    "panels": {
+      "communityNotices": "Community notices",
+      "calendarSync": "Calendar sync",
+      "ministriesFailed": "Your ministries could not be loaded.",
+      "startMinistry": "Start a ministry",
+      "noMinistries": "You are not part of a ministry yet.",
+      "responsePreferences": "Response preferences",
+      "permissions": "Permissions",
+      "personalData": "Personal data",
+      "deleteAccount": "Delete account",
+      "accountAccess": "Account access",
+      "moduleCrm": "CRM",
+      "moduleSocial": "Social",
+      "moduleNewsletter": "Newsletter",
+      "moduleGiving": "Giving",
+      "exportPeople": "Export people (CSV)",
+      "exportOrganizations": "Export organizations (CSV)",
+      "importRecords": "Import records",
+      "open": {
+        "purchases": "Purchases and receipts",
+        "saved": "Saved items",
+        "help": "Help and support"
+      }
     }
   },
   "MembersSettings": {
@@ -13520,7 +13603,7 @@
     "contactsNote": "In this ministry",
     "giving": "Giving",
     "givingNote": "{count, plural, one {# recorded gift} other {# recorded gifts}}",
-    "notifications": "Notifications",
+    "notifications": "Needs attention",
     "notice": {
       "task_assigned": "Assigned by {actor}",
       "task_due": "Task due",
@@ -13530,7 +13613,16 @@
     "unread": "Unread",
     "markAllRead": "Mark all as read",
     "allCaughtUp": "All caught up",
-    "todaysFocus": "Today’s focus",
+    "todaysFocus": "My tasks",
+    "todaysFocusEarlier": "Today’s focus",
+    "notificationsEarlier": "Notifications",
+    "todaysSchedule": "Today’s schedule",
+    "noScheduleToday": "Nothing scheduled today",
+    "greetingFallback": "there",
+    "greetingLabel": "Greeting",
+    "greetingMorning": "Good morning, {name}",
+    "greetingAfternoon": "Good afternoon, {name}",
+    "greetingEvening": "Good evening, {name}",
     "focusDue": "Today · {when}",
     "focusToday": "Today",
     "focusEvent": "{when} · Event",
@@ -13633,7 +13725,13 @@
       "moveDown": "Move {name} down",
       "reset": "Reset to default",
       "couldNotSave": "Couldn’t save your Home. Try again."
-    }
+    },
+    "open": "Open",
+    "markComplete": "Mark complete",
+    "markRead": "Mark as read",
+    "addTask": "+ Add",
+    "calendarLink": "Calendar",
+    "couldNotUpdate": "Could not update. Try again."
   },
   "CampaignCharts": {
     "title": "Project charts",
@@ -13675,7 +13773,7 @@
     },
     "account": "Your account",
     "signIn": "Sign in",
-    "profile": "Your profile",
+    "profile": "Profile",
     "communities": "Your communities",
     "signOut": "Sign out",
     "signOutFailed": "Could not sign out. Try again.",
@@ -13687,8 +13785,8 @@
     "groupAccount": "Account",
     "preferences": "Preferences",
     "notifications": "Notifications",
-    "help": "Help",
-    "purchases": "Purchases",
+    "help": "Help and support",
+    "purchases": "Purchases and receipts",
     "saved": "Saved items",
     "learning": "Your learning",
     "notes": "Your notes",
@@ -13696,7 +13794,12 @@
     "responseRights": "Response preferences",
     "ministry": "Switch to ministry",
     "deleteAccount": "Delete account",
-    "startMinistry": "Start a ministry"
+    "startMinistry": "Start a ministry",
+    "groupYou": "You",
+    "groupActivity": "Your activity",
+    "groupSupport": "Support",
+    "appearance": "Appearance",
+    "privacy": "Privacy and data"
   },
   "PersonalHome": {
     "greeting": "Good to see you, {name}.",
@@ -15011,6 +15114,13 @@
     "pillSaved": "Saved",
     "biblePages": "Bible pages"
   },
+  "AccountMenu": {
+    "harvestAccount": "Harvest account",
+    "personalApp": "Personal app",
+    "plan": "{plan} plan",
+    "contacts": "{used} of {limit} contacts",
+    "contactsUnlimited": "{used} contacts"
+  },
   "CommunityPhone": {
     "tabs": {
       "overview": "Overview",
@@ -15328,5 +15438,164 @@
     "editGift": "Change amount",
     "perMonth": "{amount} / month",
     "giveVia": "Choose how to give"
+  },
+  "Money": {
+    "title": {
+      "finance": "Finance",
+      "budget": "Project budget"
+    },
+    "pageTitle": "Finance and project budget",
+    "tabs": "Views",
+    "howTotalsWork": "How totals work",
+    "more": "More",
+    "project": "Project",
+    "noProjects": "Create a project to track its money.",
+    "fundsRaised": "Funds raised",
+    "expenses": "Expenses",
+    "plannedBudget": "Planned budget",
+    "budgetRemaining": "Budget remaining",
+    "netFunds": "Net funds",
+    "percentSpent": "{percent}% of budget spent · All dates",
+    "noPlan": "No budget planned · All dates",
+    "budgetByCategory": "Budget by category",
+    "editPlan": "Edit plan",
+    "overBy": "Over by {amount}",
+    "noCategories": "No budget planned yet.",
+    "transactions": "Transactions",
+    "viewBudget": "View budget →",
+    "viewFinance": "View in Finance →",
+    "filters": {
+      "label": "Transaction type",
+      "all": "All",
+      "gifts": "Gifts",
+      "expenses": "Expenses"
+    },
+    "noTransactions": "No matching transactions.",
+    "restricted": "Gifts and expense details are shown to owners and admins.",
+    "recordGift": "Record gift",
+    "recordExpense": "Record expense",
+    "giftTitle": "Record a gift",
+    "expenseTitle": "Record an expense",
+    "editExpenseTitle": "Edit expense",
+    "amount": "Amount · {currency}",
+    "amountPlaceholder": "0.00",
+    "donor": "Donor name (optional)",
+    "anonymous": "Anonymous",
+    "description": "Expense description",
+    "descriptionPlaceholder": "e.g. Bus rental",
+    "method": "Payment method",
+    "category": "Budget category",
+    "date": "Date",
+    "methods": {
+      "bank_transfer": "Bank transfer",
+      "cash": "Cash",
+      "check": "Check",
+      "card": "Card",
+      "other": "Other"
+    },
+    "raisedAfter": "Funds raised after gift · {amount}",
+    "remainingAfter": "Budget remaining after expense · {amount}",
+    "saveGift": "Record gift",
+    "saveExpense": "Record expense",
+    "saveChanges": "Save changes",
+    "saving": "Saving",
+    "confirmGift": "This gift was confirmed by the ministry outside Harvest. No payment is taken.",
+    "errors": {
+      "amount": "Enter a positive amount with up to two decimals.",
+      "amountDescription": "Enter a positive amount with up to two decimals and a description."
+    },
+    "recorded": {
+      "gift": "✓ {amount} gift recorded in both views.",
+      "expense": "✓ {amount} expense recorded in both views.",
+      "expenseUpdated": "✓ {amount} expense updated in both views.",
+      "voided": "Expense voided in both views.",
+      "plan": "Budget updated. Transactions unchanged."
+    },
+    "detail": {
+      "gift": "Gift details",
+      "expense": "Expense details",
+      "reference": "Reference",
+      "project": "Project",
+      "donor": "Donor",
+      "description": "Description",
+      "date": "Date",
+      "method": "Method",
+      "category": "Category",
+      "amount": "Amount",
+      "edit": "Edit expense",
+      "void": "Void expense",
+      "openFinance": "Open Finance",
+      "openBudget": "Open project budget",
+      "voided": "Voided"
+    },
+    "void": {
+      "title": "Void this expense?",
+      "body": "Both views will exclude {amount} from spending. The record stays in the void history.",
+      "confirm": "Confirm void",
+      "cancel": "Cancel"
+    },
+    "plan": {
+      "title": "Edit budget plan",
+      "field": "{category} · {currency}",
+      "hint": "Leave blank to remove a category from the plan.",
+      "save": "Save budget",
+      "error": "Use nonnegative amounts and a positive total.",
+      "unsupported": "This project's currency is not supported for budgets.",
+      "fieldPlain": "{category}"
+    },
+    "info": {
+      "title": "How totals work",
+      "intro": "Both screens use one set of transactions for the selected project, in {currency}.",
+      "net": "Net funds",
+      "netValue": "Raised − expenses",
+      "remaining": "Budget remaining",
+      "remainingValue": "Planned − expenses",
+      "note": "Changing a plan does not create an expense. Voided expenses are excluded from both views.",
+      "voidedButton": "View voided expenses",
+      "voidedTitle": "Voided expenses",
+      "none": "None for this project.",
+      "introPlain": "Both screens use one set of transactions for the selected project."
+    },
+    "menu": {
+      "title": "More",
+      "export": "Export ledger (CSV)",
+      "ledger": "Full ledger and charts"
+    },
+    "close": "Close",
+    "back": "Back",
+    "loading": "Loading",
+    "loadFailed": "Could not load this project's figures.",
+    "retry": "Try again",
+    "categories": {
+      "venue": "Venue",
+      "equipment_production": "Equipment and production",
+      "marketing_media": "Marketing and media",
+      "printing_materials": "Printing and materials",
+      "travel_transport": "Travel and transport",
+      "accommodation": "Accommodation",
+      "hospitality_food": "Hospitality and food",
+      "volunteers_staff": "Volunteers and staff",
+      "security_medical": "Security and medical",
+      "administration": "Administration",
+      "other": "Other"
+    },
+    "symbols": {
+      "plus": "＋",
+      "minus": "−",
+      "empty": "—",
+      "dot": " · ",
+      "slash": " / ",
+      "moneyIn": "+"
+    },
+    "amountPlain": "Amount",
+    "kinds": {
+      "gift": "Gift",
+      "reversal": "Gift correction",
+      "expense": "Expense"
+    },
+    "record": {
+      "title": "Record"
+    },
+    "newProject": "New project"
   }
 }

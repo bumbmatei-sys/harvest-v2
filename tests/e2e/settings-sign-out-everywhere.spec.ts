@@ -58,14 +58,14 @@ for (const [label, width, height] of [["phone", 390, 844], ["desktop", 1280, 900
       expect(await signedIn(page)).toBe(true);
       expect(await signedIn(other)).toBe(true);
 
-      await page.goto(`/workspaces/${tenant}/crm/people?settings=${phone ? "home" : "account"}`);
+      await page.goto(`/workspaces/${tenant}/crm/people?settings=security`);
       await expect(page.locator("[data-hydrated=true]")).toBeVisible();
       const row = settings(page).locator('[data-settings-row="sign-out-everywhere"]');
       await expect(row).toBeVisible();
       await expect(row).toHaveText("Sign out everywhere");
       if (phone) {
-        // Right under Sign out, in the Account group.
-        const ids = await settings(page).locator('[data-settings-group="account"] [data-settings-row]').evaluateAll((rows) => rows.map((el) => el.getAttribute("data-settings-row")));
+        // Right under Sign out, in the Security section.
+        const ids = await settings(page).locator('[data-settings-group="access"] [data-settings-row]').evaluateAll((rows) => rows.map((el) => el.getAttribute("data-settings-row")));
         expect(ids.indexOf("sign-out-everywhere")).toBe(ids.indexOf("sign-out") + 1);
         expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }

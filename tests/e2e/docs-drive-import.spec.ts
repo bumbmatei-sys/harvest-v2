@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { tapAdd, unifiedNavOn } from "./helpers/unified-nav";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -104,11 +105,11 @@ test("empty Docs list offers Create and Import; the drive picker imports one fil
   // Phone: Import from drive is in the More menu and the + menu; the picker is full screen.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(list);
-  await page.locator("[data-docs-more]").click();
-  await expect(page.getByRole("menuitem", { name: "Import from drive" })).toBeVisible();
+  await page.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-docs-more]").click();
+  await expect(page.getByRole(unifiedNavOn ? "button" : "menuitem", { name: "Import from drive" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator("[data-list-add]").click();
-  await page.getByRole("menuitem", { name: "Import from drive" }).click();
+  await tapAdd(page);
+  await page.getByRole(unifiedNavOn ? "button" : "menuitem", { name: "Import from drive" }).click();
   await expect(row(page, "Volunteer rota")).toBeVisible();
   const box = await picker(page).boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(389);

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Bell, BookOpen, Bookmark, Church, CircleHelp, GraduationCap, LogOut, MessagesSquare, NotebookPen, Plus, Receipt, Settings2, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
+import { Bell, BookOpen, Bookmark, Church, CircleHelp, GraduationCap, LogOut, MessagesSquare, NotebookPen, Plus, Receipt, Palette, ShieldCheck, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
 import { ownsMinistry } from "@/lib/ministry-landing";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -45,25 +45,27 @@ export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolea
     ...(places && places.ministries > 0 ? [{ id: "ministry", kind: "link" as const, label: t("ministry"), icon: Church, href: "/" }] : []),
     ...(places && !places.owns ? [{ id: "startMinistry", kind: "link" as const, label: t("startMinistry"), icon: Plus, href: "/workspaces/new" }] : []),
   ];
+  // The reference layout (docs/design/settings/settings-reference.html, 18 Dec 2026): You, Your activity and Support, then the account actions. Every row opens a page that exists.
   const groups: SettingsListGroup[] = [
-    { id: "yours", label: t("groupYours"), rows: [
+    { id: "you", label: t("groupYou"), rows: [
       { id: "profile", kind: "link", label: t("profile"), icon: UserRound, href: "/account/profile" },
+      { id: "appearance", kind: "link", label: t("appearance"), icon: Palette, href: "/account/preferences/appearance" },
+      { id: "notifications", kind: "link", label: t("notifications"), icon: Bell, href: "/account/notifications" },
+      { id: "preferences", kind: "link", label: t("privacy"), icon: ShieldCheck, href: "/account/preferences" },
+      ...ministryRows,
+    ] },
+    { id: "activity", label: t("groupActivity"), rows: [
       { id: "purchases", kind: "link", label: t("purchases"), icon: Receipt, href: "/account/purchases" },
       { id: "saved", kind: "link", label: t("saved"), icon: Bookmark, href: "/account/saved" },
       { id: "learning", kind: "link", label: t("learning"), icon: GraduationCap, href: "/account/learning" },
       { id: "notes", kind: "link", label: t("notes"), icon: NotebookPen, href: "/account/notes" },
       { id: "communities", kind: "link", label: t("communities"), icon: MessagesSquare, href: "/account/communities" },
     ] },
-    { id: "settings", label: t("groupSettings"), rows: [
-      { id: "preferences", kind: "link", label: t("preferences"), icon: Settings2, href: "/account/preferences" },
-      { id: "notifications", kind: "link", label: t("notifications"), icon: Bell, href: "/account/notifications" },
-    ] },
-    { id: "help", label: t("groupHelp"), rows: [
+    { id: "help", label: t("groupSupport"), rows: [
       { id: "helpCentre", kind: "link", label: t("help"), icon: CircleHelp, href: "/account/help" },
       { id: "resources", kind: "link", label: t("resources"), icon: BookOpen, href: "/resources/start" },
       { id: "rights", kind: "link", label: t("responseRights"), icon: SlidersHorizontal, href: "/connect/rights" },
     ] },
-    { id: "ministry", rows: ministryRows },
     { id: "account", label: t("groupAccount"), rows: [
       { id: "signOut", kind: "open", label: t("signOut"), icon: LogOut, onSelect: () => void signOut(), disabled: busy },
       { id: "delete", kind: "link", label: t("deleteAccount"), icon: Trash2, href: "/account/delete", destructive: true },

@@ -4,6 +4,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { pressHidden, unifiedNavOn } from "./helpers/unified-nav";
 
 // Settings > Plan and usage (owners only, 17 Dec 2026): the owner sees the plan, every meter (a meter at warn80 and a full one), and the plan cards;
 // a phone sees full-screen rows and each plan's own view; an admin and a member are refused; a plan-limit refusal from a real create action opens
@@ -81,7 +82,8 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   // The owner's profile menu carries the plan line and a disabled Coming soon action.
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Account menu", exact: true }).click();
-  await expect(page.locator("[data-plan-usage]")).toContainText("Free · 81 of 100 contacts");
+  await expect(page.locator("[data-plan-usage]")).toContainText("Free plan");
+  await expect(page.locator("[data-plan-usage]")).toContainText("81 of 100 contacts");
   await expect(page.getByRole("menuitem", { name: /^Upgrade/ })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("menuitem", { name: /^Upgrade/ })).toContainText("Coming soon");
   await page.keyboard.press("Escape");
@@ -104,6 +106,8 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   // The limit dialog: the real Add person form, with the server's plan-limit refusal stubbed for its create.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/crm/people`);
+  // Wait for hydration: the create form is a Radix dialog and the fetch observer that shows "Limit reached" installs with the shell.
+  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
   await page.route(`**${api}/contacts`, (route) => route.request().method() === "POST"
     ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Your ministry's plan allows 100 contacts.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } }) })
     : route.continue());
@@ -124,7 +128,9 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
     ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Your ministry's plan allows 100 contacts.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } }) })
     : route.continue());
   await page.goto(`${base}/crm/people`);
-  await page.getByRole("button", { name: "Add person", exact: true }).first().click();
+  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+  // The unified phone hides the list header's add behind its floating button; press it the way that button does.
+  if (unifiedNavOn) await pressHidden(page.locator("[data-list-add]").first()); else await page.getByRole("button", { name: "Add person", exact: true }).first().click();
   await page.getByLabel("Full name").fill("Synthetic Phone Limit");
   await page.getByRole("button", { name: "Save person", exact: true }).click();
   await expect(limitDialog(page)).toBeVisible();

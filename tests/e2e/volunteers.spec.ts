@@ -5,6 +5,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { expectFullWidthShell } from "./helpers/layout";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { tabNames, unifiedNavOn } from "./helpers/unified-nav";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
 
 // Ministry > Volunteers (ministry administration screens, 5 Dec 2026): the rota by day, the week grid, teams, requests and availability at 1280, 390
@@ -201,9 +202,15 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
     await hydrated(phone);
     expect((await phone.getByRole("heading", { name: "Volunteers", level: 1 }).boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
     await expect(phone.locator("[data-shell-header-page] button")).toHaveCount(0);
-    await expect(phone.locator("[data-volunteers-tabs] a")).toHaveCount(4);
-    expect(await phone.locator("[data-volunteers-tabs] a").evaluateAll((pills) => pills.filter((pill) => { const r = pill.getBoundingClientRect(), list = pill.closest("ul")!.getBoundingClientRect(); return r.left < list.left - 0.5 || r.right > list.right + 0.5 || pill.scrollWidth > pill.clientWidth + 1; }).map((pill) => pill.textContent)), `${width} truncated pills`).toEqual([]);
-    expect(await phoneListOrderProblems(phone), `${width} list order`).toEqual([]);
+    if (unifiedNavOn) {
+      // The unified phone has no second tab row: the four views are pages of the Volunteers dropdown.
+      await expect(phone.locator("[data-volunteers-tabs]")).toBeHidden();
+      expect((await tabNames(phone)).filter((name) => ["Rota", "Teams", "Requests", "Availability"].includes(name))).toEqual(["Rota", "Teams", "Requests", "Availability"]);
+    } else {
+      await expect(phone.locator("[data-volunteers-tabs] a")).toHaveCount(4);
+      expect(await phone.locator("[data-volunteers-tabs] a").evaluateAll((pills) => pills.filter((pill) => { const r = pill.getBoundingClientRect(), list = pill.closest("ul")!.getBoundingClientRect(); return r.left < list.left - 0.5 || r.right > list.right + 0.5 || pill.scrollWidth > pill.clientWidth + 1; }).map((pill) => pill.textContent)), `${width} truncated pills`).toEqual([]);
+      expect(await phoneListOrderProblems(phone), `${width} list order`).toEqual([]);
+    }
     await audit(phone, `vol-${width}-rota`, true, width === 360 ? ["light"] : ["light", "dark"]);
   }
   await phone.setViewportSize({ width: 390, height: 844 });
@@ -231,7 +238,8 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   const anaPhone = await (await browser.newContext({ storageState: await ana.context().storageState(), viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" })).newPage();
   await anaPhone.goto(`${base}?tab=rota&day=${day}`);
   await hydrated(anaPhone);
-  await expect(anaPhone.locator("[data-volunteers-tabs] a")).toHaveCount(3);
+  if (unifiedNavOn) expect((await tabNames(anaPhone)).filter((name) => ["Rota", "Teams", "Requests", "Availability"].includes(name))).toEqual(["Rota", "Teams", "Availability"]);
+  else await expect(anaPhone.locator("[data-volunteers-tabs] a")).toHaveCount(3);
   await audit(anaPhone, "vol-390-member", true);
   await anaPhone.context().close();
 

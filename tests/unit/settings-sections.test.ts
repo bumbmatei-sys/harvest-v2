@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { openSection, resolveSettingsSections, settingsHome, showsTaskReminders, notificationAreasFor, settingsGroups, settingsSectionIds, settingsViewer, type SettingsViewer } from "../../src/lib/settings-sections";
+import { sectionsForContext, openSection, resolveSettingsSections, settingsHome, showsTaskReminders, notificationAreasFor, settingsGroups, settingsSectionIds, settingsViewer, type SettingsViewer } from "../../src/lib/settings-sections";
 
 const viewer = (role: string | undefined, over: { hasMinistry?: boolean; features?: SettingsViewer["features"]; communities?: boolean } = {}) =>
   settingsViewer({ role, hasMinistry: over.hasMinistry ?? true, features: over.features ?? ["social"], settings: { communities: over.communities === false ? undefined : [] } });
 const ids = (v: SettingsViewer) => resolveSettingsSections(v).map((section) => section.id);
 
+const you = ["profile", "account", "appearance", "notifications", "ministries", "privacy", "security"];
+const personal = ["purchases", "saved", "help"];
+const staffCore = ["ministry", "members", "connections", "modules", "data"];
+
 describe("settings sections by role", () => {
-  it("shows You and Ministry, with Church network, to an owner", () => {
-    expect(ids(viewer("owner"))).toEqual(["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "connections", "crm"]);
+  it("shows You, Ministry, Your activity and Support to an owner, in the reference order, with Plan and Church network", () => {
+    expect(ids(viewer("owner"))).toEqual([...you, "ministry", "plan", "members", "churchNetwork", "connections", "modules", "data", ...personal]);
   });
   it("shows Plan and usage to owners only: an admin, a collaborator with Settings and a member do not see it (plan:read is owner only)", () => {
     expect(ids(viewer("owner"))).toContain("plan");
@@ -16,42 +20,54 @@ describe("settings sections by role", () => {
     expect(ids(viewer("member"))).not.toContain("plan");
     expect(openSection("plan", resolveSettingsSections(viewer("admin")))).toBe("profile");
   });
-  it("shows You and Ministry without Church network to an admin (the church network routes are owner only)", () => {
-    expect(ids(viewer("admin"))).toEqual(["profile", "account", "appearance", "ministry", "members", "connections", "crm"]);
+  it("shows Ministry without Church network to an admin (the church network routes are owner only)", () => {
+    expect(ids(viewer("admin"))).toEqual([...you, ...staffCore, ...personal]);
     expect(ids(viewer("collaborator;settings=manage"))).not.toContain("churchNetwork");
     expect(openSection("churchNetwork", resolveSettingsSections(viewer("admin")))).toBe("profile");
   });
   it("shows Referrals (liaisons) to owners and admins only while referrals are on", () => {
-    expect(ids(viewer("owner", { features: ["social", "churchReferrals"] }))).toEqual(["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "crm"]);
+    expect(ids(viewer("owner", { features: ["social", "churchReferrals"] }))).toContain("referrals");
     expect(ids(viewer("admin", { features: ["churchReferrals"] }))).toContain("referrals");
     expect(ids(viewer("collaborator;settings=manage", { features: ["churchReferrals"] }))).not.toContain("referrals");
     expect(ids(viewer("member", { features: ["churchReferrals"] }))).not.toContain("referrals");
     expect(ids(viewer("owner"))).not.toContain("referrals");
   });
-  it.each(["member", "viewer"])("shows only You to %s", (role) => {
-    expect(ids(viewer(role))).toEqual(["profile", "account", "appearance"]);
+  it.each(["member", "viewer"])("shows no Ministry group to %s", (role) => {
+    expect(ids(viewer(role))).toEqual([...you, ...personal]);
   });
   it("keeps Members for owners and admins: a collaborator with Settings sees Ministry details but not Members (members:write is owner/admin only)", () => {
     expect(ids(viewer("collaborator;settings=manage"))).toContain("ministry");
     expect(ids(viewer("collaborator;settings=manage"))).not.toContain("members");
     expect(openSection("members", resolveSettingsSections(viewer("member")))).toBe("profile");
   });
-  it("shows only You when no ministry is open (the profile page, the ministry list)", () => {
-    expect(ids(viewer("owner", { hasMinistry: false }))).toEqual(["profile", "account", "appearance"]);
-    expect(ids(viewer(undefined, { hasMinistry: false }))).toEqual(["profile", "account", "appearance"]);
+  it("shows the personal sections only when no ministry is open (the profile page, the ministry list)", () => {
+    expect(ids(viewer("owner", { hasMinistry: false }))).toEqual([...you, ...personal]);
+    expect(ids(viewer(undefined, { hasMinistry: false }))).toEqual([...you, ...personal]);
   });
-  it("hides Profile while the member-profile routes are off, and Connections while Social is off", () => {
+  it("hides Profile while the member-profile routes are off, Connections while Social is off and Calendar until the shell says events exist", () => {
     expect(ids(viewer("owner", { communities: false }))).not.toContain("profile");
-    expect(ids(viewer("owner", { features: [] }))).toEqual(["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "crm"]);
+    expect(ids(viewer("owner", { features: [] }))).not.toContain("connections");
+    expect(ids(viewer("owner"))).not.toContain("calendar");
+    expect(ids(settingsViewer({ role: "owner", hasMinistry: true, settings: { calendar: true } }))).toContain("calendar");
   });
-  it("lists no section that has no screen yet (Privacy and data, Billing)", () => {
-    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "crm"]);
-    expect(settingsGroups).toEqual(["you", "ministry"]);
+  it("lists no section that has no screen (Serve directory, Recently deleted, Connected apps, Terms are not built)", () => {
+    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "modules", "data", "purchases", "saved", "help"]);
+    expect(settingsGroups).toEqual(["you", "ministry", "activity", "support"]);
   });
-  it("gives every section its own icon and puts the groups in order", () => {
+  it("gives every section its own icon and keeps the groups in order", () => {
     const sections = resolveSettingsSections(viewer("owner"));
     expect(new Set(sections.map((section) => section.icon)).size).toBe(sections.length);
-    expect(sections.map((section) => section.group)).toEqual(["you", "you", "you", "ministry", "ministry", "ministry", "ministry", "ministry", "ministry"]);
+    const order = sections.map((section) => settingsGroups.indexOf(section.group));
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+  });
+});
+
+describe("the Ministry and Personal views", () => {
+  const sections = resolveSettingsSections(viewer("owner"));
+  it("hides Your activity in the ministry view and the Ministry group in the personal view", () => {
+    expect(sectionsForContext(sections, "ministry").map((section) => section.group)).not.toContain("activity");
+    expect(sectionsForContext(sections, "personal").map((section) => section.group)).not.toContain("ministry");
+    expect(sectionsForContext(sections, "personal").map((section) => section.id)).toEqual([...you, ...personal]);
   });
 });
 

@@ -13,9 +13,13 @@ async function setTheme(page: Page, brand: string, mode: string) {
   const account = page.getByRole("button", { name: "Account menu", exact: true });
   if (await account.count()) {
     await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+    // The brand theme is chosen in Settings > Appearance (the account menu follows the founder's mockup and has no theme rows).
     await account.click();
-    await page.getByRole("menuitemradio", { name, exact: true }).click();
-    await expect(account).toHaveAttribute("aria-expanded", "false");
+    await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Appearance", exact: true }).click();
+    await page.getByRole("dialog").getByTestId(`appearance-theme-${brand}`).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   } else {
     await page.getByRole("combobox", { name: "Brand theme", exact: true }).click();
     await page.getByRole("option", { name, exact: true }).click();

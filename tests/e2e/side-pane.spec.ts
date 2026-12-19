@@ -183,7 +183,7 @@ test("assistant switch on: the kit side panel shows an honest not-available stat
   const requests: string[] = [];
   page.on("request", (request) => { if (!["document", "script", "stylesheet", "font", "image"].includes(request.resourceType())) requests.push(`${request.method()} ${request.url()}`); });
 
-  const button = page.locator("[data-assistant-open]");
+  const button = page.locator("[data-assistant-open]:visible").first();
   await button.click();
   await expect(page).toHaveURL(/[?&]pane=assistant$/);
   const panel = pane(page);
