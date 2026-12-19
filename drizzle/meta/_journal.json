@@ -1758,6 +1758,13 @@
       "when": 1797708982170,
       "tag": "0261_user_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1797709265481,
+      "tag": "0262_email_change_requests",
+      "breakpoints": true
     }
   ]
 }
