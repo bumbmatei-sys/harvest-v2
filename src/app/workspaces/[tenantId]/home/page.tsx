@@ -148,6 +148,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
         subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;
     homeBody = <MinistryHomeBody tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={defaultHomePrefs.collapsedGroups} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
+      draft={saved ? <div data-home-saved-draft className="mb-2"><HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /></div> : null}
       pinned={body.pinned?.map((doc) => ({ id: doc.id, title: doc.title.trim() || t("untitled"), subtitle: b("document"), href: `${root}/docs/${doc.id}` })) ?? null} />;
   }
 
@@ -185,7 +186,8 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     <BlockHeading id="home-focus" title={unified ? t("todaysFocus") : t("todaysFocusEarlier")} href={unified ? `${root}/crm/tasks?create=task` : `${root}/crm/tasks?assignee=me`} seeAll={unified ? t("addTask") : t("seeAll")} plain={unified} />
     {taskFocus.length > 0 ? <HomeFocus rows={taskFocus} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") } : undefined} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
   </> });
-  if (saved) blocks.push({ id: "saved-draft", on: "both", label: t("savedDraft"), node: <HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /> });
+  // The unified phone Home shows the draft as a row under the quick cards (inside the body); the desktop block stays.
+  if (saved) blocks.push({ id: "saved-draft", on: homeBody ? "desktop" : "both", label: t("savedDraft"), node: <HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /> });
   if (recent.length > 0) blocks.push({ id: "recent", on: "both", span: notices ? 2 : 3, labelledBy: "home-recent", node: <>
     <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
     <HomeRecent rows={recent} />

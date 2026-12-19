@@ -27,9 +27,10 @@ const quickApp = { tasks: "quickTasks", followUps: "quickFollowUps", messages: "
  * Active projects, Recent and Pinned groups and a Customize Home sheet. Every tap opens the real screen. A group a member cannot read is not passed in
  * (null) and is left out; one with nothing in it shows a short line. The favorites and which groups are folded are saved per person and ministry.
  */
-export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavorites, collapsed: initialCollapsed, work, projects, recent, pinned }: {
+export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavorites, collapsed: initialCollapsed, work, projects, recent, pinned, draft }: {
   tenantId: string; quick: QuickCard[]; apps: HomeApp[]; favorites: string[]; collapsed: HomeGroupId[];
   work: WorkRow[] | null; projects: ProjectRow[] | null; recent: LinkRow[] | null; pinned: LinkRow[] | null;
+  /** The draft first-run onboarding just saved, a row under the quick cards (server-rendered). */ draft?: React.ReactNode;
 }) {
   const t = useTranslations("MinistryHome.body"), router = useRouter();
   const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed);
@@ -67,6 +68,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
           </li>;
         })}
       </ul>
+      {draft}
 
       <HomeGroup id="favorites" title={t("favorites")} open={open("favorites")} onOpenChange={(show) => toggle("favorites", show)} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
         {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1">
