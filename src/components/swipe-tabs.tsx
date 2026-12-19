@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { prefersReducedMotion } from "@/lib/motion";
 import useEmblaCarousel from "embla-carousel-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 export type SwipeTab = { id: string; label: string; content: ReactNode };
 
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 /**
  * Tabs whose panels sit side by side in a carousel (embla-carousel, MIT, pinned; docs/ui-sources.md): tap a tab, use the arrow keys on the tab list, or
@@ -31,7 +31,7 @@ export function SwipeTabs({ tabs, value, onValueChange, label, swipe = true, lis
     return () => { api.off("select", select); };
   }, [api, tabs, value, onValueChange]);
   // A tab chosen by tap or keyboard brings its panel into view.
-  useEffect(() => { if (api && api.selectedScrollSnap() !== index) api.scrollTo(index, reducedMotion()); }, [api, index]);
+  useEffect(() => { if (api && api.selectedScrollSnap() !== index) api.scrollTo(index, prefersReducedMotion()); }, [api, index]);
   // Panels can be added, removed or reordered (the editor's preview).
   useEffect(() => { api?.reInit(); }, [api, ids]);
   // The viewport follows the height of the panel in view.
