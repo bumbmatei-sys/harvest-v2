@@ -133,7 +133,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link")).toHaveCount(5);
   await expect(member.locator("[data-free-phone-header]").getByRole("link", { name: "Activity" })).toHaveAttribute("href", "/account/activity");
   // The member can now post in Youth Group, so the FA-3 + shares the dock row with the page pills (the last block still clears the dock below).
-  await expect(member.locator("[data-phone-create]")).toBeVisible();
+  await expect(member.locator("[data-phone-create]")).toHaveCount(0); // no floating + on Home (founder rule, 18 Dec 2026)
   await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
   // The dock stays pinned to the bottom of the screen while the page scrolls, and the last block clears it at the bottom.
   for (const value of ["light", "dark"] as const) {

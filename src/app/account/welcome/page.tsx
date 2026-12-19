@@ -102,5 +102,5 @@ async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;
    :<HomeEmptyCard id="events" text={t("noEvents")}/>}
  </>});
  if(hasExtras)blocks.push({id:"extras",on:"phone",node:extras});
- return <div data-personal-home=""><HomeDashboard title={title} blocks={blocks}/></div>;
+ return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={blocks}/></div>;
 }

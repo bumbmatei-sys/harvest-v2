@@ -82,11 +82,10 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   expect((await box(member, "[data-phone-tabs]")).height).toBeLessThanOrEqual(unifiedNavOn ? 58 : 46); // the reference's 58px bottom bar
   await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   expect(await tabs.locator("a").evaluateAll((links) => links.every((link) => [...link.querySelectorAll("span")].every((span) => span.classList.contains("sr-only") || !span.textContent?.trim())))).toBe(true);
-  const plus = dock.locator("[data-phone-create]");
-  await expect(plus).toBeVisible();
-  // The + is the shared floating button (54px blue rounded square above the bottom bar); there is no dock row.
+  // No floating + on Home (founder rule, 18 Dec 2026): only where there is a real create action and the list has items, i.e. Home > Communities.
+  await expect(dock.locator("[data-phone-create]")).toHaveCount(0);
+  // There is no dock page row.
   await expect(dock).not.toHaveAttribute("data-dock-row");
-  expect([(await plus.boundingBox())!.width, (await plus.boundingBox())!.height]).toEqual([54, 54]);
   await audit(member, "free-home");
 
   // Hold menu (keyboard: Arrow Up): the Home tab's sections with their icons and a check on the open one; a one-section tab has no menu.
@@ -104,6 +103,10 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await expect(hold).toBeHidden();
   await expect(tabs.getByRole("link", { name: "Library" })).not.toHaveAttribute("aria-haspopup");
 
+  await member.goto("/account/communities");
+  const plus = dock.locator("[data-phone-create]");
+  await expect(plus).toBeVisible();
+  expect([(await plus.boundingBox())!.width, (await plus.boundingBox())!.height]).toEqual([54, 54]);
   // The + sheet lists only what has a real create path: a post in each joined community that lets this person post.
   await plus.click();
   const sheet = member.getByRole("dialog", { name: "Create" });
@@ -123,16 +126,16 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await expect(member).toHaveURL(new RegExp(`/communities/${slug}/forum\\?new=`));
   await expect(member.getByRole("dialog")).toBeVisible();
 
-  // Library > Notes: the Library pages as the header's underline tabs, with the floating + above the bottom bar.
+  // Library > Notes: the Library pages as the header's underline tabs; no floating +.
   await member.goto("/account/notes");
   const pages = header.getByRole("navigation", { name: "Sections" });
   await expect(pages.getByRole("link")).toHaveText(["My learning", "Notes", "Resources", "Downloads"]);
   await expect(pages.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
-  await expect(member.locator("[data-phone-create]")).toBeVisible();
+  await expect(member.locator("[data-phone-create]")).toHaveCount(0);
   await audit(member, "free-library-notes");
 
   // No + on Library > Learning and Home > Communities (the prototype leaves them out), nor on a course.
-  for (const path of ["/account/learning", "/account/communities"]) {
+  for (const path of ["/account/learning"]) {
     await member.goto(path);
     await expect(member.locator("[data-phone-tabs]")).toBeVisible();
     await expect(member.locator("[data-phone-create]")).toHaveCount(0);
@@ -146,7 +149,7 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await audit(member, "free-discover", { widths: [390] });
   // Bible (Coming soon): one section, the + on its main screen.
   await member.goto("/coming-soon/bible");
-  await expect(member.locator("[data-phone-create]")).toBeVisible();
+  await expect(member.locator("[data-phone-create]")).toHaveCount(0);
   await audit(member, "free-bible", { widths: [390] });
 
   // Desktop 1440 keeps the free app's rail: no phone header, dock or +.

@@ -92,19 +92,13 @@ describe("free app phone menu (FA-1, FA-3)", () => {
     expect(filterPhoneCreate([group], "community post", label)[0].items).toHaveLength(2);
     expect(freeCreateGroups({ communities: [] })).toEqual([]);
   });
-  it("shows the + on main screens only, never on Home > Communities, Learning, or a screen outside the tabs", () => {
-    expect(dock("home", "dashboard").create).toBe(true);
-    expect(dock("home", "activity").create).toBe(true);
-    expect(dock("library", "notes").create).toBe(true);
-    expect(dock("bible").create).toBe(true);
-    expect(dock("events").create).toBe(true);
-    expect(dock("discover").create).toBe(true);
-    expect(dock("home", "yours").create).toBe(false);
-    expect(dock("library", "learning").create).toBe(false);
-    expect(dock("home", "purchases").create).toBe(false);
-    expect(dock("home", "dashboard", false).create).toBe(false);
+  it("shows the + only on Home > Communities, where a post in a joined community is a real create action (founder rule, 18 Dec 2026)", () => {
+    expect(dock("home", "yours").create).toBe(true);
+    for (const [tab, page] of [["home", "dashboard"], ["home", "activity"], ["library", "notes"], ["library", "learning"], ["bible", undefined], ["events", undefined], ["discover", undefined], ["home", "purchases"]] as const)
+      expect(dock(tab, page).create, `${tab} ${page}`).toBe(false);
+    expect(dock("home", "yours", false).create).toBe(false);
     // Without the page's create options (a course, a product page) there is nothing to show.
-    expect(phoneDockRow(resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true }).nav).create).toBe(false);
-    expect(phoneDockRow(resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true, create: { communities: [] } }).nav).create).toBe(false);
+    expect(phoneDockRow(resolveFreePhoneNavigation({ tab: "home", page: "yours", signedIn: true }).nav).create).toBe(false);
+    expect(phoneDockRow(resolveFreePhoneNavigation({ tab: "home", page: "yours", signedIn: true, create: { communities: [] } }).nav).create).toBe(false);
   });
 });

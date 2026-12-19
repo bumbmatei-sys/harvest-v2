@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { myCommunities } from "@/server/community-joining";
 import { myBans } from "@/server/community-moderation";
+import { freeCreateOptions } from "@/server/free-create";
 import { pageSession } from "@/server/page-session";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { JoinDialog } from "@/components/communities/join-dialog";
@@ -60,7 +61,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   const row = (key: string, name: string, extra: React.ReactNode, action: React.ReactNode) => <li key={key} className="flex flex-wrap items-center justify-between gap-3 py-3">
     <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-medium break-words">{name}</span>{extra}</div><div className="w-full sm:w-auto">{action}</div></li>;
   // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
-  const phone: FreePhoneProps = { tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities" };
+  const phone: FreePhoneProps = { tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities", create: await freeCreateOptions(getDb(), session.user.id) };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   // Desktop: the free app's rail with Communities current.
   return <DiscoverFrame signedIn tab="communities" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}

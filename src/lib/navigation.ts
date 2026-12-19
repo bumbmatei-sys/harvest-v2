@@ -568,13 +568,12 @@ export function freeTabRow(tab: PhoneTab): PhoneTab {
 }
 
 /**
- * The free app's + (FA-3; prototype `showGlobalCreate` and docs/personal-experience.md "Shared layout"): it shares the page pill row on the main
- * screens only. Not on Home > Communities or Library > Learning (the prototype leaves them out), and never on a screen that is not one of the
- * tabs' own pages (detail, course, purchases: no open section). Community screens have their own shell and never draw this dock.
+ * The free app's floating + (founder rule, 18 Dec 2026): only where there is a real create action and the list has items. Today that is a post in a joined
+ * community, offered on Home > Communities (its list of joined communities); every other screen has no + (the groups are empty when nothing can be created).
  */
 export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: PhoneSection | null): boolean {
   if (!tab || !section) return false;
-  return section.id !== "communities" && !section.items.some((item) => item.active && item.id === "learning");
+  return section.id === "communities" && section.items.some((item) => item.active && item.id === "yours");
 }
 /** What a free account can create, read by the page (server) from data that already exists: joined communities whose forum lets this person post. */
 export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[] };

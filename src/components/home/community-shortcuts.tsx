@@ -19,7 +19,7 @@ export function CommunityShortcuts({ tenantId, communities, join }: { tenantId?:
     {communities.map((community, index) => {
       const tone = sectionAccentClasses[sectionAccent(index)];
       return <li key={community.id} className="shrink-0">
-        <Link href={community.href ?? `/workspaces/${tenantId}/communities/${community.id}/edit`} className="flex w-[79px] flex-col items-center gap-2 rounded-2xl text-center text-xs text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <Link href={community.href ?? `/workspaces/${tenantId}/communities/${community.id}/edit`} className="flex w-[79px] flex-col items-center gap-2 [[data-personal-home]_&]:gap-[5px] rounded-2xl text-center text-xs text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <Avatar aria-hidden="true" className="size-14 rounded-[18px] border">
             {community.picture && <AvatarImage src={community.picture} alt="" className="object-cover" data-community-picture />}
             <AvatarFallback className={cn("rounded-[18px] text-base font-semibold", tone.soft, tone.icon)}>{initials(community.name)}</AvatarFallback>
@@ -29,7 +29,7 @@ export function CommunityShortcuts({ tenantId, communities, join }: { tenantId?:
       </li>;
     })}
     {join && <li className="shrink-0">
-      <Link href={join.href} prefetch={false} data-home-join="" className="flex w-[79px] flex-col items-center gap-2 rounded-2xl text-center text-xs text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <Link href={join.href} prefetch={false} data-home-join="" className="flex w-[79px] flex-col items-center gap-2 [[data-personal-home]_&]:gap-[5px] rounded-2xl text-center text-xs text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-[18px] border border-dashed text-muted-foreground"><Plus className="size-5" /></span>
         <span className="line-clamp-2 w-full break-words">{join.label}</span>
       </Link>

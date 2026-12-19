@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { freeCreateOptions } from "@/server/free-create";
@@ -9,6 +9,8 @@ import { serverNow } from "@/server/event-page";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { EmptyState } from "@/components/empty-state";
 import { InlineRsvp } from "@/components/events/inline-rsvp";
+import { EventsScreen } from "@/components/communities/phone/events";
+import { toPhoneEvents } from "@/lib/phone-events";
 import { EventCard } from "@/components/events/event-card";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
@@ -27,12 +29,14 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
   const t = await getTranslations("PersonalHome.events"), brand = (await getTranslations("Invitations"))("personalBrand");
   const [events, create] = await Promise.all([personalEventList(db, session.user.id, view, now), freeCreateOptions(db, session.user.id)]);
   if (events === undefined) notFound();
+  const locale = await getLocale(), rows = events.map(({ event, slug, tenantId }) => ({ ...toPhoneEvents([event], now, locale)[0], tenantId, slug }));
   const phone: FreePhoneProps = { tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
   return <DiscoverFrame signedIn tab="events" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <div className="space-y-4" data-personal-events={view}>
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+    <div className="cp lg:hidden" data-personal-events={view}><EventsScreen bare events={rows} emptyText={t(`${view}Empty`)} /></div>
+    <div className="space-y-4 max-lg:hidden" data-personal-events-desktop={view}>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       {events.length ? <ul className="space-y-3">{events.map(({ event, slug, tenantId }) => <li key={`${slug}:${event.id}`}>
         <EventCard event={event} now={now} href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} className="rounded-2xl shadow-soft" tile="calendar" />
         {view !== "past" && <InlineRsvp tenantId={tenantId} event={event} />}
