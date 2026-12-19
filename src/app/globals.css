@@ -279,3 +279,6 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (prefers-reduced-motion: reduce) {
   [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active, [data-phone-fab]:active { transform: none; }
 }
+
+/* While the shell's skeleton stands in for a page change (src/components/route-skeleton.tsx), the old page's content is not drawn (kept mounted, not removed). */
+[data-shell-content][data-pending] > :not([data-route-skeleton]) { display: none; }
