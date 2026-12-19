@@ -41,9 +41,9 @@ test("free app phone menu: profile, Discover pill, app search, type pills, botto
   const header = page.locator("[data-free-phone-header]"), dock = page.locator("[data-phone-dock]");
   // Top bar: the visitor's profile button signs in and comes back; the one section pill reads Discover; the search button opens the app search.
   await expect(header.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2Fdiscover%3Fq%3Dprayer");
-  await expect(header.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
+  await expect(header.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
   // Dock: the type pills (the open search kept), then the five tabs with Discover open; no + button for a visitor (FA-3: signed-in main screens only).
-  const pills = dock.getByRole("navigation", { name: "Pages" }), tabs = dock.getByRole("navigation", { name: "Main menu" });
+  const pills = header.getByRole("navigation", { name: "Sections" }), tabs = dock.getByRole("navigation", { name: "Main menu" });
   await expect(pills.getByRole("link")).toHaveText(["All", "Communities", "Courses", "Products"]);
   await expect(pills.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
   await expect(pills.getByRole("link", { name: "Courses" })).toHaveAttribute("href", "/discover?q=prayer&type=course");
@@ -54,11 +54,13 @@ test("free app phone menu: profile, Discover pill, app search, type pills, botto
   // The open tab and pill draw the plain outline icon, no fill (founder, 11 Dec 2026), on their soft selection pill; closed ones have no pill.
   const look = (link: Locator) => link.evaluate((el) => {
     const svg = el.querySelector("svg")!, style = getComputedStyle(svg);
-    const pill = [el, ...el.querySelectorAll("span")].some((node) => { const bg = getComputedStyle(node).backgroundColor; return bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"; });
+    const filled = (bg: string) => bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent";
+    // The bottom bar draws the open tab's selection on a ::before (the 58px bar), the earlier bar on a span.
+    const pill = [el, ...el.querySelectorAll("span")].some((node) => filled(getComputedStyle(node).backgroundColor)) || filled(getComputedStyle(el, "::before").backgroundColor);
     return { kind: svg.getAttribute("data-nav-icon"), fill: style.fill, opacity: style.fillOpacity, pill };
   });
-  for (const open of [tabs.getByRole("link", { name: "Discover" }), pills.getByRole("link", { name: "All" })]) expect(await look(open)).toEqual({ kind: "open", fill: "none", opacity: "1", pill: true });
-  for (const closed of [tabs.getByRole("link", { name: "Library" }), pills.getByRole("link", { name: "Courses" })]) expect(await look(closed)).toEqual({ kind: "closed", fill: "none", opacity: "1", pill: false });
+  for (const open of [tabs.getByRole("link", { name: "Discover" })]) expect(await look(open)).toEqual({ kind: "open", fill: "none", opacity: "1", pill: true });
+  for (const closed of [tabs.getByRole("link", { name: "Library" })]) expect(await look(closed)).toEqual({ kind: "closed", fill: "none", opacity: "1", pill: false });
   // The desktop type pills are not shown on a phone.
   await expect(page.getByRole("navigation", { name: "Type" })).toBeHidden();
   await expectMenuTargets(page);
@@ -84,7 +86,7 @@ test("free app phone menu: profile, Discover pill, app search, type pills, botto
   await expect(tabs.getByRole("link", { name: "Bible" })).toHaveAttribute("aria-current", "page");
   await page.goto("/coming-soon/bible");
   await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
-  await expect(header.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Scripture" })).toHaveAttribute("aria-current", "page");
+  await expect(header.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Read", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(tabs.getByRole("link", { name: "Bible" })).toHaveAttribute("aria-current", "page");
   await expect(pills.getByRole("link")).toHaveText(["Read", "Plans", "Bookmarks"]);
   await expectMenuTargets(page);

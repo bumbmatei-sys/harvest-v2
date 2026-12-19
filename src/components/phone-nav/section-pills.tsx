@@ -16,7 +16,7 @@ import { PhoneSectionPillsEarlier } from "./section-pills-earlier";
  * tabs (it follows a sideways swipe of the content, see section-swipe.ts); until it is measured the open tab carries its own bar. A section with other pages makes its
  * open tab the page menu ("People ▾"): tapping it lists the section's pages with an icon each, the open one checked; tapping another tab switches section.
  */
-const tab = "relative flex h-[45px] shrink-0 items-center gap-1 px-px text-[13px] font-medium tracking-[-0.2px] whitespace-nowrap text-[var(--hv-tab)] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-[15px]";
+const tab = "relative flex h-[45px] min-w-11 shrink-0 items-center gap-1 px-px text-[13px] font-medium tracking-[-0.2px] whitespace-nowrap text-[var(--hv-tab)] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-[15px]";
 const tabOpen = "font-[650] text-[var(--hv-tab-active)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-[4px] after:bg-[var(--hv-underline)] group-data-[indicator=ready]/pills:after:hidden";
 
 /** The page menu's icons from the founder's reference (the registry's own icons stay for every other menu). */

@@ -13,6 +13,8 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { unifiedNavEnabled } from "@/server/unified-nav";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
 export const dynamic = "force-dynamic";
@@ -32,11 +34,11 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
   const [notes, courses, communities, create] = await Promise.all([catalog ? listMyNotes(db, session.user.id) : [], catalog ? listMyLearning(db, session.user.id) : [],
     communitiesEnabled() ? joinedCommunities(db, session.user.id) : [], freeCreateOptions(db, session.user.id)]);
   const rows = personalActivity({ notes, courses, communities }, kind);
-  const phone: FreePhoneProps = { tab: "home", page: "activity", signedIn: true, name: session.user.name, returnTo: "/account/activity", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "home", page: "activity", signedIn: true, name: session.user.name, returnTo: "/account/activity", create };
   const meta = (row: PersonalActivityRow) => row.kind === "note" ? (row.course ? t("noteIn", { course: row.course }) : t("note"))
     : row.kind === "course" ? t("lessons", { count: row.completed }) : t("member");
   return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4" data-personal-activity="">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>

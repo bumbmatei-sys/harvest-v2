@@ -1,0 +1,47 @@
+import { notFound } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getDb } from "@/db/client";
+import { communitiesEnabled } from "@/server/communities-mode";
+import { freeCreateOptions } from "@/server/free-create";
+import { pageSession } from "@/server/page-session";
+import { parseEventView, personalEventList } from "@/server/personal-events";
+import { serverNow } from "@/server/event-page";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { EmptyState } from "@/components/empty-state";
+import { InlineRsvp } from "@/components/events/inline-rsvp";
+import { EventsScreen } from "@/components/communities/phone/events";
+import { toPhoneEvents } from "@/lib/phone-events";
+import { EventCard } from "@/components/events/event-card";
+import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { unifiedNavEnabled } from "@/server/unified-nav";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
+import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+
+export const dynamic = "force-dynamic";
+export const metadata = { robots: { index: false, follow: false } };
+
+/**
+ * The free app's Events tab: Upcoming, Going and Past (the page URL is the state; the phone pills switch it). Read across the person's joined communities
+ * through each ministry's own member event list (no new tables). An event opens on its community page, where RSVP and the join link already live.
+ */
+export default async function PersonalEventsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  if (!communitiesEnabled()) notFound();
+  const session = await pageSession("personal"), db = getDb(), view = parseEventView((await searchParams).view), now = serverNow();
+  const t = await getTranslations("PersonalHome.events"), brand = (await getTranslations("Invitations"))("personalBrand");
+  const [events, create] = await Promise.all([personalEventList(db, session.user.id, view, now), freeCreateOptions(db, session.user.id)]);
+  if (events === undefined) notFound();
+  const locale = await getLocale(), rows = events.map(({ event, slug, tenantId }) => ({ ...toPhoneEvents([event], now, locale)[0], tenantId, slug }));
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
+  return <DiscoverFrame signedIn tab="events" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName={freePhoneHeaderClass(phone.unified)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <div className="cp lg:hidden" data-personal-events={view}><EventsScreen bare events={rows} emptyText={t(`${view}Empty`)} /></div>
+    <div className="space-y-4 max-lg:hidden" data-personal-events-desktop={view}>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
+      {events.length ? <ul className="space-y-3">{events.map(({ event, slug, tenantId }) => <li key={`${slug}:${event.id}`}>
+        <EventCard event={event} now={now} href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} className="rounded-2xl shadow-soft" tile="calendar" />
+        {view !== "past" && <InlineRsvp tenantId={tenantId} event={event} />}
+      </li>)}</ul> : <EmptyState illustration="emptyFiles" size="compact" title={t(`${view}Empty`)} />}
+    </div>
+  </DiscoverFrame>;
+}
