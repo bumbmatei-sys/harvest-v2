@@ -1,7 +1,7 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { markTraversal } from "@/lib/traversal";
-import { load, reachable, recall, remember, STORAGE_KEY, type Positions } from "@/lib/scroll-memory";
+import { adoptUser, load, reachable, recall, remember, STORAGE_KEY, userKey, type Positions } from "@/lib/scroll-memory";
 
 const WAIT_MS = 1500, STEP_MS = 50;
 const addressKey = () => window.location.pathname + window.location.search;
@@ -11,7 +11,9 @@ const addressKey = () => window.location.pathname + window.location.search;
  * restore. The position is saved as the person scrolls (per address); on Back or Forward the new page is given up to 1.5 s to grow tall enough, then scrolled
  * there, and any touch, wheel or key press by the person ends the wait at once. A new visit by a link is left alone (it starts at the top, as before).
  */
-export function ScrollMemory() {
+export function ScrollMemory({ user }: { user?: string }) {
+  // Before anything reads what the tab remembered (layout effects run before every passive effect): a different person than last time starts clean.
+  useLayoutEffect(() => { adoptUser(window.sessionStorage, userKey(user)); }, [user]);
   useEffect(() => {
     const main = document.getElementById("main-content");
     if (!main) return;

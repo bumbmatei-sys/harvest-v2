@@ -469,7 +469,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {/* Keeps the title pill centred when the page has no header actions (the prototype's 38px spacer). */}
         {phone && !pills && <span aria-hidden="true" className="size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
       </header>
-      <ScrollMemory />
+      <ScrollMemory user={email} />
       {/* Phone section swipe: sideways drags belong to the page, up-and-down and pinch stay with the browser. The pills it moves sit in the header. */}
       <main ref={attachSurface} id="main-content" data-section-swipe-surface={swipeEnabled ? "" : undefined} className={cn("min-h-0 flex-1 overflow-y-auto", swipeEnabled && "max-lg:touch-pan-y max-lg:touch-pinch-zoom")}>
         {/* Workspace screens use the full width beside the sidebar with compact gutters

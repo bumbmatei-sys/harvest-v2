@@ -45,3 +45,28 @@ describe("remembered views (U01-09)", () => {
     expect(recallView(undefined, "ledger:t", ledgerFiltersSchema)).toBeNull();
   });
 });
+
+import { adoptUser, userKey } from "../../src/lib/scroll-memory";
+describe("what a tab remembers is for one person (U01-09)", () => {
+  const store = (seed: Record<string, string> = {}) => {
+    const data = new Map(Object.entries(seed));
+    return { get length() { return data.size; }, key: (index: number) => [...data.keys()][index] ?? null, getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key), data };
+  };
+  it("labels people without keeping their address", () => {
+    expect(userKey("a@example.test")).not.toContain("example");
+    expect(userKey("a@example.test")).toBe(userKey("a@example.test"));
+    expect(userKey("a@example.test")).not.toBe(userKey("b@example.test"));
+    expect(userKey(undefined)).toBe("anonymous");
+  });
+  it("keeps the saved scroll and filters for the same person and clears them for another", () => {
+    const storage = store({ "hv:scroll": "[[\"/a\",5]]", "hv:view:ledger:t": "{}", "other": "keep" });
+    expect(adoptUser(storage, "u1")).toBe(false); // first visit: nothing was known, only the label is set
+    storage.setItem("hv:scroll", "[[\"/a\",5]]"); storage.setItem("hv:view:ledger:t", "{\"type\":\"expense\"}");
+    expect(adoptUser(storage, "u1")).toBe(false);
+    expect(storage.data.get("hv:view:ledger:t")).toBe("{\"type\":\"expense\"}");
+    expect(adoptUser(storage, "u2")).toBe(true);
+    expect([...storage.data.keys()].sort()).toEqual(["hv:user", "other"]);
+    expect(storage.data.get("hv:user")).toBe("u2");
+  });
+  it("does nothing when storage is unavailable", () => expect(adoptUser(undefined, "u1")).toBe(false));
+});

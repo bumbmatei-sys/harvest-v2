@@ -20,3 +20,24 @@ export function load(storage: Pick<Storage, "getItem"> | undefined): Positions {
     return Array.isArray(parsed) ? parsed.filter((entry): entry is [string, number] => Array.isArray(entry) && typeof entry[0] === "string" && Number.isFinite(entry[1])).slice(-KEEP) : [];
   } catch { return []; }
 }
+
+/** An opaque, non-reversible-enough label for who is signed in, so what this tab remembered is never shown to someone else (U01-09). Not a security hash. */
+export function userKey(identity: string | undefined): string {
+  let hash = 5381;
+  for (let index = 0; index < (identity ?? "").length; index++) hash = ((hash << 5) + hash + (identity as string).charCodeAt(index)) | 0;
+  return identity ? `u${(hash >>> 0).toString(36)}` : "anonymous";
+}
+const USER_KEY = "hv:user", PREFIXES = ["hv:view:", STORAGE_KEY];
+/** When a different person is signed in than the one this tab remembered for, forget the saved scroll positions and list filters. Returns whether it cleared. */
+export function adoptUser(storage: Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length"> | undefined, key: string): boolean {
+  try {
+    if (!storage) return false;
+    const known = storage.getItem(USER_KEY);
+    if (known === key) return false;
+    const doomed: string[] = [];
+    for (let index = 0; index < storage.length; index++) { const name = storage.key(index); if (name && PREFIXES.some((prefix) => name.startsWith(prefix))) doomed.push(name); }
+    for (const name of doomed) storage.removeItem(name);
+    storage.setItem(USER_KEY, key);
+    return known !== null && doomed.length > 0;
+  } catch { return false; }
+}
