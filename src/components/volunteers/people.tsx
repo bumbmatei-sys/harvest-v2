@@ -18,7 +18,7 @@ export function PersonAvatars({ names, max = 3 }: { names: (string | null)[]; ma
   if (!names.length) return null;
   const label = names.map((name) => name ?? t("volunteer")).join(", ");
   return <AvatarGroup aria-label={label} role="img" className="-space-x-1" data-person-avatars="">
-    {names.slice(0, max).map((name, index) => <Avatar key={index} size="sm"><AvatarFallback className="text-[10px]">{initials(name)}</AvatarFallback></Avatar>)}
+    {names.slice(0, max).map((name, index) => <Avatar key={index} size="sm"><AvatarFallback>{initials(name)}</AvatarFallback></Avatar>)}
     {names.length > max && <AvatarGroupCount className="text-xs">{t("morePeople", { count: names.length - max })}</AvatarGroupCount>}
   </AvatarGroup>;
 }

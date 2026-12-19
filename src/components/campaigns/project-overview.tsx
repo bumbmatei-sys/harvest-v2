@@ -41,7 +41,7 @@ export function ProjectOverview({ tiles: figures, events, milestones, descriptio
       {milestones.length ? <ItemGroup>{milestones.map((entry) => <div key={entry.id} role="listitem"><Item size="sm" asChild>
         <button type="button" className="w-full text-start" onClick={() => setSheet({ milestone: entry })}>
           <ItemMedia className="size-11 flex-col rounded-lg border bg-muted text-xs leading-none tabular-nums" data-date-box="">
-            {entry.dueDate ? <><b className="text-[10px] font-semibold uppercase text-muted-foreground">{format.dateTime(day(entry.dueDate), { month: "short", timeZone: "UTC" })}</b><span className="text-base font-semibold">{day(entry.dueDate).getUTCDate()}</span></> : <Flag className="size-4" aria-hidden="true" />}
+            {entry.dueDate ? <><b className="text-xs font-semibold uppercase text-muted-foreground">{format.dateTime(day(entry.dueDate), { month: "short", timeZone: "UTC" })}</b><span className="text-base font-semibold">{day(entry.dueDate).getUTCDate()}</span></> : <Flag className="size-4" aria-hidden="true" />}
           </ItemMedia>
           <ItemContent><ItemTitle className="break-words">{entry.title}</ItemTitle><ItemDescription>{entry.department}</ItemDescription></ItemContent>
           <ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions>

@@ -89,7 +89,7 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
                       <Icon aria-hidden="true" className="size-[19px]" />
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-muted-foreground text-[11px] [[data-unified-phone]_&]:max-lg:hidden">{group.label}</span>
+                      <span className="text-muted-foreground text-xs [[data-unified-phone]_&]:max-lg:hidden">{group.label}</span>
                       <p className="text-[15px] font-semibold leading-snug [[data-unified-phone]_&]:max-lg:text-sm [[data-unified-phone]_&]:max-lg:font-[550] [[data-unified-phone]_&]:max-lg:leading-[1.35]">{t(`kinds.${row.kind}`)}</p>
                       <p className="text-muted-foreground mt-1 text-sm break-words [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{line(row)}</p>
                     </div>

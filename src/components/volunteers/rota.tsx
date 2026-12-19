@@ -73,9 +73,9 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
         shift: <div className="flex min-w-0 flex-col" data-shift-row={slot.title}>
           <button type="button" className="truncate text-start font-medium underline-offset-4 outline-none hover:underline focus-visible:underline max-md:min-h-11" onClick={() => setOpen(slot.id)}>{slot.title}</button>
           <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground"><span className="truncate">{role(slot)}</span>
-            {slot.open && <Badge variant="outline" className="h-5 px-1.5 text-[11px]">{t("open")}</Badge>}
-            {mine.assignment && <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">{t("you")}</Badge>}
-            {mine.request && <Badge variant="outline" className="h-5 px-1.5 text-[11px]">{t(mine.request.kind === "swap" ? "shift.pendingSwap" : "shift.pendingDecline")}</Badge>}</span>
+            {slot.open && <Badge variant="outline" className="h-5 px-1.5 text-xs">{t("open")}</Badge>}
+            {mine.assignment && <Badge variant="secondary" className="h-5 px-1.5 text-xs">{t("you")}</Badge>}
+            {mine.request && <Badge variant="outline" className="h-5 px-1.5 text-xs">{t(mine.request.kind === "swap" ? "shift.pendingSwap" : "shift.pendingDecline")}</Badge>}</span>
         </div>,
         time: <span className="whitespace-nowrap text-muted-foreground tabular-nums">{time(slot)}</span>,
         people: <div className="flex items-center justify-end gap-2.5 max-md:justify-start">

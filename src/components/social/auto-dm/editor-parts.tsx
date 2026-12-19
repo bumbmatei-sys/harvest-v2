@@ -45,7 +45,7 @@ export function RadioCards<T extends string>({ name, label, value, onChange, opt
           value === option.value && !option.disabled && "border-primary bg-primary/5", option.disabled && "cursor-not-allowed bg-muted/40 text-muted-foreground", !option.disabled && value !== option.value && "hover:bg-muted/50")}>
         <input type="radio" name={name} value={option.value} checked={value === option.value} disabled={option.disabled} onChange={() => onChange(option.value)} className="sr-only" />
         {option.icon && <span aria-hidden="true" className="mt-0.5 shrink-0 [&_svg]:size-4">{option.icon}</span>}
-        <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2 font-medium">{option.title}{option.badge && <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground">{option.badge}</span>}</span>
+        <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2 font-medium">{option.title}{option.badge && <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground">{option.badge}</span>}</span>
           {option.note && <span className="mt-0.5 block text-xs text-muted-foreground">{option.note}</span>}</span>
         {value === option.value && !option.disabled && <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />}
       </label>)}
