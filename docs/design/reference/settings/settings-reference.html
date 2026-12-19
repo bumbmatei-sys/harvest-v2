@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#151619;--card:#202125;--hover:#292a2f;--line:#303136;--text:#f2f2f4;--muted:#a1a3ad;--sub:#777b86;--accent:#8eaef8;--tile:#303238;--green:#87c8af;--red:#ee8888;--gold:#e4b96c;--shadow:#0005}
+body.light{color-scheme:light;--bg:#f4f5f7;--card:white;--hover:#f1f2f5;--line:#e4e6eb;--text:#191b22;--muted:#636976;--sub:#858b99;--tile:#eff1f5;--green:#248561;--red:#c13a40;--gold:#a77b32;--shadow:#1a203016}
+body{margin:0;background:#0d0e10;color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;text-align:inherit;padding:0;-webkit-tap-highlight-color:transparent;transition:background .15s,transform .15s}
+button:active{transform:scale(.985)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.42;cursor:default}
+#app{max-width:480px;margin:auto;background:var(--bg);height:100dvh;min-height:420px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+header{height:65px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:10px 17px;border-bottom:1px solid transparent;background:var(--bg);z-index:2}
+header h1{flex:1;font-size:19px;letter-spacing:-.6px;line-height:1.2;font-weight:650;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.round{width:39px;height:39px;display:grid;place-items:center;flex-shrink:0;border-radius:50%;background:var(--card);border:1px solid var(--line)}
+.round:hover,.item:hover,.theme:hover{background:var(--hover)}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 16px 35px;animation:enter .2s ease-out}
+main::-webkit-scrollbar{display:none}
+@keyframes enter{from{opacity:.2;transform:translateX(7px)}to{opacity:1;transform:none}}
+h2,h3,p{margin:0}
+h2{font-size:20px;letter-spacing:-.6px;line-height:1.3}
+h3{font-size:15px;letter-spacing:-.25px}
+p{color:var(--muted);font-size:13px;line-height:1.55}
+.small,small{font-size:12px;color:var(--muted);line-height:1.45}
+.muted{color:var(--muted)}
+.row,.between,.identity,.item,.tabs,.tag,.switchrow,.toolbar,.footnote{display:flex;align-items:center}
+.between{justify-content:space-between;gap:10px}
+.row{gap:11px}
+.grow{flex:1;min-width:0}
+.ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.identity{padding:15px;gap:13px;background:var(--card);border:1px solid var(--line);border-radius:17px;width:100%;margin:3px 0 15px}
+.identity h2{font-size:17px;font-weight:600;letter-spacing:-.35px}
+.identity p{font-size:13px;margin-top:3px}
+.avatar{display:grid;place-items:center;flex-shrink:0;width:49px;height:49px;border-radius:50%;font-size:16px;font-weight:550;letter-spacing:-.5px;background:#374c68;color:#d9e8ff;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.org{background:#393226;color:#f1ca83;border-radius:14px}
+.avatar.big{width:82px;height:82px;font-size:26px}
+.avatar.tiny{width:34px;height:34px;font-size:12px}
+.tag{display:inline-flex;font-size:11px;font-weight:550;gap:4px;padding:4px 8px;border-radius:6px;white-space:nowrap;color:var(--muted);background:var(--tile)}
+.tag.green{background:#79ba951b;color:var(--green)}
+.tag.blue{background:#87a9f51c;color:var(--accent)}
+.tag.gold{background:#deb3681a;color:var(--gold)}
+.tag.red{background:#e66a6a18;color:var(--red)}
+.tabs{gap:25px;border-bottom:1px solid var(--line);padding-left:2px;margin:0 0 19px}
+.tabs button{position:relative;font-size:14px;font-weight:550;padding:9px 0 13px;color:var(--muted)}
+.tabs button.active{color:var(--text)}
+.tabs button.active:after{content:"";position:absolute;bottom:-1px;height:2px;left:0;right:0;border-radius:2px;background:var(--text)}
+.group{margin:0 0 21px}
+.groupTitle{font-size:13px;font-weight:550;color:var(--muted);margin:0 0 8px 4px;letter-spacing:-.1px;display:flex;align-items:center;justify-content:space-between}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.item{width:100%;gap:12px;min-height:57px;padding:10px 13px;position:relative;transition:background .15s}
+.card>.item+.item:before,.card>.switchrow+.switchrow:before,.card>.field+.field:before,.card>.item+.switchrow:before,.card>.switchrow+.item:before{content:"";position:absolute;top:0;left:58px;right:0;height:1px;background:var(--line)}
+.tile{width:33px;height:33px;display:grid;place-items:center;background:var(--tile);border-radius:9px;flex-shrink:0;color:var(--text)}
+.tile svg{opacity:.94}
+.item .title,.switchrow .title{font-size:14px;font-weight:500;line-height:1.35;letter-spacing:-.12px}
+.item .detail,.switchrow .detail{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:3px}
+.value{font-size:13px;color:var(--muted);max-width:43%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.chev{color:var(--sub);flex-shrink:0;display:flex;align-items:center}
+.danger,.danger .title,.danger .tile{color:var(--red)}
+.danger .tile{background:#ed7d7d13}
+.danger .chev{color:var(--red)}
+.intro{margin:1px 3px 20px;font-size:14px;line-height:1.55}
+.note{font-size:12px;color:var(--muted);margin:8px 4px 0;line-height:1.5}
+.footnote{gap:7px;align-items:flex-start;color:var(--muted);font-size:12px;line-height:1.5;margin:12px 3px 19px}
+.footnote svg{flex-shrink:0;margin-top:1px}
+.field{position:relative;padding:13px 15px;display:block}
+.field>span:first-child{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-bottom:5px}
+.field input,.field textarea,.field select{background:transparent;border:none;outline:none;width:100%;font-size:16px;line-height:1.5;min-height:28px;padding:0;border-radius:0}
+.field select{font-size:15px;appearance:auto;padding-right:3px}
+.field textarea{resize:vertical;min-height:79px;display:block}
+.field input::placeholder,.field textarea::placeholder{color:var(--sub)}
+.field input[readonly]{color:var(--muted)}
+.field+.field:before{left:15px!important}
+.field:focus-within{background:var(--hover)}
+.field .hint{display:block;font-size:12px;color:var(--sub);margin-top:5px}
+.error{color:var(--red)!important}
+.good{color:var(--green)!important}
+.switchrow{padding:12px 14px;gap:12px;min-height:58px;position:relative;width:100%}
+.switchrow:before{left:15px!important}
+.switch{width:42px;height:25px;flex-shrink:0;border-radius:30px;background:#555860;position:relative;transition:background .22s}
+.switch:after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform .2s}
+.switch.on{background:var(--accent)}
+.switch.on:after{transform:translateX(17px)}
+.primary,.secondary,.destructive{min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;padding:11px 15px;width:100%;font-size:14px;font-weight:600;border-radius:12px;gap:8px}
+.primary{color:var(--bg);background:var(--text)}
+.secondary{background:var(--card);border:1px solid var(--line)}
+.destructive{background:#c64e56;color:white}
+.stack{display:flex;flex-direction:column;gap:9px;margin:15px 0}
+.textbtn{display:flex;align-items:center;justify-content:center;min-height:42px;gap:7px;color:var(--accent);font-size:14px;width:100%;text-align:center}
+.upload{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 22px}
+.upload .textbtn{min-height:28px;font-size:13px}
+.logo{width:26px;height:32px}
+.saved{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;min-height:25px;color:var(--muted);margin:8px 0}
+.saved svg{color:var(--green)}
+.banner{position:relative;background:linear-gradient(125deg,#243851,#465e78 50%,#b49a7b);height:138px;border-radius:14px;overflow:hidden;margin-bottom:10px}
+.banner img{width:100%;height:100%;object-fit:cover}
+.banner svg{width:100%;height:100%}
+.banner .edit{position:absolute;right:10px;bottom:10px;background:#111827bc;color:white;padding:7px 10px;border-radius:9px;font-size:12px;display:flex;align-items:center;gap:6px}
+.handle{display:flex;align-items:center;gap:3px;font-size:17px}
+.handle b{color:var(--muted);font-size:17px;font-weight:450}
+.handle input{flex:1;min-width:0}
+.linkbox{display:flex;align-items:center;gap:8px;background:var(--bg);margin:4px 13px 13px;padding:12px;border-radius:10px;border:1px solid var(--line)}
+.linkbox span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.linkbox button{display:grid;place-items:center;width:34px;height:34px;color:var(--muted)}
+.toolbar{gap:9px;margin-bottom:20px}
+.toolbar button{flex:1}
+.themegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.theme{border:1px solid var(--line);border-radius:13px;background:var(--card);padding:9px;font-size:12px;text-align:center;position:relative}
+.theme.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.themePreview{height:57px;border-radius:8px;margin-bottom:9px;padding:9px;overflow:hidden;position:relative}
+.themePreview i{display:block;border-radius:3px;height:5px;margin-bottom:5px}
+.themePreview i:nth-child(2){width:65%}
+.themePreview i:last-child{width:42%;height:11px;margin-top:9px}
+.modegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:22px}
+.mode{border:1px solid var(--line);border-radius:13px;background:var(--card);padding:15px 5px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:13px}
+.mode.active{border-color:var(--accent);color:var(--accent)}
+.meter{height:5px;background:var(--line);border-radius:10px;margin-top:10px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:10px;background:var(--accent)}
+.pad{padding:15px}
+.pad+.pad{border-top:1px solid var(--line)}
+.search{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:13px;margin:0 0 20px}
+.search input{background:none;border:0;outline:0;flex:1;width:100%;min-width:0;font-size:16px}
+.search svg{color:var(--muted)}
+.search .clear{display:grid;place-items:center;color:var(--muted)}
+.sectionlabel{font-size:11px;color:var(--sub);margin:4px 0}
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;z-index:20;background:#0008;backdrop-filter:blur(3px);animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet{background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:23px 23px 0 0;padding:10px 18px max(23px,env(safe-area-inset-bottom));max-height:90%;overflow:auto;animation:sheet .23s ease-out}
+@keyframes sheet{from{transform:translateY(100%)}to{transform:none}}
+.grip{width:35px;height:4px;border-radius:10px;background:var(--line);margin:0 auto 17px}
+.sheet h2{font-size:20px;margin-bottom:10px}
+.sheet p{margin-bottom:17px}
+.sheet .stack{margin-bottom:0}
+#toast{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;font-weight:550;box-shadow:0 7px 30px #0004;border-radius:30px;padding:12px 18px;z-index:50;max-width:92%;width:max-content;display:flex;align-items:center;gap:8px;animation:fade .18s}
+.center{text-align:center}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:9px;padding:30px 19px}
+.empty .tile{width:50px;height:50px;border-radius:15px;margin-bottom:5px}
+.segment{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin:0 0 19px}
+.segment button{flex:1;text-align:center;font-size:13px;padding:8px;border-radius:8px;color:var(--muted)}
+.segment button.active{background:var(--tile);color:var(--text)}
+.check{display:grid;place-items:center;color:var(--accent)}
+.splash{display:flex;min-height:70dvh;align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:20px}
+.splash .logo{width:45px;height:53px}
+.splash .primary{margin-top:15px}
+.badgeDot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.photoRow{display:flex;align-items:center;gap:12px;padding:14px}
+.photoRow .avatar{width:54px;height:54px}
+.publicPreview{overflow:hidden;position:relative;border-radius:19px;border:1px solid var(--line);background:var(--card);margin-bottom:18px}
+.publicPreview .banner{border-radius:0;margin:0;height:155px}
+.publicPreview .avatar{margin:-37px auto 12px;position:relative;border:4px solid var(--card)}
+.publicPreview .content{padding:0 20px 20px;text-align:center}
+.publicPreview .content p{margin-top:8px}
+.publicPreview .content button{margin-top:10px}
+.price{font-size:28px;letter-spacing:-1px;font-weight:650}
+.checkline{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:10px 0}
+.checkline svg{color:var(--green)}
+.chip{padding:7px 12px;border-radius:40px;border:1px solid var(--line);font-size:12px;background:var(--card);white-space:nowrap}
+.chip.active{background:var(--text);color:var(--bg)}
+.chips{display:flex;gap:7px;overflow:auto;scrollbar-width:none;margin-bottom:16px}
+@media(min-width:600px){#app{border-inline:1px solid var(--line)}}
+@media(max-width:350px){main{padding-inline:12px}.item{padding-inline:11px;gap:9px}.item .title{font-size:13px}.value{max-width:35%}.tile{width:30px;height:30px}.identity{padding:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const app=document.getElementById('app'),$=s=>document.querySelector(s);
+const P={
+back:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',close:'M6 6l12 12M6 18L18 6',check:'M5 12l4 4L19 6',plus:'M12 5v14M5 12h14',search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+account:'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21v-2a6 6 0 0 1 6-6h2M16 18l2 2 4-5',
+people:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 3a5 5 0 0 1 5 5v2',
+church:'M3 21h18M5 21V10l7-5 7 5v11M12 1v6M9 3h6M10 21v-6a2 2 0 0 1 4 0v6',
+book:'M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15',
+heart:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-5 5 1 11 8 16 7-5 13-11 8-16Z',
+globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 6-6 14 0 20 6-6 6-14 0-20',
+grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+calendar:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h3m4 0h3m-10 3h3',
+lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+mail:'M3 5h18v14H3zM3 6l9 7 9-7',
+home:'M3 11l9-8 9 8v10H3zM10 21v-7h4v7',
+message:'M3 4h18v14H9l-6 4zM7 9h10m-10 4h6',
+folder:'M3 5h7l2 3h9v12H3z',
+money:'M12 2v20M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',
+pen:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 10h18c0-3-3-3-3-10M10 21h4',
+shield:'M12 2l9 4v6q0 6-9 10Q3 18 3 12V6zM8 12l3 3 5-6',
+palette:'M12 2a10 10 0 1 0 0 20h1a2 2 0 0 0 0-4 2 2 0 0 1 0-4h5a4 4 0 0 0 4-4A10 10 0 0 0 12 2M7 9h.1M11 6h.1M16 7h.1M6 14h.1',
+link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
+copy:'M9 9h12v12H9zM15 5V3H3v12h2',
+download:'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4',
+upload:'M12 16V4m-5 5 5-5 5 5M4 17v4h16v-4',
+trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+logout:'M9 3H4v18h5M10 12h12m-5-5 5 5-5 5',
+help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2l-2 2v2M12 18h.1',
+info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7h.1',
+building:'M3 21h18M5 21V3h11v18M16 9h4v12M8 7h1m3 0h1m-5 4h1m3 0h1m-5 4h1m3 0h1M9 21v-3h3v3',
+pin:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0M14 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+phone:'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2',
+monitor:'M3 3h18v13H3zM12 16v5m-5 0h10',
+sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2',
+moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
+receipt:'M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2zM9 9h6m-6 4h6m-6 4h3',
+card:'M3 5h18v14H3zM3 10h18M7 15h4',
+database:'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0M3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0',
+chart:'M4 20V10m5 10V4m5 16v-7m5 7V7',
+settings:'M4 7h16M4 17h16M8 4v6m8 4v6',
+image:'M3 4h18v16H3zM8 9h.1M3 17l5-5 4 4 3-3 6 6',
+network:'M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3',
+history:'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2',
+key:'M14 9a5 5 0 1 1-5-5 5 5 0 0 1 5 5ZM12 12l9 9m-4-4 3-3m-6 0 3-3',
+eye:'M2 12q10-15 20 0-10 15-20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+send:'M3 3l18 9-18 9 3-9zM6 12h15',
+at:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 8v6a3 3 0 0 0 6 0v-2a10 10 0 1 0-5 8',
+file:'M5 2h9l5 5v15H5zM14 2v6h6M9 12h6m-6 4h6',
+star:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'
+};
+function ic(k,n=19){return `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]||P.grid}"/></svg>`}
+const logo=`<svg class="logo" viewBox="0 0 24 30" fill="#edbe67" shape-rendering="crispEdges"><path d="M10 1h4v3h2v5h-3v3h-2V9H8V4h2zM2 7h4v2h3v3h2v4H7v-2H4v-3H2zM22 7h-4v2h-3v3h-2v4h4v-2h3v-3h2zM2 15h4v2h3v2h2v4H7v-2H4v-3H2zM22 15h-4v2h-3v2h-2v4h4v-2h3v-3h2zM11 12h2v17h-2z"/></svg>`;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const init=n=>String(n||'H').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
+const langs=['English','Română','Deutsch','Español','Français','Português','Kiswahili'];
+const currencies=['USD · US Dollar','EUR · Euro','RON · Romanian Leu','GBP · British Pound','CAD · Canadian Dollar','AUD · Australian Dollar','TZS · Tanzanian Shilling','INR · Indian Rupee','BRL · Brazilian Real','CHF · Swiss Franc','ZAR · South African Rand'];
+const zones=[...new Set(['Europe/Bucharest','America/New_York','Europe/Berlin','UTC',...(Intl.supportedValuesOf?Intl.supportedValuesOf('timeZone'):[])])];
+const types=['Church','Evangelist','Missionary','Ministry / nonprofit','Christian creator','Other'];
+const themes=[['Original','#8eaef8','#22252e'],['Graphite','#b2b6bf','#282a2d'],['Ocean','#55b8e3','#16303d'],['Violet','#b09af8','#312947'],['Rose','#ed8eab','#402830'],['Forest','#73c6a2','#203a32'],['Amber','#e6b96f','#3c3020'],['Indigo','#8d99ff','#262948'],['Sky','#78c8ee','#203c4a'],['Coral','#ec927d','#432c29'],['Mint','#72d7c9','#233c3c'],['Sand','#cab397','#3a332a']];
+let V={},photos={},stack=[],page='root',tab='ministry',role='Owner',fn=[],toastTimer,autoTimer,selectedMember=0,selectedModule='',selectedProvider='',selectedCommunity=0,selectedLocation=0,memberFilter='All',selectedMinistry=0;
+let members,invites,locations,communities,connections,logs,deleted,ministries,devices,blocked;
+function defaults(){
+V={
+name:'Paul Grant',email:'paul@example.com',city:'Cluj-Napoca',country:'Romania',bio:'Preaching the Gospel. Making disciples.',language:'English',mode:'Night',theme:'Original',date:'DD/MM/YYYY',timeFormat:'24 hour',week:'Monday',visibility:'Private',dm:'People in my communities',org:'Grace Church',handle:'gracechurch',type:'Missionary',description:'Preaching the Gospel and making disciples around the world.',denomination:'Non-denominational',orgEmail:'hello@example.com',orgPhone:'',website:'https://gracechurch.com',timezone:'Europe/Bucharest',currency:currencies[0],orgLang:'English',orgDate:'DD/MM/YYYY',orgWeek:'Monday',published:false,locked:false,publicEmail:false,publicPhone:false,publicWebsite:true,publicDescription:true,showEvents:true,showGive:true,showCourses:true,listing:false,brandColor:'#DAB471',brandStyle:'Original',fund:'General ministry',fiscal:'January',receipt:'Thank you for partnering with us.',paymentCurrency:currencies[0],digest:'Daily',quiet:false,quietFrom:'22:00',quietTo:'08:00',calendar:true,calendarToken:'preview-7182',twoYears:true,tracking:false,memberRole:'Member',newEmail:'',communityVisibility:'Members',plan:'Free',socialInstagram:'https://instagram.com/',socialFacebook:'',socialYoutube:'',socialTiktok:'',socialThreads:'',socialOther:'',orgId:'HVT-81F2-40D7',owner:'Paul Grant',created:'December 2026',adminAlerts:true,showAddress:false,bank:false,online:false
+};
+photos={};
+members=[{name:'Paul Grant',email:'paul@example.com',role:'Owner'},{name:'Ruth Lane',email:'ruthlane@example.com',role:'Member'},{name:'Daniel Grant',email:'daniel@example.com',role:'Member'}];
+invites=[{email:'ruth@example.com',role:'Member'}];
+locations=[{name:'Main location',city:'Cluj-Napoca',country:'Romania',address:'',region:'Cluj',postal:'',times:'',primary:true}];
+communities=[{name:'Discipleship community',display:'Paul Grant',bio:'',visibility:'Members',language:'English',link:''},{name:'Young Adults',display:'Paul',bio:'',visibility:'Members',language:'English',link:''}];
+connections={Instagram:true,Facebook:true,Google:false,Microsoft:false,YouTube:false,Threads:false,TikTok:false,WhatsApp:false,SMS:false,Stripe:false,'Custom domain':false,'External website':false};
+logs=[['Ministry created','Paul Grant · Example activity'],['Profile updated','Paul Grant · Example activity'],['Invitation prepared','Paul Grant · Example activity']];
+deleted=['Outreach contact list','Summer outreach draft'];
+ministries=[{name:'Grace Church',role:'Owner'},{name:'Open Fields',role:'Member'}];
+devices=[{name:'Galaxy S22 Ultra',detail:'Android · Current device',current:true},{name:'Galaxy Tab S9+',detail:'Android · Example session'}];
+blocked=['Example member'];
+page='root';tab='ministry';role='Owner';stack=[];memberFilter='All';applyTheme()
+}
+function applyTheme(){
+document.body.classList.toggle('light',V.mode==='Day'||V.mode==='System'&&matchMedia('(prefers-color-scheme:light)').matches);
+document.documentElement.style.setProperty('--accent',(themes.find(t=>t[0]===V.theme)||themes[0])[1])
+}
+function bind(f){fn.push(f);return `run(${fn.length-1})`}
+function run(i){if(fn[i])fn[i]()}
+function btn(t,f,c='primary',disabled=false){return `<button class="${c}" onclick="${bind(f)}" ${disabled?'disabled':''}>${t}</button>`}
+function tag(t,c=''){return `<span class="tag ${c}">${esc(t)}</span>`}
+function tile(k){return `<span class="tile">${ic(k,18)}</span>`}
+function avatar(name,key='',c=''){return `<span class="avatar ${c}">${photos[key]?`<img alt="" src="${photos[key]}">`:key==='org'?logo:esc(init(name))}</span>`}
+function row(t,k,f,v='',d='',c=''){
+return `<button class="item ${c}" onclick="${bind(f)}">${tile(k)}<span class="grow"><span class="title">${esc(t)}</span>${d?`<span class="detail">${esc(d)}</span>`:''}</span>${v?`<span class="value">${esc(v)}</span>`:''}<span class="chev">${ic('right',16)}</span></button>`
+}
+function info(t,v,k='info'){return `<div class="item">${tile(k)}<span class="grow"><span class="title">${esc(t)}</span></span><span class="value" style="max-width:55%">${esc(v)}</span></div>`}
+function group(t,html,n=''){return `<div class="group">${t?`<div class="groupTitle">${esc(t)}</div>`:''}<div class="card">${html}</div>${n?`<p class="note">${esc(n)}</p>`:''}</div>`}
+function intro(t){return `<p class="intro">${esc(t)}</p>`}
+function note(t,k='info'){return `<div class="footnote">${ic(k,16)}<span>${esc(t)}</span></div>`}
+function field(key,t,ph='',type='text',opts={}){
+let value=V[key]??'';
+return `<label class="field"><span>${esc(t)}</span>${type==='textarea'?`<textarea maxlength="${opts.max||800}" placeholder="${esc(ph)}" oninput="edit('${key}',this.value)" onblur="commitField('${key}',this)">${esc(value)}</textarea>`:`<input type="${type}" value="${esc(value)}" placeholder="${esc(ph)}" maxlength="${opts.max||200}" ${opts.readonly?'readonly':''} oninput="edit('${key}',this.value)" onblur="commitField('${key}',this)">`}${opts.hint?`<span class="hint">${esc(opts.hint)}</span>`:''}</label>`
+}
+function select(key,t,list){return `<label class="field"><span>${esc(t)}</span><select onchange="setValue('${key}',this.value,true)">${list.map(v=>`<option ${V[key]===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`}
+function sw(key,t,d='',def=true,refresh=false){
+if(V[key]===undefined)V[key]=def;
+return `<button role="switch" aria-checked="${!!V[key]}" class="switchrow" onclick="${bind(()=>{V[key]=!V[key];record(t);if(refresh)render(true);else{let el=document.querySelector('[data-switch="'+key+'"]');if(el){el.classList.toggle('on',V[key]);el.parentElement.setAttribute('aria-checked',V[key])}saved()}})}"><span class="grow"><span class="title">${esc(t)}</span>${d?`<span class="detail">${esc(d)}</span>`:''}</span><span data-switch="${key}" class="switch ${V[key]?'on':''}"></span></button>`
+}
+function edit(k,v){V[k]=v;let s=$('#saveStatus');if(s)s.innerHTML='Editing…'}
+function commitField(k,el){
+if(!el.checkValidity()||(['name','org'].includes(k)&&!el.value.trim())){if($('#saveStatus'))$('#saveStatus').innerHTML='<span class="error">Check the highlighted field</span>';el.style.boxShadow='0 1px var(--red)';return}
+el.style.boxShadow='';V[k]=el.value.trim();
+if(k==='org')ministries[0].name=V.org;
+if(k==='name'){members[0].name=V.name;V.owner=V.name}
+record('Updated '+k);saved()
+}
+function setValue(k,v,refresh=false){V[k]=v;record('Updated '+k);if(refresh)render(true);saved()}
+function record(t){logs.unshift([t,'Just now · Preview']);if(logs.length>35)logs.pop()}
+function saved(){let e=$('#saveStatus');if(!e)return;clearTimeout(autoTimer);e.innerHTML='Saving…';autoTimer=setTimeout(()=>{if($('#saveStatus'))$('#saveStatus').innerHTML=ic('check',15)+' Changes saved locally'},450)}
+function toast(t){clearTimeout(toastTimer);$('#toast')?.remove();let d=document.createElement('div');d.id='toast';d.setAttribute('role','status');d.innerHTML=ic('check',16)+esc(t);app.appendChild(d);toastTimer=setTimeout(()=>d.remove(),2800)}
+function go(p){stack.push({page,scroll:$('main')?.scrollTop||0});page=p;render()}
+function back(){if($('#overlay')){closeSheet();return}let h=stack.pop();page=h?.page||'root';render();if(h)$('main').scrollTop=h.scroll}
+function home(t=tab){tab=t;page='root';stack=[];render()}
+function sheet(t,html){closeSheet();let el=document.createElement('div');el.id='overlay';el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(t)}"><div class="grip"></div><div class="between"><h2>${esc(t)}</h2><button class="round" aria-label="Close" onclick="closeSheet()">${ic('close',17)}</button></div>${html}</div>`;el.onclick=e=>{if(e.target===el)closeSheet()};app.appendChild(el)}
+function closeSheet(){$('#overlay')?.remove()}
+function confirmAction(title,text,yes,done,danger=false){
+sheet(title,`<p>${esc(text)}</p><div class="stack">${btn(esc(yes),()=>{closeSheet();done()},danger?'destructive':'primary')}${btn('Cancel',closeSheet,'secondary')}</div>`)
+}
+function typedConfirm(title,text,word,done){
+sheet(title,`<p>${esc(text)}</p><p>Type <b style="color:var(--text)">${esc(word)}</b> to confirm.</p><div class="card"><label class="field"><span>Confirmation</span><input id="typed" autocomplete="off"></label></div><div class="stack">${btn('Confirm',()=>{if($('#typed').value!==word)return;closeSheet();done()},'destructive',true)}${btn('Cancel',closeSheet,'secondary')}</div>`);
+$('#typed').oninput=()=>$('.sheet .destructive').disabled=$('#typed').value!==word
+}
+function demo(t){sheet(t,`<p>This is an interactive design preview. No external service will be contacted and no real account will be changed.</p>${btn('Got it',closeSheet)}`)}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copied')}catch{sheet('Copy link',`<div class="card"><label class="field"><input id="copyfield" readonly value="${esc(t)}"></label></div><p style="margin-top:12px">Select and copy the address above.</p>`);$('#copyfield').select()}}
+function pickPhoto(k){let el=document.createElement('input');el.type='file';el.accept='image/png,image/jpeg,image/webp';el.onchange=()=>{let f=el.files[0];if(!f)return;if(f.size>8000000){toast('Choose an image below 8 MB');return}if(photos[k])URL.revokeObjectURL(photos[k]);photos[k]=URL.createObjectURL(f);render(true);toast('Image updated locally')};el.click()}
+function photo(k,t,n){return `<div class="upload">${avatar(n,k,'big '+(k==='org'?'org':''))}${btn(ic('image',16)+(photos[k]?'Change ':'Upload ')+t,()=>pickPhoto(k),'textbtn')}${photos[k]?btn('Remove',()=>{delete photos[k];render(true)},'textbtn danger'):''}</div>`}
+function empty(k,t,d){return `<div class="card empty">${tile(k)}<h3>${esc(t)}</h3><p>${esc(d)}</p></div>`}
+const personal=[
+['Identity',[['Profile','user','profile'],['Account','account','account'],['Community profiles','people','communities']]],
+['Preferences',[['Appearance','palette','appearance'],['Notifications','bell','notifications'],['Language and region','globe','language'],['Calendar sync','calendar','calendar']]],
+['Privacy',[['Privacy and permissions','shield','privacy'],['Security and devices','lock','security'],['Personal data','database','personalData']]],
+['Memberships',[['My ministries','church','ministries'],['Connected applications','link','personalApps']]],
+['Activity',[['Purchases and receipts','receipt','purchases']]],
+['Support',[['Help and support','help','help'],['Terms and privacy','file','legal'],['About Harvest','info','about']]],
+['Account actions',[['Sign out','logout','signout'],['Delete account','trash','deleteAccount']]]
+];
+const ministry=[
+['Ministry',[['Ministry details','building','details'],['Public identity','at','public'],['Branding','image','branding'],['Locations and service times','pin','locations']]],
+['Team',[['Members and access','people','members'],['Invitations','mail','invites'],['Ownership','key','ownership']]],
+['Workspace',[['General preferences','settings','general'],['Module setup','grid','modules'],['Connections','link','connections']]],
+['Finance',[['Financial preferences','money','finance'],['Payment connections','card','payments']]],
+['Organization',[['Church network','network','network'],['Referrals','send','referrals']]],
+['Subscription',[['Plan and usage','chart','plan'],['Billing','receipt','billing']]],
+['Administration',[['Data management','database','data'],['Activity and audit history','history','audit'],['Danger zone','trash','danger']]]
+];
+const lookup={};[...personal,...ministry].forEach(([g,items])=>items.forEach(([t,k,id])=>lookup[id]=[t,k]));
+const modules=[
+['People','user',[['Custom fields','text','Partner status, Follow-up date'],['Pipelines','text','New contacts, Ministry partners'],['Organizations','switch',true],['Duplicate handling','select',['Review before merging','Keep separate','Skip duplicate imports']],['Default contact visibility','select',['Team','Private','Assigned members']]]],
+['Projects','folder',[['Default project type','select',['General','Outreach','Mission trip','Event']],['Project statuses','text','Planned, Active, Completed'],['Default task view','select',['List','Board','Calendar']],['Include a budget','switch',true],['Use project templates','switch',true]]],
+['Finance','money',[['Currency','currency'],['Fiscal year begins','month'],['Expense categories','text','Transportation, Equipment, Accommodation'],['Income categories','text','Donations, Sales, Other'],['Require expense receipts','switch',false]]],
+['Giving','heart',[['Receipt footer','textarea','Thank you for partnering with us.'],['Default fund','text','General ministry'],['Show giving goal','switch',true],['Allow recurring gifts','switch',true],['Bank transfer','switch',false],['Online giving','switch',false]]],
+['Events','calendar',[['Registration','select',['Open','Approval required','Invite only']],['Default reminder','select',['24 hours before','1 hour before','1 week before','None']],['Allow guest registration','switch',true],['Calendar integration','switch',true]]],
+['Communities','people',[['Default access','select',['Approval required','Open','Invite only']],['Allow member posts','switch',true],['Require post approval','switch',false],['Enable member directory','switch',true],['Moderation alerts','switch',true]]],
+['Courses','book',[['Default enrollment','select',['Invite only','Open','Paid']],['Course access','select',['Lifetime','Limited period','While subscribed']],['Issue certificates','switch',false],['Allow lesson comments','switch',true]]],
+['Store','card',[['Checkout currency','currency'],['Guest checkout','switch',false],['Automatic digital delivery','switch',true],['Refund instructions','textarea','Contact the ministry for assistance.'],['Receipt emails','switch',true]]],
+['Inbox','message',[['Opening time','time','09:00'],['Closing time','time','17:00'],['Assignment','select',['Manual','Round robin','Unassigned']],['Automatic away reply','switch',false],['Away message','textarea','Thank you for reaching out. We will reply soon.']]],
+['Social','send',[['Posting days','text','Monday, Wednesday, Friday'],['Default posting time','time','10:00'],['Require approval','switch',false],['Allow team drafts','switch',true],['Posting time zone','zone']]],
+['Newsletter','mail',[['Sender name','text','Grace Church'],['Sender address','email','hello@example.com'],['Sending domain','text','example.com'],['Mailing address','textarea',''],['Track clicks','switch',false],['Track opens','switch',false]]],
+['Connect','network',[['Allow connection requests','switch',true],['Automatic welcome','switch',false],['Welcome message','textarea','Welcome! We are glad to connect with you.'],['Assign follow-ups','switch',true]]],
+['Community chat','message',[['Members can send messages','switch',true],['Allow attachments','switch',true],['Moderation alerts','switch',true],['New channels','select',['Admins only','Moderators','All members']]]],
+['Volunteers','heart',[['Allow self-registration','switch',true],['Require approval','switch',true],['Availability reminders','switch',true],['Assignment reminders','select',['24 hours before','2 hours before','None']]]],
+['Files','folder',[['Default sharing','select',['Private','Team','Anyone with a link']],['Allow downloads','switch',true],['Storage alerts','switch',true],['Alert threshold','select',['80%','90%','95%']]]],
+['Website','globe',[['Site title','text','Grace Church'],['Search description','textarea','Preaching the Gospel. Making disciples.'],['Allow search indexing','switch',true],['Custom domain','text',''],['Show Harvest branding','switch',true]]]
+];
+function canSee(id){
+if(tab==='personal'||role==='Owner')return true;
+if(role==='Admin')return !['ownership','network','plan','billing','danger'].includes(id);
+return ['details','public','locations','members','general'].includes(id)
+}
+function hint(id){return ({profile:V.name,account:V.email,communities:communities.length,appearance:V.mode,language:V.language,calendar:V.calendar?'On':'Off',security:devices.length+' devices',ministries:ministries.length,personalApps:'',details:V.type,public:'@'+V.handle,branding:'',locations:locations.length,members:members.length,invites:invites.length||'',ownership:V.owner,general:V.currency.split(' ')[0],modules:modules.length,connections:Object.values(connections).filter(Boolean).length+' linked',finance:V.currency.split(' ')[0],plan:V.plan,billing:'Coming soon'})[id]||''}
+function openSection(id){if(id==='signout'){confirmAction('Sign out?','This ends the current preview session.','Sign out',()=>{page='signedout';render()},true);return}go(id)}
+function root(){
+let w=tab==='ministry';
+return `<button class="identity" onclick="${bind(()=>go(w?'details':'profile'))}">${w?avatar(V.org,'org','org'):avatar(V.name,'person')}<span class="grow"><h2 class="ellipsis">${esc(w?V.org:V.name)}</h2><p class="ellipsis">${esc(w?'@'+V.handle:V.email)}</p></span>${tag(w?role:'Personal',w?'blue':'green')}<span class="chev">${ic('right',17)}</span></button>
+<div class="tabs">${['Ministry','Personal'].map(t=>`<button class="${tab===t.toLowerCase()?'active':''}" onclick="${bind(()=>home(t.toLowerCase()))}">${t}</button>`).join('')}</div>
+${(w?ministry:personal).map(([g,items])=>{let a=items.filter(x=>canSee(x[2]));return a.length?group(g,a.map(([t,k,id])=>row(t,k,()=>openSection(id),hint(id),'',['danger','signout','deleteAccount'].includes(id)?'danger':'')).join('')):''}).join('')}
+${w?group('Prototype controls',row('Preview as','eye',rolePicker,role), 'Switch roles to inspect how access changes.'):''}
+<div class="center"><small>Harvest · Interactive settings preview</small>${btn('Reset preview',()=>{defaults();render()},'textbtn')}</div>`
+}
+function rolePicker(){sheet('Preview as',intro('See which ministry settings each person can access.')+group('', ['Owner','Admin','Member'].map(r=>row(r,r==='Owner'?'key':'user',()=>{role=r;closeSheet();home('ministry')},r===role?'Selected':'')).join('')))}
+function communityFields(){
+let c=communities[selectedCommunity];return intro('These details apply only to '+c.name+'. Your personal profile stays unchanged.')+group('Community identity',objectField(c,'display','Display name')+objectField(c,'bio','Bio','textarea')+objectSelect(c,'language','Language',langs)+objectField(c,'link','Website','url')+objectField(c,'link2','Additional link','url')+objectField(c,'link3','Additional link','url'))+group('Visibility',objectSelect(c,'visibility','Who can see your profile',['Members','Private','Public']))+btn('Use personal profile details',()=>{c.display=V.name;c.bio=V.bio;render();toast('Profile details copied')},'secondary')
+}
+function objectField(obj,k,t,type='text'){
+let i=fn.push((val)=>{obj[k]=val;saved()})-1;
+return `<label class="field"><span>${esc(t)}</span>${type==='textarea'?`<textarea oninput="fn[${i}](this.value)">${esc(obj[k]||'')}</textarea>`:`<input type="${type}" value="${esc(obj[k]||'')}" placeholder="Add ${esc(t.toLowerCase())}" oninput="fn[${i}](this.value)">`}</label>`
+}
+function objectSelect(obj,k,t,list){let i=fn.push(v=>{obj[k]=v;saved()})-1;return `<label class="field"><span>${esc(t)}</span><select onchange="fn[${i}](this.value)">${list.map(v=>`<option ${obj[k]===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`}
+function appearance(){
+return `<div class="groupTitle">Mode</div><div class="modegrid">${[['System','monitor'],['Day','sun'],['Night','moon']].map(([m,k])=>btn(ic(k,24)+m,()=>{V.mode=m;applyTheme();render(true);saved()},'mode '+(V.mode===m?'active':''))).join('')}</div><div class="groupTitle">Theme</div><div class="themegrid">${themes.map(([n,c,b])=>btn(`<div class="themePreview" style="background:${b}"><i style="background:${c}"></i><i style="background:${c}80"></i><i style="background:${c}"></i></div>${esc(n)}`,()=>{V.theme=n;applyTheme();render(true);saved()},'theme '+(V.theme===n?'active':''))).join('')}</div>`+note('These preferences apply to your account. Your ministry’s public branding is managed separately.','user')
+}
+function notificationPage(){
+return group('Delivery methods',sw('inapp','In-app notifications')+sw('emails','Email notifications')+sw('push','Push notifications','Preview device preference',false)+select('digest','Email frequency',['Immediately','Daily','Weekly','Never']))+
+group('Personal activity',[['private','Private messages'],['community','Community activity'],['mentions','Mentions and replies'],['event','Event reminders'],['learning','Learning reminders'],['invitation','Invitations']].map(([k,t])=>sw('n'+k,t)).join(''))+
+group(V.org,[['Due tasks','due'],['Overdue tasks','overdue'],['Task assignments','assign'],['New contacts and responses','contacts'],['Follow-up reminders','follow'],['Donations','gifts'],['Project updates','project'],['Social messages and comments','social'],['Office activity','office'],['Volunteer activity','volunteer'],['Administrative alerts','admin']].map(([t,k])=>sw('mn'+k,t)).join(''),'Changes in this group apply only to this ministry.')+
+group('Quiet hours',sw('quiet','Enable quiet hours','Silence non-urgent alerts',false,true)+(V.quiet?field('quietFrom','From','','time')+field('quietTo','Until','','time'):''))+
+group('Overrides',row('Community notifications','people',()=>go('communityAlerts'))+row('Ministry notifications','church',()=>go('ministryAlerts')))+btn('Reset notification preferences',()=>confirmAction('Reset notifications?','Restore the default switches in this preview.','Reset',()=>{Object.keys(V).filter(k=>/^(mn|nprivate|ncommunity|nmentions|nevent|nlearning|ninvitation)/.test(k)).forEach(k=>delete V[k]);V.inapp=true;V.emails=true;V.push=false;V.quiet=false;V.digest='Daily';render();toast('Preferences reset')}),'secondary')
+}
+function changeEmail(){
+sheet('Change email',`<p>Verify the new address before replacing your existing sign-in email.</p><div class="card"><label class="field"><span>New email</span><input id="newmail" type="email" placeholder="you@example.com" required></label></div><div class="stack">${btn('Continue',()=>{let e=$('#newmail');if(!e.reportValidity()||!e.value.includes('.'))return;V.newEmail=e.value;sheet('Verify your email',`<p>Use the preview code 123456 to confirm ${esc(V.newEmail)}.</p><div class="card"><label class="field"><span>Verification code</span><input id="verify" inputmode="numeric" maxlength="6" placeholder="000000"></label></div><div class="stack">${btn('Verify email',()=>{if($('#verify').value!=='123456'){toast('Incorrect preview code');return}V.email=V.newEmail;closeSheet();render();toast('Email updated locally')})}</div>`)})}${btn('Cancel',closeSheet,'secondary')}</div>`)
+}
+function locationPage(){
+let l=locations[selectedLocation];if(!l)return '';
+return group('Location details',objectField(l,'name','Location name')+objectField(l,'country','Country')+objectField(l,'address','Street address')+objectField(l,'address2','Address line 2')+objectField(l,'city','City')+objectField(l,'region','State / County / Region')+objectField(l,'postal','Postal code'))+
+group('Gatherings',objectField(l,'times','Service times','textarea'),'Optional. Add each gathering on a separate line.')+
+group('Public listing',sw('showLoc'+selectedLocation,'Show on public page','Only share a public gathering location.',false))+
+`<div class="stack">${l.primary?tag('Primary location','green'):btn('Make primary location',()=>{locations.forEach(o=>o.primary=false);l.primary=true;render();toast('Primary location updated')},'secondary')}${btn('Remove location',()=>confirmAction('Remove location?','This location will be removed from the local preview.','Remove',()=>{locations.splice(selectedLocation,1);if(locations.length&&!locations.some(o=>o.primary))locations[0].primary=true;back()},true),'textbtn danger')}</div>`
+}
+function checkHandle(input){
+let v=input.value.toLowerCase().replace(/^@/,'');input.value=v;let problem=v.length<3||v.length>30?'Use 3–30 characters.':!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)?'Use letters, numbers and single hyphens.':['admin','harvest','support','help','settings','church','test'].includes(v)?'This address is reserved or taken.':'';
+$('#handleHint').innerHTML=problem?`<span class="error">${problem}</span>`:'<span class="good">Available in preview</span>';
+if(!problem){V.handle=v;$('#publicLink').textContent='theharvestos.com/@'+v;saved()}
+}
+function publicIdentity(){
+return intro('Your unique Harvest address is shared across your public pages, events and giving links.')+
+group('Ministry handle',`<label class="field"><span>Handle</span><div class="handle"><b>@</b><input id="handleInput" value="${esc(V.handle)}" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="checkHandle(this)" ${V.locked?'readonly':''}></div><span class="hint" id="handleHint">${V.locked?'Locked after first publication.':'3–30 characters · Letters, numbers and hyphens'}</span></label><div class="linkbox"><span id="publicLink">theharvestos.com/@${esc(V.handle)}</span><button aria-label="Copy public address" onclick="${bind(()=>copyText('https://theharvestos.com/@'+V.handle))}">${ic('copy',18)}</button></div>`)+
+group('Public page',row('Publication status','globe',()=>go('publishing'),V.published?'Published':'Draft')+row('Preview public page','eye',()=>go('preview'))+row('Edit public page','pen',()=>go('editor')))+
+group('Public information',sw('publicDescription','Show ministry description')+sw('publicWebsite','Show website')+sw('publicEmail','Show contact email','Your email is private by default.',false)+sw('publicPhone','Show phone number','Your phone is private by default.',false))+
+group('Visible sections',sw('showEvents','Upcoming events')+sw('showGive','Give button')+sw('showCourses','Courses and resources'))+
+(V.type==='Church'?group('Discovery',sw('listing','List in church directory','Requires a verified public location.',false)+row('Church locations','pin',()=>go('locations'))):'')+
+note('Publishing locks your handle permanently. Unpublishing does not release it. Availability is simulated here.','lock')
+}
+function banner(){
+return `<div class="banner">${photos.cover?`<img alt="Cover" src="${photos.cover}">`:`<svg viewBox="0 0 380 155" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#324968"/><stop offset=".7" stop-color="#ddad80"/><stop offset="1" stop-color="#e6c79c"/></linearGradient></defs><rect width="380" height="155" fill="url(#sky)"/><circle cx="267" cy="68" r="26" fill="#f3d9ae"/><path d="M0 104L55 52 102 83 126 67 178 98 220 65 300 88 340 51 380 92V155H0" fill="#6d6a77"/><path d="M0 116Q65 78 151 115T290 106T380 88V155H0" fill="#404e5d"/><path d="M0 120Q79 96 161 139T380 105V155H0" fill="#223241"/></svg>`}</div>`
+}
+function publicPreview(){
+return `<div class="publicPreview">${banner()}${avatar(V.org,'org','org big')}<div class="content"><h2>${esc(V.org)}</h2><small>@${esc(V.handle)}</small>${V.publicDescription?`<p>${esc(V.description)}</p>`:''}${V.publicWebsite&&V.website?`<p>${esc(V.website)}</p>`:''}${V.publicEmail&&V.orgEmail?`<p>${esc(V.orgEmail)}</p>`:''}${V.publicPhone&&V.orgPhone?`<p>${esc(V.orgPhone)}</p>`:''}${locations.filter((l,i)=>V['showLoc'+i]).map(l=>`<p>${esc([l.name,l.address,l.city,l.country].filter(Boolean).join(' · '))}</p>`).join('')}${V.showGive?`<button class="primary" style="background:${/^#[a-fA-F0-9]{6}$/.test(V.brandColor)?V.brandColor:'#dcb873'};color:#161616" onclick="${bind(()=>demo('Give'))}">Partner with us</button>`:''}${V.showEvents?btn('Upcoming events',()=>demo('Events'),'secondary'):''}${V.showCourses?btn('Courses and resources',()=>demo('Courses'),'secondary'):''}</div></div>`+note(V.published?'Published in this simulation only.':'Only you can see this draft preview.','eye')+btn('Edit public page',()=>go('editor'),'secondary')
+}
+function memberList(){
+let items=members.map((m,i)=>({...m,i})).filter(m=>memberFilter==='All'||m.role===memberFilter);
+return `<div class="chips">${['All','Owner','Admin','Member','Collaborator','Viewer'].map(r=>btn(r,()=>{memberFilter=r;render(true)},'chip '+(r===memberFilter?'active':''))).join('')}</div>`+
+(items.length?group('Team · '+items.length,items.map(m=>`<button class="item" onclick="${bind(()=>{selectedMember=m.i;go('member')})}">${avatar(m.name,'','tiny')}<span class="grow"><span class="title">${esc(m.name)}</span><span class="detail">${esc(m.email)}</span></span>${tag(m.role,m.role==='Owner'?'blue':'')}<span class="chev">${ic('right',16)}</span></button>`).join('')):empty('people','No members','Try another role.'))+
+(role!=='Member'?`<div class="stack">${btn(ic('plus',17)+' Invite member',invite)}${btn('Manage invitations',()=>go('invites'),'secondary')}</div>`:'')+note('Example team data. Real invitations must respect the workspace plan and available seats.')
+}
+function invite(){
+sheet('Invite a member',`<p>Choose the access this person will have when they accept.</p><div class="card"><label class="field"><span>Email address</span><input id="inviteEmail" required type="email" placeholder="name@example.com"></label><label class="field"><span>Role</span><select id="inviteRole">${['Member','Collaborator','Viewer',...(role==='Owner'?['Admin']:[])].map(r=>`<option>${r}</option>`).join('')}</select></label></div><div class="stack">${btn('Review invitation',()=>{let e=$('#inviteEmail');if(!e.reportValidity())return;let email=e.value,r=$('#inviteRole').value;if([...members,...invites].some(x=>x.email.toLowerCase()===email.toLowerCase())){toast('Already a member or invited');return}confirmAction('Review invitation',email+' · '+r+'. No email will be sent in this preview.','Add demo invitation',()=>{invites.push({email,role:r});record('Invitation prepared');render(true);toast('Invitation added locally')})})}${btn('Cancel',closeSheet,'secondary')}</div>`)
+}
+function memberPage(){
+let m=members[selectedMember];if(!m)return '';
+let locked=m.role==='Owner'||role==='Member'||(role==='Admin'&&m.role==='Admin');
+return `<div class="identity">${avatar(m.name)}<div class="grow"><h2>${esc(m.name)}</h2><p>${esc(m.email)}</p></div>${tag(m.role,'blue')}</div>`+
+(locked?group('Access',info('Role',m.role,'key'))+note(m.role==='Owner'?'The owner has full access. Transfer ownership from the Ownership screen.':'You cannot change this member’s role.','lock'):
+group('Role',row('Workspace role','key',()=>sheet('Choose a role',group('',[...(role==='Owner'?['Admin']:[]),'Member','Collaborator','Viewer'].map(r=>row(r,'user',()=>{if(r==='Admin')confirmAction('Make an admin?',m.name+' will gain administrative access.','Confirm',()=>{m.role=r;render()});else{m.role=r;closeSheet();render();saved()}},m.role===r?'Selected':'')).join(''))),m.role))+
+group('Feature access', ['People','Projects','Finance','Giving','Events','Communities','Courses','Store','Inbox','Publishing','Files','Settings'].map((t,j)=>{let k='member'+selectedMember+'a'+j;if(!V[k])V[k]=m.role==='Admin'?'Manage':j<2?'Edit':'No access';return select(k,t,['No access','View','Edit','Manage'])}).join(''),'Permissions shown are illustrative. Real access must also pass server-side checks.')+
+btn('Remove member',()=>confirmAction('Remove member?','Remove '+m.name+' from '+V.org+'? Their personal account remains available.','Remove',()=>{members.splice(selectedMember,1);back();toast('Member removed locally')},true),'textbtn danger'))
+}
+function connectionGroup(t,arr){return group(t,arr.map(n=>row(n,'link',()=>{selectedProvider=n;go('provider')},connections[n]?'Connected':'Connect')).join(''))}
+function provider(){
+let n=selectedProvider,on=connections[n];
+return `<div class="identity">${tile('link')}<div class="grow"><h2>${esc(n)}</h2><p>${on?'Connected in preview':'No account connected'}</p></div>${tag(on?'Connected':'Available',on?'green':'')}</div>`+
+(on?group('Connection details',info('Account',V.org,'user')+info('Connected by',V.owner,'key')+info('Status','Active','check'))+group('Permissions',sw('providerRead'+n,'Read account information')+sw('providerWrite'+n,'Manage authorized content',undefined,false))+`<div class="stack">${btn('Reconnect',()=>demo('Reconnect '+n),'secondary')}${btn('Disconnect',()=>confirmAction('Disconnect '+n+'?','Scheduled actions using this connection may stop working.','Disconnect',()=>{connections[n]=false;render();toast('Disconnected in preview')},true),'textbtn danger')}</div>`:
+btn('Connect '+esc(n),()=>confirmAction('Connect '+n+'?','A live app would open the provider authorization page. This only changes the local preview.','Simulate connection',()=>{connections[n]=true;render();toast('Connected in preview')})))+note('No external accounts or credentials are accessed.','lock')
+}
+function modulePage(){
+let i=selectedModule,m=modules[i];
+return intro('Configure the default behavior for '+m[0]+'. Individual items may have their own settings.')+group(m[0]+' preferences',m[2].map(([t,k,d],j)=>{
+let id='mod'+i+'x'+j;
+if(k==='currency')return select('currency',t,currencies);
+if(k==='month')return select('fiscal',t,months);
+if(k==='zone')return select('timezone',t,zones);
+if(m[0]==='Giving')id=['receipt','fund','givingGoal','recurring','bank','online'][j];
+if(V[id]===undefined)V[id]=Array.isArray(d)?d[0]:d;
+if(k==='switch')return sw(id,t,'',d);
+if(k==='select')return select(id,t,d);
+return field(id,t,'Add '+t.toLowerCase(),k)
+}).join(''))+
+(m[0]==='Social'?group('Accounts',row('Social connections','link',()=>go('connections'))):'')+
+(m[0]==='Giving'?group('Payments',row('Payment connections','card',()=>go('payments'))):'')+
+(m[0]==='Website'?group('Identity',row('Public identity','at',()=>go('public'),'@'+V.handle)+row('Branding','image',()=>go('branding'))):'')+
+(m[0]==='Finance'?group('More',row('Financial preferences','money',()=>go('finance'))):'')
+}
+const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function planPage(){
+let meters=[['Admin seats',1,1],['Contacts',0,100],['Active projects',0,1],['Tasks',0,50],['Communities',0,1],['Community members',0,50],['Courses',0,1],['Events',0,1],['Forms',0,1],['QR codes',0,1],['Fundraisers',0,1],['Storage (MB)',0,500]];
+return group('Current plan',`<div class="pad"><div class="between"><h2>Free</h2>${tag('Current plan','green')}</div><div style="margin:10px 0"><span class="price">$0</span><small> / month</small></div><p>Start free. No credit card or deadline.</p></div>`)+
+group('Usage',meters.map(([t,n,max])=>`<div class="pad"><div class="between"><span>${t}</span><small>${n} of ${max}</small></div><div class="meter"><i style="width:${n/max*100}%"></i></div></div>`).join(''),'Illustrative free-plan limits. Usage values are sample data.')+
+group('Plans',row('Compare plans','chart',()=>go('compare'),'Coming soon')+row('Billing','receipt',()=>go('billing'),'Coming soon'))
+}
+function previewExport(personal=false){
+let data=personal?{name:V.name,email:V.email,city:V.city,bio:V.bio,language:V.language}:{ministry:V.org,handle:V.handle,type:V.type,locations,modules:modules.map(m=>m[0])};
+let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=personal?'personal-preview.json':'ministry-preview.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('Demo export prepared')
+}
+function searchPage(){
+return `<div class="search">${ic('search',19)}<input id="searchBox" aria-label="Search settings" placeholder="Search settings" oninput="searchResults(this.value)"><button class="clear" onclick="$('#searchBox').value='';searchResults('');$('#searchBox').focus()">${ic('close',17)}</button></div><div id="results"></div>`
+}
+const extras={
+profile:'photo avatar picture display name biography bio city country',account:'sign in email change email verification',communities:'community profile links visibility',appearance:'dark light night day color theme system',notifications:'push quiet reminders email assignments messages frequency alerts',language:'locale language date format week region',calendar:'subscribe reset calendar link',privacy:'blocked users direct messages consent response preferences visibility directory',security:'sessions devices sign out everywhere',personalData:'download export correction',ministries:'switch leave ministry',personalApps:'connected apps google microsoft',purchases:'receipts orders invoices',details:'name ministry type email phone denomination contact website description social media',public:'handle username url address @ public page publish visibility ministry link in bio',branding:'logo cover photo color style',locations:'address country city service times campus locations',members:'roles grants remove permissions',invites:'invite team',ownership:'transfer accept decline',general:'timezone time zone currency language dates',finance:'fiscal year receipts categories money',connections:'instagram facebook youtube whatsapp google tiktok integration email',data:'retention export import recently deleted restore trash',danger:'delete ministry',plan:'usage limits pricing seats',billing:'invoice payment method'
+};
+function searchResults(q){
+let arr=[];
+for(let [mode,groups] of [['personal',personal],['ministry',ministry]]){
+for(let [g,items] of groups)for(let [t,k,id] of items){
+if(mode==='ministry'&&role!=='Owner'&&((role==='Admin'&&['ownership','network','plan','billing','danger'].includes(id))||(role==='Member'&&!['details','public','locations','members','general'].includes(id))))continue;
+arr.push({t,k,id,mode,g,terms:t+' '+(extras[id]||'')})
+}}
+if(role!=='Member')modules.forEach(([t,k,fields],i)=>arr.push({t:t+' settings',k,id:'module',mode:'ministry',g:'Module setup',i,terms:t+' '+fields.map(f=>f[0]).join(' ')}));
+let terms=q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+let items=terms.length?arr.filter(x=>terms.every(t=>x.terms.toLowerCase().includes(t))):arr.filter(x=>['public','profile','appearance','members','notifications','security','details'].includes(x.id));
+$('#results').innerHTML=items.length?group(terms.length?'Results · '+items.length:'Suggested settings',items.map(x=>row(x.t,x.k,()=>{tab=x.mode;if(x.i!==undefined)selectedModule=x.i;stack=[];page='root';openSection(x.id);if(x.id==='public'&&q.toLowerCase().includes('handle'))$('#handleInput')?.focus()},'',(x.mode==='ministry'?'Ministry':'Personal')+' · '+x.g)).join('')):empty('search','No matching settings','Try handle, notification, logo or currency.')
+}
+function render(keep=false){
+let scroll=keep?$('main')?.scrollTop||0:0;fn=[];let html='',title=lookup[page]?.[0]||'Settings',w=tab==='ministry';
+switch(page){
+case 'root':html=root();break;
+case 'search':title='Search settings';html=searchPage();break;
+case 'profile':html=photo('person','photo',V.name)+group('Personal details',field('name','Display name','Your name','text',{max:100})+field('bio','Bio','Tell us a little about yourself','textarea',{max:500})+field('city','City')+field('country','Country'))+group('Other profiles',row('Community profiles','people',()=>go('communities'),communities.length)+row('Serving profile','heart',()=>go('serving'),'Optional'))+note('Your personal details stay separate from ministry contact records.','lock');break;
+case 'account':html=group('Sign-in',row('Email address','mail',changeEmail,V.email)+info('Authentication','Email code','lock'))+group('Account preferences',row('Language and region','globe',()=>go('language'),V.language)+row('Security and devices','shield',()=>go('security')))+group('Account information',info('Account type','Personal','user')+info('Account ID','HVT-P-04A7','key'))+note('Your email is used to sign in to both your personal account and ministry workspaces.');break;
+case 'communities':html=intro('Choose how you appear in each community.')+group('Your communities',communities.map((c,i)=>row(c.name,'people',()=>{selectedCommunity=i;go('community')},c.visibility,c.display)).join(''));break;
+case 'community':title=communities[selectedCommunity].name;html=communityFields();break;
+case 'serving':title='Serving profile';html=intro('Decide whether you want to be discoverable for serving opportunities.')+group('Availability',sw('serveVisible','Show in serving directory','Opt in only when you are ready.',false)+field('serveSkills','Skills and interests','Outreach, hospitality, teaching')+field('serveLocation','Preferred location','City or region')+field('serveBio','About your service','','textarea'))+note('Design preview. Directory publication is not active.','lock');break;
+case 'appearance':html=appearance();break;
+case 'notifications':html=notificationPage();break;
+case 'communityAlerts':title='Community notifications';html=communities.map((c,i)=>group(c.name,sw('ca'+i,'Community notifications')+sw('cm'+i,'Mentions and replies')+sw('ce'+i,'Email reminders'))).join('');break;
+case 'ministryAlerts':title='Ministry notifications';html=ministries.map((m,i)=>group(m.name,sw('ma'+i,'Receive notifications')+sw('me'+i,'Email notifications')+sw('mt'+i,'Task reminders'))).join('');break;
+case 'language':html=group('Language',select('language','App language',langs))+group('Regional preferences',select('date','Date format',['DD/MM/YYYY','MM/DD/YYYY','YYYY-MM-DD'])+select('timeFormat','Time format',['24 hour','12 hour'])+select('week','First day of the week',['Monday','Sunday','Saturday']))+note('The preview records your selection locally. The interface remains in English.');break;
+case 'calendar':html=intro('Subscribe to Harvest events from your personal calendar.')+group('Calendar subscription',sw('calendar','Calendar sync','Use a private calendar link.',true,true)+(V.calendar?`<div class="linkbox"><span>calendar.example.org/${V.calendarToken}.ics</span><button onclick="${bind(()=>copyText('https://calendar.example.org/'+V.calendarToken+'.ics'))}">${ic('copy')}</button></div>`:''))+(V.calendar?btn('Reset private link',()=>confirmAction('Reset calendar link?','The previous subscription link would stop working.','Reset link',()=>{V.calendarToken='preview-'+Math.floor(Math.random()*99999);render();toast('Preview link reset')}),'secondary'):'')+note('Anyone with your private subscription link could see the events it contains.','lock');break;
+case 'privacy':html=group('Your visibility',select('visibility','Personal profile visibility',['Private','Members','Public'])+select('dm','Who can message you',['People in my communities','Everyone','Nobody']))+group('Permissions',row('Response preferences','shield',()=>go('responses'))+row('Serving directory','heart',()=>go('serving'),V.serveVisible?'Visible':'Private')+row('Blocked people','user',()=>go('blocked'),blocked.length)+row('Connected applications','link',()=>go('personalApps')))+group('Your information',row('Personal data','database',()=>go('personalData')));break;
+case 'responses':title='Response preferences';html=intro('Review which ministries may follow up with you based on your responses.')+group('Example ministry',sw('responseMail','Email follow-up','Allow email about your request.',false)+sw('responseCall','Phone follow-up','Allow calls about your request.',false)+sw('responseShare','Referral to a local church','Share only with your permission.',false))+note('This preview does not grant or withdraw real consent.','shield');break;
+case 'blocked':title='Blocked people';html=blocked.length?group('Blocked',blocked.map((n,i)=>row(n,'user',()=>confirmAction('Unblock this person?','They may be able to contact you again.','Unblock',()=>{blocked.splice(i,1);render();toast('Person unblocked')}),'Unblock')).join('')):empty('shield','Nobody blocked','People you block will appear here.');break;
+case 'security':html=group('Active sessions',devices.map((d,i)=>d.current?info(d.name,'This device','phone'):row(d.name,'monitor',()=>confirmAction('Sign out this device?',d.name+' will lose access to this preview.','Sign out',()=>{devices.splice(i,1);render();toast('Device signed out')},true),'',d.detail)).join(''))+group('Account access',row('Sign-in email','mail',changeEmail,V.email)+row('Sign out','logout',()=>openSection('signout'))+row('Sign out everywhere','shield',()=>confirmAction('Sign out everywhere?','All preview sessions will end, including this one.','Sign out',()=>{devices=[];page='signedout';render()},true),'','','danger'))+note('These are illustrative device sessions. No real sessions are accessed.');break;
+case 'personalData':html=group('Your personal information',row('Download my data','download',()=>previewExport(true),'JSON')+row('Request a correction','pen',()=>go('correction'))+row('Response preferences','shield',()=>go('responses')))+group('Account actions',row('Delete account','trash',()=>go('deleteAccount'),'','','danger'));break;
+case 'correction':title='Request a correction';html=group('Correction request',select('correctionMinistry','Responsible ministry',ministries.map(m=>m.name))+field('correctionNote','What needs to be corrected?','','textarea'))+btn('Review request',()=>demo('Correction request'));break;
+case 'ministries':html=intro('Your personal account belongs to you, even when you serve in several ministries.')+group('Your ministries',ministries.map((m,i)=>row(m.name,'church',()=>{selectedMinistry=i;go('membership')},m.role)).join(''));break;
+case 'membership':{let m=ministries[selectedMinistry];title=m.name;html=group('Membership',info('Your role',m.role,'key')+info('Status','Active','check'))+btn('Open ministry settings',()=>{role=m.role;home('ministry')},'secondary')+(m.role==='Owner'?note('Transfer ownership before leaving this ministry.','lock'):btn('Leave ministry',()=>confirmAction('Leave ministry?','Your personal account and learning remain available.','Leave',()=>{ministries.splice(selectedMinistry,1);back();toast('You left the sample ministry')},true),'textbtn danger'));break}
+case 'personalApps':html=intro('Applications connected to your personal account.')+connectionGroup('Personal connections',['Google','Microsoft'])+note('Ministry integrations are managed separately in Ministry → Connections.');break;
+case 'purchases':html=group('Example purchases',row('Foundations of Faith','book',()=>sheet('Purchase receipt',group('',info('Amount','$19.00','money')+info('Status','Paid','check')+info('Seller','Example ministry','church'))+btn('Preview receipt',()=>demo('Receipt'))),'$19','Course · Example receipt')+row('Prayer guide','file',()=>demo('Prayer guide'),'Free','Digital resource'));break;
+case 'help':html=group('Get help',row('Frequently asked questions','help',()=>go('faq'))+row('Getting started','book',()=>go('start'))+row('Contact support','message',()=>go('support'))+row('Report a problem','info',()=>go('report')))+group('Information',row('Terms and privacy','file',()=>go('legal'))+row('About Harvest','info',()=>go('about')));break;
+case 'faq':title='Frequently asked questions';html=group('Harvest accounts',[['Is the personal app free?','Yes. The personal account is designed to remain free.'],['Can I use both experiences?','Yes. One identity can access personal and ministry experiences.'],['Where is my handle?','Open Ministry settings and select Public identity.'],['Can I change my ministry type?','Open Ministry details and choose your ministry type.']].map(([q,a])=>row(q,'help',()=>sheet(q,`<p>${a}</p>${btn('Got it',closeSheet)}`))).join(''));break;
+case 'start':title='Getting started';html=group('Explore Harvest',row('Complete your profile','user',()=>go('profile'))+row('Set your preferences','settings',()=>go('language'))+row('Manage notifications','bell',()=>go('notifications'))+row('Explore ministry settings','church',()=>home('ministry')));break;
+case 'support':case 'report':title=page==='support'?'Contact support':'Report a problem';html=group('Details',field('supportSubject','Subject','Tell us what happened')+field('supportMessage','Message','Describe the issue','textarea'))+btn('Review message',()=>demo('Message preview'));break;
+case 'legal':html=group('Policies',row('Terms of service','file',()=>demo('Terms of service'))+row('Privacy policy','shield',()=>demo('Privacy policy'))+row('Community guidelines','people',()=>demo('Community guidelines')))+note('Approved policy documents will open here.');break;
+case 'about':html=`<div class="upload">${logo}<h2>Harvest</h2><p>Preaching the Gospel. Making disciples.</p></div>`+group('Application',info('Version','Design preview','info')+row('Help and support','help',()=>go('help'))+row('Terms and privacy','file',()=>go('legal')));break;
+case 'deleteAccount':html=intro('Deleting your personal account affects your profile, membership and personal data.')+(ministries.some(m=>m.role==='Owner')?group('Ownership must be resolved',row(V.org,'church',()=>{tab='ministry';role='Owner';go('ownership')},'Owner','Transfer ownership')+row('Review ministry deletion','trash',()=>{tab='ministry';role='Owner';go('danger')},'','','danger'),'You must transfer or delete the ministry before deleting your personal account.'):btn('Delete personal account',()=>typedConfirm('Delete account','This would permanently remove your personal account.','DELETE',()=>{page='signedout';render()}),'destructive'))+btn('Download my data first',()=>previewExport(true),'textbtn');break;
+case 'details':html=`<button class="identity" onclick="${bind(()=>go('branding'))}">${avatar(V.org,'org','org')}<div class="grow"><h2>${esc(V.org)}</h2><p>Change logo and cover</p></div>${ic('right',17)}</button>`+group('Ministry identity',field('org','Ministry name','Your ministry name','text',{max:100})+select('type','Ministry type',types)+field('description','Description','Describe your ministry','textarea',{max:800})+(V.type==='Church'?select('denomination','Denomination',['Non-denominational','Baptist','Pentecostal','Evangelical','Charismatic','Methodist','Presbyterian','Lutheran','Anglican','Reformed','Adventist','Orthodox','Catholic','Other']):''))+
+group('Public identity',row('Handle and public page','at',()=>go('public'),'@'+V.handle)+row('Preview public page','eye',()=>go('preview'),V.published?'Published':'Draft'))+
+group('Contact information',field('orgEmail','Contact email','hello@example.org','email')+field('orgPhone','Phone number','+1 000 000 0000','tel')+field('website','Website','https://','url')+row('Social media links','link',()=>go('socialLinks')),'Choose which contact details are public in Public identity.')+
+group('Regional settings',row('Locations','pin',()=>go('locations'),locations.length)+row('General preferences','globe',()=>go('general'),V.timezone))+
+group('Administration',info('Ministry ID',V.orgId,'key')+info('Owner',V.owner,'user')+info('Created',V.created,'calendar'));break;
+case 'socialLinks':title='Social media links';html=intro('These are public profile links. Account authorization is managed separately under Connections.')+group('Social profiles',field('socialInstagram','Instagram','https://instagram.com/','url')+field('socialFacebook','Facebook','https://facebook.com/','url')+field('socialYoutube','YouTube','https://youtube.com/','url')+field('socialTiktok','TikTok','https://tiktok.com/','url')+field('socialThreads','Threads','https://threads.net/','url')+field('socialOther','Other website','https://','url'))+group('Visibility',sw('socialVisible','Show social links publicly','',false));break;
+case 'public':html=publicIdentity();break;
+case 'preview':title='Public page preview';html=publicPreview();break;
+case 'publishing':title='Publication status';html=group('Public address',info('Handle','@'+V.handle,'at')+info('Status',V.published?'Published':'Draft','globe')+info('Handle',V.locked?'Permanently locked':'Editable','lock'))+intro(V.published?'Your example page is visible in the preview. Unpublishing keeps your address reserved.':'Review your public information before publishing. Your handle becomes permanent on first publication.')+`<div class="stack">${btn('Preview public page',()=>go('preview'),'secondary')}${btn(V.published?'Unpublish page':'Publish page',()=>confirmAction(V.published?'Unpublish your page?':'Publish your page?',V.published?'The page will become a draft. Your handle stays locked.':'@'+V.handle+' will be permanently locked in this preview. Nothing will go live.',V.published?'Unpublish':'Publish preview',()=>{V.published=!V.published;if(V.published)V.locked=true;record('Publication status changed');render();toast('Publication status updated')},V.published),V.published?'destructive':'primary')}</div>`;break;
+case 'editor':title='Edit public page';html=intro('The public page inherits the information from your ministry profile.')+group('Page content',row('Ministry information','building',()=>go('details'))+row('Branding','image',()=>go('branding'))+row('Social links','link',()=>go('socialLinks'))+row('Public contact visibility','eye',()=>go('public')))+group('Page layout',select('pageLayout','Layout',['Classic','Compact','Featured'])+sw('showEvents','Events')+sw('showGive','Giving')+sw('showCourses','Courses and resources'))+`<div class="stack">${btn('Preview page',()=>go('preview'))}${btn('Publishing settings',()=>go('publishing'),'secondary')}</div>`;break;
+case 'branding':html=photo('org','logo',V.org)+`<div class="groupTitle">Cover image</div>${banner()}<div class="toolbar">${btn(ic('image',16)+' Change cover',()=>pickPhoto('cover'),'secondary')}${photos.cover?btn('Remove',()=>{delete photos.cover;render()},'secondary'):''}</div>`+group('Public branding',field('brandColor','Brand color','','color')+select('brandStyle','Page style',['Original','Minimal','Editorial','Bold']))+btn('Preview public page',()=>go('preview'),'secondary')+note('Your personal app theme is managed in Personal → Appearance.','palette');break;
+case 'locations':html=intro(V.type==='Church'?'Add your campuses, addresses and service times.':'Add ministry locations or meeting places when relevant.')+(locations.length?group('Locations',locations.map((l,i)=>row(l.name||'New location','pin',()=>{selectedLocation=i;go('location')},l.primary?'Primary':'',[l.city,l.country].filter(Boolean).join(', '))).join('')):empty('pin','No locations','You can continue without an address.'))+btn(ic('plus',17)+' Add location',()=>{locations.push({name:'New location',country:'',city:'',address:'',times:'',primary:!locations.length});selectedLocation=locations.length-1;go('location')},'secondary');break;
+case 'location':title='Location details';html=locationPage();break;
+case 'members':html=memberList();break;
+case 'member':title='Member access';html=memberPage();break;
+case 'invites':html=(invites.length?group('Pending invitations',invites.map((i,j)=>row(i.email,'mail',()=>sheet('Manage invitation',`<p>${esc(i.email)} · ${i.role}</p><div class="stack">${btn('Resend invitation',()=>{closeSheet();toast('Demo invitation refreshed')},'secondary')}${btn('Cancel invitation',()=>{invites.splice(j,1);closeSheet();render();toast('Invitation removed')},'textbtn danger')}</div>`),i.role)).join('')):empty('mail','No pending invitations','Invite someone to work with you.'))+btn(ic('plus',17)+' Invite member',invite);break;
+case 'ownership':html=group('Current owner',info('Owner',V.owner,'key')+info('Ministry',V.org,'church'))+intro('Ownership gives full control over your ministry, billing and administration.')+(V.transfer?group('Pending transfer',info('Recipient',V.transfer,'user')+row('Cancel transfer','close',()=>confirmAction('Cancel transfer?','The pending request will be cancelled.','Cancel transfer',()=>{V.transfer='';render();toast('Transfer cancelled')},true),'','','danger'))+btn('Preview recipient decision',()=>sheet('Ownership invitation',`<p>Accept ownership of ${esc(V.org)} as ${esc(V.transfer)}?</p><div class="stack">${btn('Accept in preview',()=>{V.owner=V.transfer;members.forEach(m=>{if(m.role==='Owner')m.role='Admin';if(m.name===V.transfer)m.role='Owner'});ministries[0].role='Admin';V.transfer='';closeSheet();role='Admin';home('ministry');toast('Ownership transferred locally')})}${btn('Decline',()=>{V.transfer='';closeSheet();render()},'secondary')}</div>`),'secondary'):group('Transfer ownership',members.filter(m=>m.role!=='Owner').map(m=>row(m.name,'user',()=>confirmAction('Transfer ownership?',m.name+' must accept before ownership changes. This is a local simulation.','Prepare transfer',()=>{V.transfer=m.name;render();toast('Transfer pending')}),m.role)).join('')||'<div class="pad"><p>Add an eligible member first.</p></div>'))+note('The current owner keeps control until the recipient accepts.','lock');break;
+case 'general':html=group('Regional preferences',select('timezone','Ministry time zone',zones)+select('currency','Default currency',currencies)+select('orgLang','Default language',langs)+select('orgDate','Date format',['DD/MM/YYYY','MM/DD/YYYY','YYYY-MM-DD'])+select('orgWeek','First day of the week',['Monday','Sunday','Saturday']))+group('Workspace defaults',select('defaultHome','Default landing page',['Home','People','Projects','Inbox','Finance'])+sw('tips','Getting started suggestions','Show relevant setup actions.'))+note('Workspace defaults apply to new records. Existing financial records retain their original currency.');break;
+case 'modules':html=intro('Configure the tools your ministry uses. Each module has one place for its defaults.')+group('Ministry tools',modules.map(([t,k,fields],i)=>row(t,k,()=>{selectedModule=i;go('module')},fields.length+' options')).join(''));break;
+case 'module':title=modules[selectedModule][0];html=modulePage();break;
+case 'connections':html=intro('Connect the services your ministry uses. All connections here are simulated.')+connectionGroup('Social media',['Instagram','Facebook','Threads','TikTok','YouTube'])+connectionGroup('Email and productivity',['Google','Microsoft'])+connectionGroup('Communication',['WhatsApp','SMS'])+connectionGroup('Payments',['Stripe'])+connectionGroup('Website',['Custom domain','External website']);break;
+case 'provider':title=selectedProvider;html=provider();break;
+case 'finance':html=group('Financial preferences',select('currency','Default currency',currencies)+select('fiscal','Fiscal year begins',months)+field('fund','Default fund','General ministry'))+group('Receipts',field('receipt','Receipt footer','','textarea')+sw('receiptEmail','Email receipts automatically','Requires a configured provider.',false))+group('Finance setup',row('Categories and defaults','grid',()=>{selectedModule=2;go('module')})+row('Giving preferences','heart',()=>{selectedModule=3;go('module')})+row('Payment connections','card',()=>go('payments')));break;
+case 'payments':html=connectionGroup('Payment processors',['Stripe'])+group('Ways to give',sw('bank','Bank transfer','Display your configured transfer instructions.',false,true)+sw('online','Online giving','Requires a connected payment provider.',false)+(V.bank?field('bankInstructions','Transfer instructions','Use sample information only','textarea'):''))+note('No payments, bank details or provider credentials are submitted in this preview.','lock');break;
+case 'network':html=intro('Manage relationships between your ministry and other churches.')+group('Linked churches',V.unlinked?'<div class="pad"><p>No linked churches.</p></div>':row('Hope Church','church',()=>confirmAction('Disconnect Hope Church?','Shared projects would no longer be linked.','Disconnect',()=>{V.unlinked=true;render()},true),'Linked','Shared projects only'))+group('Requests',V.networkDone?'<div class="pad"><p>No pending requests.</p></div>':row('Grace Church','mail',()=>sheet('Connection request',`<p>Grace Church would like to connect with your ministry.</p><div class="stack">${btn('Accept',()=>{V.networkDone=true;closeSheet();render();toast('Request accepted')})}${btn('Decline',()=>{V.networkDone=true;closeSheet();render()},'secondary')}</div>`),'Pending'))+btn('Invite a church',()=>demo('Invite a church'),'secondary');break;
+case 'referrals':html=group('Referral preferences',select('liaison','Referral liaison',members.map(m=>m.name))+sw('referralAlerts','Referral notifications')+sw('receiveReferrals','Accept referrals','Review each request before responding.',false))+note('Example workflow. No referral information is shared.','shield');break;
+case 'plan':html=planPage();break;
+case 'compare':title='Compare plans';html=group('Available now',`<div class="pad"><div class="between"><h2>Free</h2>${tag('Current','green')}</div><p style="margin-top:10px">$0 per month · No card required</p></div>`)+group('Coming soon',`<div class="pad"><h3>Paid plans</h3><p style="margin:8px 0 15px">More capacity for growing ministries.</p>${['Additional team members','Higher contact and project limits','Social publishing','Newsletter sending','Automations and more storage'].map(x=>`<div class="checkline">${ic('check',16)}${x}</div>`).join('')}</div>`)+btn('Continue with Free',back);break;
+case 'billing':html=empty('card','Billing is coming soon','You are using Harvest Free. There is no payment method or subscription to manage.')+`<div style="height:18px"></div>`+group('Billing information',info('Current plan','Free','chart')+info('Payment method','None','card')+info('Invoices','None','receipt'))+btn('View plan and usage',()=>go('plan'),'secondary');break;
+case 'data':html=group('Export',row('Export ministry data','download',()=>go('export'))+row('Export contacts','user',()=>previewExport())+row('Export organizations','building',()=>previewExport()))+group('Import',row('Import records','upload',()=>go('import')))+group('Retention',row('Recently deleted','trash',()=>go('recent'),deleted.length)+sw('twoYears','Flag inactive CRM records','Identify contacts with no activity for two years.'))+group('Administration',row('Activity and audit history','history',()=>go('audit'))+row('Danger zone','trash',()=>go('danger'),'','','danger'));break;
+case 'export':title='Export ministry data';html=intro('Choose the information to include in a ministry export.')+group('Include in export',['Contacts','Organizations','Projects','Finance and giving','Communities','Files','Events','Courses'].map((x,i)=>sw('export'+i,x)).join(''))+group('File format',select('exportFormat','Format',['JSON','CSV','ZIP archive']))+btn('Prepare sample export',()=>previewExport())+note('The demo downloads a small JSON example. Production exports require authorization and a secure delivery flow.','lock');break;
+case 'import':title='Import records';html=group('Import settings',select('importDest','Destination',['People','Organizations','Projects','Files'])+select('duplicateRule','Duplicates',['Review','Skip','Update existing']))+`<div class="card pad"><p>Choose a sample CSV file to preview the next step.</p><input type="file" accept=".csv" style="width:100%;margin-top:14px;font-size:13px" onchange="if(this.files.length)toast('Sample file selected locally')"></div><div class="stack">${btn('Review field mapping',()=>demo('Import mapping'))}</div>`;break;
+case 'recent':title='Recently deleted';html=deleted.length?group('Recoverable items',deleted.map((d,i)=>row(d,'trash',()=>confirmAction('Restore item?',d+' will be restored in this preview.','Restore',()=>{deleted.splice(i,1);render();toast('Item restored')}),'Restore','12 days remaining')).join('')):empty('trash','Nothing here','Recoverable items will appear here.');break;
+case 'audit':html=intro('Review recent administrative changes. This list contains example activity and your local preview edits.')+group('Recent changes',logs.map(([t,d])=>`<div class="item">${tile('history')}<span class="grow"><span class="title">${esc(t)}</span><span class="detail">${esc(d)}</span></span></div>`).join(''));break;
+case 'danger':html=intro('These actions affect the entire ministry. Review their consequences carefully.')+group('Ownership',row('Transfer ownership','key',()=>go('ownership'),V.owner))+group('Before deleting',row('Export ministry data','download',()=>go('export')))+group('Delete ministry',row('Delete ministry','trash',()=>typedConfirm('Delete ministry','The proposed flow cancels the subscription immediately and retains data for 30 days before erasure. This preview will only remove its local sample ministry.',V.org,()=>{ministries=ministries.filter(m=>m.name!==V.org);page='deleted';render()}),'','Affects all members and ministry data.','danger'))+note('No real ministry or data will be deleted from this prototype.','lock');break;
+case 'deleted':title='Ministry removed';html=`<div class="splash">${ic('check',45)}<h2>Preview ministry removed</h2><p>Your personal Harvest account remains available.</p>${btn('Personal settings',()=>home('personal'))}${btn('Restore sample ministry',()=>{defaults();render()},'secondary')}</div>`;break;
+case 'signedout':title='Harvest';html=`<div class="splash">${logo}<h2>Signed out of the preview</h2><p>No real accounts or sessions were affected.</p>${btn('Restart preview',()=>{defaults();render()})}</div>`;break;
+}
+let isRoot=page==='root',end=['signedout','deleted'].includes(page);
+app.innerHTML=`<header>${end?'':`<button class="round" aria-label="${isRoot?'Close settings':'Back'}" onclick="${bind(()=>isRoot?sheet('Harvest',`<p>Choose an experience to explore its settings.</p><div class="stack">${btn('Personal settings',()=>home('personal'))}${btn('Ministry settings',()=>home('ministry'),'secondary')}${btn('Reset preview',()=>{defaults();render()},'textbtn')}</div>`):back())}">${ic(isRoot?'close':'back',20)}</button>`}<h1>${esc(title)}</h1>${page!=='search'&&!end?`<button class="round" aria-label="Search settings" onclick="${bind(()=>go('search'))}">${ic('search',20)}</button>`:''}</header><main>${html}${!isRoot&&!end&&page!=='search'?`<div class="saved" id="saveStatus" role="status">${ic('check',15)} Preview · Changes stay on this device</div>`:''}</main>`;
+$('main').scrollTop=scroll;
+if(page==='search'){searchResults('');$('#searchBox').focus()}
+if(role==='Member'&&tab==='ministry'&&['details','public','locations','location','general','branding','editor','publishing','socialLinks'].includes(page)){
+$('main').querySelectorAll('input,textarea,select,button').forEach(e=>e.disabled=true);
+$('main').insertAdjacentHTML('afterbegin',note('Read-only preview. Ask an owner or admin to change these settings.','lock'))
+}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#overlay'))closeSheet();else if(page!=='root')back()}});
+defaults();render();
+</script>
+</body>
+</html>

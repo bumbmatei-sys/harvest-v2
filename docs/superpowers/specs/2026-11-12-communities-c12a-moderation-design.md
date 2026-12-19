@@ -1,6 +1,6 @@
 # Communities C12a: reports, moderation page, mute/ban, held content (design)
 
-Status: approved by the founder on 12 Nov 2026 ("Can you properly handle more than just the core? If so, let's go. Use the studio admin design"; two PRs, "Yes, go"). Plan: `docs/superpowers/plans/2026-11-12-communities-c12a-moderation.md`. Migration `0039_community_moderation`.
+Status: approved by the founder on 12 Nov 2026 ("Can you properly handle more than just the core? If so, let's go. Use the studio admin design"; two PRs, "Yes, go"). Plan: `docs/superpowers/plans/2026-11-12-communities-c12a-moderation.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-12-communities-c12a-moderation.md`). Migration `0039_community_moderation`.
 
 References: PRD §6.1, §6.7 and §8 (roles table); ADR 0013 §4a and §5.
 

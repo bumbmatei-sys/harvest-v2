@@ -28,6 +28,7 @@ import { HomeEmptyCard, HomeFocus, type FocusRow } from "@/components/home/home-
 import { HomeNotifications } from "@/components/home/home-notifications";
 import { HomeRecent, type RecentRow } from "@/components/home/home-recent";
 import { listRecentItems } from "@/server/recent-items";
+import { savedDraft } from "@/server/first-run-draft";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { TrendPoint } from "@/components/crm/reports/report-trend-card";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
@@ -50,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * and one with nothing in it shows its heading over a short empty line (founder rule, 4 Dec 2026: never hide a section for being empty). From 1024px the page is the desktop Home dashboard (`HomeDashboard`): the KPI row, people and giving charts, the
  * member's open tasks, the next events and community activity, each also behind its module's own permission (`workspaceHome`).
  */
-export default async function MinistryHomePage({ params }: { params: Promise<{ tenantId: string }> }) {
+export default async function MinistryHomePage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ saved?: string }> }) {
   const t = await getTranslations("MinistryHome");
   const format = await getFormatter();
   const session = await pageSession(), { tenantId } = await params;
@@ -64,6 +65,8 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const layout = savedLayout ?? defaultHomeLayout;
   const recent: RecentRow[] = (recentItems ?? []).map((item) => ({ key: `${item.kind}-${item.id}`, kind: item.kind, title: item.title.trim() || t("untitled"), meta: t(`recentKind.${item.kind}`), href: item.href }));
   const root = `/workspaces/${tenantId}`, unified = unifiedNavEnabled();
+  // The draft first-run onboarding just saved (?saved=<kind>.<id>), read back through its own getter; shown first, above the rest.
+  const saved = await savedDraft(getDb(), session.user.id, tenantId, (await searchParams).saved, root);
   const figures: HomeFigure[] = [];
   const line = (trend: OverviewTrend | undefined, color: string) => trend && { color, points: trend.map((point) => ({ key: point.week, value: point.value })) };
   // Founder rule (4 Dec 2026): a section the member may read always shows, empty or not; with no data its card says so ("No gifts yet").
@@ -182,6 +185,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
     <BlockHeading id="home-focus" title={unified ? t("todaysFocus") : t("todaysFocusEarlier")} href={unified ? `${root}/crm/tasks?create=task` : `${root}/crm/tasks?assignee=me`} seeAll={unified ? t("addTask") : t("seeAll")} plain={unified} />
     {taskFocus.length > 0 ? <HomeFocus rows={taskFocus} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") } : undefined} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
   </> });
+  if (saved) blocks.push({ id: "saved-draft", on: "both", label: t("savedDraft"), node: <HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /> });
   if (recent.length > 0) blocks.push({ id: "recent", on: "both", span: notices ? 2 : 3, labelledBy: "home-recent", node: <>
     <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
     <HomeRecent rows={recent} />

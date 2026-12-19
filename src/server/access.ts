@@ -49,6 +49,25 @@ export function changeMemberAccess(db: Database, actorId: string, workspace: str
   });
 }
 
+/** Removes a member from the ministry (owner or admin; only an owner, or an admin who manages admins, removes an admin; an owner is never removed here). Audited by the database function. */
+export function removeMember(db: Database, actorId: string, workspace: string, userId: unknown) {
+  const target = z.string().min(1).max(200).parse(userId);
+  return withTenant(db, actorId, workspace, "members:write", async (tx) => {
+    const out = await call(tx, sql`select public.workspace_member_remove(${target}) as r`);
+    if (out.outcome !== "ok") fail(out.outcome);
+    return { userId: target };
+  });
+}
+
+/** The signed-in person leaves the ministry. The last owner cannot (the database refuses): they transfer ownership first. */
+export function leaveMinistry(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, workspace, "workspace:read", async (tx) => {
+    const out = await call(tx, sql`select public.workspace_member_leave() as r`);
+    if (out.outcome !== "ok") fail(out.outcome);
+    return { left: true as const };
+  });
+}
+
 const hashInvitationToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Creates an invitation carrying the intended role and areas. Membership changes only on acceptance. */

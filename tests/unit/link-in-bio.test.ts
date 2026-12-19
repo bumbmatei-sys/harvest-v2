@@ -2,7 +2,7 @@ import { vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bioBlockSchema, bioDefinitionSchema, bioLimits, bioReservedHandles, blockShown, emptyBioDefinition, fieldIssues, handleProblem, isLegacyTabId, messageNotice, moveItem, newBlockId,
+import { bioBlockSchema, bioHandleLocked, bioDefinitionSchema, bioLimits, bioReservedHandles, blockShown, emptyBioDefinition, fieldIssues, handleProblem, isLegacyTabId, messageNotice, moveItem, newBlockId,
   publishIssues, shownTabs, oneLine, bioClickTypes, mapsHref, telHref, whatsappHref, safeHttpsUrl, suggestHandle, bioMessageSchema } from "../../src/lib/link-in-bio";
 import { BIO_MESSAGES_PRODUCTION_ENABLED, bioMessagesKey, linkInBioEnabled } from "../../src/server/link-in-bio-mode";
 import { bioVisitorKey } from "../../src/server/link-in-bio-public";
@@ -257,5 +257,21 @@ describe("navigation and permissions", () => {
     const entry = navEntries.find((e) => e.id === "linkInBio")!;
     expect(entry.status).toBeUndefined(); expect(entry.mode).toBe("public"); expect(entry.permission).toBe("bio:manage"); expect(entry.feature).toBe("linkInBio");
     expect([can("owner", "bio:manage"), can("admin", "bio:manage"), can("member", "bio:manage"), can("viewer", "bio:manage")]).toEqual([true, true, false, false]);
+  });
+});
+
+describe("the permanent address lock", () => {
+  it("locks on the first publication and stays locked after unpublishing", () => {
+    expect(bioHandleLocked({ handleLocked: false, status: "draft" })).toBe(false);
+    expect(bioHandleLocked({ handleLocked: true, status: "published" })).toBe(true);
+    expect(bioHandleLocked({ handleLocked: true, status: "draft" })).toBe(true); // published once, then unpublished
+    expect(bioHandleLocked({ handleLocked: false, status: "published" })).toBe(true); // a view that has not caught up never unlocks a live page
+  });
+  it("shows the permanent-address copy and no /l/ address in the editor messages", async () => {
+    const en = (await import("../../messages/en.json")).default as Record<string, Record<string, unknown>>;
+    const text = JSON.stringify(en.LinkInBio);
+    expect(text).toContain("Your address is permanent once published.");
+    expect(text).not.toContain("Unpublish to change the address.");
+    expect(text).not.toContain("/l/");
   });
 });

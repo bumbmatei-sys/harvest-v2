@@ -1,6 +1,6 @@
 # Communities C15a: in-app notifications, preferences and member onboarding (design)
 
-Status: approved by the founder on 12 Nov 2026. Plan: `docs/superpowers/plans/2026-11-12-communities-c15a-notifications.md`. Migration `0041_community_notifications`. Stacked on C12b (#65, migration 0040), because it changes the same forum definers.
+Status: approved by the founder on 12 Nov 2026. Plan: `docs/superpowers/plans/2026-11-12-communities-c15a-notifications.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-12-communities-c15a-notifications.md`). Migration `0041_community_notifications`. Stacked on C12b (#65, migration 0040), because it changes the same forum definers.
 
 References: PRD §6.6 (onboarding), §6.7 (notifications) and §8 (`community_notification_prefs`); ADR 0013 §4a.
 

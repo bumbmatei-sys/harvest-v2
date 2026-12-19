@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { and, eq, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, users, workspaceMembers, workspaces } from "../db/schema";
+import { auditLogs, ministryProfileFields, users, workspaceMembers, workspaces } from "../db/schema";
 import { withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
@@ -42,6 +42,18 @@ export async function updateWorkspaceAudience(db: Database, userId: string, work
     const [row] = await tx.update(workspaces).set({ audience }).where(eq(workspaces.tenantId, tenantId)).returning();
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.audience_update", targetId: tenantId, metadata: { audience, ...(previous?.audience ? { previousAudience: previous.audience } : {}) } });
     return row;
+  });
+}
+
+/** Owners and admins rename the ministry. `workspaces.name` is canonical; an existing public-profile name keeps its visibility and follows the new name. */
+export async function updateWorkspaceName(db: Database, userId: string, workspace: string, data: unknown) {
+  const { name } = z.object({ name: z.string().trim().min(1).max(120) }).strict().parse(data);
+  return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
+    const [previous] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, tenantId)).for("update");
+    const [row] = await tx.update(workspaces).set({ name }).where(eq(workspaces.tenantId, tenantId)).returning();
+    await tx.update(ministryProfileFields).set({ value: name }).where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "name")));
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.rename", targetId: tenantId, metadata: { name, ...(previous ? { previousName: previous.name } : {}) } });
+    return { name: row.name };
   });
 }
 

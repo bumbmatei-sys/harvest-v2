@@ -46,6 +46,15 @@ export const bioReservedHandles = ["account", "admin", "api", "app", "assets", "
   "subscribe", "support", "workspace", "workspaces", "www"] as const;
 const handlePattern = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
 export type HandleProblem = "length" | "characters" | "reserved";
+/** The public page address of a ministry (link in bio), `/@handle`. Pure, so the editor, the server and the absolute link (`bioLink` in site-address.ts) all build it here and cannot drift apart. */
+export const bioPath = (handle: string) => `/@${encodeURIComponent(handle)}`;
+
+/**
+ * Whether the page's address can no longer change. The first publication locks it for good (migration 0256: `handle_locked` is set on publish and never cleared),
+ * so an unpublished page that was published once stays locked; `status` is checked too so a stale view cannot unlock a live page.
+ */
+export const bioHandleLocked = (view: { handleLocked: boolean; status: "draft" | "published" }) => view.handleLocked || view.status === "published";
+
 export function handleProblem(value: string): HandleProblem | null {
   if (value.length < 3 || value.length > 30) return "length";
   if (!handlePattern.test(value) || value.includes("--")) return "characters";

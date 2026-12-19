@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Harvest · Mobile navigation reference</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#a8a9b2;--line:#28282d;--bottom:max(15px,env(safe-area-inset-bottom))}
+body{margin:0;background:#09090b;color:#f1f1f3;font:14px/1.45 system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit;border:0;background:none;text-align:left;padding:0}
+button{cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent}
+button:active{opacity:.75}
+:focus-visible{outline:2px solid #9dbafa;outline-offset:-2px}
+svg{display:block;flex-shrink:0}
+#app{background:#111113;position:relative;margin:auto;max-width:470px;height:100dvh;overflow:hidden;display:flex;flex-direction:column;isolation:isolate}
+header{padding:10px 15px 15px;background:#1b1b1e}
+.flex,.line,.top,.search,.nav,.dock,.quick,.bar,.heading,.chips{display:flex;align-items:center;gap:10px}
+.top,.heading,.bar{justify-content:space-between}
+.heading{font-size:18px;font-weight:650;letter-spacing:-.5px}
+.round,.tile,.avatar,.plus,.slot{display:grid;place-items:center;flex-shrink:0}
+.round{width:44px;border-radius:13px}
+.avatar{width:33px;height:33px;background:linear-gradient(140deg,#a57666,#503f48);border-radius:50%;font-weight:600;font-size:12px}
+.tile{width:33px;height:33px;border-radius:10px;color:white;background:var(--tone);box-shadow:inset 0 1px 1px #fff3}
+.wheat{background:#2c3548;color:#f1c474}
+.search,.field{display:flex;border-radius:12px;background:#29292d;width:100%;padding:11px 13px;font-size:16px}
+.search{color:var(--muted);font-size:14px}
+header .bar{margin-top:10px}
+header .bar button:last-child{background:#29292d}
+main{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px 15px calc(105px + var(--bottom));scrollbar-width:none}
+.quick{gap:7px;align-items:stretch;margin-bottom:16px}
+.quick button{background:#202023;flex:1;min-width:0;border-radius:14px;padding:11px 8px;display:grid;gap:5px;font-size:12px;letter-spacing:-.35px}
+.quick button:first-child{background:linear-gradient(130deg,#283052,#202128)}
+.quick .tile{width:24px;height:24px;border-radius:7px}
+.quick b{font-size:16px;font-weight:550}
+.quick .bar{margin-bottom:5px}
+small,p,.muted,.end{font-size:12px;color:var(--muted);font-weight:400}
+p{font-size:14px}
+h2,h3{margin:0;font-size:17px;letter-spacing:-.4px}
+h3{font-size:14px}
+section{margin:0 -15px;padding:4px 15px 12px;border-top:1px solid #252528}
+section>.bar button{color:#b4b5bc;font-size:13px;font-weight:550}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.line{width:100%;padding:8px 0;min-height:50px}
+.line small{display:block;margin-top:3px}
+.line:hover,.slot:hover{background:#ffffff07}
+.end{margin-left:auto}
+.favs,.chips{display:flex;gap:15px;overflow:auto;scrollbar-width:none;padding:4px 0 10px}
+.favs button,.slot{display:grid;justify-items:center;gap:7px;font-size:12px;min-width:54px}
+.favs .tile{height:40px;width:40px;border-radius:12px}
+.panel{display:block;width:100%;padding:16px;background:#202023;border:1px solid #303037;border-radius:16px;margin-bottom:16px}
+.verse{background:linear-gradient(45deg,#202126,#313448)}
+blockquote{font:21px/1.52 Georgia,serif;margin:14px 0}
+progress{display:block;width:100%;accent-color:#91a9fa;height:8px;margin:12px 0}
+.chips{gap:7px}
+.chips button{border:1px solid #37373d;border-radius:26px;white-space:nowrap;font-size:13px;padding:6px 13px;color:#c5c6cf}
+.chips .on,.primary{background:#eeeef0;color:#171719}
+.dock{position:absolute;bottom:var(--bottom);left:15px;right:15px;align-items:flex-end;z-index:4;pointer-events:none}
+.wrap,.plus{pointer-events:auto;background:#202023f7;border:1px solid #37373d;border-radius:31px;box-shadow:0 6px 24px #0007}
+.wrap{flex:1;min-width:0;overflow:hidden}
+.nav{height:58px;padding:5px 6px;gap:2px}
+.nav button{flex:1;display:flex;align-items:center;justify-content:center;gap:3px;color:#b9bac3;height:100%;border-radius:25px;position:relative}
+.nav .active{background:linear-gradient(115deg,#38496e,#323e68 55%,#443861);color:#e4eaff;box-shadow:inset 0 0 12px #8997ff27}
+.nav i{position:absolute;top:6px;right:19%;width:7px;height:7px;background:#90a6ff;border-radius:50%}
+.plus{width:58px;height:58px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 2px;padding:7px 5px 16px;max-height:calc(100dvh - 177px);overflow:auto;scrollbar-width:none}
+.slot{min-width:0;font-size:12px;letter-spacing:-.4px;overflow-wrap:anywhere;text-align:center}
+.slot>span:first-child{display:grid;place-items:center;width:49px;height:47px;border-radius:14px;background:#2c2d31}
+.slot .tile{width:28px;height:28px;border-radius:8px}
+.slot.chosen>span:first-child{outline:2px solid #ced9ff}
+.wrap>.bar{padding:4px 16px 0;font-size:12px;color:#bebfc9}
+.veil{position:absolute;inset:0;background:#0007;z-index:3}
+dialog{background:#171719;border:1px solid #343438;color:inherit;padding:12px 16px calc(18px + var(--bottom));margin:auto auto 0;width:min(470px,100%);max-width:100%;max-height:92dvh;border-radius:23px 23px 0 0;overscroll-behavior:contain;overflow:auto}
+dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
+dialog .top{margin-bottom:12px}
+dialog .line{min-height:59px}
+dialog .tile{width:37px;height:37px}
+label{display:block;color:#b4b5bf;font-size:13px;margin:14px 0}
+.field{margin-top:6px;color:white;min-height:48px}
+.primary{display:block;width:100%;text-align:center;border-radius:13px;font-weight:600;padding:13px;margin-top:14px}
+mark{background:#79603b;color:white}
+@media(max-width:370px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.quick{display:grid;grid-template-columns:1fr 1fr}.dock{left:10px;right:10px;gap:7px}}
+@media(prefers-reduced-motion:no-preference){dialog[open],.grid{animation:rise .19s ease-out}@keyframes rise{from{opacity:.2;transform:translateY(12px)}}}
+</style>
+<div id="app"><header></header><main></main><aside></aside></div>
+<dialog aria-labelledby="sheetTitle"></dialog>
+<script>
+const $=q=>document.querySelector(q), modal=$('dialog')
+const paths={
+ home:'M3 10l9-7 9 7v11H3zM8 15q4 4 8 0',
+ inbox:'M3 15l3-10h12l3 10v5H3zM3 14h5l2 3h4l2-3h5',
+ people:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 3a5 5 0 0 1 5 5v2',
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ plus:'M12 4v16M4 12h16',down:'M6 9l6 6 6-6',up:'M6 15l6-6 6 6',right:'M9 5l7 7-7 7',close:'M6 6l12 12M6 18L18 6',
+ search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+ filter:'M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z',
+ bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 10h18c0-3-3-3-3-10M10 21h4',
+ task:'M4 5h16v16H4zM9 3h6v4H9zM8 13l3 3 5-6',
+ date:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h3m4 0h3m-10 3h3',
+ folder:'M3 5h7l2 3h9v12H3z',
+ money:'M12 2v20M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',
+ heart:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-5 5 1 11 8 16 7-5 13-11 8-16Z',
+ send:'M3 3l18 9-18 9 3-9zM6 12h15',mail:'M3 5h18v14H3zM3 6l9 7 9-7',
+ file:'M5 2h9l5 5v15H5zM14 2v6h6M9 12h6m-6 4h6',
+ book:'M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15',
+ store:'M4 10v11h16V10M2 10l3-7h14l3 7q-2 4-5 0-3 4-5 0-3 4-5 0-3 4-5 0M9 21v-7h6v7',
+ globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 6-6 14 0 20 6-6 6-14 0-20',
+ chart:'M4 20V10m5 10V4m5 16v-7m5 7V7',
+ message:'M3 4h18v14H9l-6 4zM7 9h10m-10 4h6',
+ bookmark:'M6 3h12v18l-6-4-6 4z',more:'M4 12h1m6 0h1m6 0h1',
+ wheat:'M12 22V3m0 8L5 5v4l7 5 7-5V5l-7 6m0 6-7-5v4l7 5 7-5v-4z'
+}
+const icon=(k,n=20)=>'<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(paths[k]||paths.grid)+'"/></svg>'
+const tools='Projects Tasks Calendar Finance Giving Social Newsletter Forms Communities Courses Store Events Docs Files Website Reports'.split(' ')
+const personal='Bible Library Learning Notes Saved Events Serving Prayer Churches Communities Calendar Settings'.split(' ')
+const icons='folder task date chart heart send mail file people book store date file folder globe chart book bookmark book file bookmark date heart heart home people date filter'.split(' ')
+const glyph={Home:'home',Inbox:'inbox',People:'people',Connect:'message',Discover:'search',Tools:'grid'}
+const colors='678af0 8365e8 e0768d 3ba68b db6888 9370e5 d58e48 7868d5 3d9d9b 508ec7 df9159 e19645 438fda d8a54e 4f9bac b060c5 b58a54 7687d5 6689d4 d29a42 9373d2 e19645 c8778f 9c76dc 559a9d 3d9d9b e0768d 797e8e'.split(' ')
+const palette={People:'648dec',Inbox:'617ee5',Connect:'449d89'}
+;[...tools,...personal].forEach((t,i)=>{glyph[t]=icons[i];palette[t]=colors[i]})
+const tile=t=>'<span class="tile" style="--tone:#'+(palette[t]||'686d83')+'">'+icon(glyph[t],17)+'</span>'
+const avatar='<span class="avatar">MB</span>',logo='<span class="tile wheat">'+icon('wheat',23)+'</span>'
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let handlers=[]
+function button(html,fn,cls='',label=''){
+ const index=handlers.push(fn)-1
+ return '<button type="button" class="'+cls+'" '+(label?'aria-label="'+esc(label)+'"':'')+' onclick="handlers['+index+']()">'+html+'</button>'
+}
+function line(t,d,left,fn,end=icon('right',15)){
+ return button(left+'<span class="grow">'+esc(t)+'<small>'+esc(d)+'</small></span><span class="end">'+end+'</span>',fn,'line')
+}
+function sheet(title,body){
+ modal.innerHTML='<div class="top"><span style="width:44px"></span><h2 id="sheetTitle">'+esc(title)+'</h2>'+button(icon('close'),()=>modal.close(),'round','Close')+'</div>'+body
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+function detail(t,d){sheet(t,'<p>'+esc(d)+'</p>'+button('Done',()=>modal.close(),'primary'))}
+const states=[
+ {name:'Grace Church',fixed:['Home','Inbox','People'],tools,last:'Tools',fav:['People','Projects','Finance','Social'],data:{
+ People:['Ruth Lane|Team','Daniel Grant|Partners','Ruth Coleman|Volunteers','James Carter|Partners','Grace Church|Churches'],
+ Inbox:['Daniel Grant|WhatsApp','Grace Church|Email','Young Adults|Harvest','Alex Morgan|Instagram'],
+ Projects:['Tanzania outreach|Mission trip · 8 tasks','Orlando ministry|Discipleship · 5 tasks','Partner development|Fundraising · 3 tasks'],
+ Tasks:['Call Daniel about the outreach|Today','Review Tanzania budget|Today','Prepare Sunday message|Today','Book team transport|Upcoming','Send partner update|Overdue'],
+ Calendar:['Team meeting|14:00','Partner call|Tomorrow','Sunday gathering|Sunday'],
+ Finance:['Ministry partner|150','Transportation|-85','One-time gift|250','Equipment|-45'],
+ Giving:['Tanzania outreach|Fundraiser','Monthly partners|12 partners'],Social:['Christmas update|Draft','Tanzania mission|Scheduled'],Newsletter:['December update|Draft'],Forms:['Outreach response|Active','Volunteer application|Draft'],Communities:['Young Adults|24 members','Discipleship Group|12 members'],Courses:['Foundations of Faith|8 lessons'],Store:['Discipleship guide|Digital resource'],Events:['Sunday gathering|11:00'],Docs:['School of Ministry|Private','Ministry vision|Private','Tanzania outreach plan|Shared'],Files:['Event photos|Folder'],Website:['Public ministry page|@gracechurch'],Reports:['Giving report|Income and expenses']}},
+ {name:'Personal',fixed:['Home','Discover','Connect'],tools:personal,last:'Bible',fav:['Bible','Learning','Notes','Prayer'],data:{
+ Discover:['Grace Church|Churches','Foundations of Faith|Learning','Young Adults|Communities','Bible study|Events','Outreach|Serving'],
+ Connect:['Young Adults|Community','Ruth Lane|Message','Discipleship Group|Community'],
+ Bible:['Matthew 5|King James Version'],Library:['Prayer devotional|Resource'],Learning:['Foundations of Faith|3 of 8 lessons'],Notes:['The love of the Father|Private note'],Saved:['Matthew 5:16|Highlight'],Events:['Sunday gathering|Sunday · 11:00','Bible study|Friday · 19:00'],Serving:['Hospitality team|Sunday'],Prayer:['Tanzania outreach|Private prayer'],Churches:['Grace Church|Orlando'],Communities:['Young Adults|24 members','Discipleship Group|12 members'],Calendar:['Bible study|Friday']}}
+]
+for(const s of states){
+ s.fold=new Set()
+ s.recent=['Projects','People','Docs']
+ for(const [k,rows] of Object.entries(s.data))s.data[k]=rows.map(x=>{const [t,d]=x.split('|');return {t,d,read:false}})
+}
+let mode=0,s=states[0],page='Home',filter='All',expanded=false,editing=false
+function go(t){
+ if(t==='Settings'){collapse();settings();return}
+ modal.close()
+ if(s.tools.includes(t))s.last=t
+ if(!mode&&t!=='Home')s.recent=[t,...s.recent.filter(x=>x!==t)].slice(0,4)
+ page=t;filter='All';expanded=editing=false;render()
+}
+function switcher(){
+ sheet('Switch account',[1,0].map(i=>line(states[i].name,i?'Paul Grant · Free':'Owner · Ministry workspace',i?avatar:logo,()=>{mode=i;s=states[i];go('Home')},mode===i?'✓':'')).join(''))
+}
+function settings(){
+ const list=mode?['Profile','Account','Appearance','Notifications','Privacy and security','My ministries','Integrations','Help and support']:['Ministry profile','Members and access','Preferences','Applications','Connections','Plan and usage','Data and security']
+ sheet('Settings',list.map(t=>line(t,t==='Ministry profile'?'Name, @handle, logo and locations':'',icon('filter'),()=>t==='Applications'?(modal.close(),toggleTools()):detail(t,t==='Ministry profile'?'Grace Church · @gracechurch · Missionary':'Settings destination in this layout reference.'))).join(''))
+}
+function profile(){
+ sheet('Your account',line('Switch account',s.name,avatar,switcher)+line('Settings','',icon('filter'),settings)+line('Customize Home','Choose favorites',icon('bookmark'),()=>{modal.close();expanded=editing=true;render(true)}))
+}
+function collapse(){expanded=editing=false;drawDock()}
+function toggleTools(){expanded=!expanded;editing=false;drawDock()}
+function drawDock(){
+ const grid=expanded?'<div class="bar"><span>'+(editing?'Pin to Home':mode?'Personal apps':'Ministry apps')+'</span>'+button(editing?'Done':'Edit',()=>{editing=!editing;render(true)})+'</div><div class="grid">'+s.tools.map(t=>button('<span>'+tile(t)+'</span>'+t,()=>{
+  if(!editing)return go(t)
+  s.fav=s.fav.includes(t)?s.fav.filter(x=>x!==t):[...s.fav,t]
+  const y=$('.grid').scrollTop;render(true);$('.grid').scrollTop=y
+ },'slot '+((editing?s.fav.includes(t):s.last===t)?'chosen':''),t)).join('')+'</div>':''
+ const unread=s.data[s.fixed[1+mode]].some(x=>!x.read)
+ $('aside').innerHTML=(expanded?button('',collapse,'veil','Dismiss apps'):'')+'<div class="dock"><div class="wrap">'+grid+'<nav class="nav">'+s.fixed.map((t,i)=>button(icon(glyph[t],23)+(i===1+mode&&unread?'<i></i>':''),()=>go(t),page===t&&!expanded?'active':'',t)).join('')+button(icon(glyph[s.last],22)+icon(expanded?'up':'down',13),toggleTools,expanded||s.tools.includes(page)?'active':'','Apps · '+s.last)+'</nav></div>'+button(icon('plus',26),create,'plus','Create')+'</div>'
+ $('.nav button:last-child').setAttribute('aria-expanded',String(expanded))
+}
+function group(t,body,add){
+ const folded=s.fold.has(t)
+ return '<section><div class="bar">'+button(esc(t)+icon(folded?'right':'down',14),()=>{folded?s.fold.delete(t):s.fold.add(t);render(true)},'flex grow')+(add?button(icon('plus',18),add,'round','Add to '+t):'')+'</div>'+(folded?'':body)+'</section>'
+}
+function rows(k,items){
+ return items.map(x=>{
+  const task=k==='Tasks',chat=['Inbox','Connect'].includes(k)
+  const value=k==='Finance'?(Number(x.d)<0?'−$':'+$')+Math.abs(Number(x.d)).toFixed(2):chat&&!x.read?'●':icon('right',15)
+  return line((task?(x.done?'✓ ':'○ '):'')+x.t,k==='Finance'?'USD':x.d,tile(k),()=>{
+   if(task){x.done=!x.done;render(true)}
+   else if(chat){
+    x.read=true;render(true)
+    sheet(x.t,'<p>'+esc(x.d)+'</p><div class="panel">'+esc(x.msg||'Can we meet tomorrow morning?')+'</div><form><textarea required class="field" placeholder="Draft a reply">'+esc(x.reply||'')+'</textarea><button class="primary">Save draft</button></form>')
+    $('form').onsubmit=e=>{e.preventDefault();x.reply=$('textarea').value;modal.close()}
+   }else if(k==='Projects')sheet(x.t,'<p>'+esc(x.d)+'</p>'+['Overview','Tasks','Team','Budget'].map((t,i)=>line(t,'',icon('right'),()=>i===0?detail(x.t,x.d):go(['Projects','Tasks','People','Finance'][i]))).join(''))
+   else if(k==='People')sheet(x.t,'<p>'+esc(x.d)+'</p>'+['Message','Follow-up','Note','Gift'].map(t=>line(t,'',icon('plus'),()=>form(t,x.t))).join(''))
+   else if(k==='Discover')go(x.d)
+   else detail(x.t,x.d+(x.msg?' · '+x.msg:''))
+  },value)
+ }).join('')||'<p>Nothing here yet.</p>'
+}
+function overview(){
+ const fav=group('Favorites','<div class="favs">'+s.fav.map(t=>button(tile(t)+esc(t),()=>go(t))).join('')+'</div>',()=>{expanded=editing=true;drawDock()})
+ const d=s.data
+ if(mode)return '<div class="verse"><small>Verse of the day</small><blockquote>“Ye are the light of the world. A city that is set on an hill cannot be hid.”</blockquote>'+button('Matthew 5:14 →',()=>go('Bible'))+'</div>'+fav+group('Continue learning',button('Foundations of Faith<progress value="3" max="8"></progress><small>3 of 8 lessons</small>',()=>go('Learning'),'panel'))+group('My communities',rows('Communities',d.Communities))+group('Upcoming events',rows('Events',d.Events))+group('Recently saved',rows('Saved',d.Saved))
+ const cards=[['Today','Tasks',d.Tasks.filter(x=>!x.done&&x.d==='Today').length,'Due today'],['Follow-ups','People',2,'Due today'],['Messages','Inbox',d.Inbox.filter(x=>!x.read).length,'Unread'],['Upcoming','Calendar',d.Calendar.length,'Events']]
+ return '<div class="quick">'+cards.map(([t,k,n,sub])=>button('<span class="bar">'+tile(k)+'<b>'+n+'</b></span>'+t+'<small>'+sub+'</small>',()=>{go(k);if(t!=='Upcoming'){filter=t==='Messages'?'Unread':t;render()}})).join('')+'</div>'+fav+group('My work',rows('Tasks',d.Tasks.slice(0,3)),()=>form('Task'))+group('Active projects',rows('Projects',d.Projects.slice(0,2)),()=>form('Project'))+group('Recent',s.recent.map(t=>line(t,'',tile(t),()=>go(t))).join(''))+group('Pinned',rows('Docs',d.Docs.slice(-1)))
+}
+function content(){
+ if(page==='Home')return overview()
+ const data=s.data[page]
+ if(page==='Bible')return '<h2>Matthew 5 · KJV</h2><blockquote>¹⁴ Ye are the light of the world. A city that is set on an hill cannot be hid.</blockquote><blockquote>¹⁵ Neither do men light a candle, and put it under a bushel, but on a candlestick; and it giveth light unto all that are in the house.</blockquote><blockquote>¹⁶ <span>Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.</span></blockquote>'+button('Highlight verse 16',()=>{$('blockquote:last-of-type span').style.background='#74562f'},'panel')+button('Add note',()=>form('Note','Matthew 5:16'),'panel')
+ const chat=['Inbox','Connect'].includes(page)
+ let extra='',filters=[],list=data
+ if(page==='Finance'){
+  const net=data.reduce((a,x)=>a+Number(x.d),0)
+  extra='<div class="panel"><small>Available balance · USD</small><h2 style="font-size:29px">$'+net.toFixed(2)+'</h2></div>'
+  filters=['Income','Expenses']
+  if(filter!=='All')list=data.filter(x=>(Number(x.d)>0)===(filter==='Income'))
+ }else{
+  if(chat){filters.push('Unread');extra=button('Mark all read',()=>{data.forEach(x=>x.read=true);render()},'muted')}
+  if(page==='People')filters.push('Follow-ups')
+  if(page==='Tasks')filters.push('Completed')
+  if(['Inbox','Connect','Discover','People','Tasks','Docs'].includes(page))filters.push(...new Set(data.map(x=>x.d)))
+  if(filter==='Unread')list=data.filter(x=>!x.read)
+  else if(filter==='Completed')list=data.filter(x=>x.done)
+  else if(filter==='Follow-ups')list=data.filter(x=>['Daniel Grant','James Carter'].includes(x.t))
+  else if(filter!=='All')list=data.filter(x=>x.d===filter&&!x.done)
+ }
+ return extra+(filters.length?'<div class="chips">'+['All',...filters].map(t=>button(esc(t),()=>{filter=t;render()},t===filter?'on':'')).join('')+'</div>':'')+rows(page,list)
+}
+const actions=[
+ ['Person','People','Save someone you’ve met'],['Task','Tasks','Assign work or track a next step'],['Gift','Finance','Record financial support'],['Expense','Finance','Track ministry spending'],['Note','Docs','Capture a conversation'],['Message','Inbox','Draft a message'],['Follow-up','Tasks','Remember to reconnect'],['Project','Projects','Plan a mission or ministry initiative'],['Event','Events','Organize a gathering'],['Fundraiser','Giving','Set a fundraising goal'],['Form','Forms','Collect information'],['QR code','Forms','Prepare a response link'],['Social post','Social','Prepare a post'],['Newsletter','Newsletter','Write an email campaign'],['Community','Communities','Bring people together'],['Course','Courses','Create a learning experience'],['Document','Docs','Write and collaborate'],['File','Files','Prepare a file entry'],['Reminder','Tasks','Set a reminder'],['Invitation','People','Prepare a team invitation']
+]
+const privateActions=[['Note','Notes','Write a private note'],['Message','Connect','Draft a conversation'],['Prayer','Prayer','Add a personal prayer'],['Bookmark','Saved','Save a resource'],['Reminder','Calendar','Set a personal reminder']]
+function available(){return mode?privateActions:actions}
+function create(){
+ collapse()
+ const target=page==='Bible'?'Notes':page
+ const choices=[...available()].sort((a,b)=>Number(b[1]===target)-Number(a[1]===target))
+ searchable('Create','Search actions',choices.map(([t,k,d])=>[t,d,k,()=>form(t)]))
+}
+function searchable(t,ph,choices){
+ sheet(t,'<input class="field" type="search" aria-label="'+ph+'" placeholder="'+ph+'"><div id="results"></div>')
+ const items=choices.map(([a,b,k,f])=>[(a+' '+b).toLowerCase(),line(a,b,tile(k),f,'')])
+ const input=$('dialog input')
+ input.oninput=()=>$('#results').innerHTML=items.filter(x=>x[0].includes(input.value.toLowerCase())).map(x=>x[1]).join('')||'<p>No results</p>'
+ input.oninput()
+}
+function search(){
+ let choices=[...s.fixed,...s.tools].map(t=>[t,'Application',t,()=>go(t)])
+ for(const [k,list] of Object.entries(s.data))for(const x of list)choices.push([x.t,k,k,()=>detail(x.t,x.d)])
+ searchable('Search','Search '+(page==='Home'?'Harvest':page),choices.sort((a,b)=>Number(b[2]===page)-Number(a[2]===page)))
+}
+function form(t,prefill=''){
+ const [,k]=available().find(a=>a[0]===t)
+ const money=k==='Finance'
+ sheet('New '+t.toLowerCase(),'<form><label>'+(['Person','Message','Invitation'].includes(t)?'Name':'Title')+'<input class="field" name="title" required maxlength="90" value="'+esc(prefill)+'"></label>'+(money?'<label>Amount · USD<input name="amount" class="field" type="number" step=".01" min=".01" max="1000000" required></label>':'')+'<label>Details<textarea class="field" name="details"></textarea></label><button class="primary">Save in preview</button></form><p>Sample data only. Nothing leaves this page.</p>')
+ $('form').onsubmit=e=>{
+  e.preventDefault()
+  const data=new FormData(e.target),name=data.get('title').trim()
+  if(!name)return
+  const d=money?String(Number(data.get('amount'))*(t==='Expense'?-1:1)):k==='Tasks'?'Today':'Draft'
+  s.data[k].unshift({t:name,d,msg:data.get('details'),read:true})
+  go(k)
+ }
+}
+function render(keep=false){
+ const y=keep?$('main').scrollTop:0
+ handlers=[]
+ $('header').innerHTML='<div class="top">'+button((page==='Home'?(mode?avatar:logo)+s.name:page)+icon('down',15),switcher,'heading','Switch account')+'<div class="flex">'+button(icon('bell'),()=>go(mode?'Connect':'Inbox'),'round','Notifications')+button(avatar,profile,'round','Your account')+'</div></div><div class="bar">'+button(icon('search')+'Search'+(page==='Home'?'':' '+page.toLowerCase()),search,'search','Search')+button(icon(page==='Home'?'filter':'more'),()=>{expanded=editing=true;drawDock()},'round','Customize favorites')+'</div>'
+ $('main').innerHTML=content()
+ $('main').scrollTop=y
+ drawDock()
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open)collapse()})
+render()
+</script>
+</html>

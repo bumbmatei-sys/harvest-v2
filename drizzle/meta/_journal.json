@@ -1737,6 +1737,34 @@
       "when": 1797679399379,
       "tag": "0256_ministry_details_handle",
       "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1797708187483,
+      "tag": "0259_user_profile_country",
+      "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1797708188483,
+      "tag": "0260_member_remove_leave",
+      "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1797708982170,
+      "tag": "0261_user_photo",
+      "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1797709265481,
+      "tag": "0262_email_change_requests",
+      "breakpoints": true
     }
   ]
 }

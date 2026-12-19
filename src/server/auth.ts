@@ -13,7 +13,7 @@ import type { Database } from "../db/client";
 import { auditLogs, authSchema, users } from "../db/schema";
 import { resolveLocale } from "../i18n/locale";
 import { withUser } from "./tenancy";
-import { sendSignInCode } from "./email";
+import { sendEmailChangeCode, sendSignInCode } from "./email";
 import { authOtpHooks } from "@/server/auth-otp-hooks";
 import { authOtpHash, authOtpKey, otpPolicy } from "./auth-otp-hash";
 
@@ -116,6 +116,11 @@ export function makeAuth(db: Database, config: {
   });
   return {
     ...auth,
+    // What the Settings email change needs from this auth instance: the keyed hash for its confirmation code and the configured mail route.
+    emailChange: {
+      hash: (email: string, code: string) => authOtpHash(otpKey, email, code),
+      send: (email: string, code: string, locale: Parameters<typeof sendEmailChangeCode>[2]) => sendEmailChangeCode(email, code, locale, config.mail, config.stagingRealSignInMail),
+    },
     handler: async (request: Request) => {
       // Check before Better Auth's limiter, including in development/test where it
       // otherwise substitutes localhost. Never create a global "no-trusted-ip" bucket.

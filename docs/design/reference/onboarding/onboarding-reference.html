@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#151619;--card:#212226;--line:#303136;--muted:#a5a6ae;--gold:#eabf72;--green:#87c8af}
+body{margin:0;background:#0e0f11;color:#f2f2f3;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:transparent;cursor:pointer;padding:0;text-align:inherit;-webkit-tap-highlight-color:transparent;transition:transform .15s,background .2s}
+button:active{transform:scale(.98)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#app{max-width:460px;margin:auto;background:var(--bg);min-height:100dvh;overflow:hidden}
+.screen{min-height:100dvh;display:flex;flex-direction:column;padding:19px 20px max(22px,env(safe-area-inset-bottom));animation:enter .25s ease-out}
+@keyframes enter{from{opacity:0;transform:translateX(9px)}to{opacity:1;transform:none}}
+header,.row,.between,.brand,.tick,.pill{display:flex;align-items:center}
+header,.between{justify-content:space-between}
+header{height:42px;position:relative;margin-bottom:22px}
+.brand{font-size:19px;letter-spacing:-.7px;font-weight:650;gap:8px}
+.logo{width:24px;height:29px}
+h1,h2,h3,p{margin:0}
+h1{font-size:26px;letter-spacing:-.95px;line-height:1.2;font-weight:650}
+h2{font-size:18px;letter-spacing:-.5px}
+h3{font-size:15px;letter-spacing:-.25px}
+p{font-size:15px;line-height:1.5;color:#b5b6bc;margin-top:10px}
+small,.small{font-size:12px;line-height:1.5;color:var(--muted)}
+.link{font-size:13px;font-weight:450;color:#b1b2b9;min-height:40px}
+.back{width:42px;height:42px;display:grid;place-items:center;margin-left:-11px;color:#b8bac1}
+.eyebrow{font-size:13px;color:var(--muted);margin-bottom:13px}
+.primary,.secondary{width:100%;border-radius:13px;min-height:51px;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;font-size:15px;font-weight:600;gap:8px}
+.primary{background:#f1f1f2;color:#18191c}
+.primary:disabled{background:#242529;color:#67686d;cursor:default}
+.secondary{background:#222328;border:1px solid #34353a;margin-top:10px}
+.plain{font-size:14px;color:#b4b5bc;display:block;width:100%;text-align:center;min-height:45px;margin-top:6px}
+footer{margin-top:auto;padding-top:24px}
+.center{text-align:center}
+.choice{background:#212226;border:1px solid #303136;border-radius:16px;width:100%;display:block;padding:8px 8px 15px;margin-top:13px;overflow:hidden}
+.choice:hover,.option:hover{background:#28292f}
+.copy{padding:13px 6px 0}
+.copy h2{font-size:17px;margin-bottom:10px}
+.tick{gap:9px;color:#b9bbc2;font-size:13px;margin:6px 0;line-height:1.35}
+.tick svg{color:#989ba3;flex-shrink:0}
+.action{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;margin-top:15px}
+.hero{height:clamp(135px,20dvh,185px);background:radial-gradient(ellipse at 50% 20%,#36383e,#191a1d 67%,#141518);border-radius:11px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.hero .scene{transform:scale(.63);width:340px;flex-shrink:0}
+.scene{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;width:100%;max-width:350px;margin:auto}
+.float{width:92%;background:#222328;border:1px solid #34353a;border-radius:15px;padding:15px;box-shadow:0 12px 30px #0003;overflow:hidden;position:relative}
+.scene .float:first-child{transform:rotate(-1.6deg)}
+.scene .float:nth-child(2){transform:rotate(1.3deg)}
+.scene h3{margin:5px 0}
+.scene small{font-size:12px}
+.row{gap:10px}
+.badge{font-size:10px;font-weight:550;padding:4px 8px;border-radius:6px;background:#293f37;color:#bedfce;white-space:nowrap}
+.gold{background:#403525;color:#efca8a}
+.cover{height:105px;border-radius:10px;overflow:hidden;position:relative;margin-bottom:11px}
+.cover svg{width:100%;height:100%;display:block}
+.covertext{position:absolute;inset:0;background:linear-gradient(transparent,#101116a8);padding:13px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;font:23px/1.05 Georgia,serif}
+.covertext small{font:10px Arial;letter-spacing:1.5px;color:#fff;margin-bottom:5px}
+.homeart{width:330px;height:220px;position:relative}
+.homeart .float{position:absolute}
+.homeart .one{width:220px;left:8px;top:3px;padding:10px}
+.homeart .two{width:192px;right:5px;bottom:2px;padding:13px}
+.homeart .cover{height:94px}
+.avatar{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;border-radius:50%;background:#554342;color:#f1d8c6;font-weight:600;font-size:11px}
+.faces{display:flex;margin-top:8px}
+.faces .avatar{margin-right:-7px;border:2px solid #24252a}
+.board{width:330px;display:grid;grid-template-columns:1.15fr 1fr;gap:9px;transform:rotate(-2deg)}
+.board .float{width:100%;padding:12px;border-radius:12px;transform:none!important}
+.board .float:first-child{grid-row:span 2}
+.board h3{font-size:13px}
+.bars{height:45px;display:flex;gap:5px;align-items:flex-end;margin-top:10px}
+.bars i{flex:1;background:#8eb3d0;border-radius:3px}
+.bar{height:5px;border-radius:8px;background:#3c3e44;overflow:hidden;margin:11px 0 4px}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:8px}
+.dots{display:flex;align-items:center;gap:5px;position:absolute;left:50%;transform:translateX(-50%)}
+.dot{width:6px;height:6px;border-radius:8px;background:#393b41}
+.dot.on{width:18px;background:#f3f3f4}
+.dot.past{background:#65676e}
+.tour{background:radial-gradient(ellipse at 50% 36%,#222429,#181a1e 43%,#151619 73%)}
+.stage{display:flex;align-items:center;justify-content:center;flex:1;min-height:300px;padding:12px 0 36px;touch-action:pan-y}
+.stage .scene{animation:rise .45s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+.tour p{min-height:46px}
+.pill{justify-content:center;gap:8px;color:#e5e6e8;font-size:13px;padding:11px 16px;background:#232429;border:1px solid #303136;border-radius:30px;box-shadow:0 8px 22px #0002}
+.pill svg{color:var(--green)}
+.cr{display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid #34353a}
+.cr:last-child{border:0;padding-bottom:0}
+.cr:first-child{padding-top:0}
+.cr b{font-size:13px;font-weight:550}
+.tile{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:10px;background:#303238;color:#d9dbe1}
+.quote{font:21px/1.45 Georgia,serif;margin:13px 0}
+.mark{background:#684f2e;color:#ffe4b9}
+.tag{display:inline-flex;font-size:12px;background:#303238;padding:7px 10px;border-radius:8px;margin:3px 2px}
+.sep{height:1px;background:#34353b;margin:15px 0}
+.number{font-size:29px;font-weight:650;letter-spacing:-1px}
+.auth{position:relative;padding-inline:27px;padding-top:30px;text-align:center}
+.auth .back{position:absolute;left:22px;top:20px;margin:0}
+.authlogo{display:flex;align-items:center;justify-content:center;margin:15px auto 17px}
+.authlogo .logo{width:25px;height:29px}
+.auth h1{font-size:21px;letter-spacing:-.65px}
+.auth p{font-size:14px;margin-top:8px;overflow-wrap:anywhere}
+.authmiddle{display:flex;align-items:center;justify-content:center;flex:1;flex-direction:column;min-height:200px;width:100%;padding:23px 0}
+.emailinput{width:100%;border:0!important;outline:0!important;background:transparent!important;text-align:center;font-size:24px;letter-spacing:-.7px;font-weight:450;padding:12px 0;caret-color:#fff;min-height:60px;border-radius:0}
+.emailinput::placeholder{color:#54555a}
+.authfoot{padding-top:8px}
+.authfoot .small{margin-top:12px;display:block;color:#85878f;font-size:12px}
+.auth .primary{border-radius:12px;min-height:49px}
+.codewrap{position:relative;width:100%;display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.codebox{aspect-ratio:1.04;display:grid;place-items:center;background:#212226;border:1px solid #323339;border-radius:12px;font-size:25px;font-weight:500;transition:border .15s}
+.codebox.current{border:2px solid #85868d}
+.codebox.filled{border-color:#50525a}
+.codebox.invalid{border-color:#df827b}
+.codeinput{position:absolute;inset:0;width:100%;height:100%;opacity:.01;background:transparent;border:none;outline:none;color:transparent;caret-color:transparent;font-size:20px}
+.demo{display:flex;align-items:center;justify-content:center;gap:6px;margin:17px auto 0;color:#9fa0a8;font-size:12px}
+.demo b{font-weight:550;color:#d4b77f}
+.error{color:#f18f88;min-height:18px;margin-top:9px;font-size:13px}
+.resend{font-size:13px;color:#bcbec4;margin-top:14px;min-height:32px}
+.resend:disabled{color:#777981}
+.verified{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;margin:0 auto 20px;background:#233b32;color:var(--green);animation:pop .4s ease}
+@keyframes pop{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
+label{display:block;font-size:13px;color:#e2e3e7;margin:19px 0 8px}
+input:not(.emailinput):not(.codeinput),select{width:100%;min-height:52px;background:#222328;border:1px solid #35363c;padding:14px;border-radius:12px;font-size:16px;outline:none}
+input:not(.emailinput):not(.codeinput):focus,select:focus{border-color:#999ba2}
+input::placeholder{color:#777981}
+.fields{margin:17px 0 10px}
+.options{margin-top:26px}
+.option{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:62px;background:#202125;border-radius:14px;border:1px solid #33353b;margin-bottom:10px}
+.option.selected{background:#2d2923;border-color:#d8b274}
+.option.selected .tile{background:#4b3b26;color:var(--gold)}
+.option strong{font-size:14px;font-weight:550;line-height:1.35;flex:1}
+.radio{height:18px;width:18px;border:1.5px solid #575960;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
+.selected .radio{background:var(--gold);border-color:var(--gold);color:#17181b}
+.note{display:flex;align-items:flex-start;gap:9px;color:#a6a8b1;font-size:12px;line-height:1.55;margin-top:17px}
+.note svg{flex-shrink:0}
+.panel{padding:17px;background:#202125;border:1px solid #303136;border-radius:16px;margin-top:15px}
+.panel .tick{font-size:14px;margin:13px 0}
+.panel .tick svg{color:var(--green)}
+.bigicon{height:64px;width:64px;border-radius:20px;background:#332e25;color:var(--gold);display:grid;place-items:center;margin:5px 0 24px}
+.preview{font-size:11px;color:#858790;text-align:center;margin:14px 0 3px}
+@media(min-width:600px){#app{border-inline:1px solid #292a2f}.screen{padding:25px 26px}.auth{padding-inline:29px}}
+@media(max-height:700px){header{margin-bottom:12px}.stage{min-height:265px;padding:0}.stage .scene{zoom:.85}.option{min-height:55px}.options{margin-top:17px}footer{padding-top:16px}.authlogo{margin-top:5px}}
+@media(max-width:350px){.hero .scene{transform:scale(.55)}.screen{padding-inline:15px}.stage .scene{zoom:.86}.auth{padding-inline:20px}.codewrap{gap:5px}.codebox{border-radius:10px}h1{font-size:24px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const app=document.getElementById('app'),$=s=>document.querySelector(s);
+const paths={
+back:'M15 5l-7 7 7 7',arrow:'M4 12h16m-6-6 6 6-6 6',right:'M9 5l7 7-7 7',check:'M5 12l4 4L19 6',
+user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+people:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 3a5 5 0 0 1 5 5v2',
+church:'M3 21h18M5 21V10l7-5 7 5v11M12 1v6M9 3h6M10 21v-6a2 2 0 0 1 4 0v6',
+book:'M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15',
+heart:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-5 5 1 11 8 16 7-5 13-11 8-16Z',
+globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 6-6 14 0 20 6-6 6-14 0-20',
+mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0V6M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8',
+video:'M3 5h13v14H3zM16 10l6-4v12l-6-4',
+grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+calendar:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h3m4 0h3m-10 3h3',
+lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+mail:'M3 5h18v14H3zM3 6l9 7 9-7',
+home:'M3 11l9-8 9 8v10H3zM10 21v-7h4v7',
+search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+message:'M3 4h18v14H9l-6 4zM7 9h10m-10 4h6',
+folder:'M3 5h7l2 3h9v12H3z',
+money:'M12 2v20M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',
+pen:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+};
+function icon(k,n=20){return `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]||paths.grid}"/></svg>`}
+const logo=`<svg class="logo" viewBox="0 0 24 30" fill="#edbe67" shape-rendering="crispEdges"><path d="M10 1h4v3h2v5h-3v3h-2V9H8V4h2zM2 7h4v2h3v3h2v4H7v-2H4v-3H2zM22 7h-4v2h-3v3h-2v4h4v-2h3v-3h2zM2 15h4v2h3v2h2v4H7v-2H4v-3H2zM22 15h-4v2h-3v2h-2v4h4v-2h3v-3h2zM11 12h2v17h-2z"/></svg>`;
+const brand=`<div class="brand">${logo}Harvest</div>`;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function landscape(kind=0){
+let id='a'+Math.random().toString(36).slice(2);
+let [a,b,c,d,e,f]=[['#444961','#d89977','#f8ca83','#6f5554','#393841','#232a34'],['#253e50','#6c9194','#cbdbb7','#5c7571','#344f50','#1d3335'],['#37486c','#8c9ec6','#ffd4b5','#69778e','#425271','#28364d']][kind%3];
+return `<svg viewBox="0 0 360 170" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset=".58" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><rect width="360" height="170" fill="url(#${id})"/><circle cx="244" cy="68" r="26" fill="${c}"/><path d="M0 94L38 71 60 81 94 48 137 80 165 65 191 80 224 66 267 93 305 58 360 90V170H0" fill="${d}"/><path d="M0 100Q58 75 110 101T222 108T360 87V170H0" fill="${e}"/><path d="M0 110Q65 100 131 129T266 121T360 109V170H0" fill="${f}"/><path d="M120 170Q195 140 151 130T189 107Q139 124 169 130T159 170" fill="${c}" opacity=".5"/><g stroke="${f}" stroke-width="1.5" fill="none"><path d="M65 36q5-4 9 2 3-6 9-3M81 26q4-3 7 1 3-4 7-2M101 39q4-3 7 1 3-4 7-2"/></g>${kind===1?`<g fill="${f}"><path d="M256 113V80l14-12 15 12v33M264 71V53l6-10 6 10v18"/><path stroke="${f}" stroke-width="2" d="M270 36v12m-5-8h10"/></g><path fill="${c}" d="M267 110V96q3-6 6 0v14M260 86h4v7h-4M277 86h4v7h-4"/>`:''}</svg>`
+}
+function cover(t,k=0,sub='HARVEST'){return `<div class="cover">${landscape(k)}<div class="covertext"><small>${sub}</small>${t}</div></div>`}
+function ava(t,i=0){return `<span class="avatar" style="background:${['#614942','#365268','#4a405f','#36594c'][i%4]}">${t}</span>`}
+const faces=`<div class="faces">${ava('AM')}${ava('JR',1)}${ava('EL',2)}${ava('+8',3)}</div>`;
+const bars=`<div class="bars">${[23,43,33,60,37,75,47,63,82,69,92,100].map(h=>`<i style="height:${h}%"></i>`).join('')}</div>`;
+const pill=t=>`<div class="pill">${icon('check',16)}${t}</div>`;
+const tick=t=>`<div class="tick">${icon('check',15)}${t}</div>`;
+const tile=k=>`<span class="tile">${icon(k,18)}</span>`;
+function cr(k,t,s,end=''){return `<div class="cr">${tile(k)}<div style="flex:1"><b>${t}</b><br><small>${s}</small></div>${end}</div>`}
+function artwork(work){
+return work?`<div class="board"><div class="float"><small>Projects</small><h3>Summer outreach</h3>${cover('Go together',2,'MISSION')}${cr('calendar','Team gathering','Saturday')}${cr('people','Follow-up','3 tasks')}</div><div class="float"><small>Giving</small><h2>$3,150</h2>${bars}</div><div class="float"><small>People</small><h3>Ministry team</h3>${faces}</div></div>`:`<div class="homeart"><div class="float one">${cover('The Sermon<br>on the Mount',0,'BIBLE STUDY')}<h3>Walking with Jesus</h3><small>Lesson 3 of 8</small><div class="bar"><i style="width:38%"></i></div></div><div class="float two"><small>My communities</small><h3>Young Adults</h3>${faces}</div></div>`
+}
+const personal=[
+['Your Bible','Make time for Scripture','Read the Bible, highlight verses, and keep your notes with you wherever you go.','bible'],
+['Discover','Find a church near you','Explore churches, service times, and gatherings in a city you choose.','church'],
+['Community','Grow together','Join a community, stay in touch, and see what’s happening this week.','community'],
+['Your library','Keep learning','Continue a course, revisit a lesson, or return to something you saved.','course'],
+['Serving','Put your faith into action','Find opportunities to serve and use your gifts to help others.','serve']
+];
+const ministry=[
+['Your workspace','Bring your ministry together','Keep your people, projects, and next steps in one place.','workspace'],
+['People','Remember every conversation','Organize contacts, keep notes, and know who needs a follow-up.','people'],
+['Projects','Plan your next outreach','Bring tasks, gatherings, budgets, and response forms into one project.','projects'],
+['Giving','See where support goes','Track gifts and expenses alongside the project they belong to.','giving'],
+['Community & courses','Make disciples beyond the event','Create a community, teach a course, and help people take their next step.','course'],
+['Inbox & publishing','Stay connected','Keep conversations together and prepare your next update for the people you serve.','inbox']
+];
+function visual(k){
+let f=(s,w=92)=>`<div class="float" style="width:${w}%">${s}</div>`;
+let html={
+bible:()=>f(`<div class="between"><b>Matthew 5</b>${icon('book',18)}</div><div class="quote"><small>14</small> Ye are the light of the world. A city that is set on an hill cannot be hid.</div><div class="quote"><small>16</small> <span class="mark">Let your light so shine before men</span>…</div><small>King James Version</small>`)+`<div><span class="tag">Highlight</span> <span class="tag">+ Note</span> <span class="tag">Save</span></div>`+pill('Saved to your library'),
+church:()=>`<div class="pill" style="width:93%;justify-content:flex-start">${icon('search',17)} Orlando, Florida</div>`+f(`${cover('Grace Church',1,'SUNDAY · 10 AM')}<div class="between"><div><h3>Grace Church</h3><small>Downtown · 2.4 mi</small></div><span class="badge">View church</span></div>`)+f(cr('church','Hope Fellowship','Sunday · 11 AM'),83),
+community:()=>f(`<div class="between"><h3>Young Adults</h3>${faces}</div><div class="sep"></div><div class="row">${ava('AM')}<div><b>Anna</b><br><small>Today · 9:42 AM</small></div></div><p>We’re meeting at 7 tonight. Bring your Bible and a friend!</p>`)+f(cr('calendar','Bible study','Friday · 7:00 PM','<span class="badge">Going</span>'),82)+pill('Added to your calendar'),
+course:()=>f(`${cover('Foundations of Faith',2,'COURSE')}<h3>Learning to pray</h3><small>Lesson 3 of 8 · 12 min</small><div class="bar"><i style="width:38%"></i></div>`)+f(cr('video','The life of Jesus','6 lessons')+cr('book','A guide to discipleship','Reading guide'),84),
+serve:()=>f(`${cover('Serve the city',1,'OPPORTUNITIES')}<h3>Community outreach</h3><small>Saturday · 10 AM – 2 PM</small><div class="sep"></div><div class="between">${faces}<span class="badge">Volunteers welcome</span></div>`)+f(cr('heart','Hospitality team','Explore ways to help'),82),
+workspace:()=>`<div style="transform:scale(.96)">${artwork(true)}</div>`+pill('Everything in one workspace'),
+people:()=>f(`<div class="row">${ava('JS',1)}<div><h3>Jordan Smith</h3><small>Ministry partner</small></div></div><div class="sep"></div><small>Last conversation</small><p>Interested in joining our next outreach.</p><span class="tag">Volunteer</span> <span class="tag">Orlando</span>`)+f(cr('clock','Follow up with Jordan','Tomorrow · 10:00 AM'),84)+pill('Reminder added'),
+projects:()=>f(`${cover('Summer outreach',0,'PROJECT')}<div class="between"><h3>Team tasks</h3>${faces}</div>${cr('check','Confirm the venue','Completed')}${cr('calendar','Volunteer briefing','Friday · 6 PM')}`)+f(`<div class="between"><h3>Response form</h3><span class="badge">Draft</span></div>`,76),
+giving:()=>f(`<small>Summer outreach · Gifts</small><div class="number">$3,150</div>${bars}<div class="sep"></div><div class="between"><small>Expenses</small><b>$850</b></div><br><div class="between"><small>Remaining</small><b style="color:var(--green)">$2,300</b></div>`)+f(cr('heart','New gift','$150 · Summer outreach'),83)+pill('Recorded in Finance'),
+inbox:()=>f(`<div class="between"><h3>Inbox</h3><span class="badge">3 new</span></div>${cr('message','Community message','Can I join the outreach?')}${cr('mail','Team email','Venue confirmed')}${cr('heart','Comment','We’ll be praying!')}`)+f(`<small>New post · Draft</small><p>Thank you to everyone who served with us this weekend.</p>`,82)+pill('Draft saved')
+};
+return `<div class="scene">${html[k]()}</div>`
+}
+const types=['Church','Evangelist','Missionary','Ministry / nonprofit','Christian creator','Other'];
+const ti=['church','mic','globe','heart','video','grid'];
+const goals=[
+['Connect with my congregation','Organize church events','Manage giving','Build a community'],
+['Prepare an outreach','Collect salvation responses','Organize follow-up','Raise ministry funds'],
+['Plan a mission trip','Manage ministry partners','Raise ministry funds','Create a discipleship community'],
+['Organize projects','Manage contacts','Coordinate volunteers','Raise funds'],
+['Create a course','Build a community','Publish content','Offer digital resources'],
+['Organize projects','Manage relationships','Create a community','Publish content']
+];
+const gi=[['people','calendar','money','heart'],['globe','grid','clock','heart'],['globe','people','heart','book'],['folder','user','people','heart'],['book','people','pen','folder'],['folder','people','heart','pen']];
+const pg=['Find a local church','Join a Christian community','Read the Bible','Explore Christian courses','Find opportunities to serve'];
+const pi=['church','people','book','video','heart'];
+const destinations=[['Add a contact','Create a gathering','Record a gift','Create a community'],['Create an outreach project','Create a response form','Schedule a follow-up','Create a fundraiser'],['Create a mission trip','Add a ministry partner','Create a fundraiser','Create a discipleship community'],['Create a project','Add a contact','Organize volunteers','Create a fundraiser'],['Create a course','Create a community','Draft a post','Create a resource'],['Create a project','Add a contact','Create a community','Draft a post']];
+const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+const zones=[...new Set([timezone,'UTC',...(Intl.supportedValuesOf?Intl.supportedValuesOf('timeZone'):['Europe/Bucharest','America/New_York','Europe/London','Africa/Dar_es_Salaam'])])];
+let s,stack=[],timer,verifyTimer;
+function reset(){
+clearInterval(timer);clearTimeout(verifyTimer);
+s={page:'welcome',work:false,slide:0,signin:false,email:'',code:'',verified:false,name:'',city:'',lang:'English',type:-1,org:'',zone:timezone,goal:-1,personal:-1,created:false,draft:'',saved:false};
+stack=[];render()
+}
+function go(p,push=true){if(push)stack.push([s.page,s.slide]);s.page=p;render()}
+function back(){clearTimeout(verifyTimer);let h=stack.pop();if(h){s.page=h[0];s.slide=h[1];render()}else go('welcome',false)}
+function btn(t,fn,cls='primary',disabled=false){return `<button class="${cls}" onclick="${fn}" ${disabled?'disabled':''}>${t}</button>`}
+function foot(html){return `<footer>${html}</footer>`}
+function header(i=0,total=0,skip='',fn='back()'){return `<header><button aria-label="Go back" class="back" onclick="${fn}">${icon('back',23)}</button>${total?`<div class="dots" aria-label="Step ${i+1} of ${total}">${Array.from({length:total},(_,j)=>`<span class="dot ${i===j?'on':j<i?'past':''}"></span>`).join('')}</div>`:brand}${skip?btn('Skip',skip,'link'):'<span style="width:30px"></span>'}</header>`}
+function note(t,k='lock'){return `<div class="note">${icon(k,16)}<span>${t}</span></div>`}
+function heading(t,p='',e=''){return `${e?`<div class="eyebrow">${e}</div>`:''}<h1>${t}</h1>${p?`<p>${p}</p>`:''}`}
+function input(k,label,placeholder,max=100){return `<label for="${k}">${label}</label><input id="${k}" maxlength="${max}" placeholder="${esc(placeholder)}" value="${esc(s[k])}" oninput="s.${k}=this.value;validate()" autocomplete="off">`}
+function select(k,label,arr){return `<label for="${k}">${label}</label><select id="${k}" onchange="s.${k}=this.value">${arr.map(t=>`<option ${s[k]===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`}
+function opt(t,k,fn,sel=false){return `<button class="option ${sel?'selected':''}" aria-pressed="${sel}" onclick="${fn}">${tile(k)}<strong>${esc(t)}</strong><span class="radio">${sel?icon('check',14):''}</span></button>`}
+function choose(work){s.work=work;s.slide=0;s.signin=false;go('tour')}
+function nextTour(){if(s.slide<(s.work?ministry:personal).length-1){s.slide++;render()}else go('email')}
+function tourBack(){if(s.slide){s.slide--;render()}else back()}
+function validate(){
+let b=$('#continue');if(!b)return;
+if(s.page==='email'){
+let el=$('#email');s.email=el.value;
+b.disabled=!el.validity.valid||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.trim());
+el.style.fontSize=Math.max(16,Math.min(24,(el.clientWidth-4)/Math.max(1,s.email.length)*1.75))+'px'
+}else if(s.page==='org')b.disabled=!s.org.trim();
+else if(s.page==='draft')b.disabled=!s.draft.trim();
+}
+function sendCode(){
+if($('#continue')?.disabled)return;
+s.email=s.email.trim();s.code='';s.invalid=false;s.resendAt=Date.now()+30000;go('verify')
+}
+function resend(){
+s.resendAt=Date.now()+30000;s.code='';s.invalid=false;
+$('#code').value='';paintCode();countdown();$('#code').focus();
+$('#error').style.color='#87c8af';$('#error').textContent='Demo code refreshed.'
+}
+function countdown(){
+let el=$('#resend');if(!el)return;
+let n=Math.max(0,Math.ceil((s.resendAt-Date.now())/1000));
+el.disabled=n>0;el.textContent=n?`Resend code in ${n}s`:'Resend code'
+}
+function paintCode(){
+document.querySelectorAll('.codebox').forEach((el,i)=>{
+el.textContent=s.code[i]||'';
+el.className='codebox'+(s.invalid?' invalid':i===s.code.length?' current':i<s.code.length?' filled':'')
+});
+let e=$('#error');if(e){e.style.color='#f18f88';e.textContent=s.invalid?'Incorrect code. Please try again.':''}
+}
+function codeChanged(v){
+clearTimeout(verifyTimer);
+s.code=v.replace(/\D/g,'').slice(0,6);s.invalid=false;$('#code').value=s.code;paintCode();
+if(s.code.length===6){
+verifyTimer=setTimeout(()=>{
+if(s.page!=='verify')return;
+if(s.code==='123456'){
+s.verified=true;s.code='';stack=[];go('verified',false);
+verifyTimer=setTimeout(()=>{if(s.page==='verified')go(s.signin?'home':'profile',false)},950)
+}else{s.invalid=true;paintCode();$('#code').select()}
+},280)
+}
+}
+function useDemo(){let el=$('#code');el.value='123456';codeChanged(el.value)}
+function profileNext(){go(s.work?'type':'pgoal')}
+function pickType(i){if(s.type!==i)s.goal=-1;s.type=i;render()}
+function finish(){
+s.created=true;stack=[];go(s.goal<0?'home':'draft',false)
+}
+function personalFinish(i){s.personal=i;stack=[];go(i<0?'home':'personal',false)}
+function switchMode(){s.work=!s.work;stack=[];go(s.work&&!s.created?'type':'home',false)}
+function render(){
+clearInterval(timer);let a='',cl='',w=s.work,type=s.type<0?5:s.type;
+switch(s.page){
+case 'welcome':
+a=`<header>${brand}${btn('I already have an account',"s.signin=true;go('email')",'link')}</header>
+${heading('What brings you here?','Choose where to start. You can use both with one account.')}
+<div style="height:7px"></div>
+${[false,true].map(x=>`<button class="choice" onclick="choose(${x})"><div class="hero"><div class="scene">${artwork(x)}</div></div><div class="copy"><h2>${x?'Start or manage a ministry':'Grow in my faith'}</h2>
+${(x?['Organize people, projects, and giving','Build communities and teach courses','Communicate with your team']:['Read the Bible and take notes','Find churches and join communities','Explore courses and ways to serve']).map(tick).join('')}
+<div class="between"><div class="action">Show me ${icon('arrow',17)}</div><span class="badge ${x?'gold':''}" style="margin-top:12px">${x?'Free to start':'Free forever'}</span></div></div></button>`).join('')}
+<div class="preview">One Harvest account. Switch anytime.</div>`;
+break;
+case 'tour':{
+cl='tour';let list=w?ministry:personal,[e,t,p,k]=list[s.slide];
+a=header(s.slide,list.length,s.slide<list.length-1?"go('email')":'','tourBack()')+`<div class="stage">${visual(k)}</div>${heading(t,p,e)}`+foot(btn(s.slide===list.length-1?'Get started':'Next','nextTour()'));break}
+case 'email':
+cl='auth';
+a=`<button class="back" aria-label="Back" onclick="back()">${icon('back',22)}</button>
+<div class="authlogo">${logo}</div>
+<h1>Enter your email</h1>
+<p>Sign up or sign in to get started.</p>
+<div class="authmiddle">
+<input id="email" aria-label="Email address" class="emailinput" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@email.com" value="${esc(s.email)}" oninput="validate()" required>
+</div>
+<div class="authfoot"><button id="continue" class="primary" onclick="sendCode()" disabled>Continue</button><span class="small">Start free · No card or deadline</span></div>`;
+break;
+case 'verify':
+cl='auth';
+a=`<div class="authlogo">${logo}</div>
+<h1>Check your email</h1>
+<p>Enter the six-digit code for<br>${esc(s.email)}.</p>
+<div class="authmiddle">
+<div class="codewrap">
+${Array.from({length:6},(_,i)=>`<div class="codebox ${i===0?'current':''}"></div>`).join('')}
+<input id="code" class="codeinput" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="Six-digit verification code" oninput="codeChanged(this.value)">
+</div>
+<div id="error" class="error" role="status"></div>
+<button class="demo" onclick="useDemo()">Preview code <b>123456</b> · Tap to fill</button>
+<button id="resend" class="resend" onclick="resend()" disabled>Resend code in 30s</button>
+</div>
+<div class="authfoot">${btn('Use a different email',"s.code='';back()",'plain')}<div class="preview">Simulated verification · No email sent</div></div>`;
+break;
+case 'verified':
+cl='auth';a=`<div class="authmiddle"><div class="verified">${icon('check',34)}</div><h1>Email verified</h1><p>${s.signin?'Welcome back to Harvest.':'Let’s make Harvest yours.'}</p></div>`;break;
+case 'profile':
+a=header(0,w?5:2,'profileNext()',s.created?"go('home')":"go('account')")+heading('What should we call you?','Tell us a little about yourself. You can edit these details later.','Your profile')+
+`<div class="fields">${input('name','Display name','Your name')}${select('lang','Preferred language',['English','Română','Deutsch','Español','Français','Português','Kiswahili'])}${input('city','City · Optional','Your city',200)}</div>`+
+note('Your personal details stay private unless you choose to share them.')+foot(btn('Continue','profileNext()'));break;
+case 'account':
+a=`<header>${brand}</header>`+heading('Your account','Your email has been verified.')+`<div class="panel">${cr('mail',esc(s.email),'Verified','<span class="badge">Verified</span>')}</div><div class="options">${opt('Personal app','user',"s.work=false;go('profile')",!w)}${opt('Ministry workspace','church',"s.work=true;go('profile')",w)}</div>`+foot(btn('Continue setup',"go('profile')")+btn('Restart preview','reset()','plain'));break;
+case 'pgoal':
+a=header(1,2,'personalFinish(-1)')+heading('Where would you like to start?','Choose one thing to explore first.','Personal · Free forever')+`<div class="options">${pg.map((g,i)=>opt(g,pi[i],`s.personal=${i};render()`,s.personal===i)).join('')}</div>`+foot(btn('Continue','personalFinish(s.personal)','primary',s.personal<0)+btn('Explore on my own','personalFinish(-1)','plain'));break;
+case 'type':
+a=header(1,5,"pickType(-1);go('org')")+heading('What kind of ministry is it?','We’ll tailor your workspace to you. You can change this later.','Ministry workspace')+`<div class="options">${types.map((t,i)=>opt(t,ti[i],`pickType(${i})`,s.type===i)).join('')}</div>`+foot(btn('Continue',"go('org')",'primary',s.type<0));break;
+case 'org':
+a=header(2,5)+`<div class="bigicon">${icon(ti[type],30)}</div>`+heading('What’s your ministry called?','Choose a name your team will recognize.',s.type<0?'Ministry workspace':types[type])+`<div class="fields">${input('org','Ministry name','e.g. Living Hope Ministries')}${select('zone','Time zone',zones)}</div><div class="panel">${cr('heart','Start for free','No credit card required.')}</div>`+note('Add a logo, team members, and public details later.','clock')+foot(`<button class="primary" id="continue" onclick="go('mgoal')">Continue</button>`);break;
+case 'mgoal':
+a=header(3,5,"s.goal=-1;go('plan')")+heading('What would you like to do first?','We’ll take you straight there after setup.',esc(s.org))+`<div class="options">${goals[type].map((t,i)=>opt(t,gi[type][i],`s.goal=${i};render()`,s.goal===i)).join('')}</div>`+foot(btn('Continue',"go('plan')",'primary',s.goal<0)+btn('Take me to Home instead',"s.goal=-1;go('plan')",'plain'));break;
+case 'plan':
+a=header(4,5)+heading('Start your ministry for free','Get started today and upgrade when you need more.',esc(s.org))+`<div class="panel"><div class="between"><h2>Free</h2><span class="badge">No card required</span></div><div style="margin:15px 0"><span class="number">$0</span><span style="color:var(--muted)"> / month</span></div><div class="sep"></div>${['1 admin and 100 contacts','1 active project and 50 tasks','1 community with up to 50 members','1 active course','1 form, QR code, event and fundraiser','500 MB of storage'].map(tick).join('')}</div>${s.goal>=0?`<div class="panel">${cr(gi[type][s.goal],'Your first step',goals[type][s.goal])}</div>`:''}`+note('Your personal account remains free forever.','user')+foot(btn('Continue for free','finish()')+btn(`View plans <span class="badge gold">Coming soon</span>`,"go('plans')",'secondary'));break;
+case 'plans':
+a=header()+heading('Plans are coming soon','For now, you can get started with the free workspace.','Harvest for ministries')+`<div class="panel"><div class="between"><h2>Free</h2><span class="badge">Available</span></div><p>Everything you need to begin organizing your ministry.</p></div><div class="panel"><div class="between"><h2>Paid plans</h2><span class="badge gold">Coming soon</span></div><p>More room for your team, projects, contacts, and communication.</p><div class="sep"></div>${['Additional team members','Higher workspace limits','Social publishing and newsletters','More storage and automation'].map(tick).join('')}</div>`+foot(btn('Continue for free','finish()')+btn('Back to free plan','back()','plain'));break;
+case 'draft':{
+let t=destinations[type][s.goal];
+a=`<header>${brand}<span class="badge">Free workspace</span></header><div class="bigicon">${icon(gi[type][s.goal],30)}</div>`+heading(t,'Your workspace is ready. Let’s take your first step.',esc(s.org))+`<div class="fields">${input('draft','Name or title','Enter a name')}</div>`;
+if(/outreach|project|mission trip/.test(t))a+=`<div class="panel"><h3>Available project tools</h3><div style="margin-top:12px">${['Tasks','Team','Events','Response forms','Follow-up','Budget'].map(x=>`<span class="tag">${x}</span>`).join('')}</div></div>`;
+a+=note('This preview saves a local draft only. Nothing is published or sent.')+foot(`<button class="primary" id="continue" onclick="s.saved=true;go('home')">Save draft</button>`+btn('Go to Home',"go('home')",'plain'));break}
+case 'personal':{
+let g=s.personal;
+a=`<header>${brand}<span class="badge">Personal</span></header><div class="bigicon">${icon(pi[g],29)}</div>`+heading(pg[g],'Your account is ready.','Welcome to Harvest');
+if(g===2)a+=`<div class="panel"><small>Matthew 5 · KJV</small><div class="quote"><small>14</small> Ye are the light of the world. A city that is set on an hill cannot be hid.</div><div class="quote"><small>16</small> <span class="${s.highlight?'mark':''}">Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.</span></div></div>${btn(s.highlight?'✓ Highlight saved':'Highlight verse 16','s.highlight=!s.highlight;render()','secondary')}`;
+else{
+let items=[['Grace Church','Sunday · 10 AM'],['Young Adults','Weekly · Friday evenings'],[],['Foundations of Faith','8 lessons · Beginner'],['Community outreach','Explore ways to help']][g];
+a+=`<div class="panel">${cover(items[0],g===0?1:2,'DISCOVER')}<div class="between"><h3>${items[0]}</h3><span class="badge">Example</span></div><p>${items[1]}</p></div>${btn(s.saved?'✓ Saved':'Save for later','s.saved=!s.saved;render()','secondary')}`;
+}
+a+=foot(btn('Go to Home',"go('home')"));break}
+case 'home':
+a=`<header>${brand}<button onclick="go('account')">${ava(esc((s.name||s.email||'A').slice(0,1).toUpperCase()),1)}</button></header>`;
+if(s.signin&&!s.created&&!s.name){
+a+=heading('Welcome back','You’re signed in to the demo account.')+`<div class="panel">${cr('mail',esc(s.email),'Verified')}</div>`;
+}else{
+a+=heading(w?esc(s.org):`Welcome${s.name?', '+esc(s.name.trim().split(' ')[0]):''}`,w?'Your ministry workspace is ready.':'Your personal Harvest account is ready.',w?'Ministry · Free':'Personal · Free forever');
+}
+if(w&&s.created){
+a+=`<div class="panel"><h3>Workspace overview</h3><div class="sep"></div><div style="display:flex;gap:25px">${['Contacts','Projects','Communities'].map(t=>`<div><div class="number">0</div><small>${t}</small></div>`).join('')}</div></div>`;
+if(s.saved&&s.draft)a+=`<div class="panel">${cr('folder',esc(s.draft),'Saved draft')}</div>`;
+a+=`<div class="options"><h2 style="margin-bottom:14px">Getting started</h2>${destinations[type].map((t,i)=>`<button class="option" onclick="s.goal=${i};s.draft='';go('draft')">${tile(gi[type][i])}<strong>${t}</strong>${icon('right',17)}</button>`).join('')}</div>`;
+}else{
+a+=`<button class="panel" style="display:block;width:100%" onclick="personalFinish(2)">${cover('You are the light<br>of the world.',0,'DAILY SCRIPTURE')}<div class="between"><b>Matthew 5:14</b>${icon('arrow',18)}</div></button><div class="options">${[0,1,3,4].map(i=>`<button class="option" onclick="personalFinish(${i})">${tile(pi[i])}<strong>${pg[i]}</strong>${icon('right',17)}</button>`).join('')}</div>`;
+}
+a+=foot(btn(w?'Switch to personal app':s.created?'Switch to ministry':'Start a ministry','switchMode()','secondary')+btn('Restart onboarding preview','reset()','plain'));break;
+}
+app.innerHTML=`<section class="screen ${cl}">${a}</section>`;
+window.scrollTo(0,0);validate();
+if(s.page==='verify'){paintCode();countdown();timer=setInterval(countdown,1000);$('#code').focus()}
+if(s.page==='email')$('#email').focus();
+}
+let sx=0,sy=0;
+app.addEventListener('touchstart',e=>{sx=e.changedTouches[0].clientX;sy=e.changedTouches[0].clientY},{passive:true});
+app.addEventListener('touchend',e=>{if(s.page!=='tour')return;let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)dx<0?nextTour():tourBack()},{passive:true});
+document.addEventListener('keydown',e=>{
+if(['INPUT','SELECT'].includes(e.target.tagName)){if(e.key==='Enter'&&e.target.tagName==='INPUT')$('#continue')?.click();return}
+if(s.page==='tour'){if(e.key==='ArrowRight')nextTour();if(e.key==='ArrowLeft')tourBack()}
+if(s.page==='type'&&/^[1-6]$/.test(e.key))pickType(+e.key-1);
+if(e.key==='Escape'&&stack.length)back()
+});
+reset();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Communities PR 4b — C09 member layout + C10 forum (full Eden post) — design
 
-Status: approved by the founder on 11 Nov 2026 ("full Eden post", "do full now"; covers and attachments included; embedded video). Plan: `docs/superpowers/plans/2026-11-11-communities-pr4b-forum.md`. Migration `0038_community_forum`.
+Status: approved by the founder on 11 Nov 2026 ("full Eden post", "do full now"; covers and attachments included; embedded video). Plan: `docs/superpowers/plans/2026-11-11-communities-pr4b-forum.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-11-communities-pr4b-forum.md`). Migration `0038_community_forum`.
 
 References:
 - Eden screens in `Harvest-agent` `docs/prd/screenshots/05-communities/`: forum list, new-post window, post detail, members, and setup → channels and forum categories;
