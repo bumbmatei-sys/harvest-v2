@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Wheat } from "lucide-react";
 import { getDb } from "@/db/client";
 import { discoverGateOpen } from "@/server/discover/gate";
 import { optionalSession } from "@/server/page-session";
 import { staffRole } from "@/server/platform/staff";
 import { StaffReview } from "@/components/discover/staff-review";
 import { Badge } from "@/components/ui/badge";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> { const t = await getTranslations("DiscoverScreens"); return { title: t("staff.title"), robots: { index: false, follow: false } }; }
@@ -25,7 +25,7 @@ export default async function StaffDiscoverPage() {
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("staff.skip")}</a>
     <header className="border-b">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 lg:px-6">
-        <p className="flex items-center gap-2 text-base font-semibold"><Wheat className="size-6" aria-hidden="true" />{t("staff.title")}</p>
+        <p className="flex items-center gap-2 text-base font-semibold"><HarvestLogo className="size-6" />{t("staff.title")}</p>
         <Badge variant="outline">{t("staff.role", { role: t(`staff.roles.${role}`) })}</Badge>
       </div>
     </header>

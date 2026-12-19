@@ -1,6 +1,6 @@
-import Image from "next/image";
 import { calendarMarkColors as k, driveMarkColors as d, mailMarkColors as c } from "@/lib/theme-registry";
 import type { OfficePlatform } from "@/lib/office/mail";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 /**
  * Mailbox marks for Office mail, drawn for Harvest from the public geometry of each mark (Gmail: the Simple Icons outline, CC0-1.0, split into the brand
@@ -34,7 +34,7 @@ export function ProviderLogo({ platform, className = "size-5", label }: { platfo
  */
 export function SourceLogo({ source, className = "size-4", label }: { source: "harvest" | OfficePlatform; className?: string; label?: string }) {
   const aria = label ? { role: "img" as const, "aria-label": label } : { "aria-hidden": true as const };
-  if (source === "harvest") return <Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className={`${className} object-contain`} data-source-logo="harvest" {...(label ? { role: "img", "aria-label": label } : {})} />;
+  if (source === "harvest") return <HarvestLogo className={className} data-source-logo="harvest" {...(label ? { role: "img", "aria-label": label } : {})} />;
   if (source === "google") return <svg viewBox="0 0 24 24" className={className} data-source-logo="drive" {...aria}>
     <path d="M8.4 2.5h7.2L23 15.3h-7.4z" style={{ fill: d.drive.yellow }} />
     <path d="M8.4 2.5 1 15.3l3.7 6.2 7.4-12.8z" style={{ fill: d.drive.green }} />

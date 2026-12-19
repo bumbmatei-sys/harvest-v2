@@ -11,10 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { SignInCodeStep } from "@/components/sign-in/code-step";
-// TODO: replace with the shared gold wheat logo component once the logo PR lands (plain gold wheat, no tile).
-import { Wheat } from "lucide-react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { signInDestination } from "@/lib/sign-in-destination";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 export default function SignIn() {
   const t = useTranslations("AppSignInPage");
   const hydrated = useHydrated();
@@ -62,7 +61,7 @@ export default function SignIn() {
   return <main className="flex min-h-dvh flex-col items-center justify-start overflow-x-clip pt-[max(2.5rem,env(safe-area-inset-top))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))] sm:justify-center">
     <div className="flex w-full max-w-sm flex-col gap-6 sm:rounded-xl sm:border sm:bg-card sm:px-8 sm:py-8 sm:shadow-soft">
       <div className="space-y-2">
-        <p className="flex items-center gap-2 text-lg font-semibold"><Wheat className="size-6" aria-hidden="true" />{t("harvest")}</p>
+        <p className="flex items-center gap-2 text-lg font-semibold"><HarvestLogo className="size-8" />{t("harvest")}</p>
         <h1 className="text-page-title font-semibold leading-tight tracking-[-0.7px]">{t("signInToHarvest")}</h1>
       </div>
       {error && <Alert id="sign-in-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

@@ -1,7 +1,6 @@
 /** Derived from Shadcn UI Kit item onboarding-screen3 (premium), registry retrieved 2026-12-18, approved 2026-12-17 (Start a ministry wizard). Local changes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -20,6 +19,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 const steps = ["type", "name", "goal"] as const;
 type Step = typeof steps[number];
@@ -91,7 +91,7 @@ export function StartMinistryWizard({ goalPaths }: { goalPaths: GoalPathsByType 
   const options = step === "type" ? types.map((value) => [value, t(`types.${value}`)] as const) : goals.map((value) => [value, t(`goals.${value}`)] as const);
   return <section className="flex min-h-dvh w-full flex-col px-4 pt-[env(safe-area-inset-top)] lg:px-8" aria-label={t("startAMinistry")} data-slot="start-ministry-wizard">
     <header className="flex items-center justify-between gap-4 py-4">
-      <p className="flex items-center gap-2 font-semibold"><Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className="size-6 shrink-0 object-contain" />{t("brand")}</p>
+      <p className="flex items-center gap-2 font-semibold"><HarvestLogo className="size-6 shrink-0" />{t("brand")}</p>
       <div className="flex items-center gap-2 sm:gap-4">
         <p className="text-xs font-medium tabular-nums text-muted-foreground">{t("stepCount", { step: at + 1, total: steps.length })}</p>
         <Button type="button" variant="ghost" size="responsive" disabled={!hydrated || busy} onClick={() => void leave()}>{t("signOut")}</Button>

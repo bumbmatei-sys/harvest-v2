@@ -1,5 +1,5 @@
-import { Wheat } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 /** The Harvest staff page frame (no ministry shell): title, the open-report badge (in-app only, no email) and the staff role. Shared by the staff review pages. */
 export function StaffPageFrame({ title, skip, role, openBadge, openMarker, children }: { title: string; skip: string; role: string; openBadge: string | null;
@@ -8,7 +8,7 @@ export function StaffPageFrame({ title, skip, role, openBadge, openMarker, child
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{skip}</a>
     <header className="border-b">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 lg:px-6">
-        <p className="flex items-center gap-2 text-base font-semibold"><Wheat className="size-6" aria-hidden="true" />{title}</p>
+        <p className="flex items-center gap-2 text-base font-semibold"><HarvestLogo className="size-6" />{title}</p>
         <span className="flex flex-wrap items-center gap-2">
           {openBadge && <Badge {...openMarker}>{openBadge}</Badge>}
           <Badge variant="outline">{role}</Badge></span>
