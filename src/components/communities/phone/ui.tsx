@@ -62,7 +62,7 @@ export function Row({ icon, title, desc, href, onClick, trailing }: { icon?: Ico
 }
 
 export function Empty({ icon = "chat", title, desc }: { icon?: IconName; title: string; desc: string }) {
-  return <div className="cp-card cp-empty"><Ic name={icon} /><h3 className="cp-h3">{title}</h3><p className="cp-p">{desc}</p></div>;
+  return <div className="cp-card cp-empty"><Ic name={icon} /><h3 className="cp-h3">{title}</h3>{desc && <p className="cp-p">{desc}</p>}</div>;
 }
 
 /** The mockup's bottom sheet (24px top radius, handle, title and close) on the shared dialog primitive, so focus, Escape and the scroll lock come with it. */

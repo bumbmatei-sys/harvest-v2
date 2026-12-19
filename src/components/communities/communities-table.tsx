@@ -2,6 +2,7 @@
 import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useState } from "react";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
 import { MessagesSquare, Plus, Search, Settings, Trophy } from "lucide-react";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
@@ -32,6 +33,7 @@ function CommunitiesPhoneHead({ views, query, onQuery, count, add }: { views: Co
     <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
       <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => onQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
     {add && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+      <PhoneMoreSheet title={t("title")} />
       <PhoneRoundButton asChild label={t("newCommunity")} data-list-add><Link href={add} scroll={false}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton></div>}
     <div {...phoneListSlot("chips")}><ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0" chips={(["created", "joined"] as const).map((id) => ({ id, label: v(id), href: views[id], active: views.active === id }))} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count })}</p>

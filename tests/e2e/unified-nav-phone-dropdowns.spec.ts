@@ -43,10 +43,13 @@ test("each phone section tab with other pages opens the shared title dropdown, l
       if (!(await page.getByRole("menu").isVisible())) await tab.click(); // tapping the open section opens its dropdown
       await expect(page.getByRole("menu")).toBeVisible();
       const label = (await tab.innerText()).trim();
-      // The menu is centred under its tab, clamped to the 16px gutters only when centring would overflow (People, at the left edge, stays left).
-      const tabBox = (await tab.boundingBox())!, menuBox = (await page.getByRole("menu").boundingBox())!;
-      const clamped = menuBox.x <= 16.5 || menuBox.x + menuBox.width >= 390 - 16.5;
-      if (!clamped) expect(Math.abs(menuBox.x + menuBox.width / 2 - (tabBox.x + tabBox.width / 2)), `${destination} ${label} menu centre`).toBeLessThanOrEqual(4);
+      // Every phone menu is the shared bottom sheet (founder, 19 Dec 2026): full width, on the bottom edge, with the handle, a title row (the section's name) and a close button.
+      const menuBox = (await page.locator("[data-sheet-menu]").boundingBox())!, viewport = page.viewportSize()!;
+      expect(menuBox.x, `${destination} ${label} sheet left`).toBeLessThanOrEqual(1);
+      expect(menuBox.width, `${destination} ${label} sheet width`).toBeGreaterThanOrEqual(viewport.width - 1);
+      expect(Math.abs(menuBox.y + menuBox.height - viewport.height), `${destination} ${label} sheet on the bottom edge`).toBeLessThanOrEqual(1);
+      await expect(page.locator("[data-sheet-menu] [data-sheet-title]")).toBeVisible();
+      await expect(page.locator("[data-sheet-menu]").getByRole("button", { name: "Back" })).toBeVisible(); // the sheet's labelled close button, focusable and not hidden from assistive tech
       const name = `${destination}-${index + 1}-${label}`.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       seen.push(name);
       for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.waitForTimeout(200); await page.screenshot({ path: `${dir}/${name}-${mode}.png` }); }
@@ -56,4 +59,27 @@ test("each phone section tab with other pages opens the shared title dropdown, l
   }
   console.log(`DROPDOWNS seen=${seen.join(",")} single-page=${skipped.join(",")}`);
   expect(seen.length).toBeGreaterThan(2);
+});
+
+test("a tap on the sheet's shade closes it and does not reach the page underneath", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the earlier phone menu is on");
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/people`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  const projects = page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" });
+  for (const open of [
+    async () => { await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "People" }).click(); },
+    async () => { await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu" }).click(); },
+  ]) {
+    await open();
+    await expect(page.locator("[data-sheet-menu]")).toBeVisible();
+    const box = (await projects.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // the tap lands on the shade, over the Projects tab
+    await expect(page.locator("[data-sheet-menu]")).toHaveCount(0);
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/crm/people$`));
+  }
 });

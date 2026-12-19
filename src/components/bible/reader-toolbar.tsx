@@ -16,8 +16,7 @@ export const onPage = "text-[var(--reading-fg,var(--foreground))] before:border-
    sideways inside their own group rather than ever running under the round buttons. */
 const pillLabel = { read: "pillRead", plans: "pillPlans", bookmarks: "pillSaved" } as const;
 /**
- * The compact page pills (founder, 12 Dec 2026): ChipRow's look (product-list5, the open pill's soft grey fill) drawn 32px tall on a ::before inside a
- * 44px link, so the row stays compact and every pill keeps a full tap height. The links are the free app's Bible pages (`freeTabs`): Read, Plans
+ * The page tabs (founder's People reference, 18 Dec 2026): plain underline tabs in the reading colours, 44px tall. The links are the free app's Bible pages (`freeTabs`): Read, Plans
  * (Coming soon until reading plans exist) and Saved, which sends a visitor through sign-in.
  */
 function ReaderPills({ signedIn }: { signedIn: boolean }) {
@@ -25,10 +24,10 @@ function ReaderPills({ signedIn }: { signedIn: boolean }) {
   const items = resolveFreePhoneNavigation({ tab: "bible", page: "read", signedIn }).nav.section?.items ?? [];
   return <nav aria-label={t("biblePages")} className="flex min-w-0 items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-reader-pills="">
     {items.map((item) => <Link key={item.id} href={item.href} prefetch={false} aria-current={item.active ? "page" : undefined} data-reader-pill={item.id}
-      className={cn("relative isolate flex h-11 shrink-0 items-center px-2.5 text-[13px] font-medium outline-none max-[389px]:px-2 max-[389px]:text-xs max-[339px]:px-1.5",
-        "before:absolute before:inset-x-0.5 before:inset-y-1.5 before:-z-10 before:rounded-full before:border before:border-[var(--reading-border,var(--border))] before:content-['']",
-        "focus-visible:before:ring-[3px] focus-visible:before:ring-ring/50",
-        item.active ? "before:bg-[color-mix(in_srgb,var(--reading-fg,var(--foreground))_10%,transparent)]" : "text-[var(--reading-muted,var(--muted-foreground))] hover:text-[var(--reading-fg,var(--foreground))]")}>
+      className={cn("relative flex h-11 shrink-0 items-center px-2.5 text-[13px] font-medium tracking-[-0.2px] outline-none max-[389px]:px-2 max-[389px]:text-xs max-[339px]:px-1.5",
+        "focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        item.active ? "font-[650] text-[var(--reading-fg,var(--foreground))] after:absolute after:inset-x-2.5 after:bottom-0 after:h-[2.5px] after:rounded-[4px] after:bg-[var(--reading-fg,var(--foreground))] max-[389px]:after:inset-x-2"
+          : "text-[var(--reading-muted,var(--muted-foreground))] hover:text-[var(--reading-fg,var(--foreground))]")}>
       {t(pillLabel[item.id as keyof typeof pillLabel] ?? "pillRead")}
     </Link>)}
   </nav>;

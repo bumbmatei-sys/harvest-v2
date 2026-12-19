@@ -55,10 +55,11 @@ test("phone create menu: every kind from any tab, search, create intent and role
   const pills = sheet.locator("[data-create-kind]");
   for (const pill of await pills.all()) expect((await pill.boundingBox())!.height, await pill.textContent() ?? "pill").toBeGreaterThanOrEqual(44);
   const [first, second] = [await pills.nth(0).boundingBox(), await pills.nth(1).boundingBox()];
-  expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
+  // The unified phone opens the shared bottom sheet: 49px rows, one to a line; the earlier phone keeps two pills to a row.
+  if (unifiedNavOn) { expect(second!.y).toBeGreaterThan(first!.y + 40); expect(first!.height).toBeGreaterThanOrEqual(48); } else expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
   // The sheet is capped below the full height and scrolls.
   const box = await sheet.boundingBox();
-  expect(box!.height).toBeLessThanOrEqual(844 * 0.85 + 1);
+  expect(box!.height).toBeLessThanOrEqual(844 * (unifiedNavOn ? 0.88 : 0.85) + 1);
   expect(await sheet.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);

@@ -8,6 +8,8 @@ import { pageSession } from "@/server/page-session";
 import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { unifiedNavEnabled } from "@/server/unified-nav";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -22,10 +24,10 @@ export default async function MyNotes() {
   const session = await pageSession("personal"), t = await getTranslations("MyNotes");
   const [notes, create] = await Promise.all([listMyNotes(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
   // The free app's shell: the rail on desktop (Library current), the top bar and dock on phones (Library tab, Notes page).
-  const phone: FreePhoneProps = { tab: "library", page: "notes", signedIn: true, name: session.user.name, returnTo: "/account/notes", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "library", page: "notes", signedIn: true, name: session.user.name, returnTo: "/account/notes", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>

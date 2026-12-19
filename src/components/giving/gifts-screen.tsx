@@ -4,6 +4,7 @@ import { usePhoneList } from "@/hooks/use-phone-list";
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Eye, FileText, HandCoins, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -162,6 +163,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { count })}</p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
         <div className="hidden lg:contents">{addButton}</div>
+        <PhoneMoreSheet title={t("title")} />
         <PhoneRoundButton label={t("recordGift")} className="lg:hidden" data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
     </div>

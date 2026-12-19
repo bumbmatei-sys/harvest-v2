@@ -16,7 +16,7 @@ import { PhoneSectionPillsEarlier } from "./section-pills-earlier";
  * tabs (it follows a sideways swipe of the content, see section-swipe.ts); until it is measured the open tab carries its own bar. A section with other pages makes its
  * open tab the page menu ("People ▾"): tapping it lists the section's pages with an icon each, the open one checked; tapping another tab switches section.
  */
-const tab = "relative flex h-[45px] shrink-0 items-center gap-1 px-px text-[13px] font-medium tracking-[-0.2px] whitespace-nowrap text-[var(--hv-tab)] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-[15px]";
+const tab = "relative flex h-[45px] min-w-11 shrink-0 items-center gap-1 px-px text-[13px] font-medium tracking-[-0.2px] whitespace-nowrap text-[var(--hv-tab)] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-[15px]";
 const tabOpen = "font-[650] text-[var(--hv-tab-active)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-[4px] after:bg-[var(--hv-underline)] group-data-[indicator=ready]/pills:after:hidden";
 
 /** The page menu's icons from the founder's reference (the registry's own icons stay for every other menu). */
@@ -38,7 +38,7 @@ function SectionTab({ section, index, pageMenu, select }: { section: PhoneSectio
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild><span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
-      <DropdownMenuContent align="center" collisionPadding={16} sideOffset={6} className="w-[226px] rounded-[17px] border-[var(--hv-menu-line)] bg-[var(--hv-menu)] p-1.5 shadow-[var(--hv-menu-shadow)]"
+      <DropdownMenuContent sheetTitle={t(section.label)} align="center" collisionPadding={16} sideOffset={6} className="w-[226px] rounded-[17px] border-[var(--hv-menu-line)] bg-[var(--hv-menu)] p-1.5 shadow-[var(--hv-menu-shadow)]"
         onInteractOutside={(event) => { const target = event.detail.originalEvent.target; if (target instanceof Element && target.closest("[data-section-page-menu]")) event.preventDefault(); }}>
         {section.items.map((item, at) => <div key={item.id}>
           {at === toolsAt && at > 0 && <DropdownMenuSeparator className="mx-2 my-[5px] bg-[var(--hv-line)]" />}

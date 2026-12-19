@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bell, BookOpen, Bookmark, Church, CircleHelp, GraduationCap, LogOut, MessagesSquare, NotebookPen, Plus, Receipt, Palette, ShieldCheck, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
+import { memberInitials } from "@/lib/community-members";
 import { ownsMinistry } from "@/lib/ministry-landing";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -20,7 +21,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) 
  * learning, notes and communities, Preferences and Notifications, Help with the free resources and response preferences, the switch to a ministry,
  * and Sign out and Delete account last. Every row opens a page that exists today. Signed out, it is a link to sign-in that comes back to this screen.
  */
-export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolean; name?: string; returnTo: string }) {
+export function FreeAccountMenu({ signedIn, name, returnTo, initial = true }: { signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
   const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [open, setOpen] = useState(false), [error, setError] = useState(false);
   // Which ministry rows to offer: asked once when the menu opens (the list is the person's own memberships). Owners are not offered a second ministry (17 Dec 2026).
   const [places, setPlaces] = useState<{ ministries: number; owns: boolean } | null>(null);
@@ -72,7 +73,8 @@ export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolea
     ] },
   ];
   return <Sheet open={open} onOpenChange={setOpen}>
-    <PhoneRoundButton label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{icon}</PhoneRoundButton>
+    <PhoneRoundButton plain label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{name && initial
+      ? <Avatar aria-hidden="true" className="size-[34px] border-0 bg-[var(--hv-avatar)] text-[15px] font-semibold"><AvatarFallback className="bg-transparent uppercase">{memberInitials(name).slice(0, 1)}</AvatarFallback></Avatar> : icon}</PhoneRoundButton>
     <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-3 pt-0 sm:max-w-none" data-free-account-menu="">
       <SheetTitle className="sr-only">{t("account")}</SheetTitle>
       <PhoneDetailHeader title={t("account")} backLabel={t("menuBack")} onBack={() => setOpen(false)} />

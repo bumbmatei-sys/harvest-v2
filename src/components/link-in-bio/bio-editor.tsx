@@ -131,7 +131,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const setDefinition = (patch: Partial<BioDefinition>) => { setNotice(""); setFields((previous) => ({ ...previous, definition: { ...previous.definition, ...patch } })); };
   const setBlocks = (change: (blocks: BioBlock[]) => BioBlock[]) => setDefinition({ blocks: change(definition.blocks) });
   const patchBlock = (id: string, patch: Record<string, unknown>) => setBlocks((blocks) => blocks.map((b) => b.id === id ? { ...b, ...patch } as BioBlock : b));
-  const path = `${base}/l/${fields.handle}`;
+  const path = `${base}/@${fields.handle}`;
 
   // Handle availability: checked shortly after the person stops typing.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -381,7 +381,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
             : handleProblemNow ? <span className="text-destructive">{t(`publishing.problems.${handleProblemNow}`)}</span>
             : fields.handle !== saved.handle ? <span className="text-muted-foreground">{handleState.checking || handleState.value !== fields.handle ? t("publishing.handleChecking") : t("publishing.handleAvailable")}</span> : null}</p></Field>
         {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
-          <CopyButton value={`${origin}/l/${data.handle}`} label={t("copyLink")} /></div>}
+          <CopyButton value={`${origin}/@${data.handle}`} label={t("copyLink")} /></div>}
         <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.checklist")}</p>
           <ul className="space-y-1 text-sm text-muted-foreground" data-bio-checklist>
             <li className="flex items-center gap-2">{checklist.includes("name") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkName")}</span></li>

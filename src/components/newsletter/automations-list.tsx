@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
 import { ArrowRight, ChevronRight, Mail, MoreHorizontal, Plus, Search, Workflow, Zap } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -96,6 +97,7 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
       <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+        <PhoneMoreSheet title={t("heading")} />
         <PhoneRoundButton label={t("newAutomation")} data-list-add="" onClick={() => setOpen(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phone.count", { count: shown.length })}</p>
     </div>

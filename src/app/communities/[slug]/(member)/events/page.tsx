@@ -12,8 +12,8 @@ import Link from "next/link";
 import { CalendarSync } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getLocale } from "next-intl/server";
-import { EventsScreen, type PhoneEvent } from "@/components/communities/phone/events";
-import { eventPhase, formatLongDay } from "@/lib/event-view";
+import { EventsScreen } from "@/components/communities/phone/events";
+import { toPhoneEvents } from "@/lib/phone-events";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ view?: string; month?: string; date?: string; filter?: string }> };
 
@@ -32,14 +32,7 @@ export default async function EventsPage({ params, searchParams }: Props) {
   const t = await getTranslations("Events"), base = `/communities/${ctx.slug}/events`;
   // Phones (founder mockup): "Gather together" with Upcoming and Going; the calendar and past lists keep their existing phone layout.
   const cp = view === "list" && filter === "upcoming" && (events.length > 0 || past.length === 0), locale = await getLocale();
-  const time = (value: string, timeZone: string) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(new Date(value));
-  const phoneEvents: PhoneEvent[] = events.filter((event) => event.status === "published").map((event) => {
-    const phase = eventPhase(event, now), start = new Date(event.startsAt);
-    return { id: event.id, title: event.title, description: event.description, location: event.location ?? null, date: formatLongDay(event.startsAt, event.timeZone, locale), time: `${time(event.startsAt, event.timeZone)}–${time(event.endsAt, event.timeZone)}`,
-      month: new Intl.DateTimeFormat(locale, { month: "short", timeZone: event.timeZone }).format(start).replace(".", "").toUpperCase(), day: new Intl.DateTimeFormat(locale, { day: "2-digit", timeZone: event.timeZone }).format(start),
-      going: event.capacity !== null && event.available !== null ? event.capacity - event.available : null, capacity: event.capacity, rsvp: event.rsvp, rsvpVersion: event.rsvpVersion,
-      full: event.capacity !== null && event.available === 0, canClaimSeat: event.canClaimSeat, open: phase === "upcoming" || phase === "live" };
-  });
+  const phoneEvents = toPhoneEvents(events, now, locale);
   return <>{cp && <div className="cp cp-main lg:hidden" data-community-events=""><EventsScreen tenantId={ctx.tenantId} slug={ctx.slug} events={phoneEvents} /></div>}
   <section data-phone-shell="list" className={`min-w-0 p-4 lg:p-6${cp ? " max-lg:hidden" : ""}`} aria-labelledby="events-title">
     <PhoneListHead className="min-w-0 space-y-4">

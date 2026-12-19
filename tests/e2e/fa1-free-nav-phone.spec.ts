@@ -60,10 +60,16 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await member.goto("/account/welcome");
   await expect(member.locator("[data-phone-tabs]")).toBeVisible();
   await expect(member.locator("[data-phone-create]")).toHaveCount(0);
-  // Nothing is creatable, but Home Overview has two pages since FA-8 (Dashboard, Activity), so the pills draw the dock row and the content keeps its space.
-  await expect(member.locator("[data-phone-dock]")).toHaveAttribute("data-dock-row", "");
-  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" }).getByRole("link")).toHaveText(["Dashboard", "Activity"]);
-  expect(await member.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--phone-dock-space").trim())).not.toBe("6rem");
+  if (unifiedNavOn) {
+    // The pages are the header's underline tabs (founder's layout reference, 18 Dec 2026): Home has Dashboard, Activity and Communities; the dock draws no page row.
+    await expect(member.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["Dashboard", "Activity", "Communities"]);
+    await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
+  } else {
+    // The earlier menu: Home Overview has two pages since FA-8 (Dashboard, Activity), so the pills draw the dock row and the content keeps its space.
+    await expect(member.locator("[data-phone-dock]")).toHaveAttribute("data-dock-row", "");
+    await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" }).getByRole("link")).toHaveText(["Dashboard", "Activity"]);
+    expect(await member.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--phone-dock-space").trim())).not.toBe("6rem");
+  }
 
   await member.goto(`/communities/${slug}`);
   await member.getByRole("button", { name: "Join", exact: true }).click();
@@ -76,19 +82,24 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await member.goto("/account/welcome");
   const header = member.locator("[data-free-phone-header]"), dock = member.locator("[data-phone-dock]");
   const sections = header.getByRole("navigation", { name: "Sections" });
-  await expect(sections.getByRole("link")).toHaveText(["Overview", "Communities"]);
+  await expect(sections.getByRole("link")).toHaveText(unifiedNavOn ? ["Dashboard", "Activity", "Communities"] : ["Overview", "Communities"]);
   await expect(sections.locator("svg")).toHaveCount(0);
-  expect([(await box(member, "[data-phone-sections] ul")).height, (await box(member, "[data-phone-sections] a[aria-current=page]")).height]).toEqual([44, 32]); // the free app keeps its 44px bar with 32px segments
+  expect([(await box(member, "[data-phone-sections] ul")).height, (await box(member, "[data-phone-sections] a[aria-current=page]")).height]).toEqual(unifiedNavOn ? [45, 45] : [44, 32]); // the shared 45px underline tabs; the earlier menu keeps its 44px bar with 32px segments
   const tabs = dock.getByRole("navigation", { name: "Main menu" });
   expect((await box(member, "[data-phone-tabs]")).height).toBeLessThanOrEqual(unifiedNavOn ? 58 : 46); // the reference's 58px bottom bar
   await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   expect(await tabs.locator("a").evaluateAll((links) => links.every((link) => [...link.querySelectorAll("span")].every((span) => span.classList.contains("sr-only") || !span.textContent?.trim())))).toBe(true);
-  const plus = dock.locator("[data-phone-create]");
-  await expect(plus).toBeVisible();
-  // The + shares the dock row with the Overview pills: the row is drawn and the content reserves its space (the default --phone-dock-space).
-  await expect(dock).toHaveAttribute("data-dock-row", "");
-  expect(await member.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--phone-dock-space").trim())).not.toBe("6rem");
-  expect([(await plus.boundingBox())!.width, (await plus.boundingBox())!.height]).toEqual([44, 44]);
+  if (unifiedNavOn) {
+    // No floating + on Home (founder rule, 18 Dec 2026): only where there is a real create action and the list has items, i.e. Home > Communities. No dock page row.
+    await expect(dock.locator("[data-phone-create]")).toHaveCount(0);
+    await expect(dock).not.toHaveAttribute("data-dock-row");
+  } else {
+    // The earlier menu: the + shares the dock row with the Overview pills; the row is drawn and the content reserves its space.
+    await expect(dock.locator("[data-phone-create]")).toBeVisible();
+    await expect(dock).toHaveAttribute("data-dock-row", "");
+    expect(await member.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--phone-dock-space").trim())).not.toBe("6rem");
+    expect([(await dock.locator("[data-phone-create]").boundingBox())!.width, (await dock.locator("[data-phone-create]").boundingBox())!.height]).toEqual([44, 44]);
+  }
   await audit(member, "free-home");
 
   // Hold menu (keyboard: Arrow Up): the Home tab's sections with their icons and a check on the open one; a one-section tab has no menu.
@@ -106,6 +117,10 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await expect(hold).toBeHidden();
   await expect(tabs.getByRole("link", { name: "Library" })).not.toHaveAttribute("aria-haspopup");
 
+  await member.goto(unifiedNavOn ? "/account/communities" : "/account/welcome");
+  const plus = dock.locator("[data-phone-create]");
+  await expect(plus).toBeVisible();
+  expect([(await plus.boundingBox())!.width, (await plus.boundingBox())!.height]).toEqual(unifiedNavOn ? [54, 54] : [44, 44]);
   // The + sheet lists only what has a real create path: a post in each joined community that lets this person post.
   await plus.click();
   const sheet = member.getByRole("dialog", { name: "Create" });
@@ -125,34 +140,39 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await expect(member).toHaveURL(new RegExp(`/communities/${slug}/forum\\?new=`));
   await expect(member.getByRole("dialog")).toBeVisible();
 
-  // Library > Notes: icon and text page pills, 34px, starting at the left edge, with the + at the right of the same row.
+  // Library > Notes: with the unified menu the Library pages are the header's underline tabs and there is no floating +; the earlier menu has icon and text page pills
+  // (34px, starting at the left edge) with the + at the right of the same row.
   await member.goto("/account/notes");
-  const pages = dock.getByRole("navigation", { name: "Pages" });
-  await expect(pages.getByRole("link")).toHaveText(["Learning", "Notes", "Resources", "Downloads"]);
+  const pages = unifiedNavOn ? header.getByRole("navigation", { name: "Sections" }) : dock.getByRole("navigation", { name: "Pages" });
+  await expect(pages.getByRole("link")).toHaveText([unifiedNavOn ? "My learning" : "Learning", "Notes", "Resources", "Downloads"]);
   await expect(pages.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
-  expect((await box(member, "[data-phone-dock] [data-phone-pages] a[aria-current=page]")).height).toBe(34);
-  expect(Math.abs((await box(member, "[data-phone-dock] [data-phone-pages]")).x - (await box(member, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
-  const row = [await box(member, "[data-phone-dock] [data-phone-pages]"), await box(member, "[data-phone-create]")];
-  expect(Math.abs(row[0].y + row[0].height / 2 - (row[1].y + row[1].height / 2))).toBeLessThan(2);
+  if (unifiedNavOn) await expect(member.locator("[data-phone-create]")).toHaveCount(0);
+  else {
+    expect((await box(member, "[data-phone-dock] [data-phone-pages] a[aria-current=page]")).height).toBe(34);
+    expect(Math.abs((await box(member, "[data-phone-dock] [data-phone-pages]")).x - (await box(member, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
+    const row = [await box(member, "[data-phone-dock] [data-phone-pages]"), await box(member, "[data-phone-create]")];
+    expect(Math.abs(row[0].y + row[0].height / 2 - (row[1].y + row[1].height / 2))).toBeLessThan(2);
+  }
   await audit(member, "free-library-notes");
 
   // No + on Library > Learning and Home > Communities (the prototype leaves them out), nor on a course.
-  for (const path of ["/account/learning", "/account/communities"]) {
+  for (const path of unifiedNavOn ? ["/account/learning"] : ["/account/learning", "/account/communities"]) {
     await member.goto(path);
     await expect(member.locator("[data-phone-tabs]")).toBeVisible();
     await expect(member.locator("[data-phone-create]")).toHaveCount(0);
   }
   await audit(member, "free-library-learning", { widths: [390] });
   await member.goto("/account/learning");
-  await expect(dock.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Learning" })).toHaveAttribute("aria-current", "page");
-  // Discover: the type pills start at the left (its + waits for FA-5 to pass the create options).
+  await expect((unifiedNavOn ? header : dock).getByRole("navigation", { name: unifiedNavOn ? "Sections" : "Pages" }).getByRole("link", { name: unifiedNavOn ? "My learning" : "Learning" })).toHaveAttribute("aria-current", "page");
+  // Discover: the type pills (dock, starting at the left) or, with the unified menu, the header's underline tabs.
   await member.goto("/discover");
-  await expect(dock.getByRole("navigation", { name: "Pages" }).getByRole("link")).toHaveText(["All", "Communities", "Courses", "Products"]);
-  expect(Math.abs((await box(member, "[data-phone-dock] [data-phone-pages]")).x - (await box(member, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
+  await expect((unifiedNavOn ? header : dock).getByRole("navigation", { name: unifiedNavOn ? "Sections" : "Pages" }).getByRole("link")).toHaveText(["All", "Communities", "Courses", "Products"]);
+  if (!unifiedNavOn) expect(Math.abs((await box(member, "[data-phone-dock] [data-phone-pages]")).x - (await box(member, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
   await audit(member, "free-discover", { widths: [390] });
   // Bible (Coming soon): one section, the + on its main screen.
   await member.goto("/coming-soon/bible");
-  await expect(member.locator("[data-phone-create]")).toBeVisible();
+  if (unifiedNavOn) await expect(member.locator("[data-phone-create]")).toHaveCount(0);
+  else await expect(member.locator("[data-phone-create]")).toBeVisible();
   await audit(member, "free-bible", { widths: [390] });
 
   // Desktop 1440 keeps the free app's rail: no phone header, dock or +.

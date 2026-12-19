@@ -757,3 +757,18 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/events` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/start` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/usage` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+
+### Ministry details under the existing profile methods
+
+GET with `?details=1` and PUT with `{version, details}` require bio:manage (owners, admins and Website manage). Only owners can supply email or phone, including clearing a value or changing either switch. The existing profile reader still supports members. [Role cases](../../tests/helpers/role-matrix/workspace.ts) and [contact boundaries](../../tests/integration/ministry-profile.test.ts) cover these methods. Public address redirects and rewrites add no API methods.
+
+### Public ministry addresses
+
+The existing 789 API methods include 701 covered by the role matrix and 88 exclusions. The profile requests above reuse two covered methods. The [public route cases](../../tests/integration/launch-gate-roles-ministry-address.test.ts) run separately from the API inventory. They cover two additions and the existing RSVP PUT.
+
+| Public address | Method | Signed out | Signed in, including non-members |
+| --- | --- | --- | --- |
+| `/creators/[tenantId]` via `/creator-address/[tenantId]` | GET | Published handle or catalog | Same public result |
+| `/@handle/events/[slug]/rsvp` | POST, PUT | 401 | Missing or unlisted event returns 404. Listed events use the existing RSVP rules. |
+
+The GET pages at `/@handle`, `/@handle/ministry`, `/@handle/give` and `/@handle/events/[slug]` share the existing published-only handlers. Legacy `/l/handle` links redirect with 301. Submit writes directly to the canonical address.
