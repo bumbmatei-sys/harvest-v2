@@ -1,6 +1,6 @@
 # Connect retention and erasure jobs (HC-DEC3 and HC-DEC4 engineering)
 
-Design: `docs/superpowers/specs/2026-11-13-hc-retention-erasure-design.md`. Plan: `docs/superpowers/plans/2026-11-13-hc-retention-erasure.md`. Migration `0043_connect_retention`. Database and server only.
+Design: `docs/superpowers/specs/2026-11-13-hc-retention-erasure-design.md`. Plan: `docs/superpowers/plans/2026-11-13-hc-retention-erasure.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-13-hc-retention-erasure.md`). Migration `0043_connect_retention`. Database and server only.
 
 **This builds toward the founder's selected directions (13 Nov 2026). It approves nothing.** All five HC-02 activation gates stay UNAPPROVED, and every number below is an engineering default pending legal review. Real collection, real invitation delivery and deployment stay hard-disabled.
 

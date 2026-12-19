@@ -1,6 +1,6 @@
 # Communities PR 4a — C07 applications, shared question builder, rules list (design)
 
-Status: design approved by the founder on 11 Nov 2026. Plan: `docs/superpowers/plans/2026-11-11-communities-pr4a-applications-questions.md`.
+Status: design approved by the founder on 11 Nov 2026. Plan: `docs/superpowers/plans/2026-11-11-communities-pr4a-applications-questions.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-11-communities-pr4a-applications-questions.md`).
 
 Inputs:
 - `docs/prd/harvest-communities.md` §3.2, §8.2, §8.8;

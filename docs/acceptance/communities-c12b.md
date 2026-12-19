@@ -1,6 +1,6 @@
 # Communities C12b: warnings, appeals, edit history
 
-Design: `docs/superpowers/specs/2026-11-12-communities-c12b-moderation-design.md`. Plan: `docs/superpowers/plans/2026-11-12-communities-c12b-moderation.md`. Migration `0040_community_moderation_b`. Stacked on C12a (PR #63).
+Design: `docs/superpowers/specs/2026-11-12-communities-c12b-moderation-design.md`. Plan: `docs/superpowers/plans/2026-11-12-communities-c12b-moderation.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-12-communities-c12b-moderation.md`). Migration `0040_community_moderation_b`. Stacked on C12a (PR #63).
 
 ## Founder decisions (12 Nov)
 

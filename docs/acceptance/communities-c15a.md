@@ -1,6 +1,6 @@
 # Communities C15a: in-app notifications, preferences and member onboarding
 
-Design: `docs/superpowers/specs/2026-11-12-communities-c15a-notifications-design.md`. Plan: `docs/superpowers/plans/2026-11-12-communities-c15a-notifications.md`. Migration `0041_community_notifications`. Stacked on C12b (#65, migration 0040). C15b (email) is separate.
+Design: `docs/superpowers/specs/2026-11-12-communities-c15a-notifications-design.md`. Plan: `docs/superpowers/plans/2026-11-12-communities-c15a-notifications.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-12-communities-c15a-notifications.md`). Migration `0041_community_notifications`. Stacked on C12b (#65, migration 0040). C15b (email) is separate.
 
 ## Delivered
 

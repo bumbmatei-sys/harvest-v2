@@ -1,6 +1,6 @@
 # Communities C12a: reports, moderation page, mute/ban, held content
 
-Design: `docs/superpowers/specs/2026-11-12-communities-c12a-moderation-design.md`. Plan: `docs/superpowers/plans/2026-11-12-communities-c12a-moderation.md`. Migration `0039_community_moderation`.
+Design: `docs/superpowers/specs/2026-11-12-communities-c12a-moderation-design.md`. Plan: `docs/superpowers/plans/2026-11-12-communities-c12a-moderation.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-12-communities-c12a-moderation.md`). Migration `0039_community_moderation`.
 
 ## Founder decisions (12 Nov)
 

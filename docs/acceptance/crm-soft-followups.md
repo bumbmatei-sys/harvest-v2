@@ -1,6 +1,6 @@
 # CRM soft follow-ups (server-side pass)
 
-Branch `crm-soft-followups`, from main `b040dba`. Spec `docs/superpowers/specs/2026-11-13-crm-soft-followups-design.md`, plan `docs/superpowers/plans/2026-11-13-crm-soft-followups.md`. No migration, no UI change, no new message string.
+Branch `crm-soft-followups`, from main `b040dba`. Spec `docs/superpowers/specs/2026-11-13-crm-soft-followups-design.md`, plan `docs/superpowers/plans/2026-11-13-crm-soft-followups.md` (removed in the docs clean-up; `git show cc3c7ed8:docs/superpowers/plans/2026-11-13-crm-soft-followups.md`). No migration, no UI change, no new message string.
 
 ## Done
 
