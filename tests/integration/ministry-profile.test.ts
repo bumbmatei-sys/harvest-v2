@@ -23,7 +23,22 @@ let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, other: string;
 const ctx = () => ({ params: Promise.resolve({ tenantId: tenant }) });
 
 beforeAll(async () => {
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: true, beforeMinistryDetailsMigration: async db => {
+    await db.query(`
+      insert into users(id,name,email) values ('header-owner','Header','header@example.invalid');
+      insert into workspaces(name,created_by) values ('Header ministry','header-owner');
+      insert into ministry_profiles(tenant_id) select tenant_id from workspaces where created_by='header-owner';
+      insert into ministry_profile_fields(tenant_id,field,value,visibility)
+        select tenant_id,field,value,visibility from workspaces cross join (values
+          ('name','"Old name"'::jsonb,'public'),('description','"Public text"'::jsonb,'public'),
+          ('socialLinks','[{"label":"Facebook","url":"https://example.invalid/social"}]'::jsonb,'public'),
+          ('cover',to_jsonb(gen_random_uuid()),'staff'),('logo',to_jsonb(gen_random_uuid()),'public')
+        ) fields(field,value,visibility) where created_by='header-owner';
+      insert into bio_pages(tenant_id,handle,draft,created_by)
+        select tenant_id,'header-ministry','{"kind":"bio-v1","name":"Keep","bio":"","socials":[]}',created_by
+        from workspaces where created_by='header-owner';
+    `);
+  } });
   await f.db.insert(users).values([owner, admin, member, outsider].map(id => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(f.db, owner, "Profile tenant", "church")).tenantId;
   other = (await createWorkspace(f.db, outsider, "Outside tenant", "church")).tenantId;
@@ -164,4 +179,28 @@ it("keeps unchanged location rows, removes missing IDs and inserts new locations
   ));
   expect(response.status).toBe(409);
   expect(await rows()).toEqual([demoted, unchanged, added]);
+});
+
+it("saves public details with private-by-default contacts and independent owner switches", async () => {
+  const { readMinistryDetails } = await import("../../src/server/ministry-profile");
+  const current = await readMinistryDetails(f.db, owner, tenant);
+  const email = { value: "details@example.invalid" };
+  const phone = { value: "5550000" };
+  await expect(saveMinistryProfile(f.db, admin, tenant, { version: current.version, details: { phone } })).rejects.toMatchObject(miss);
+  await expect(saveMinistryProfile(f.db, owner, tenant, { version: current.version, details: { denomination: "Unknown" } })).rejects.toThrow();
+  const saved = await saveMinistryProfile(f.db, owner, tenant, {
+    version: current.version, details: { denomination: "Baptist", email, phone: { ...phone, showOnPublicPage: true } },
+  });
+  expect((await readMinistryDetails(f.db, owner, tenant)).details).toMatchObject({
+    denomination: "Baptist", email: { ...email, showOnPublicPage: false }, phone: { ...phone, showOnPublicPage: true },
+  });
+  expect((await readMinistryDetails(f.db, admin, tenant)).details).not.toHaveProperty("email");
+  await expect(saveMinistryProfile(f.db, admin, tenant, { version: saved.version, details: { phone: null } })).rejects.toMatchObject(miss);
+});
+
+it("fills empty draft facts once without overwriting a name or copying staff media", async () => {
+  const { rows } = await f.admin.query("select draft,profile_logo_id,profile_cover_id from bio_pages where handle='header-ministry'");
+  expect(rows).toMatchObject([{ draft: { name: "Keep", bio: "Public text",
+    socials: [{ network: "facebook", url: "https://example.invalid/social" }] },
+    profile_logo_id: expect.any(String), profile_cover_id: null }]);
 });

@@ -6,7 +6,7 @@ import type { PublicEvent, PublicMinistryModel } from "@/lib/public-ministry";
 /** One public event as a page (the sheet's content with its own address, for sharing and for the sign-in return). */
 export function EventPage({ model, event, ended }: { model: PublicMinistryModel; event: PublicEvent; ended: boolean }) {
   const t = useTranslations("PublicMinistry"), locale = useLocale(), w = eventWhen(event, locale, t("online"));
-  const base = `/l/${encodeURIComponent(model.handle)}`;
+  const base = `/@${encodeURIComponent(model.handle)}`;
   return <PublicFrame title={t("eventDetails")} back={base} share={t("share")} shareUrl={`${model.shareUrl}/events/${encodeURIComponent(event.slug)}`} handle={model.handle}
     pill={<div className="min-w-0 flex-1"><b className="block truncate text-[13px]">{model.name}</b><span className="block text-xs text-muted-foreground">{t("handle", { handle: model.handle })}</span></div>}>
     <main id="main-content" className="my-3 grid gap-3 rounded-[19px] border border-border bg-card p-4 sm:p-6">

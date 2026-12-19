@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle } = await params;
   const view = await getPublicBio(getDb(), handle);
   if (!view) return { title: "Not found", robots: { index: false, follow: false } };
-  return { title: view.name, description: view.bio.slice(0, 160) || undefined, referrer: "no-referrer" };
+  return { alternates: { canonical: `${bioLink(handle)}` }, title: view.name, description: view.bio.slice(0, 160) || undefined, referrer: "no-referrer" };
 }
 
 export default async function BioPage({ params }: Props) {

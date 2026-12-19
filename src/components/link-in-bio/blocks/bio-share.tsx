@@ -16,7 +16,7 @@ import { CopyButton } from "@/components/copy-button";
 export function BioShare({ title, handle, preview, shareUrl }: { title: string; handle: string; preview: boolean; shareUrl: string }) {
   const t = useTranslations("LinkInBio.public");
   const [address, setAddress] = useState(""), [canShare, setCanShare] = useState(false);
-  const qr = `/l/${encodeURIComponent(handle)}/qr`;
+  const qr = `/@${encodeURIComponent(handle)}/qr`;
   // The configured page address comes from the server; the share sheet is read when the dialog opens (it exists only in the browser).
   const opened = (open: boolean) => { if (open) { setAddress(shareUrl); setCanShare(typeof navigator.share === "function"); } };
   return <Dialog onOpenChange={opened}>

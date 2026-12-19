@@ -4245,6 +4245,8 @@ export const docNotifications = pgTable("doc_notifications", {
 // One public page per ministry. `draft` is what the editor saves; `published` is the immutable copy the public address serves. Anonymous reads and writes go through
 // SECURITY DEFINER functions (public page, photo, click, message), never straight to a table. Policies, grants and the functions are in the migration.
 export const bioPages = pgTable("bio_pages", {
+  handleLocked: boolean("handle_locked").notNull().default(false),
+  profileLogoId: uuid("profile_logo_id"), profileCoverId: uuid("profile_cover_id"),
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   handle: text("handle").notNull(),

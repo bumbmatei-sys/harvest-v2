@@ -99,7 +99,7 @@ test("public ministry page", async ({ page, browser }) => {
 
   const visitor = await browser.newContext({ baseURL: origin, reducedMotion: "reduce" });
   const pub = await visitor.newPage();
-  await expect(async () => { expect((await pub.goto(`/l/${handle}/ministry`))?.status()).toBe(200); }).toPass();
+  await expect(async () => { expect((await pub.goto(`/@${handle}/ministry`))?.status()).toBe(200); }).toPass();
   await expect(pub.getByRole("heading", { name: "Open Fields Ministry", level: 1 })).toBeVisible();
   await expect(pub.getByText(`@${handle}`).first()).toBeVisible();
   await expect(pub.getByRole("tab")).toHaveCount(3);
@@ -118,21 +118,23 @@ test("public ministry page", async ({ page, browser }) => {
   await pub.keyboard.press("Escape");
   await pub.getByRole("tab", { name: "Overview" }).click();
   // The event's own page: the online event never shows a place.
-  expect((await pub.goto(`/l/${handle}/events/${slugs[1]}`))?.status()).toBe(200);
+  expect((await pub.goto(`/@${handle}/events/${slugs[1]}`))?.status()).toBe(200);
   await expect(pub.getByRole("heading", { name: "Christmas prayer night", level: 1 })).toBeVisible();
   await expect(pub.getByText("Main Street")).toHaveCount(0);
-  expect((await pub.goto(`/l/${handle}/events/no-such-event`))?.status()).toBe(404);
-  await pub.goto(`/l/${handle}/ministry`);
+  expect((await pub.goto(`/@${handle}/events/no-such-event`))?.status()).toBe(404);
+  await pub.goto(`/@${handle}/ministry`);
   // A signed-in visitor RSVPs to a listed public event; the answer can be changed.
   const own = await page.context().newPage();
-  await own.goto(`/l/${handle}/events/${slugs[0]}`);
+  await own.goto(`/@${handle}/events/${slugs[0]}`);
+  const response = own.waitForResponse(res => res.url().endsWith(`/@${handle}/events/${slugs[0]}/rsvp`) && res.request().method() === "POST");
   await own.getByRole("button", { name: "Going", exact: true }).click();
+  expect((await response).status()).toBe(200);
   await expect(own.getByText("You answered Going.")).toBeVisible();
   await own.getByRole("button", { name: "Not going", exact: true }).click();
   await expect(own.getByText("You answered Not going.")).toBeVisible();
   await own.close();
   // Give: the page's Give button opens the two-step flow. Step 1 takes no personal data; the currency comes from the fund; step 2 shows the real ways to give.
-  await pub.goto(`/l/${handle}/ministry`);
+  await pub.goto(`/@${handle}/ministry`);
   await pub.getByRole("link", { name: "Give" }).first().click();
   await expect(pub.getByRole("heading", { name: "Choose your gift", level: 1 })).toBeVisible();
   await expect(pub.getByLabel("Direct my gift to")).toBeVisible();
@@ -163,10 +165,10 @@ test("public ministry page", async ({ page, browser }) => {
   await audit(pub, "give-step2");
   await pub.getByRole("button", { name: "Back" }).click();
   await expect(pub.getByRole("heading", { name: "Choose your gift", level: 1 })).toBeFocused();
-  await pub.goto(`/l/${handle}/ministry`);
+  await pub.goto(`/@${handle}/ministry`);
   // Share dialog shows the public link with Copy.
   await pub.getByRole("button", { name: "Share" }).click();
-  await expect(pub.getByRole("dialog").getByRole("textbox")).toHaveValue(new RegExp(`/(?:@|l/)${handle}$`));
+  await expect(pub.getByRole("dialog").getByRole("textbox")).toHaveValue(new RegExp(`/@${handle}$`));
   await expect(pub.getByRole("button", { name: "Copy link" })).toBeVisible();
   await pub.keyboard.press("Escape");
   await audit(pub, "ministry");

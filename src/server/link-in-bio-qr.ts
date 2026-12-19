@@ -6,7 +6,7 @@ import { readSiteAddresses, type SiteAddressEnvironment } from "../lib/site-addr
 
 /** The page's public address on the configured site (the shared site-address module), never from a request's Host header. */
 export function bioPageUrl(handle: string, env: Record<string, string | undefined> = process.env) {
-  try { return new URL(`/l/${encodeURIComponent(handle)}`, readSiteAddresses(env as SiteAddressEnvironment).app).href; } catch { return null; }
+  try { return new URL(`/@${encodeURIComponent(handle)}`, readSiteAddresses(env as SiteAddressEnvironment).marketing).href; } catch { return null; }
 }
 
 /**

@@ -128,7 +128,7 @@ export const connectLinks = (link: Parameters<typeof publicLinkUrls>[1]) => publ
 export const blogLink = (handle: string, slug?: string) => appLink(blogPath(handle, slug));
 export const blogRssLink = (handle: string) => appLink(`${blogPath(handle)}/rss.xml`);
 export const blogImageLink = (handle: string, id: string) => appLink(`${blogPath(handle)}/images/${segment(id)}`);
-export const bioLink = (handle: string) => appLink(`/l/${segment(handle)}`);
+export const bioLink = (handle: string) => new URL(`/@${segment(handle)}`, marketingOrigin()).href;
 /** The address a creator page or a catalogue item is shared at. With no configured app address (a local run) the path alone is returned, so a screen still has something to show. */
 const shareable = (path: string) => (appOriginIfConfigured() ? appLink(path) : path);
 export const creatorLink = (tenant: string) => shareable(`/creators/${segment(tenant)}`);

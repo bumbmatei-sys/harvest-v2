@@ -21,7 +21,7 @@ import { isLegacyTabId, messageNotice, type BioView, type BioViewBlock } from "@
 
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 function beacon(handle: string, block: string) {
-  try { void fetch(`/l/${encodeURIComponent(handle)}/click`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block }) }).catch(() => undefined); } catch { /* A click is never blocked by counting. */ }
+  try { void fetch(`/@${encodeURIComponent(handle)}/click`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block }) }).catch(() => undefined); } catch { /* A click is never blocked by counting. */ }
 }
 const linkTypes = new Set<BioViewBlock["type"]>(["link", "event", "community", "form"]);
 /** Blocks in the owner's order, with neighbouring link rows grouped into one bordered list. */
@@ -48,8 +48,8 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   const active = view.tabs.some((x) => x.id === tab) ? tab : (view.tabs[0]?.id ?? "home");
   const Body = preview ? "div" : "main", Title = preview ? "h2" : "h1";
   const inert = preview ? { tabIndex: -1, onClick: (event: React.MouseEvent) => event.preventDefault() } : {};
-  const photo = photoUrl ?? (view.hasPhoto && !preview ? `/l/${encodeURIComponent(handle)}/photo` : null);
-  const cover = coverUrl ?? (view.hasCover && !preview ? `/l/${encodeURIComponent(handle)}/banner` : null);
+  const photo = photoUrl ?? (view.hasPhoto && !preview ? `/@${encodeURIComponent(handle)}/photo` : null);
+  const cover = coverUrl ?? (view.hasCover && !preview ? `/@${encodeURIComponent(handle)}/banner` : null);
   const click = (id: string) => preview ? inert.onClick : () => beacon(handle, id);
   const rowClass = "flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
 
@@ -79,7 +79,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
     switch (item.type) {
       case "newsletter": return preview ? <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{t("newsletterPlaceholder")}</div> : <HostedSignup slug={item.slug} />;
       case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} />;
-      case "giving": return <WaysToGive methods={item.methods} title={item.title} ministryName={view.ministryName} inert={preview} reportUrl={preview ? undefined : `/l/${encodeURIComponent(handle)}/report`} />;
+      case "giving": return <WaysToGive methods={item.methods} title={item.title} ministryName={view.ministryName} inert={preview} reportUrl={preview ? undefined : `/@${encodeURIComponent(handle)}/report`} />;
       case "catalog": return <BioCatalog title={item.title} items={item.items} preview={preview} onOpen={open(item.id)} />;
       case "files": return <BioFileList title={item.title} items={item.items} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "video": return <section aria-label={item.title || t("videoLabel")} className="space-y-2" onClickCapture={preview ? (event) => event.preventDefault() : () => beacon(handle, item.id)}>
@@ -91,7 +91,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-destructive px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-destructive-foreground" data-bio-live-badge><span className="size-1.5 rounded-full bg-destructive-foreground motion-safe:animate-pulse" aria-hidden="true" />{t("live")}</span>
         <span className="min-w-0 flex-1 break-words text-base font-medium">{item.title}</span><ExternalLink className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="sr-only">{t("openLink")}</span></a>;
       case "testimonials": return <BioTestimonials items={item.items} />;
-      case "gallery": return <BioGallery title={item.title} fileIds={item.fileIds} preview={preview} src={(id) => preview ? galleryUrls?.[id] ?? null : `/l/${encodeURIComponent(handle)}/gallery/${id}`} />;
+      case "gallery": return <BioGallery title={item.title} fileIds={item.fileIds} preview={preview} src={(id) => preview ? galleryUrls?.[id] ?? null : `/@${encodeURIComponent(handle)}/gallery/${id}`} />;
       case "share": return <BioShare title={item.title} handle={handle} preview={preview} shareUrl={shareUrl} />;
       case "countdown": return <BioCountdown title={item.title} at={item.at} url={item.url} inert={preview ? inert : undefined} />;
       default: return null;
