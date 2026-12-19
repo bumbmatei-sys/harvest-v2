@@ -8,6 +8,7 @@ import { socialPublishGateOpen } from "@/server/social-publish-gate";
 import { AccessError, can } from "@/server/permissions";
 import { getFormatter } from "next-intl/server";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { calendarAddEventHref } from "@/server/home-calendar";
 import { ministryHomeOverview, type OverviewFocus } from "@/server/home-overview";
 import { HomeCalendarPhone } from "@/components/home/home-calendar-phone";
 import type { FocusRow } from "@/components/home/home-focus";
@@ -32,7 +33,7 @@ export default async function CalendarPage({ params }: { params: Promise<{ tenan
   const calendar = <OfficeCalendar tenantId={tenantId} socialOverlay={socialPublishGateOpen() && can(workspace.role, "social:schedule")} />;
   if (!unifiedNavEnabled()) return calendar;
   // The unified phone: the day's schedule as in Today (events and due tasks); the Office calendar stays for desktop and behind "Connect calendar" in the ••• sheet.
-  const home = await ministryHomeOverview(getDb(), session.user.id, tenantId).catch(() => null);
+  const home = await ministryHomeOverview(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   const format = await getFormatter(), t = await getTranslations("MinistryHome"), d = await getTranslations("MinistryHome.dashboard");
   const timeZone = home?.timeZone ?? "UTC";
   const when = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? format.dateTime(new Date(`${row.at}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" })
@@ -41,5 +42,5 @@ export default async function CalendarPage({ params }: { params: Promise<{ tenan
     meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
   return <HomeCalendarPhone date={format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", timeZone })} rows={rows} calendar={calendar}
     sheet={{ tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") }}
-    addEventHref={can(workspace.role, "communities:manage") ? `/workspaces/${tenantId}/events/new` : null} />;
+    addEventHref={calendarAddEventHref(tenantId, workspace.role)} />;
 }
