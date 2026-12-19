@@ -142,7 +142,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
       end: row.meta.split(" · ").at(-1) ?? "", overdue: row.overdue, href: row.href }));
     const projects = body.projects?.map((project) => { const total = project.open + project.done;
       return { id: project.id, name: project.name, percent: total === 0 ? 0 : Math.round((project.done / total) * 100), href: `${root}/crm/tasks?project=${project.id}&assignee=all`,
-        subtitle: total === 0 ? b("noProjectTasks") : b("projectTasks", { done: project.done, total }) }; }) ?? null;
+        subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;
     homeBody = <MinistryHomeBody tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={defaultHomePrefs.collapsedGroups} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
       pinned={body.pinned?.map((doc) => ({ id: doc.id, title: doc.title.trim() || t("untitled"), subtitle: b("document"), href: `${root}/docs/${doc.id}` })) ?? null} />;
@@ -209,12 +209,12 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   if (scheduleBlock) { const at = placed.findIndex((block) => block.id === "focus"); placed.splice(at === -1 ? 0 : at, 0, scheduleBlock); }
   // The new body stands in for every earlier phone section; what desktop shows from those sections stays.
   if (homeBody) placed = placed.flatMap((block): HomeBlock[] => block.on === "phone" ? [] : block.on === "both" ? [{ ...block, on: "desktop" }] : [block]);
-  if (unified) placed.unshift({ id: "greeting", on: "phone", label: t("greetingLabel"), node: <div data-home-greeting className="flex items-center justify-between gap-2">
+  if (unified && !homeBody) placed.unshift({ id: "greeting", on: "phone", label: t("greetingLabel"), node: <div data-home-greeting className="flex items-center justify-between gap-2">
     <div className="min-w-0">
       <p className="text-2xl font-semibold [[data-unified-phone]_&]:max-lg:text-[23px] [[data-unified-phone]_&]:max-lg:font-bold [[data-unified-phone]_&]:max-lg:tracking-[-0.85px] [[data-unified-phone]_&]:max-lg:leading-[1.3]">{t(hour < 12 ? "greetingMorning" : hour < 18 ? "greetingAfternoon" : "greetingEvening", { name: first })}</p>
       <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", ...(unified ? { year: "numeric" } : {}), timeZone: home.timeZone })}</p>
     </div>
   </div> });
-  if (homeBody) placed.splice(1, 0, { id: "home-body", on: "phone", label: t("pageTitle"), node: homeBody });
+  if (homeBody) placed.unshift({ id: "home-body", on: "phone", label: t("pageTitle"), node: homeBody });
   return <HomeDashboard title={t("pageTitle")} blocks={placed} />;
 }

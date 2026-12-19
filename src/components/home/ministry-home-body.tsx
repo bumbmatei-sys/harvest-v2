@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, CalendarDays, HeartHandshake, ListChecks, MessageSquareText, Plus, Settings2 } from "lucide-react";
+import { Check, CalendarDays, Folder, HeartHandshake, ListChecks, MessageSquareText, Plus, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navEntries } from "@/lib/navigation";
 import { maxHomeFavorites, type HomeGroupId, type HomePrefs } from "@/lib/home-apps";
@@ -20,7 +20,7 @@ export type LinkRow = { id: string; title: string; subtitle: string; href: strin
 
 const quickIcons = { tasks: ListChecks, followUps: HeartHandshake, messages: MessageSquareText, events: CalendarDays } as const;
 export const iconOf = (id: string) => navEntries.find((entry) => entry.id === id)?.icon ?? Settings2;
-const toneOf = (id: string, apps: readonly HomeApp[]) => Math.max(0, apps.findIndex((app) => app.id === id));
+const quickApp = { tasks: "quickTasks", followUps: "quickFollowUps", messages: "quickMessages", events: "quickEvents" } as const;
 
 /**
  * The ministry Home body on phones (UI rework R2, the founder's navigation reference): four quick cards, then the collapsible Favorites, My work,
@@ -59,10 +59,10 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
           const Icon = quickIcons[card.id];
           return <li key={card.id} className="min-w-0">
             <Link href={card.href} data-home-quick-card={card.id} className={cn("flex min-h-[88px] flex-col items-start gap-[5px] rounded-[14px] px-[9px] pt-[11px] pb-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              index === 0 ? "bg-primary text-primary-foreground" : "bg-card text-card-foreground border")}>
-              <span className="mb-[5px] flex w-full items-center justify-between"><HomeTile icon={Icon} tone={index} size="sm" /><b className="text-base font-[550]">{card.count}</b></span>
+              index === 0 ? "bg-[image:var(--hv-hero)] text-white" : "bg-card text-card-foreground border")}>
+              <span className="mb-[5px] flex w-full items-center justify-between"><HomeTile icon={Icon} app={quickApp[card.id]} size="sm" /><b className="text-base font-[550]">{card.count}</b></span>
               <span className="max-w-full truncate text-xs font-medium tracking-[-0.35px]">{t(`quick.${card.id}`)}</span>
-              <span className={cn("max-w-full truncate text-xs", index === 0 ? "text-primary-foreground" : "text-muted-foreground")}>{card.sub}</span>
+              <span className={cn("max-w-full truncate text-xs", index === 0 ? "text-white" : "text-muted-foreground")}>{card.sub}</span>
             </Link>
           </li>;
         })}
@@ -71,7 +71,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
       <HomeGroup id="favorites" title={t("favorites")} open={open("favorites")} onOpenChange={(show) => toggle("favorites", show)} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
         {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1">
           {shown.map((app) => <li key={app.id}><Link href={app.href} data-home-favorite={app.id} className="flex min-h-[66px] min-w-[60px] flex-col items-center gap-[7px] rounded-xl px-1 py-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <HomeTile icon={iconOf(app.id)} tone={toneOf(app.id, apps)} size="lg" /><span className="max-w-[72px] truncate">{app.label}</span></Link></li>)}
+            <HomeTile icon={iconOf(app.id)} app={app.id} size="lg" /><span className="max-w-[72px] truncate">{app.label}</span></Link></li>)}
         </ul> : empty(t("noFavorites"))}
       </HomeGroup>
 
@@ -93,9 +93,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
 
       {projects && <HomeGroup id="projects" title={t("activeProjects")} open={open("projects")} onOpenChange={(show) => toggle("projects", show)}>
         {projects.length > 0 ? <ul>{projects.map((project) => <li key={project.id} data-home-project>
-          <HomeLine href={project.href} title={project.name} subtitle={project.subtitle} left={<HomeTile icon={iconOf("tasks")} tone={0} />} end={<span className="font-medium tabular-nums">{t("percent", { value: project.percent })}</span>} />
-          <div role="progressbar" aria-label={project.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={project.percent} className="bg-muted mb-1 ms-[43px] h-[5px] overflow-hidden rounded-[5px]">
-            <i className="bg-primary block h-full rounded-[5px]" style={{ width: `${project.percent}%` }} /></div>
+          <HomeLine href={project.href} title={project.name} subtitle={project.subtitle} left={<HomeTile icon={Folder} app="projects" />} end={<span className="font-medium tabular-nums">{t("percent", { value: project.percent })}</span>} />
         </li>)}</ul> : empty(t("noProjects"))}
       </HomeGroup>}
 
@@ -116,7 +114,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
             const chosen = favorites.includes(app.id), full = !chosen && favorites.length >= maxHomeFavorites, Icon = iconOf(app.id);
             return <li key={app.id}><button type="button" role="checkbox" aria-checked={chosen} disabled={full} onClick={() => toggleApp(app.id)} data-home-customize-app={app.id}
               className={cn(phoneSheetOption, "min-h-12 disabled:opacity-50")}>
-              <HomeTile icon={Icon} tone={toneOf(app.id, apps)} /><span className="flex-1 text-start">{app.label}</span>
+              <HomeTile icon={Icon} app={app.id} /><span className="flex-1 text-start">{app.label}</span>
               {chosen ? <PhoneSheetCheck show /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
           })}</ul>
           <PhoneSheetClose asChild><button type="button" className="bg-[var(--hv-blue)] text-primary-foreground mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-[600]">{t("done")}</button></PhoneSheetClose>

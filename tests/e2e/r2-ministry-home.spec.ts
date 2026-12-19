@@ -57,7 +57,8 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
   // Active projects: 1 of 3 tasks done is 33%.
   await expect(body.locator("[data-home-project]")).toContainText("Easter outreach");
   await expect(body.locator("[data-home-project]")).toContainText("33%");
-  await expect(body.locator("[data-home-project]").getByRole("progressbar")).toHaveAttribute("aria-valuenow", "33");
+  await expect(body.locator("[data-home-project]")).toContainText("3 tasks");
+  await expect(body.locator("[data-home-project]").getByRole("progressbar")).toHaveCount(0);
 
   // A group folds and opens again.
   const pinned = body.locator('[data-home-group="pinned"]');

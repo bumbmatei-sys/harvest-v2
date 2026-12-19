@@ -78,9 +78,13 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   // Before anything: every block shows, empty; the bell has no dot; Home > Overview has Dashboard and Activity pills.
   await member.goto("/account/welcome");
   const home = member.locator("[data-personal-home]");
-  await expect(home.locator("[data-home-greeting]")).toContainText("Good to see you, Ruth.");
-  await expect(home.locator("[data-home-bell]")).toHaveAccessibleName("Notifications");
-  await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeHidden();
+  // The unified Home body starts with the verse card (greeting and bell are the shell's, UI rework R2); the earlier Home keeps its greeting and bell.
+  if (unifiedNavOn) await expect(home.locator("[data-home-verse]")).toBeVisible();
+  else {
+    await expect(home.locator("[data-home-greeting]")).toContainText("Good to see you, Ruth.");
+    await expect(home.locator("[data-home-bell]")).toHaveAccessibleName("Notifications");
+    await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeHidden();
+  }
   await expect(home.locator("[data-home-empty=events]")).toHaveText("Nothing coming up");
   const pills = member.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" });
   await expect(pills.getByRole("link")).toHaveText(["Dashboard", "Activity", "Communities"]);
@@ -104,10 +108,6 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   await member.goto("/account/welcome");
   // The unified menu's Home is the new body (UI rework R2, covered in r2-personal-home.spec.ts): the greeting and bell stay, the sections change.
   if (unifiedNavOn) {
-  // The bell: a dot and the unread count in its name; it opens the notifications on the page.
-  await expect(home.locator("[data-home-bell]")).toHaveAccessibleName(/^Notifications, \d+ unread$/);
-  await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeVisible();
-  await expect(home.locator("[data-home-bell]")).toHaveAttribute("href", "/account/notifications");
     await expect(home.locator("[data-personal-home-body]").getByRole("heading", { level: 2 })).toHaveText(["Favorites", "Continue learning", "My communities", "Upcoming events", "Recently saved"]);
     await expect(home.locator("[data-home-continue]")).toContainText("Walking with God");
     await expect(home.locator('[data-home-group="communities"]').getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);

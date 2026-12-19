@@ -13774,6 +13774,7 @@
       "workToday": "Today",
       "workOverdue": "Overdue",
       "projectTasks": "{done} of {total} tasks done",
+      "projectTaskCount": "{count, plural, one {# task} other {# tasks}}",
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
       "document": "Document"
@@ -13875,6 +13876,7 @@
       "noSaved": "Nothing saved yet",
       "newCount": "{count, plural, one {# new} other {# new}}",
       "lessonsDone": "{done} of {total} lessons",
+      "lessonLine": "Lesson {number} · {title}",
       "savedKind": {
         "community": "Community",
         "course": "Course",

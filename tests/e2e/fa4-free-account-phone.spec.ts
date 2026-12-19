@@ -155,9 +155,8 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(screen.locator("[data-notifications-unread]")).toHaveText("Nothing unread");
   // The personal Home's Notifications heading now opens this screen.
   await member.goto("/account/welcome");
-  // The unified Home has no Notifications block (UI rework R2): the bell in the greeting opens this screen.
-  if (unifiedNavOn) await expect(member.locator("[data-personal-home] [data-home-bell]")).toHaveAttribute("href", "/account/notifications");
-  else await expect(member.locator("[data-personal-home] [data-home-block=notifications]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/notifications");
+  // The unified Home has no Notifications block or bell in its body (UI rework R2); the shell header's bell is R1's.
+  if (!unifiedNavOn) await expect(member.locator("[data-personal-home] [data-home-block=notifications]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/notifications");
 
   // Saved items: the saved course as a phone row; the bookmark unsaves in place.
   await member.goto("/account/saved");

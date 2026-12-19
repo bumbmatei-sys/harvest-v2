@@ -2661,13 +2661,28 @@ export const phoneChrome = {
     "--hv-fab-shadow": "0 5px 16px #3b8bf035", "--hv-nav-shadow": "0 4px 20px #00000040, 0 1px 3px #00000030", "--hv-menu-shadow": "0 12px 40px #00000066, 0 2px 7px #00000030",
   },
 } as const;
+/**
+ * The phone Home's app tiles (founder navigation mockup, docs/design/reference/navigation/nav-reference.html, `apps` map): each app keeps one identity colour
+ * in every theme, drawn as a filled tile with a white icon. Night uses the mockup's values; Day uses a slightly deeper twin so the white icon keeps its contrast.
+ * `--hv-hero` is the first quick card's quiet gradient.
+ */
+export const homeAppColors = {
+  people: "#648dec", projects: "#678af0", tasks: "#8365e8", calendar: "#e0768d", ledger: "#3ba68b", fundraising: "#db6888", planner: "#9370e5",
+  newsletterCampaigns: "#d58e48", crmForms: "#7868d5", communities: "#3d9d9b", courses: "#508ec7", products: "#df9159", events: "#e19645", documents: "#438fda",
+  files: "#d8a54e", crmReports: "#b060c5", bible: "#b58a54", learning: "#6689d4", notes: "#d29a42", saved: "#9373d2", resources: "#7687d5", notifications: "#617ee5",
+  preferences: "#797e8e", quickTasks: "#7358d8", quickFollowUps: "#497fc7", quickMessages: "#399981", quickEvents: "#ca7a4b",
+} as const;
+const homeAppVars = (deepen: boolean) => ({
+  ...Object.fromEntries(Object.entries(homeAppColors).map(([id, color]) => [`--app-${id}`, deepen ? `color-mix(in srgb, ${color} 86%, #000)` : color])),
+  "--hv-hero": deepen ? "linear-gradient(130deg, #3d4a86, #2b3160)" : "linear-gradient(130deg, #283052, #202128)",
+});
 /** The semantic mapping of the phone chrome: every colour comes from the theme's own tokens, so each of the other palettes recolours it (light and dark). */
 const phoneChromeThemed = { ...phoneChrome.dark, "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)" } as const;
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
 /** Original light carries the mockup's exact values (the default); Original dark and every other palette map onto their semantic tokens. */
 const phoneChromeCss = [
-  `:root{${cssVars(phoneChrome.light)}}`,
-  `:root[data-theme="dark"]{${cssVars(phoneChrome.dark)}}`,
+  `:root{${cssVars({ ...phoneChrome.light, ...homeAppVars(true) })}}`,
+  `:root[data-theme="dark"]{${cssVars({ ...phoneChrome.dark, ...homeAppVars(false) })}}`,
   ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => {
     const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"] } : {};
     return `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars({ ...phoneChromeThemed, ...light })}}`;

@@ -69,7 +69,6 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
     setFavorites(next); void saveHomePrefs(null, { favorites: next }).catch(() => undefined);
   };
   const shown = favorites.flatMap((id) => available.filter((app) => app.id === id));
-  const tone = (id: string) => Math.max(0, personalHomeApps.findIndex((app) => app.id === id));
   return (
     <BibleClientProvider owner={owner}>
       <div data-personal-home-body className="flex flex-col gap-1.5">
@@ -77,7 +76,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
         <HomeGroup id="favorites" title={t("favorites")} open={open("favorites")} onOpenChange={(show) => toggle("favorites", show)} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
           {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1">{shown.map((app) => <li key={app.id}>
             <Link href={app.href} prefetch={false} data-home-favorite={app.id} className="flex min-h-[66px] min-w-[60px] flex-col items-center gap-[7px] rounded-xl px-1 py-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <HomeTile icon={app.icon} tone={tone(app.id)} size="lg" /><span className="max-w-[72px] truncate">{nav(app.id)}</span></Link></li>)}</ul>
+              <HomeTile icon={app.icon} app={app.id} size="lg" /><span className="max-w-[72px] truncate">{nav(app.id)}</span></Link></li>)}</ul>
             : <p className="text-muted-foreground flex min-h-12 items-center text-sm">{t("noFavorites")}</p>}
         </HomeGroup>
         {groups.map((group) => <HomeGroup key={group.id} id={group.id} title={group.title} open={open(group.id)} onOpenChange={(show) => toggle(group.id, show)} action={group.action ? { label: group.action.label, href: group.action.href } : undefined}>{group.node}</HomeGroup>)}
@@ -89,7 +88,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
             <ul>{available.map((app) => {
               const chosen = favorites.includes(app.id), full = !chosen && favorites.length >= maxHomeFavorites;
               return <li key={app.id}><button type="button" role="checkbox" aria-checked={chosen} disabled={full} onClick={() => toggleApp(app.id)} data-home-customize-app={app.id} className={cn(phoneSheetOption, "min-h-12 disabled:opacity-50")}>
-                <HomeTile icon={app.icon} tone={tone(app.id)} /><span className="flex-1 text-start">{nav(app.id)}</span>
+                <HomeTile icon={app.icon} app={app.id} /><span className="flex-1 text-start">{nav(app.id)}</span>
                 {chosen ? <PhoneSheetCheck show /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
             })}</ul>
             <PhoneSheetClose asChild><button type="button" className="bg-[var(--hv-blue)] text-primary-foreground mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-[600]">{t("done")}</button></PhoneSheetClose>
