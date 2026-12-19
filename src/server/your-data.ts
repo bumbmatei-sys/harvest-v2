@@ -3,6 +3,7 @@ import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
 import { referralSubjectExport } from "./church-referrals";
 import { listSubjectResponses, type SubjectResponse } from "./connect-subject-rights";
+import { readAccountPhoto } from "./account-photo";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
 import { withUser } from "./tenancy";
@@ -47,9 +48,14 @@ export async function exportMyData(db: Database, storage: StorageAdapter | null,
     try { return { ...file, link: await storage.presignDownload(key, file.name, { expiresIn: EXPORT_LINK_SECONDS }), linkExpiresAt: expiresAt }; }
     catch { return { ...file, link: null }; }
   }));
+  // The personal photo is kept on the profile row, outside the SQL export: included as the stored WebP, base64.
+  const photo = await readAccountPhoto(db, userId, userId).then((row) => ({ mime: row.mime, base64: Buffer.from(row.bytes).toString("base64") }), (error) => {
+    if (error instanceof AccessError) return null;
+    throw error;
+  });
   return {
     format: "harvest-your-data", version: 1, generatedAt: now.toISOString(),
-    ...result.data, files,
+    ...result.data, files, photo,
     consents: {
       connectResponses: await connectResponses(db, userId),
       churchReferrals: await referralSubjectExport(db, userId),

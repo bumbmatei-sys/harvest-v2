@@ -61,6 +61,7 @@ const reviewedNotExported = {
     account_deletions: "user_id",
     account_erase_grants: "user_id",
     account_export_requests: "user_id",
+    email_change_requests: "user_id",
     accounts: "user_id",
     ai_tool_approvals: "requested_by",
     audit_logs: "actor_id",

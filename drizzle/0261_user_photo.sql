@@ -40,3 +40,24 @@ END $$;
 REVOKE ALL ON FUNCTION public.user_photo_read(text) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.user_photo_read(text) TO harvest_app;
+--> statement-breakpoint
+-- The policies above read app.photo_viewer and app.photo_owner. blog_scope_clear() and account_self_reset() blank every app.* flag an owner-role policy reads
+-- (see 0153): patch the live definitions, so entries other migrations add are kept.
+DO $$
+DECLARE fn text; def text; patched text;
+  anchor constant text := '''app.connect_join_tenant'',';
+  added constant text := '''app.connect_join_tenant'',''app.photo_viewer'',''app.photo_owner'',';
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['public.blog_scope_clear()','public.account_self_reset()'] LOOP
+    def := pg_catalog.pg_get_functiondef(fn::regprocedure);
+    patched := pg_catalog.replace(def, anchor, added);
+    IF pg_catalog.length(patched) - pg_catalog.length(def) <> pg_catalog.length(added) - pg_catalog.length(anchor) THEN
+      RAISE EXCEPTION '%: expected exactly one ''app.connect_join_tenant'' entry to extend', fn;
+    END IF;
+    EXECUTE patched;
+  END LOOP;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.blog_scope_clear() FROM PUBLIC, harvest_app;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.account_self_reset() FROM PUBLIC, harvest_app;
