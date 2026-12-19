@@ -3,6 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { sectionAccent, sectionAccentClasses } from "@/lib/navigation";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 /**
@@ -45,9 +46,10 @@ export function HomeLine({ href, title, subtitle, left, end, chevron = true, str
   );
 }
 
-/** The reference's app tile: a rounded colour square holding an icon. `tone` is one of the theme's chart colours (1 to 5). */
+/** The reference's app tile: a rounded square holding an icon, tinted with one of the section accents (theme tokens, so every theme paints it). `tone` picks the accent. */
 export function HomeTile({ icon: Icon, tone, size = "md" }: { icon: React.ComponentType<{ className?: string; "aria-hidden"?: "true" }>; tone: number; size?: "sm" | "md" | "lg" }) {
   const box = size === "lg" ? "size-10 rounded-xl" : size === "sm" ? "size-6 rounded-[7px]" : "size-8 rounded-[9px]";
-  return <span aria-hidden="true" style={{ background: `var(--chart-${(tone % 5) + 1})` }} className={cn("text-primary-foreground flex shrink-0 items-center justify-center", box)}>
-    <Icon aria-hidden="true" className={size === "sm" ? "size-3.5" : size === "lg" ? "size-5" : "size-4"} /></span>;
+  const accent = sectionAccentClasses[sectionAccent(tone)];
+  return <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center", accent.soft, box)}>
+    <Icon aria-hidden="true" className={cn(accent.icon, size === "sm" ? "size-3.5" : size === "lg" ? "size-5" : "size-4")} /></span>;
 }
