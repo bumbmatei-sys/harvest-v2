@@ -6,11 +6,9 @@
 import sharp from "sharp";
 import { join } from "node:path";
 
-// Lossless PNG for the small files: the best zlib level and adaptive filtering (no palette, so every pixel is the source pixel).
-const png = { compressionLevel: 9, adaptiveFiltering: true } as const;
-// The two big files (the 512 tile and the in-app wheat) use a 256-colour palette at the highest quantiser quality with dithering (what pngquant does at its top setting):
-// the tile's soft gradient needs the dither to stay free of bands, and the pixel art has fewer colours than that.
-const palette = { palette: true, quality: 100, colours: 256, dither: 1, effort: 10, compressionLevel: 9 } as const;
+// Strictly lossless PNG for every file: RGBA (or RGB for the opaque ones), the best zlib level and adaptive filtering, and no palette. sharp's `effort` option
+// (and any quantiser setting) turns the output into a 256-colour palette, which bands the soft tile gradient and the edges, so it is never used here.
+const png = { compressionLevel: 9, adaptiveFiltering: true, palette: false } as const;
 
 const root = join(import.meta.dirname, "..");
 const concepts = join(root, "docs/design/reference/harvest-logo-concepts");
@@ -41,12 +39,16 @@ async function square(size: number, wheatBuffer: Buffer, scale: number) {
 }
 
 const cut = await wheat();
-const padded = await sharp(cut).resize({ width: 512, height: 512, fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png(png).toBuffer();
-await sharp(padded).png(palette).toFile(join(root, "public/brand/harvest-wheat.png"));
+// A 24px transparent border all round, so the whole wheat (the top leaf and the stem) sits inside the canvas, not on its edge.
+const inner = await sharp(cut).resize({ width: 464, height: 464, fit: "inside" }).png(png).toBuffer();
+const size = await sharp(inner).metadata();
+const [padX, padY] = [(512 - size.width!) / 2, (512 - size.height!) / 2];
+const padded = await sharp(inner).extend({ left: Math.floor(padX), right: Math.ceil(padX), top: Math.floor(padY), bottom: Math.ceil(padY), background: { r: 0, g: 0, b: 0, alpha: 0 } }).png(png).toBuffer();
+await sharp(padded).png(png).toFile(join(root, "public/brand/harvest-wheat.png"));
 
 // The tile as drawn (rounded corners, transparent outside): cropped to its edge, then to the two installed sizes.
 const tile = await sharp(join(concepts, "app-icon-blue.png")).trim({ threshold: 8 }).toBuffer();
-for (const size of [192, 512]) await sharp(tile).resize(size, size, { fit: "fill", kernel: "lanczos3" }).png(size === 512 ? palette : png).toFile(join(root, `public/icons/icon-${size}.png`));
+for (const size of [192, 512]) await sharp(tile).resize(size, size, { fit: "fill", kernel: "lanczos3" }).png(png).toFile(join(root, `public/icons/icon-${size}.png`));
 await sharp(await square(512, cut, 0.58)).toFile(join(root, "public/icons/icon-maskable-512.png"));
 await sharp(await square(180, cut, 0.66)).toFile(join(root, "public/icons/apple-touch-icon-180.png"));
 console.log("Brand assets written");

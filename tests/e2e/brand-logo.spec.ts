@@ -55,8 +55,10 @@ test("the installed app icon is the blue tile; the manifest has any and maskable
     const bytes = await response.body();
     const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
     expect(`${width}x${height}`, icon.src).toBe(icon.sizes);
+    // Never a quantised palette (colour type 3): the "any" tile is RGBA (6) and the maskable icon opaque RGB (2).
+    expect(bytes[25], icon.src).toBe(icon.purpose === "maskable" ? 2 : 6);
   }
-  // Decoded in the browser (the big files are palette PNGs): the maskable icon is opaque edge to edge, the "any" tile keeps transparent rounded corners.
+  // Decoded in the browser as well: the maskable icon is opaque edge to edge, the "any" tile keeps transparent rounded corners.
   await page.goto("/sign-in");
   const corners = await page.evaluate(async (sources) => Promise.all(sources.map(async (src) => {
     const img = new Image(); img.src = src; await img.decode();
