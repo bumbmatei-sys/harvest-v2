@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CalendarDays, Ellipsis, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, RadioTower, ShieldCheck, Trophy, Users, Wheat } from "lucide-react";
+import { CalendarDays, Ellipsis, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, RadioTower, ShieldCheck, Trophy, Users } from "lucide-react";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useCommunityReturn } from "@/components/communities/community-return";
 import { CommunityPhoneProvider, PhoneBar, PhoneHeader, type PhoneConfig } from "@/components/communities/phone/phone-chrome";
 import type { CommunityPhone } from "@/server/community-phone";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 const ChatUnreadContext = createContext<(count: number) => void>(() => {});
 export function useChatUnreadBadge() { return useContext(ChatUnreadContext); }
@@ -128,7 +129,7 @@ export function CommunityShell({ phone = null, canManage = false, slug, name, ch
         {config && <PhoneHeader section={sectionId} />}
         <SiteHeader data-community-header="" className={config ? "max-lg:hidden" : undefined} title={name} subtitle={section ? label(section) : undefined}
           phone={<>
-            <PhoneRoundButton asChild label={backLabel} className="-ms-1.5"><Link href={back.href} prefetch={false}><Wheat aria-hidden="true" className="size-[18px] text-primary" /></Link></PhoneRoundButton>
+            <PhoneRoundButton asChild label={backLabel} className="-ms-1.5"><Link href={back.href} prefetch={false}><HarvestLogo className="size-[18px] text-primary" /></Link></PhoneRoundButton>
             <div className="min-w-0 flex-1"><CommunityMenu slug={slug} base={base} link={link} name={name} canLeave={canLeave} invite={invite} here={<HereNow presence={presence} className="text-muted-foreground -mt-1 truncate text-xs" />} /></div>
           </>}
           actions={<>

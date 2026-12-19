@@ -1,8 +1,8 @@
-import { Wheat } from "lucide-react";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { FreeMemberShell } from "@/components/shell/free-member-shell";
 import type { FreeRailId } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 /**
  * The free app's frame, shared by the personal pages (Discover, /products, /courses, creator pages, course landing and lesson pages, and the account pages
@@ -19,7 +19,7 @@ export function DiscoverFrame({ signedIn, tab, brand, phoneHeader, pageHeader, h
   const header = pageHeader
     ? <>{phoneHeader ? <div className="contents max-lg:hidden">{pageHeader}</div> : pageHeader}{phoneHeader}</>
     : <>
-      {!signedIn && <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>}
+      {!signedIn && <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><HarvestLogo className="size-6 text-foreground" />{brand}</p>}
       {phoneHeader}
     </>;
   const frame = <PublicFrame personal surfaceClassName={surfaceClassName} notice={notice} footer={footer} footerClassName={footerClassName} wide={signedIn} header={header} headerClassName={cn(headerClassName, signedIn && !pageHeader && "lg:hidden")}
