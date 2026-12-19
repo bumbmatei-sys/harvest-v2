@@ -209,6 +209,16 @@ describe("device clearing", () => {
     expect(order).toEqual(["sign out", `delete ${CHECKIN_DB}`]);
     expect(result).toMatchObject({ error: null });
   });
+  it("a successful sign-out also forgets what the tab remembered (filters, scroll, the person); a failed one keeps it", async () => {
+    vi.stubGlobal("indexedDB", { deleteDatabase: () => { const request: Record<string, unknown> = {}; queueMicrotask(() => (request.onsuccess as () => void)()); return request; } });
+    const data = new Map([["hv:scroll", "[]"], ["hv:view:ledger:t", "{}"], ["hv:user", "u1"], ["other", "keep"]]);
+    vi.stubGlobal("window", { sessionStorage: { get length() { return data.size; }, key: (i: number) => [...data.keys()][i] ?? null, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) } });
+    const options = { count: async () => 0, ask: null };
+    await signOut(async () => ({ data: null, error: { status: 500 } }) as never, options);
+    expect(data.size).toBe(4);
+    await signOut(async () => ({ data: { success: true }, error: null }) as never, options);
+    expect([...data.keys()]).toEqual(["other"]);
+  });
   it("a failed sign-out leaves the store (the person is still signed in) unless the screen forces it", async () => {
     const deleted: string[] = [];
     vi.stubGlobal("indexedDB", { deleteDatabase: (name: string) => { deleted.push(name); const request: Record<string, unknown> = {}; queueMicrotask(() => (request.onsuccess as () => void)()); return request; } });

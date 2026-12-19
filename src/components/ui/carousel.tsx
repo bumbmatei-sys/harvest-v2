@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { prefersReducedMotion } from "@/lib/motion"
 import useEmblaCarousel, { type UseEmblaCarouselType } from "embla-carousel-react"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -38,7 +39,6 @@ function useCarousel() {
   return context
 }
 
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
 
 function Carousel({
   orientation = "horizontal",
@@ -50,7 +50,7 @@ function Carousel({
   ...props
 }: React.ComponentProps<"div"> & CarouselProps) {
   const [carouselRef, api] = useEmblaCarousel(
-    { ...opts, axis: orientation === "horizontal" ? "x" : "y", ...(reducedMotion() ? { duration: 0 } : {}) },
+    { ...opts, axis: orientation === "horizontal" ? "x" : "y", ...(prefersReducedMotion() ? { duration: 0 } : {}) },
     plugins
   )
   const [canScrollPrev, setCanScrollPrev] = React.useState(false)
