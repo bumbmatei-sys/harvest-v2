@@ -10,6 +10,6 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
     const viewer = await verifiedUser(request);
     const { userId } = await context.params;
     const photo = await readAccountPhoto(getDb(), viewer, userId);
-    return new Response(new Uint8Array(photo.bytes), { headers: { "Content-Type": photo.mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });
+    return new Response(new Uint8Array(photo.bytes), { headers: { "Content-Type": photo.mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline", "Content-Security-Policy": "sandbox; default-src 'none'" } });
   } catch (error) { return errorResponse(error); }
 }

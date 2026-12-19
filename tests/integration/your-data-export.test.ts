@@ -203,7 +203,7 @@ it("blanks every app.* flag any owner-role policy reads (compared with pg_polici
 
 it("includes the personal photo as the stored WebP (base64), and null without one", async () => {
   expect((await exportMyData(f.db, ydStorage, me)).photo).toBeNull();
-  await setAccountPhoto(f.db, me, await sharp({ create: { width: 64, height: 64, channels: 3, background: "#aa5533" } }).png().toBuffer());
+  await setAccountPhoto(f.db, me, await sharp({ create: { width: 64, height: 64, channels: 3, background: "#aa5533" } }).webp().toBuffer());
   const { photo } = await exportMyData(f.db, ydStorage, me);
   expect(photo?.mime).toBe("image/webp");
   expect((await sharp(Buffer.from(photo!.base64, "base64")).metadata()).format).toBe("webp");

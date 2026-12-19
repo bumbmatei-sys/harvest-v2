@@ -12,7 +12,7 @@ import { AccessError } from "../../src/server/permissions";
 let f: Awaited<ReturnType<typeof testDatabase>>;
 const ids = ["ph-owner", "ph-mate", "ph-stranger"];
 const status = async (p: Promise<unknown>) => { const e = await p.then(() => null, (x) => x); expect(e).toBeInstanceOf(AccessError); return (e as AccessError).status; };
-const png = () => sharp({ create: { width: 600, height: 300, channels: 3, background: "#336699" } }).png().toBuffer();
+const photo = () => sharp({ create: { width: 256, height: 256, channels: 3, background: "#336699" } }).webp({ quality: 70 }).toBuffer();
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
@@ -22,14 +22,15 @@ beforeAll(async () => {
 }, 120000);
 afterAll(async () => { await f?.close(); });
 
-it("stores a 256 px WebP, points users.image at it, and serves it only to people who share a ministry", async () => {
-  const { image } = await setAccountPhoto(f.db, "ph-owner", await png());
+it("stores the WebP as sent, points users.image at it, and serves it only to people who share a ministry", async () => {
+  const { image } = await setAccountPhoto(f.db, "ph-owner", await photo());
   expect(image).toMatch(/^\/api\/account\/photo\/ph-owner\?v=[0-9a-f]{12}$/);
   expect((await f.admin.query("select image from users where id='ph-owner'")).rows[0].image).toBe(image);
   const own = await readAccountPhoto(f.db, "ph-owner", "ph-owner");
   expect(own.mime).toBe("image/webp");
   const meta = await sharp(own.bytes).metadata();
   expect([meta.format, meta.width, meta.height]).toEqual(["webp", 256, 256]);
+  expect(own.bytes.equals(await photo())).toBe(true);
   expect((await readAccountPhoto(f.db, "ph-mate", "ph-owner")).bytes.length).toBe(own.bytes.length);
   expect(await status(readAccountPhoto(f.db, "ph-stranger", "ph-owner"))).toBe(404);
   expect(await status(readAccountPhoto(f.db, "ph-owner", "ph-mate"))).toBe(404);
@@ -39,10 +40,10 @@ it("the app role cannot select the bytes, only the descriptors", async () => {
   const rows = await withUser(f.db, "ph-owner", async (tx) => (await tx.execute(sql`select photo_mime, photo_hash from user_profiles`)).rows);
   expect(rows[0]).toMatchObject({ photo_mime: "image/webp" });
 });
-it("refuses anything that is not a decodable JPEG, PNG or WebP, and an empty body", async () => {
+it("refuses anything that is not a plain WebP (PNG, text, empty)", async () => {
   expect(await status(setAccountPhoto(f.db, "ph-owner", Buffer.from("not an image")))).toBe(400);
   expect(await status(setAccountPhoto(f.db, "ph-owner", Buffer.alloc(0)))).toBe(400);
-  expect(await status(setAccountPhoto(f.db, "ph-owner", await sharp({ create: { width: 10, height: 10, channels: 3, background: "#fff" } }).gif().toBuffer()))).toBe(400);
+  expect(await status(setAccountPhoto(f.db, "ph-owner", await sharp({ create: { width: 10, height: 10, channels: 3, background: "#fff" } }).png().toBuffer()))).toBe(400);
 });
 it("removing clears the photo and users.image", async () => {
   await removeAccountPhoto(f.db, "ph-owner");
