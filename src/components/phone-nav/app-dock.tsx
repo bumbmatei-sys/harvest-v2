@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronUp, LayoutGrid, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
 import type { PhoneApp, PhoneTone } from "@/lib/phone-apps";
