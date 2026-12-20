@@ -6780,6 +6780,7 @@
         "ministry/public": "handle address link public page publish description website email phone visibility",
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
+        "connections/social": "social media networks instagram facebook accounts connect connected",
         "connections/network": "church network linked churches link unlink request directory",
         "connections/referrals": "referral liaison contact staff linked churches",
         "members/member": "member person role access collaborator remove leave",
