@@ -7,7 +7,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 
 /**
- * The quick-create sheet (navigation reference, `edit()`): the shared phone sheet with a title, the form's fields stacked, one full-width primary button and the
+ * The quick-create sheet (navigation reference, `edit()`): the shared phone sheet with a title, the form's fields stacked, one full-width button in the reference's light variant (`.primary`: foreground fill, background ink, from the theme tokens) and the
  * error above it. Every quick-create form is this shell over its own fields and its own existing service call; nothing else is drawn here.
  */
 export function QuickSheet({ title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId }: {
@@ -19,7 +19,7 @@ export function QuickSheet({ title, submitLabel, busyLabel, busy, error, onClose
       <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11 [&_select]:h-11" noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-        <Button type="submit" size="lg" className="h-12 w-full rounded-[13px] text-[15px]" disabled={busy}>{busy ? busyLabel : submitLabel}</Button>
+        <Button type="submit" size="lg" className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy}>{busy ? busyLabel : submitLabel}</Button>
       </form>
     </PhoneSheetContent>
   </PhoneSheet>;
