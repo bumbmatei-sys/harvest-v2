@@ -65,7 +65,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
           {rows.map(({ group, item, name }) => { const kind = item.id, own = phoneCreateRows[kind]; return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
             onSelect={() => { close(false); router.push(item.href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]">
             <Link href={item.href} onClick={() => close(false)} data-create-kind={kind} data-create-group={group.id} aria-label={name}>
-              <AppTile app={{ icon: own?.icon ?? item.icon, tone: own?.tone ?? phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className="size-[37px] rounded-[11px]" />
+              <AppTile app={{ icon: own?.icon ?? item.icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className="size-[37px] rounded-[11px]" />
               <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{name}</span>
                 <span className="block truncate text-xs text-[var(--hv-count)]">{t.has(`createDescriptions.${kind}` as never) ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span></span>
               {suggested?.has(kind) && <Badge data-suggested="" variant="secondary" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</Badge>}
