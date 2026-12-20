@@ -2,4 +2,4 @@
 export const quickKinds = ["gift", "followUp", "reminder", "invite", "note", "qr", "message"] as const;
 export type QuickKind = typeof quickKinds[number];
 /** What a Create row asks the quick-create host to open. */
-export type QuickCreate = { kind: QuickKind; tenantId: string; /** New message: the communities where a private message can start (`messageCommunities`). */ communities?: readonly { slug: string; name: string }[] };
+export type QuickCreate = { kind: QuickKind; tenantId: string; /** Note: whether the viewer may save a CRM note on a person (notes:write), which gates the person picker. */ canLinkPerson?: boolean; /** New message: the communities where a private message can start (`messageCommunities`). */ communities?: readonly { slug: string; name: string }[] };
