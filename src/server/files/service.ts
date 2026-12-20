@@ -38,9 +38,9 @@ export function listFiles(db: Database, userId: string, workspaceHint: string, {
     const { role } = parseRoleToken(access);
     if ((role === "collaborator" || role === "guest" || role === "campaign_guest")
       && !can(access, "office:files") && !(catalog && can(access, "catalog:manage"))) throw new AccessError(404, message("Errors.fileNotFound"));
-    const scope = name ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready"), ilike(files.name, likePattern(name)))
+    const scope = name !== undefined ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready"), ilike(files.name, likePattern(name)))
       : catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : eq(files.tenantId, tenantId);
-    const rows = await tx.select().from(files).where(scope).orderBy(desc(files.createdAt)).limit(name ? limit : 100);
+    const rows = await tx.select().from(files).where(scope).orderBy(desc(files.createdAt)).limit(name !== undefined ? limit : 100);
     return rows.map((file) => ({ ...present(file), canConfirm: file.ownerId === userId }));
   });
 }
