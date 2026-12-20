@@ -9,7 +9,7 @@ import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
 
 export type OnboardingStatus = "pending" | "completed" | "skipped";
-export type AccountProfile = { email: string; name: string; locale: string | null; cityRegion: string | null; country: string | null; bio: string | null; timeZone: string | null; onboarding: OnboardingStatus };
+export type AccountProfile = { email: string; name: string; locale: string | null; cityRegion: string | null; country: string | null; image: string | null; bio: string | null; timeZone: string | null; onboarding: OnboardingStatus };
 
 const bounded = (max: number) => z.string().trim().min(1).max(max);
 export const accountProfileInput = z.object({
@@ -26,12 +26,12 @@ export const statusOf = (completedAt: Date | null, skippedAt: Date | null): Onbo
 
 async function read(tx: Transaction, userId: string): Promise<AccountProfile> {
   const [row] = await tx.select({
-    email: users.email, name: users.name, locale: users.locale, cityRegion: userProfiles.cityRegion,
+    email: users.email, name: users.name, locale: users.locale, image: users.image, cityRegion: userProfiles.cityRegion,
     bio: userProfiles.bio, country: userProfiles.country, timeZone: userProfiles.timeZone,
     completedAt: userProfiles.onboardingCompletedAt, skippedAt: userProfiles.onboardingSkippedAt,
   }).from(users).leftJoin(userProfiles, eq(userProfiles.userId, users.id)).where(eq(users.id, userId));
   if (!row) throw new AccessError(404, message("Errors.accountNotFound"));
-  return { email: row.email, name: row.name, locale: row.locale, cityRegion: row.cityRegion ?? null, country: row.country ?? null, bio: row.bio, timeZone: row.timeZone, onboarding: statusOf(row.completedAt ?? null, row.skippedAt ?? null) };
+  return { email: row.email, name: row.name, locale: row.locale, cityRegion: row.cityRegion ?? null, country: row.country ?? null, image: row.image ?? null, bio: row.bio, timeZone: row.timeZone, onboarding: statusOf(row.completedAt ?? null, row.skippedAt ?? null) };
 }
 
 async function write(tx: Transaction, userId: string, raw: unknown, complete: boolean) {

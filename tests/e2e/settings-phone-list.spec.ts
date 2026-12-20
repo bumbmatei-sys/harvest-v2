@@ -134,7 +134,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   // ---- The Personal view: Your activity and Support, no Ministry group; a search finds any setting ------------------------------------------
   await settings(page).getByRole("tab", { name: "Personal" }).click();
-  expect(await labels("activity")).toEqual(["Purchases and receipts", "Saved items"]);
+  expect(await labels("activity")).toEqual(["Saved items"]);
   await expect(home(page).getByText(email, { exact: true }).first()).toBeVisible();
   await expect(group(page, "ministry")).toHaveCount(0);
   await audit(page, "personal", true);

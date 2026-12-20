@@ -6355,6 +6355,70 @@
     },
     "sidebarLabel": "Inbox sidebar"
   },
+  "SettingsScreens": {
+    "personal": {
+      "loadFailed": "Could not load your profile.",
+      "retry": "Try again",
+      "uploadPhoto": "Upload photo",
+      "changePhoto": "Change photo",
+      "removePhoto": "Remove photo",
+      "photoFailed": "Could not save the photo. Try again.",
+      "photoUnsupported": "This browser cannot prepare photos. Try another browser.",
+      "photoUnreadable": "That file is not a picture we can read.",
+      "photoTooLarge": "That picture is too detailed. Try a smaller one.",
+      "name": "Display name",
+      "bio": "Bio",
+      "bioPlaceholder": "Tell us a little about yourself",
+      "details": "Personal details",
+      "otherProfiles": "Other profiles",
+      "separate": "Your personal details stay separate from ministry contact records.",
+      "city": "City",
+      "country": "Country"
+    },
+    "appearance": {
+      "mode": "Mode",
+      "theme": "Theme",
+      "note": "These preferences apply on this device. Your ministry's public branding is managed separately."
+    },
+    "account": {
+      "signIn": "Sign-in",
+      "authentication": "Authentication",
+      "emailCode": "Email code",
+      "preferences": "Account preferences",
+      "automatic": "Browser language",
+      "information": "Account information",
+      "accountType": "Account type",
+      "personal": "Personal",
+      "note": "Your email is used to sign in to both your personal account and ministry workspaces."
+    },
+    "email": {
+      "current": "Email address",
+      "newEmail": "New email address",
+      "sendCode": "Send code",
+      "codeSent": "We sent a six-digit code to {email}.",
+      "code": "Code",
+      "confirm": "Confirm",
+      "change": "Use another address",
+      "resend": "Send again",
+      "done": "Your email address is now {email}. Other devices were signed out.",
+      "reauth": "Sign in again, then change your email.",
+      "tooMany": "Too many tries. Wait a while and try again.",
+      "taken": "That address cannot be used.",
+      "wrongCode": "That code is wrong or has expired.",
+      "invalidEmail": "Enter a different, valid email address.",
+      "failed": "Could not change your email. Try again."
+    },
+    "language": {
+      "loadFailed": "Could not load your settings.",
+      "retry": "Try again",
+      "language": "Language",
+      "appLanguage": "App language",
+      "regional": "Regional preferences",
+      "automatic": "Use browser language",
+      "timeZone": "Time zone",
+      "deviceTimeZone": "Use this device's time zone"
+    }
+  },
   "SettingsDialog": {
     "title": "Settings",
     "description": "Your profile, your account and your ministry's settings.",
@@ -6369,6 +6433,12 @@
       "ministry": "Ministry",
       "activity": "Your activity",
       "support": "Support"
+    },
+    "screens": {
+      "profile/communities": "Community profiles",
+      "account/email": "Email address",
+      "account/language": "Language and region",
+      "account/purchases": "Purchases and receipts"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6495,6 +6565,7 @@
     "autosave": {
       "saving": "Saving…",
       "saved": "Changes saved",
+      "idle": "Changes save automatically",
       "failed": "Changes not saved. Try again."
     },
     "views": {
@@ -6509,7 +6580,11 @@
       "placeholder": "Find a setting",
       "none": "No matching settings",
       "keywords": {
-        "profile": "name photo bio community links",
+        "profile/communities": "community profile links visibility display name",
+        "account/email": "sign in email change address verification code",
+        "account/language": "language region time zone locale",
+        "account/purchases": "receipts orders courses payments purchases",
+        "profile": "photo avatar picture display name bio biography city country community links",
         "account": "email language city sign in",
         "appearance": "theme colour color mode dark light night day",
         "notifications": "alerts reminders tasks email push",

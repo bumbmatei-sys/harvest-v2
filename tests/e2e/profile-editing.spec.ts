@@ -22,7 +22,7 @@ const radio = (page: Page, name: RegExp) => panel(page).getByRole("radio", { nam
 
 async function ready(page: Page) { await expect(page.locator("[data-hydrated=true]")).toBeVisible(); }
 async function openProfile(page: Page) {
-  await page.goto("/profile?settings=profile"); await ready(page);
+  await page.goto("/profile?settings=profile/communities"); await ready(page);
   await expect(dialog(page)).toBeVisible();
   await expect(panel(page).getByLabel("Display name")).toBeVisible();
   await expect(panel(page).locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
@@ -231,6 +231,7 @@ test("profile editing in Settings: every field, links, visibility on the profile
     await asking(ruth, "Discard your changes?").getByRole("button", { name: "Discard", exact: true }).click();
     await expect(sections.getByRole("button", { name: "Account", exact: true })).toHaveAttribute("aria-current", "page");
     await sections.getByRole("button", { name: "Profile", exact: true }).click();
+    await panel(ruth).getByRole("button", { name: /^Community profiles/ }).click();
     await expect(panel(ruth).getByLabel("Display name")).toHaveValue("Ruth A.");     // the draft was dropped, the stored profile is shown
     await panel(ruth).getByLabel("Display name").fill("Unsaved again");
     await dialog(ruth).getByRole("button", { name: "Close" }).click();

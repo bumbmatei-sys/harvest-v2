@@ -1,4 +1,4 @@
-import { photoMaxBytes } from "./webp";
+import { photoMaxBytes, stripWebpMetadata } from "./webp";
 
 /**
  * Prepares the profile photo in the browser: a centred square crop at 256 px on a flat background (so no alpha), encoded as WebP. A browser that cannot
@@ -13,7 +13,7 @@ export class PhotoEncodeError extends Error {
   constructor(readonly reason: PhotoFailure) { super(String(reason)); }
 }
 export type PhotoCanvas = { width: number; height: number; getContext(kind: "2d"): { fillStyle: string; fillRect(x: number, y: number, w: number, h: number): void; drawImage(image: unknown, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number): void } | null; toBlob(done: (blob: Blob | null) => void, type: string, quality: number): void };
-export type PhotoDeps = { background(): string; decode(file: Blob): Promise<{ width: number; height: number; source: unknown; close?: () => void }>; canvas(): PhotoCanvas };
+export type PhotoDeps = { /** Rewrites the encoded bytes as a plain WebP (default: src/lib/webp.ts). */ clean?(bytes: Uint8Array): Uint8Array | null; background(): string; decode(file: Blob): Promise<{ width: number; height: number; source: unknown; close?: () => void }>; canvas(): PhotoCanvas };
 
 // The flattening colour is the theme's page background, read from its token, so the photo has no alpha.
 const browser: PhotoDeps = {
@@ -34,7 +34,10 @@ export async function encodeProfilePhoto(file: Blob, deps: PhotoDeps = browser):
     for (const quality of [0.85, 0.7, 0.5]) {
       const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/webp", quality));
       if (!blob || blob.type !== "image/webp") throw new PhotoEncodeError(photoFailure.unsupported);
-      if (blob.size <= photoMaxBytes) return blob;
+      // Chrome wraps the picture in a VP8X header with a colour profile; only the picture itself is kept.
+      const plain = (deps.clean ?? stripWebpMetadata)(new Uint8Array(await blob.arrayBuffer()));
+      if (!plain) throw new PhotoEncodeError(photoFailure.unsupported);
+      if (plain.length <= photoMaxBytes) return new Blob([plain as BlobPart], { type: "image/webp" });
     }
     throw new PhotoEncodeError(photoFailure.tooLarge);
   } finally { image.close?.(); }
