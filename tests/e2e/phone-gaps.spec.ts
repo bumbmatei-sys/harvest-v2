@@ -96,12 +96,14 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");
   await expect(main.locator("[data-phone-count]")).toHaveText("40 people");
   const chips = main.getByRole("navigation", { name: "Show" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Starred"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Follow-ups", "Starred"]);
   await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   // The list is sorted by name, twenty to a page.
   const daniel = main.locator("[data-phone-rows] li", { hasText: "Daniel Stan" });
   await expect(daniel).toContainText("Partner · Bridge Ministry");
-  await expect(daniel.getByRole("button", { name: "Remove star from Daniel Stan" })).toHaveAttribute("aria-pressed", "true");
+  // The star shows in the list only with the earlier menu; the unified phone shows a chevron (founder review, 20 Dec 2026) and keeps the Starred chip.
+  if (unifiedNavOn) await expect(main.getByRole("button", { name: /^(Star|Remove star from) / })).toHaveCount(0);
+  else await expect(daniel.getByRole("button", { name: "Remove star from Daniel Stan" })).toHaveAttribute("aria-pressed", "true");
   await expect(main.locator("[data-phone-rows] li", { hasText: "Dora Rhodes" })).toContainText("Youth Network");
   await expect(main.locator("[data-phone-rows]")).not.toContainText(/Email (granted|withdrawn)|No email consent/);
   await audit(page, "people");
@@ -116,7 +118,12 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   const partners = await main.locator("[data-phone-rows] li").count();
   expect(partners).toBeGreaterThan(0);
   await expect(main.locator("[data-phone-rows] li").first()).toContainText("Partner");
+  // Follow-ups lists people with an open follow-up case (none in the demo): the chip is its one filter.
+  await chips.getByRole("button", { name: "Follow-ups" }).click();
+  await expect(page).toHaveURL(/follow_up(~|%7E)is(~|%7E)true/);
+  await expect(chips.getByRole("button", { name: "Follow-ups" })).toHaveAttribute("aria-pressed", "true");
   await chips.getByRole("button", { name: "All" }).click();
+  if (!unifiedNavOn) {
   const andrei = main.locator("[data-phone-rows] li", { hasText: "Andrei Pop" });
   // The star is optimistic and saved by a request: wait for the save before reloading, or the reload cancels it.
   const saved = page.waitForResponse((response) => response.url().includes("/contacts/") && response.url().endsWith("/star") && response.request().method() === "PUT");
@@ -125,6 +132,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(main.locator("[data-phone-rows] li", { hasText: "Andrei Pop" }).getByRole("button", { name: "Remove star from Andrei Pop" })).toBeVisible();
+  }
   // Consent stays on the person page.
   await main.locator("[data-phone-rows] li", { hasText: "Elena Radu" }).getByRole("link").click();
   await expect(main.getByRole("heading", { level: 1, name: "Elena Radu" })).toBeVisible();

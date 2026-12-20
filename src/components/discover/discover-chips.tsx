@@ -29,6 +29,21 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
     observer.observe(row);
     return () => { row.removeEventListener("scroll", update); observer.disconnect(); };
   }, [fadeEnd, chips.length]);
+  // Choosing a chip scrolls the row only as far as the open chip needs, never past the row's start (the browser's own focus scroll can push the first chips out of view).
+  const activeId = chips.find((chip) => chip.active)?.id;
+  useEffect(() => {
+    const row = ref.current, open = row?.querySelector<HTMLElement>('[aria-pressed="true"], [aria-current="page"]');
+    if (!row || !open) return;
+    const frame = requestAnimationFrame(() => {
+      const edge = row.getBoundingClientRect(), chip = open.getBoundingClientRect();
+      // Where the open chip fits in the row without scrolling, the row stays at its start (a reload or a deep link never hides the first chips).
+      const contentRight = chip.right - edge.left + row.scrollLeft;
+      if (contentRight <= row.clientWidth - 12) row.scrollLeft = 0;
+      else if (chip.right > edge.right - 12) row.scrollLeft += chip.right - (edge.right - 12);
+      else if (chip.left < edge.left + 12) row.scrollLeft = Math.max(0, row.scrollLeft - (edge.left + 12 - chip.left));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeId]);
   return (
     <nav
       ref={ref}
@@ -43,7 +58,7 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
           variant={chip.active ? "secondary" : "outline"}
           size="responsive"
           data-chip=""
-          className={cn("shrink-0 rounded-full", chip.active && activeChip)}
+          className={cn("shrink-0 rounded-full [[data-unified-phone]_&]:max-lg:border-[var(--hv-line)]", chip.active && activeChip)}
           asChild
         >
           <Link href={chip.href} prefetch={false} aria-current={chip.active ? "page" : undefined}>
@@ -59,7 +74,7 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
           aria-pressed={chip.active}
           onClick={chip.onSelect}
           data-chip=""
-          className={cn("shrink-0 rounded-full", chip.active && activeChip)}
+          className={cn("shrink-0 rounded-full [[data-unified-phone]_&]:max-lg:border-[var(--hv-line)]", chip.active && activeChip)}
         >
           {chip.icon && <chip.icon aria-hidden className="size-[15px]" />}{chip.label}
         </Button>)}

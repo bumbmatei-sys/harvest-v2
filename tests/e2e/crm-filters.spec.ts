@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { moreFilters } from "./helpers/unified-nav";
+import { openFilters } from "./helpers/unified-nav";
 import { expect, test } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -32,8 +32,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
     const grid = page.getByRole("grid", { name: title, exact: true });
     await expect(grid.getByRole("row")).toHaveCount(3);
     const initialURL = page.url();
-    await trigger.click();
-    await moreFilters(page);
+    await openFilters(page);
     await panel.getByPlaceholder("Search fields").fill("Name");
     await panel.getByRole("option", { name: /^Name\s*Text$/ }).click();
     await panel.getByLabel("Value", { exact: true }).fill("North");
@@ -42,8 +41,8 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
     expect(page.url()).toBe(initialURL);
     await expect(grid.getByRole("row")).toHaveCount(3);
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(trigger).toBeFocused();
-    await trigger.click();
+    if (await trigger.isVisible()) await expect(trigger).toBeFocused();
+    await openFilters(page);
     await expect(panel.getByRole("list", { name: "Draft filters" })).toHaveCount(0);
     await panel.getByRole("option", { name: new RegExp(`^${valueField}\\s*Text$`) }).click();
     await panel.getByLabel("Condition").selectOption("is_not_empty");
@@ -98,9 +97,9 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
         // The Filters trigger is a Radix control: wait for hydration, or the click is lost (see crm.spec.ts hydrated()).
         await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
         // Measured while closed: the unified phone's open sheet is a modal that hides the button from the accessibility tree.
-        const triggerWidth = width < 1024 ? (await trigger.boundingBox())!.width : null;
-        await trigger.click();
-        await moreFilters(page);
+        const opener = (await trigger.isVisible()) ? trigger : page.locator("main [data-phone-more]");
+        const triggerWidth = width < 1024 ? (await opener.boundingBox())!.width : null;
+        await openFilters(page);
         await expect(panel).toBeVisible();
         const box = await panel.boundingBox();
         expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -119,7 +118,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
       }
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await trigger.click();
+    await openFilters(page);
     await panel.getByRole("button", { name: "Clear all", exact: true }).click();
     await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
     await expect(grid.getByRole("row")).toHaveCount(3);
@@ -141,8 +140,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
   expect((await page.request.put(`${api}/members`, { data: { email, role: "viewer" }, headers: { origin } })).status()).toBe(200);
   expect((await page.request.put(`${api}/members`, { data: { email, role: "collaborator", grants: { crm: "view" } }, headers: { origin } })).status()).toBe(200);
   await other.goto(`${root}/crm/people`);
-  await other.getByRole("button", { name: "Filters", exact: true }).click();
-  await moreFilters(other);
+  await openFilters(other);
   await other.getByRole("option", { name: /^Name\s*Text$/ }).click();
   await other.getByLabel("Value", { exact: true }).fill("No matches");
   await other.getByRole("button", { name: "Apply filter", exact: true }).click();

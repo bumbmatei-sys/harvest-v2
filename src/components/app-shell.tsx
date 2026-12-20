@@ -10,7 +10,7 @@ import { resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, type UnifiedDe
 import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
 import { SectionPageMenu } from "@/components/shell/section-page-menu";
 import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
-import { PhoneHeaderRow, PhoneHomeSearchRow, PhonePagePicker } from "@/components/phone-nav/phone-header";
+import { PhoneHeaderRow, PhoneHomeSearchRow } from "@/components/phone-nav/phone-header";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { appsFromGroups, ministryAppIds } from "@/lib/phone-apps";
 import { userKey } from "@/lib/scroll-memory";
@@ -452,7 +452,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {phone && !pills && <PhoneBackButton fallback={phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}`} />}
         {phone && pills && !unifiedPhone && <div data-phone-account className="flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         {/* The prototype's one-row header (founder, 18 Dec 2026): the profile menu, the open destination as the title, the bell and search on the right; the section pills drop to their own plain row under it. */}
-        {phone && pills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} title={compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={workspaces.map((item) => (item.tenantId === selected ? { ...item, logoUrl: ministryLogo } : item))} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
+        {phone && pills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} title={compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={workspaces.map((item) => (item.tenantId === selected ? { ...item, logoUrl: ministryLogo } : item))} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phone && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
@@ -462,7 +462,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList></Breadcrumb>
         {pills && dock?.tab && !unifiedPhone && <PhoneSectionPills tab={dock.tab} />}
-        {phone && pills && unifiedPhone && selected && (compactActive === "home" ? <PhoneHomeSearchRow customizeHref={`/workspaces/${selected}/home`} tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : compactPages.length > 1 ? <PhonePagePicker id={compactActive ?? "pages"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} /> : null)}
+        {phone && pills && unifiedPhone && selected && (compactActive === "home" ? <PhoneHomeSearchRow customizeHref={`/workspaces/${selected}/home`} tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : null)}
         {phone && !pills && <PhonePageTitle pathname={pathname} />}
         <ShellHeaderSlot className={phone ? "max-lg:empty:hidden" : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>

@@ -138,7 +138,9 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(rows).toHaveCount(5);
   await expect(page.locator("[data-phone-dock]")).toBeVisible();
   // Email is Inbox's first section with the unified menu (the top row), the Office page pill before.
+  if (unifiedNavOn) await page.locator("[data-phone-identity]").click();
   await expect((unifiedNavOn ? phoneTopRow(page) : page.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Email" })).toHaveAttribute("aria-current", "page");
+  if (unifiedNavOn) await page.keyboard.press("Escape");
   await expect(page.getByTestId("list-title")).toHaveText("Inbox");
   await expect(page.getByRole("heading", { level: 1, name: "Email" })).not.toBeInViewport();
   await expect(rows.first()).toContainText("Sunday gathering final details");

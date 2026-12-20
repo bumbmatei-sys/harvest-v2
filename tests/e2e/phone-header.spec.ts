@@ -116,12 +116,17 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await page.goto(`${root}/crm/people`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await expect(row.locator("[data-phone-destination]")).toHaveText("People");
-  const picker = page.locator("[data-phone-page-picker]");
+  await row.locator("[data-phone-identity]").click();
+  const picker = page.locator("[data-phone-page-sheet]");
   await expect(picker.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
   await expect(picker.getByRole("link", { name: "Organizations" })).toBeVisible();
   await expect(page.locator("[data-phone-search-row]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-phone-page-picker]")).toHaveCount(0);
   expect(await small(page, "[data-phone-header-row]")).toEqual([]);
   await checks(page, "header-people");
+  // The title opens the app's pages; the ministry switcher is the avatar sheet's "Switch ministry" (Home's title still opens it directly).
+  await page.goto(`${root}/home`);
   await row.locator("[data-phone-identity]").click();
   await expect(switcher).toBeVisible();
 });
@@ -186,19 +191,22 @@ test("phone header measurements, unread dots and the page pickers on Money and S
   expect(await small(page, "[data-phone-tabs]")).toEqual([]);
 
   // The page picker on Money (Finance, Project budget) and Store (Dashboard, Your access; Analytics is its own Reports app in the compact model), with the open page current.
-  const picker = page.locator("[data-phone-page-picker]");
+  const picker = page.locator("[data-phone-page-sheet]"), openPicker = async () => { await page.locator("[data-phone-identity]").click(); await expect(picker).toBeVisible(); };
   await page.goto(`${root}/giving/ledger`);
+  await openPicker();
   await expect(picker.getByRole("link", { name: "Finance", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(picker.getByRole("link", { name: "Project budget", exact: true })).toBeVisible();
   await page.goto(`${root}/giving/ledger/budget`);
+  await openPicker();
   await expect(picker.getByRole("link", { name: "Project budget", exact: true })).toHaveAttribute("aria-current", "page");
   await page.goto(`${root}/store`);
+  await openPicker();
   await expect(picker.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(picker.getByRole("link", { name: "Your access", exact: true })).toBeVisible();
   await page.goto(`${root}/store/access`);
+  await openPicker();
   await expect(picker.getByRole("link", { name: "Your access", exact: true })).toHaveAttribute("aria-current", "page");
-  // The pills are 34px with a 44px tap area (the bar around them and each pill's extended hit area).
-  expect((await picker.locator("nav").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  expect((await picker.getByRole("link").first().boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
 });
 
 test("desktop is unchanged at 1280: no phone header or dock, the sidebar as before", async ({ page }) => {
