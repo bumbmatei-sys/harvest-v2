@@ -2668,7 +2668,7 @@ export const phoneChrome = {
     "--hv-dock-active": "linear-gradient(115deg, #38496e, #323e68 55%, #443861)", "--hv-dock-active-fg": "#e4eaff", "--hv-dock-glow": "inset 0 0 12px #8997ff27", "--hv-dock-icon-glow": "drop-shadow(0 0 6px #9caaff88)", "--hv-accent-text": "#a9bcff",
     "--hv-dock-plus": "var(--card)", "--hv-dock-icon": "var(--muted-foreground)", "--hv-slot": "var(--muted)",
     "--hv-fade": "var(--background)", "--hv-dot": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-dock-shadow": "0 7px 26px #00000070",
-    "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#e0768d", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d58e48", "--hv-tile-gold": "#d8a54e", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3ba68b", "--hv-tile-fuchsia": "#c868d3", "--hv-tile-sky": "#3f95c9", "--hv-tile-lime": "#6f9f30", "--hv-tile-indigo": "#7479e6",
+    "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#df7088", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d08133", "--hv-tile-gold": "#c1892a", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3aa489", "--hv-tile-fuchsia": "#c868d3", "--hv-tile-sky": "#3f95c9", "--hv-tile-lime": "#6f9f30", "--hv-tile-indigo": "#7479e6",
   },
 } as const;
 /** The Home's first quick card: a quiet gradient (founder navigation mockup), deeper in Day so the white text keeps its contrast; the tile colours are the shared `--hv-tile-*`. */
