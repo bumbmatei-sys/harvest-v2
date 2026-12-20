@@ -15,11 +15,19 @@ import { PhoneAppDock, dockPlusClass } from "./app-dock";
  * map) over the viewer's already filtered phone navigation, so the grid only opens what this person can open. The grid's Edit mode saves the Home favorites in the
  * person's own Home layout; the last tool opened is remembered on this device.
  */
-export function MinistryPhoneDock({ tenantId, user, audience, nav, pathname, favorites, inboxUnread = false, create }: {
+export function MinistryPhoneDock({ tenantId, user, audience, nav, pathname, favorites, create }: {
   tenantId: string; user: string; audience?: Audience | null; nav: PhoneNavigation; pathname: string;
-  /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[]; /** Unread messages: the Inbox shows a dot. */ inboxUnread?: boolean;
+  /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[];
 }) {
   const t = useTranslations("ComponentsAppShell");
+  // The Inbox dot: asked after hydration (and again on each page change), so a slow chat read never delays the page; a refused or failed read shows no dot.
+  const [inboxUnread, setInboxUnread] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(`/api/workspaces/${tenantId}/home/unread`, { cache: "no-store", signal: controller.signal }).then((response) => (response.ok ? response.json() : null))
+      .then((body: { unread: boolean } | null) => setInboxUnread(body?.unread === true)).catch(() => undefined);
+    return () => controller.abort();
+  }, [tenantId, pathname]);
   const model = useMemo(() => resolveCompactPhone({ mode: "ministry", nav }), [nav]);
   const fixed = useMemo(() => appsFromGroups(model.fixed, ministryAppIds).map((app) => (app.id === "inbox" && inboxUnread ? { ...app, unread: true } : app)), [model.fixed, inboxUnread]);
   const apps = useMemo(() => appsFromGroups(model.tools, ministryAppIds), [model.tools]);

@@ -107,6 +107,14 @@ export function readMinistryDetails(db: Database, user: string, tenant: string) 
   });
 }
 
+/** Only the ministry's logo address (for the phone header's mark), read as this member; null when there is none or they may not read the profile. */
+export function ministryLogo(db: Database, user: string, tenant: string) {
+  return inMinistry(db, user, tenant, async (tx, id) => {
+    const [row] = await tx.select({ value: ministryProfileFields.value }).from(ministryProfileFields).where(and(eq(ministryProfileFields.tenantId, id), eq(ministryProfileFields.field, "logo")));
+    return row?.value ? imageHref(id, "logo", false) : null;
+  }).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
+}
+
 export function readMinistryProfile(db: Database, user: string, tenant: string) {
   return inMinistry(db, user, tenant, async (tx, id, role) => {
     const [profile] = await tx.select().from(ministryProfiles).where(eq(ministryProfiles.tenantId, id));
