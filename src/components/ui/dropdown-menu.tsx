@@ -85,7 +85,7 @@ function DropdownMenuContent({
             // The sheet appears under the finger that opened it: releasing that press (one that began outside the sheet) must not choose the row beneath it.
             onPointerDownCapture={() => { pressedInside.current = true }}
             onPointerUpCapture={(event) => { if (!pressedInside.current) event.stopPropagation(); pressedInside.current = false }}
-            className="max-h-[88dvh] overflow-x-hidden overflow-y-auto rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground">
+            className="relative z-0 max-h-[88dvh] overflow-x-hidden overflow-y-auto rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground">
             <div aria-hidden="true" className="mx-auto mb-[13px] h-1 w-[34px] rounded-[5px] bg-[var(--hv-handle)]" />
             <div data-sheet-title="" className="mb-3.5 grid grid-cols-[44px_1fr_44px] items-center gap-2">
               <span aria-hidden="true" />
