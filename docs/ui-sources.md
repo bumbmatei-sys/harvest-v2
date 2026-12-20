@@ -1883,3 +1883,7 @@ Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the 
 | Manage invitation | shadcn `Dialog` | `src/components/ui/dialog.tsx` |
 | Remove, Leave, Revoke, Transfer, Cancel transfer | shared `ConfirmDialog` over shadcn `AlertDialog` | `src/components/confirm-dialog.tsx` |
 | Loading | shadcn `Skeleton` | `src/components/ui/skeleton.tsx` |
+
+### R5-4 Connect (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Connect: the `Connect` branch of the list, title "Chats"). `src/components/connect-chats/connect-chats.tsx` is composed from existing parts only: shared `PhoneListHead`, `ChipRow`, `ChatListRow` (the Inbox's Harvest rows), shadcn `Avatar` and `Badge`, `PhoneSheet`, `EmptyState`, and the communities' own New message dialog (`dm-new-message-dialog.tsx`). Its data is the Inbox's Harvest adapter (`harvestConversations`, now optionally across every community and with read channels) and the communities' own chat and message reads.

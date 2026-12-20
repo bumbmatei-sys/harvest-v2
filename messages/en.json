@@ -315,7 +315,13 @@
     "phoneSearchHarvest": "Search Harvest…",
     "phoneSearchRecords": "Results",
     "phoneSearchApps": "Applications",
-    "phoneSearchKinds": { "person": "Person", "organization": "Organization", "task": "Task", "doc": "Doc", "file": "File" },
+    "phoneSearchKinds": {
+      "person": "Person",
+      "organization": "Organization",
+      "task": "Task",
+      "doc": "Doc",
+      "file": "File"
+    },
     "phoneMenu": "Main menu",
     "phoneSections": "Sections",
     "loadingSection": "Loading section",
@@ -6416,12 +6422,12 @@
       "country": "Country"
     },
     "members": {
-      "team": "Team \u00b7 {count}",
+      "team": "Team · {count}",
       "invite": "Invite member",
       "manageInvitations": "Manage invitations",
       "ministryRole": "Ministry role",
       "chooseRole": "Choose a role",
-      "separator": " \u00b7 ",
+      "separator": " · ",
       "pending": "Pending",
       "notFound": "This member is no longer in the ministry.",
       "ownerNote": "The owner has full access. Transfer ownership from the Ownership screen.",
@@ -6493,7 +6499,7 @@
       "descriptionPlaceholder": "Describe your ministry",
       "denomination": "Denomination",
       "denominationNone": "Not set",
-            "website": "Website",
+      "website": "Website",
       "urlPlaceholder": "https://example.org",
       "email": "Contact email",
       "phone": "Phone number",
@@ -6512,7 +6518,15 @@
         "add": "Add location",
         "notFound": "This location is no longer here.",
         "details": "Location details",
-        "fields": { "name": "Location name", "country": "Country", "address1": "Street address", "address2": "Address line 2", "city": "City", "region": "State / County / Region", "postalCode": "Postal code" },
+        "fields": {
+          "name": "Location name",
+          "country": "Country",
+          "address1": "Street address",
+          "address2": "Address line 2",
+          "city": "City",
+          "region": "State / County / Region",
+          "postalCode": "Postal code"
+        },
         "gatherings": "Gatherings",
         "serviceTimes": "Service times",
         "serviceTimePlaceholder": "Sunday 10:00",
@@ -6528,8 +6542,15 @@
         "removeDescription": "This location will be removed from your ministry page.",
         "cancel": "Cancel"
       },
-      "screens": { "public": "Public identity", "branding": "Branding", "locations": "Locations and service times" },
-      "fields": { "logo": "Logo", "cover": "Cover image" },
+      "screens": {
+        "public": "Public identity",
+        "branding": "Branding",
+        "locations": "Locations and service times"
+      },
+      "fields": {
+        "logo": "Logo",
+        "cover": "Cover image"
+      },
       "noImage": "No image yet",
       "handleGroup": "Ministry handle",
       "handle": "Handle",
@@ -6541,7 +6562,12 @@
       "publicationStatus": "Publication status",
       "editSections": "Edit public page sections",
       "publicInformation": "Public information",
-      "show": { "description": "Show ministry description", "website": "Show website", "email": "Show contact email", "phone": "Show phone number" },
+      "show": {
+        "description": "Show ministry description",
+        "website": "Show website",
+        "email": "Show contact email",
+        "phone": "Show phone number"
+      },
       "handleNote": "Publishing locks your handle permanently. Unpublishing does not release it.",
       "visibilityNote": "Contact details are private by default. Only an owner can make an email or phone public."
     },
@@ -16488,5 +16514,26 @@
         }
       }
     }
+  },
+  "MyConnect": {
+    "title": "Chats",
+    "newChat": "New chat",
+    "chipsLabel": "Chat filters",
+    "chips": {
+      "all": "All",
+      "direct": "Direct",
+      "unread": "Unread",
+      "community": "Community"
+    },
+    "direct": "Message",
+    "community": "Community",
+    "formerMember": "Former member",
+    "channelUnread": "{count, plural, one {# new message} other {# new messages}} in {community}",
+    "channelIn": "Chat in {community}",
+    "unreadCount": "{count} unread",
+    "pickCommunity": "Choose a community",
+    "empty": "No chats yet",
+    "emptyDescription": "Your private messages and community chats appear here.",
+    "emptyFiltered": "Nothing here"
   }
 }

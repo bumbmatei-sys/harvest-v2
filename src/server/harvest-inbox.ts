@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, type SQL } from "drizzle-orm";
 import { communities, communityMemberships } from "../db/schema";
 import type { Database } from "../db/client";
 import type { DmList } from "../lib/dm-view";
@@ -13,18 +13,20 @@ import { withUser } from "./tenancy";
  * they belong to. Read-only: each community is read through its own permissioned chat and message reads (the same ones the community screens use), so a member
  * sees nothing there they could not open. At most `communityUnreadLimit` communities are read; a community whose read fails is left out. Null when chat is off.
  */
-export async function harvestConversations(db: Database, userId: string, workspace: string): Promise<HarvestRow[] | null> {
+export async function harvestConversations(db: Database, userId: string, workspace: string | null, options: { channels?: "unread" | "all" } = {}): Promise<HarvestRow[] | null> {
   if (!communityChatEnabled()) return null;
+  // A ministry's Inbox reads that ministry's communities; the personal Connect list (workspace null) reads every community the person belongs to.
+  const scope: (SQL | undefined)[] = workspace === null ? [] : [eq(communityMemberships.tenantId, workspace)];
   const joined = await withUser(db, userId, (tx) => tx.select({ slug: communities.slug, name: communities.name }).from(communityMemberships)
     .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
-    .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.tenantId, workspace), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
-    .limit(communityUnreadLimit));
+    .where(and(eq(communityMemberships.userId, userId), ...scope, eq(communityMemberships.status, "active"), eq(communities.status, "published")))
+    .orderBy(communities.name).limit(communityUnreadLimit));
   const rows: HarvestRow[] = [];
   for (const { slug, name } of joined) {
     const [state, dms] = await Promise.all([chatState(db, userId, slug).catch(() => null), dmList(db, userId, slug).catch(() => null)]);
     if (state && !("notModified" in state)) {
       for (const channel of state.channels ?? []) {
-        if (channel.unread > 0 && !channel.archived) rows.push({ key: `channel:${channel.id}`, kind: "channel", slug, communityName: name, id: channel.id, latestRev: channel.latestRev, title: `#${channel.name}`, preview: null, at: null, unread: channel.unread });
+        if ((options.channels === "all" || channel.unread > 0) && !channel.archived) rows.push({ key: `channel:${channel.id}`, kind: "channel", slug, communityName: name, id: channel.id, latestRev: channel.latestRev, title: `#${channel.name}`, preview: null, at: null, unread: channel.unread });
       }
     }
     const list = dms as (Partial<DmList> & { outcome?: string }) | null;
