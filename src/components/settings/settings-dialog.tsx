@@ -10,7 +10,7 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
-import { CalendarPanel, DataPanel, MinistriesPanel, ModulesPanel, NotificationsPanel, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
+import { CalendarPanel, DataPanel, ModulesPanel, NotificationsPanel, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { ReferenceChrome } from "@/components/settings/settings-list";
@@ -21,6 +21,7 @@ import { ConnectionsPanel } from "@/components/settings/settings-panels";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
 import { MinistryBrandingScreen, MinistryDetailsPage, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
+import { MinistriesScreens } from "@/components/settings/screens/ministries-screens";
 import { MembersScreens } from "@/components/settings/screens/members-screens";
 import { AccountPage } from "@/components/settings/screens/account-page";
 import { EmailChangeScreen } from "@/components/settings/screens/email-change-screen";
@@ -71,7 +72,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={onSection} /></div>}
-      {detail && section && <SettingsHeader title={item ? t(section === "members" ? "memberDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={item && section !== "members" ? t(`screens.${section}/${screen}`) : screen ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(item && section !== "members" ? `${section}/${screen}` : screen || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
+      {detail && section && <SettingsHeader title={item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : screen || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
           {!phone && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
@@ -91,7 +92,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "connections" && shell.tenantId && <ConnectionsPanel tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={can(shell.role ?? "", "social:inbox")} />}
           {section === "notifications" && <NotificationsPanel shell={shell} />}
           {section === "calendar" && <CalendarPanel />}
-          {section === "ministries" && <MinistriesPanel />}
+          {section === "ministries" && <MinistriesScreens currentTenantId={shell.tenantId} item={item} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "privacy" && <PrivacyPanel shell={shell} />}
           {section === "security" && <SecurityPanel shell={shell} />}
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} />}

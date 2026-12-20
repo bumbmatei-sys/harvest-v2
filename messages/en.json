@@ -6369,6 +6369,23 @@
       "city": "City",
       "country": "Country"
     },
+    "ministries": {
+      "intro": "Your personal account belongs to you, even when you serve in several ministries.",
+      "yours": "Your ministries",
+      "membership": "Membership",
+      "yourRole": "Your role",
+      "status": "Status",
+      "active": "Active",
+      "open": "Open ministry",
+      "ownerNote": "Transfer ownership before leaving this ministry.",
+      "leave": "Leave ministry",
+      "leaveTitle": "Leave this ministry?",
+      "leaveBody": "You will lose access to {name}. Your personal account and learning remain available.",
+      "leaveConfirm": "Leave",
+      "cancel": "Cancel",
+      "left": "You left {name}",
+      "gone": "You are no longer a member of this ministry."
+    },
     "members": {
       "team": "Team \u00b7 {count}",
       "invite": "Invite member",
@@ -6560,6 +6577,7 @@
     },
     "locationDetails": "Location details",
     "memberDetails": "Member",
+    "membershipDetails": "Membership",
     "screens": {
       "profile/communities": "Community profiles",
       "account/email": "Email address",
@@ -6570,7 +6588,8 @@
       "ministry/locations": "Locations and service times",
       "members/member": "Member",
       "members/invitations": "Invitations",
-      "members/ownership": "Ownership"
+      "members/ownership": "Ownership",
+      "ministries/membership": "Membership"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6717,6 +6736,7 @@
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
         "members/member": "member person role access collaborator remove leave",
+        "ministries/membership": "membership role leave ministry church",
         "members/invitations": "invite pending invitation email link revoke",
         "members/ownership": "owner transfer ownership admin accept decline",
         "account/email": "sign in email change address verification code",
