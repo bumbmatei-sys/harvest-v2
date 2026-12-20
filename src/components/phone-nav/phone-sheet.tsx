@@ -1,36 +1,36 @@
 "use client";
 import * as React from "react";
 import { Check, X } from "lucide-react";
-import { Dialog as SheetPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 /**
- * The phone bottom sheet of the founder's People reference (18 Dec 2026), a variant of its own so the shared Sheet (desktop and every other dialog) is unchanged:
- * a shaded backdrop, a white sheet with a 23px top radius and 10px 20px 24px padding, a 38 x 4 handle, a centred 20px title with a round close button, and 49px options
- * (icon, 15px label, 1px separator, a blue check on the chosen one).
+ * The phone bottom sheet of the founder's navigation reference (20 Dec 2026), composed from the installed shadcn Sheet (`ui/sheet`): a strongly dimmed, blurred backdrop, the
+ * sheet surface with a 1px line and a 23px top radius, a 34 x 4 grip, a centred 20px title with a round filled close button (34px visual in a 44px target) and 56px rows
+ * without dividers, a check at the end of the chosen one. Colours are the `--hv-sheet*`, `--hv-close`, `--hv-shade` and `--hv-handle` tokens (light and dark).
  */
-export const PhoneSheet = SheetPrimitive.Root;
-export const PhoneSheetTrigger = SheetPrimitive.Trigger;
-export const PhoneSheetClose = SheetPrimitive.Close;
+export const PhoneSheet = Sheet;
+export const PhoneSheetTrigger = SheetTrigger;
+export const PhoneSheetClose = SheetClose;
 
-export function PhoneSheetContent({ title, closeLabel, className, children, ...props }: Omit<React.ComponentProps<typeof SheetPrimitive.Content>, "title"> & { title: string; closeLabel: string }) {
-  return <SheetPrimitive.Portal>
-    <SheetPrimitive.Overlay data-slot="phone-sheet-overlay" className="fixed inset-0 z-50 bg-[var(--hv-shade)] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-    <SheetPrimitive.Content data-slot="phone-sheet" aria-describedby={undefined}
-      className={cn("fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-y-auto rounded-t-[23px] bg-[var(--hv-menu)] px-5 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=open]:duration-200", className)} {...props}>
-      <div aria-hidden="true" className="mx-auto mb-[15px] h-1 w-[38px] rounded-[5px] bg-[var(--hv-handle)]" />
-      <div className="mb-3.5 grid grid-cols-[44px_1fr_44px] items-center gap-2">
-        <span aria-hidden="true" />
-        <SheetPrimitive.Title className="truncate text-center text-xl font-[650] tracking-[-0.55px]">{title}</SheetPrimitive.Title>
-        <SheetPrimitive.Close aria-label={closeLabel} className="relative flex size-11 items-center justify-center rounded-full bg-[var(--hv-slot)] outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50"><X aria-hidden="true" className="size-[21px] stroke-[1.75]" /></SheetPrimitive.Close>
-      </div>
-      {children}
-    </SheetPrimitive.Content>
-  </SheetPrimitive.Portal>;
+export function PhoneSheetContent({ title, closeLabel, className, children, ...props }: Omit<React.ComponentProps<typeof SheetContent>, "title" | "side"> & { title: string; closeLabel: string }) {
+  return <SheetContent side="bottom" showCloseButton={false} showHandle={false} aria-describedby={undefined} data-slot="phone-sheet"
+    overlayClassName="bg-[var(--hv-shade)] backdrop-blur-[3px]"
+    className={cn("max-h-[88dvh] gap-0 rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground shadow-none outline-none data-[state=closed]:duration-200 data-[state=open]:duration-200", className)} {...props}>
+    <div aria-hidden="true" className="mx-auto mb-[13px] h-1 w-[34px] rounded-[5px] bg-[var(--hv-handle)]" />
+    <div className="mb-3.5 grid grid-cols-[44px_1fr_44px] items-center gap-2">
+      <span aria-hidden="true" />
+      <SheetTitle className="truncate text-center text-xl font-[650] tracking-[-0.55px]">{title}</SheetTitle>
+      <SheetClose aria-label={closeLabel} className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <span className="grid size-[34px] place-items-center rounded-full bg-[var(--hv-close)] hover:bg-[var(--hv-icon-hover)]"><X aria-hidden="true" className="size-5 stroke-[1.75]" /></span>
+      </SheetClose>
+    </div>
+    {children}
+  </SheetContent>;
 }
 
-/** One 49px option: an icon, the label, a separator under it, and a blue check at the end when chosen. Works as a button or (with asChild) a link. */
-export const phoneSheetOption = "flex h-[49px] w-full items-center justify-start gap-[13px] border-b border-[var(--hv-line)] px-0 text-[15px] font-normal outline-none last:border-b-0 hover:bg-transparent focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-[21px] [&_svg]:shrink-0 [&_svg]:stroke-[1.75]";
+/** One 56px option, no divider: an icon, the label, and a blue check at the end when chosen. Works as a button or (with asChild) a link. */
+export const phoneSheetOption = "flex min-h-14 w-full items-center justify-start gap-[13px] px-0 text-[15px] font-normal outline-none hover:bg-transparent focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-[21px] [&_svg]:shrink-0 [&_svg]:stroke-[1.75]";
 export function PhoneSheetCheck({ show }: { show: boolean }) {
   return show ? <Check aria-hidden="true" className="ms-auto !size-[21px] text-[var(--hv-blue)]" /> : null;
 }

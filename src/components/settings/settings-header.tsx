@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Search, X } from "lucide-react";
+import { ChevronLeft, Search, X } from "lucide-react";
 
 /**
  * The Settings reference's header on every phone screen: a round back button (a close button on the list), the title left-aligned and bold, and a round search
@@ -9,7 +9,7 @@ export function SettingsHeader({ title, onBack, backLabel, onSearch, searchLabel
   title: string; onBack: () => void; backLabel: string; onSearch: () => void; searchLabel: string; closeIcon?: boolean; testId?: string;
 }) {
   return <header className="st-header" data-testid={testId}>
-    <button type="button" className="st-round" aria-label={backLabel} onClick={onBack}><span className="st-round-face">{closeIcon ? <X aria-hidden="true" className="size-5" /> : <ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" />}</span></button>
+    <button type="button" className="st-round" aria-label={backLabel} onClick={onBack}><span className="st-round-face">{closeIcon ? <X aria-hidden="true" className="size-5" /> : <ChevronLeft aria-hidden="true" className="size-6 rtl:rotate-180" />}</span></button>
     <h1>{title}</h1>
     <button type="button" className="st-round" aria-label={searchLabel} onClick={onSearch} data-settings-search=""><span className="st-round-face"><Search aria-hidden="true" className="size-5" /></span></button>
   </header>;
