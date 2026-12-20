@@ -1,4 +1,4 @@
-import { openDockApp } from "./helpers/unified-nav";
+import { closePageMenu, openDockApp, openPageMenu, phonePicker } from "./helpers/unified-nav";
 import { mkdir, readFile } from "node:fs/promises";
 import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -86,9 +86,12 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   expect((await member.request.put(`/api/workspaces/${tenant}/events/${ids.sunday}/rsvp`, { headers: { origin }, data: { state: "going", expectedVersion: sunday.rsvpVersion } })).ok()).toBe(true);
 
   await member.goto("/account/events");
-  const pills = member.locator("[data-phone-page-picker]");
+  // The app's pages are the sheet its title opens ("Events ▾"), the open one checked.
+  await openPageMenu(member);
+  const pills = phonePicker(member);
   await expect(pills.getByRole("link")).toHaveText(["Upcoming", "Going", "Past"]);
   await expect(pills.getByRole("link", { name: "Upcoming" })).toHaveAttribute("aria-current", "page");
+  await closePageMenu(member);
   // The community Events card (date box, time line, RSVP inside the card), one per event across the joined communities.
   const cards = member.locator("[data-personal-events=upcoming] [data-phone-event]");
   await expect(cards).toHaveCount(2);
@@ -105,6 +108,7 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await member.reload();
   await audit(member, "events-upcoming");
 
+  await openPageMenu(member);
   await pills.getByRole("link", { name: "Going" }).click();
   await expect(member).toHaveURL(/\/account\/events\?view=going$/);
   await expect(member.locator("[data-personal-events=going] [data-phone-event]")).toHaveCount(2);
