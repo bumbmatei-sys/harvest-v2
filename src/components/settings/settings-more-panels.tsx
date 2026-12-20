@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { BellRing, Bookmark, CalendarSync, Church, CircleHelp, Database, Download, FileDown, FileUp, KeyRound, LogOut, Mail, Plus, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
+import { BellRing, Bookmark, CalendarSync, Building2, Church, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Plus, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Upload, User, Users, Workflow } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -122,10 +122,10 @@ export function DataPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (ke
   return <div className="max-w-xl"><SettingsList groups={[
     // The export routes answer with a CSV file (Content-Disposition), so a download link click saves it and leaves this page where it is.
     rows("export", [
-      { id: "export-people", kind: "open", icon: FileDown, label: t("exportPeople"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=person`) },
-      { id: "export-organizations", kind: "open", icon: FileDown, label: t("exportOrganizations"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=company`) },
+      { id: "export-people", kind: "open", icon: User, label: t("exportPeople"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=person`) },
+      { id: "export-organizations", kind: "open", icon: Building2, label: t("exportOrganizations"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=company`) },
     ], t("exportGroup")),
-    ...(can(shell.role ?? "", "crm:import") ? [rows("import", [{ id: "import", kind: "link", icon: FileUp, label: t("importRecords"), href: `/workspaces/${tenant}/crm/imports` }], t("importGroup"))] : []),
+    ...(can(shell.role ?? "", "crm:import") ? [rows("import", [{ id: "import", kind: "link", icon: Upload, label: t("importRecords"), href: `/workspaces/${tenant}/crm/imports` }], t("importGroup"))] : []),
     ...(shell.role === "owner" ? [rows("administration", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, label: t("transferOwnership"), onSelect: () => onOpen("members/ownership") }], t("administration"))] : []),
   ]} /></div>;
 }
