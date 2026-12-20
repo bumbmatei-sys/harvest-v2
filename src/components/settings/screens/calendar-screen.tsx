@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarPlus, CalendarSync, Copy, Lock } from "lucide-react";
+import { CalendarSync, Copy, Lock } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
 import { notify } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -39,15 +39,12 @@ export function CalendarScreen() {
   async function copy() { if (url && (await copyText(url)) === "copied") notify.success(t("copied")); else notify.error(t("copyFailed")); }
   return <div className="max-w-xl" data-settings-screen="calendar" data-calendar-sync={url ? "link" : active ? "on" : "off"}>
     <p className="st-intro">{s("intro")}</p>
-    <SettingsList groups={[{ id: "subscription", label: s("subscription"), rows: [
-      { id: "sync", kind: "switch", icon: CalendarSync, label: s("sync"), checked: active, disabled: busy, onCheckedChange: (value) => { if (value) void turnOn(); else setConfirm("off"); } },
-    ] }]} />
+    <SettingsList groups={[{ id: "subscription", label: s("subscription"),
+      rows: [{ id: "sync", kind: "switch", icon: CalendarSync, plain: true, label: s("sync"), detail: s("syncDetail"), checked: active, disabled: busy, onCheckedChange: (value) => { if (value) void turnOn(); else setConfirm("off"); } }],
+      footer: url ? <div className="st-linkbox"><span data-calendar-url={url} className="break-all">{url.replace(/^https?:\/\//, "")}</span>
+        <button type="button" className="st-round" aria-label={t("copy")} onClick={() => void copy()} data-calendar-copy=""><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div> : undefined,
+    }]} />
     {error && <p className="st-note" role="alert">{error}</p>}
-    {url && <div className="st-stack">
-      <div className="st-linkbox"><span data-calendar-url={url} className="break-all">{url.replace(/^https?:\/\//, "")}</span>
-        <button type="button" className="st-round" aria-label={t("copy")} onClick={() => void copy()} data-calendar-copy=""><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
-      <Button asChild className="min-h-12 w-full rounded-xl"><a href={url.replace(/^https?:\/\//, "webcal://")} data-calendar-add=""><CalendarPlus aria-hidden="true" />{t("add")}</a></Button>
-    </div>}
     {active && <div className="st-stack"><Button type="button" variant="outline" className="min-h-12 w-full rounded-xl" onClick={() => setConfirm("reset")}>{s("resetLink")}</Button></div>}
     <p className="st-note"><Lock aria-hidden="true" className="size-3.5" />{s("note")}</p>
     <ConfirmDialog open={confirm === "reset"} onOpenChange={(open) => { if (!open) setConfirm(null); }} tone="neutral" title={t("resetTitle")} description={t("resetBody")} cancelLabel={t("cancel")} confirmLabel={t("reset")} onConfirm={issue} />

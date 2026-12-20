@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// Settings phase 2: Calendar sync (switch, private link with copy and add, reset, turn off). 390 px screenshots when HARVEST_SHOTS_DIR is set.
+// Settings phase 2: Calendar sync (switch, private link with copy, reset, turn off). 390 px screenshots when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_SHOTS_DIR;
@@ -37,7 +37,8 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(link).toBeVisible();
     const first = await link.getAttribute("data-calendar-url");
     expect(first).toMatch(/^https?:\/\//);
-    await expect(content(page).getByRole("link", { name: "Add to calendar" })).toHaveAttribute("href", /^webcal:\/\//);
+    await expect(content(page).getByRole("link", { name: "Add to calendar" })).toHaveCount(0);
+    await expect(content(page).getByText("Use a private calendar link.")).toBeVisible();
     await audit(page, "calendar", scheme);
     await content(page).getByRole("button", { name: "Reset private link" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Reset link", exact: true }).click();

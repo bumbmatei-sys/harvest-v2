@@ -6414,6 +6414,7 @@
       "intro": "Subscribe to Harvest events from your personal calendar.",
       "subscription": "Calendar subscription",
       "sync": "Calendar sync",
+      "syncDetail": "Use a private calendar link.",
       "resetLink": "Reset private link",
       "note": "Anyone with your private subscription link could see the events it contains."
     },
@@ -6625,7 +6626,7 @@
       "account": "Account",
       "appearance": "Appearance",
       "notifications": "Notifications",
-      "calendar": "Calendar",
+      "calendar": "Calendar sync",
       "ministries": "Ministries",
       "privacy": "Privacy and data",
       "security": "Security",
