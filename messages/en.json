@@ -315,7 +315,13 @@
     "phoneSearchHarvest": "Search Harvest…",
     "phoneSearchRecords": "Results",
     "phoneSearchApps": "Applications",
-    "phoneSearchKinds": { "person": "Person", "organization": "Organization", "task": "Task", "doc": "Doc", "file": "File" },
+    "phoneSearchKinds": {
+      "person": "Person",
+      "organization": "Organization",
+      "task": "Task",
+      "doc": "Doc",
+      "file": "File"
+    },
     "phoneMenu": "Main menu",
     "phoneSections": "Sections",
     "loadingSection": "Loading section",
@@ -6412,12 +6418,12 @@
       "country": "Country"
     },
     "members": {
-      "team": "Team \u00b7 {count}",
+      "team": "Team · {count}",
       "invite": "Invite member",
       "manageInvitations": "Manage invitations",
       "ministryRole": "Ministry role",
       "chooseRole": "Choose a role",
-      "separator": " \u00b7 ",
+      "separator": " · ",
       "pending": "Pending",
       "notFound": "This member is no longer in the ministry.",
       "ownerNote": "The owner has full access. Transfer ownership from the Ownership screen.",
@@ -6489,7 +6495,7 @@
       "descriptionPlaceholder": "Describe your ministry",
       "denomination": "Denomination",
       "denominationNone": "Not set",
-            "website": "Website",
+      "website": "Website",
       "urlPlaceholder": "https://example.org",
       "email": "Contact email",
       "phone": "Phone number",
@@ -6508,7 +6514,15 @@
         "add": "Add location",
         "notFound": "This location is no longer here.",
         "details": "Location details",
-        "fields": { "name": "Location name", "country": "Country", "address1": "Street address", "address2": "Address line 2", "city": "City", "region": "State / County / Region", "postalCode": "Postal code" },
+        "fields": {
+          "name": "Location name",
+          "country": "Country",
+          "address1": "Street address",
+          "address2": "Address line 2",
+          "city": "City",
+          "region": "State / County / Region",
+          "postalCode": "Postal code"
+        },
         "gatherings": "Gatherings",
         "serviceTimes": "Service times",
         "serviceTimePlaceholder": "Sunday 10:00",
@@ -6524,8 +6538,15 @@
         "removeDescription": "This location will be removed from your ministry page.",
         "cancel": "Cancel"
       },
-      "screens": { "public": "Public identity", "branding": "Branding", "locations": "Locations and service times" },
-      "fields": { "logo": "Logo", "cover": "Cover image" },
+      "screens": {
+        "public": "Public identity",
+        "branding": "Branding",
+        "locations": "Locations and service times"
+      },
+      "fields": {
+        "logo": "Logo",
+        "cover": "Cover image"
+      },
       "noImage": "No image yet",
       "handleGroup": "Ministry handle",
       "handle": "Handle",
@@ -6537,7 +6558,12 @@
       "publicationStatus": "Publication status",
       "editSections": "Edit public page sections",
       "publicInformation": "Public information",
-      "show": { "description": "Show ministry description", "website": "Show website", "email": "Show contact email", "phone": "Show phone number" },
+      "show": {
+        "description": "Show ministry description",
+        "website": "Show website",
+        "email": "Show contact email",
+        "phone": "Show phone number"
+      },
       "handleNote": "Publishing locks your handle permanently. Unpublishing does not release it.",
       "visibilityNote": "Contact details are private by default. Only an owner can make an email or phone public."
     },
@@ -14086,7 +14112,7 @@
         "events": "Upcoming"
       },
       "overdueCount": "{count, plural, one {# overdue} other {# overdue}}",
-        "toDo": "To do",
+      "toDo": "To do",
       "dueToday": "Due today",
       "unreadLabel": "Unread",
       "eventsLabel": "Events",
@@ -16481,5 +16507,43 @@
         }
       }
     }
+  },
+  "MyPrayers": {
+    "title": "Prayer",
+    "listTitle": "Prayer list",
+    "newPrayer": "New prayer",
+    "newPrayerTitle": "New prayer",
+    "editPrayer": "Edit prayer",
+    "todayTitle": "Today’s prayers",
+    "progress": "{done} of {total}",
+    "private": "Private · Only you",
+    "prayNext": "Pray next",
+    "caughtUp": "All caught up",
+    "chipsLabel": "Prayer filters",
+    "chips": {
+      "all": "All",
+      "active": "Active",
+      "answered": "Answered"
+    },
+    "answered": "Answered",
+    "prayedToday": "I prayed today",
+    "undoPrayed": "Undo prayed today",
+    "markAnswered": "Mark answered",
+    "returnToActive": "Return to active",
+    "prayerFor": "Prayer for",
+    "details": "Details",
+    "optional": "Optional",
+    "onlyYou": "Only you can see this prayer.",
+    "savePrayer": "Save prayer",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "deletePrayer": "Delete prayer",
+    "deleteTitle": "Delete this prayer?",
+    "deleteDescription": "It is removed for good. This cannot be undone.",
+    "deleteFailed": "The prayer could not be deleted. Try again.",
+    "empty": "No prayers yet",
+    "emptyDescription": "Add what you are praying for. Only you can see it.",
+    "emptyFiltered": "Nothing here",
+    "noDetails": "Personal prayer"
   }
 }
