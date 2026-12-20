@@ -6412,6 +6412,14 @@
       "city": "City",
       "country": "Country"
     },
+    "calendar": {
+      "intro": "Subscribe to Harvest events from your personal calendar.",
+      "subscription": "Calendar subscription",
+      "sync": "Calendar sync",
+      "syncDetail": "Use a private calendar link.",
+      "resetLink": "Reset private link",
+      "note": "Anyone with your private subscription link could see the events it contains."
+    },
     "ministries": {
       "intro": "Your personal account belongs to you, even when you serve in several ministries.",
       "yours": "Your ministries",
@@ -6640,7 +6648,7 @@
       "account": "Account",
       "appearance": "Appearance",
       "notifications": "Notifications",
-      "calendar": "Calendar",
+      "calendar": "Calendar sync",
       "ministries": "My ministries",
       "privacy": "Privacy and permissions",
       "security": "Security and devices",
