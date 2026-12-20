@@ -347,7 +347,8 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
       await page.goto(base); await listReady();
       const chipRow = page.getByTestId("status-chips");
       for (const name of ["All", "Unread", "Instagram", "Facebook"]) await expect(chipRow.getByRole("button", { name, exact: true })).toBeVisible();
-      await expect(chipRow.getByRole("button", { name: "Harvest" })).toBeVisible();
+      // No community conversations are seeded here, so there is no Harvest chip (r4-inbox-harvest covers it with conversations).
+      await expect(chipRow.getByRole("button", { name: "Harvest" })).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Primary", level: 2 })).toBeVisible();
       await expect(page.getByTestId("unread-dot").first()).toBeVisible();
       expect.soft(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true }), `inbox ${scheme} targets under 44px`).toEqual([]);
