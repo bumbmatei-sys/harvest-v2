@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { CardField, FieldCard, cardControl } from "@/components/settings/field-card";
+import { CardField, FieldCard } from "@/components/settings/field-card";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAccountProfile } from "@/hooks/use-account-profile";
@@ -18,13 +18,13 @@ export function LanguageRegionScreen() {
   const { profile } = state;
   return <div className="max-w-xl" data-settings-screen="account/language">
     <FieldCard title={t("language")}>
-      <CardField label={t("appLanguage")}>{(id) => <NativeSelect id={id} className={`${cardControl} cursor-pointer`} value={profile.locale ?? "auto"} onChange={(event) => change({ locale: event.target.value === "auto" ? null : event.target.value }, true)}>
+      <CardField label={t("appLanguage")}>{(id) => <NativeSelect id={id} value={profile.locale ?? "auto"} onChange={(event) => change({ locale: event.target.value === "auto" ? null : event.target.value }, true)}>
         <NativeSelectOption value="auto">{t("automatic")}</NativeSelectOption>
         {preferredLanguages.map((code) => <NativeSelectOption key={code} value={code}>{languages(`languages.${code}`)}</NativeSelectOption>)}
       </NativeSelect>}</CardField>
     </FieldCard>
     <FieldCard title={t("regional")}>
-      <CardField label={t("timeZone")}>{(id) => <NativeSelect id={id} className={`${cardControl} cursor-pointer`} value={profile.timeZone ?? ""} onChange={(event) => change({ timeZone: event.target.value || null }, true)}>
+      <CardField label={t("timeZone")}>{(id) => <NativeSelect id={id} value={profile.timeZone ?? ""} onChange={(event) => change({ timeZone: event.target.value || null }, true)}>
         <NativeSelectOption value="">{t("deviceTimeZone")}</NativeSelectOption>
         {timeZoneChoices(profile.timeZone ?? undefined).map((zone) => <NativeSelectOption key={zone} value={zone}>{zone}</NativeSelectOption>)}
       </NativeSelect>}</CardField>

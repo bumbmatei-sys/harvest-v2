@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { SavedStatus } from "@/components/settings/saved-status";
 import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { CardField, FieldCard, cardControl } from "@/components/settings/field-card";
+import { CardField, FieldCard } from "@/components/settings/field-card";
 import { SettingsList } from "@/components/settings/settings-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,10 +60,10 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
       {problem && <p role="alert" className="text-center text-sm text-destructive">{problem}</p>}
     </div>
     <FieldCard title={t("details")}>
-      <CardField label={t("name")}>{(id) => <Input id={id} className={cardControl} value={profile.name} maxLength={100} autoComplete="name" required onChange={(event) => change({ name: event.target.value })} onBlur={flush} />}</CardField>
-      <CardField label={t("bio")}>{(id) => <Textarea id={id} className={`${cardControl} min-h-20 resize-y`} value={profile.bio ?? ""} maxLength={500} placeholder={t("bioPlaceholder")} onChange={(event) => change({ bio: event.target.value })} onBlur={flush} />}</CardField>
-      <CardField label={t("city")}>{(id) => <Input id={id} className={cardControl} value={profile.cityRegion ?? ""} maxLength={200} autoComplete="address-level2" onChange={(event) => change({ cityRegion: event.target.value })} onBlur={flush} />}</CardField>
-      <CardField label={t("country")}>{(id) => <Input id={id} className={cardControl} value={profile.country ?? ""} maxLength={100} autoComplete="country-name" onChange={(event) => change({ country: event.target.value })} onBlur={flush} />}</CardField>
+      <CardField label={t("name")}>{(id) => <Input id={id} value={profile.name} maxLength={100} autoComplete="name" required onChange={(event) => change({ name: event.target.value })} onBlur={flush} />}</CardField>
+      <CardField label={t("bio")}>{(id) => <Textarea id={id} value={profile.bio ?? ""} maxLength={500} placeholder={t("bioPlaceholder")} onChange={(event) => change({ bio: event.target.value })} onBlur={flush} />}</CardField>
+      <CardField label={t("city")}>{(id) => <Input id={id} value={profile.cityRegion ?? ""} maxLength={200} autoComplete="address-level2" onChange={(event) => change({ cityRegion: event.target.value })} onBlur={flush} />}</CardField>
+      <CardField label={t("country")}>{(id) => <Input id={id} value={profile.country ?? ""} maxLength={100} autoComplete="country-name" onChange={(event) => change({ country: event.target.value })} onBlur={flush} />}</CardField>
     </FieldCard>
     <SavedStatus state={saving} />
     {communities !== null && communities > 0 && <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [{ id: "communities", kind: "open", icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] }]} />}

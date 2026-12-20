@@ -72,14 +72,22 @@ export const settingsParam = "settings";
 export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
+  ministry: ["public", "branding", "locations"],
+  members: ["member", "invitations", "ownership"],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 export type SettingsScreenKey = { [S in keyof typeof settingsScreens]: `${S}/${typeof settingsScreens[S][number]}` }[keyof typeof settingsScreens];
 export const screensOf = (section: SettingsSectionId): readonly string[] => (settingsScreens as Partial<Record<SettingsSectionId, readonly string[]>>)[section] ?? [];
-/** `account/email` into its section and screen; a value without a known screen has none. The section is not checked here (see openSection). */
-export function splitSettingsKey(value: string | null): { section: string | null; screen: string | null } {
-  if (value === null) return { section: null, screen: null };
-  const [section, screen = null] = value.split("/", 2);
-  return { section, screen: screen !== null && screensOf(section as SettingsSectionId).includes(screen) ? screen : null };
+/**
+ * `account/email` into its section and screen; a value without a known screen has none. A screen can open one item (`ministry/locations/<id>` is that location's
+ * details): the rest of the value is the `detail`. The section is not checked here (see openSection).
+ */
+export function splitSettingsKey(value: string | null): { section: string | null; screen: string | null; detail: string | null } {
+  if (value === null) return { section: null, screen: null, detail: null };
+  // The old Purchases and receipts row is now an Account screen: a saved link to `?settings=purchases` still lands there.
+  if (value === "purchases") return { section: "account", screen: "purchases", detail: null };
+  const [section, screen = null, ...rest] = value.split("/");
+  const known = screen !== null && screensOf(section as SettingsSectionId).includes(screen);
+  return { section, screen: known ? screen : null, detail: known && rest.length > 0 && rest.join("/") ? rest.join("/") : null };
 }
 /** `?settings=home`: the phone Settings list (every section as a row). On desktop it opens the first section, like any unknown value. */
 export const settingsHome = "home";
