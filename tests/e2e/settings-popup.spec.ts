@@ -23,7 +23,7 @@ async function sectionReady(page: Page, name: string) {
   const panel = dialog(page).locator("[data-settings-content]");
   await expect(panel.getByRole("heading", { name, level: 2, exact: true })).toBeVisible();
   const control: Record<string, Locator> = {
-    Profile: panel.getByLabel("Display name"), Account: panel.getByLabel("Name", { exact: true }),
+    Profile: panel.getByRole("button", { name: "Personal info", exact: true }), Account: panel.getByRole("button", { name: "Email address", exact: true }),
     "Ministry details": panel.getByRole("radio", { name: "Church", exact: true }), Connections: panel.getByText("No accounts connected"),
     "Module setup": panel.getByRole("link", { name: "CRM fields", exact: true }), Appearance: panel.getByRole("radiogroup", { name: "Themes" }),
   };
@@ -116,6 +116,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security", "Ministry details", "Plan and usage", "Members and access", "Church network", "Referrals", "Connections", "Module setup", "Data and migration", "Help and support"]);
   await expect(page.getByRole("button", { name: /^Billing/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
+  await dialog(page).getByRole("button", { name: "Community profiles", exact: true }).click();
+  await expect(dialog(page).getByLabel("Display name")).toBeVisible();
   await dialog(page).getByLabel("Display name").fill("Pastor Dan");
   await dialog(page).getByLabel("Bio").fill("Leads the Thursday Bible study.");
   await dialog(page).getByRole("button", { name: "Add link", exact: true }).click();

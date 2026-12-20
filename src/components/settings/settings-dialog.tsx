@@ -73,7 +73,7 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
         <DialogClose asChild><PhoneRoundButton label={t("home.close")}><X aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DialogClose>
       </div>}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={onSection} onSearch={() => setSearching(true)} /></div>}
-      {detail && section && <PhoneDetailHeader title={screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={t("home.back")} onBack={() => guard(() => onSection(screen ? section : settingsHome))} testId="settings-back-bar" />}
+      {detail && section && <PhoneDetailHeader title={screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={screen ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(screen ? section : settingsHome))} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
           {!detail && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}

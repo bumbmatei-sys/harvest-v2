@@ -6,7 +6,7 @@ const deps = (type: string | null, size = 1000, decoded = { width: 800, height: 
   const canvas: PhotoCanvas = { width: 256, height: 256,
     getContext: () => ({ fillStyle: "", fillRect() {}, drawImage: (_i, ...a) => { draws.push(a); } }),
     toBlob: (done) => done(type === null ? null : new Blob([new Uint8Array(size)], { type })) };
-  return { deps: { background: () => "Canvas", decode: async () => decoded, canvas: () => canvas }, draws };
+  return { deps: { clean: (bytes) => bytes, background: () => "Canvas", decode: async () => decoded, canvas: () => canvas }, draws };
 };
 const reason = async (p: Promise<unknown>) => (await p.then(() => null, (e) => e) as PhotoEncodeError | null)?.reason;
 

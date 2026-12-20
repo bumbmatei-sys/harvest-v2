@@ -22,7 +22,7 @@ const radio = (page: Page, name: RegExp) => panel(page).getByRole("radio", { nam
 
 async function ready(page: Page) { await expect(page.locator("[data-hydrated=true]")).toBeVisible(); }
 async function openProfile(page: Page) {
-  await page.goto("/profile?settings=profile"); await ready(page);
+  await page.goto("/profile?settings=profile/communities"); await ready(page);
   await expect(dialog(page)).toBeVisible();
   await expect(panel(page).getByLabel("Display name")).toBeVisible();
   await expect(panel(page).locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
