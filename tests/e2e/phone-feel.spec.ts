@@ -4,11 +4,12 @@ import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
-// U01-07, measured, synthetic data and the disposable test database only.
-//  - Phone (390): the shell stays mounted across a section change, and the tapped control answers at touch-down.
+// U01-07, measured, synthetic data and the disposable test database only (rewritten for the app dock and the new header, R1 B).
+//  - Phone (390): the shell stays mounted across a page change, and the tapped dock control answers at touch-down.
 //  - Desktop: a page change whose query is slow shows the shell's skeleton (drawn by the shell on in-app navigation, never a loading boundary), and a quick
 //    one never flashes it. The slow page is real: a lock on the table the Projects page reads holds its query.
-// U01_MEASURE_ONLY=1 prints the numbers and skips the expectations (used to take the "before" numbers on the code without the change).
+//  - Desktop: a tap the unsaved-changes guard stops never hides the editor behind the skeleton.
+// U01_MEASURE_ONLY=1 prints the numbers and skips the expectations.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000 });
 const measureOnly = process.env.U01_MEASURE_ONLY === "1";
@@ -27,29 +28,32 @@ async function ministry(page: import("@playwright/test").Page) {
 
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  test("the shell stays mounted across a section change and the tapped control answers at touch-down", async ({ page }) => {
+  test("the shell stays mounted across a page change and the tapped dock control answers at touch-down", async ({ page }) => {
     test.skip(!unifiedNavOn, "measured on the unified menu");
     test.setTimeout(240_000);
-    await ministry(page);
-    const projects = page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" });
+    const tenant = await ministry(page);
+    await page.goto(`/workspaces/${tenant}/home`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    const people = page.locator("[data-phone-tabs] [data-phone-tab='people']");
     // The elements of the shell, marked now and looked up again after the change: the same nodes mean the shell was kept, not rebuilt.
-    await page.evaluate(() => { Object.assign(window, { __hv: { dock: document.querySelector("[data-phone-dock]"), main: document.querySelector("#main-content"), bar: document.querySelector("[data-phone-tabs]") } }); });
-    const rest = await projects.evaluate((element) => getComputedStyle(element).opacity);
-    await projects.hover();
+    await page.evaluate(() => { Object.assign(window, { __hv: { dock: document.querySelector("[data-phone-dock]"), main: document.querySelector("#main-content"), bar: document.querySelector("[data-phone-tabs]"), header: document.querySelector("[data-phone-header-row]") } }); });
+    const rest = await people.evaluate((element) => getComputedStyle(element).opacity);
+    await people.hover();
     await page.mouse.down();
     await page.waitForTimeout(150);
-    const pressed = await projects.evaluate((element) => getComputedStyle(element).opacity);
+    const pressed = await people.evaluate((element) => getComputedStyle(element).opacity);
     await page.mouse.move(5, 5);
     await page.mouse.up();
-    await projects.click();
-    await expect(page.getByRole("heading", { name: /Projects|Campaigns/ }).first()).toBeVisible();
+    await people.click();
+    await expect(page).toHaveURL(/\/crm\/people/);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
     const kept = await page.evaluate(() => {
       const mark = (window as unknown as { __hv: Record<string, Element | null> }).__hv;
-      return { dock: document.querySelector("[data-phone-dock]") === mark.dock, main: document.querySelector("#main-content") === mark.main, bar: document.querySelector("[data-phone-tabs]") === mark.bar };
+      return { dock: document.querySelector("[data-phone-dock]") === mark.dock, main: document.querySelector("#main-content") === mark.main, bar: document.querySelector("[data-phone-tabs]") === mark.bar, header: document.querySelector("[data-phone-header-row]") === mark.header };
     });
     console.log("U01-07 PHONE METRICS " + JSON.stringify({ restOpacity: rest, pressedOpacity: pressed, shellKept: kept }));
     if (measureOnly) return;
-    expect(kept).toEqual({ dock: true, main: true, bar: true });
+    expect(kept).toEqual({ dock: true, main: true, bar: true, header: true });
     expect(Number(pressed)).toBeLessThan(Number(rest));
   });
 });

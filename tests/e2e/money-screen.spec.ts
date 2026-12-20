@@ -164,17 +164,6 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
     await expect(phone.getByRole("tablist")).toBeHidden();
     await expect(phone.locator("[data-money-footer]")).toBeHidden();
     await expect(phone.locator("[data-money-screen] header")).toBeHidden();
-    const sectionTabs = await phone.locator("[data-phone-sections]").boundingBox(), projectBox = await phone.locator("#money-project").boundingBox();
-    expect(projectBox!.y - (sectionTabs!.y + sectionTabs!.height)).toBeLessThan(60);
-    // The PROJECT label sits 16px under the section tabs (the mockup's gap).
-    const labelBox = await phone.locator("label[for=money-project]").boundingBox();
-    expect(Math.round(labelBox!.y - (sectionTabs!.y + sectionTabs!.height))).toBeGreaterThanOrEqual(14);
-    expect(Math.round(labelBox!.y - (sectionTabs!.y + sectionTabs!.height))).toBeLessThanOrEqual(18);
-    // The page menu lists Finance and Project budget, the open one checked.
-    await phone.locator("[data-phone-sections] [data-section-page-menu]").first().click();
-    await expect(phone.getByRole("menuitem", { name: "Project budget" })).toBeVisible();
-    await expect(phone.getByRole("menuitem", { name: "Finance" })).toHaveAttribute("aria-current", "page");
-    await phone.keyboard.press("Escape");
     await audit(phone, "finance-390", true);
     await phone.goto(`/workspaces/${tenant}/giving/ledger/budget?project=${project}`);
     await hydrated(phone);

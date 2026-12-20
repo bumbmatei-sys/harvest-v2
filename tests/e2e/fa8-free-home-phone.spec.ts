@@ -86,9 +86,8 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
     await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeHidden();
   }
   await expect(home.locator("[data-home-empty=events]")).toHaveText("Nothing coming up");
-  const pills = member.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" });
-  await expect(pills.getByRole("link")).toHaveText(["Dashboard", "Activity", "Communities"]);
-  await expect(pills.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+  // Home has no page picker (founder's navigation reference): its other pages are reached from the grid and search.
+  await expect(member.locator("[data-phone-page-picker]")).toHaveCount(0);
   await audit(member, "home-empty");
 
   // Join, enrol, finish one lesson and keep a note; the host posts an announcement.
@@ -163,9 +162,8 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   await audit(member, "home");
 
   // Activity: the note, the course progress and the membership, with category chips.
-  await pills.getByRole("link", { name: "Activity" }).click();
+  await member.goto("/account/activity"); // Home has no page picker: Activity is reached from the grid and Home's cards
   await expect(member).toHaveURL(/\/account\/activity$/);
-  await expect(pills.getByRole("link", { name: "Activity" })).toHaveAttribute("aria-current", "page");
   await expect(member.getByRole("heading", { name: "Your activity", level: 1 })).toBeVisible();
   const chips = member.getByRole("navigation", { name: "Show" });
   await expect(chips.getByRole("link")).toHaveText(["All", "Learning", "Community", "Notes"]);

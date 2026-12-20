@@ -20,8 +20,16 @@ export function MinistryPhoneDock({ tenantId, user, audience, nav, pathname, fav
   /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[];
 }) {
   const t = useTranslations("ComponentsAppShell");
+  // The Inbox dot: asked after hydration (and again on each page change), so a slow chat read never delays the page; a refused or failed read shows no dot.
+  const [inboxUnread, setInboxUnread] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(`/api/workspaces/${tenantId}/home/unread`, { cache: "no-store", signal: controller.signal }).then((response) => (response.ok ? response.json() : null))
+      .then((body: { unread: boolean } | null) => setInboxUnread(body?.unread === true)).catch(() => undefined);
+    return () => controller.abort();
+  }, [tenantId, pathname]);
   const model = useMemo(() => resolveCompactPhone({ mode: "ministry", nav }), [nav]);
-  const fixed = useMemo(() => appsFromGroups(model.fixed, ministryAppIds), [model.fixed]);
+  const fixed = useMemo(() => appsFromGroups(model.fixed, ministryAppIds).map((app) => (app.id === "inbox" && inboxUnread ? { ...app, unread: true } : app)), [model.fixed, inboxUnread]);
   const apps = useMemo(() => appsFromGroups(model.tools, ministryAppIds), [model.tools]);
   const [saved, setSaved] = useState<readonly string[] | null>(favorites);
   const openable = useMemo(() => [...fixed, ...apps].map((app) => app.id), [fixed, apps]);
