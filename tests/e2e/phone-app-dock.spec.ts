@@ -53,6 +53,9 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   expect(names.map((n) => n.trim())).toEqual(expect.arrayContaining(["Tasks", "Calendar", "Docs", "Files", "Communities"]));
   expect(names.map((n) => n.trim())).not.toContain("People");
   for (const box of await page.locator("[data-app-grid] a").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
+  // The open grid is modal: the page behind is inert, focus is inside the dock, Escape closes it and focus returns to the tools button.
+  expect(await page.evaluate(() => document.querySelector("#main-content")?.closest("[inert]") !== null)).toBe(true);
+  expect(await page.evaluate(() => document.activeElement?.closest("[data-app-dock]") !== null)).toBe(true);
   await checks(page, "grid-open");
 
   // Edit pins and unpins Home favorites (saved in the person's Home layout), and Done leaves Edit.
@@ -81,6 +84,8 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await dock(page).getByRole("button", { name: "Open applications" }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-app-grid]")).toHaveCount(0);
+  await expect(dock(page).getByRole("button", { name: "Open applications" })).toBeFocused();
+  expect(await page.evaluate(() => document.querySelector("#main-content")?.closest("[inert]") === null)).toBe(true);
 
   // Tapping the shade closes the grid and does not reach the page underneath.
   await dock(page).getByRole("button", { name: "Open applications" }).click();
@@ -89,6 +94,12 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await expect(page).toHaveURL(new RegExp(`${root}/home`));
 
   await expect(page.getByRole("button", { name: "Create" })).toBeVisible();
+
+  // A member can create (the + is there); the exact kinds per role are in tests/unit/phone-create-roles.test.ts.
+  const member = await addMember(page, browser, "member", `/api/workspaces/${tenant}`, { width: 390, height: 844 });
+  await member.page.goto(`${root}/home`);
+  await expect(member.page.getByRole("button", { name: "Create" })).toBeVisible();
+  await member.context.close();
 
   // A viewer sees only what a viewer can open (no Finance, Newsletter or Forms), never a dead link, and no + (a viewer creates nothing).
   const viewer = await addMember(page, browser, "viewer", `/api/workspaces/${tenant}`, { width: 390, height: 844 });
