@@ -65,7 +65,7 @@ function ListRow({ item }: { item: SettingsListRow }) {
 function ReferenceRow({ item }: { item: SettingsListRow }) {
   const id = useId();
   const tile = <span className="st-tile"><item.icon className="size-[18px]" aria-hidden="true" /></span>;
-  const label = <span className="st-grow"><span className="st-title">{item.label}</span></span>;
+  const label = <span className="st-grow"><span data-slot="item-title" className={cn("st-title", item.destructive && "text-destructive")}>{item.label}</span></span>;
   const value = item.value ? <span className="st-value" data-settings-value="">{item.value}</span> : null;
   const cls = item.destructive ? "st-item st-danger" : "st-item";
   if (item.kind === "switch") return <label htmlFor={id} className={`${cls} st-switch-row`} data-settings-row={item.id}>{tile}{label}{value}<Switch id={id} checked={item.checked} disabled={item.disabled} onCheckedChange={item.onCheckedChange} /></label>;

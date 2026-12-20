@@ -2974,7 +2974,7 @@ export const settingsChrome = {
   },
   light: {
     "--st-bg": "#f4f5f7", "--st-card": "#ffffff", "--st-hover": "#f1f2f5", "--st-line": "#e4e6eb", "--st-text": "#191b22", "--st-muted": "#636976",
-    "--st-sub": "#858b99", "--st-accent": "#4a6fd0", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9",
+    "--st-sub": "#858b99", "--st-accent": "#3f63c6", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9",
   },
   themed: {
     "--st-bg": "var(--surface)", "--st-card": "var(--surface-card)", "--st-hover": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",

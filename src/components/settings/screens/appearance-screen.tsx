@@ -20,7 +20,7 @@ export function AppearanceScreen() {
   const { hydrated, mode, modePreference, activeBrand, save } = useThemeControls();
   return <div className="max-w-xl" data-appearance-panel data-settings-screen="appearance">
     <h3 className="st-group-title" id="appearance-mode-title">{t("mode")}</h3>
-    <RadioGroup aria-labelledby="appearance-mode-title" aria-label={picker("colorMode")} value={modePreference} onValueChange={(value) => save("harvest-color-mode", value)} disabled={!hydrated} className="st-modegrid">
+    <RadioGroup aria-label={picker("colorMode")} value={modePreference} onValueChange={(value) => save("harvest-color-mode", value)} disabled={!hydrated} className="st-modegrid">
       {modes.map(({ value, icon: Icon, label }) => <label key={value} className="st-mode" data-testid={`appearance-mode-${value}`}>
         <RadioGroupItem value={value} className="st-radio" />
         <Icon aria-hidden="true" className="size-6" />{picker(label)}
