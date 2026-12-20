@@ -17,7 +17,7 @@ const paragraph = (line: string) => line ? { type: "paragraph", content: [{ type
  * Note (navigation reference `form()`): a title and the text. On its own it is a new Doc through the Docs service (create, then its first page's content); linked to a
  * person it is a CRM note on that person's record (`POST .../crm/notes`, notes:write), the title as its first line.
  */
-export function QuickNote({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
+export function QuickNote({ tenantId, canLinkPerson, onClose }: { tenantId: string; canLinkPerson: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
   const [person, setPerson] = useState<PickerItem | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function submit(form: FormData) {
@@ -33,13 +33,13 @@ export function QuickNote({ tenantId, onClose }: { tenantId: string; onClose: ()
     if (!created.ok) { setBusy(false); setError(created.error); return; }
     const saved = await request(`/api/workspaces/${tenantId}/docs/${created.data.id}/pages/${created.data.pageId}`, { method: "PATCH", body: { version: 1, content: { type: "doc", content: text.split(/\r?\n/).map(paragraph) } } });
     setBusy(false);
-    if (!saved.ok) { setError(saved.error); return; }
+    if (!saved.ok) { setError(`${t("noteWithoutText")} ${saved.error}`); router.refresh(); return; }
     notify.success(t("noteSaved")); onClose(); router.refresh();
   }
   return <QuickSheet formId="note" title={t("noteTitle")} submitLabel={t("saveNote")} busyLabel={tasks("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     <QuickField id="qn-title" label={t("title")}><Input id="qn-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
     <QuickField id="qn-text" label={t("note")}><Textarea id="qn-text" name="text" required maxLength={5000} className="min-h-28" /></QuickField>
-    <QuickField id="qn-link" label={t("linkTo")} optional={t("optional")}>
+    {canLinkPerson && <QuickField id="qn-link" label={t("linkTo")} optional={t("optional")}>
       <div className="flex h-11 items-center gap-2 rounded-md border px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
         <span id="qn-link" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("noLink")}</span>
@@ -48,6 +48,6 @@ export function QuickNote({ tenantId, onClose }: { tenantId: string; onClose: ()
           trigger={<Button type="button" size="sm" variant="ghost" className="h-11 text-xs">{person ? tasks("change") : tasks("choose")}</Button>} onSelect={(item) => { setPerson(item); }} />
         {person && <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={t("removePerson")} onClick={() => setPerson(null)}><X aria-hidden="true" /></Button>}
       </div>
-    </QuickField>
+    </QuickField>}
   </QuickSheet>;
 }

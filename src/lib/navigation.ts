@@ -416,7 +416,7 @@ export function resolvePhoneOnlyCreate({ tenantId, role, visible }: { tenantId: 
   return phoneCreateGroups.map((group) => ({
     id: group.id, label: group.label,
     items: phoneOnlyCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
-      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
+      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId, ...(kind.quick === "note" ? { canLinkPerson: canCreate(role, "notes:write") } : {}) } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
   })).filter((group) => group.items.length > 0);
 }
 /** Icon tint, cycling through the theme's series colours like the prototype (sage, blue, violet, sand) by the kind's place in the full list. */

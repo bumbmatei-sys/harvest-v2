@@ -16564,6 +16564,8 @@
     "qrInvalid": "Enter a public link that starts with https://.",
     "qrFor": "QR code for {url}",
     "downloadPng": "PNG",
-    "downloadSvg": "SVG"
+    "downloadSvg": "SVG",
+    "inviteSent": "The invitation was emailed. You can also share this link.",
+    "noteWithoutText": "The note was created without its text."
   }
 }

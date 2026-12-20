@@ -17,19 +17,19 @@ const roles = ["member", "viewer", "admin"] as const;
  */
 export function QuickInvite({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState<{ email: string; link: string } | null>(null), [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState<{ email: string; link: string; delivered: boolean } | null>(null), [copied, setCopied] = useState(false);
   async function submit(form: FormData) {
     const email = String(form.get("email") ?? "").trim();
     setBusy(true); setError("");
     const result = await request<{ acceptUrl?: string; delivered?: boolean }>(`/api/workspaces/${tenantId}/invitations`, { method: "POST", body: { email, role: String(form.get("role") ?? "member"), grants: {} } });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
-    setDone({ email, link: result.data.acceptUrl ?? "" }); router.refresh();
+    setDone({ email, link: result.data.acceptUrl ?? "", delivered: result.data.delivered === true }); router.refresh();
   }
   if (done) return <QuickSheet formId="invite-done" title={t("inviteTitle")} submitLabel={t("done")} busyLabel={t("done")} busy={false} error="" onClose={onClose} onSubmit={onClose}>
     <div className="flex flex-col gap-3" role="status">
       <p className="text-[15px] font-medium">{t("inviteRecorded", { email: done.email })}</p>
-      <p className="text-muted-foreground text-sm">{t("inviteNotSent")}</p>
+      <p className="text-muted-foreground text-sm">{done.delivered ? t("inviteSent") : t("inviteNotSent")}</p>
       {done.link && <div className="flex items-center gap-2">
         <Input readOnly value={done.link} aria-label={t("inviteLink")} onFocus={(event) => event.currentTarget.select()} className="min-w-0 flex-1" />
         <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" aria-label={copied ? t("copied") : t("copyLink")}
