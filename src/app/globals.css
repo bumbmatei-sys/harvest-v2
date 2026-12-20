@@ -300,6 +300,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
    only, 70 ms in; reduced motion keeps the dimming and drops the shrink (the transition rule above already removes the animation). */
 @media (max-width: 1023.98px) {
   [data-phone-tab], [data-phone-section-segment], [data-phone-create] { transition: opacity 70ms ease-out, transform 70ms ease-out; -webkit-tap-highlight-color: transparent; }
+  /* `[data-phone-create]:active:active` repeats :active on purpose: it raises the rule's specificity above the dock + button's own utility classes (its resting opacity and transform), so the pressed + dims and sinks like the tabs. */
   [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active:active { opacity: 0.6; transform: scale(0.97); }
 }
 @media (prefers-reduced-motion: reduce) {

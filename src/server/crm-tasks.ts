@@ -430,7 +430,7 @@ function statusFilter(status: TaskQuery["status"]) {
 }
 
 /** The Tasks page: one server query with URL filters, 20 per page. */
-export function listTasks(db: Database, userId: string, workspace: string, query: TaskQuery) {
+export function listTasks(db: Database, userId: string, workspace: string, query: TaskQuery, { limit = TASK_PAGE_SIZE }: { limit?: number } = {}) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const now = new Date(), members = await loadMembers(tx, tenantId);
     const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt));
@@ -439,7 +439,7 @@ export function listTasks(db: Database, userId: string, workspace: string, query
     const [direction, key] = query.sort.startsWith("-") ? ["desc", query.sort.slice(1)] as const : ["asc", query.sort] as const;
     const rows = await tx.select(taskColumns).from(crmTasks).where(where)
       .orderBy(sql`${sortColumns[key as keyof typeof sortColumns]} ${sql.raw(direction)} nulls last`, desc(crmTasks.createdAt), asc(crmTasks.id))
-      .limit(TASK_PAGE_SIZE).offset((query.page - 1) * TASK_PAGE_SIZE);
+      .limit(limit).offset((query.page - 1) * limit);
     const [{ any }] = await tx.select({ any: count() }).from(crmTasks).where(base);
     return { tasks: await attachTaskNames(tx, tenantId, rows, access), total, page: query.page, members, empty: any === 0, now: now.toISOString() };
   });

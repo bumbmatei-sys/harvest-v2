@@ -2,7 +2,7 @@ import { message } from "../../i18n/messages";
 import { checkCapacity } from "../plans";
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
 import { files } from "../../db/schema";
@@ -10,6 +10,7 @@ import { fileKey, publicFilePath, uploadInput } from "../../lib/files";
 import { parseRoleToken } from "../../lib/access-areas";
 import { AccessError, can } from "../permissions";
 import { withTenant } from "../tenancy";
+import { likePattern } from "../crm-filters";
 import { InvalidStoredFile, type ImageMime, type StorageAdapter } from "../storage/adapter";
 import { workerSettings } from "../worker-settings";
 import { noOpScanner, type FileScanner } from "./scanner";
@@ -25,18 +26,21 @@ function requireWriter(role: string) {
   if (!["owner", "admin", "member"].includes(role)) throw new AccessError(403, message("Errors.yourRoleCannotUploadFiles"));
 }
 /**
- * The workspace's newest 100 files. `catalog` narrows it to what a course or download may use: ready files that are not social uploads (owners and admins can
+
+ * The workspace's newest 100 files. With `name`, only ready, non-social files whose name contains it (at most `limit`, default 5), so the phone search can find a file
+ * older than the newest 100. `catalog` narrows it to what a course or download may use: ready files that are not social uploads (owners and admins can
  * read those rows, but the catalogue refuses them).
  */
-export function listFiles(db: Database, userId: string, workspaceHint: string, { catalog = false }: { catalog?: boolean } = {}) {
+export function listFiles(db: Database, userId: string, workspaceHint: string, { catalog = false, name, limit = 5 }: { catalog?: boolean; name?: string; limit?: number } = {}) {
   return withTenant(db, userId, z.uuid().parse(workspaceHint), "workspace:read", async (tx, tenantId, _role, access) => {
     // Founder decision (11 Dec): file metadata needs Files access. A collaborator or guest without it receives the neutral 404; owners, admins,
     // members and viewers keep their original access. The catalog picker list is also open to catalog managers, who attach files to items.
     const { role } = parseRoleToken(access);
     if ((role === "collaborator" || role === "guest" || role === "campaign_guest")
       && !can(access, "office:files") && !(catalog && can(access, "catalog:manage"))) throw new AccessError(404, message("Errors.fileNotFound"));
-    const scope = catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : eq(files.tenantId, tenantId);
-    const rows = await tx.select().from(files).where(scope).orderBy(desc(files.createdAt)).limit(100);
+    const scope = name ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready"), ilike(files.name, likePattern(name)))
+      : catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : eq(files.tenantId, tenantId);
+    const rows = await tx.select().from(files).where(scope).orderBy(desc(files.createdAt)).limit(name ? limit : 100);
     return rows.map((file) => ({ ...present(file), canConfirm: file.ownerId === userId }));
   });
 }
