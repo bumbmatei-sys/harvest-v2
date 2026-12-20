@@ -65,6 +65,11 @@ const priority: Partial<Record<CompactId, string[]>> = {
   bible: ["note", "bookmark"], notes: ["note"], inbox: ["message"], connect: ["message"],
 };
 
+/** The create kinds the open app suggests first (the Create sheet tags them "Suggested"): the same list `contextualCreate` orders by. */
+export function suggestedCreateKinds(active?: CompactId): ReadonlySet<string> {
+  return new Set(active ? priority[active] ?? [] : []);
+}
+
 /** Stable partition. Never invent actions or modify the resolver's arrays, links or group IDs. */
 export function contextualCreate(groups: readonly PhoneCreateGroup[], active?: CompactId) {
   const preferred = (id: string) => Number(active ? priority[active]?.includes(id) ?? false : false);

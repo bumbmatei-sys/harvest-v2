@@ -27,7 +27,12 @@ async function checks(page: Page, name: string) {
 }
 const dock = (page: Page) => page.locator("[data-app-dock]");
 
-async function phoneToolsOpen(page: Page) { await dock(page).getByRole("button", { name: "Open applications" }).click(); await expect(page.locator("[data-app-grid]")).toBeVisible(); }
+async function phoneToolsOpen(page: Page) {
+  await dock(page).getByRole("button", { name: "Open applications" }).click(); await expect(page.locator("[data-app-grid]")).toBeVisible();
+  // The page behind the grid is dimmed like the sheets: #000 at 60% with a 3px blur.
+  const shade = await page.locator("[data-app-shade]").evaluate((node) => { const css = getComputedStyle(node); return { background: css.backgroundColor, filter: css.backdropFilter }; });
+  expect(shade).toEqual({ background: "rgba(0, 0, 0, 0.6)", filter: "blur(3px)" });
+}
 
 test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, Edit pins to Home, the last tool is remembered", async ({ page, browser }) => {
   test.setTimeout(420_000);

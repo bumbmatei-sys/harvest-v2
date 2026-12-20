@@ -62,17 +62,20 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   showHandle = true,
+  overlayClassName,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
   /** Bottom sheets only: the grab handle shown above the content. */
   showHandle?: boolean
+  /** Restyles the backdrop (the phone sheets dim the page more and blur it). */
+  overlayClassName?: string
 }) {
   const t = useTranslations("ComponentsUiSheet");
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={overlayClassName} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
