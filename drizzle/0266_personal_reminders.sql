@@ -14,7 +14,8 @@ CREATE TABLE "personal_reminders" (
 );
 --> statement-breakpoint
 ALTER TABLE "personal_reminders" ADD CONSTRAINT "personal_reminders_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "personal_reminders_user_due_idx" ON "personal_reminders" USING btree ("user_id","due_on");--> statement-breakpoint
+CREATE INDEX "personal_reminders_user_due_idx" ON "personal_reminders" USING btree ("user_id","due_on");
+--> statement-breakpoint
 -- Private to the person: only they read or write their reminders (row-level security by user, as personal notes), and both their data export and account deletion include them.
 DO $$
 DECLARE definition text; patched text;

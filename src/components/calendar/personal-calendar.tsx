@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, HeartHandshake, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { addDays, dayOf, isDay, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
@@ -51,6 +51,7 @@ export function PersonalCalendar() {
 
   const items = useMemo<CalendarItem[]>(() => data && data !== "error" ? sortItems([
     ...data.events.map((event): CalendarItem => ({ key: `event:${event.id}`, kind: "event", title: event.title, day: localDay(event.startsAt), time: localTime(event.startsAt), place: event.location, href: event.href })),
+    ...data.prayers.map((prayer): CalendarItem => ({ key: `prayer:${prayer.id}`, kind: "prayer", title: prayer.title, day: prayer.day, time: null, place: null, href: "/account/prayer" })),
     ...data.reminders.map((reminder): CalendarItem => ({ key: `reminder:${reminder.id}`, kind: "reminder", title: reminder.title, day: reminder.dueOn, time: reminder.dueTime, place: null, id: reminder.id, version: reminder.version, done: !!reminder.doneAt })),
   ]) : [], [data]);
   if (!day || !today) return <div className="space-y-4" aria-busy="true"><Skeleton className="h-10 w-full" /><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
@@ -76,10 +77,10 @@ export function PersonalCalendar() {
   const round = "bg-[var(--hv-slot)] size-11 rounded-full";
   const rowOf = (item: CalendarItem) => {
     const meta = [view === "week" ? fmt(item.day, { weekday: "short", day: "numeric" }) : null, item.time, item.place].filter(Boolean).join(" · ");
-    const body = { avatar: <AppTile app={item.kind === "event" ? { icon: CalendarDays, tone: "rose" } : { icon: Bell, tone: "violet" }} />, name: <span className={cn(item.done && "line-through opacity-60")}>{item.title}</span>,
-      preview: <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{[item.kind === "event" ? t("event") : t("reminder"), meta].filter(Boolean).join(" · ")}</span> };
-    if (item.kind === "event") return <ChatListRow key={item.key} active={null} onSelect={() => router.push(item.href as string)} className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium"
-      buttonProps={{ "data-testid": "calendar-row", "data-kind": "event" }} trailing={<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} {...body} />;
+    const body = { avatar: <AppTile app={item.kind === "event" ? { icon: CalendarDays, tone: "rose" } : item.kind === "prayer" ? { icon: HeartHandshake, tone: "violet" } : { icon: Bell, tone: "violet" }} />, name: <span className={cn(item.done && "line-through opacity-60")}>{item.title}</span>,
+      preview: <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{[t(item.kind), meta].filter(Boolean).join(" · ")}</span> };
+    if (item.kind !== "reminder") return <ChatListRow key={item.key} active={null} onSelect={() => router.push(item.href as string)} className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium"
+      buttonProps={{ "data-testid": "calendar-row", "data-kind": item.kind }} trailing={item.kind === "prayer" ? <Check className="text-muted-foreground size-4" aria-label={t("done")} role="img" /> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} {...body} />;
     return <ChatListRow key={item.key} active={null} onSelect={() => { setError(""); setOpenKey(item.key); }} className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium"
       buttonProps={{ "data-testid": "calendar-row", "data-kind": "reminder" }} trailing={item.done ? <Check className="text-muted-foreground size-4" aria-label={t("done")} role="img" /> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} {...body} />;
   };

@@ -1774,9 +1774,23 @@
       "breakpoints": true
     },
     {
+      "idx": 264,
+      "version": "7",
+      "when": 1797799723231,
+      "tag": "0264_personal_prayers",
+      "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1797800144825,
+      "tag": "0265_church_follows",
+      "breakpoints": true
+    },
+    {
       "idx": 266,
       "version": "7",
-      "when": 1797800562715,
+      "when": 1797802159798,
       "tag": "0266_personal_reminders",
       "breakpoints": true
     }

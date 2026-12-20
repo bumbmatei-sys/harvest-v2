@@ -53,6 +53,14 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await expect(page.locator(`[data-day="${today}"]`)).toBeVisible();
   await audit(page, "calendar-day");
 
+  // A prayer prayed today (through the prayer list's own route) shows on today with a check and opens the prayer list.
+  const prayer = await (await page.request.post("/api/account/prayers", { headers: { origin: new URL(page.url()).origin }, data: { action: "create", title: "Tanzania outreach" } })).json() as { id: string; version: number };
+  expect((await page.request.post("/api/account/prayers", { headers: { origin: new URL(page.url()).origin }, data: { action: "prayed", id: prayer.id, version: prayer.version, day: today } })).ok()).toBe(true);
+  await page.reload();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: "Tanzania outreach" })).toContainText("Prayed");
+  await audit(page, "calendar-prayer");
+
   // A second one without a time, for tomorrow: Week shows both; Day shows the open day only.
   const tomorrow = await page.evaluate((day) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + 1); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }, today);
   await page.getByRole("button", { name: "New reminder" }).click();
@@ -64,7 +72,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Prepare Sunday notes");
   await page.getByRole("navigation", { name: "View" }).getByRole("button", { name: "Week" }).click();
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(3);
   await audit(page, "calendar-week");
   await page.getByRole("navigation", { name: "View" }).getByRole("button", { name: "Day" }).click();
 

@@ -13,6 +13,6 @@ export const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 export const windowAround = (day: string) => ({ from: addDays(day, -31), to: addDays(day, 31) });
 export const withinWindow = (day: string, window: { from: string; to: string }) => day >= addDays(window.from, 7) && day <= addDays(window.to, -7);
 
-export type CalendarItem = { key: string; kind: "event" | "reminder"; title: string; day: string; time: string | null; place: string | null; href?: string; id?: string; version?: number; done?: boolean };
+export type CalendarItem = { key: string; kind: "event" | "reminder" | "prayer"; title: string; day: string; time: string | null; place: string | null; href?: string; id?: string; version?: number; done?: boolean };
 /** One day's items in time order, items without a time last. */
 export const sortItems = (items: readonly CalendarItem[]) => [...items].sort((a, b) => (a.day + (a.time ?? "99:99")).localeCompare(b.day + (b.time ?? "99:99")) || a.title.localeCompare(b.title));

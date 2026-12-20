@@ -3,26 +3,29 @@ import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { listPersonalEvents } from "./personal-events";
+import { listPrayedBetween } from "./personal-prayers";
 import { listReminders, reminderRange, type Reminder } from "./personal-reminders";
 
 export type CalendarEvent = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string; location: string | null; href: string };
-export type PersonalCalendar = { events: CalendarEvent[]; reminders: Reminder[] };
+export type CalendarPrayer = { id: string; title: string; day: string };
+export type PersonalCalendar = { events: CalendarEvent[]; reminders: Reminder[]; prayers: CalendarPrayer[] };
 
 /**
  * The person's calendar for a range of days: the published events they are going to (read through each joined community's own member event list, as the
- * Events tab) and their private reminders. Events are left out while Events are off. The range is the person's calendar days; events are read with one day of margin
+ * Events tab), their private reminders, and the prayers they prayed on those days (the day a prayer was last marked "I prayed today"). Events are left out while Events are off. The range is the person's calendar days; events are read with one day of margin
  * either side so a time zone never drops one at the edge, and the screen places each by its own start.
  */
 export async function personalCalendar(db: Database, userId: string, raw: { from: string; to: string }): Promise<PersonalCalendar> {
   const parsed = reminderRange.safeParse(raw);
   if (!parsed.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
   const { from, to } = parsed.data, day = 86_400_000;
-  const [reminders, events] = await Promise.all([
+  const [reminders, prayers, events] = await Promise.all([
     listReminders(db, userId, { from, to }),
+    listPrayedBetween(db, userId, { from, to }),
     listPersonalEvents(db, userId, { from: new Date(Date.parse(`${from}T00:00:00Z`) - day).toISOString(), to: new Date(Date.parse(`${to}T00:00:00Z`) + 2 * day).toISOString() }),
   ]);
   return {
-    reminders,
+    reminders, prayers,
     events: (events ?? []).filter(({ event }) => event.rsvp === "going").map(({ event, slug }) => ({
       id: event.id, title: event.title, startsAt: event.startsAt, endsAt: event.endsAt, timeZone: event.timeZone, location: event.location ?? null,
       href: `/communities/${encodeURIComponent(slug)}/events/${event.id}`,
