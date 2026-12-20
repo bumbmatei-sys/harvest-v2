@@ -253,8 +253,8 @@ describe("files: the phone search by name", () => {
     // 105 newer files that do not match, so the old file is outside the newest 100.
     await fixture.admin.query(
       `insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status,visibility,social_upload,created_at)
-       select gen_random_uuid(),$1::uuid,'alice','workspaces/'||$1||'/files/filler-'||n,'filler-'||n||'.pdf','application/pdf',5,repeat('a',64),'ready','private',false,now() - (n || ' minutes')::interval
-       from generate_series(1,105) n`, [tenantA]);
+       select g,$1::uuid,'alice','workspaces/'||$1||'/files/'||g,'filler-'||n||'.pdf','application/pdf',5,repeat('a',64),'ready','private',false,now() - (n || ' minutes')::interval
+       from (select gen_random_uuid() g, n from generate_series(1,105) n) x`, [tenantA]);
     const pending = await insert(tenantA, "alice", "needle-pending.pdf", "uploaded");
     const foreign = await insert(tenantB, "bob", "needle-foreign.pdf", "ready");
     expect((await listFiles(fixture.db, "alice", tenantA)).map((file) => file.id), "the plain list is the newest 100").not.toContain(old);
