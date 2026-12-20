@@ -6902,6 +6902,7 @@
   },
   "ChurchNetworkSettings": {
     "linkChurch": "Link a church",
+    "intro": "Manage relationships between your ministry and other churches.",
     "empty": "No linked churches",
     "unnamed": "Ministry without a public name",
     "loadFailed": "Church links could not be loaded.",
@@ -15096,6 +15097,7 @@
     },
     "liaisons": {
       "title": "Referral contacts",
+    "intro": "Choose who receives referrals from linked churches.",
       "find": "Find people",
       "noMatch": "No people match.",
       "chosen": "Chosen",

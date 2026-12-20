@@ -138,7 +138,7 @@ test("church network: request, refusal without a public name, accept, outreach c
     await openNetwork(page, baseA);
     const card = panel(page).locator(`[data-church-outreach="${hope}"]`);
     await expect(card.locator("[data-outreach-count]")).toHaveAttribute("data-outreach-count", "1");
-    await expect(card).toContainText("1campaign");
+    await expect(card).toContainText("1 campaign");
     await expect(panel(page).locator(`[data-church-links="church-linked"] [data-church-link="${hope}"]`)).toContainText("Shares its outreach campaign count with you");
     await audit(page, "network-1440-linked", false);
 

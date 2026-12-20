@@ -10,10 +10,8 @@ import { liaisonCandidates } from "@/lib/church-referral-ui";
 import { sortMembers, type MemberAccess } from "@/lib/member-access-ui";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -60,33 +58,26 @@ export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
   }
   const names = candidates.filter((member) => chosen.has(member.userId)).map((member) => member.name ?? member.email);
 
-  return <div className="max-w-xl space-y-4" data-referral-liaisons-panel="">
-    <h3 className="text-sm font-semibold">{t("title")}</h3>
-    <Command className="h-auto rounded-lg border shadow-soft">
-      <CommandInput placeholder={t("find")} aria-label={t("find")} className="max-lg:min-h-11" />
-      <CommandList className="max-h-72">
-        <CommandEmpty>{t("noMatch")}</CommandEmpty>
-        <CommandGroup>
-          {candidates.map((member) => {
-            const on = chosen.has(member.userId), name = member.name ?? member.email;
-            return <CommandItem key={member.userId} value={`${name} ${member.email}`} data-checked={on} aria-checked={on} disabled={busy} className="min-h-11 lg:min-h-9"
-              data-liaison-candidate={member.email} onSelect={() => setChosen((current) => { const next = new Set(current); if (on) next.delete(member.userId); else next.add(member.userId); return next; })}>
-              <UserAvatar name={name} className="size-8 border" />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium break-words">{name}</span>
-                <span className="text-muted-foreground truncate text-xs">{member.email}</span>
-              </div>
-              <Check aria-hidden="true" className={cn("size-4 text-foreground", !on && "invisible")} />
-              <span className="sr-only">{on ? t("chosen") : t("notChosen")}</span>
-            </CommandItem>;
-          })}
-        </CommandGroup>
-      </CommandList>
-    </Command>
-    {error && <Alert variant="destructive" role="alert" data-liaison-error=""><AlertDescription>{error}</AlertDescription></Alert>}
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-muted-foreground text-xs" data-liaison-summary="">{names.length ? t("summary", { count: names.length, names: names.join(", ") }) : t("none")}</p>
-      <Button type="button" className="max-lg:min-h-11" disabled={!changed || busy} onClick={() => void save()} data-liaisons-save="">{busy && <Spinner />}{t("save")}</Button>
-    </div>
+  return <div data-referral-liaisons-panel="">
+    <p className="st-intro">{t("intro")}</p>
+    <section className="st-group" aria-labelledby="referral-liaisons-title">
+      <h2 id="referral-liaisons-title" className="st-group-title">{t("title")}</h2>
+      <div className="st-card">
+        {candidates.length === 0 && <div className="st-empty"><h3>{t("noMatch")}</h3></div>}
+        {candidates.map((member) => {
+          const on = chosen.has(member.userId), name = member.name ?? member.email;
+          return <button key={member.userId} type="button" className="st-item" aria-pressed={on} disabled={busy} data-liaison-candidate={member.email}
+            onClick={() => setChosen((current) => { const next = new Set(current); if (on) next.delete(member.userId); else next.add(member.userId); return next; })}>
+            <span className="st-tile"><span aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span></span>
+            <span className="st-grow"><span className="st-title">{name}</span><span className="st-detail">{member.email}</span></span>
+            <Check aria-hidden="true" className={cn("size-[18px] shrink-0 text-[var(--st-accent)]", !on && "invisible")} />
+            <span className="sr-only">{on ? t("chosen") : t("notChosen")}</span>
+          </button>;
+        })}
+      </div>
+    </section>
+    {error && <p className="st-note" role="alert" data-liaison-error="">{error}</p>}
+    <p className="st-note" data-liaison-summary="">{names.length ? t("summary", { count: names.length, names: names.join(", ") }) : t("none")}</p>
+    <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl" disabled={!changed || busy} onClick={() => void save()} data-liaisons-save="">{busy && <Spinner />}{t("save")}</Button></div>
   </div>;
 }
