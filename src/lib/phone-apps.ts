@@ -1,4 +1,4 @@
-import { Bookmark, BookOpen, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, Cloud, Compass, FileText, FolderKanban, GraduationCap, Globe, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessagesSquare, NotebookPen, Send, Settings, ShoppingBag, TextCursorInput, UsersRound, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, Clock, DollarSign, Bookmark, BookOpen, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, Cloud, Compass, FileText, FolderKanban, GraduationCap, Globe, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessagesSquare, NotebookPen, Send, Settings, ShoppingBag, TextCursorInput, UsersRound, type LucideIcon } from "lucide-react";
 import type { CompactGroup } from "./compact-phone-navigation";
 
 /**
@@ -23,7 +23,7 @@ export function defaultFavorites(audience: string | null | undefined): readonly 
 
 
 /** The tile colours of the grid, favorites and lists (theme tokens `--hv-tile-*`, theme-registry.ts). */
-export type PhoneTone = "blue" | "violet" | "rose" | "teal" | "orange" | "gold" | "slate" | "green";
+export type PhoneTone = "blue" | "violet" | "rose" | "teal" | "orange" | "gold" | "slate" | "green" | "fuchsia" | "sky" | "lime" | "indigo";
 /** One dock destination or grid app. A null `href` is a tool without a screen yet: shown disabled ("coming soon"), never invented. */
 export type PhoneApp = { id: string; /** Key under ComponentsAppShell.phoneApps. */ label: string; icon: LucideIcon; tone: PhoneTone; href: string | null; active: boolean; /** The Home favorites store accepts this id. */ pinnable: boolean };
 /**
@@ -31,18 +31,19 @@ export type PhoneApp = { id: string; /** Key under ComponentsAppShell.phoneApps.
  * which group, filtered by the viewer's role, area, audience and modules) is drawn: icon and tile colour. Nothing here decides which pages exist.
  */
 const presentation: Record<string, { icon: LucideIcon; tone: PhoneTone }> = {
-  home: { icon: House, tone: "blue" }, inbox: { icon: Inbox, tone: "blue" }, people: { icon: UsersRound, tone: "blue" },
-  projects: { icon: FolderKanban, tone: "blue" }, tasks: { icon: ListChecks, tone: "violet" }, calendar: { icon: Calendar, tone: "rose" },
-  finance: { icon: ChartColumn, tone: "green" }, giving: { icon: Heart, tone: "rose" }, social: { icon: Send, tone: "violet" },
-  newsletter: { icon: Mail, tone: "orange" }, forms: { icon: TextCursorInput, tone: "violet" }, communities: { icon: MessagesSquare, tone: "teal" },
-  courses: { icon: BookOpen, tone: "blue" }, store: { icon: ShoppingBag, tone: "orange" }, events: { icon: CalendarCheck, tone: "gold" },
-  docs: { icon: FileText, tone: "blue" }, files: { icon: Cloud, tone: "gold" }, website: { icon: Globe, tone: "teal" }, reports: { icon: ChartColumn, tone: "violet" },
+  // One app-colour map for the grid, the Create sheet and Search (founder, 20 Dec 2026): each app its own hue, no two neighbours alike.
+  home: { icon: House, tone: "blue" }, inbox: { icon: Inbox, tone: "teal" }, people: { icon: UsersRound, tone: "blue" },
+  projects: { icon: FolderKanban, tone: "gold" }, tasks: { icon: ListChecks, tone: "violet" }, calendar: { icon: Calendar, tone: "orange" },
+  finance: { icon: ChartColumn, tone: "green" }, giving: { icon: Heart, tone: "rose" }, social: { icon: Send, tone: "fuchsia" },
+  newsletter: { icon: Mail, tone: "sky" }, forms: { icon: TextCursorInput, tone: "indigo" }, communities: { icon: MessagesSquare, tone: "lime" },
+  courses: { icon: BookOpen, tone: "sky" }, store: { icon: ShoppingBag, tone: "orange" }, events: { icon: CalendarCheck, tone: "gold" },
+  docs: { icon: FileText, tone: "blue" }, files: { icon: Cloud, tone: "slate" }, website: { icon: Globe, tone: "teal" }, reports: { icon: ChartColumn, tone: "violet" },
   discover: { icon: Compass, tone: "blue" }, connect: { icon: MessagesSquare, tone: "teal" }, bible: { icon: BookOpen, tone: "gold" },
-  library: { icon: Library, tone: "blue" }, learning: { icon: GraduationCap, tone: "blue" }, notes: { icon: NotebookPen, tone: "gold" },
+  library: { icon: Library, tone: "indigo" }, learning: { icon: GraduationCap, tone: "sky" }, notes: { icon: NotebookPen, tone: "lime" },
   more: { icon: LayoutGrid, tone: "slate" },
 };
 const personalExtraPresentation: Record<string, { icon: LucideIcon; tone: PhoneTone }> = {
-  saved: { icon: Bookmark, tone: "violet" }, serving: { icon: HandHeart, tone: "rose" }, prayer: { icon: HeartHandshake, tone: "violet" }, churches: { icon: Church, tone: "teal" },
+  saved: { icon: Bookmark, tone: "violet" }, serving: { icon: HandHeart, tone: "rose" }, prayer: { icon: HeartHandshake, tone: "fuchsia" }, churches: { icon: Church, tone: "teal" },
   calendar: { icon: CalendarDays, tone: "rose" }, settings: { icon: Settings, tone: "slate" },
 };
 /** The icon and tile tone of an app id (the grid's and the Home's one drawing; an unknown id is drawn as More). */
@@ -77,3 +78,22 @@ export const personalGroupIds = ["favorites", "continueLearning", "myCommunities
 export type PersonalGroupId = typeof personalGroupIds[number];
 /** What a person pins before choosing: the reference's first tools that have a screen. */
 export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "events"];
+
+/** The app whose tile colour a create kind wears in the Create sheet (the compact model's group it belongs to). */
+export const createKindApp: Record<string, string> = {
+  task: "tasks", gift: "finance", note: "docs", message: "inbox", followUp: "tasks", document: "docs", upload: "files", event: "calendar", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
+  fundraiser: "giving", expense: "finance", socialPost: "social", adCampaign: "social", autoDm: "social", newsletter: "newsletter", automation: "newsletter",
+  article: "website", linkInBio: "website", course: "courses", digitalProduct: "store", community: "communities",
+};
+/** The app whose tile colour a search result wears. */
+export const recordKindApp: Record<string, string> = { person: "people", organization: "people", task: "tasks", doc: "docs", file: "files" };
+
+/**
+ * The Create sheet's first ten rows, in the navigation reference's order, with the reference's icon each; every row's tile colour is its app's (`createKindApp` into the one app-colour map above). `label` names the sheet's own wording where it differs from the sidebar menu (Project is the campaign kind; Expense stands alone).
+ */
+export const phoneCreateRows: Record<string, { icon: LucideIcon; label?: string }> = {
+  person: { icon: UsersRound }, task: { icon: ClipboardCheck }, gift: { icon: ChartColumn }, expense: { icon: DollarSign, label: "createExpenseOnly" }, note: { icon: NotebookPen },
+  message: { icon: Inbox }, followUp: { icon: Clock }, campaign: { icon: FolderKanban, label: "createProject" }, event: { icon: Calendar }, fundraiser: { icon: Heart },
+};
+/** The sheet's order: the reference's rows first, then the real actions it does not show; anything else follows in the menu's own order. */
+export const phoneCreateOrder = ["person", "task", "gift", "expense", "note", "message", "followUp", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;
