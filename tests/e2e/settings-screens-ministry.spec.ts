@@ -1,0 +1,139 @@
+import { mkdirSync } from "node:fs";
+import { expect as check, test, type Page } from "./helpers/test";
+import AxeBuilder from "@axe-core/playwright";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// Settings rework, part 2: Ministry profile (details with rename, public identity, branding, locations). 390 px screenshots when HARVEST_SHOTS_DIR is set.
+test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+const expect = check.configure({ timeout: 30_000 });
+const shots = process.env.HARVEST_SHOTS_DIR;
+const headers = { origin };
+
+const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
+const content = (page: Page) => dialog(page).locator("[data-settings-content]");
+async function ministry(page: Page) {
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  return tenant;
+}
+async function open(page: Page, tenant: string, key: string) {
+  await page.goto(`/workspaces/${tenant}/crm/people?settings=${key}`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await expect(dialog(page)).toBeVisible();
+  await expect(content(page).locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
+}
+async function audit(page: Page, name: string, scheme: string) {
+  await settleForAxe(page);
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${scheme}`).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${scheme} horizontal scroll`).toBe(true);
+  if (shots) { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: `${shots}/settings-${name}-390-${scheme}.png`, animations: "disabled" }); }
+}
+const profile = async (page: Page, tenant: string) => (await page.request.get(`/api/workspaces/${tenant}/profile`)).json();
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`Ministry profile screens pass axe, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const tenant = await ministry(page);
+    for (const [key, name, ready] of [
+      ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
+      ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
+      ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
+      ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
+    ] as const) {
+      await open(page, tenant, key);
+      await expect(ready(page)).toBeVisible();
+      await audit(page, name, scheme);
+    }
+  });
+}
+
+test("renaming the ministry and editing its details saves by itself", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Ministry name").fill("Grace Fellowship");
+  await content(page).getByLabel("Description").fill("A church that serves its city.");
+  await content(page).getByLabel("Website").fill("https://example.org");
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.settings?.name?.value, p.settings?.description?.value, p.settings?.website?.value]; })
+    .toEqual(["Grace Fellowship", "A church that serves its city.", "https://example.org"]);
+  expect((await (await page.request.get(`/api/workspaces`)).text())).toContain("Grace Fellowship");
+  await page.reload();
+  await expect(content(page).getByLabel("Ministry name")).toHaveValue("Grace Fellowship");
+  await expect(content(page).getByLabel("Denomination")).toBeVisible();
+  // The reference's group order, and the organisation tile instead of initials.
+  const titles = await content(page).getByRole("heading", { level: 2 }).allInnerTexts();
+  expect(titles.filter((title) => ["Ministry identity", "Public identity", "Contact information", "Regional settings"].includes(title))).toEqual(["Ministry identity", "Public identity", "Contact information", "Regional settings"]);
+  await expect(content(page).getByRole("button", { name: /^Handle and public page/ })).toBeVisible();
+  await expect(content(page).getByRole("button", { name: /^Preview public page/ })).toContainText("Draft");
+  await expect(content(page).getByText("GC", { exact: true })).toHaveCount(0);
+});
+
+test("public identity: the address shows /@handle, can be changed before publication, and public fields follow the switches", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Description").fill("Public words.");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe("Public words.");
+  await open(page, tenant, "ministry/public");
+  await expect(content(page).getByText("Your unique Harvest address is shared across your public pages, events and giving links.")).toBeVisible();
+  await expect(content(page).getByRole("button", { name: "Preview public page" })).toBeVisible();
+  await expect(content(page).getByTestId("public-address")).toContainText("/@");
+  expect(await content(page).getByTestId("public-address").innerText()).not.toMatch(/^https?:/);
+  const handle = content(page).getByLabel("Handle", { exact: true });
+  await expect(handle).toBeEnabled();
+  const next = `grace-${Date.now().toString(36)}`.slice(0, 30);
+  await handle.fill(next);
+  await expect(content(page).getByRole("status").filter({ hasText: "Available." })).toBeVisible();
+  await expect(content(page).getByTestId("public-address")).toContainText(`/@${next}`);
+  await content(page).getByRole("switch", { name: "Show ministry description" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.visibility).toBe("public");
+  await page.reload();
+  await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
+});
+
+async function addLocation(page: Page, name: string, city: string) {
+  await content(page).getByRole("button", { name: "Add location" }).click();
+  await expect(page.getByTestId("settings-back-bar").getByRole("heading", { name: "Location details" })).toBeVisible();
+  await content(page).getByLabel("Location name").fill(name);
+  await content(page).getByLabel("Country").fill("Romania");
+  await content(page).getByLabel("Street address").fill("1 Church Street");
+  await content(page).getByLabel("City").fill(city);
+}
+
+test("locations: add, list, make primary, service times, public switch and remove", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry/locations");
+  await expect(content(page).getByText("Add your campuses, addresses and service times.")).toBeVisible();
+  await addLocation(page, "Main campus", "Cluj-Napoca");
+  await content(page).getByLabel("Service times").fill("Sunday 10:00\nWednesday 19:00");
+  await expect.poll(async () => (await profile(page, tenant)).locations?.map((l: { name: string; serviceTimes: string[] }) => [l.name, l.serviceTimes])).toEqual([["Main campus", ["Sunday 10:00", "Wednesday 19:00"]]]);
+  await page.getByTestId("settings-back-bar").getByRole("button", { name: "Locations and service times" }).click();
+  const row = content(page).getByRole("button", { name: /^Main campus/ });
+  await expect(row).toContainText("Cluj-Napoca, Romania");
+  await expect(row).toContainText("Primary");
+  await addLocation(page, "Youth house", "Turda");
+  await expect.poll(async () => (await profile(page, tenant)).locations?.length).toBe(2);
+  await content(page).getByRole("button", { name: "Make primary location" }).click();
+  await expect(content(page).getByText("Primary location", { exact: true })).toBeVisible();
+  await content(page).getByRole("switch", { name: "Show on public page" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).locations?.find((l: { name: string }) => l.name === "Youth house")?.visibility).toBe("public");
+  await content(page).getByRole("button", { name: "Remove location" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove location" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).locations?.map((l: { name: string }) => l.name)).toEqual(["Main campus"]);
+  await expect(content(page).getByRole("button", { name: /^Main campus/ })).toBeVisible();
+  if (shots) await audit(page, "ministry-locations-list", "dark");
+});
+
+test("an admin sees the contact email and phone read-only, with the owner-only line", async ({ page, browser }) => {
+  const tenant = await ministry(page);
+  const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }), admin = await context.newPage();
+  const email = await signIn(admin);
+  expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers, data: { email, role: "admin" } })).status()).toBe(200);
+  await open(admin, tenant, "ministry");
+  await expect(content(admin).getByLabel("Contact email")).toHaveAttribute("readonly", "");
+  await expect(content(admin).getByLabel("Phone number")).toHaveAttribute("readonly", "");
+  await expect(content(admin).getByText("Only the owner can change the contact email and phone.")).toBeVisible();
+  await expect(content(admin).getByLabel("Website")).not.toHaveAttribute("readonly", "");
+  await open(page, tenant, "ministry");
+  await expect(content(page).getByLabel("Contact email")).not.toHaveAttribute("readonly", "");
+  await context.close();
+});

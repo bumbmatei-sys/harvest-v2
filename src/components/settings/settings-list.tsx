@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 /** Inside the Settings pop-up the lists draw as the founder's reference (settings.css); elsewhere they keep the shared kit look. */
 export const ReferenceChrome = createContext(false);
 
-type RowBase = { id: string; label: string; icon: LucideIcon; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
+type RowBase = { id: string; label: string; icon: LucideIcon; /** Replaces the icon tile (a person's avatar). */ leading?: React.ReactNode; /** Replaces the value text (a badge). */ valueNode?: React.ReactNode; /** A letter shown in the tile instead of the icon (a person's initial). */ initial?: string; /** A second, quieter line under the label (the reference's detail). */ detail?: string; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
 /** A row that opens something (`onSelect`), follows a link (`href`), turns a setting on or off (`checked`), or only shows a value. */
 export type SettingsListRow = RowBase & (
   | { kind: "open"; onSelect: () => void; disabled?: boolean }
@@ -64,9 +64,9 @@ function ListRow({ item }: { item: SettingsListRow }) {
  */
 function ReferenceRow({ item }: { item: SettingsListRow }) {
   const id = useId();
-  const tile = <span className="st-tile"><item.icon className="size-[18px]" aria-hidden="true" /></span>;
-  const label = <span className="st-grow"><span data-slot="item-title" className={cn("st-title", item.destructive && "text-destructive")}>{item.label}</span></span>;
-  const value = item.value ? <span className="st-value" data-settings-value="">{item.value}</span> : null;
+  const tile = item.leading ?? <span className="st-tile">{item.initial ? <span aria-hidden="true">{item.initial}</span> : <item.icon className="size-[18px]" aria-hidden="true" />}</span>;
+  const label = <span className="st-grow"><span data-slot="item-title" className={cn("st-title", item.destructive && "text-destructive")}>{item.label}</span>{item.detail && <span className="st-detail">{item.detail}</span>}</span>;
+  const value = item.valueNode ? <span className="st-value" data-settings-value="">{item.valueNode}</span> : item.value ? <span className="st-value" data-settings-value="">{item.value}</span> : null;
   const cls = item.destructive ? "st-item st-danger" : "st-item";
   if (item.kind === "switch") return <label htmlFor={id} className={`${cls} st-switch-row`} data-settings-row={item.id}>{tile}{label}{value}<Switch id={id} checked={item.checked} disabled={item.disabled} onCheckedChange={item.onCheckedChange} className="after:absolute after:inset-0 after:content-['']" /></label>;
   if (item.kind === "value") return <div className={cls} data-settings-row={item.id}>{tile}{label}{value}</div>;
@@ -81,7 +81,7 @@ export function SettingsList({ groups, className }: { groups: readonly SettingsL
     {groups.filter((group) => group.rows.length > 0).map((group) => {
       const heading = `${base}-${group.id}`;
       return <section key={group.id} aria-labelledby={group.label ? heading : undefined} className="st-group" data-settings-group={group.id}>
-        {group.label && <h3 id={heading} className="st-group-title">{group.label}</h3>}
+        {group.label && <h2 id={heading} className="st-group-title">{group.label}</h2>}
         <div className="st-card">{group.rows.map((item) => <ReferenceRow key={item.id} item={item} />)}</div>
       </section>;
     })}

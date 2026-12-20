@@ -56,13 +56,13 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
       writeSection(shown);
     }
   });
-  const { section: named, screen: namedScreen } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named ? namedScreen : null;
+  const { section: named, screen: namedScreen, detail: namedDetail } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named ? namedScreen : null, detail = screen !== null ? namedDetail : null;
   // Mounted from the first opening on (closing then animates as before); until then nothing of the pop-up is drawn or downloaded on the critical path.
   const [opened, setOpened] = useState(false);
   if (section !== null && !opened) setOpened(true);
   useIdlePreload(loadDialog);
   if (!opened && section === null) return null;
-  return <SettingsDialog open={section !== null} section={section} screen={screen} home={shown === settingsHome || (named !== null && section !== named)} sections={sections} shell={shell}
+  return <SettingsDialog open={section !== null} section={section} screen={screen} item={detail} home={shown === settingsHome || (named !== null && section !== named)} sections={sections} shell={shell}
     onSection={setShown} onClose={() => setShown(null)}
     onCloseAutoFocus={(event) => { const target = returnRef.current; returnRef.current = null; if (target?.isConnected) { event.preventDefault(); target.focus(); } }} />;
 }

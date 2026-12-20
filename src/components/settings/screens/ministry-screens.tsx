@@ -1,0 +1,269 @@
+/* eslint-disable @next/next/no-img-element -- the logo and cover are short-lived signed redirects from the server; not optimisable */
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Building2, ChevronRight, Copy, Eye, Globe, ImagePlus, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { FilePicker } from "@/components/docs/file-picker";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { CardField, FieldCard } from "@/components/settings/field-card";
+import { SavedStatus } from "@/components/settings/saved-status";
+import { SettingsList } from "@/components/settings/settings-list";
+import { OrgTile } from "@/components/settings/org-tile";
+import { MinistryPagePreview } from "@/components/ministry-page/ministry-page-preview";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { useMinistryPage } from "@/hooks/use-ministry-page";
+import { useRequest } from "@/hooks/use-request";
+import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
+import { audiences, type Audience } from "@/lib/audience";
+import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
+import { blankLocation, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { denominations } from "@/lib/ministry-profile";
+import { timeZoneChoices } from "@/lib/time-zone";
+import { notify } from "@/lib/toast";
+
+/** The public page's handle (the owner read of link in bio), or "" while the module is off or loading. */
+function useHandle(ministry: MinistryShell) {
+  const request = useRequest(), [handle, setHandle] = useState("");
+  useEffect(() => {
+    if (!ministry.linkInBio) return;
+    let cancelled = false;
+    void (async () => { const result = await request<{ handle: string }>(`/api/workspaces/${ministry.tenantId}/link-in-bio`, { method: "GET" }); if (!cancelled && result.ok) setHandle(result.data.handle); })();
+    return () => { cancelled = true; };
+  }, [ministry.tenantId, ministry.linkInBio, request]);
+  return handle;
+}
+
+export type MinistryShell = { tenantId: string; name: string; role: string; audience: Audience | null; timeZone?: string; linkInBio: boolean };
+const Loading = () => <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
+
+function Problem({ reload, conflict, error }: { reload: () => void; conflict?: boolean; error?: boolean }) {
+  const t = useTranslations("SettingsScreens.ministry");
+  return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{conflict ? t("conflict") : t("loadFailed")} <Button type="button" variant="link" onClick={reload}>{error || conflict ? t("reload") : t("retry")}</Button></AlertDescription></Alert>;
+}
+
+/**
+ * Ministry profile, as in the Settings reference's Ministry details: the identity card (logo, name, Change logo and cover), Ministry identity (name, type, description,
+ * denomination for a church), Contact, and the rows for Public identity, Branding and Locations. The name is the ministry's own (`workspaces.name`), renamed through its route.
+ */
+export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistryShell; onOpen: (key: string) => void }) {
+  const t = useTranslations("SettingsScreens.ministry"), kinds = useTranslations("ComponentsAudienceField"), router = useRouter(), owner = ministry.role === "owner";
+  const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
+  const handle = useHandle(ministry), [preview, setPreview] = useState(false), [name, setName] = useState(ministry.name), [audience, setAudience] = useState(ministry.audience), [zone, setZone] = useState(ministry.timeZone ?? "UTC"), [problem, setProblem] = useState<string | null>(null);
+  const send = async (path: string, body: object) => {
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (response.status === 401) { router.replace("/sign-in"); return true; }
+    if (response.ok) router.refresh();
+    return response.ok;
+  };
+  const rename = useSettingsAutosave<string>(async (value) => { const ok = await send("name", { name: value }); if (ok) page.setText("name", { value }); return ok; });
+  const type = useSettingsAutosave<Audience>((value) => send("audience", { audience: value }));
+  const zoneSave = useSettingsAutosave<string>((value) => send("time-zone", { timeZone: value }));
+  if (page.state.status === "loading") return <Loading />;
+  if (page.state.status === "error") return <Problem reload={page.reload} />;
+  const { draft, conflict, imageUrls } = page.state;
+  const text = (field: "description" | "website" | "email" | "phone" | "tradition") => draft.text[field].value;
+  const states = [rename.state, type.state, zoneSave.state, page.saving], saving = states.includes("saving") ? "saving" : states.includes("error") ? "error" : states.includes("saved") ? "saved" : "idle";
+  return <div className="max-w-xl" data-settings-screen="ministry">
+    {conflict && <Problem reload={page.reload} conflict />}
+    {problem && <p role="alert" className="mb-3 text-sm text-destructive">{problem}</p>}
+    <button type="button" className="st-identity text-start" onClick={() => onOpen("ministry/branding")}>
+      <OrgTile image={imageUrls.logo} size={49} />
+      <span className="min-w-0 flex-1"><span className="block truncate text-[17px] font-semibold tracking-tight">{name}</span><span className="mt-0.5 block text-[13px]" style={{ color: "var(--st-muted)" }}>{t("changeBranding")}</span></span>
+      <span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span>
+    </button>
+    <FieldCard title={t("identity")}>
+      <CardField label={t("name")}>{(id) => <Input id={id} value={name} maxLength={ministryPageLimits.name} required onChange={(event) => { setName(event.target.value); setProblem(null); if (event.target.value.trim()) rename.schedule(event.target.value.trim()); }} onBlur={rename.flush} />}</CardField>
+      <CardField label={t("type")}>{(id) => <NativeSelect id={id} value={audience ?? ""} onChange={(event) => { const next = event.target.value as Audience; setAudience(next); type.schedule(next); type.flush(); }}>
+        {audience === null && <NativeSelectOption value="" disabled>{t("typeNone")}</NativeSelectOption>}
+        {audiences.map((value) => <NativeSelectOption key={value} value={value}>{kinds(value)}</NativeSelectOption>)}
+      </NativeSelect>}</CardField>
+      <CardField label={t("description")}>{(id) => <Textarea id={id} value={text("description")} maxLength={ministryPageLimits.description} placeholder={t("descriptionPlaceholder")} onChange={(event) => page.setText("description", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+      {audience === "church" && <CardField label={t("denomination")}>{(id) => <NativeSelect id={id} value={text("tradition")} onChange={(event) => page.setText("tradition", { value: event.target.value }, true)}>
+        <NativeSelectOption value="">{t("denominationNone")}</NativeSelectOption>
+        {denominations.map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
+      </NativeSelect>}</CardField>}
+    </FieldCard>
+    <SettingsList groups={[{ id: "public", label: t("publicIdentity"), rows: [
+      ...(ministry.linkInBio ? [{ id: "handle", kind: "open" as const, icon: AtSign, label: t("handleAndPage"), value: handle ? `@${handle}` : undefined, onSelect: () => onOpen("ministry/public") }] : [{ id: "public", kind: "open" as const, icon: AtSign, label: t("screens.public"), onSelect: () => onOpen("ministry/public") }]),
+      { id: "preview", kind: "open" as const, icon: Eye, label: t("previewPage"), value: draft.published ? t("published") : t("draft"), onSelect: () => setPreview(true) },
+    ] }]} />
+    <FieldCard title={t("contactInformation")}>
+      <CardField label={t("email")}>{(id) => <Input id={id} type="email" dir="ltr" value={text("email")} maxLength={ministryPageLimits.email} placeholder={t("emailPlaceholder")} readOnly={!owner} onChange={(event) => page.setText("email", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+      <CardField label={t("phone")}>{(id) => <Input id={id} type="tel" dir="ltr" value={text("phone")} maxLength={ministryPageLimits.phone} readOnly={!owner} onChange={(event) => page.setText("phone", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+      <CardField label={t("website")}>{(id) => <Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+    </FieldCard>
+    <p className="st-note" style={{ marginTop: -12 }}>{t(owner ? "contactNote" : "contactOwnerOnly")}</p>
+    <FieldCard title={t("regional")}>
+      <button type="button" className="st-item" onClick={() => onOpen("ministry/locations")}><span className="st-tile"><MapPin aria-hidden="true" className="size-[18px]" /></span><span className="st-grow"><span className="st-title">{t("screens.locations")}</span></span><span className="st-value">{draft.locations.length}</span><span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span></button>
+      <CardField label={t("timeZone")}>{(id) => <NativeSelect id={id} value={zone} onChange={(event) => { setZone(event.target.value); zoneSave.schedule(event.target.value); zoneSave.flush(); }}>
+        {timeZoneChoices(zone).map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
+      </NativeSelect>}</CardField>
+    </FieldCard>
+    <SavedStatus state={saving} />
+    <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />
+  </div>;
+}
+
+/**
+ * Ministry profile → Branding, as in the Settings reference: the logo tile with its text button, the Cover image banner with Change cover, Preview public page and the
+ * footnote about the personal theme. Logo and cover are chosen from the ministry's Files.
+ */
+export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }) {
+  const t = useTranslations("SettingsScreens.ministry"), images = useTranslations("MinistryPage.images"), request = useRequest(), owner = ministry.role === "owner";
+  const page = useMinistryPage(ministry.tenantId, owner, ministry.name), [picking, setPicking] = useState<"logo" | "cover" | null>(null), [preview, setPreview] = useState(false);
+  if (page.state.status === "loading") return <Loading />;
+  if (page.state.status === "error") return <Problem reload={page.reload} />;
+  const { draft, imageUrls, conflict } = page.state;
+  async function pick(field: "logo" | "cover", file: { id: string }) {
+    const result = await request<{ url: string }>(`/api/workspaces/${ministry.tenantId}/files/${file.id}/download`, { method: "GET" });
+    page.setImage(field, { value: file.id }, result.ok ? result.data.url : null);
+  }
+  return <div className="max-w-xl" data-settings-screen="ministry/branding">
+    {conflict && <Problem reload={page.reload} conflict />}
+    <div className="st-upload" data-ministry-image="logo">
+      <OrgTile image={imageUrls.logo} size={82} />
+      <div className="flex flex-wrap justify-center">
+        <button type="button" className="st-textbtn" onClick={() => setPicking("logo")}><ImagePlus aria-hidden="true" className="size-4" />{t(draft.images.logo.value ? "changeLogo" : "uploadLogo")}</button>
+        {draft.images.logo.value && <button type="button" className="st-textbtn st-danger" onClick={() => page.setImage("logo", { value: null }, null)}><Trash2 aria-hidden="true" className="size-4" />{images("remove.logo")}</button>}
+      </div>
+    </div>
+    <section className="st-group" data-ministry-image="cover">
+      <h2 className="st-group-title">{t("fields.cover")}</h2>
+      <div className="st-banner">{imageUrls.cover && <img src={imageUrls.cover} alt={images("coverAlt")} />}</div>
+      <div className="st-toolbar">
+        <button type="button" className="st-button" onClick={() => setPicking("cover")}><ImagePlus aria-hidden="true" className="size-4" />{t("changeCover")}</button>
+        {draft.images.cover.value && <button type="button" className="st-button" onClick={() => page.setImage("cover", { value: null }, null)}>{t("removeCover")}</button>}
+      </div>
+    </section>
+    <div className="st-stack"><button type="button" className="st-button" onClick={() => setPreview(true)}><Eye aria-hidden="true" className="size-4" />{t("previewPage")}</button></div>
+    <p className="st-note"><Palette aria-hidden="true" className="size-[15px]" />{t("brandingNote")}</p>
+    <SavedStatus state={page.saving} />
+    <FilePicker open={picking !== null} onOpenChange={(open) => { if (!open) setPicking(null); }} tenantId={ministry.tenantId} imagesOnly title={images(picking === "cover" ? "pick.cover" : "pick.logo")} onPick={(file) => { if (picking) void pick(picking, file); }} />
+    <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />
+  </div>;
+}
+
+/**
+ * Ministry profile → Locations, as in the Settings reference: an intro, a Locations card (pin tile, name, "City, Country", Primary) and Add location; a row opens that
+ * location's details (`ministry/locations/<key>`): the Location details field card, Gatherings (service times, one per line), Show on public page, Make primary and Remove.
+ * Everything saves with the page, by itself.
+ */
+export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: MinistryShell; item: string | null; onOpen: (key: string) => void }) {
+  const t = useTranslations("SettingsScreens.ministry.locations"), router = useRouter();
+  const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
+  const [removing, setRemoving] = useState(false);
+  if (page.state.status === "loading") return <Loading />;
+  if (page.state.status === "error") return <Problem reload={page.reload} />;
+  const { draft, conflict } = page.state, locations = draft.locations, church = ministry.audience === "church";
+  const setLocations = (next: LocationDraft[]) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: next }), true);
+  const current = item ? locations.find((l) => l.key === item) : undefined;
+  if (item && !current) return <p className="st-note" role="status">{t("notFound")}</p>;
+  if (current) {
+    const patch = (change: Partial<LocationDraft>) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: d.locations.map((l) => l.key === current.key ? { ...l, ...change } : l) }));
+    const field = (key: "name" | "country" | "address1" | "address2" | "city" | "region" | "postalCode", auto: string) => <CardField key={key} label={t(`fields.${key}`)}>{(id) =>
+      <Input id={id} autoComplete={auto} maxLength={key === "name" ? ministryPageLimits.locationName : key === "country" ? ministryPageLimits.country : key === "city" ? ministryPageLimits.city : key === "region" ? ministryPageLimits.region : key === "postalCode" ? ministryPageLimits.postalCode : ministryPageLimits.address}
+        value={current[key]} onChange={(event) => patch({ [key]: event.target.value })} onBlur={page.flush} />}</CardField>;
+    return <div className="max-w-xl" data-settings-screen="ministry/location">
+      {conflict && <Problem reload={page.reload} conflict />}
+      <FieldCard title={t("details")}>{field("name", "organization")}{field("country", "country-name")}{field("address1", "address-line1")}{field("address2", "address-line2")}{field("city", "address-level2")}{field("region", "address-level1")}{field("postalCode", "postal-code")}</FieldCard>
+      <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>
+      <p className="st-note" style={{ marginTop: -12 }}>{t("gatheringsNote")}</p>
+      <SettingsList groups={[{ id: "listing", label: t("listing"), rows: [{ id: "public", kind: "switch", icon: Eye, label: t("showOnPage"), detail: t("showOnPageDetail"), checked: current.visibility === "public", onCheckedChange: (on) => { patch({ visibility: on ? "public" : "staff" }); page.flush(); } }] }]} />
+      <div className="st-stack">
+        {current.primary ? <span className="st-tag"><Star aria-hidden="true" className="size-3.5" />{t("primaryTag")}</span>
+          : <button type="button" className="st-button" onClick={() => { setLocations(withPrimary(locations, current.key)); notify.success(t("primaryUpdated")); }}>{t("makePrimary")}</button>}
+        <button type="button" className="st-textbtn st-danger" onClick={() => setRemoving(true)}>{t("remove")}</button>
+      </div>
+      <SavedStatus state={page.saving} />
+      <ConfirmDialog tone="destructive" open={removing} onOpenChange={setRemoving} title={t("removeTitle")} description={t("removeDescription")} cancelLabel={t("cancel")} confirmLabel={t("remove")}
+        onConfirm={() => { setRemoving(false); setLocations(withoutLocation(locations, current.key)); onOpen("ministry/locations"); router.refresh(); }} />
+    </div>;
+  }
+  const rows = locations.map((l) => ({ id: l.key, kind: "open" as const, icon: MapPin, label: l.name || t("unnamed"), detail: [l.city, l.country].filter(Boolean).join(", ") || undefined, value: l.primary ? t("primary") : undefined, onSelect: () => onOpen(`ministry/locations/${l.key}`) }));
+  return <div className="max-w-xl" data-settings-screen="ministry/locations">
+    {conflict && <Problem reload={page.reload} conflict />}
+    <p className="st-intro">{t(church ? "introChurch" : "intro")}</p>
+    {rows.length > 0 ? <SettingsList groups={[{ id: "locations", label: t("title"), rows }]} />
+      : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><MapPin aria-hidden="true" className="size-[22px]" /></span><h3>{t("emptyTitle")}</h3><p>{t("emptyDescription")}</p></div></div>}
+    <div className="st-stack"><button type="button" className="st-button" disabled={locations.length >= ministryPageLimits.locations}
+      onClick={() => { const added = blankLocation(locations.length === 0); setLocations([...locations, added]); onOpen(`ministry/locations/${added.key}`); }}><Plus aria-hidden="true" className="size-[17px]" />{t("add")}</button></div>
+    <SavedStatus state={page.saving} />
+  </div>;
+}
+
+type Bio = { publicOrigin: string; handle: string; handleLocked: boolean; status: "draft" | "published"; version: number; draft: unknown };
+/**
+ * Ministry profile → Public identity: the handle (permanent once published, with the copyable /@handle address), the page's status, which fields appear on the public
+ * page (each switch is that field's visibility; contact email and phone only an owner can make public) and a row to the public page editor for its sections.
+ */
+export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) {
+  const t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
+  const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
+  const [preview, setPreview] = useState(false), [bio, setBio] = useState<Bio | "error" | null>(ministry.linkInBio ? null : "error"), [handle, setHandle] = useState(""), [check, setCheck] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean } | null>(null);
+  const endpoint = `/api/workspaces/${ministry.tenantId}/link-in-bio`, bioRef = useRef<Bio | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!ministry.linkInBio) return;
+    let cancelled = false;
+    void (async () => { const result = await request<Bio>(endpoint, { method: "GET" }); if (cancelled) return; if (result.ok) { bioRef.current = result.data; setBio(result.data); setHandle(result.data.handle); } else setBio("error"); })();
+    return () => { cancelled = true; };
+  }, [endpoint, ministry.linkInBio, request]);
+  const handleSave = useSettingsAutosave<string>(async (value) => {
+    const current = bioRef.current;
+    if (!current) return false;
+    const result = await request<Bio>(endpoint, { method: "PUT", body: { version: current.version, handle: value, definition: current.draft } });
+    if (!result.ok) return false;
+    bioRef.current = result.data; setBio(result.data);
+    return true;
+  });
+  if (page.state.status === "loading" || bio === null) return <Loading />;
+  if (page.state.status === "error") return <Problem reload={page.reload} />;
+  const { draft, conflict } = page.state, locked = bio !== "error" && bioHandleLocked(bio);
+  function typed(value: string) {
+    const next = value.toLowerCase().trim();
+    setHandle(next);
+    if (timer.current) clearTimeout(timer.current);
+    const local = handleProblem(next);
+    if (local) { setCheck({ value: next, problem: local, checking: false }); return; }
+    if (bio !== null && bio !== "error" && next === bio.handle) { setCheck(null); return; }
+    timer.current = setTimeout(async () => {
+      setCheck({ value: next, problem: null, checking: true });
+      const result = await request<{ problem: HandleProblem | "taken" | null }>(`${endpoint}/handle?handle=${encodeURIComponent(next)}`, { method: "GET" });
+      const found = result.ok ? result.data.problem : null;
+      setCheck({ value: next, problem: found, checking: false });
+      if (!found) handleSave.schedule(next);
+    }, 350);
+  }
+  const shown = check?.value === handle ? check : null, address = `${bio !== "error" ? bio.publicOrigin : ""}${bioPath(handle)}`;
+  const flag = (field: "description" | "website" | "email" | "phone") => ({ id: field, kind: "switch" as const, icon: field === "website" ? Globe : field === "description" ? Building2 : Eye, label: t(`show.${field}`),
+    checked: draft.text[field].visibility === "public", disabled: (field === "email" || field === "phone") && !owner || !draft.text[field].value.trim(),
+    onCheckedChange: (on: boolean) => page.setText(field, { visibility: on ? "public" : "staff" }, true) });
+  return <div className="max-w-xl" data-settings-screen="ministry/public">
+    {conflict && <Problem reload={page.reload} conflict />}
+    <p className="st-intro">{t("publicIntro")}</p>
+    {bio !== "error" && <FieldCard title={t("handleGroup")}>
+      <CardField label={t("handle")}>{(id) => <div className="flex items-center gap-1 text-[17px]"><AtSign aria-hidden="true" className="size-[17px] shrink-0" style={{ color: "var(--st-muted)" }} />
+        <Input id={id} dir="ltr" autoCapitalize="off" autoComplete="off" spellCheck={false} maxLength={30} value={handle} disabled={locked} aria-describedby="ministry-handle-status" onChange={(event) => typed(event.target.value)} onBlur={handleSave.flush} /></div>}</CardField>
+      <div className="px-4 pb-2 pt-1"><p id="ministry-handle-status" role="status" className="text-xs" style={{ color: shown?.problem ? "var(--st-red)" : "var(--st-muted)" }}>
+        {locked ? problems("handleLocked") : shown?.problem ? problems(`problems.${shown.problem}`) : shown?.checking ? problems("handleChecking") : shown ? problems("handleAvailable") : t("handleHint")}</p></div>
+      <div className="st-linkbox"><span data-testid="public-address" data-full-address={address}>{address.replace(/^https?:\/\//, "")}</span>
+        <button type="button" className="st-round" aria-label={t("copyAddress")} onClick={() => { void navigator.clipboard.writeText(address).then(() => notify.success(t("copied")), () => notify.error(t("copyFailed"))); }}><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
+    </FieldCard>}
+    <SettingsList groups={[
+      { id: "page", label: t("publicPage"), rows: [
+        ...(bio !== "error" ? [{ id: "status", kind: "link" as const, icon: Globe, label: t("publicationStatus"), value: bio.status === "published" ? t("published") : t("draft"), href: `/workspaces/${ministry.tenantId}/link-in-bio` }] : []),
+        { id: "preview", kind: "open" as const, icon: Eye, label: t("previewPage"), onSelect: () => setPreview(true) },
+        ...(bio !== "error" ? [{ id: "editor", kind: "link" as const, icon: PenLine, label: t("editSections"), href: `/workspaces/${ministry.tenantId}/link-in-bio` }] : []),
+      ] },
+      { id: "information", label: t("publicInformation"), rows: (["description", "website", ...(owner ? ["email", "phone"] as const : [])] as const).map(flag) },
+    ]} />
+    <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{bio !== "error" ? t("handleNote") : t("visibilityNote")}</p>
+    <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={page.state.imageUrls.logo} cover={page.state.imageUrls.cover} />
+    <SavedStatus state={[page.saving, handleSave.state].includes("saving") ? "saving" : [page.saving, handleSave.state].includes("error") ? "error" : [page.saving, handleSave.state].includes("saved") ? "saved" : "idle"} />
+  </div>;
+}
