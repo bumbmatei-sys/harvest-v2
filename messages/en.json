@@ -1954,9 +1954,10 @@
     "phoneChips": "Show tasks",
     "phoneFilters": "Filters",
     "phoneChip": {
-      "today": "Today",
-      "upcoming": "Upcoming",
       "all": "All",
+      "today": "Today",
+      "overdue": "Overdue",
+      "upcoming": "Upcoming",
       "done": "Completed"
     },
     "dueFilters": {

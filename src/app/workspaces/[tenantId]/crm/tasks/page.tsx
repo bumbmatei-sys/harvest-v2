@@ -5,7 +5,7 @@ import { ListChecks } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { listTasks } from "@/server/crm-tasks";
+import { listTasks, taskBucketCounts } from "@/server/crm-tasks";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { parseTaskQuery, taskQuery, taskQueryParams } from "@/lib/crm-tasks";
@@ -13,7 +13,7 @@ import { AccessState } from "@/components/access-state";
 import { RecordPagination } from "@/components/crm/record-pagination";
 import { TaskDialog } from "@/components/crm/tasks/task-dialog";
 import { TaskRows } from "@/components/crm/tasks/task-rows";
-import { TaskToolbar } from "@/components/crm/tasks/task-toolbar";
+import { TaskMoreSheet, TaskToolbar } from "@/components/crm/tasks/task-toolbar";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +41,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
     if (error instanceof AccessError && error.status === 400) return listTasks(db, session.user.id, tenantId, taskQuery.parse({})).then((data) => ({ ...data, notice: true }));
     throw error;
   });
+  const counts = await taskBucketCounts(db, session.user.id, tenantId, query).catch(() => undefined);
   const writable = can(workspace.role, "tasks:write"), base = `/workspaces/${tenantId}/crm/tasks`;
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the chips, then the count line.
@@ -50,12 +51,13 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
       <div {...phoneListFlat}><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ListChecks className="size-3.5" aria-hidden="true" />{t("crm")}</div>
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("tasks")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge></h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("tasksDescription")}</p>
-        <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { count: result.total })}</p></div>
-      {writable && <div {...phoneListSlot("actions")} className="flex shrink-0 items-center"><TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} phoneTrigger /></div>}
+        <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden [[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: result.total })}</p></div>
+      <div {...phoneListSlot("actions")} className="flex shrink-0 items-center"><TaskMoreSheet title={t("tasks")} query={query} members={result.members} currentUserId={session.user.id} />
+        {writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} phoneTrigger />}</div>
     </div>
     {(!parsed.success || "notice" in result) && <Alert variant="destructive"><AlertDescription>{t("invalidFiltersNotice")}</AlertDescription></Alert>}
     {!writable && <Alert><AlertDescription>{t("viewOnlyTasks")}</AlertDescription></Alert>}
-    <TaskToolbar query={query} members={result.members} currentUserId={session.user.id} />
+    <TaskToolbar query={query} members={result.members} currentUserId={session.user.id} counts={counts} />
     </PhoneListHead>
     {result.tasks.length ? <div className="space-y-3">
       <Card className="py-4 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none"><CardContent className="px-4 phone-list:px-0">

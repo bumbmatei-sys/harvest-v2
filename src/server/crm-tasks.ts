@@ -446,6 +446,25 @@ export function listTasks(db: Database, userId: string, workspace: string, query
 }
 
 /**
+ * The four counts behind the phone Tasks cards (Today, Overdue, Upcoming, Completed), over the list's assignee, link and project filters but not its
+ * search, status or due choice. Each is the same predicate the list uses for that chip, so a card and the list it opens always agree.
+ */
+export function taskBucketCounts(db: Database, userId: string, workspace: string, query: TaskQuery) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
+    const now = new Date(), members = await loadMembers(tx, tenantId);
+    const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt));
+    const buckets = { today: { status: "open", due: "today" }, overdue: { status: "open", due: "overdue" }, upcoming: { status: "open", due: "upcoming" }, done: { status: "done", due: "" } } as const;
+    const counts = { today: 0, overdue: 0, upcoming: 0, done: 0 };
+    for (const key of Object.keys(buckets) as (keyof typeof buckets)[]) {
+      const next = { ...query, ...buckets[key], q: "", page: 1 };
+      const [{ total }] = await tx.select({ total: count() }).from(crmTasks).where(and(base, statusFilter(next.status), ...await taskFilters(tx, userId, tenantId, next, members, now)));
+      counts[key] = total;
+    }
+    return counts;
+  });
+}
+
+/**
  * The board: To do, In progress and Done over the list filters. A project board orders each open column by board position; the all-tasks board
  * by due date. Open columns show up to 200 cards; Done the 50 most recently completed per page (`donePage`). `total` counts the whole column.
  */
