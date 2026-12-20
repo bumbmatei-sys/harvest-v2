@@ -16,10 +16,14 @@ export async function openSection(page: Page, name: string) {
 export const pageMenuTrigger = (page: Page) => page.locator("[data-section-page-menu]:visible");
 /** Phones (R1): the pages of the open app are the page picker under the title, links in a row; desktop keeps the breadcrumb dropdown. */
 const onPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 1024;
-export const phonePicker = (page: Page) => page.locator("[data-phone-page-picker]");
+/** The app's pages on a phone: the sheet the title opens (the header title's "People ▾"), drawn only while open. */
+export const phonePicker = (page: Page) => page.locator("[data-phone-pages]");
 /** Opens the title dropdown when it is closed. */
 export async function openPageMenu(page: Page) {
-  if (onPhone(page)) { await expect(phonePicker(page), "the app's page picker").toBeVisible(); return; }
+  if (onPhone(page)) {
+    if (!(await phonePicker(page).isVisible())) await page.locator("[data-phone-identity]").click();
+    await expect(phonePicker(page), "the app's page picker").toBeVisible(); return;
+  }
   const trigger = pageMenuTrigger(page).first();
   // The dropdown must be there: an absence check ("the menu does not list X") is only real when the menu is drawn, so a missing one fails here.
   await expect(trigger, "the section's title dropdown").toBeVisible();
@@ -77,7 +81,7 @@ export async function pageLink(page: Page, name: string, where: { section: strin
 /** Phone: the bottom bar, the top row of sections, and the open section's other pages (the earlier floating page pill row, or with the unified menu the title dropdown of the screen). */
 export const phoneBar = (page: Page) => page.getByRole("navigation", { name: "Main menu" });
 /** The phone page picker under the title (R1): the open app's pages, shown only when it has several. */
-export const phoneTopRow = (page: Page) => page.locator("[data-phone-page-picker]");
+export const phoneTopRow = (page: Page) => page.locator("[data-phone-pages]");
 export const phonePages = (page: Page) => page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });
 /** One entry of the open section's other pages on a phone: the title dropdown's entry (opened first) with the unified menu, the dock's page pill before; the first one when no name is given. */
 export async function phonePageEntry(page: Page, name?: string) {
