@@ -31,19 +31,18 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
       throw error;
     }
   };
-  const like = q.toLowerCase();
   const [people, companies, tasks, documents, stored] = await Promise.all([
     guarded(() => searchContactsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
     guarded(() => searchCompaniesByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
-    guarded(() => listTasks(db, user, tenantId, taskQuery.parse({ q, status: "all", assignee: "any" }))),
+    guarded(() => listTasks(db, user, tenantId, taskQuery.parse({ q, status: "all", assignee: "any" }), { limit: PHONE_SEARCH_CAP })),
     guarded(() => listDocs(db, user, tenantId, { q })),
-    guarded(() => listFiles(db, user, tenantId)),
+    guarded(() => listFiles(db, user, tenantId, { name: q, limit: PHONE_SEARCH_CAP })),
   ]);
   return [
     ...(people?.rows ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "person", title: row.name, href: `${base}/crm/people/${row.id}` })),
     ...(companies?.rows ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "organization", title: row.name, href: `${base}/crm/companies/${row.id}` })),
-    ...(tasks?.tasks ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "task", title: row.title, href: `${base}/crm/tasks?status=all&assignee=any&q=${encodeURIComponent(q)}` })),
+    ...(tasks?.tasks ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "task", title: row.title, href: `${base}/crm/tasks?status=all&assignee=any&q=${encodeURIComponent(q)}` })),
     ...(documents?.docs ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "doc", title: row.title, href: `${base}/docs/${row.id}` })),
-    ...(stored ?? []).filter((file) => file.name.toLowerCase().includes(like)).slice(0, PHONE_SEARCH_CAP).map((file): PhoneSearchHit => ({ id: file.id, kind: "file", title: file.name, href: `${base}/files` })),
+    ...(stored ?? []).map((file): PhoneSearchHit => ({ id: file.id, kind: "file", title: file.name, href: `${base}/files` })),
   ];
 }
