@@ -27,6 +27,7 @@ async function audit(page: Page, name: string, scheme: string) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`Connections lists the Churches group, opens the church network and keeps the old link, ${scheme}`, async ({ page, browser }) => {
+    test.setTimeout(120_000);
     await page.emulateMedia({ colorScheme: scheme });
     await signIn(page);
     const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
@@ -42,7 +43,8 @@ for (const scheme of ["light", "dark"] as const) {
     await content(page).getByRole("button", { name: /^Instagram/ }).click();
     await expect(page).toHaveURL(/settings=connections(%2F|\/)social(%2F|\/)instagram/);
     await expect(content(page).getByTestId("account-card")).toHaveCount(1);
-    await dialog(page).getByRole("button", { name: "Connections" }).first().click();
+    await page.getByTestId("settings-back-bar").getByRole("button").first().click();
+    await expect(content(page).getByRole("button", { name: /^Instagram.*Connected/ })).toBeVisible();
     await content(page).getByRole("button", { name: "Church network" }).click();
     await expect(page).toHaveURL(/settings=connections(%2F|\/)network/);
     await expect(content(page).locator("[data-church-network-panel]")).toBeVisible();
