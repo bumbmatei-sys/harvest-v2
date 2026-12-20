@@ -85,6 +85,6 @@ export default async function CampaignsPage({ params, searchParams }: {
       <PaginationItem><span className="px-3 text-sm text-muted-foreground">{t("page", { page: result.page })}</span></PaginationItem>
       {result.page * result.pageSize < result.total && <PaginationItem><Button variant="outline" className="h-11 lg:h-9" asChild><Link href={`${root}?page=${result.page + 1}`}>{t("next")}</Link></Button></PaginationItem>}
     </PaginationContent></Pagination>}
-    <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><LockKeyhole className="size-3.5" aria-hidden="true" />{t("private")}</p>
+    <p className="flex items-center gap-1.5 text-xs text-muted-foreground [[data-unified-phone]_&]:max-lg:hidden"><LockKeyhole className="size-3.5" aria-hidden="true" />{t("private")}</p>
   </PhoneListHead>;
 }

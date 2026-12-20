@@ -4,10 +4,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CalendarDays, ChevronRight, Flag, Search } from "lucide-react";
+import { ChevronRight, Flag, FolderKanban, Search } from "lucide-react";
 
 
-import { Card, CardContent } from "@/components/ui/card";
+import { AppTile } from "@/components/phone-nav/app-dock";
+import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
@@ -38,18 +39,25 @@ export function CampaignPhoneList({ rows, root, total }: { rows: CampaignPhoneRo
       <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
     <div {...phoneListSlot("chips")}><ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0"
       chips={chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: view === key, onSelect: () => setView(key) }))} /></div>
-    <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("count", { count: view === "all" && !needle ? total : visible.length })}</p>
+    <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("count", { count: view === "all" && !needle ? total : visible.length })}</span></p>
     {visible.length ? <ul className="grid gap-3" aria-label={t("title")}>
-      {visible.map((campaign) => <li key={campaign.id} data-campaign-card={campaign.name}>
-        <Link href={`${root}/${campaign.id}`} className="block rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <Card className="gap-0 py-0"><CardContent className="flex min-h-14 items-center gap-3 px-4 py-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><CalendarDays className="size-5" aria-hidden="true" /></span>
-            <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium">{campaign.name}</span>
-              <span className="block text-xs text-muted-foreground">{t("listRow", { type: t(`types.${campaign.type}`), status: t(`statuses.${campaign.status}`) })}</span></span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </CardContent></Card>
-        </Link>
-      </li>)}
+      {visible.map((campaign) => {
+        const percent = campaign.progress && campaign.progress.total > 0 ? Math.round((campaign.progress.done / campaign.progress.total) * 100) : null;
+        return <li key={campaign.id} data-campaign-card={campaign.name}>
+          <Link href={`${root}/${campaign.id}`} className="bg-card block rounded-[14px] border px-3.5 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <span className="flex min-h-11 items-center gap-3">
+              <AppTile app={{ icon: FolderKanban, tone: "blue" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
+              <span className="min-w-0 flex-1"><span className="block break-words text-[15px] font-semibold">{campaign.name}</span>
+                <span className="text-muted-foreground block text-xs">{t("listRow", { type: t(`types.${campaign.type}`), status: t(`statuses.${campaign.status}`) })}</span></span>
+              <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+            </span>
+            {percent !== null && <span className="mt-3 flex flex-col gap-1.5">
+              <Progress value={percent} aria-label={t("percentComplete", { percent })} className="h-1.5" />
+              <span className="text-muted-foreground text-xs">{t("percentComplete", { percent })}</span>
+            </span>}
+          </Link>
+        </li>;
+      })}
     </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("emptyTitle")} />}
   </div>;
 }
