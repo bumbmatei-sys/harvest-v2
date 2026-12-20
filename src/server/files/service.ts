@@ -26,7 +26,6 @@ function requireWriter(role: string) {
   if (!["owner", "admin", "member"].includes(role)) throw new AccessError(403, message("Errors.yourRoleCannotUploadFiles"));
 }
 /**
-
  * The workspace's newest 100 files. With `name`, only ready, non-social files whose name contains it (at most `limit`, default 5), so the phone search can find a file
  * older than the newest 100. `catalog` narrows it to what a course or download may use: ready files that are not social uploads (owners and admins can
  * read those rows, but the catalogue refuses them).
