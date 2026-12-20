@@ -1887,3 +1887,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 ### Quick create B: Invite someone, Note, QR code (20 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`). Same shell as Quick create A (`QuickSheet` over the shared `PhoneSheet`; shadcn `Field`, `Input`, `Textarea`, `NativeSelect`, `Button`; the existing `RecordPicker` for the note's person). The QR code is drawn with the `qrcode` package the event check-in pass already uses (dark on white, the HC-03 export colours) and shown inside a plain bordered `div`; no new component library and no new route.
+
+### Quick create C: New message (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`, "New message"). Same shell as Quick create A and B (`QuickSheet` over the shared `PhoneSheet`; shadcn `Field`, `Input`, `Textarea`, `NativeSelect`, `Button`). The person list reuses the pattern and the avatar (`UserAvatar`) of the communities' own New message dialog (`src/components/communities/chat/dm-new-message-dialog.tsx`, derived from the founder-supplied chat app, see its header) and its request helpers (`dm-api.ts`); nothing is hand-rolled beyond layout classes. The row is added by `withMessageCreate` (`src/lib/navigation.ts`), only when `messageCommunities` (`src/server/message-communities.ts`) finds a community where the member can start a message.

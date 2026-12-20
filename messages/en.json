@@ -16564,6 +16564,13 @@
     "qrInvalid": "Enter a public link that starts with https://.",
     "qrFor": "QR code for {url}",
     "downloadPng": "PNG",
-    "downloadSvg": "SVG"
+    "downloadSvg": "SVG",
+    "messageTitle": "New message",
+    "to": "To",
+    "community": "Community",
+    "message": "Message",
+    "messageEmpty": "Write a message first",
+    "messageSent": "Message sent to {name}",
+    "messageNote": "Sent inside Harvest as a private message. Nothing leaves the app."
   }
 }

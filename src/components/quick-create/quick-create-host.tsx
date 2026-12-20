@@ -2,6 +2,7 @@
 import type { QuickCreate } from "@/lib/quick-create";
 import { QuickGift } from "./quick-gift";
 import { QuickInvite } from "./quick-invite";
+import { QuickMessage } from "./quick-message";
 import { QuickNote } from "./quick-note";
 import { QuickQr } from "./quick-qr";
 import { QuickTask } from "./quick-task";
@@ -15,5 +16,6 @@ export function QuickCreateHost({ create, onClose }: { create: QuickCreate | nul
   if (kind === "invite") return <QuickInvite key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "note") return <QuickNote key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "qr") return <QuickQr key={kind} tenantId={tenantId} onClose={onClose} />;
+  if (kind === "message") return <QuickMessage key={kind} communities={create.communities ?? []} onClose={onClose} />;
   return null;
 }
