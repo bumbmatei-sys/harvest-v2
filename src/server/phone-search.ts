@@ -1,0 +1,49 @@
+import { z } from "zod";
+import type { Database } from "@/db/client";
+import { withTenant } from "@/server/tenancy";
+import { AccessError } from "@/server/permissions";
+import { searchContactsByName } from "@/server/contacts";
+import { searchCompaniesByName } from "@/server/companies";
+import { listTasks } from "@/server/crm-tasks";
+import { listDocs } from "@/server/docs";
+import { listFiles } from "@/server/files/service";
+import { taskQuery } from "@/lib/crm-tasks";
+
+export const PHONE_SEARCH_CAP = 5;
+export type PhoneSearchKind = "person" | "organization" | "task" | "doc" | "file";
+export type PhoneSearchHit = { id: string; kind: PhoneSearchKind; title: string; href: string };
+export const phoneSearchKinds: readonly PhoneSearchKind[] = ["person", "organization", "task", "doc", "file"];
+
+/**
+ * The phone's global search over records: a read-only fan-out over the existing list and search functions. Each source runs its own permission check inside its own
+ * function; a source this person may not read (403/404) simply contributes nothing, and nothing here widens what any module already returns. Modules without a query
+ * (events, campaigns, giving ...) are not searched: the phone sheet lists their apps from the navigation model instead.
+ */
+export async function searchWorkspaceRecords(db: Database, user: string, tenantId: string, raw: string): Promise<PhoneSearchHit[]> {
+  const q = raw.trim().slice(0, 100);
+  if (q.length < 2) return [];
+  // Membership first: a caller who is not in this ministry is refused here; a member who may read none of the sources gets an empty list.
+  await withTenant(db, user, z.uuid().parse(tenantId), "workspace:read", async () => undefined);
+  const base = `/workspaces/${tenantId}`;
+  const guarded = async <T,>(read: () => Promise<T>): Promise<T | null> => {
+    try { return await read(); } catch (error) {
+      if (error instanceof AccessError && [403, 404].includes(error.status)) return null;
+      throw error;
+    }
+  };
+  const like = q.toLowerCase();
+  const [people, companies, tasks, documents, stored] = await Promise.all([
+    guarded(() => searchContactsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
+    guarded(() => searchCompaniesByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
+    guarded(() => listTasks(db, user, tenantId, taskQuery.parse({ q, status: "all", assignee: "any" }))),
+    guarded(() => listDocs(db, user, tenantId, { q })),
+    guarded(() => listFiles(db, user, tenantId)),
+  ]);
+  return [
+    ...(people?.rows ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "person", title: row.name, href: `${base}/crm/people/${row.id}` })),
+    ...(companies?.rows ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "organization", title: row.name, href: `${base}/crm/companies/${row.id}` })),
+    ...(tasks?.tasks ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "task", title: row.title, href: `${base}/crm/tasks?status=all&assignee=any&q=${encodeURIComponent(q)}` })),
+    ...(documents?.docs ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "doc", title: row.title, href: `${base}/docs/${row.id}` })),
+    ...(stored ?? []).filter((file) => file.name.toLowerCase().includes(like)).slice(0, PHONE_SEARCH_CAP).map((file): PhoneSearchHit => ({ id: file.id, kind: "file", title: file.name, href: `${base}/files` })),
+  ];
+}
