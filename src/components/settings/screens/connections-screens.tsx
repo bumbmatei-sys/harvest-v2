@@ -15,7 +15,7 @@ import { connectionParts } from "@/lib/settings-sections";
  */
 export function ConnectionsScreens({ shell, screen, item, onOpen }: { shell: SettingsShell & { tenantId: string }; screen: string | null; item?: string | null; onOpen: (key: string) => void }) {
   const list = useTranslations("SettingsDialog.screens"), parts = connectionParts(shell.role, shell.features);
-  if (screen === "social" && parts.social) return <SocialNetworks tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={false} platform={item ?? null} onOpen={onOpen} />;
+  if (screen === "social" && item && parts.social) return <SocialNetworks tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={false} platform={item ?? null} onOpen={onOpen} />;
   if (screen === "network" && parts.network) return <div className="max-w-xl" data-settings-screen="connections/network"><ChurchNetworkPanel tenantId={shell.tenantId} /></div>;
   if (screen === "referrals" && parts.referrals) return <div className="max-w-xl" data-settings-screen="connections/referrals"><ReferralLiaisonsPanel tenantId={shell.tenantId} /></div>;
   const churches = [

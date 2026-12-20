@@ -28,6 +28,7 @@ async function audit(page: Page, name: string, scheme: string) {
 for (const scheme of ["light", "dark"] as const) {
   test(`Connections lists the Churches group, opens the church network and keeps the old link, ${scheme}`, async ({ page, browser }) => {
     test.setTimeout(120_000);
+    const network = scheme === "light" ? "Instagram" : "Facebook"; // a synthetic account ref links once per server
     await page.emulateMedia({ colorScheme: scheme });
     await signIn(page);
     const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
@@ -36,15 +37,15 @@ for (const scheme of ["light", "dark"] as const) {
     // Social media: one row per network; Connect links a synthetic account, then the row says Connected and opens that network's account.
     await expect(content(page).getByText("Social media", { exact: true })).toBeVisible();
     await expect(content(page).getByRole("button", { name: "Add test account" })).toHaveCount(0);
-    await content(page).getByRole("button", { name: /^Instagram/ }).click();
+    await content(page).getByRole("button", { name: new RegExp(`^${network}`) }).click();
     await page.getByRole("alertdialog", { name: "Add test account" }).getByRole("button", { name: "Add", exact: true }).click();
-    await expect(content(page).getByRole("button", { name: /^Instagram.*Connected/ })).toBeVisible();
+    await expect(content(page).getByRole("button", { name: new RegExp(`^${network}.*Connected`) })).toBeVisible();
     await audit(page, "connections", scheme);
-    await content(page).getByRole("button", { name: /^Instagram/ }).click();
-    await expect(page).toHaveURL(/settings=connections(%2F|\/)social(%2F|\/)instagram/);
+    await content(page).getByRole("button", { name: new RegExp(`^${network}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`settings=connections(%2F|/)social(%2F|/)${network.toLowerCase()}`));
     await expect(content(page).getByTestId("account-card")).toHaveCount(1);
     await page.getByTestId("settings-back-bar").getByRole("button").first().click();
-    await expect(content(page).getByRole("button", { name: /^Instagram.*Connected/ })).toBeVisible();
+    await expect(content(page).getByRole("button", { name: new RegExp(`^${network}.*Connected`) })).toBeVisible();
     await content(page).getByRole("button", { name: "Church network" }).click();
     await expect(page).toHaveURL(/settings=connections(%2F|\/)network/);
     await expect(content(page).locator("[data-church-network-panel]")).toBeVisible();
