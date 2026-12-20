@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { BellRing, Bookmark, CalendarSync, Church, CircleHelp, Download, FileDown, FileUp, LogOut, Mail, Plus, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
+import { BellRing, Bookmark, Church, CircleHelp, Download, FileDown, FileUp, LogOut, Mail, Plus, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -25,12 +25,6 @@ export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
     {shell.tenantId && <NotificationSwitches tenantId={shell.tenantId} role={shell.role} features={shell.features} />}
     <SettingsList groups={[rows("notices", [{ id: "notices", kind: "link", icon: BellRing, label: t("communityNotices"), href: "/account/notifications" }])]} />
   </div>;
-}
-
-/** Calendar: the private calendar link page (the same page the free app uses). */
-export function CalendarPanel() {
-  const t = useTranslations("SettingsDialog.panels");
-  return <div className="max-w-xl"><SettingsList groups={[rows("calendar", [{ id: "calendar-sync", kind: "link", icon: CalendarSync, label: t("calendarSync"), href: "/account/preferences/calendar" }])]} /></div>;
 }
 
 /** Ministries: the ministries the person belongs to, and a way to start one while they own none. */

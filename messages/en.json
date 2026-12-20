@@ -6369,6 +6369,13 @@
       "city": "City",
       "country": "Country"
     },
+    "calendar": {
+      "intro": "Subscribe to Harvest events from your personal calendar.",
+      "subscription": "Calendar subscription",
+      "sync": "Calendar sync",
+      "resetLink": "Reset private link",
+      "note": "Anyone with your private subscription link could see the events it contains."
+    },
     "members": {
       "team": "Team \u00b7 {count}",
       "invite": "Invite member",

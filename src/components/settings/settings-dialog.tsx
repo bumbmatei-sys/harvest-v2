@@ -10,7 +10,7 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
-import { CalendarPanel, DataPanel, MinistriesPanel, ModulesPanel, NotificationsPanel, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
+import { DataPanel, MinistriesPanel, ModulesPanel, NotificationsPanel, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { ReferenceChrome } from "@/components/settings/settings-list";
@@ -21,6 +21,7 @@ import { ConnectionsPanel } from "@/components/settings/settings-panels";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
 import { MinistryBrandingScreen, MinistryDetailsPage, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
+import { CalendarScreen } from "@/components/settings/screens/calendar-screen";
 import { MembersScreens } from "@/components/settings/screens/members-screens";
 import { AccountPage } from "@/components/settings/screens/account-page";
 import { EmailChangeScreen } from "@/components/settings/screens/email-change-screen";
@@ -90,7 +91,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "referrals" && shell.tenantId && <ReferralLiaisonsPanel tenantId={shell.tenantId} />}
           {section === "connections" && shell.tenantId && <ConnectionsPanel tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={can(shell.role ?? "", "social:inbox")} />}
           {section === "notifications" && <NotificationsPanel shell={shell} />}
-          {section === "calendar" && <CalendarPanel />}
+          {section === "calendar" && <CalendarScreen />}
           {section === "ministries" && <MinistriesPanel />}
           {section === "privacy" && <PrivacyPanel shell={shell} />}
           {section === "security" && <SecurityPanel shell={shell} />}
