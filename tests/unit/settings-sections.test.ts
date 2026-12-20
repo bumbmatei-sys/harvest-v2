@@ -115,11 +115,14 @@ describe("notification areas on the phone Settings list (M21)", () => {
 
 describe("settings screens", () => {
   it("splits a section/screen key and ignores an unknown screen", () => {
-    expect(splitSettingsKey("account/email")).toEqual({ section: "account", screen: "email" });
-    expect(splitSettingsKey("account/nope")).toEqual({ section: "account", screen: null });
-    expect(splitSettingsKey("appearance/email")).toEqual({ section: "appearance", screen: null });
-    expect(splitSettingsKey("home")).toEqual({ section: "home", screen: null });
-    expect(splitSettingsKey(null)).toEqual({ section: null, screen: null });
+    expect(splitSettingsKey("account/email")).toEqual({ section: "account", screen: "email", detail: null });
+    expect(splitSettingsKey("account/nope")).toEqual({ section: "account", screen: null, detail: null });
+    expect(splitSettingsKey("appearance/email")).toEqual({ section: "appearance", screen: null, detail: null });
+    expect(splitSettingsKey("home")).toEqual({ section: "home", screen: null, detail: null });
+    expect(splitSettingsKey("ministry/locations/abc-1")).toEqual({ section: "ministry", screen: "locations", detail: "abc-1" });
+    expect(splitSettingsKey("ministry/locations/")).toEqual({ section: "ministry", screen: "locations", detail: null });
+    expect(splitSettingsKey(null)).toEqual({ section: null, screen: null, detail: null });
+    expect(splitSettingsKey("purchases")).toEqual({ section: "account", screen: "purchases", detail: null });
   });
   it("puts Purchases and receipts under Account and Community profiles under Profile", () => {
     expect(screensOf("account")).toEqual(["email", "language", "purchases"]);

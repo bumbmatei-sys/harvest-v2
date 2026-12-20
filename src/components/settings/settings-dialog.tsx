@@ -17,9 +17,10 @@ import { ReferenceChrome } from "@/components/settings/settings-list";
 import { SettingsHeader } from "@/components/settings/settings-header";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import type { SettingsShell } from "@/components/settings/settings-host";
-import { ConnectionsPanel, MinistryPanel } from "@/components/settings/settings-panels";
+import { ConnectionsPanel } from "@/components/settings/settings-panels";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
+import { MinistryBrandingScreen, MinistryDetailsPage, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
 import { AccountPage } from "@/components/settings/screens/account-page";
 import { EmailChangeScreen } from "@/components/settings/screens/email-change-screen";
 import { LanguageRegionScreen } from "@/components/settings/screens/language-region-screen";
@@ -32,7 +33,7 @@ import { AppearanceScreen } from "@/components/settings/screens/appearance-scree
 import { PlanPanel } from "@/components/plan/plan-panel";
 
 type Props = {
-  open: boolean; section: SettingsSectionId | null; /** The screen open inside the section (`?settings=account/email`), or null for the section itself. */ screen: string | null; /** The phone list is asked for (`?settings=home` or an unknown value). */ home: boolean; sections: readonly SettingsSection[]; shell: SettingsShell;
+  open: boolean; section: SettingsSectionId | null; /** The screen open inside the section (`?settings=account/email`), or null for the section itself. */ screen: string | null; /** The item open inside the screen (a location), or null. */ item: string | null; /** The phone list is asked for (`?settings=home` or an unknown value). */ home: boolean; sections: readonly SettingsSection[]; shell: SettingsShell;
   onSection: (section: string) => void; onClose: () => void; onCloseAutoFocus: (event: Event) => void;
 };
 
@@ -40,7 +41,7 @@ type Props = {
  * The Settings pop-up: a section list beside the content from 768px. Below 768px it is full screen: the Settings list (SettingsHome), and each section
  * opened from it full screen with the round back button. Radix traps focus and closes on Escape; the desktop section list handles the arrow keys.
  */
-export function SettingsDialog({ open, section, screen, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
+export function SettingsDialog({ open, section, screen, item, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
   const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery);
   const list = phone && home, detail = phone && !home;
   // The view (Ministry or Personal) the list shows: a ministry's, while one is open; a section of the other view opens that view, so a deep link or a search result lands where it belongs.
@@ -70,10 +71,10 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={onSection} /></div>}
-      {detail && section && <SettingsHeader title={screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={screen ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(screen ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
+      {detail && section && <SettingsHeader title={item ? t("locationDetails") : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={item ? t(`screens.${section}/${screen}`) : screen ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(item ? `${section}/${screen}` : screen ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
-          {!detail && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
+          {!phone && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
           <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
           {section === "profile" && !screen && <ProfilePage communities={shell.settings.communities?.length ?? null} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "account" && !screen && <AccountPage onOpen={(key) => guard(() => onSection(key))} />}
@@ -82,7 +83,7 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
           {section === "account" && screen === "language" && <LanguageRegionScreen />}
           {section === "account" && screen === "purchases" && <PersonalLinksPanel kind="purchases" />}
           {section === "appearance" && <AppearanceScreen />}
-          {section === "ministry" && shell.tenantId && <MinistryPanel tenantId={shell.tenantId} name={shell.ministryName ?? ""} role={shell.role ?? ""} audience={shell.audience ?? null} timeZone={shell.timeZone} />}
+          {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersPanel tenantId={shell.tenantId} role={shell.role ?? ""} />}
           {section === "churchNetwork" && shell.tenantId && <ChurchNetworkPanel tenantId={shell.tenantId} />}
@@ -103,4 +104,11 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
   </Dialog></ReferenceChrome.Provider>;
+}
+
+function MinistryScreens({ ministry, screen, item, onOpen }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void }) {
+  if (screen === "public") return <MinistryPublicScreen ministry={ministry} />;
+  if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
+  if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} />;
+  return <MinistryDetailsPage ministry={ministry} onOpen={onOpen} />;
 }
