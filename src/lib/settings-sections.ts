@@ -72,12 +72,15 @@ export const settingsParam = "settings";
 export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
+  ministry: ["public", "branding", "locations"],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 export type SettingsScreenKey = { [S in keyof typeof settingsScreens]: `${S}/${typeof settingsScreens[S][number]}` }[keyof typeof settingsScreens];
 export const screensOf = (section: SettingsSectionId): readonly string[] => (settingsScreens as Partial<Record<SettingsSectionId, readonly string[]>>)[section] ?? [];
 /** `account/email` into its section and screen; a value without a known screen has none. The section is not checked here (see openSection). */
 export function splitSettingsKey(value: string | null): { section: string | null; screen: string | null } {
   if (value === null) return { section: null, screen: null };
+  // The old Purchases and receipts row is now an Account screen: a saved link to `?settings=purchases` still lands there.
+  if (value === "purchases") return { section: "account", screen: "purchases" };
   const [section, screen = null] = value.split("/", 2);
   return { section, screen: screen !== null && screensOf(section as SettingsSectionId).includes(screen) ? screen : null };
 }

@@ -17,9 +17,10 @@ import { ReferenceChrome } from "@/components/settings/settings-list";
 import { SettingsHeader } from "@/components/settings/settings-header";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import type { SettingsShell } from "@/components/settings/settings-host";
-import { ConnectionsPanel, MinistryPanel } from "@/components/settings/settings-panels";
+import { ConnectionsPanel } from "@/components/settings/settings-panels";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
+import { MinistryBrandingScreen, MinistryDetailsPage, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
 import { AccountPage } from "@/components/settings/screens/account-page";
 import { EmailChangeScreen } from "@/components/settings/screens/email-change-screen";
 import { LanguageRegionScreen } from "@/components/settings/screens/language-region-screen";
@@ -82,7 +83,7 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
           {section === "account" && screen === "language" && <LanguageRegionScreen />}
           {section === "account" && screen === "purchases" && <PersonalLinksPanel kind="purchases" />}
           {section === "appearance" && <AppearanceScreen />}
-          {section === "ministry" && shell.tenantId && <MinistryPanel tenantId={shell.tenantId} name={shell.ministryName ?? ""} role={shell.role ?? ""} audience={shell.audience ?? null} timeZone={shell.timeZone} />}
+          {section === "ministry" && shell.tenantId && <MinistryScreens ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersPanel tenantId={shell.tenantId} role={shell.role ?? ""} />}
           {section === "churchNetwork" && shell.tenantId && <ChurchNetworkPanel tenantId={shell.tenantId} />}
@@ -103,4 +104,11 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
   </Dialog></ReferenceChrome.Provider>;
+}
+
+function MinistryScreens({ ministry, screen, onOpen }: { ministry: MinistryShell; screen: string | null; onOpen: (key: string) => void }) {
+  if (screen === "public") return <MinistryPublicScreen ministry={ministry} origin={typeof window === "undefined" ? "" : window.location.origin} />;
+  if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
+  if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} />;
+  return <MinistryDetailsPage ministry={ministry} onOpen={onOpen} />;
 }

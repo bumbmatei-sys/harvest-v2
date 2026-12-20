@@ -24,7 +24,7 @@ async function sectionReady(page: Page, name: string) {
   await expect(panel.getByRole("heading", { name, level: 2, exact: true })).toBeVisible();
   const control: Record<string, Locator> = {
     Profile: panel.getByLabel("Display name"), Account: panel.getByRole("button", { name: /^Email address/ }),
-    "Ministry details": panel.getByRole("radio", { name: "Church", exact: true }), Connections: panel.getByText("No accounts connected"),
+    "Ministry profile": panel.getByLabel("Ministry name"), Connections: panel.getByText("No accounts connected"),
     "Module setup": panel.getByRole("link", { name: "CRM fields", exact: true }), Appearance: panel.getByRole("radiogroup", { name: "Themes" }),
   };
   await expect(control[name]).toBeVisible();
@@ -113,7 +113,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(dialog(page).getByText("You", { exact: true })).toBeVisible();
   await expect(sections(page).getByText("Ministry", { exact: true })).toBeVisible();
   // Church network (10 Dec 2026) is for owners only; the admin below does not get it.
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security", "Ministry details", "Plan and usage", "Members and access", "Church network", "Referrals", "Connections", "Module setup", "Data and migration", "Help and support"]);
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security", "Ministry profile", "Plan and usage", "Members and access", "Church network", "Referrals", "Connections", "Module setup", "Data and migration", "Help and support"]);
   await expect(page.getByRole("button", { name: /^Billing/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
   await dialog(page).getByRole("button", { name: /^Community profiles/ }).click();
@@ -224,7 +224,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security", "Ministry details", "Members and access", "Referrals", "Connections", "Module setup", "Data and migration", "Help and support"] : ["Profile", "Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security", "Saved items", "Help and support"]);
+    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security", "Ministry profile", "Members and access", "Referrals", "Connections", "Module setup", "Data and migration", "Help and support"] : ["Profile", "Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security", "Saved items", "Help and support"]);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");
@@ -233,7 +233,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
 
   // ---- Axe, no horizontal scroll and screenshots: every section, light and dark, desktop and phone ------------------------------------------------
   const session = await page.context().newCDPSession(page);
-  const all: [string, string][] = [["profile", "Profile"], ["account", "Account"], ["appearance", "Appearance"], ["ministry", "Ministry details"], ["connections", "Connections"], ["modules", "Module setup"]];
+  const all: [string, string][] = [["profile", "Profile"], ["account", "Account"], ["appearance", "Appearance"], ["ministry", "Ministry profile"], ["connections", "Connections"], ["modules", "Module setup"]];
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     for (const [kind, width, height] of [["desktop", 1280, 900], ["phone", 360, 800]] as const) {

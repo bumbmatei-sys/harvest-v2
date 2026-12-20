@@ -120,6 +120,7 @@ describe("settings screens", () => {
     expect(splitSettingsKey("appearance/email")).toEqual({ section: "appearance", screen: null });
     expect(splitSettingsKey("home")).toEqual({ section: "home", screen: null });
     expect(splitSettingsKey(null)).toEqual({ section: null, screen: null });
+    expect(splitSettingsKey("purchases")).toEqual({ section: "account", screen: "purchases" });
   });
   it("puts Purchases and receipts under Account and Community profiles under Profile", () => {
     expect(screensOf("account")).toEqual(["email", "language", "purchases"]);
