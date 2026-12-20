@@ -120,6 +120,7 @@
   [data-phone-shell="list"] [data-phone-list-head] > *, [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] > * { grid-column: 1 / -1; min-width: 0; margin-block: 0; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; order: -6; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; order: -5; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="picker"] { grid-column: 1 / -1; order: -5; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1; order: -4; }
   /* The round filter button sits at the row's right edge, under the + button (founder, 5 Dec 2026), not under More. */
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; justify-self: end; min-width: max-content; }
@@ -164,12 +165,34 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round]::before { border-color: transparent; background: transparent; box-shadow: none; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
   /* The list as the reference's card: white, radius 15, the rows divided, a 40px tinted initial, 15px name and 12px caption. */
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] { background: var(--hv-search); border-radius: 15px; overflow: hidden; }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] > li { padding: 0 12px; border-color: var(--hv-row-line); }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar"] { width: 40px; height: 40px; border: 0; background: var(--hv-initial-bg); }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-initial); font-size: 14px; font-weight: 600; }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 15px; font-weight: 600; }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 4px; font-size: 12px; color: var(--hv-count); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] { background: transparent; border-radius: 0; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] > li { padding: 0; border-color: var(--hv-row-line); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar"] { width: 32px; height: 32px; border: 0; background: var(--hv-initial-bg); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="1"] { background: var(--hv-avatar-1); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="2"] { background: var(--hv-avatar-2); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="3"] { background: var(--hv-avatar-3); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="4"] { background: var(--hv-avatar-4); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 12px; font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 14px; font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 2px; font-size: 12px; color: var(--hv-chip); }
+  /* R4 header band (founder review, 20 Dec 2026): the title row and the search form one band with a line under it; the chips and the list sit below on the page background. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -12px -16px; background: var(--hv-header); border-bottom: 1px solid var(--hv-line); z-index: 0; pointer-events: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { position: relative; z-index: 1; }
+  [data-phone-shell="list"][data-unified-phone] [data-shell-header] { border-bottom-width: 0 !important; }
+  /* The search: a filled field with no border and a 20px icon. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 45px; height: 45px; min-width: 45px; border-radius: 13px; background: var(--secondary); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more]::before { display: none; }
+  /* The ••• is a visible square now, so its right side lines up with the 16px gutter (no negative margin for a plain icon). */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { margin: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { margin-top: 26px; padding-right: 0; }
+  /* The count is for screen readers only on this phone, so it reserves no room beside the chips and draws no fade. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { padding: 0; background: none; margin: 0; }
+  /* The chips: outlined pills, the open one filled. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-chip][aria-current="page"], [data-chip][aria-pressed="true"], [data-chip][data-active="true"]) { border-color: transparent; }
   /* The chips: 31px, radius 20, 13px; the open one on a grey fill, the others with no border or fill. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before { display: none; }
   /* The chip row scrolls sideways (so it clips vertically): its padding holds the 44px tap area of the 31px chips. */
@@ -275,6 +298,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
    only, 70 ms in; reduced motion keeps the dimming and drops the shrink (the transition rule above already removes the animation). */
 @media (max-width: 1023.98px) {
   [data-phone-tab], [data-phone-section-segment], [data-phone-create] { transition: opacity 70ms ease-out, transform 70ms ease-out; -webkit-tap-highlight-color: transparent; }
+  /* `[data-phone-create]:active:active` repeats :active on purpose: it raises the rule's specificity above the dock + button's own utility classes (its resting opacity and transform), so the pressed + dims and sinks like the tabs. */
   [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active:active { opacity: 0.6; transform: scale(0.97); }
 }
 @media (prefers-reduced-motion: reduce) {

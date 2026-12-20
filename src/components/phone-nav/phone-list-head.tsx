@@ -25,5 +25,7 @@ export const phoneListFlat = { "data-phone-flat": "" } as const;
  */
 export function PhoneListHead({ className, children, ...props }: React.ComponentProps<"div">) {
   // The empty `title` place is where the unified menu draws the screen's title with its page dropdown (`PhoneTitleSlot` draws it here), so the title shares a row with the round buttons.
-  return <div data-phone-list-head="" className={cn(className)} {...props}>{children}</div>;
+  // `data-phone-picker-slot` is where the shell draws the app's page picker (People | Organizations | ...) on a list screen: under the search row, on the header, as in the
+  // founder's navigation reference. It is empty (and takes no space) until the shell puts the picker in it.
+  return <div data-phone-list-head="" className={cn(className)} {...props}>{children}<div data-phone-picker-slot="" data-phone-slot="picker" className="empty:hidden lg:hidden" /></div>;
 }

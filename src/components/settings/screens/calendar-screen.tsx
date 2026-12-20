@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 const endpoint = "/api/account/community-calendar";
 
 /**
- * Calendar sync, as in the Settings reference: an intro line, one switch (a private calendar link on or off), the link with Copy and Add to calendar while it is
+ * Calendar sync, as in the Settings reference: an intro line, one switch (a private calendar link on or off), the link with Copy while it is
  * shown, Reset private link, and the privacy note. The server returns the address only when it issues one, so it shows until the person leaves the screen; turning
  * the switch on or resetting issues a new one (the old one stops updating) and turning it off revokes it. The same routes as the free app's Calendar page.
  */

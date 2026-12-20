@@ -36,18 +36,21 @@ function ProfileAvatar({ name, size, online = false }: { name: string; size: "he
  * title with a chevron; both open the account switcher sheet. The bell with its dot and the profile avatar (the account sheet) sit at the right. The search and the page
  * picker are the second row (`PhoneSearchRow`, `PhonePagePicker`). Everything is the shared PhoneSheet, so every phone menu stays one pattern.
  */
-export function PhoneHeaderRow({ home, title, ministryName, ministries, selected, tenantId, name, email, busy, onSignOut }: {
-  home: boolean; title: string; ministryName: string; ministries: readonly SwitcherMinistry[]; selected?: string; tenantId: string; name: string; email: string; busy: boolean; onSignOut: () => void;
+export type PhonePage = Pick<PillRowItem, "id" | "icon" | "active" | "label"> & { href: string };
+
+export function PhoneHeaderRow({ home, title, pages = [], ministryName, ministries, selected, tenantId, name, email, busy, onSignOut }: {
+  home: boolean; /** The open app's pages: with several, the title opens them as a sheet (the reference's "People ▾"), and no page strip is drawn. */ pages?: readonly PhonePage[]; title: string; ministryName: string; ministries: readonly SwitcherMinistry[]; selected?: string; tenantId: string; name: string; email: string; busy: boolean; onSignOut: () => void;
 }) {
   const t = useTranslations("ComponentsAppShell");
-  const [sheet, setSheet] = useState<"switcher" | "account" | null>(null);
+  const [sheet, setSheet] = useState<"switcher" | "account" | "pages" | null>(null);
+  const picker = !home && pages.length > 1;
   const close = () => setSheet(null);
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
-    <button type="button" data-phone-identity="" onClick={() => setSheet("switcher")} aria-haspopup="dialog"
+    <button type="button" data-phone-identity="" onClick={() => setSheet(picker ? "pages" : "switcher")} aria-haspopup="dialog"
       className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {home && <MinistryMark logoUrl={ministries.find((item) => item.tenantId === selected)?.logoUrl} />}
       <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : title}</span>
-      <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phoneSwitchAccountHint")}</span>
+      <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{picker ? t("phonePages") : t("phoneSwitchAccountHint")}</span>
     </button>
     <div className="ms-auto flex shrink-0 items-center gap-1.5">
       <PhoneNotifications tenantId={tenantId} />
@@ -56,6 +59,12 @@ export function PhoneHeaderRow({ home, title, ministryName, ministries, selected
         <ProfileAvatar name={name} size="header" online />
       </button>
     </div>
+    {picker && <PhoneSheet open={sheet === "pages"} onOpenChange={(value) => { if (!value) close(); }}>
+      <PhoneSheetContent title={title} closeLabel={t("phoneBack")} data-phone-page-sheet="">
+        {pages.map((page) => { const Icon = page.icon; return <Link key={page.id} href={page.href} onClick={close} aria-current={page.active ? "page" : undefined} className={optionClass}>
+          <Row icon={Icon ? <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" /> : null} title={page.label} end={page.active ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} /></Link>; })}
+      </PhoneSheetContent>
+    </PhoneSheet>}
     <SwitcherSheet open={sheet === "switcher"} onClose={close} name={name} ministries={ministries} selected={selected} />
     <AccountSheet open={sheet === "account"} onClose={close} onSwitch={() => setSheet("switcher")} name={name} email={email} ministries={ministries} selected={selected} tenantId={tenantId} busy={busy} onSignOut={onSignOut} />
   </div>;

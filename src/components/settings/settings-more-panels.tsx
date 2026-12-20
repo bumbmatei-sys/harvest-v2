@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { BellRing, Bookmark, Church, CircleHelp, Download, FileDown, FileUp, LogOut, Mail, Plus, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
+import { BellRing, Bookmark, Church, CircleHelp, Database, Download, FileDown, FileUp, LogOut, Mail, Plus, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -44,18 +44,30 @@ export function MinistriesPanel() {
   return <div className="max-w-xl">{list.length === 0 && <p className="mb-3 text-sm text-muted-foreground">{t("noMinistries")}</p>}<SettingsList groups={groups} /></div>;
 }
 
-/** Privacy and data: response preferences, the person's own data download and Delete account (which refuses while they are the only owner of a ministry). */
-export function PrivacyPanel({ shell }: { shell: SettingsShell }) {
-  const t = useTranslations("SettingsDialog.panels"), data = useTranslations("YourData");
-  const download = useDownloadMyData();
+/** Privacy and permissions, as in the Settings reference: Permissions (Response preferences, where responses are on) and Your information, whose Personal data row opens its screen. */
+export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
+  const t = useTranslations("SettingsDialog.panels"), list = useTranslations("SettingsDialog.screens");
   const permissions: SettingsListRow[] = shell.settings.rights ? [{ id: "rights", kind: "link", icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" }] : [];
-  return <div className="flex max-w-xl flex-col gap-3">
+  return <div className="max-w-xl">
     <SettingsList groups={[
       ...(permissions.length ? [rows("permissions", permissions, t("permissions"))] : []),
-      rows("personal", [
-        { id: "download", kind: "open", icon: Download, label: download.busy ? data("preparing") : data("download"), disabled: !download.hydrated || download.busy, onSelect: () => void download.download() },
-        { id: "delete-account", kind: "link", icon: Trash2, label: t("deleteAccount"), href: "/account/delete", destructive: true },
-      ], t("personalData")),
+      rows("information", [{ id: "personal-data", kind: "open", icon: Database, label: list("privacy/data"), onSelect: () => onOpen("privacy/data") }], t("information")),
+    ]} />
+  </div>;
+}
+
+/** Personal data (privacy/data): Download my data (JSON), Response preferences where on, and Account actions with Delete account (which refuses while they are the only owner of a ministry). */
+export function PersonalDataScreen({ shell }: { shell: SettingsShell }) {
+  const t = useTranslations("SettingsDialog.panels"), data = useTranslations("YourData");
+  const download = useDownloadMyData();
+  const mine: SettingsListRow[] = [
+    { id: "download", kind: "open", icon: Download, label: download.busy ? data("preparing") : data("download"), value: t("json"), disabled: !download.hydrated || download.busy, onSelect: () => void download.download() },
+    ...(shell.settings.rights ? [{ id: "rights", kind: "link", icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" } as const] : []),
+  ];
+  return <div className="flex max-w-xl flex-col gap-3" data-settings-screen="privacy/data">
+    <SettingsList groups={[
+      rows("personal", mine, t("yourInformation")),
+      rows("actions", [{ id: "delete-account", kind: "link", icon: Trash2, label: t("deleteAccount"), href: "/account/delete", destructive: true }], t("accountActions")),
     ]} />
     {download.done && <p role="status" className="px-1 text-xs text-muted-foreground">{data("downloaded")}</p>}
     {download.error && <p role="alert" className="px-1 text-xs text-destructive">{download.error}</p>}
@@ -63,12 +75,12 @@ export function PrivacyPanel({ shell }: { shell: SettingsShell }) {
 }
 
 /** Security: this session's Sign out and Sign out everywhere (each device's own session list has no screen yet). */
-export function SecurityPanel({ shell }: { shell: SettingsShell }) {
+export function SecurityPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog"), everywhere = useSignOutEverywhere();
   return <div className="max-w-xl">
     <SettingsList groups={[rows("access", [
-      { id: "email", kind: "value", icon: Mail, label: t("home.email"), value: shell.email },
-      ...(shell.onSignOut ? [{ id: "sign-out", kind: "open", icon: LogOut, label: t("home.signOut"), destructive: true, disabled: shell.signingOut, onSelect: shell.onSignOut } as const] : []),
+      { id: "email", kind: "open", icon: Mail, label: t("panels.signInEmail"), value: shell.email, onSelect: () => onOpen("account/email") },
+      ...(shell.onSignOut ? [{ id: "sign-out", kind: "open", icon: LogOut, label: t("home.signOut"), disabled: shell.signingOut, onSelect: shell.onSignOut } as const] : []),
       everywhere.row,
     ], t("panels.accountAccess"))]} />
     {everywhere.dialog}

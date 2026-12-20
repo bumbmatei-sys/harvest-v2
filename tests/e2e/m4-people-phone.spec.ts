@@ -86,20 +86,29 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
     probe.remove();
     return result;
   });
-  await expect(filters).toHaveAttribute("data-round", "");
-  await expect(filters).toHaveAttribute("data-active", "false");
-  expect(await ring()).toEqual({ border: false, fill: false });
-  await filters.click();
-  if (unifiedNavOn) await page.getByRole("button", { name: "More filters" }).click(); // the unified phone: Sort & filter sheet first, then the existing builder as a sheet page
+  if (unifiedNavOn) {
+    // The unified phone keeps the filter behind the ••• sheet (R4, the navigation reference): no filter button beside the search, a "Sort & filter" row in the sheet.
+    await expect(filters).toHaveCount(0);
+    await main.locator("[data-phone-more]").click();
+    await page.getByRole("button", { name: "Sort & filter" }).click();
+    await page.getByRole("button", { name: "More filters" }).click();
+  } else {
+    await expect(filters).toHaveAttribute("data-round", "");
+    await expect(filters).toHaveAttribute("data-active", "false");
+    expect(await ring()).toEqual({ border: false, fill: false });
+    await filters.click();
+  }
   const panel = page.getByRole("dialog", { name: "Filters", exact: true });
   await panel.getByRole("option", { name: /^Email\s*Text$/ }).click();
   await panel.getByLabel("Condition").selectOption("is_not_empty");
   await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
   await expect(page).toHaveURL(/f=/);
-  await expect(filters).toHaveAttribute("data-active", "true");
-  await filters.blur();
-  if (unifiedNavOn) await expect.poll(() => filters.evaluate((button) => getComputedStyle(button, "::before").backgroundColor)).not.toMatch(/^rgba\(0, 0, 0, 0\)$|^transparent$/); // the reference draws an active filter with its own tinted fill (light and dark)
-  else await expect.poll(ring).toEqual({ border: true, fill: true });
+  if (unifiedNavOn) await expect(main.locator("[data-list-filter]")).toHaveAttribute("data-active", "true");
+  else {
+    await expect(filters).toHaveAttribute("data-active", "true");
+    await filters.blur();
+    await expect.poll(ring).toEqual({ border: true, fill: true });
+  }
   await checkScreen(page, "people-filtered");
 
   // A person: back in the header, "Person" in the title pill, a centred profile with the name, Email, Call and Note, then pill tabs.
