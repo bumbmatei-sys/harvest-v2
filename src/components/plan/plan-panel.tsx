@@ -6,7 +6,9 @@ import { BillingTabs, PlanCards, type Billing } from "@/components/plan/plan-car
 import { UsageMeter } from "@/components/plan/usage-meter";
 import { usePlanUsage } from "@/components/plan/use-plan-usage";
 import { useAllowance, useAmount } from "@/components/plan/use-allowance";
+import { FieldCard } from "@/components/settings/field-card";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
+import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,8 +16,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { planCatalog, planIds, type MeterId, type PlanId } from "@/lib/plan-catalog";
-import { isNotIncluded, usageMeters, type MeterUsageView, type PlanUsageView } from "@/lib/plan-usage";
+import { isNotIncluded, percentUsed, usageMeters, type MeterUsageView, type PlanUsageView } from "@/lib/plan-usage";
 import { phoneSettingsQuery } from "@/lib/settings-sections";
+import { cn } from "@/lib/utils";
 
 const meterIcons: Record<MeterId, LucideIcon> = {
   seats: Users, contacts: Contact, activeProjects: FolderKanban, tasks: ListChecks, communities: MessagesSquare, communityMembers: UsersRound,
@@ -36,13 +39,13 @@ export function PlanPanel({ tenantId }: { tenantId: string }) {
   if (state.status === "loading") return <div className="max-w-2xl space-y-4" aria-busy="true" data-plan-loading=""><Skeleton className="h-16 w-full" /><Skeleton className="h-32 w-full" /></div>;
   const { usage } = state;
   return <div className="max-w-3xl space-y-6" data-plan-panel="">
-    <Card className="gap-1 py-4" data-plan-current="">
+    {!phone && <Card className="gap-1 py-4" data-plan-current="">
       <CardContent className="flex flex-col gap-1 px-4">
         <p className="text-xs text-muted-foreground">{t("sections.currentPlan")}</p>
         <p className="text-lg font-semibold">{t(`names.${usage.plan}`)}</p>
         {usage.plan === "free" && <p className="text-sm text-muted-foreground">{t("freeForever")}</p>}
       </CardContent>
-    </Card>
+    </Card>}
     {usage.override && <p className="text-sm text-muted-foreground">{t("staffOverride")}</p>}
     {phone ? <PhonePlans usage={usage} /> : <DesktopPlans usage={usage} />}
   </div>;
@@ -85,14 +88,28 @@ function PhonePlans({ usage }: { usage: PlanUsageView }) {
   const t = useTranslations("Plans"), amount = useAmount();
   const [open, setOpen] = useState<PlanId | null>(null);
   if (open) return <PhonePlanView planId={open} usage={usage} onBack={() => setOpen(null)} />;
-  const usageRows: SettingsListRow[] = usageMeters.map((meter) => ({
-    id: meter, kind: "value", icon: meterIcons[meter], label: sentence(t(`meters.${meter}`)), value: usageValue(usage.meters[meter], t, amount),
-  }));
   const planRows: SettingsListRow[] = planIds.map((id) => ({
     id, kind: "open", icon: Layers, label: t(`names.${id}`), value: id === usage.plan ? t("current") : t("comingSoon"), onSelect: () => setOpen(id),
   }));
-  return <div className="space-y-5" data-plan-phone="">
-    <SettingsList groups={[{ id: "usage", label: t("sections.usage"), rows: usageRows }]} />
+  return <div data-plan-phone="">
+    <FieldCard title={t("sections.currentPlan")}>
+      <div className="flex items-center justify-between gap-3 px-[15px] py-3.5" data-plan-current="">
+        <div className="min-w-0"><p className="text-[17px] font-semibold tracking-tight">{t(`names.${usage.plan}`)}</p>
+          {usage.plan === "free" && <p className="text-sm text-[var(--st-muted)]">{t("freeForever")}</p>}</div>
+        <Badge variant="secondary" className="shrink-0 rounded-md border-0 bg-[color-mix(in_srgb,var(--st-accent)_11%,transparent)] px-2 py-1 text-xs font-medium text-[var(--st-accent)]">{t("current")}</Badge>
+      </div>
+    </FieldCard>
+    <FieldCard title={t("sections.usage")}>
+      {usageMeters.map((meter) => {
+        const view = usage.meters[meter], numeric = typeof view.limit === "number" && !isNotIncluded(view), percent = numeric ? percentUsed(view.used, view.limit as number) : 0;
+        const tone = view.state === "warn80" ? "[&>[data-slot=progress-indicator]]:bg-warning" : view.state === "warn95" || view.state === "full" ? "[&>[data-slot=progress-indicator]]:bg-destructive" : "";
+        return <div key={meter} className="flex flex-col gap-2 px-[15px] py-3" data-settings-row={meter} data-plan-meter-row={meter}>
+          <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 text-[15px]">{sentence(t(`meters.${meter}`))}</span>
+            <span className="shrink-0 text-sm text-[var(--st-muted)] tabular-nums">{usageValue(view, t, amount)}</span></div>
+          {numeric && <Progress value={percent} aria-label={sentence(t(`meters.${meter}`))} className={cn("h-1.5 bg-[var(--st-line)]", tone)} />}
+        </div>;
+      })}
+    </FieldCard>
     <SettingsList groups={[{ id: "plans", label: t("sections.plans"), rows: planRows }]} />
   </div>;
 }
