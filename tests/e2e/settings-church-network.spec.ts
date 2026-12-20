@@ -86,7 +86,7 @@ test("church network: request, refusal without a public name, accept, outreach c
 
     // ---- A (1440): empty state; Link a church finds B; the request is refused while A has no published public name ------------------------------
     await openNetwork(page, baseA);
-    await expect(settings(page).getByRole("button", { name: "Church network", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(settings(page).getByRole("button", { name: "Connections", exact: true }).first()).toHaveAttribute("aria-current", "page");
     await expect(panel(page).getByText("No linked churches")).toBeVisible();
     await audit(page, "network-1440-empty", false);
     await panel(page).locator("[data-link-church-open]").click();

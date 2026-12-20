@@ -6612,7 +6612,10 @@
       "ministry/locations": "Locations and service times",
       "members/member": "Member",
       "members/invitations": "Invitations",
-      "members/ownership": "Ownership"
+      "members/ownership": "Ownership",
+      "connections/network": "Church network",
+      "connections/referrals": "Referrals",
+      "connections/churches": "Churches"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6626,8 +6629,6 @@
       "ministry": "Ministry profile",
       "plan": "Plan and usage",
       "members": "Members and access",
-      "churchNetwork": "Church network",
-      "referrals": "Referrals",
       "connections": "Connections",
       "modules": "Module setup",
       "data": "Data and migration",
@@ -6758,6 +6759,8 @@
         "ministry/public": "handle address link public page publish description website email phone visibility",
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
+        "connections/network": "church network linked churches link unlink request directory",
+        "connections/referrals": "referral liaison contact staff linked churches",
         "members/member": "member person role access collaborator remove leave",
         "members/invitations": "invite pending invitation email link revoke",
         "members/ownership": "owner transfer ownership admin accept decline",
@@ -6775,8 +6778,6 @@
         "ministry": "name rename time zone type church denomination description contact website email phone",
         "plan": "billing usage seats limits subscription",
         "members": "people team invite roles admin access",
-        "churchNetwork": "churches linked partners",
-        "referrals": "liaison referral",
         "connections": "social accounts channels inbox",
         "modules": "crm pipelines fields newsletter giving receipts social setup",
         "data": "export import csv records migration",
