@@ -108,7 +108,7 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await expect(row.locator("[data-phone-destination]")).toHaveText("People");
   await row.locator("[data-phone-identity]").click();
-  const picker = page.locator("[data-phone-pages]");
+  const picker = page.locator("[data-phone-page-sheet]");
   await expect(picker.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
   await expect(picker.getByRole("link", { name: "Organizations" })).toBeVisible();
   await expect(page.locator("[data-phone-search-row]")).toHaveCount(0);
@@ -182,7 +182,7 @@ test("phone header measurements, unread dots and the page pickers on Money and S
   expect(await small(page, "[data-phone-tabs]")).toEqual([]);
 
   // The page picker on Money (Finance, Project budget) and Store (Dashboard, Your access; Analytics is its own Reports app in the compact model), with the open page current.
-  const picker = page.locator("[data-phone-pages]"), openPicker = async () => { await page.locator("[data-phone-identity]").click(); await expect(picker).toBeVisible(); };
+  const picker = page.locator("[data-phone-page-sheet]"), openPicker = async () => { await page.locator("[data-phone-identity]").click(); await expect(picker).toBeVisible(); };
   await page.goto(`${root}/giving/ledger`);
   await openPicker();
   await expect(picker.getByRole("link", { name: "Finance", exact: true })).toHaveAttribute("aria-current", "page");
