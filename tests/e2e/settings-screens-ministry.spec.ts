@@ -38,7 +38,7 @@ for (const scheme of ["light", "dark"] as const) {
     for (const [key, name, ready] of [
       ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
       ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
-      ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Add logo" })],
+      ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
       ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
     ] as const) {
       await open(page, tenant, key);
@@ -60,6 +60,12 @@ test("renaming the ministry and editing its details saves by itself", async ({ p
   await page.reload();
   await expect(content(page).getByLabel("Ministry name")).toHaveValue("Grace Fellowship");
   await expect(content(page).getByLabel("Denomination")).toBeVisible();
+  // The reference's group order, and the organisation tile instead of initials.
+  const titles = await content(page).getByRole("heading", { level: 2 }).allInnerTexts();
+  expect(titles.filter((title) => ["Ministry identity", "Public identity", "Contact information", "Regional settings"].includes(title))).toEqual(["Ministry identity", "Public identity", "Contact information", "Regional settings"]);
+  await expect(content(page).getByRole("button", { name: /^Handle and public page/ })).toBeVisible();
+  await expect(content(page).getByRole("button", { name: /^Preview public page/ })).toContainText("Draft");
+  await expect(content(page).getByText("GC", { exact: true })).toHaveCount(0);
 });
 
 test("public identity: the address shows /@handle, can be changed before publication, and public fields follow the switches", async ({ page }) => {
@@ -68,7 +74,10 @@ test("public identity: the address shows /@handle, can be changed before publica
   await content(page).getByLabel("Description").fill("Public words.");
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe("Public words.");
   await open(page, tenant, "ministry/public");
+  await expect(content(page).getByText("Your unique Harvest address is shared across your public pages, events and giving links.")).toBeVisible();
+  await expect(content(page).getByRole("button", { name: "Preview public page" })).toBeVisible();
   await expect(content(page).getByTestId("public-address")).toContainText("/@");
+  expect(await content(page).getByTestId("public-address").innerText()).not.toMatch(/^https?:/);
   const handle = content(page).getByLabel("Handle", { exact: true });
   await expect(handle).toBeEnabled();
   const next = `grace-${Date.now().toString(36)}`.slice(0, 30);

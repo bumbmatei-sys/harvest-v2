@@ -2970,18 +2970,19 @@ const onboardingChromeCss = [
 export const settingsChrome = {
   dark: {
     "--st-bg": "#151619", "--st-card": "#202125", "--st-hover": "#292a2f", "--st-line": "#303136", "--st-text": "#f2f2f4", "--st-muted": "#a1a3ad",
-    "--st-sub": "#777b86", "--st-accent": "#8eaef8", "--st-tile": "#303238", "--st-green": "#87c8af", "--st-red": "#ee8888", "--st-switch": "#555860",
+    "--st-sub": "#777b86", "--st-accent": "#8eaef8", "--st-tile": "#303238", "--st-green": "#87c8af", "--st-red": "#ee8888", "--st-switch": "#555860", "--st-thumb": "#ffffff", "--st-org-tile": "#393226", "--st-org-fg": "#edbe67",
   },
   light: {
     "--st-bg": "#f4f5f7", "--st-card": "#ffffff", "--st-hover": "#f1f2f5", "--st-line": "#e4e6eb", "--st-text": "#191b22", "--st-muted": "#636976",
-    "--st-sub": "#5f6675", "--st-accent": "#3f63c6", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9",
+    "--st-sub": "#5f6675", "--st-accent": "#3f63c6", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9", "--st-thumb": "#ffffff", "--st-org-tile": "#f6e8cc", "--st-org-fg": "#a8741d",
   },
   themed: {
     "--st-bg": "var(--surface)", "--st-card": "var(--surface-card)", "--st-hover": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",
     "--st-line": "var(--border-default)", "--st-text": "var(--text-strong)", "--st-muted": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
     "--st-sub": "color-mix(in srgb, var(--text-strong) 52%, var(--surface-card))", "--st-accent": "color-mix(in srgb, var(--primary) 82%, var(--text-strong))",
     "--st-tile": "color-mix(in srgb, var(--text-strong) 8%, var(--surface-card))", "--st-green": "var(--success)", "--st-red": "var(--destructive)",
-    "--st-switch": "color-mix(in srgb, var(--text-strong) 30%, var(--surface-card))",
+    "--st-switch": "color-mix(in srgb, var(--text-strong) 30%, var(--surface-card))", "--st-thumb": "var(--primary-foreground)",
+    "--st-org-tile": "color-mix(in srgb, var(--accent-sand) 22%, var(--surface-card))", "--st-org-fg": "var(--accent-sand)",
   },
 } as const;
 const settingsChromeCss = [
