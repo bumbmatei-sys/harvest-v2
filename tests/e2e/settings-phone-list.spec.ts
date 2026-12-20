@@ -92,7 +92,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   // ---- A section full screen: Members, with the round back button; back returns to the list --------------------------------------------------
   await row(page, "members").click();
   await expect(page).toHaveURL(/[?&]settings=members/);
-  await expect(settings(page).locator("[data-members-panel] [data-member-row]").first()).toBeVisible();
+  await expect(settings(page).locator("[data-members-panel] [data-settings-row]").first()).toBeVisible();
   await expect(settings(page).locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
   const back = settings(page).getByRole("button", { name: "Back to settings", exact: true });
   expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
