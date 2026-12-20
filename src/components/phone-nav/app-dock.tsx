@@ -78,7 +78,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
         <nav aria-label={t("phoneMenu")} data-phone-tabs="" className="flex h-[58px] items-center gap-0.5 px-1.5 py-[5px]">
           {fixed.map((app) => {
             const Icon = app.icon, cls = cn("relative flex h-full min-w-0 flex-1 items-center justify-center rounded-[25px] text-xs text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45",
-              app.active && !expanded && "bg-[var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]");
+              app.active && !expanded && "bg-[image:var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]");
             const body = <><Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{app.unread && <span data-unread-dot="" aria-hidden="true" className="absolute top-[5px] right-[17%] size-[7px] rounded-full border border-[var(--hv-dock-open)] bg-[var(--hv-dot)]" />}</>;
             return app.href === null
               ? <button key={app.id} type="button" disabled aria-label={t("phoneAppsComingSoon", { app: name(app) })} className={cls}>{body}</button>
@@ -86,7 +86,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
           })}
           <button type="button" aria-label={t("phoneAppsOpen")} aria-expanded={expanded} data-app-tools="" onClick={toggle}
             className={cn("relative flex h-full min-w-0 flex-1 items-center justify-center gap-[3px] rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              (current?.active || expanded) && "bg-[var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]")}>
+              (current?.active || expanded) && "bg-[image:var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]")}>
             <CurrentIcon aria-hidden="true" className="size-[22px] stroke-[1.75]" />{expanded ? <ChevronUp aria-hidden="true" className="size-[13px]" /> : <ChevronDown aria-hidden="true" className="size-[13px]" />}
           </button>
         </nav>
