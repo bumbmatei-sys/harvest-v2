@@ -6348,7 +6348,11 @@
       "sep": "to",
       "accountOption": "{platform} · {name}"
     },
-    "sidebarLabel": "Inbox sidebar"
+    "sidebarLabel": "Inbox sidebar",
+    "phone": {
+      "markSome": "Some conversations could not be marked as read.",
+      "markFailed": "Could not mark the conversations as read."
+    }
   },
   "SettingsScreens": {
     "personal": {
@@ -13721,7 +13725,11 @@
       "usual": "{multiple}× usual"
     },
     "inbox": {
-      "title": "Social inbox"
+      "title": "Social inbox",
+      "primary": "Primary",
+      "markAllRead": "Mark all read",
+      "harvest": "Harvest",
+      "settings": "Inbox settings"
     },
     "dashboard": {
       "title": "Social dashboard",
@@ -13892,7 +13900,7 @@
         "events": "Upcoming"
       },
       "overdueCount": "{count, plural, one {# overdue} other {# overdue}}",
-        "toDo": "To do",
+      "toDo": "To do",
       "dueToday": "Due today",
       "unreadLabel": "Unread",
       "eventsLabel": "Events",

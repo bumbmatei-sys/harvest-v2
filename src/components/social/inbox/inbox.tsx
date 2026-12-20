@@ -16,10 +16,11 @@ import { InboxList, type ListView } from "@/components/social/inbox/inbox-list";
 import { InboxSettings } from "@/components/social/inbox/inbox-settings";
 import { InboxThread } from "@/components/social/inbox/inbox-thread";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { PhoneInboxList, PhoneNoteSearch } from "@/components/social/phone/phone-inbox-list";
+import { PhoneInboxList } from "@/components/social/phone/phone-inbox-list";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { defaultFilters, fetchSidebar, inboxApi, mergeItems, patchItem, type Filters, type InboxItem } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
+import { notify } from "@/lib/toast";
 
 const emptyList: ListView = { status: "loading", items: [], nextCursor: null, more: "idle", partial: [], pending: [], channels: [], retryAfter: null, refreshFailed: false, local: false };
 const pollMs = 30_000;
@@ -29,7 +30,7 @@ const pollMs = 30_000;
  * assigned, done, starred) and the live conversation beside it. Message text is read live and never stored. Three panes from 1280px, list and thread from
  * 768px, one pane at a time on phones.
  */
-export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; me: string; sendEnabled: boolean; view: "inbox" | "settings" }) {
+export function Inbox({ tenantId, me, sendEnabled, harvestHref = null, view }: { tenantId: string; me: string; sendEnabled: boolean; /** The community chat, for the phone list's Harvest chip; null when the member may not read communities. */ harvestHref?: string | null; view: "inbox" | "settings" }) {
   const t = useTranslations("SocialInbox"), nav = useTranslations("ComponentsAppShell");
   const { setOpenMobile } = useSidebar();
   const exit = contextExit(tenantId, "inbox");
@@ -123,6 +124,17 @@ export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; m
   const changeFilters = (next: Filters) => { setList(emptyList); setFilters(next); };
   const changeSearch = (value: string) => { setList(emptyList); setSearch(value); };
   const retryList = () => { if (list.status !== "ready") setList(emptyList); void loadFirst(); };
+  // "Mark all read" on the phone: the unread conversations loaded now (the route takes 25 at a time), then the sidebar counts again.
+  const markAllRead = async () => {
+    const targets = list.items.filter((item) => !item.readInHarvest).slice(0, 25).map(({ id, version }) => ({ id, version }));
+    if (targets.length === 0) return;
+    try {
+      const { results } = await api.bulk(targets, { action: "read", value: true });
+      setList((current) => ({ ...current, items: results.reduce((items, result) => result.status === "updated" && result.version !== undefined ? patchItem(items, result.id, result.version, { readInHarvest: true }) : items, current.items) }));
+      void loadSidebar();
+      if (results.some((result) => result.status !== "updated")) notify.error(t("phone.markSome"));
+    } catch { notify.error(t("phone.markFailed")); }
+  };
   const accounts = sidebar.data?.platforms.flatMap((group) => group.accounts) ?? [];
   const accountCount = sidebar.data ? accounts.length : null;
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -136,10 +148,11 @@ export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; m
 
   const hint = list.items.find((item) => item.id === selected);
   const filterPane = <InboxFilters tenantId={tenantId} view={sidebar} filters={filters} onFilters={(next) => { changeFilters(next); setPaneOpen(false); if (hosted) setOpenMobile(false); }} onRetry={() => void loadSidebar()} kinds={mobile}
-    search={mobile ? <PhoneNoteSearch key={search} search={search} onSearch={(value) => { changeSearch(value); setPaneOpen(false); }} /> : undefined} />;
+    />;
   // Phones (below 1024px, Harvest Mobile M7): the chat list, then the open conversation full screen over the page (bottom bar hidden, reply pinned).
   if (mobile) return <div className="space-y-4" data-testid="inbox">
     <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accountCount={accountCount}
+      platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvestHref={harvestHref} settingsHref={`${pathname}?view=settings`} onMarkAllRead={() => void markAllRead()}
       onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
     <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
       <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]">
