@@ -14189,6 +14189,7 @@
     "privacy": "Privacy and data"
   },
   "PersonalHome": {
+    "communityNew": "{count} new",
     "join": "Join",
     "forYourDay": "For your day",
     "readChapter": "Read chapter",

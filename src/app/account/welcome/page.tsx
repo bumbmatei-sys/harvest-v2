@@ -89,7 +89,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   bell={{href:"/account/notifications",label:notices.unread?t("bellUnread",{count:notices.unread}):t("bell"),unread:notices.unread}}/>});
  blocks.push({id:"communities",on:"phone",labelledBy:"home-communities",node:<>
   <BlockHeading id="home-communities" title={t("yourCommunities")} href="/account/communities" seeAll={t("seeAll")}/>
-  {joined.length?<CommunityRows join={{href:"/discover?type=community",label:t("join")}} communities={joined.map((community)=>({id:community.slug,name:community.name,href:`/communities/${community.slug}/forum`}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
+  {joined.length?<CommunityRows join={{href:"/discover?type=community",label:t("join")}} communities={joined.map((community)=>({id:community.slug,name:community.name,href:`/communities/${community.slug}/forum`,unread:notices.unreadBySlug[community.slug]}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
  </>});
  if(courses){
   const path=courses.find((course)=>course.lessons>0&&course.completed<course.lessons);
