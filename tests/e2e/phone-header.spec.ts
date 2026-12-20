@@ -148,3 +148,59 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await expect(page.locator("[data-phone-page-picker]").getByRole("link").first()).toBeVisible();
   await checks(page, "personal-header-discover");
 });
+
+test("phone header measurements, unread dots and the page pickers on Money and Store", async ({ page }) => {
+  test.setTimeout(420_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Synthetic unread state: three notices for the bell and unread messages for the dock's Inbox (fetched after hydration).
+  await page.route("**/api/workspaces/*/crm/notifications", (route) => route.request().method() === "GET"
+    ? route.fulfill({ json: { items: [], unread: 3, overdue: 0, preferences: { due: true, overdue: true } } }) : route.continue());
+  await page.route("**/api/workspaces/*/home/unread", (route) => route.fulfill({ json: { unread: true } }));
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`;
+  await page.goto(`${root}/home`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+
+  // Every control of the header rows is 44px: the identity (mark and title), bell, avatar, search pill and customize.
+  expect(await small(page, "[data-phone-header-row]")).toEqual([]);
+  expect(await small(page, "[data-phone-search-row]")).toEqual([]);
+  const identity = (await page.locator("[data-phone-identity]").boundingBox())!;
+  expect(identity.height).toBeGreaterThanOrEqual(43.5);
+  // The bell: its name carries the count and it shows the unread dot.
+  const bell = page.getByRole("button", { name: "Notifications, 3 unread" });
+  await expect(bell).toBeVisible();
+  await expect(bell.locator("[data-unread-dot]")).toBeVisible();
+  // The dock's Inbox shows its dot once the read comes back.
+  await expect(page.locator("[data-phone-tabs] [data-phone-tab='inbox'] [data-unread-dot]")).toBeVisible();
+  expect(await small(page, "[data-phone-tabs]")).toEqual([]);
+
+  // The page picker on Money (Finance, Project budget) and Store (Dashboard, Your access; Analytics is its own Reports app in the compact model), with the open page current.
+  const picker = page.locator("[data-phone-page-picker]");
+  await page.goto(`${root}/giving/ledger`);
+  await expect(picker.getByRole("link", { name: "Finance", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(picker.getByRole("link", { name: "Project budget", exact: true })).toBeVisible();
+  await page.goto(`${root}/giving/ledger/budget`);
+  await expect(picker.getByRole("link", { name: "Project budget", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.goto(`${root}/store`);
+  await expect(picker.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(picker.getByRole("link", { name: "Your access", exact: true })).toBeVisible();
+  await page.goto(`${root}/store/access`);
+  await expect(picker.getByRole("link", { name: "Your access", exact: true })).toHaveAttribute("aria-current", "page");
+  // The pills are 34px with a 44px tap area (the bar around them and each pill's extended hit area).
+  expect((await picker.locator("nav").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+});
+
+test("desktop is unchanged at 1280: no phone header or dock, the sidebar as before", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await expect(page.locator("[data-phone-header-row]")).toBeHidden();
+  await expect(page.locator("[data-phone-search-row]")).toBeHidden();
+  await expect(page.locator("[data-phone-dock]")).toBeHidden();
+  await expect(page.getByRole("navigation", { name: /^Ministry navigation/ })).toBeVisible();
+});
