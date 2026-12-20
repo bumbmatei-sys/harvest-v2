@@ -96,7 +96,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");
   await expect(main.locator("[data-phone-count]")).toHaveText("40 people");
   const chips = main.getByRole("navigation", { name: "Show" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Starred"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Follow-ups", "Starred"]);
   await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   // The list is sorted by name, twenty to a page.
   const daniel = main.locator("[data-phone-rows] li", { hasText: "Daniel Stan" });
@@ -116,6 +116,10 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   const partners = await main.locator("[data-phone-rows] li").count();
   expect(partners).toBeGreaterThan(0);
   await expect(main.locator("[data-phone-rows] li").first()).toContainText("Partner");
+  // Follow-ups lists people with an open follow-up case (none in the demo): the chip is its one filter.
+  await chips.getByRole("button", { name: "Follow-ups" }).click();
+  await expect(page).toHaveURL(/follow_up(~|%7E)is(~|%7E)true/);
+  await expect(chips.getByRole("button", { name: "Follow-ups" })).toHaveAttribute("aria-pressed", "true");
   await chips.getByRole("button", { name: "All" }).click();
   const andrei = main.locator("[data-phone-rows] li", { hasText: "Andrei Pop" });
   // The star is optimistic and saved by a request: wait for the save before reloading, or the reload cancels it.

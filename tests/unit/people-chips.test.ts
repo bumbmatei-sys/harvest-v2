@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { firstTag, isChipFilter, peopleChips, personCaption, personTags, starredFilter, tagFilter } from "../../src/lib/people-chips";
+import { firstTag, followUpFilter, isChipFilter, peopleChips, personCaption, personTags, starredFilter, tagFilter } from "../../src/lib/people-chips";
 import { builtinFields } from "../../src/lib/crm-fields";
 import { rankTags } from "../../src/server/crm-stars";
 
@@ -24,6 +24,15 @@ describe("people chips", () => {
     // A second condition or a source rule means none of the presets is showing.
     expect(peopleChips(tags, { filters: [starredFilter, tagFilter(tags[0])], sources: [] }, labels).some((chip) => chip.active)).toBe(false);
     expect(peopleChips(tags, { filters: [starredFilter], sources: [{ kind: "qr", mode: "include", ref: "x" }] as never }, labels).some((chip) => chip.active)).toBe(false);
+  });
+
+  it("adds Follow-ups after the tags only when asked, as a one-filter preset", () => {
+    const chips = peopleChips(tags, { filters: [followUpFilter], sources: [] }, { ...labels, followUps: "Follow-ups" });
+    expect(chips.map((chip) => chip.label)).toEqual(["All", "Partner", "Volunteer", "Follow-ups", "Starred"]);
+    expect(chips.map((chip) => chip.active)).toEqual([false, false, false, true, false]);
+    expect(peopleChips(tags, empty, labels).some((chip) => chip.kind === "followUp")).toBe(false);
+    expect(isChipFilter(followUpFilter, tags)).toBe(true);
+    expect(builtinFields.person.find((field) => field.key === "follow_up")?.type).toBe("boolean");
   });
 
   it("shows only All and Starred when the ministry has no tags", () => {

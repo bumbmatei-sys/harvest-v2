@@ -43,7 +43,7 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
           variant={chip.active ? "secondary" : "outline"}
           size="responsive"
           data-chip=""
-          className={cn("shrink-0 rounded-full", chip.active && activeChip)}
+          className={cn("shrink-0 rounded-full [[data-unified-phone]_&]:max-lg:border-[var(--hv-line)]", chip.active && activeChip)}
           asChild
         >
           <Link href={chip.href} prefetch={false} aria-current={chip.active ? "page" : undefined}>
@@ -59,7 +59,7 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
           aria-pressed={chip.active}
           onClick={chip.onSelect}
           data-chip=""
-          className={cn("shrink-0 rounded-full", chip.active && activeChip)}
+          className={cn("shrink-0 rounded-full [[data-unified-phone]_&]:max-lg:border-[var(--hv-line)]", chip.active && activeChip)}
         >
           {chip.icon && <chip.icon aria-hidden className="size-[15px]" />}{chip.label}
         </Button>)}

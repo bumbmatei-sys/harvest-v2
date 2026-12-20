@@ -103,6 +103,16 @@ export async function moreFilters(page: Page) {
   const more = page.getByRole("button", { name: "More filters", exact: true });
   if (await more.isVisible({ timeout: 1_500 }).catch(() => false)) await more.click();
 }
+/**
+ * Opens a list's filter builder the way a person does. Desktop and the earlier phone menu: the Filters button. The unified phone (R4, the navigation reference) keeps the
+ * filter behind •••: the ••• button, its "Sort & filter" row, then "More filters" (a no-op where the builder opened directly).
+ */
+export async function openFilters(page: Page) {
+  const button = page.getByRole("button", { name: "Filters", exact: true });
+  if (await button.isVisible().catch(() => false)) await button.click();
+  else { await page.locator("main [data-phone-more]").click(); await page.getByRole("button", { name: "Sort & filter", exact: true }).click(); }
+  await moreFilters(page);
+}
 /** A control the unified phone hides behind its floating button (the list header's add): clicks it like the floating button does. */
 export async function pressHidden(locator: ReturnType<Page["locator"]>) {
   if (await locator.isVisible().catch(() => false)) await locator.click(); else await locator.evaluate((el) => (el as HTMLElement).click());

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, ChevronDown, Layers, RotateCcw, Save, Trash2, Star } from "lucide-react";
+import { Check, ChevronDown, Layers, RotateCcw, Save, SlidersHorizontal, Trash2, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ObjectType, ViewState } from "@/lib/crm-fields";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -17,6 +17,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { PhoneSheetClose, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { useListState } from "./list-state";
 import { useCrmRequest } from "./request";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -43,10 +44,10 @@ export function ViewChips({ views, current, className }: { views: ViewSummary[];
  * ChipRow. Each chip replaces the list's conditions with its one filter; All clears them. The saved views move into the More menu
  * (ListViewOptions) and the consent filters stay in the filter popover.
  */
-export function PeopleChips({ tags, className }: { tags: readonly PeopleTag[]; className?: string }) {
+export function PeopleChips({ tags, followUps = false, className }: { tags: readonly PeopleTag[]; followUps?: boolean; className?: string }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
-  return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred") }).map((chip) => ({
+  return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred"), ...(followUps ? { followUps: t("followUps") } : {}) }).map((chip) => ({
     id: chip.id, label: chip.label, active: chip.active, icon: chip.kind === "starred" ? Star : undefined, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }),
   }))} />;
 }
@@ -75,6 +76,16 @@ export function ListTabs({ views, current, modified, peopleTags, className }: { 
 }
 
 /** The saved views as rows in the phone More menu, when the People chips take the chip row (one row per view; the open one is checked). */
+/**
+ * The phone list's ••• row "Sort & filter" (R4, the founder's navigation reference puts the filter behind •••, not beside the search): it opens the list's own
+ * Sort & filter sheet by pressing the filter button, which the unified phone keeps in the page but does not draw.
+ */
+export function PhoneFilterRow() {
+  const t = useTranslations("Crm");
+  return <PhoneSheetClose asChild><button type="button" data-phone-filter-row="" className={phoneSheetOption}
+    onClick={() => document.querySelector<HTMLElement>("main [data-phone-list-head] [data-list-filter]")?.click()}><SlidersHorizontal aria-hidden="true" />{t("sortAndFilter")}</button></PhoneSheetClose>;
+}
+
 export function ListViewOptions({ views, current }: { views: ViewSummary[]; current: ViewSummary }) {
   const t = useTranslations("Crm");
   const { navigate } = useListState();
