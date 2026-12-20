@@ -31,7 +31,7 @@ const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--h
  * names match and, for a ministry, the records this person can already read (people, organizations, tasks, docs, files; `/api/workspaces/:id/search`, each source with its
  * own permission check). Modules without a query are reachable as apps only.
  */
-function PhoneSearchSheet({ tabs, tenantId, className, apps: appList, scope }: { tabs: PhoneTab[]; tenantId?: string; className: string; apps: readonly PhoneApp[]; scope?: string }) {
+function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: PhoneTab[]; tenantId?: string; className: string; apps: readonly PhoneApp[] }) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [keyboard, setKeyboard] = useState(false), [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[] } | null>(null);
   const router = useRouter(), wanted = query.trim();
@@ -63,7 +63,7 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList, scope }: {
     <PhoneSheetContent title={t("phoneSearchTitle")} closeLabel={t("phoneBack")} data-phone-search-menu="" className="h-[92dvh] max-h-[92dvh]">
       {/* shadcn Command (cmdk): the search field and the grouped list; the matching is ours (pages by name here, records from the server). */}
       <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
-        <CommandInput autoFocus aria-label={t("phoneSearch")} placeholder={scope ? t("phoneSearchScoped", { page: scope }) : t("phoneSearchHarvest")} value={query} onValueChange={setQuery}
+        <CommandInput autoFocus aria-label={t("phoneSearch")} placeholder={t("phoneSearchHarvest")} value={query} onValueChange={setQuery}
           wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />
         <CommandList className="max-h-none flex-1 overflow-y-auto">
           {records.length > 0 && <CommandGroup heading={t("phoneSearchRecords")} data-search-group="records" className="p-0">
@@ -92,13 +92,13 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList, scope }: {
   </PhoneSheet>;
 }
 
-export function PhoneSearch({ tabs, className = "ms-auto", pill = false, tenantId, apps = [], scope }: { tabs: PhoneTab[]; /** The compact model's apps the phone search suggests and matches (phone pill only). */ apps?: readonly PhoneApp[]; /** The open screen's name: the placeholder reads "Search {page}…"; Home has none. */ scope?: string; /** The ministry whose records the search reads (phone pill only). */ tenantId?: string; /** The reference's full-width search pill instead of the round icon. */ pill?: boolean; /** `ms-auto` pushes it to the right edge; the shell drops it when the bell sits before it. */ className?: string }) {
+export function PhoneSearch({ tabs, className = "ms-auto", pill = false, tenantId, apps = [] }: { tabs: PhoneTab[]; /** The compact model's apps the phone search suggests and matches (phone pill only). */ apps?: readonly PhoneApp[]; /** The ministry whose records the search reads (phone pill only). */ tenantId?: string; /** The reference's full-width search pill instead of the round icon. */ pill?: boolean; /** `ms-auto` pushes it to the right edge; the shell drops it when the bell sits before it. */ className?: string }) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), [query, setQuery] = useState("");
   const id = useId();
   const shown = useMemo(() => filterPhoneSearch(tabs, query, (key) => t(key)), [tabs, query, t]);
   if (!tabs.length) return null;
-  if (pill) return <PhoneSearchSheet tabs={tabs} tenantId={tenantId} className={className} apps={apps} scope={scope} />;
+  if (pill) return <PhoneSearchSheet tabs={tabs} tenantId={tenantId} className={className} apps={apps} />;
   return <Sheet open={open} onOpenChange={(value) => { setOpen(value); if (!value) setQuery(""); }}>
     <SheetTrigger asChild>{pill ? <button type="button" data-phone-search="" aria-label={t("phoneSearch")} className={cn(className, "flex h-11 min-w-0 flex-1 items-center gap-[9px] rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] px-3 text-left text-sm text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Search aria-hidden="true" className="size-[19px] shrink-0" /><span className="truncate">{t("phoneSearchPill")}</span></button> : <PhoneRoundButton plain label={t("phoneSearch")} data-phone-search className={cn(className, "lg:hidden")}><Search aria-hidden="true" className="size-[18px] [[data-unified-phone]_&]:size-[21px] [[data-unified-phone]_&]:stroke-[1.75]" /></PhoneRoundButton>}</SheetTrigger>
     <SheetContent side="bottom" aria-describedby={undefined} data-phone-search-menu className="max-h-[85dvh] overflow-y-auto" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>

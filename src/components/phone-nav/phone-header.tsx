@@ -117,10 +117,10 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
 }
 
 /** Home's second row: the search pill (opens the search sheet) and the customize button, as in the reference. Home has no page picker. */
-export function PhoneHomeSearchRow({ customizeHref, tabs, tenantId, apps, scope }: { customizeHref?: string; tabs: PhoneTab[]; tenantId?: string; apps?: readonly PhoneApp[]; /** The open screen's name for the placeholder ("Search People…"); Home has none. */ scope?: string }) {
+export function PhoneHomeSearchRow({ customizeHref, tabs, tenantId, apps }: { customizeHref?: string; tabs: PhoneTab[]; tenantId?: string; apps?: readonly PhoneApp[] }) {
   const t = useTranslations("ComponentsAppShell"), openCustomize = useCustomizeHome();
   return <div data-phone-search-row="" className="mt-3 flex w-full basis-full gap-2 pb-3 lg:hidden">
-    <PhoneSearch tabs={tabs} pill className="" tenantId={tenantId} apps={apps} scope={scope} />
+    <PhoneSearch tabs={tabs} pill className="" tenantId={tenantId} apps={apps} />
     {customizeHref && <button type="button" onClick={() => openCustomize(customizeHref)} aria-label={t("phoneCustomizeHome")} data-phone-customize=""
       className="grid size-11 shrink-0 place-items-center self-center rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><SlidersHorizontal aria-hidden="true" className="size-5 stroke-[1.75]" /></button>}
   </div>;
