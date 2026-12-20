@@ -5,7 +5,6 @@ import { useThemeControls } from "@/components/theme-controls";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { ModePreference } from "@/lib/theme";
 import { BRAND_THEMES, themeRegistry } from "@/lib/theme-registry";
-import { SavedStatus } from "@/components/settings/saved-status";
 
 const modes: { value: ModePreference; icon: LucideIcon; label: "system" | "day" | "night" }[] = [
   { value: "system", icon: Monitor, label: "system" }, { value: "light", icon: Sun, label: "day" }, { value: "dark", icon: Moon, label: "night" },
@@ -19,14 +18,14 @@ export function AppearanceScreen() {
   const t = useTranslations("SettingsScreens.appearance"), picker = useTranslations("ComponentsAppearancePicker"), names = useTranslations("ThemeNames");
   const { hydrated, mode, modePreference, activeBrand, save } = useThemeControls();
   return <div className="max-w-xl" data-appearance-panel data-settings-screen="appearance">
-    <h3 className="st-group-title" id="appearance-mode-title">{t("mode")}</h3>
+    <h2 className="st-group-title" id="appearance-mode-title">{t("mode")}</h2>
     <RadioGroup aria-label={picker("colorMode")} value={modePreference} onValueChange={(value) => save("harvest-color-mode", value)} disabled={!hydrated} className="st-modegrid">
       {modes.map(({ value, icon: Icon, label }) => <label key={value} className="st-mode" data-testid={`appearance-mode-${value}`}>
         <RadioGroupItem value={value} className="st-radio" />
         <Icon aria-hidden="true" className="size-6" />{picker(label)}
       </label>)}
     </RadioGroup>
-    <h3 className="st-group-title" id="appearance-theme-title">{t("theme")}</h3>
+    <h2 className="st-group-title" id="appearance-theme-title">{t("theme")}</h2>
     <RadioGroup aria-label={picker("themes")} value={activeBrand} onValueChange={(value) => save("harvest-brand-theme", value)} disabled={!hydrated} className="st-themegrid">
       {BRAND_THEMES.map((id) => <label key={id} className="st-theme" data-testid={`appearance-theme-${id}`}>
         <RadioGroupItem value={id} className="st-radio" />
@@ -35,6 +34,5 @@ export function AppearanceScreen() {
       </label>)}
     </RadioGroup>
     <p className="st-note">{t("note")}</p>
-    <SavedStatus state="idle" />
   </div>;
 }
