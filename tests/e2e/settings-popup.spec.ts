@@ -163,6 +163,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await sectionReady(page, "Connections");
   await expect(dialog(page).getByRole("button", { name: "Add test account", exact: true })).toBeVisible();
   await section(page, "Applications").click(); await sectionReady(page, "Applications");
+  await dialog(page).getByRole("button", { name: /^People/ }).click();
   await dialog(page).getByRole("link", { name: "Pipeline settings", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${base}/crm/settings/pipelines$`));
   await expect(dialog(page)).toHaveCount(0);
