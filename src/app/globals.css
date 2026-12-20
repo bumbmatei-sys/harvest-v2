@@ -170,14 +170,25 @@
   /* The list as the reference's card: white, radius 15, the rows divided, a 40px tinted initial, 15px name and 12px caption. */
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] { background: transparent; border-radius: 0; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] > li { padding: 0; border-color: var(--hv-row-line); }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar"] { width: 40px; height: 40px; border: 0; background: var(--hv-initial-bg); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar"] { width: 32px; height: 32px; border: 0; background: var(--hv-initial-bg); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="1"] { background: var(--hv-avatar-1); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="2"] { background: var(--hv-avatar-2); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="3"] { background: var(--hv-avatar-3); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="4"] { background: var(--hv-avatar-4); }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 14px; font-weight: 600; }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 15px; font-weight: 600; }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 4px; font-size: 12px; color: var(--hv-chip); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 12px; font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 14px; font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 2px; font-size: 12px; color: var(--hv-chip); }
+  /* R4 header band (founder review, 20 Dec 2026): the title row and the search form one band with a line under it; the chips and the list sit below on the page background. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -12px -16px; background: var(--hv-header); border-bottom: 1px solid var(--hv-line); z-index: 0; pointer-events: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { position: relative; z-index: 1; }
+  [data-phone-shell="list"][data-unified-phone] [data-shell-header] { border-bottom-width: 0; }
+  /* The search: a filled field with no border and a 20px icon. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
+  /* The chips: outlined pills, the open one filled. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { border-color: var(--border); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-chip][aria-current="page"], [data-chip][aria-pressed="true"], [data-chip][data-active="true"]) { border-color: transparent; }
   /* The chips: 31px, radius 20, 13px; the open one on a grey fill, the others with no border or fill. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before { display: none; }
   /* The chip row scrolls sideways (so it clips vertically): its padding holds the 44px tap area of the 31px chips. */
