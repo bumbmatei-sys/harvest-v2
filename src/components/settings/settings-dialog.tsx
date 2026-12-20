@@ -3,18 +3,19 @@
 import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { phoneSettingsQuery, sectionsForContext, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { CalendarPanel, DataPanel, MinistriesPanel, ModulesPanel, NotificationsPanel, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
+import "@/components/settings/settings.css";
+import { ReferenceChrome } from "@/components/settings/settings-list";
+import { SettingsHeader } from "@/components/settings/settings-header";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { ConnectionsPanel, MinistryPanel } from "@/components/settings/settings-panels";
@@ -28,7 +29,7 @@ import { MembersPanel } from "@/components/settings/members/members-panel";
 import { ChurchNetworkPanel } from "@/components/settings/church-network/church-network-panel";
 import { ReferralLiaisonsPanel } from "@/components/settings/referral-liaisons-panel";
 import { can } from "@/lib/permissions";
-import { AppearancePanel } from "@/components/appearance-panel";
+import { AppearanceScreen } from "@/components/settings/screens/appearance-screen";
 import { PlanPanel } from "@/components/plan/plan-panel";
 
 type Props = {
@@ -53,11 +54,11 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
   const dirtyRef = useRef(false), [pending, setPending] = useState<(() => void) | null>(null);
   const setDirty = useCallback((next: boolean) => { dirtyRef.current = next; }, []);
   const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, []);
-  return <Dialog open={open} onOpenChange={(next) => { if (!next) guard(onClose); }}>
+  return <ReferenceChrome.Provider value><Dialog open={open} onOpenChange={(next) => { if (!next) guard(onClose); }}>
     <DialogContent data-settings-dialog data-settings-view={list ? "list" : detail ? "section" : undefined} showCloseButton={!phone} onCloseAutoFocus={onCloseAutoFocus}
       // A phone opens like a native screen: focus rests on the screen itself, not on its first row (which would show a focus ring on Profile).
       onOpenAutoFocus={(event) => { if (phone) { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); } }}
-      className={cn("outline-none top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] [&>[data-slot=dialog-close]]:top-[calc(0.25rem+env(safe-area-inset-top))] [&>[data-slot=dialog-close]]:right-[calc(0.25rem+env(safe-area-inset-right))] md:[&>[data-slot=dialog-close]]:top-1 md:[&>[data-slot=dialog-close]]:right-1 sm:max-w-none md:p-0 md:top-[50%] md:left-[50%] md:h-[min(40rem,calc(100dvh-4rem))] md:w-full md:max-w-4xl md:translate-x-[-50%] md:translate-y-[-50%] md:flex-row md:rounded-lg md:border flex", detail && "pt-0")}>
+      className={cn("st-root outline-none top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] [&>[data-slot=dialog-close]]:top-[calc(0.25rem+env(safe-area-inset-top))] [&>[data-slot=dialog-close]]:right-[calc(0.25rem+env(safe-area-inset-right))] md:[&>[data-slot=dialog-close]]:top-1 md:[&>[data-slot=dialog-close]]:right-1 sm:max-w-none md:p-0 md:top-[50%] md:left-[50%] md:h-[min(40rem,calc(100dvh-4rem))] md:w-full md:max-w-4xl md:translate-x-[-50%] md:translate-y-[-50%] md:flex-row md:rounded-lg md:border flex", detail && "pt-0")}>
       {phone ? <DialogHeader className="sr-only"><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{t("description")}</DialogDescription></DialogHeader>
         : <div className="flex shrink-0 flex-col border-b bg-muted/40 md:w-60 md:border-b-0 md:border-e">
           <DialogHeader className="px-4 pt-3 pe-14 md:px-5 md:pt-5 md:pe-5"><DialogTitle className="text-lg">{t("title")}</DialogTitle>
@@ -68,12 +69,9 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
           </div>
           <SettingsNav sections={shown} section={section} onSection={(next) => { if (next !== section) guard(() => onSection(next)); }} />
         </div>}
-      {/* The list scrolls below its top band (the round close button), so rows never pass under it. */}
-      {list && <div className="flex shrink-0 justify-end px-4 pt-2 pb-1" data-settings-top-bar="">
-        <DialogClose asChild><PhoneRoundButton label={t("home.close")}><X aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DialogClose>
-      </div>}
-      {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={onSection} onSearch={() => setSearching(true)} /></div>}
-      {detail && section && <PhoneDetailHeader title={screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={screen ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(screen ? section : settingsHome))} testId="settings-back-bar" />}
+      {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
+      {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={onSection} /></div>}
+      {detail && section && <SettingsHeader title={screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={screen ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(screen ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
           {!detail && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
@@ -84,7 +82,7 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
           {section === "account" && screen === "email" && <EmailChangeScreen />}
           {section === "account" && screen === "language" && <LanguageRegionScreen />}
           {section === "account" && screen === "purchases" && <PersonalLinksPanel kind="purchases" />}
-          {section === "appearance" && <AppearancePanel stacked />}
+          {section === "appearance" && <AppearanceScreen />}
           {section === "ministry" && shell.tenantId && <MinistryPanel tenantId={shell.tenantId} name={shell.ministryName ?? ""} role={shell.role ?? ""} audience={shell.audience ?? null} timeZone={shell.timeZone} />}
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersPanel tenantId={shell.tenantId} role={shell.role ?? ""} />}
@@ -105,5 +103,5 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
     <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
-  </Dialog>;
+  </Dialog></ReferenceChrome.Provider>;
 }

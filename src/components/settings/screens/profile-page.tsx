@@ -6,9 +6,9 @@ import { useTranslations } from "next-intl";
 import { SavedStatus } from "@/components/settings/saved-status";
 import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { CardField, FieldCard, cardControl } from "@/components/settings/field-card";
 import { SettingsList } from "@/components/settings/settings-list";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,13 +49,13 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
     } catch { setProblem(t("photoFailed")); }
     finally { setBusy(false); }
   }
-  return <div className="max-w-xl space-y-6" data-settings-screen="profile">
-    <div className="flex flex-col items-center gap-2">
-      <UserAvatar name={profile.name} image={image} className="size-20 text-2xl" />
+  return <div className="max-w-xl" data-settings-screen="profile">
+    <div className="st-upload">
+      <UserAvatar name={profile.name} image={image} className="size-[82px] text-[26px]" />
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
-      <div className="flex flex-wrap justify-center gap-1">
-        <Button type="button" variant="ghost" className="min-h-11 text-primary hover:text-primary" disabled={busy} onClick={() => input.current?.click()}><ImageUp aria-hidden="true" />{image ? t("changePhoto") : t("uploadPhoto")}</Button>
-        {image && <Button type="button" variant="ghost" className="min-h-11 text-destructive hover:text-destructive" disabled={busy} onClick={() => void remove()}><Trash2 aria-hidden="true" />{t("removePhoto")}</Button>}
+      <div className="flex flex-wrap justify-center">
+        <button type="button" className="st-textbtn" disabled={busy} onClick={() => input.current?.click()}><ImageUp aria-hidden="true" className="size-4" />{image ? t("changePhoto") : t("uploadPhoto")}</button>
+        {image && <button type="button" className="st-textbtn st-danger" disabled={busy} onClick={() => void remove()}><Trash2 aria-hidden="true" className="size-4" />{t("removePhoto")}</button>}
       </div>
       {problem && <p role="alert" className="text-center text-sm text-destructive">{problem}</p>}
     </div>
@@ -67,6 +67,6 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
     </FieldCard>
     <SavedStatus state={saving} />
     {communities !== null && communities > 0 && <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [{ id: "communities", kind: "open", icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] }]} />}
-    <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground"><Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />{t("separate")}</p>
+    <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{t("separate")}</p>
   </div>;
 }

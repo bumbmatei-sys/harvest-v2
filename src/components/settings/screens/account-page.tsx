@@ -14,7 +14,7 @@ export function AccountPage({ onOpen }: { onOpen: (key: string) => void }) {
   if (state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>;
   const profile = state.status === "ready" ? state.profile : null;
   const language = profile?.locale ? languages(`languages.${profile.locale as "en"}`) : t("automatic");
-  return <div className="max-w-xl space-y-5" data-settings-screen="account">
+  return <div className="max-w-xl" data-settings-screen="account">
     <SettingsList groups={[
       { id: "sign-in", label: t("signIn"), rows: [
         { id: "email", kind: "open", icon: Mail, label: list("account/email"), value: profile?.email, onSelect: () => onOpen("account/email") },
@@ -26,6 +26,6 @@ export function AccountPage({ onOpen }: { onOpen: (key: string) => void }) {
       ] },
       { id: "information", label: t("information"), rows: [{ id: "type", kind: "value", icon: UserRound, label: t("accountType"), value: t("personal") }] },
     ]} />
-    <p className="px-1 text-xs text-muted-foreground">{t("note")}</p>
+    <p className="st-note">{t("note")}</p>
   </div>;
 }

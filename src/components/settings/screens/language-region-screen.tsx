@@ -16,7 +16,7 @@ export function LanguageRegionScreen() {
   if (state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-11 w-full" /><Skeleton className="h-11 w-full" /></div>;
   if (state.status === "error") return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert>;
   const { profile } = state;
-  return <div className="max-w-xl space-y-5" data-settings-screen="account/language">
+  return <div className="max-w-xl" data-settings-screen="account/language">
     <FieldCard title={t("language")}>
       <CardField label={t("appLanguage")}>{(id) => <NativeSelect id={id} className={`${cardControl} cursor-pointer`} value={profile.locale ?? "auto"} onChange={(event) => change({ locale: event.target.value === "auto" ? null : event.target.value }, true)}>
         <NativeSelectOption value="auto">{t("automatic")}</NativeSelectOption>

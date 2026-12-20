@@ -1,11 +1,8 @@
 /** Derived from Shadcn UI Kit item profile-block11 (premium), registry retrieved 2026-11-28, approved 2026-11-27 and again on the 5 Dec 2026 phone Settings list: the round avatar with the name and email under it; the rows are list-block2 through the shared SettingsList. Restructured 18 Dec 2026 to the founder's settings layout reference (docs/design/settings/settings-reference.html): a profile card with a role pill, the Ministry and Personal views as underline tabs, the groups You, Ministry, Your activity and Support, and a search button. Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { Search } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import UserAvatar from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { memberInitials } from "@/lib/community-members";
 import { useThemeControls } from "@/components/theme-controls";
 import { SettingsList, type SettingsListGroup } from "@/components/settings/settings-list";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
@@ -31,24 +28,21 @@ export function useSettingsGroups({ sections, view, shell, onSection }: { sectio
  * person has a ministry, then a row per section of the open view, grouped You, Ministry, Your activity and Support. Notifications live in their own
  * section now; Sign out, Sign out everywhere and Delete account are in Security and Privacy and data.
  */
-export function SettingsHome({ sections, shell, view, onView, onSection, onSearch }: { sections: readonly SettingsSection[]; shell: SettingsShell; view: SettingsContext; onView: (view: SettingsContext) => void; onSection: (section: SettingsSectionId) => void; onSearch: () => void }) {
+export function SettingsHome({ sections, shell, view, onView, onSection }: { sections: readonly SettingsSection[]; shell: SettingsShell; view: SettingsContext; onView: (view: SettingsContext) => void; onSection: (section: SettingsSectionId) => void }) {
   const t = useTranslations("SettingsDialog"), roles = useTranslations("ComponentsAppShell");
   const name = shell.name ?? shell.email, hasMinistry = sections.some((item) => item.group === "ministry");
   const groups = useSettingsGroups({ sections, view, shell, onSection });
   const inMinistry = view === "ministry" && hasMinistry;
-  return <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-6" data-settings-home="">
-    <div className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-soft" data-settings-profile-card="">
-      <Avatar className="size-12"><AvatarFallback aria-hidden="true" className="bg-primary/15 text-base font-medium text-primary">{memberInitials(name)}</AvatarFallback></Avatar>
+  return <div className="st-main mx-auto w-full max-w-md" data-settings-home="">
+    <div className="st-identity" data-settings-profile-card="">
+      <UserAvatar name={name} className="size-[49px]" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-base font-semibold">{name}</p>
-        <p className="truncate text-sm text-muted-foreground">{inMinistry ? shell.ministryName : shell.email}</p>
+        <h2 className="truncate">{name}</h2>
+        <p className="truncate">{inMinistry ? shell.ministryName : shell.email}</p>
       </div>
       <Badge variant="secondary" data-settings-role="">{inMinistry && shell.role ? roles(`roles.${shell.role as "owner"}`) : t("home.personal")}</Badge>
     </div>
-    <div className="flex items-center gap-2">
-      {hasMinistry ? <SettingsViewTabs view={view} onView={onView} className="flex-1" /> : <span className="flex-1" />}
-      <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label={t("search.open")} onClick={onSearch} data-settings-search=""><Search aria-hidden="true" className="size-[18px]" /></Button>
-    </div>
+    {hasMinistry && <SettingsViewTabs view={view} onView={onView} className="mb-5" />}
     <SettingsList groups={groups} />
   </div>;
 }

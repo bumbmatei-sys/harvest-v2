@@ -2,10 +2,10 @@
 // namespaces browser code uses (the unit test fails when this file is out of date).
 // Catalogue paths (a namespace, or a part of one) the browser receives. `rootNamespaces`: what the root layout hands it on every full load;
 // `scopeNamespaces`: what each scope folder's layout adds (src/i18n/scoped-messages.tsx).
-export const rootNamespaces = ["AccountMenu","AccountProfile","AppWorkspacesContactsPage","AppWorkspacesError","Campaigns","ChurchNetworkSettings","ChurchReferrals.liaisons","ComponentsAppShell","ComponentsAppearanceForm","ComponentsAppearancePanel","ComponentsAppearancePicker","ComponentsAudienceField","ComponentsConfirmDialog","ComponentsDataTable","ComponentsMinistrySettingsForm","ComponentsStepper","ComponentsStickySaveBar","ComponentsThemeControls","ComponentsTimeZoneCombobox","ComponentsUiBreadcrumb","ComponentsUiDialog","ComponentsUiSheet","ComponentsUiSidebar","ComponentsUiSpinner","ComponentsUiToaster","ComponentsWizardLayout","ConsentLabels","Crm","EditorMode","Errors.couldNotConnectPleaseTryAgain","Errors.expectedHexColor","Errors.sidebarProviderRequired","Errors.somethingWentWrongPleaseTryAgain","MembersSettings","MinistryHome","Plans","Profile","SettingsDialog","SettingsScreens.account","SettingsScreens.email","SettingsScreens.language","SettingsScreens.personal","SidePane","SignOutConfirm","SocialPublish.accounts","SocialPublish.capabilities","SocialPublish.reasons","SocialPublish.ring","Tasks","ThemeNames","YourData"] as const;
+export const rootNamespaces = ["AccountMenu","AccountProfile","AppWorkspacesContactsPage","AppWorkspacesError","Campaigns","ChurchNetworkSettings","ChurchReferrals.liaisons","ComponentsAppShell","ComponentsAppearancePicker","ComponentsAudienceField","ComponentsConfirmDialog","ComponentsDataTable","ComponentsMinistrySettingsForm","ComponentsStepper","ComponentsStickySaveBar","ComponentsThemeControls","ComponentsTimeZoneCombobox","ComponentsUiBreadcrumb","ComponentsUiDialog","ComponentsUiSheet","ComponentsUiSidebar","ComponentsUiSpinner","ComponentsUiToaster","ComponentsWizardLayout","ConsentLabels","Crm","EditorMode","Errors.couldNotConnectPleaseTryAgain","Errors.expectedHexColor","Errors.sidebarProviderRequired","Errors.somethingWentWrongPleaseTryAgain","MembersSettings","MinistryHome","Plans","Profile","SettingsDialog","SettingsScreens.account","SettingsScreens.appearance","SettingsScreens.email","SettingsScreens.language","SettingsScreens.personal","SidePane","SignOutConfirm","SocialPublish.accounts","SocialPublish.capabilities","SocialPublish.reasons","SocialPublish.ring","Tasks","ThemeNames","YourData"] as const;
 
 export const scopeNamespaces = {
-  "account": ["AccountScreens.notifications","AccountScreens.preferences","AccountScreens.saved","Appeal","Bible","CalendarSync","CommunityEditor.roles","CommunityExtras","CommunityNotifications","CommunityPhone","DiscoverScreens","Errors.communityQuestionsChanged","Errors.communityRulesChanged","Events","FileViewer","FreeApp","FreeShell","Invitations","JoinDialog","Library","MyCommunities","MyLearning","Onboarding","PersonalHome.body","Questions"],
+  "account": ["AccountScreens.notifications","AccountScreens.preferences","AccountScreens.saved","Appeal","Bible","CalendarSync","CommunityEditor.roles","CommunityExtras","CommunityNotifications","CommunityPhone","ComponentsAppearanceForm","ComponentsAppearancePanel","DiscoverScreens","Errors.communityQuestionsChanged","Errors.communityRulesChanged","Events","FileViewer","FreeApp","FreeShell","Invitations","JoinDialog","Library","MyCommunities","MyLearning","Onboarding","PersonalHome.body","Questions"],
   "bible": ["Bible","FreeApp","FreeShell"],
   "blog": [],
   "c": ["Intake","Invitations","LandingEditor"],
@@ -31,7 +31,7 @@ export const scopeNamespaces = {
   "sign-in": ["AppSignInPage"],
   "subscribe": ["CrmForms.field","CrmForms.public","NewsletterForms.hosted"],
   "welcome": ["Onboarding"],
-  "workspaces/[tenantId]/appearance": [],
+  "workspaces/[tenantId]/appearance": ["ComponentsAppearanceForm","ComponentsAppearancePanel"],
   "workspaces/[tenantId]/blog": ["Blog","ComponentsPhoneDrawer","Docs"],
   "workspaces/[tenantId]/browser": ["ComponentsPhoneDrawer","OfficeBrowser"],
   "workspaces/[tenantId]/calendar": ["Calendar","Events","Office","OfficeCalendar","OfficeMail.person","SocialPublish.planner","Volunteers.availability"],

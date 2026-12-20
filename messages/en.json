@@ -6351,6 +6351,11 @@
       "city": "City",
       "country": "Country"
     },
+    "appearance": {
+      "mode": "Mode",
+      "theme": "Theme",
+      "note": "These preferences apply on this device. Your ministry's public branding is managed separately."
+    },
     "account": {
       "signIn": "Sign-in",
       "authentication": "Authentication",
@@ -6536,6 +6541,7 @@
     "autosave": {
       "saving": "Saving…",
       "saved": "Changes saved",
+      "idle": "Changes save automatically",
       "failed": "Changes not saved. Try again."
     },
     "views": {
