@@ -347,7 +347,7 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
       await page.goto(base); await listReady();
       const chipRow = page.getByTestId("status-chips");
       for (const name of ["All", "Unread", "Instagram", "Facebook"]) await expect(chipRow.getByRole("button", { name, exact: true })).toBeVisible();
-      await expect(chipRow.getByRole("link", { name: "Harvest" })).toBeVisible();
+      await expect(chipRow.getByRole("button", { name: "Harvest" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Primary", level: 2 })).toBeVisible();
       await expect(page.getByTestId("unread-dot").first()).toBeVisible();
       expect.soft(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true }), `inbox ${scheme} targets under 44px`).toEqual([]);

@@ -13730,7 +13730,12 @@
       "primary": "Primary",
       "markAllRead": "Mark all read",
       "harvest": "Harvest",
-      "settings": "Inbox settings"
+      "settings": "Inbox settings",
+      "formerMember": "Former member",
+      "harvestRowLabel": "Harvest, {community}",
+      "channelUnread": "{count, plural, one {# new message} other {# new messages}} in {community}",
+      "harvestEmptyTitle": "You are all caught up",
+      "harvestEmpty": "Private messages and chat channels with new messages show up here."
     },
     "dashboard": {
       "title": "Social dashboard",
