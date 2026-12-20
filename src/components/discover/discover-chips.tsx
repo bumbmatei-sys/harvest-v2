@@ -36,7 +36,10 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
     if (!row || !open) return;
     const frame = requestAnimationFrame(() => {
       const edge = row.getBoundingClientRect(), chip = open.getBoundingClientRect();
-      if (chip.right > edge.right - 12) row.scrollLeft += chip.right - (edge.right - 12);
+      // Where the open chip fits in the row without scrolling, the row stays at its start (a reload or a deep link never hides the first chips).
+      const contentRight = chip.right - edge.left + row.scrollLeft;
+      if (contentRight <= row.clientWidth - 12) row.scrollLeft = 0;
+      else if (chip.right > edge.right - 12) row.scrollLeft += chip.right - (edge.right - 12);
       else if (chip.left < edge.left + 12) row.scrollLeft = Math.max(0, row.scrollLeft - (edge.left + 12 - chip.left));
     });
     return () => cancelAnimationFrame(frame);
