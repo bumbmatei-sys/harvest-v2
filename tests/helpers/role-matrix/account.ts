@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { accountExportRequests, personalNotes, personalPrayers, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, personalNotes, personalPrayers, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import type { MatrixCase } from "./cases";
 
@@ -17,6 +17,11 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/notes", method: "POST", ...account, tables: [personalNotes],
     prepare: () => ({ body: { action: "note", title: "Synthetic draft" } }),
     verify: text => expect(JSON.parse(text)).toMatchObject({ title: "Synthetic draft", version: 1 }) },
+  { path: "/api/account/churches", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ items: [], truncated: false }) },
+  { path: "/api/account/churches", method: "POST", ...account, tables: [churchFollows],
+    prepare: () => ({ body: { tenantId: "00000000-0000-4000-8000-000000000001", follow: false } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ tenantId: "00000000-0000-4000-8000-000000000001", following: false }) },
   { path: "/api/account/prayers", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ prayers: [] }) },
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],
