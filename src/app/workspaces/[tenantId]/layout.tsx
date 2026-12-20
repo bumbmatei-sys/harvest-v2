@@ -6,6 +6,7 @@ import { getWorkspace, listWorkspaces } from "@/server/workspaces";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { getHomeLayout } from "@/server/home-layout";
+import { unreadMessages } from "@/server/home-body";
 import { AppShell } from "@/components/app-shell";
 import { shellModesEnabled } from "@/server/shell-modes";
 import { phoneMenuEnabled } from "@/server/phone-menu";
@@ -26,6 +27,8 @@ export default async function WorkspaceLayout({ children, params }: { children: 
   if (!workspace) return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={plain}>{children}</AppShell>;
   // The phone dock's Home favorites (null: the ministry type's defaults); a read that fails leaves the defaults rather than the page.
   const homeFavorites = phoneMenu ? await getHomeLayout(getDb(), session.user.id, tenantId).then((layout) => layout.favorites, () => null) : null;
+  // The dock's Inbox dot: unread messages the member may read (community chat and DMs, the social inbox); a failed read leaves no dot rather than the page.
+  const inboxUnread = phoneMenu ? await unreadMessages(getDb(), session.user.id, tenantId).then((unread) => (unread?.count ?? 0) > 0, () => false) : false;
   const settings = can(workspace.role, "social:connect") ? await shellSettings(getDb(), session.user.id, { socialStaff: true }) : plain;
-  return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={enabledNavFeatures()} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}</AppShell>;
+  return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={enabledNavFeatures()} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} inboxUnread={inboxUnread} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}</AppShell>;
 }

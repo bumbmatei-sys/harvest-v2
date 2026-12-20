@@ -15,13 +15,13 @@ import { PhoneAppDock, dockPlusClass } from "./app-dock";
  * map) over the viewer's already filtered phone navigation, so the grid only opens what this person can open. The grid's Edit mode saves the Home favorites in the
  * person's own Home layout; the last tool opened is remembered on this device.
  */
-export function MinistryPhoneDock({ tenantId, user, audience, nav, pathname, favorites, create }: {
+export function MinistryPhoneDock({ tenantId, user, audience, nav, pathname, favorites, inboxUnread = false, create }: {
   tenantId: string; user: string; audience?: Audience | null; nav: PhoneNavigation; pathname: string;
-  /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[];
+  /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[]; /** Unread messages: the Inbox shows a dot. */ inboxUnread?: boolean;
 }) {
   const t = useTranslations("ComponentsAppShell");
   const model = useMemo(() => resolveCompactPhone({ mode: "ministry", nav }), [nav]);
-  const fixed = useMemo(() => appsFromGroups(model.fixed, ministryAppIds), [model.fixed]);
+  const fixed = useMemo(() => appsFromGroups(model.fixed, ministryAppIds).map((app) => (app.id === "inbox" && inboxUnread ? { ...app, unread: true } : app)), [model.fixed, inboxUnread]);
   const apps = useMemo(() => appsFromGroups(model.tools, ministryAppIds), [model.tools]);
   const [saved, setSaved] = useState<readonly string[] | null>(favorites);
   const openable = useMemo(() => [...fixed, ...apps].map((app) => app.id), [fixed, apps]);
