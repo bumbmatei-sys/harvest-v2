@@ -16,6 +16,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { consentTone } from "@/lib/crm-consent-tone";
 import { StatusBadge } from "@/components/status-badge";
 import { initials } from "./format";
+
+/** One of the four gradient avatar tones (`--hv-avatar-1..4`, the founder navigation mockup), stable per person: a row keeps its colour on every page and sort. */
+const avatarTone = (id: string) => 1 + ([...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4);
 import { RowSummary, type RowSummaryData } from "./list-row-summary";
 import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { useCrmRequest } from "./request";
@@ -139,13 +142,13 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
   // People rows (founder, 4 Dec 2026) end with the viewer's star toggle beside the link instead of the chevron.
   const phoneRows = <ul aria-label={label} data-phone-rows className="hidden phone-list:block">
     {rows.map((row) => <li key={row.id} className="flex items-center gap-1 border-b last:border-b-0">
-      <Link href={row.href} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Link href={row.href} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 outline-none [[data-unified-phone]_&]:min-h-14 [[data-unified-phone]_&]:py-2 focus-visible:ring-2 focus-visible:ring-ring">
         {objectType === "company" ? <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground"><Building2 className="size-[18px]" /></span>
-          : <Avatar className="size-9 border bg-card" aria-hidden="true"><AvatarFallback className="bg-transparent text-xs text-foreground">{initials(row.name)}</AvatarFallback></Avatar>}
+          : <Avatar className="size-9 border bg-card" aria-hidden="true" data-avatar-tone={avatarTone(row.id)}><AvatarFallback className="bg-transparent text-xs text-foreground">{initials(row.name)}</AvatarFallback></Avatar>}
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span></span>
-        {row.starred === undefined && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
+        <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground", row.starred !== undefined && "hidden [[data-unified-phone]_&]:block")} />
       </Link>
-      {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} />}</li>)}
+      {row.starred !== undefined && <span className="contents [[data-unified-phone]_&]:hidden"><PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} /></span>}</li>)}
   </ul>;
   // The list card (ListPage) frames the grid: on desktop this is the table only, with its own container for the column rules.
   return <>{phoneRows}<div ref={cardRef} className="@container min-w-0 phone-list:hidden">
