@@ -13507,6 +13507,9 @@
     "phoneCount": "{count, plural, one {# article} other {# articles}}"
   },
   "MyNotes": {
+    "searchPlaceholder": "Search notes…",
+    "search": "Search notes",
+    "noMatch": "Nothing matches",
     "title": "My notes",
     "empty": "No notes yet",
     "emptyDescription": "Notes you write on lessons appear here.",
