@@ -28,7 +28,7 @@ import { HomeLearningCard } from "@/components/home/home-learning-card";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { PersonalSignOut } from "@/components/connect/personal-sign-out";
 import { BlockHeading } from "@/components/home/block-heading";
-import { CommunityShortcuts } from "@/components/home/community-shortcuts";
+import { CommunityRows } from "@/components/home/community-rows";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeEmptyCard } from "@/components/home/home-focus";
 import { VerseOfTheDayCard } from "@/components/home/verse-of-the-day-card";
@@ -89,7 +89,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   bell={{href:"/account/notifications",label:notices.unread?t("bellUnread",{count:notices.unread}):t("bell"),unread:notices.unread}}/>});
  blocks.push({id:"communities",on:"phone",labelledBy:"home-communities",node:<>
   <BlockHeading id="home-communities" title={t("yourCommunities")} href="/account/communities" seeAll={t("seeAll")}/>
-  {joined.length?<CommunityShortcuts join={{href:"/discover?type=community",label:t("join")}} communities={joined.map((community)=>({id:community.slug,name:community.name,picture:null,href:`/communities/${community.slug}/forum`}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
+  {joined.length?<CommunityRows join={{href:"/discover?type=community",label:t("join")}} communities={joined.map((community)=>({id:community.slug,name:community.name,href:`/communities/${community.slug}/forum`}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
  </>});
  if(courses){
   const path=courses.find((course)=>course.lessons>0&&course.completed<course.lessons);

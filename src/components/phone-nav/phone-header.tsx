@@ -25,8 +25,8 @@ function MinistryMark({ logoUrl }: { logoUrl?: string | null }) {
   return <span aria-hidden="true" className={logoTile}>{logoUrl ? <img src={logoUrl} alt="" className="size-full object-cover" /> : <HarvestLogo className="size-5" />}</span>;
 }
 /** The profile avatar: the reference's warm gradient, with its online dot where asked (the header button). */
-export function ProfileAvatar({ name, size, online = false }: { name: string; size: "header" | "large"; online?: boolean }) {
-  return <span aria-hidden="true" className={cn("relative grid shrink-0 place-items-center rounded-full bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === "large" ? "size-12 text-base" : "size-[34px] text-[13px]")}>
+export function ProfileAvatar({ name, size, online = false }: { name: string; size: "header" | "large" | "row"; online?: boolean }) {
+  return <span aria-hidden="true" className={cn("relative grid shrink-0 place-items-center rounded-full bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === "large" ? "size-12 text-base" : size === "row" ? "size-10 text-sm" : "size-[34px] text-[13px]")}>
     {initialsOf(name)}{online && <span data-online="" className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-[var(--hv-header)] bg-[var(--hv-online)]" />}
   </span>;
 }
@@ -137,7 +137,7 @@ export function PhoneHomeSearchRow({ customizeHref, tabs, tenantId, apps }: { cu
   return <div data-phone-search-row="" className="mt-3 flex w-full basis-full gap-2 pb-3 lg:hidden">
     <PhoneSearch tabs={tabs} pill className="" tenantId={tenantId} apps={apps} />
     {customizeHref && <button type="button" onClick={() => openCustomize(customizeHref)} aria-label={t("phoneCustomizeHome")} data-phone-customize=""
-      className="grid size-11 shrink-0 place-items-center self-center rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><SlidersHorizontal aria-hidden="true" className="size-5 stroke-[1.75]" /></button>}
+      className="grid size-11 shrink-0 place-items-center self-center rounded-[12px] border-0 bg-[var(--hv-search-fill,var(--muted))] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><SlidersHorizontal aria-hidden="true" className="size-5 stroke-[1.75]" /></button>}
   </div>;
 }
 
