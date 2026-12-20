@@ -67,7 +67,8 @@ const NONE = "none";
  * confirmed gift and correct a gift. Each submit carries one retry key per open dialog, so a double click or a retried request is the same record.
  * `trigger` opens the dialog itself; `open` and `onOpenChange` let a row menu open it.
  */
-function FormDialog({ trigger, open: controlled, onOpenChange, title, description, submitLabel, busyLabel, onSubmit, children, attest }: {
+function FormDialog({ trigger, open: controlled, onOpenChange, title, description, submitLabel, busyLabel, onSubmit, children, attest, submitClassName }: {
+  /** Extra classes for the submit button only (the phone quick-create sheet uses the reference's light button). */ submitClassName?: string;
   trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; title: string; description?: string; submitLabel: string; busyLabel: string; attest?: string;
   onSubmit: (form: FormData, key: string) => Promise<string | null>; children: React.ReactNode;
 }) {
@@ -123,7 +124,7 @@ function FormDialog({ trigger, open: controlled, onOpenChange, title, descriptio
         <Button
           type="submit"
           form={id}
-          className="min-h-11 w-full sm:w-auto lg:min-h-9"
+          className={cn("min-h-11 w-full sm:w-auto lg:min-h-9", submitClassName)}
           disabled={isSubmitting || (attest !== undefined && !agreed)}
         >
           {isSubmitting && <Spinner />}
@@ -574,12 +575,12 @@ export type GiftDefaults = { person?: Person; supporterName?: string | null; amo
  * Record a general gift (not tied to a fundraising page): amount and currency, date, an optional outreach campaign or fund name, an optional CRM person
  * or name, and the method and reference. `defaults` prefills a recurring gift's due date or a person's page.
  */
-export function GeneralGiftDialog({ endpoint, tenantId, campaigns, trigger, open, onOpenChange, defaults, onSaved }: Common & {
-  tenantId: string; campaigns: { id: string; name: string }[]; defaults?: GiftDefaults; onSaved: () => void;
+export function GeneralGiftDialog({ endpoint, tenantId, campaigns, trigger, open, onOpenChange, defaults, onSaved, submitClassName }: Common & {
+  submitClassName?: string; tenantId: string; campaigns: { id: string; name: string }[]; defaults?: GiftDefaults; onSaved: () => void;
 }) {
   const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
   const [currency, setCurrency] = useState(defaults?.currency ?? "USD"), [person, setPerson] = useState<Person>(defaults?.person ?? null);
-  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={f("saving")} attest={f("attest")}
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={f("saving")} attest={f("attest")} submitClassName={submitClassName}
     onSubmit={async (form, key) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return f("invalidAmount");

@@ -17,6 +17,6 @@ export function QuickGift({ tenantId, onClose }: { tenantId: string; onClose: ()
     return () => { live = false; };
   }, [request, tenantId]);
   if (!campaigns) return null;
-  return <GeneralGiftDialog endpoint={`/api/workspaces/${tenantId}/giving`} tenantId={tenantId} campaigns={campaigns} open onOpenChange={(open) => { if (!open) onClose(); }}
+  return <GeneralGiftDialog endpoint={`/api/workspaces/${tenantId}/giving`} tenantId={tenantId} campaigns={campaigns} submitClassName="bg-foreground text-background font-semibold hover:bg-foreground/90 disabled:opacity-40" open onOpenChange={(open) => { if (!open) onClose(); }}
     onSaved={() => { notify.success(t("giftSaved")); onClose(); router.refresh(); }} />;
 }
