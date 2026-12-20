@@ -107,16 +107,19 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
     const main = page.locator("main");
     await expect.poll(async () => {
       await page.goto(`${root}/home`);
-      return main.locator("[data-home-recent] a").count();
+      return main.locator(unifiedNavOn ? '[data-home-group="recent"] a' : "[data-home-recent] a").count();
     }, { timeout: 30_000 }).toBe(3);
     // Newest first: the second community, the person, then the community whose picture was set in its editor.
-    await expect(main.locator("[data-home-recent] a")).toHaveText([/Prayer Room.*Community/, /Synthetic Supporter 1.*Person/, /Harvest.*Community/]);
+    await expect(main.locator(unifiedNavOn ? '[data-home-group="recent"] a' : "[data-home-recent] a")).toHaveText([/Prayer Room.*Community/, /Synthetic Supporter 1.*Person/, /Harvest.*Community/]);
     // Empty sections still show (founder, 4 Dec 2026): Notifications and Today's focus with their empty line.
-    await expect(main.getByRole("heading", { level: 2 })).toHaveText(unifiedNavOn ? ["Needs attention", "Today’s schedule", "My tasks", "Recently opened", "Ministry analytics", "Your communities", "Quick actions"] : ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus", "Recently opened"]);
-    await expect(main.locator('[data-home-figure="contacts"] [data-sparkline] svg')).toHaveCount(1);
-    await expect(main.locator('[data-home-figure="giving"] [data-sparkline] svg')).toHaveCount(1);
-    await expect(main.locator("[data-home-communities] a").first().locator("img")).toBeVisible();
-    await expect(main.locator("[data-home-communities] a").nth(1).locator("img")).toHaveCount(0);
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText(unifiedNavOn ? ["Favorites", "My work", "Active projects", "Recent", "Pinned"] : ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus", "Recently opened"]);
+    // The charts left the phone Home with the unified menu (they live in Finance and Reports); the earlier Home keeps them.
+    if (!unifiedNavOn) {
+      await expect(main.locator('[data-home-figure="contacts"] [data-sparkline] svg')).toHaveCount(1);
+      await expect(main.locator('[data-home-figure="giving"] [data-sparkline] svg')).toHaveCount(1);
+      await expect(main.locator("[data-home-communities] a").first().locator("img")).toBeVisible();
+      await expect(main.locator("[data-home-communities] a").nth(1).locator("img")).toHaveCount(0);
+    }
     await tapTargets(page);
     await audit(page, "home-m3b");
     await scheme(page, "light");
@@ -142,11 +145,11 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
   for (const mode of ["dark", "light"] as const) {
     const twin = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 398, height: 804 }, deviceScaleFactor: 2, colorScheme: mode, reducedMotion: "reduce" });
     const phone = await twin.newPage();
-    for (const [name, path, ready] of [["home-m3b", "/home", "[data-home-recent]"], ["activity", "/home/activity", "[data-home-activity]"]] as const) {
+    for (const [name, path, ready] of [["home-m3b", "/home", unifiedNavOn ? '[data-home-group="recent"]' : "[data-home-recent]"], ["activity", "/home/activity", "[data-home-activity]"]] as const) {
       await phone.goto(`${root}${path}`);
       await expect(phone.locator(ready)).toBeVisible();
       // The tile picture shows once the signed image has loaded (the initials stand in until then).
-      if (name === "home-m3b") await expect(phone.locator("[data-home-communities] a").first().locator("img")).toBeVisible();
+      if (name === "home-m3b" && !unifiedNavOn) await expect(phone.locator("[data-home-communities] a").first().locator("img")).toBeVisible();
       await scheme(phone, mode);
       await phone.screenshot({ path: `${dir}/${name}-398x2-${mode}.png` });
     }
