@@ -106,7 +106,7 @@ export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }
     page.setImage(field, { value: file.id }, result.ok ? result.data.url : null);
   }
   const block = (field: "logo" | "cover") => <section key={field} className="st-group" data-ministry-image={field}>
-    <h3 className="st-group-title">{t(`fields.${field}`)}</h3>
+    <h2 className="st-group-title">{t(`fields.${field}`)}</h2>
     <div className="st-card p-3">
       {imageUrls[field] ? <img src={imageUrls[field]!} alt={images(field === "logo" ? "logoAlt" : "coverAlt")} className={field === "logo" ? "mx-auto size-24 rounded-2xl object-cover" : "h-36 w-full rounded-xl object-cover"} />
         : <p className="py-6 text-center text-sm" style={{ color: "var(--st-muted)" }}>{t("noImage")}</p>}

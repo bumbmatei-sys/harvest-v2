@@ -81,7 +81,7 @@ export function SettingsList({ groups, className }: { groups: readonly SettingsL
     {groups.filter((group) => group.rows.length > 0).map((group) => {
       const heading = `${base}-${group.id}`;
       return <section key={group.id} aria-labelledby={group.label ? heading : undefined} className="st-group" data-settings-group={group.id}>
-        {group.label && <h3 id={heading} className="st-group-title">{group.label}</h3>}
+        {group.label && <h2 id={heading} className="st-group-title">{group.label}</h2>}
         <div className="st-card">{group.rows.map((item) => <ReferenceRow key={item.id} item={item} />)}</div>
       </section>;
     })}
