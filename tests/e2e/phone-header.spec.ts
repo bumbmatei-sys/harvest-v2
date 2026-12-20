@@ -63,7 +63,7 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await row.locator("[data-phone-account]").click();
   const account = page.locator("[data-phone-account-sheet]");
   await expect(account.locator("[data-account-identity]")).toContainText("Paul Grant");
-  for (const name of ["Switch ministry", "Settings", "Customize Home", "Notifications", "Help and support", "Sign out"]) await expect(account.getByRole(name === "Customize Home" || name === "Help and support" ? "link" : "button", { name: new RegExp(`^${name}`) })).toBeVisible();
+  for (const name of ["Switch ministry", "Settings", "Customize Home", "Notifications", "Help and support", "Sign out"]) await expect(account.getByRole(name === "Help and support" ? "link" : "button", { name: new RegExp(`^${name}`) })).toBeVisible();
   expect(await small(page, "[data-phone-account-sheet]")).toEqual([]);
   await checks(page, "account-sheet");
   await account.getByRole("button", { name: /^Switch ministry/ }).click();
@@ -77,6 +77,22 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await account.getByRole("button", { name: /^Settings/ }).click();
   await expect(page.getByRole("dialog").filter({ hasText: /Settings/ }).first()).toBeVisible();
   await page.keyboard.press("Escape");
+
+  // Customize Home opens R2's real sheet: from the account sheet on Home, from the customize button, and from another screen (it goes to Home with the sheet open).
+  await row.locator("[data-phone-account]").click();
+  await account.getByRole("button", { name: /^Customize Home/ }).click();
+  await expect(page.getByRole("dialog", { name: "Customize Home" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-phone-customize]").click();
+  await expect(page.getByRole("dialog", { name: "Customize Home" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto(`${root}/crm/people`);
+  await row.locator("[data-phone-account]").click();
+  await account.getByRole("button", { name: /^Customize Home/ }).click();
+  await expect(page).toHaveURL(new RegExp(`${root}/home\\?customize=1`));
+  await expect(page.getByRole("dialog", { name: "Customize Home" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto(`${root}/home`);
 
   // A tool with several pages: its title with the chevron and the page picker under it.
   await page.goto(`${root}/crm/people`);

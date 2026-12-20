@@ -10,6 +10,8 @@ import { ministryHref, ministryInitials, switcherRoleKey, type SwitcherMinistry 
 import { cn } from "@/lib/utils";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
 import { PhoneNotifications } from "./notifications-button";
+import { customizeHomeHref, requestCustomizeHome } from "@/components/home/customize-home-event";
+import { usePathname, useRouter } from "next/navigation";
 import { PillRow, type PillRowItem } from "./page-pills";
 import { PhoneSearch } from "./search";
 import type { PhoneTab } from "@/lib/navigation";
@@ -79,7 +81,7 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
   open: boolean; onClose: () => void; onSwitch: () => void; name: string; email: string; ministries: readonly SwitcherMinistry[]; selected?: string; tenantId: string; busy: boolean; onSignOut: () => void;
 }) {
   const t = useTranslations("ComponentsAppShell"), menu = useTranslations("AccountMenu");
-  const settings = useSettings();
+  const settings = useSettings(), openCustomize = useCustomizeHome();
   const current = ministries.find((item) => item.tenantId === selected);
   const key = current ? switcherRoleKey(current.role) : null;
   const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : menu("personalApp");
@@ -93,7 +95,7 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
       </div>
       <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(UserRound)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
       <button type="button" className={optionClass} onClick={() => { onClose(); settings?.open(undefined, null); }}><Row icon={icon(Settings)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
-      <Link href={`/workspaces/${tenantId}/home`} onClick={onClose} className={optionClass}><Row icon={icon(Star)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></Link>
+      <button type="button" className={optionClass} onClick={() => { onClose(); openCustomize(`/workspaces/${tenantId}/home`); }}><Row icon={icon(Star)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></button>
       <button type="button" className={optionClass} onClick={() => { onClose(); window.setTimeout(() => document.querySelector<HTMLElement>("[data-phone-notifications]")?.click(), 150); }}><Row icon={icon(Bell)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
       <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(CircleHelp)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
       <button type="button" className={optionClass} disabled={busy} onClick={onSignOut}><Row icon={icon(LogOut)} title={t("signOut")} /></button>
@@ -103,11 +105,11 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
 
 /** Home's second row: the search pill (opens the search sheet) and the customize button, as in the reference. Home has no page picker. */
 export function PhoneHomeSearchRow({ customizeHref, tabs }: { customizeHref?: string; tabs: PhoneTab[] }) {
-  const t = useTranslations("ComponentsAppShell");
+  const t = useTranslations("ComponentsAppShell"), openCustomize = useCustomizeHome();
   return <div data-phone-search-row="" className="mt-3 flex w-full basis-full gap-2 pb-3 lg:hidden">
     <PhoneSearch tabs={tabs} pill className="" />
-    {customizeHref && <Link href={customizeHref} aria-label={t("phoneCustomizeHome")} data-phone-customize=""
-      className="grid size-11 shrink-0 place-items-center self-center rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><SlidersHorizontal aria-hidden="true" className="size-5 stroke-[1.75]" /></Link>}
+    {customizeHref && <button type="button" onClick={() => openCustomize(customizeHref)} aria-label={t("phoneCustomizeHome")} data-phone-customize=""
+      className="grid size-11 shrink-0 place-items-center self-center rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><SlidersHorizontal aria-hidden="true" className="size-5 stroke-[1.75]" /></button>}
   </div>;
 }
 
@@ -115,4 +117,10 @@ export function PhoneHomeSearchRow({ customizeHref, tabs }: { customizeHref?: st
 export function PhonePagePicker({ id, pages }: { id: string; pages: readonly (Pick<PillRowItem, "id" | "icon" | "active" | "label"> & { href: string })[] }) {
   const t = useTranslations("ComponentsAppShell");
   return <div data-phone-page-picker="" className="mt-2 w-full basis-full pb-2.5 lg:hidden"><PillRow id={id} label={t("phonePages")} items={pages} dock={false} /></div>;
+}
+
+/** Opens Home's Customize Home sheet: right here when Home is open, else Home with the sheet asked for. */
+function useCustomizeHome() {
+  const pathname = usePathname(), router = useRouter();
+  return (home: string) => { if (pathname === home) requestCustomizeHome(); else router.push(customizeHomeHref(home)); };
 }
