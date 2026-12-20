@@ -408,7 +408,7 @@ export const phoneOnlyCreateKinds: readonly PhoneCreateKind[] = [
   { id: "followUp", group: "people", label: "createFollowUp", icon: HeartHandshake, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "followUp" },
   { id: "reminder", group: "office", label: "createReminder", icon: AlarmClock, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "reminder" },
   { id: "invite", group: "people", label: "createInvite", icon: UserPlus, entryId: "people", path: "/crm/people", permission: "members:write", quick: "invite" },
-  { id: "qr", group: "people", label: "createQr", icon: QrCode, entryId: "connectLinks", path: "/connect/links", permission: "campaigns:read", quick: "qr" },
+  { id: "qr", group: "people", label: "createQr", icon: QrCode, entryId: "connectLinks", path: "/connect/links", permission: "campaigns:write", quick: "qr" },
 ];
 /** The phone-only rows this viewer may use, by group (same visibility and permission rules as `resolvePhoneCreate`). */
 export function resolvePhoneOnlyCreate({ tenantId, role, visible }: { tenantId: string; role?: string; visible: readonly NavEntry[] }): PhoneCreateGroup[] {
