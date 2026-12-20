@@ -15,6 +15,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { PillRow, type PillRowItem } from "./page-pills";
 import { PhoneSearch } from "./search";
 import type { PhoneTab } from "@/lib/navigation";
+import type { PhoneApp } from "@/lib/phone-apps";
 
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase() || "?";
 const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-[image:var(--hv-logo-grad)] text-[var(--hv-logo-fg)]";
@@ -116,10 +117,10 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
 }
 
 /** Home's second row: the search pill (opens the search sheet) and the customize button, as in the reference. Home has no page picker. */
-export function PhoneHomeSearchRow({ customizeHref, tabs, tenantId }: { customizeHref?: string; tabs: PhoneTab[]; tenantId?: string }) {
+export function PhoneHomeSearchRow({ customizeHref, tabs, tenantId, apps }: { customizeHref?: string; tabs: PhoneTab[]; tenantId?: string; apps?: readonly PhoneApp[] }) {
   const t = useTranslations("ComponentsAppShell"), openCustomize = useCustomizeHome();
   return <div data-phone-search-row="" className="mt-3 flex w-full basis-full gap-2 pb-3 lg:hidden">
-    <PhoneSearch tabs={tabs} pill className="" tenantId={tenantId} />
+    <PhoneSearch tabs={tabs} pill className="" tenantId={tenantId} apps={apps} />
     {customizeHref && <button type="button" onClick={() => openCustomize(customizeHref)} aria-label={t("phoneCustomizeHome")} data-phone-customize=""
       className="grid size-11 shrink-0 place-items-center self-center rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><SlidersHorizontal aria-hidden="true" className="size-5 stroke-[1.75]" /></button>}
   </div>;

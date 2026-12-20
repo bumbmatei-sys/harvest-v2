@@ -12,6 +12,7 @@ import { SectionPageMenu } from "@/components/shell/section-page-menu";
 import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
 import { PhoneHeaderRow, PhoneHomeSearchRow, PhonePagePicker } from "@/components/phone-nav/phone-header";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
+import { appsFromGroups, ministryAppIds } from "@/lib/phone-apps";
 import { userKey } from "@/lib/scroll-memory";
 import { MinistryPhoneDock } from "@/components/phone-nav/ministry-dock";
 import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
@@ -388,6 +389,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // The phone top bar's title and page picker come from the one compact navigation model (the dock reads the same).
   const compact = useMemo(() => (dock ? resolveCompactPhone({ mode: "ministry", nav: dock }) : null), [dock]);
   const compactActive = compact?.active ?? null;
+  // The apps the phone search suggests and matches: the model's dock destinations and tools (never Home), only those this person can open.
+  const searchApps = useMemo(() => (compact ? appsFromGroups([...compact.fixed.filter((group) => group.id !== "home"), ...compact.tools], ministryAppIds) : []), [compact]);
   const compactPages = useMemo(() => (compact ? [...compact.fixed, ...compact.tools].find((group) => group.id === compactActive)?.pages ?? [] : []), [compact, compactActive]);
   // The desktop sidebar's Create button offers the phone's create menu, with the same role filtering.
   const createGroups = useMemo(() => phone?.create ?? (selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname: navPath, features, last }) : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })).create : []),
@@ -459,7 +462,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList></Breadcrumb>
         {pills && dock?.tab && !unifiedPhone && <PhoneSectionPills tab={dock.tab} />}
-        {phone && pills && unifiedPhone && selected && (compactActive === "home" ? <PhoneHomeSearchRow customizeHref={`/workspaces/${selected}/home`} tabs={phone.tabs} tenantId={selected} /> : compactPages.length > 1 ? <PhonePagePicker id={compactActive ?? "pages"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} /> : null)}
+        {phone && pills && unifiedPhone && selected && (compactActive === "home" ? <PhoneHomeSearchRow customizeHref={`/workspaces/${selected}/home`} tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : compactPages.length > 1 ? <PhonePagePicker id={compactActive ?? "pages"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} /> : null)}
         {phone && !pills && <PhonePageTitle pathname={pathname} />}
         <ShellHeaderSlot className={phone ? "max-lg:empty:hidden" : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>

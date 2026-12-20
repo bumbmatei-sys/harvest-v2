@@ -77,3 +77,12 @@ export const personalGroupIds = ["favorites", "continueLearning", "myCommunities
 export type PersonalGroupId = typeof personalGroupIds[number];
 /** What a person pins before choosing: the reference's first tools that have a screen. */
 export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "events"];
+
+/** The app whose tile colour a create kind wears in the Create sheet (the compact model's group it belongs to). */
+export const createKindApp: Record<string, string> = {
+  task: "tasks", document: "docs", upload: "files", event: "events", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
+  fundraiser: "giving", expense: "finance", socialPost: "social", adCampaign: "social", autoDm: "social", newsletter: "newsletter", automation: "newsletter",
+  article: "website", linkInBio: "website", course: "courses", digitalProduct: "store", community: "communities",
+};
+/** The app whose tile colour a search result wears. */
+export const recordKindApp: Record<string, string> = { person: "people", organization: "people", task: "tasks", doc: "docs", file: "files" };

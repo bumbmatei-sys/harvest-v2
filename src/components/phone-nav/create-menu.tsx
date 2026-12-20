@@ -13,6 +13,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useRouter } from "next/navigation";
 import { PhoneCreateButton } from "./create-button";
+import { AppTile } from "./app-dock";
+import { createKindApp, phoneAppPresentation } from "@/lib/phone-apps";
+import { Badge } from "@/components/ui/badge";
 import { PhoneSheet, PhoneSheetContent } from "./phone-sheet";
 
 /** Icon tint per pill: the section accents (5.5:1 on every painted surface in every theme), in the prototype's order: sage, blue, violet, sand. */
@@ -43,7 +46,6 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
     (opener.props as { onClick?: (event: React.MouseEvent) => void }).onClick?.(event);
     setPhoneSheet(document.querySelector("[data-unified-phone]") !== null && window.matchMedia("(max-width: 1023.98px)").matches);
   } }) : opener;
-  const tile = "grid size-10 shrink-0 place-items-center rounded-[11px] bg-[var(--hv-slot)] [&_svg]:size-5 [&_svg]:stroke-[1.75]";
   return <>
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
     <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="h-[92dvh] max-h-[92dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
@@ -52,12 +54,13 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
         <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery}
           wrapperClassName="mb-2 h-11 rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)]" />
         <CommandList className="max-h-none flex-1 overflow-y-auto">
-          {shown.flatMap((group) => group.items.map(({ id: kind, href, label, text, icon: Icon, tone }) => <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
-            onSelect={() => { close(false); router.push(href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-2 data-[selected=true]:bg-[var(--hv-icon-hover)]">
+          {shown.flatMap((group) => group.items.map(({ id: kind, href, label, text, icon: Icon }) => <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
+            onSelect={() => { close(false); router.push(href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] data-[selected=true]:bg-[var(--hv-icon-hover)]">
             <Link href={href} onClick={() => close(false)} data-create-kind={kind} data-create-group={group.id} aria-label={text ?? t(label)}>
-              <span className={tile}><Icon aria-hidden="true" className={toneClass[tone]} /></span>
-              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{text ?? t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group.label)}</span></span>
-              {suggested?.has(kind) && <span data-suggested="" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</span>}
+              <AppTile app={{ icon: Icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className="size-[37px] rounded-[11px]" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{text ?? t(label)}</span>
+                <span className="block truncate text-xs text-[var(--hv-count)]">{createKindApp[kind] ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span></span>
+              {suggested?.has(kind) && <Badge data-suggested="" variant="secondary" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</Badge>}
             </Link>
           </CommandItem>))}
         </CommandList>

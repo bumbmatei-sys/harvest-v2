@@ -55,6 +55,11 @@ test("phone create sheet and global search", async ({ page }) => {
   const rows = create.locator("[data-create-kind]");
   expect(await rows.count()).toBeGreaterThan(3);
   expect(await rows.evaluateAll((nodes) => nodes.every((node) => (node as HTMLAnchorElement).getAttribute("href")?.startsWith("/workspaces/")))).toBe(true);
+  // Each row: a coloured 37px app tile, the action's name and a one-line description.
+  const personRow = create.locator("[data-create-kind='person']");
+  await expect(personRow).toContainText("Save someone you've just met");
+  const tile = (await personRow.locator("span[aria-hidden='true']").first().boundingBox())!;
+  expect([Math.round(tile.width), Math.round(tile.height)]).toEqual([37, 37]);
   expect(await small(page, "[data-slot='phone-sheet']")).toEqual([]);
   await checks(page, "create-sheet");
   await create.getByRole("combobox").fill("task");
@@ -77,6 +82,11 @@ test("phone create sheet and global search", async ({ page }) => {
   await expect(search.getByRole("heading", { name: "Search" })).toBeVisible();
   await dimmed(page);
   await expect(search.locator("[data-search-group='apps']")).toBeVisible();
+  // Suggested are the compact model's apps (not raw pages), each with "Application" and a coloured tile.
+  await expect(search.locator("[data-search-group='apps']")).toContainText("Application");
+  await expect(search.locator("[data-search-group='apps']").getByText("People", { exact: true }).first()).toBeVisible();
+  await expect(search.locator("[data-search-group='apps']").getByText("Dashboard", { exact: true })).toHaveCount(0);
+  await expect(search.getByRole("combobox")).toHaveAttribute("placeholder", "Search Harvest…");
   await checks(page, "search");
   await search.getByRole("combobox").fill("Marta");
   await expect(search.locator("[data-search-kind='person']")).toContainText("Marta Synthetic");
