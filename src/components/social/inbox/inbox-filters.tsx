@@ -2,7 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Archive, AtSign, CheckCheck, ChevronDown, CircleDot, Inbox, MailOpen, MessageCircle, MessagesSquare, Star, Tag, UserCheck } from "lucide-react";
+import { Archive, AtSign, CheckCheck, ChevronDown, CircleDot, Inbox, MailOpen, MessageCircle, MessagesSquare, Star, Tag, UserCheck, UserX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,10 @@ const folders: { id: InboxFolder; icon: typeof Inbox }[] = [
   { id: "all", icon: Inbox }, { id: "unread", icon: MailOpen }, { id: "assigned", icon: UserCheck }, { id: "open", icon: Archive }, { id: "done", icon: CheckCheck }, { id: "starred", icon: Star },
 ];
 
-/** On phones these folders are the list's status chips, so the sheet lists only the others. */
-const phoneChipFolders: readonly InboxFolder[] = ["all", "unread", "unassigned", "done"];
+/** On phones only these folders are the list's chips (the rest are networks), so the sheet lists the others, Unassigned and Resolved among them. */
+const phoneChipFolders: readonly InboxFolder[] = ["all", "unread"];
+/** Unassigned was a phone chip before the chips became networks; the phone sheet keeps it as a folder so the filter is not lost. */
+const phoneOnlyFolders: { id: InboxFolder; icon: typeof Inbox }[] = [{ id: "unassigned", icon: UserX }];
 
 const kindIcons = { all: Inbox, dm: MessageCircle, comment: MessagesSquare, mention: AtSign, story: CircleDot } as const;
 
@@ -64,7 +66,7 @@ export function InboxFilters({ tenantId, view, filters, onFilters, onRetry, kind
     </section>}
     <section aria-labelledby="folders-heading">
       <h3 id="folders-heading" className="mb-1 px-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("folders.label")}</h3>
-      <ul className="space-y-0.5">{(kinds ? folders.filter(({ id }) => !phoneChipFolders.includes(id)) : folders).map(({ id, icon: Icon }) => <li key={id}>
+      <ul className="space-y-0.5">{(kinds ? [...folders.filter(({ id }) => !phoneChipFolders.includes(id)), ...phoneOnlyFolders] : folders).map(({ id, icon: Icon }) => <li key={id}>
         <button type="button" className={cn(item, filters.folder === id && "bg-accent font-medium")} aria-current={filters.folder === id ? "true" : undefined} onClick={() => onFilters({ ...filters, folder: id })} data-testid={`folder-${id}`}>
           <Icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{t(`folders.${id}`)}</span>
           {data ? <span className="text-xs tabular-nums text-muted-foreground" data-testid={`count-${id}`}>{data.folders[id]}</span> : view.status === "loading" ? <Skeleton className="h-4 w-5" /> : null}</button></li>)}</ul>
