@@ -37,7 +37,7 @@ for (const scheme of ["light", "dark"] as const) {
     const tenant = await ministry(page);
     for (const [key, name, ready] of [
       ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
-      ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle")],
+      ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
       ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Add logo" })],
       ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByText("No locations yet.")],
     ] as const) {
@@ -69,7 +69,7 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe("Public words.");
   await open(page, tenant, "ministry/public");
   await expect(content(page).getByTestId("public-address")).toContainText("/@");
-  const handle = content(page).getByLabel("Handle");
+  const handle = content(page).getByLabel("Handle", { exact: true });
   await expect(handle).toBeEnabled();
   const next = `grace-${Date.now().toString(36)}`.slice(0, 30);
   await handle.fill(next);
@@ -78,7 +78,7 @@ test("public identity: the address shows /@handle, can be changed before publica
   await content(page).getByRole("switch", { name: "Show ministry description" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.visibility).toBe("public");
   await page.reload();
-  await expect(content(page).getByLabel("Handle")).toHaveValue(next);
+  await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
 });
 
 test("locations: add one with a service time", async ({ page }) => {
@@ -91,7 +91,7 @@ test("locations: add one with a service time", async ({ page }) => {
   await form.getByLabel("City").fill("Cluj-Napoca");
   await form.getByLabel("Country").fill("Romania");
   await form.getByRole("button", { name: "Add service time" }).click();
-  await form.getByLabel("Service time 1").fill("Sunday 10:00");
+  await form.getByRole("textbox", { name: "Service time 1" }).fill("Sunday 10:00");
   await form.getByRole("button", { name: "Done" }).click();
   await expect.poll(async () => (await profile(page, tenant)).locations?.map((l: { name: string }) => l.name)).toEqual(["Main campus"]);
 });
