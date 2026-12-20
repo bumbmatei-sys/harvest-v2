@@ -10,7 +10,7 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
-import { CalendarPanel, DataPanel, MinistriesPanel, ModulesPanel, NotificationsPanel, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
+import { CalendarPanel, DataPanel, MinistriesPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { ReferenceChrome } from "@/components/settings/settings-list";
@@ -92,7 +92,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "notifications" && <NotificationsPanel shell={shell} />}
           {section === "calendar" && <CalendarPanel />}
           {section === "ministries" && <MinistriesPanel />}
-          {section === "privacy" && <PrivacyPanel shell={shell} />}
+          {section === "privacy" && (screen === "data" ? <PersonalDataScreen shell={shell} /> : <PrivacyPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
           {section === "security" && <SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} />}

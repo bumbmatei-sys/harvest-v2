@@ -6611,7 +6611,8 @@
       "ministry/locations": "Locations and service times",
       "members/member": "Member",
       "members/invitations": "Invitations",
-      "members/ownership": "Ownership"
+      "members/ownership": "Ownership",
+      "privacy/data": "Personal data"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6620,8 +6621,8 @@
       "notifications": "Notifications",
       "calendar": "Calendar",
       "ministries": "Ministries",
-      "privacy": "Privacy and data",
-      "security": "Security",
+      "privacy": "Privacy and permissions",
+      "security": "Security and devices",
       "ministry": "Ministry profile",
       "plan": "Plan and usage",
       "members": "Members and access",
@@ -6758,6 +6759,7 @@
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
         "members/member": "member person role access collaborator remove leave",
+        "privacy/data": "personal data download export delete account response preferences",
         "members/invitations": "invite pending invitation email link revoke",
         "members/ownership": "owner transfer ownership admin accept decline",
         "account/email": "sign in email change address verification code",
@@ -6795,6 +6797,8 @@
       "responsePreferences": "Response preferences",
       "permissions": "Permissions",
       "yourInformation": "Your personal information",
+      "information": "Your information",
+      "json": "JSON",
       "accountActions": "Account actions",
       "signInEmail": "Sign-in email",
       "deleteAccount": "Delete account",
