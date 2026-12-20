@@ -53,7 +53,7 @@ function Row({ icon, title, detail, end, className }: { icon: ReactNode; title: 
 const optionClass = cn(phoneSheetOption, "h-auto min-h-[56px] py-2");
 
 /** "Switch account": the personal app, the ministries (the current one checked) and starting a ministry. */
-function SwitcherSheet({ open, onClose, name, ministries, selected }: { open: boolean; onClose: () => void; name: string; ministries: readonly SwitcherMinistry[]; selected?: string }) {
+export function SwitcherSheet({ open, onClose, name, ministries, selected }: { open: boolean; onClose: () => void; name: string; ministries: readonly SwitcherMinistry[]; selected?: string }) {
   const t = useTranslations("ComponentsAppShell"), menu = useTranslations("AccountMenu");
   const roleDetail = (item: SwitcherMinistry) => { const key = switcherRoleKey(item.role); const role = key ? t(`roles.${key}`) : item.role; return item.memberCount === undefined ? role : t("roleAndMembers", { role, members: t("memberCount", { count: item.memberCount }) }); };
   const inMinistry = ministries.some((item) => item.tenantId === selected);
@@ -102,12 +102,12 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
 }
 
 /** Home's second row: the search pill (opens the search sheet) and the customize button, as in the reference. Home has no page picker. */
-export function PhoneHomeSearchRow({ tenantId, tabs }: { tenantId: string; tabs: PhoneTab[] }) {
+export function PhoneHomeSearchRow({ customizeHref, tabs }: { customizeHref?: string; tabs: PhoneTab[] }) {
   const t = useTranslations("ComponentsAppShell");
   return <div data-phone-search-row="" className="mt-3 flex w-full basis-full gap-2 pb-3 lg:hidden">
     <PhoneSearch tabs={tabs} pill className="" />
-    <Link href={`/workspaces/${tenantId}/home`} aria-label={t("phoneCustomizeHome")} data-phone-customize=""
-      className="grid size-11 shrink-0 place-items-center self-center rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><SlidersHorizontal aria-hidden="true" className="size-5 stroke-[1.75]" /></Link>
+    {customizeHref && <Link href={customizeHref} aria-label={t("phoneCustomizeHome")} data-phone-customize=""
+      className="grid size-11 shrink-0 place-items-center self-center rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><SlidersHorizontal aria-hidden="true" className="size-5 stroke-[1.75]" /></Link>}
   </div>;
 }
 

@@ -1,8 +1,11 @@
 "use client";
 import { useEffect, useMemo } from "react";
-import { freeTabRow, resolveFreePhoneNavigation, type FreeCreateOptions, type FreeDiscoverPage, type FreeTabId } from "@/lib/navigation";
+import { resolveFreePhoneNavigation, type FreeCreateOptions, type FreeDiscoverPage, type FreeTabId, type PhoneTab } from "@/lib/navigation";
 import { useTranslations } from "next-intl";
 import { FreeAccountMenu } from "./free-account-menu";
+import { PersonalHeaderRow } from "./personal-header";
+import { PhoneHomeSearchRow, PhonePagePicker } from "./phone-header";
+import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { PersonalPhoneDock } from "./personal-dock";
 import { PhoneSearch } from "./search";
 import { PhoneSectionPills } from "./section-pills";
@@ -32,11 +35,13 @@ export function FreePhoneHeader(props: FreePhoneProps) {
     {nav.tab && <PhoneSectionPills tab={nav.tab} />}
     <PhoneSearch tabs={search} />
   </div>;
+  const model = resolveCompactPhone({ mode: "personal", nav, search });
+  const active = model.active ?? null, group = [...model.fixed, ...model.tools].find((item) => item.id === active);
+  const pages = group?.pages ?? [];
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
-    <div data-phone-account="" className="-mx-[5px] -my-[0.5px] flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} /></div>
-    {nav.tab && <span data-phone-destination="" className="min-w-0 flex-1 truncate text-[21px] leading-[43px] font-[680] tracking-[-0.7px]">{t(nav.tab.label)}</span>}
-    <PhoneSearch tabs={search} />
-    {nav.tab && <div className="mt-2 flex basis-full"><PhoneSectionPills tab={freeTabRow(nav.tab)} pageMenu /></div>}
+    <PersonalHeaderRow home={active === "home"} title={active ? t(`phoneApps.${active}` as never) : ""} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
+    {active === "home" ? <PhoneHomeSearchRow tabs={search as PhoneTab[]} /> : pages.length > 1
+      ? <PhonePagePicker id={active ?? "pages"} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} /> : null}
   </div>;
 }
 export function FreePhoneDock(props: FreePhoneProps) {

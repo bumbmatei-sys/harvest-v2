@@ -91,3 +91,27 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await row.locator("[data-phone-identity]").click();
   await expect(switcher).toBeVisible();
 });
+
+test("personal phone header: Personal ▾ on Home, a tool's title and page picker, the switcher with Personal checked", async ({ page }) => {
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  expect((await page.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+  await page.goto("/account/welcome");
+  const row = page.locator("[data-phone-header-row]");
+  await expect(row.locator("[data-phone-destination]")).toHaveText("Personal");
+  await expect(page.locator("[data-phone-search-row] [data-phone-search]")).toBeVisible();
+  await expect(page.locator("[data-phone-page-picker]")).toHaveCount(0);
+  expect(await small(page, "[data-free-phone-header]")).toEqual([]);
+  await checks(page, "personal-header-home");
+  await row.locator("[data-phone-identity]").click();
+  const switcher = page.locator("[data-phone-switcher]");
+  await expect(switcher.getByRole("link", { name: /Personal app/ })).toHaveAttribute("aria-current", "true");
+  await checks(page, "personal-switcher");
+  await page.keyboard.press("Escape");
+  await page.goto("/discover");
+  await expect(row.locator("[data-phone-destination]")).toHaveText("Discover");
+  await expect(page.locator("[data-phone-page-picker]").getByRole("link").first()).toBeVisible();
+  await checks(page, "personal-header-discover");
+});

@@ -461,7 +461,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList></Breadcrumb>
         {pills && dock?.tab && !unifiedPhone && <PhoneSectionPills tab={dock.tab} swipe={swipe} />}
-        {phone && pills && unifiedPhone && selected && (compactActive === "home" ? <PhoneHomeSearchRow tenantId={selected} tabs={phone.tabs} /> : compactPages.length > 1 ? <PhonePagePicker id={compactActive ?? "pages"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} /> : null)}
+        {phone && pills && unifiedPhone && selected && (compactActive === "home" ? <PhoneHomeSearchRow customizeHref={`/workspaces/${selected}/home`} tabs={phone.tabs} /> : compactPages.length > 1 ? <PhonePagePicker id={compactActive ?? "pages"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} /> : null)}
         {phone && !pills && <PhonePageTitle pathname={pathname} />}
         <ShellHeaderSlot className={phone ? "max-lg:empty:hidden" : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>
