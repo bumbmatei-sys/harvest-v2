@@ -294,7 +294,6 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   const rows = page.locator("[data-saved-verses] [data-verse-row]");
   await expect(rows).toHaveCount(4);
   await expect(page.locator("[data-free-phone-header] [aria-current=page]").filter({ hasText: "Bookmarks" })).toBeVisible();
-  await expect(page.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["Read", "Plans", "Bookmarks"]);
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "saved", 390, mode); await shot(page, `saved-390-${mode}`); }
   await scheme(page, "light");
   await page.getByRole("button", { name: "Highlights" }).click();

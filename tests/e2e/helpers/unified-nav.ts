@@ -76,7 +76,8 @@ export async function pageLink(page: Page, name: string, where: { section: strin
 }
 /** Phone: the bottom bar, the top row of sections, and the open section's other pages (the earlier floating page pill row, or with the unified menu the title dropdown of the screen). */
 export const phoneBar = (page: Page) => page.getByRole("navigation", { name: "Main menu" });
-export const phoneTopRow = (page: Page) => page.getByRole("navigation", { name: "Sections" });
+/** The phone page picker under the title (R1): the open app's pages, shown only when it has several. */
+export const phoneTopRow = (page: Page) => page.locator("[data-phone-page-picker]");
 export const phonePages = (page: Page) => page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });
 /** One entry of the open section's other pages on a phone: the title dropdown's entry (opened first) with the unified menu, the dock's page pill before; the first one when no name is given. */
 export async function phonePageEntry(page: Page, name?: string) {

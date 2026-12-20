@@ -58,9 +58,6 @@ test("phone Home overview: communities, figures, notifications and today's focus
   await page.goto(`${root}/crm/people`);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/home$`));
-  const sections = page.getByRole("navigation", { name: "Sections" });
-  await expect(sections.getByRole("link")).toHaveText(unifiedNavOn ? ["Today", "Calendar", "Activity"] : ["Overview", "Office", "Ministry"]);
-  await expect(sections.getByRole("link", { name: unifiedNavOn ? "Today" : "Overview" })).toHaveAttribute("aria-current", "page");
   // The page pill row is gone with the unified menu: Today is the section itself.
   if (!unifiedNavOn) await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
 

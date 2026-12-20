@@ -372,6 +372,7 @@
     "phoneAppsOpen": "Open applications",
     "phoneSwitchAccount": "{name}, switch account",
     "phoneSwitchAccountTitle": "Switch account",
+    "phoneSwitchAccountHint": "switch account",
     "phoneSearchPill": "Search",
     "phoneSwitcherPersonal": "Personal",
     "phoneSwitcherMinistries": "Ministries",

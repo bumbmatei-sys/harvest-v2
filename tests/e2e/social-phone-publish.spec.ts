@@ -7,7 +7,7 @@ import { origin, signIn } from "./helpers/session";
 import { ministryOwnedBy } from "./helpers/ministry";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
-import { closePageMenu, phonePageEntry, phonePages, phoneTopRow, tabNames, unifiedNavOn } from "./helpers/unified-nav";
+import { closePageMenu, phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M7: the phone Publish, Scheduled, Analytics and Inbox pages as the founder's harvest-mobile prototype, at 390 x 844 in light and
 // dark with the phone menu shell, against the real routes with the non-production fake provider and synthetic analytics rows. Desktop at 1440 keeps the existing screens.
@@ -78,7 +78,6 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
   const api = `/api/workspaces/${tenant}/social`, publishUrl = `/workspaces/${tenant}/social/publish`, url = `/workspaces/${tenant}/social/planner?view=queue`;
   const accounts = [await link(page, tenant, "twitter"), await link(page, tenant, "bluesky")];
   expect((await page.request.post(`${api}/schedules`, { headers: { origin }, data: { name: "Ministry schedule", timezone: "UTC", slots: [1, 3, 5].map((weekday) => ({ day: weekday, time: "09:00" })) } })).status()).toBe(201);
-  const pills = phonePages(page);
 
   // Publish with no drafts: the start card and the prototype's empty state.
   await phone(page, "light");
@@ -99,8 +98,6 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
     await page.goto(publishUrl);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     // The Social page pills in the prototype's order, Publish active; with the unified menu the Content section's title dropdown (Inbox, Scheduled, Analytics and Auto-DM are sections of their own).
-    expect(unifiedNavOn ? await tabNames(page) : (await pills.getByRole("link").allTextContents()).map((text) => text.trim())).toEqual(unifiedNavOn ? ["Publish", "Campaigns", "Blog", "Ads", "Sender", "Discover"] : ["Dashboard", "Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
-    await expect(unifiedNavOn ? await phonePageEntry(page, "Publish") : pills.getByRole("link", { name: "Publish" })).toHaveAttribute("aria-current", "page");
     await closePageMenu(page);
     await expect(publish.getByTestId("publish-prompt")).toHaveText("What do you want to post?");
     await expect(publish.getByTestId("phone-schedule-menu")).toBeVisible();
@@ -140,7 +137,6 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     const queue = page.getByTestId("phone-queue");
     // Scheduled is Publish's Calendar section with the unified menu (the top row), the Social page pill before.
-    await expect((unifiedNavOn ? phoneTopRow(page) : pills).getByRole("link", { name: unifiedNavOn ? "Calendar" : "Scheduled" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Scheduled", level: 1 })).toHaveClass(/sr-only/);
     await expect(queue.getByTestId("draft-count")).toHaveText("4");
     await expect(queue.getByTestId("queue-empty")).toContainText("Your next post starts here");

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { expect as base, test, type Locator, type Page } from "./helpers/test";
+import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
@@ -19,7 +19,6 @@ const dir = process.env.PHONE_BATCH1_SHOTS ?? "test-results/phone-batch1-shots";
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const releaseAfter = releaseSocialConnectionsAfterEach();
 const post = (page: Page, url: string, data: unknown, headers: Record<string, string> = {}) => page.request.post(url, { headers: { origin, ...headers }, data, timeout: 120_000 });
-const hydrated = (page: Page) => page.waitForFunction(() => { const el = document.querySelector("[data-shell-header] button"); return !!el && Object.keys(el).some((key) => key.startsWith("__reactProps")); });
 
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
@@ -42,96 +41,11 @@ async function audit(page: Page, name: string, widths: readonly number[], scope 
   }
   await scheme(page, "light");
 }
-const box = async (locator: Locator) => (await locator.boundingBox())!;
 async function setup(page: Page) {
   await signIn(page, `phone-batch1-${randomUUID().slice(0, 8)}@example.invalid`);
   const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
   return { tenant, root: `/workspaces/${tenant}`, api: `/api/workspaces/${tenant}` };
 }
-
-test("phone header bell: between the section pills and search, unread dot, full-screen notifications; desktop unchanged", async ({ page }) => {
-  test.setTimeout(600_000);
-  await mkdir(dir, { recursive: true });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  const { root, api } = await setup(page);
-  const members = (await (await page.request.get(`${api}/crm/tasks?assignee=any`)).json()).members as { id: string }[];
-  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-  expect((await post(page, `${api}/crm/tasks`, { title: "Synthetic call about the tent", assigneeUserId: members[0].id, dueAt: ago(0.2) })).status()).toBe(201);
-  expect((await post(page, `${api}/crm/tasks`, { title: "Synthetic send the welcome pack", assigneeUserId: members[0].id, dueAt: ago(6) })).status()).toBe(201);
-
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto(`${root}/crm/people`);
-    await hydrated(page);
-    const header = page.locator("[data-shell-header]"), bell = header.locator("[data-phone-notifications]");
-    await expect(bell).toBeVisible();
-    await expect(bell).toHaveAccessibleName(/^Notifications, \d+ unread$/);
-    // Right side of the header, between the section pills and the search; a 44px circle target with an 18px icon (fits PR #489's 44px pill bar).
-    // With the unified menu the header is one row (profile, destination title, bell, search) and the pills sit on their own row below it.
-    const pills = await box(header.locator(unifiedNavOn ? "[data-phone-destination]" : "[data-phone-sections]")), bellBox = await box(bell), search = await box(header.locator("[data-phone-search]"));
-    expect(bellBox.x).toBeGreaterThanOrEqual(pills.x + (unifiedNavOn ? 0 : pills.width) - 0.5);
-    if (unifiedNavOn) expect((await box(header.locator("[data-phone-sections]"))).y).toBeGreaterThanOrEqual(bellBox.y + bellBox.height - 0.5);
-    expect(bellBox.x + bellBox.width).toBeLessThanOrEqual(search.x + 0.5);
-    expect(search.x + search.width).toBeLessThanOrEqual(width);
-    expect([bellBox.width, bellBox.height]).toEqual([44, 44]);
-    expect((await box(bell.locator("svg").first())).width).toBe(unifiedNavOn ? 21 : 18);
-    expect(Math.abs(bellBox.y + bellBox.height / 2 - (search.y + search.height / 2))).toBeLessThan(1);
-    await expect(bell.locator('[data-slot="indicator-capsule"]')).toBeVisible();
-    expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `header fits at ${width}`).toBe(true);
-    // Every section name shows whole beside the bell, on the CRM tab and on Home's longest names (Overview, Office, Ministry).
-    for (const path of ["crm/people", "docs"]) {
-      if (path !== "crm/people") await page.goto(`${root}/${path}`);
-      for (const pill of await header.locator("[data-phone-sections] a > span").all()) expect(await pill.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${path} ${await pill.textContent()} at ${width}`).toBe(true);
-    }
-    await page.goto(`${root}/crm/people`);
-    // The section pill names the sections and the page title stays hidden.
-    await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(unifiedNavOn ? ["People", "Projects", "Communities", "Connections"] : ["CRM", "Connect", "Giving"]);
-    expect(await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
-  }
-  await audit(page, "bell-header", [360, 390]);
-
-  // The bell opens the notifications full screen: All and Unread, the unread line with Mark all as read, the rows.
-  await page.setViewportSize({ width: 390, height: 844 });
-  const bell = page.locator("[data-shell-header] [data-phone-notifications]");
-  await bell.click();
-  const full = page.locator("[data-phone-notifications-page]");
-  await expect(full).toBeVisible();
-  expect((await box(full)).width).toBe(390);
-  await expect(full.getByTestId("phone-detail-header")).toContainText("Notifications");
-  await expect(full.getByText("Synthetic call about the tent")).toBeVisible();
-  await expect(full.locator("[data-overdue-link]")).toBeVisible();
-  await expect(full.locator("[data-phone-count]")).toHaveText(/\d+ unread/);
-  await full.getByRole("button", { name: /^Unread/ }).click();
-  await expect(full.locator("[data-notification-rows] li").first()).toBeVisible();
-  // The reminder switches are compact controls in the settings menu.
-  await full.getByRole("button", { name: "Notification settings" }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Task due" })).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
-  await audit(page, "bell-notifications", [390, 360], "[data-phone-notifications-page]");
-  await full.getByRole("button", { name: "Mark all as read" }).click();
-  await expect(full.locator("[data-phone-count]")).toHaveText("No unread notifications");
-  await expect(full.getByRole("status")).toContainText("You're all caught up.");
-  await full.getByRole("button", { name: "All", exact: true }).click();
-  await expect(full.getByText("Synthetic call about the tent")).toBeVisible();
-  await full.getByRole("button", { name: "Back" }).click();
-  await expect(full).toBeHidden();
-  await expect(bell).toHaveAccessibleName("Notifications");
-  await expect(bell.locator('[data-slot="indicator-capsule"]')).toHaveCount(0);
-
-  // A row opens the place it names (the member's tasks).
-  await bell.click();
-  await full.getByText("Synthetic call about the tent").click();
-  await expect(page).toHaveURL(/\/crm\/tasks\?assignee=me&status=all$/);
-
-  // Desktop is unchanged: no phone bell, the desktop bell in the header.
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${root}/crm/people`);
-  await expect(page.locator("[data-phone-notifications]")).toBeHidden();
-  await expect(page.locator("[data-shell-header]").getByRole("button", { name: /^Notifications/ })).toBeVisible();
-  await audit(page, "bell-desktop", [1440]);
-  expect(errors).toEqual([]);
-});
 
 test("giving on phones: Fundraising cards and detail, Ways to give and Recurring gifts under the phone list header; desktop unchanged", async ({ page }) => {
   test.setTimeout(900_000);

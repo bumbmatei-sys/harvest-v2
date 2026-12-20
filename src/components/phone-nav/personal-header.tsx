@@ -31,11 +31,11 @@ export function PersonalHeaderRow({ home, title, name, signedIn, returnTo }: { h
   const body = <>
     {home && <Avatar aria-hidden="true" className="size-[30px] bg-[var(--hv-avatar)] text-xs font-semibold"><AvatarFallback className="bg-transparent uppercase">{initialsOf(name ?? "")}</AvatarFallback></Avatar>}
     <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{label}</span>
-    {signedIn && <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" />}
+    {signedIn && <><ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">, {t("phoneSwitchAccountHint")}</span></>}
   </>;
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
     {signedIn
-      ? <button type="button" data-phone-identity="" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={t("phoneSwitchAccount", { name: label })} className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{body}</button>
+      ? <button type="button" data-phone-identity="" onClick={() => setOpen(true)} aria-haspopup="dialog" className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{body}</button>
       : <div className="flex min-h-11 min-w-0 items-center gap-2">{body}</div>}
     <div className="ms-auto flex shrink-0 items-center gap-1.5">
       {signedIn && <Link href="/account/notifications" prefetch={false} aria-label={free("notifications")} data-phone-notifications="" className="relative grid size-11 place-items-center rounded-full text-[var(--hv-tab-active)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Bell aria-hidden="true" className="size-[21px] stroke-[1.75]" /></Link>}
