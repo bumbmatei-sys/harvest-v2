@@ -36,7 +36,7 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(content(page).getByText("Social media", { exact: true })).toBeVisible();
     await expect(content(page).getByRole("button", { name: "Add test account" })).toHaveCount(0);
     await content(page).getByRole("button", { name: /^Instagram/ }).click();
-    await page.getByRole("dialog", { name: "Add test account" }).getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Add test account" }).getByRole("button", { name: "Add", exact: true }).click();
     await expect(content(page).getByRole("button", { name: /^Instagram.*Connected/ })).toBeVisible();
     await audit(page, "connections", scheme);
     await content(page).getByRole("button", { name: /^Instagram/ }).click();
