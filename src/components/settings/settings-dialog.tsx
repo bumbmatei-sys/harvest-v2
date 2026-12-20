@@ -13,7 +13,6 @@ import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { CalendarPanel, DataPanel, MinistriesPanel, ModulesPanel, NotificationsPanel, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
-import "@/components/settings/settings.css";
 import { ReferenceChrome } from "@/components/settings/settings-list";
 import { SettingsHeader } from "@/components/settings/settings-header";
 import { SettingsNav } from "@/components/settings/settings-nav";
