@@ -64,7 +64,7 @@ export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
           <AppTile app={tile} className="size-14 rounded-[16px] [&_svg]:size-7" />
           <h2 className="text-[19px] font-semibold break-words">{current.name}</h2>
           {current.locations.map((location, index) => <p key={index} className="text-muted-foreground text-sm">{[location.name, [location.city, location.region].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>)}
-          {times(current).length > 0 && <p className="text-sm">{t("serviceTimes")}: {times(current).join(" · ")}</p>}
+          {times(current).length > 0 && <p className="text-sm">{t("serviceTimes", { times: times(current).join(" · ") })}</p>}
           {typeof current.fields.tradition === "string" && current.fields.tradition && <p className="text-sm">{current.fields.tradition}</p>}
           {typeof current.fields.description === "string" && current.fields.description && <p className="whitespace-pre-line break-words text-sm leading-relaxed">{current.fields.description}</p>}
           {typeof current.fields.website === "string" && /^https:\/\//.test(current.fields.website) && <a className="text-primary min-h-11 content-center break-all text-sm underline" href={current.fields.website} target="_blank" rel="noopener noreferrer">{t("website")}</a>}

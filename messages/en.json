@@ -16560,7 +16560,7 @@
     "follow": "Follow church",
     "unfollow": "Unfollow",
     "detailsTitle": "Church details",
-    "serviceTimes": "Service times",
+    "serviceTimes": "Service times: {times}",
     "website": "Website",
     "noDetails": "Church",
     "empty": "No churches listed yet",
