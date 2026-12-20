@@ -13,11 +13,12 @@ export type DockApp = PhoneApp & { unread?: boolean };
 const toneBg: Record<PhoneTone, string> = {
   blue: "bg-[var(--hv-tile-blue)]", violet: "bg-[var(--hv-tile-violet)]", rose: "bg-[var(--hv-tile-rose)]", teal: "bg-[var(--hv-tile-teal)]",
   orange: "bg-[var(--hv-tile-orange)]", gold: "bg-[var(--hv-tile-gold)]", slate: "bg-[var(--hv-tile-slate)]", green: "bg-[var(--hv-tile-green)]",
+  fuchsia: "bg-[var(--hv-tile-fuchsia)]", sky: "bg-[var(--hv-tile-sky)]", lime: "bg-[var(--hv-tile-lime)]", indigo: "bg-[var(--hv-tile-indigo)]",
 };
 /** The coloured app tile (28px in the grid, 32px elsewhere): the same tile everywhere an app is drawn. */
 export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone">; className?: string }) {
   const Icon = app.icon;
-  return <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-[9px] text-[var(--hv-tile-fg)] shadow-[inset_0_1px_1px_var(--hv-tile-glint)]", toneBg[app.tone], className)}><Icon className="size-[18px] stroke-[1.75]" /></span>;
+  return <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-[9px] text-[var(--hv-tile-fg)] shadow-[inset_0_1px_1px_var(--hv-tile-glint)]", toneBg[app.tone], className)}><Icon className="size-[18px] stroke-[1.75] text-[var(--hv-tile-fg)]" /></span>;
 }
 
 function subscribe(listener: () => void) {
@@ -62,7 +63,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const title = mode === "ministry" ? t("phoneAppsMinistry") : t("phoneAppsPersonal");
   const pin = (id: string) => onPinnedChange(pinned.includes(id) ? pinned.filter((value) => value !== id) : [...pinned, id]);
   return <>
-    {expanded && <div data-app-shade="" aria-hidden="true" onClick={toggle} className="fixed inset-0 z-30 bg-[var(--hv-shade)] lg:hidden" />}
+    {expanded && <div data-app-shade="" aria-hidden="true" onClick={toggle} className="fixed inset-0 z-30 bg-[var(--hv-shade)] backdrop-blur-[3px] lg:hidden" />}
     <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[100px] bg-[linear-gradient(transparent,color-mix(in_srgb,var(--hv-fade)_94%,transparent)_75%)] lg:hidden" />
     <div ref={root} data-phone-dock="" data-app-dock={mode} data-unified-dock=""
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-end gap-2.5 pb-[calc(15px+env(safe-area-inset-bottom))] pl-[calc(15px+env(safe-area-inset-left))] pr-[calc(15px+env(safe-area-inset-right))] lg:hidden">

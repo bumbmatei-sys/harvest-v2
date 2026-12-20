@@ -1,6 +1,6 @@
 import { House, Inbox, LayoutGrid, Megaphone, UsersRound, type LucideIcon } from "lucide-react";
 import type { Audience } from "./audience";
-import { navEntries, resolvePhoneCreate, visibleTo, type NavEntry, type NavFeature, type NavItem, type NavLabelKey, type PhoneNavigation, type PhoneTab, type PhoneTabId } from "./navigation";
+import { navEntries, resolvePhoneCreate, resolvePhoneOnlyCreate, visibleTo, type NavEntry, type NavFeature, type NavItem, type NavLabelKey, type PhoneNavigation, type PhoneTab, type PhoneTabId } from "./navigation";
 
 /**
  * Unified navigation (founder direction, PRs #586 and #587, 17 Dec 2026): five destinations, the same on phone and desktop. This file is only
@@ -154,6 +154,7 @@ export function resolveUnifiedPhoneNavigation(viewer: Omit<UnifiedViewer, "scree
   const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path.split("?")[0]}` === bare);
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab ? createTab[tab.id as DestinationId] : null });
   // The dock (bottom bar and + button) shows on a section's own list pages, as before; Inbox's Email and Social keep it even though they take the desktop sidebar over.
-  return { tabs, tab, section, create, pagePills: false, createHere: true, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
+  const createExtra = resolvePhoneOnlyCreate({ tenantId, role, visible });
+  return { tabs, tab, section, create, createExtra, pagePills: false, createHere: true, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
     landing: section !== null && pathname === section.href };
 }

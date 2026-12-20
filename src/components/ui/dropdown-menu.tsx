@@ -80,17 +80,18 @@ function DropdownMenuContent({
           {...props}
         >
           {/* The shaded backdrop is a fixed child behind the sheet: it exists only while the menu is open, and a tap on it closes the sheet without reaching the page underneath. */}
-          <div aria-hidden="true" data-slot="phone-sheet-overlay" onClick={closeSheet} className="fixed inset-0 -z-10 bg-[var(--hv-shade)]" />
+          <div aria-hidden="true" data-slot="phone-sheet-overlay" onClick={closeSheet} className="fixed inset-0 -z-10 bg-[var(--hv-shade)] backdrop-blur-[3px]" />
           <div
             // The sheet appears under the finger that opened it: releasing that press (one that began outside the sheet) must not choose the row beneath it.
             onPointerDownCapture={() => { pressedInside.current = true }}
             onPointerUpCapture={(event) => { if (!pressedInside.current) event.stopPropagation(); pressedInside.current = false }}
-            className="max-h-[88dvh] overflow-x-hidden overflow-y-auto rounded-t-[23px] bg-[var(--hv-menu)] px-5 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground">
-            <div aria-hidden="true" className="mx-auto mb-[15px] h-1 w-[38px] rounded-[5px] bg-[var(--hv-handle)]" />
-            <div data-sheet-title="" className="mb-3.5 flex items-center justify-between gap-3">
-              <div className="min-w-0"><p className="truncate text-xl font-[650] tracking-[-0.55px]">{title}</p>{sheetSubtitle && <p className="text-muted-foreground truncate text-xs">{sheetSubtitle}</p>}</div>
+            className="relative z-0 max-h-[88dvh] overflow-x-hidden overflow-y-auto rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground">
+            <div aria-hidden="true" className="mx-auto mb-[13px] h-1 w-[34px] rounded-[5px] bg-[var(--hv-handle)]" />
+            <div data-sheet-title="" className="mb-3.5 grid grid-cols-[44px_1fr_44px] items-center gap-2">
+              <span aria-hidden="true" />
+              <div className="min-w-0 text-center"><p className="truncate text-xl font-[650] tracking-[-0.55px]">{title}</p>{sheetSubtitle && <p className="text-muted-foreground truncate text-xs">{sheetSubtitle}</p>}</div>
               <button type="button" aria-label={t("phoneBack")} onClick={closeSheet}
-                className="relative flex size-11 shrink-0 items-center justify-center rounded-[12px] outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50"><X aria-hidden="true" className="size-5" /></button>
+                className="relative flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className="grid size-[34px] place-items-center rounded-full bg-[var(--hv-close)] hover:bg-[var(--hv-icon-hover)]"><X aria-hidden="true" className="size-5" /></span></button>
             </div>
             {/* Only the rows are the menu: the title and close button sit beside it, so the menu's children stay menu items. */}
             <div role="menu" aria-orientation="vertical" aria-label={title} data-sheet-items="">{children}</div>
