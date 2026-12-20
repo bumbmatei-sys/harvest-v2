@@ -167,7 +167,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await page.getByRole("menuitem", { name: "Fonts & settings" }).click();
   const sheet = page.locator("[data-reader-settings]");
   await expect(sheet.getByRole("heading", { name: "Fonts & settings" })).toBeVisible();
-  const size = () => page.locator("[data-reader-text]").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+  const size = () => page.locator("[data-reader-text]:visible").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
   expect(await size()).toBe(20);
   await sheet.getByRole("button", { name: "Larger text" }).click();
   await expect.poll(size).toBe(22);
@@ -175,7 +175,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await sheet.getByRole("button", { name: "Smaller text" }).click();
   await expect.poll(size).toBe(18);
   await sheet.getByRole("radio", { name: "Roomy" }).click();
-  await expect.poll(() => page.locator("[data-reader-text]").evaluate((element) => getComputedStyle(element).lineHeight)).toBe("36px");
+  await expect.poll(() => page.locator("[data-reader-text]:visible").evaluate((element) => getComputedStyle(element).lineHeight)).toBe("36px");
   await sheet.getByRole("radio", { name: "Literata" }).click();
   await expect(page.locator("[data-bible-reader]")).toHaveAttribute("data-reading-font", "literata");
   await expect(sheet.getByRole("link", { name: "All settings" })).toHaveAttribute("href", "/account/preferences");
@@ -353,7 +353,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await page.goto("/bible?v=KJV&ref=JHN.1");
   await expect(verse(page, 14)).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
-  const column = await page.locator("[data-reader-text]").boundingBox();
+  const column = await page.locator("[data-reader-text]:visible").boundingBox();
   expect(column!.width).toBeLessThanOrEqual(641);
   await expect(page.locator('[data-reader-bar="desktop"] [data-reader-chapter]')).toHaveText("John 1");
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "reader desktop", 1440, mode); await shot(page, `reader-1440-${mode}`); }
