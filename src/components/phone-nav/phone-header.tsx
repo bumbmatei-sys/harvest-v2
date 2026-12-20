@@ -12,7 +12,7 @@ import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
 import { PhoneNotifications, requestNotifications } from "./notifications-button";
 import { customizeHomeHref, requestCustomizeHome } from "@/components/home/customize-home-event";
 import { usePathname, useRouter } from "next/navigation";
-import { PillRow, type PillRowItem } from "./page-pills";
+import type { PillRowItem } from "./page-pills";
 import { PhoneSearch } from "./search";
 import type { PhoneTab } from "@/lib/navigation";
 import type { PhoneApp } from "@/lib/phone-apps";
@@ -34,7 +34,7 @@ function ProfileAvatar({ name, size, online = false }: { name: string; size: "he
 /**
  * The phone top bar of the founder's navigation reference (19 Dec 2026), first row: Home shows the ministry mark, its name and a chevron; every other screen shows its
  * title with a chevron; both open the account switcher sheet. The bell with its dot and the profile avatar (the account sheet) sit at the right. The search and the page
- * picker are the second row (`PhoneSearchRow`, `PhonePagePicker`). Everything is the shared PhoneSheet, so every phone menu stays one pattern.
+ * picker is the title's page sheet (`PagesSheet`). Everything is the shared PhoneSheet, so every phone menu stays one pattern.
  */
 export type PhonePage = Pick<PillRowItem, "id" | "icon" | "active" | "label"> & { href: string };
 
@@ -59,15 +59,21 @@ export function PhoneHeaderRow({ home, title, pages = [], ministryName, ministri
         <ProfileAvatar name={name} size="header" online />
       </button>
     </div>
-    {picker && <PhoneSheet open={sheet === "pages"} onOpenChange={(value) => { if (!value) close(); }}>
-      <PhoneSheetContent title={title} closeLabel={t("phoneBack")} data-phone-page-sheet="">
-        {pages.map((page) => { const Icon = page.icon; return <Link key={page.id} href={page.href} onClick={close} aria-current={page.active ? "page" : undefined} className={optionClass}>
-          <Row icon={Icon ? <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" /> : null} title={page.label} end={page.active ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} /></Link>; })}
-      </PhoneSheetContent>
-    </PhoneSheet>}
+    {picker && <PagesSheet open={sheet === "pages"} onClose={close} title={title} pages={pages} />}
     <SwitcherSheet open={sheet === "switcher"} onClose={close} name={name} ministries={ministries} selected={selected} />
     <AccountSheet open={sheet === "account"} onClose={close} onSwitch={() => setSheet("switcher")} name={name} email={email} ministries={ministries} selected={selected} tenantId={tenantId} busy={busy} onSignOut={onSignOut} />
   </div>;
+}
+
+/** The open app's pages as a sheet (the title's "People ▾"), the current one checked; shared by the ministry and the personal app. */
+export function PagesSheet({ open, onClose, title, pages }: { open: boolean; onClose: () => void; title: string; pages: readonly PhonePage[] }) {
+  const t = useTranslations("ComponentsAppShell");
+  return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
+    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} data-phone-page-sheet="">
+      {pages.map((page) => { const Icon = page.icon; return <Link key={page.id} href={page.href} onClick={onClose} aria-current={page.active ? "page" : undefined} className={optionClass}>
+        <Row icon={Icon ? <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" /> : null} title={page.label} end={page.active ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} /></Link>; })}
+    </PhoneSheetContent>
+  </PhoneSheet>;
 }
 
 function Row({ icon, title, detail, end, className }: { icon: ReactNode; title: string; detail?: string; end?: ReactNode; className?: string }) {
@@ -135,11 +141,6 @@ export function PhoneHomeSearchRow({ customizeHref, tabs, tenantId, apps }: { cu
   </div>;
 }
 
-/** The page picker under the title: one sideways-scrolling row, only when the open app has several pages (the compact model's group pages); never on Home. */
-export function PhonePagePicker({ id, pages }: { id: string; pages: readonly (Pick<PillRowItem, "id" | "icon" | "active" | "label"> & { href: string })[] }) {
-  const t = useTranslations("ComponentsAppShell");
-  return <div data-phone-page-picker="" className="mt-2 w-full basis-full pb-2.5 lg:hidden"><PillRow id={id} label={t("phonePages")} items={pages} dock={false} /></div>;
-}
 
 /** Opens Home's Customize Home sheet: right here when Home is open, else Home with the sheet asked for. */
 function useCustomizeHome() {
