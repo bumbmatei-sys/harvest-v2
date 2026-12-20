@@ -282,6 +282,7 @@
     "createSearchPlaceholder": "Search actions…",
     "createNoMatch": "Nothing matches",
     "phoneSuggested": "Suggested",
+    "phoneNotificationsUnread": "Notifications, {count} unread",
     "createDescriptions": {
       "gift": "Record financial support",
       "note": "Capture a thought or conversation",

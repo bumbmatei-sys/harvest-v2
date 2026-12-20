@@ -25,7 +25,7 @@ function MinistryMark({ logoUrl }: { logoUrl?: string | null }) {
   return <span aria-hidden="true" className={logoTile}>{logoUrl ? <img src={logoUrl} alt="" className="size-full object-cover" /> : <HarvestLogo className="size-5" />}</span>;
 }
 /** The profile avatar: the reference's warm gradient, with its online dot where asked (the header button). */
-function ProfileAvatar({ name, size, online = false }: { name: string; size: "header" | "large"; online?: boolean }) {
+export function ProfileAvatar({ name, size, online = false }: { name: string; size: "header" | "large"; online?: boolean }) {
   return <span aria-hidden="true" className={cn("relative grid shrink-0 place-items-center rounded-full bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === "large" ? "size-12 text-base" : "size-[34px] text-[13px]")}>
     {initialsOf(name)}{online && <span data-online="" className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-[var(--hv-header)] bg-[var(--hv-online)]" />}
   </span>;
