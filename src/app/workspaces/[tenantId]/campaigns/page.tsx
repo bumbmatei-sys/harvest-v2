@@ -29,12 +29,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CampaignsPage({ params, searchParams }: {
-  params: Promise<{ tenantId: string }>; searchParams: Promise<{ page?: string }>;
+  params: Promise<{ tenantId: string }>; searchParams: Promise<{ page?: string; status?: string }>;
 }) {
   const t = await getTranslations("Campaigns"), wizard = await getTranslations("CampaignWizard"), session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) notFound();
-  const page = campaignPage.safeParse((await searchParams).page);
-  const result = await listCampaigns(getDb(), session.user.id, tenantId, page.success ? page.data : 1)
+  const query = await searchParams, completed = query.status === "completed";
+  const page = campaignPage.safeParse(query.page);
+  const result = await listCampaigns(getDb(), session.user.id, tenantId, page.success ? page.data : 1, { completed })
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!result) notFound();
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
@@ -61,7 +62,7 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <PhoneRoundButton asChild label={wizard("newCampaign")} data-list-add className="lg:hidden"><Link href={`${root}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       </div>
     </div>
-    <CampaignPhoneList rows={phoneRows} root={root} total={result.total} />
+    <CampaignPhoneList rows={phoneRows} root={root} total={result.total} completed={completed} />
     <div className="space-y-4 phone-list:hidden">
     {result.campaigns.length ? <ItemGroup aria-label={t("title")} className="gap-2">
       {result.campaigns.map((campaign) => <div key={campaign.id} role="listitem" className="flex items-center gap-1"><Item variant="outline" asChild>

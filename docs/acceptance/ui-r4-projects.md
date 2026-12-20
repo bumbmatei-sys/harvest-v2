@@ -4,7 +4,7 @@ Layout source: `docs/design/reference/navigation/nav-reference.html` (the Projec
 
 ## Delivered
 - Each card: the blue project tile, the name, "type · status", a chevron, and the checklist progress bar with "NN% complete" (the list already sent `progress`; the card did not draw it).
-- Chips: All, Active, Planning. The reference's Completed chip is not shown: campaigns have only the statuses Planning and Active, so a Completed chip would have no source. Drafts stay behind •••.
+- Chips: All, Active, Planning, Completed. Completed is a link to `?status=completed`: the campaigns that are archived (`archived_at`) or whose end date has passed. No product flow sets `archived_at` yet, so today it lists ended campaigns; archived ones have no checklist bar. Drafts stay behind •••.
 - The count line is for screen readers only, and the "Private to this ministry" line is hidden on the unified phone (it stays on wider screens).
 
 ## Evidence
