@@ -101,7 +101,7 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
   const chevron = <ChevronRight aria-hidden="true" className="size-4 text-[var(--hv-count)]" />;
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
     <PhoneSheetContent title={t("phoneYourAccount")} closeLabel={t("phoneBack")} data-phone-account-sheet="">
-      <div data-account-identity="" className="mb-2 flex items-center gap-3 rounded-[15px] border border-[var(--hv-line)] p-3.5">
+      <div data-account-identity="" className="mb-2 flex items-center gap-3 rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px]">
         <ProfileAvatar name={name} size="large" />
         <span className="min-w-0"><b className="block truncate text-[17px] tracking-tight">{name}</b><span className="block truncate text-xs text-[var(--hv-count)]" title={email}>{detail}</span></span>
       </div>

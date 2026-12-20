@@ -50,7 +50,7 @@ test("phone create sheet and global search", async ({ page }) => {
   expect(await rows.evaluateAll((nodes) => nodes.every((node) => (node as HTMLAnchorElement).getAttribute("href")?.startsWith("/workspaces/")))).toBe(true);
   expect(await small(page, "[data-slot='phone-sheet']")).toEqual([]);
   await checks(page, "create-sheet");
-  await create.getByRole("searchbox").fill("task");
+  await create.getByRole("combobox").fill("task");
   await expect(rows.first()).toContainText(/task/i);
   await page.keyboard.press("Escape");
   await expect(create).toHaveCount(0);
@@ -70,13 +70,13 @@ test("phone create sheet and global search", async ({ page }) => {
   await expect(search.getByRole("heading", { name: "Search" })).toBeVisible();
   await expect(search.locator("[data-search-group='apps']")).toBeVisible();
   await checks(page, "search");
-  await search.getByRole("searchbox").fill("Marta");
+  await search.getByRole("combobox").fill("Marta");
   await expect(search.locator("[data-search-kind='person']")).toContainText("Marta Synthetic");
   await expect(search.locator("[data-search-kind='person']")).toHaveAttribute("href", /\/crm\/people\//);
   expect(await small(page, "[data-phone-search-menu]")).toEqual([]);
-  await search.getByRole("searchbox").fill("zzzz-nothing");
+  await search.getByRole("combobox").fill("zzzz-nothing");
   await expect(search.getByText("No pages match")).toBeVisible();
-  await search.getByRole("searchbox").fill("Marta");
+  await search.getByRole("combobox").fill("Marta");
   await search.locator("[data-search-kind='person']").click();
   await expect(page).toHaveURL(/\/crm\/people\//);
 

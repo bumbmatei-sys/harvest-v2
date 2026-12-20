@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { EmptyState } from "@/components/empty-state";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { useRouter } from "next/navigation";
 import { PhoneCreateButton } from "./create-button";
 import { PhoneSheet, PhoneSheetContent } from "./phone-sheet";
 
@@ -31,7 +33,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
 }) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [phoneSheet, setPhoneSheet] = useState(false);
-  const id = useId();
+  const id = useId(), router = useRouter();
   const shown = useMemo(() => filterPhoneCreate(groups, query, (key) => t(key)), [groups, query, t]);
   if (!groups.length) return null;
   const close = (value: boolean) => { setOpen(value); if (!value) setQuery(""); };
@@ -42,21 +44,25 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
     setPhoneSheet(document.querySelector("[data-unified-phone]") !== null && window.matchMedia("(max-width: 1023.98px)").matches);
   } }) : opener;
   const tile = "grid size-10 shrink-0 place-items-center rounded-[11px] bg-[var(--hv-slot)] [&_svg]:size-5 [&_svg]:stroke-[1.75]";
-  const rows = shown.length ? <ul>{shown.flatMap((group) => group.items.map(({ id: kind, href, label, text, icon: Icon, tone }) => <li key={`${group.id}-${kind}`} data-create-group={group.id}>
-    <Link href={href} onClick={() => close(false)} data-create-kind={kind} aria-label={text ?? t(label)} className="flex min-h-[60px] items-center gap-3 rounded-[12px] px-1 py-2 outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <span className={tile}><Icon aria-hidden="true" className={toneClass[tone]} /></span>
-      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{text ?? t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group.label)}</span></span>
-      {suggested?.has(kind) && <span data-suggested="" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</span>}
-    </Link>
-  </li>))}</ul> : <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>;
   return <>
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
     <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="h-[92dvh] max-h-[92dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
-      <InputGroup className="mb-1 w-full min-h-11">
-        <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
-      </InputGroup>
-      {rows}
+      {/* shadcn Command (cmdk) draws the search and the list; the filtering is ours (group and label, `filterPhoneCreate`). */}
+      <Command shouldFilter={false} className="h-auto min-h-0 flex-1 bg-transparent">
+        <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery}
+          wrapperClassName="mb-2 h-11 rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)]" />
+        <CommandList className="max-h-none flex-1 overflow-y-auto">
+          {shown.flatMap((group) => group.items.map(({ id: kind, href, label, text, icon: Icon, tone }) => <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
+            onSelect={() => { close(false); router.push(href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-2 data-[selected=true]:bg-[var(--hv-icon-hover)]">
+            <Link href={href} onClick={() => close(false)} data-create-kind={kind} data-create-group={group.id} aria-label={text ?? t(label)}>
+              <span className={tile}><Icon aria-hidden="true" className={toneClass[tone]} /></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{text ?? t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group.label)}</span></span>
+              {suggested?.has(kind) && <span data-suggested="" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</span>}
+            </Link>
+          </CommandItem>))}
+        </CommandList>
+      </Command>
+      {shown.length === 0 && <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>}
     </PhoneSheetContent>
   </PhoneSheet>
   <Sheet open={open && !phoneSheet} onOpenChange={close}>

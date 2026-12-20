@@ -496,6 +496,19 @@ export const adminDashboardReferences = {
   ],
 } as const;
 
+/**
+ * Pieces composed from the installed shadcn primitives (`src/components/ui`, the shadcn registry's own components, no kit code), recorded as the founder's rule of
+ * 20 Dec 2026 asks: from here on every new visual piece is composed from shadcn primitives, registry blocks or kit items, restyled with tokens. Each file must exist.
+ */
+export const shadcnComposition: readonly { piece: string; shadcn: readonly string[]; files: readonly string[]; recordedOn: string; note: string }[] = [
+  { piece: "Phone bottom sheet (shared by every phone menu)", shadcn: ["Sheet (ui/sheet: Sheet, SheetContent, SheetTitle, SheetClose, SheetTrigger)"], files: ["src/components/phone-nav/phone-sheet.tsx", "src/components/ui/sheet.tsx"], recordedOn: "2026-12-20",
+    note: "PhoneSheetContent composes SheetContent (side bottom, no built-in close or handle) and restyles it with the --hv-sheet, --hv-sheet-line, --hv-close, --hv-shade and --hv-handle tokens; ui/sheet gained an overlayClassName prop for the stronger, blurred backdrop." },
+  { piece: "Create sheet (phone)", shadcn: ["Sheet via PhoneSheet", "Command (ui/command: Command, CommandInput, CommandList, CommandItem; cmdk)"], files: ["src/components/phone-nav/create-menu.tsx", "src/components/ui/command.tsx"], recordedOn: "2026-12-20",
+    note: "Rows are CommandItem asChild links to the existing create flows; the filtering stays Harvest's (shouldFilter off). ui/command's CommandInput gained a wrapperClassName prop for the bordered search box." },
+  { piece: "Global search sheet (phone)", shadcn: ["Sheet via PhoneSheet", "Command (ui/command: Command, CommandInput, CommandList, CommandGroup, CommandItem; cmdk)"], files: ["src/components/phone-nav/search.tsx"], recordedOn: "2026-12-20",
+    note: "Pages (compact navigation model) and records (GET /api/workspaces/[tenantId]/search) as CommandGroups; the matching is Harvest's." },
+];
+
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 /** Returns human-readable problems with a record; an empty array means valid. */
 export function validateKitRecord(record: KitItemRecord): string[] {

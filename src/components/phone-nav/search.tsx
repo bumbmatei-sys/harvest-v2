@@ -11,6 +11,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { EmptyState } from "@/components/empty-state";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PhoneRoundButton } from "./create-button";
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { useRouter } from "next/navigation";
 import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger } from "./phone-sheet";
 import type { PhoneSearchHit, PhoneSearchKind } from "@/server/phone-search";
 
@@ -19,7 +21,7 @@ import type { PhoneSearchHit, PhoneSearchKind } from "@/server/phone-search";
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
 const recordIcon: Record<PhoneSearchKind, LucideIcon> = { person: UserRound, organization: Building2, task: ListChecks, doc: FileText, file: FolderOpen };
-const rowClass = "flex min-h-[56px] items-center gap-3 rounded-[12px] px-1 py-2 outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-2 data-[selected=true]:bg-[var(--hv-icon-hover)]";
 const tileClass = "grid size-10 shrink-0 place-items-center rounded-[11px] bg-[var(--hv-slot)] text-[var(--hv-tab)] [&_svg]:size-5 [&_svg]:stroke-[1.75]";
 
 /**
@@ -30,7 +32,7 @@ const tileClass = "grid size-10 shrink-0 place-items-center rounded-[11px] bg-[v
 function PhoneSearchSheet({ tabs, tenantId, className }: { tabs: PhoneTab[]; tenantId?: string; className: string }) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[] } | null>(null);
-  const id = useId(), wanted = query.trim();
+  const router = useRouter(), wanted = query.trim();
   useEffect(() => {
     if (!tenantId || !open || wanted.length < 2) return;
     const controller = new AbortController();
@@ -53,24 +55,25 @@ function PhoneSearchSheet({ tabs, tenantId, className }: { tabs: PhoneTab[]; ten
   return <PhoneSheet open={open} onOpenChange={done}>
     <PhoneSheetTrigger asChild><button type="button" data-phone-search="" aria-label={t("phoneSearch")} className={cn(className, "flex h-11 min-w-0 flex-1 items-center gap-[9px] rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] px-3 text-left text-sm text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Search aria-hidden="true" className="size-[19px] shrink-0" /><span className="truncate">{t("phoneSearchPill")}</span></button></PhoneSheetTrigger>
     <PhoneSheetContent title={t("phoneSearchTitle")} closeLabel={t("phoneBack")} data-phone-search-menu="" className="h-[92dvh] max-h-[92dvh]">
-      <InputGroup className="mb-2 w-full min-h-11">
-        <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" autoFocus aria-label={t("phoneSearch")} placeholder={t("phoneSearchHarvest")} value={query} onChange={(event) => setQuery(event.target.value)} />
-      </InputGroup>
-      {records.length > 0 && <section aria-labelledby={`${id}-records`} data-search-group="records">
-        <h3 id={`${id}-records`} className="mt-2 mb-1 text-xs font-medium text-[var(--hv-count)]">{t("phoneSearchRecords")}</h3>
-        <ul>{records.map((hit) => { const Icon = recordIcon[hit.kind]; return <li key={`${hit.kind}-${hit.id}`}>
-          <Link href={hit.href} onClick={() => done(false)} data-search-kind={hit.kind} className={rowClass}><span className={tileClass}><Icon aria-hidden="true" /></span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{hit.title}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(`phoneSearchKinds.${hit.kind}`)}</span></span></Link>
-        </li>; })}</ul>
-      </section>}
-      {apps.length > 0 && <section aria-labelledby={`${id}-apps`} data-search-group="apps">
-        <h3 id={`${id}-apps`} className="mt-2 mb-1 text-xs font-medium text-[var(--hv-count)]">{wanted ? t("phoneSearchApps") : t("phoneSuggested")}</h3>
-        <ul>{apps.map(({ id: page, href, label, icon: Icon, active, group }) => <li key={page}>
-          <Link href={href} onClick={() => done(false)} aria-current={active ? "page" : undefined} className={rowClass}><span className={tileClass}><Icon aria-hidden="true" /></span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group)}</span></span></Link>
-        </li>)}</ul>
-      </section>}
+      {/* shadcn Command (cmdk): the search field and the grouped list; the matching is ours (pages by name here, records from the server). */}
+      <Command shouldFilter={false} className="h-auto min-h-0 flex-1 bg-transparent">
+        <CommandInput autoFocus aria-label={t("phoneSearch")} placeholder={t("phoneSearchHarvest")} value={query} onValueChange={setQuery}
+          wrapperClassName="mb-2 h-11 rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)]" />
+        <CommandList className="max-h-none flex-1 overflow-y-auto">
+          {records.length > 0 && <CommandGroup heading={t("phoneSearchRecords")} data-search-group="records" className="p-0">
+            {records.map((hit) => { const Icon = recordIcon[hit.kind]; return <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} asChild onSelect={() => { done(false); router.push(hit.href); }} className={rowClass}>
+              <Link href={hit.href} onClick={() => done(false)} data-search-kind={hit.kind}><span className={tileClass}><Icon aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{hit.title}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(`phoneSearchKinds.${hit.kind}`)}</span></span></Link>
+            </CommandItem>; })}
+          </CommandGroup>}
+          {apps.length > 0 && <CommandGroup heading={wanted ? t("phoneSearchApps") : t("phoneSuggested")} data-search-group="apps" className="p-0">
+            {apps.map(({ id: page, href, label, icon: Icon, active, group }) => <CommandItem key={page} value={`app-${page}`} asChild onSelect={() => { done(false); router.push(href); }} className={rowClass}>
+              <Link href={href} onClick={() => done(false)} aria-current={active ? "page" : undefined}><span className={tileClass}><Icon aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group)}</span></span></Link>
+            </CommandItem>)}
+          </CommandGroup>}
+        </CommandList>
+      </Command>
       {empty && <div role="status"><EmptyState icon={Search} size="compact" title={t("phoneSearchNoMatch")} /></div>}
     </PhoneSheetContent>
   </PhoneSheet>;

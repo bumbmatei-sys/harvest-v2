@@ -1850,3 +1850,15 @@ Source: the founder's layout reference `docs/design/reference/navigation/nav-ref
 ## R1 C: Create sheet, global search, old navigation removed (20 Dec 2026)
 
 Layout reference: `docs/design/reference/navigation/` (Create, Search). Reused: `PhoneSheet`, `PhoneCreateMenu` (sheet6 derivation, unchanged flows), `PhoneSearch`, the compact navigation model (`contextualCreate`, new `suggestedCreateKinds`). New: `src/server/phone-search.ts` and `GET /api/workspaces/[tenantId]/search` (read-only fan-out over `searchContactsByName`, `searchCompaniesByName`, `listTasks`, `listDocs`, `listFiles`, each with its own permission check). Removed: `PhoneFab`, `PhoneDock`, `PhoneTabBar` (`tab-bar.tsx`, `tab-bar-gesture.ts`, `src/lib/tab-bar-gesture.ts`), `src/lib/section-swipe.ts` and their unit tests, the `data-no-section-swipe` attributes; toggle6's record no longer lists `tab-bar.tsx`.
+
+### R1 C: shadcn composition (founder rule, 20 Dec 2026)
+
+Every new visual piece is composed from the installed shadcn primitives, shadcn registry blocks or kit items, restyled with tokens (no hand-rolled primitives). Recorded in `src/lib/ui-provenance.ts` (`shadcnComposition`):
+
+| Piece | shadcn source |
+| --- | --- |
+| Phone bottom sheet (every phone menu) | `ui/sheet` (Sheet, SheetContent, SheetTitle, SheetClose, SheetTrigger); `overlayClassName` added for the dimmed, blurred backdrop. Tokens `--hv-sheet`, `--hv-sheet-line`, `--hv-close`, `--hv-shade`, `--hv-handle`, light and dark. |
+| Create sheet | PhoneSheet + `ui/command` (Command, CommandInput, CommandList, CommandItem; cmdk). `wrapperClassName` added to CommandInput. |
+| Search sheet | PhoneSheet + `ui/command` (adds CommandGroup). |
+
+Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the same tokens.
