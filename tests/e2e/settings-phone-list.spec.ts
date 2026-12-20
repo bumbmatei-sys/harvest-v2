@@ -36,8 +36,8 @@ async function audit(page: Page, name: string, phone: boolean) {
 }
 async function ready(page: Page) { await expect(page.locator("[data-hydrated=true]")).toBeVisible(); }
 async function openFromPhoneMenu(page: Page) {
-  await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Account menu", exact: true }).click();
+  await page.getByRole("button", { name: /^Settings/ }).click(); // the phone account sheet
   await expect(home(page)).toBeVisible();
 }
 async function preferences(page: Page, tenant: string) {

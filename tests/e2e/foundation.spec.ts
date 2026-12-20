@@ -128,7 +128,7 @@ test("email code → session → workspace persistence → sign out", async ({ p
   const account = page.getByRole("button", { name: "Account menu", exact: true });
   if (!(await account.isVisible())) await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
   await account.click();
-  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).or(page.getByRole("button", { name: "Sign out", exact: true })).click(); // desktop menu item, phone account sheet button
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto("/workspaces"); await expect(page).toHaveURL(/\/sign-in$/);
 });

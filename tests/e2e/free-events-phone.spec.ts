@@ -86,7 +86,7 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   expect((await member.request.put(`/api/workspaces/${tenant}/events/${ids.sunday}/rsvp`, { headers: { origin }, data: { state: "going", expectedVersion: sunday.rsvpVersion } })).ok()).toBe(true);
 
   await member.goto("/account/events");
-  const pills = member.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" });
+  const pills = member.locator("[data-phone-page-picker]");
   await expect(pills.getByRole("link")).toHaveText(["Upcoming", "Going", "Past"]);
   await expect(pills.getByRole("link", { name: "Upcoming" })).toHaveAttribute("aria-current", "page");
   // The community Events card (date box, time line, RSVP inside the card), one per event across the joined communities.

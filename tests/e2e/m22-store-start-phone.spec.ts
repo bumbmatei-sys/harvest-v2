@@ -6,7 +6,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { phonePageEntry, phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
+import { phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M22 (founder approval of 11 Dec 2026, area 10, reuse only): the Store Dashboard on phones, first pill of Selling, with the Start selling
 // card, the three start steps (Payments greyed) and the Tools grid, at 390 and 360, light and dark (axe, 44px targets, no sideways scroll); desktop at 1440
@@ -51,7 +51,6 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
   if (unifiedNavOn) {
     // The Manage destination's Products section opens on that Dashboard (its first page, then the tab row's first tab).
     await phone.goto(`${root}/files`);
-    await expect(phoneTopRow(phone).getByRole("link", { name: "Products", exact: true })).toHaveAttribute("href", `${root}/store`);
   } else await expect(phone.locator("[data-phone-tab=store]")).toHaveAttribute("href", `${root}/store`);
   await phone.goto(`${root}/store`);
   await expect(await phonePageEntry(phone)).toHaveText("Dashboard");

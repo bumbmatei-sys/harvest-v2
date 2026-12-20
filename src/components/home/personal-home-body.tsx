@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bookmark, BookMarked, Plus, Settings2, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCustomizeHomeRequest } from "./customize-home-event";
 import { formatReference } from "@/lib/bible/reference";
 import { BibleClientProvider, useBibleClient } from "@/lib/bible/client";
 import type { VerseOfTheDay } from "@/lib/bible/verse-of-the-day";
@@ -60,7 +61,8 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
   owner: string; verse: VerseOfTheDay | null; groups: PersonalGroup[]; favorites: PersonalAppId[]; collapsed: PersonalGroupId[]; apps: PersonalApp[];
 }) {
   const t = useTranslations("PersonalHome.body");
-  const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed), [customizing, setCustomizing] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
+  const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed), [customizeSheet, setCustomizing] = React.useState(false), [askClosed, setAskClosed] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
+  const customizeAsked = useCustomizeHomeRequest(() => setCustomizing(true)), customizing = customizeSheet || (customizeAsked && !askClosed);
   const save = (prefs: PersonalPrefs) => { setNotSaved(false); void savePersonalHomePrefs(prefs).catch(() => setNotSaved(true)); };
   const open = (id: PersonalGroupId) => !collapsed.includes(id);
   const toggle = (id: PersonalGroupId, show: boolean) => { const next = show ? collapsed.filter((item) => item !== id) : [...collapsed, id]; setCollapsed(next); save({ collapsedGroups: next }); };
@@ -81,7 +83,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
             : <p className="text-muted-foreground flex min-h-12 items-center text-sm">{t("noFavorites")}</p>}
         </HomeGroup>
         {groups.map((group) => <HomeGroup key={group.id} id={group.id} title={group.title} open={open(group.id)} onOpenChange={(show) => toggle(group.id, show)} action={group.action ? { label: group.action.label, href: group.action.href } : undefined}>{group.node}</HomeGroup>)}
-        <PhoneSheet open={customizing} onOpenChange={setCustomizing}>
+        <PhoneSheet open={customizing} onOpenChange={(value) => { setCustomizing(value); if (!value) setAskClosed(true); }}>
           <PhoneSheetTrigger asChild><button type="button" className="bg-muted text-foreground mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <Settings2 aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
           <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")}>

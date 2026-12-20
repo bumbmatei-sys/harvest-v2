@@ -261,8 +261,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
 
   // ---- Phone: open from the profile menu behind the phone menu's avatar ----------------------------------------------------------------------
   await page.goto(`${base}/crm/people`); await ready(page);
-  await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Account menu", exact: true }).click();
+  await page.getByRole("button", { name: /^Settings/ }).click(); // the phone account sheet
   await expect(dialog(page)).toBeVisible();
   await expect(page).toHaveURL(/[?&]settings=home/);
   await dialog(page).locator('[data-settings-row="profile"]').click();

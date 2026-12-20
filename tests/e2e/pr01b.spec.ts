@@ -408,7 +408,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await startMinistry(viewer, "PR 01b isolated browser seed");
   const otherWorkspaces = await (await viewer.request.get("/api/workspaces")).json();
   const other = otherWorkspaces.find((workspace: { name: string }) => workspace.name === "PR 01b isolated browser seed");
-  await expect.poll(() => viewer.getByText("PR 01b isolated browser seed", { exact: true }).count()).toBe(1);
+  await expect.poll(() => viewer.getByText("PR 01b isolated browser seed", { exact: true }).count()).toBeGreaterThanOrEqual(1); // the header names the ministry too
   expect(other).toBeTruthy();
   const foreignApi = `/api/workspaces/${other.tenantId}/contacts`;
   expect((await page.request.get(foreignApi)).status()).toBe(403);
