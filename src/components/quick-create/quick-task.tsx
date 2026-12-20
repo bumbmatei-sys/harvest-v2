@@ -49,7 +49,7 @@ export function QuickTask({ kind, tenantId, onClose }: { kind: "followUp" | "rem
     notify.success(follow ? t("followUpSaved") : t("reminderSaved"));
     onClose(); router.refresh();
   }
-  return <QuickSheet formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+  return <QuickSheet formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} submitDisabled={!follow && me === null} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     {follow && <QuickField id="qt-person" label={t("person")}>
       <div className="flex h-11 items-center gap-2 rounded-md border px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
