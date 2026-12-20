@@ -32,7 +32,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false }: { ro
   const t = useTranslations("Campaigns");
   const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
   const needle = query.trim().toLowerCase();
-  const visible = useMemo(() => rows.filter((row) => (completed || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle]);
+  const visible = useMemo(() => rows.filter((row) => (completed || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed]);
 
   return <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact" data-campaigns-phone="">
     <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
