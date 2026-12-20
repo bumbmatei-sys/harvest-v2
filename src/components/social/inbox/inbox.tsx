@@ -21,6 +21,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { defaultFilters, fetchSidebar, inboxApi, mergeItems, patchItem, type Filters, type InboxItem } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
 import { notify } from "@/lib/toast";
+import { harvestReadEndpoint, type HarvestRow } from "@/lib/harvest-inbox";
 
 const emptyList: ListView = { status: "loading", items: [], nextCursor: null, more: "idle", partial: [], pending: [], channels: [], retryAfter: null, refreshFailed: false, local: false };
 const pollMs = 30_000;
@@ -30,7 +31,7 @@ const pollMs = 30_000;
  * assigned, done, starred) and the live conversation beside it. Message text is read live and never stored. Three panes from 1280px, list and thread from
  * 768px, one pane at a time on phones.
  */
-export function Inbox({ tenantId, me, sendEnabled, harvestHref = null, view }: { tenantId: string; me: string; sendEnabled: boolean; /** The community chat, for the phone list's Harvest chip; null when the member may not read communities. */ harvestHref?: string | null; view: "inbox" | "settings" }) {
+export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { tenantId: string; me: string; sendEnabled: boolean; /** The member's community conversations (the phone list's Harvest channel); null when they may not read them or chat is off. */ harvest?: HarvestRow[] | null; view: "inbox" | "settings" }) {
   const t = useTranslations("SocialInbox"), nav = useTranslations("ComponentsAppShell");
   const { setOpenMobile } = useSidebar();
   const exit = contextExit(tenantId, "inbox");
@@ -42,6 +43,7 @@ export function Inbox({ tenantId, me, sendEnabled, harvestHref = null, view }: {
   const router = useRouter(), pathname = usePathname(), params = useSearchParams(), selected = params.get("item");
   const [filters, setFilters] = useState<Filters>(defaultFilters), [search, setSearch] = useState("");
   const [list, setList] = useState<ListView>(emptyList), [sidebar, setSidebar] = useState<SidebarView>({ status: "loading", data: null });
+  const [harvestRows, setHarvestRows] = useState<HarvestRow[] | null>(harvest), [harvestOnly, setHarvestOnly] = useState(false);
   const [paneOpen, setPaneOpen] = useState(false), [threadRefresh, setThreadRefresh] = useState(0);
   const run = useRef(0), abort = useRef<AbortController | null>(null), etag = useRef<string | null>(null), revision = useRef<string | null>(null);
 
@@ -121,19 +123,32 @@ export function Inbox({ tenantId, me, sendEnabled, harvestHref = null, view }: {
     setList((current) => ({ ...current, items: patchItem(current.items, id, version, fields) }));
     void loadSidebar();
   }, [loadSidebar]);
-  const changeFilters = (next: Filters) => { setList(emptyList); setFilters(next); };
+  const changeFilters = (next: Filters) => { setHarvestOnly(false); setList(emptyList); setFilters(next); };
   const changeSearch = (value: string) => { setList(emptyList); setSearch(value); };
   const retryList = () => { if (list.status !== "ready") setList(emptyList); void loadFirst(); };
   // "Mark all read" on the phone: the unread conversations loaded now (the route takes 25 at a time), then the sidebar counts again.
   const markAllRead = async () => {
-    const targets = list.items.filter((item) => !item.readInHarvest).slice(0, 25).map(({ id, version }) => ({ id, version }));
-    if (targets.length === 0) return;
-    try {
-      const { results } = await api.bulk(targets, { action: "read", value: true });
-      setList((current) => ({ ...current, items: results.reduce((items, result) => result.status === "updated" && result.version !== undefined ? patchItem(items, result.id, result.version, { readInHarvest: true }) : items, current.items) }));
-      void loadSidebar();
-      if (results.some((result) => result.status !== "updated")) notify.error(t("phone.markSome"));
-    } catch { notify.error(t("phone.markFailed")); }
+    const targets = harvestOnly ? [] : list.items.filter((item) => !item.readInHarvest).slice(0, 25).map(({ id, version }) => ({ id, version }));
+    // Harvest rows are marked through the community chat's own read routes (up to each row's latest revision); the social rows through the bulk route.
+    const showsHarvest = harvestOnly || (filters.folder === "all" || filters.folder === "unread") && !filters.platform && !filters.account && !filters.kind && !filters.label && !search.trim();
+    const community = showsHarvest ? (harvestRows ?? []).filter((row) => row.unread > 0) : [];
+    if (targets.length === 0 && community.length === 0) return;
+    let failed = false;
+    if (targets.length) {
+      try {
+        const { results } = await api.bulk(targets, { action: "read", value: true });
+        setList((current) => ({ ...current, items: results.reduce((items, result) => result.status === "updated" && result.version !== undefined ? patchItem(items, result.id, result.version, { readInHarvest: true }) : items, current.items) }));
+        void loadSidebar();
+        if (results.some((result) => result.status !== "updated")) failed = true;
+      } catch { failed = true; }
+    }
+    if (community.length) {
+      const done = await Promise.all(community.map((row) => fetch(harvestReadEndpoint(row), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ upTo: row.latestRev }) }).then((response) => response.ok, () => false)));
+      const marked = new Set(community.filter((_, index) => done[index]).map((row) => row.key));
+      setHarvestRows((current) => current && current.map((row) => marked.has(row.key) ? { ...row, unread: 0 } : row));
+      if (marked.size < community.length) failed = true;
+    }
+    if (failed) notify.error(t("phone.markSome"));
   };
   const accounts = sidebar.data?.platforms.flatMap((group) => group.accounts) ?? [];
   const accountCount = sidebar.data ? accounts.length : null;
@@ -152,7 +167,7 @@ export function Inbox({ tenantId, me, sendEnabled, harvestHref = null, view }: {
   // Phones (below 1024px, Harvest Mobile M7): the chat list, then the open conversation full screen over the page (bottom bar hidden, reply pinned).
   if (mobile) return <div className="space-y-4" data-testid="inbox">
     <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accountCount={accountCount}
-      platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvestHref={harvestHref} settingsHref={`${pathname}?view=settings`} onMarkAllRead={() => void markAllRead()}
+      platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvest={harvestRows} harvestOnly={harvestOnly} onHarvestOnly={setHarvestOnly} settingsHref={`${pathname}?view=settings`} onMarkAllRead={() => void markAllRead()}
       onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
     <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
       <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]">
