@@ -26,7 +26,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { emptyState, ListNotices, type ListView } from "@/components/social/inbox/inbox-list";
-import { accountProblem, type Filters, type InboxFolder, type InboxItem } from "@/lib/social/inbox";
+import { accountProblem, type Filters, type InboxItem } from "@/lib/social/inbox";
 import type { SocialPlatform } from "@/lib/social/platforms";
 import { platformLabels } from "@/lib/social/labels";
 
