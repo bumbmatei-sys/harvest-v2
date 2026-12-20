@@ -25,8 +25,12 @@ async function tapTargets(scope: Locator, name: string) {
     if (!(await item.isVisible())) continue;
     // A switch's hit area is its label row (44px); the thumb itself is the kit's size.
     if ((await item.getAttribute("role")) === "switch") { const row = await item.locator("xpath=..").boundingBox(); if (row) expect(row.height, `${name}: switch row`).toBeGreaterThanOrEqual(43.5); continue; }
-    // The filter chips are the reference's 31px pills (the People pattern, founder-reviewed); every other control keeps 44px.
-    if ((await item.getAttribute("data-chip")) !== null) continue;
+    // The filter chips are the reference's 31px pills; their tap area is the pill plus its ::after extension (`[data-unified-phone] [data-chip]::after`, 7px above and below), which must reach 44px.
+    if ((await item.getAttribute("data-chip")) !== null) {
+      const tap = await item.evaluate((el) => { const own = el.getBoundingClientRect().height, after = getComputedStyle(el, "::after"); return after.position === "absolute" && after.pointerEvents !== "none" ? own - parseFloat(after.top) - parseFloat(after.bottom) : own; });
+      expect(tap, `${name}: chip tap area`).toBeGreaterThanOrEqual(43.5);
+      continue;
+    }
     const box = await item.boundingBox();
     if (box) expect(box.height, `${name}: ${await item.getAttribute("aria-label") ?? await item.innerText().catch(() => "")}`).toBeGreaterThanOrEqual(43.5);
   }
