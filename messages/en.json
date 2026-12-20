@@ -13518,6 +13518,9 @@
     "updated": "Updated {date, date, medium}"
   },
   "Library": {
+    "views": "Library views",
+    "viewAll": "All files",
+    "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
     "downloadsTitle": "Downloads",
     "search": "Search resources",
