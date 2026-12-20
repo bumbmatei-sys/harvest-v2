@@ -96,7 +96,7 @@ test("settings members: team, invite, invitations, member access, remove, owners
   await invite.getByRole("button", { name: "Invite", exact: true }).click();
   await toast(page, "Invitation created for helper@example.test");
   await expect(invite).toHaveCount(0);
-  await row(page, /^Invitations/).click();
+  await settings(page).getByRole("button", { name: /^Manage invitations/ }).click();
   await expect(page).toHaveURL(/settings=members(%2F|\/)invitations/);
   await expect(screen(page, "members/invitations")).toBeVisible();
   await expect(row(page, /helper@example.test/)).toContainText("Collaborator");
@@ -119,7 +119,7 @@ test("settings members: team, invite, invitations, member access, remove, owners
   await row(page, /Ana Pop/).click();
   await expect(screen(page, "members/member")).toBeVisible();
   await settings(page).getByRole("combobox", { name: "Role", exact: true }).selectOption("collaborator");
-  await settings(page).locator('[data-grant-area="crm"]').getByRole("radio", { name: "View" }).click();
+  await settings(page).locator('select[data-grant-area="crm"]').selectOption("view");
   await audit(page, "access-1280-member", false);
   await settings(page).getByRole("button", { name: "Save", exact: true }).click();
   await toast(page, "Access saved for Ana Pop");
@@ -170,6 +170,13 @@ test("settings members: team, invite, invitations, member access, remove, owners
   await row(ben.page, /Ana Pop/).click();
   await expect(screen(ben.page, "members/member")).toBeVisible();
   await audit(ben.page, "access-390-member", true);
+  await ben.page.getByRole("button", { name: /^Ministry role/ }).click();
+  const picker = ben.page.getByRole("dialog", { name: "Choose a role" });
+  await expect(picker).toBeVisible();
+  await audit(ben.page, "access-390-member-role", true, "[data-slot=phone-sheet]");
+  await picker.getByRole("button", { name: "Collaborator", exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(ben.page.getByRole("button", { name: /^Ministry role/ })).toContainText("Collaborator");
   await ben.page.goto(`${base}/crm/people?settings=members/invitations`);
   await expect(screen(ben.page, "members/invitations")).toBeVisible();
   await audit(ben.page, "access-390-invitations", true);

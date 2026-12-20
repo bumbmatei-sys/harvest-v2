@@ -3,16 +3,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { Church, KeyRound, LogOut, Mail, Plus, UserRound, UsersRound } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import type { AccessGrants } from "@/lib/access-areas";
-import { assignableRoles, filterMembers, grantsPayload, inviteLink, openInvitations, roleFilters, sortMembers, type Invitation, type MemberAccess, type RoleFilter } from "@/lib/member-access-ui";
+import { areaRows, assignableRoles, filterMembers, grantsPayload, inviteLink, setGrant, openInvitations, roleFilters, sortMembers, type GrantChoice, type Invitation, type MemberAccess, type RoleFilter } from "@/lib/member-access-ui";
 import { notify } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { CardField, FieldCard } from "@/components/settings/field-card";
 import { SettingsList } from "@/components/settings/settings-list";
-import { GrantRows } from "@/components/settings/members/grant-rows";
 import { InviteDialog } from "@/components/settings/members/invite-dialog";
+import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,6 +53,15 @@ function Shell({ screen, data, retry, children }: { screen: string; data: Data; 
 }
 
 const initialOf = (member: Pick<MemberAccess, "name" | "email">) => (member.name ?? member.email).trim().charAt(0).toUpperCase();
+/** The profile avatar's warm gradient with the person's initial (the reference's avatar), at the list (34px) or identity card (49px) size. */
+function MemberAvatar({ member, size }: { member: Pick<MemberAccess, "name" | "email">; size: 34 | 49 }) {
+  return <Avatar aria-hidden="true" className={cn("shrink-0 bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === 49 ? "size-[49px] text-base" : "size-[34px] text-xs")}>
+    <AvatarFallback className="bg-transparent">{initialOf(member)}</AvatarFallback></Avatar>;
+}
+/** The role as the reference's tag: the owner's in the accent colour, the others neutral. */
+function RoleBadge({ role, label }: { role: string; label: string }) {
+  return <Badge variant="secondary" className={cn("rounded-md border-0 px-2 py-1 text-[11px] font-medium", role === "owner" ? "bg-[color-mix(in_srgb,var(--st-accent)_11%,transparent)] text-[var(--st-accent)]" : "bg-[var(--st-tile)] text-[var(--st-muted)]")}>{label}</Badge>;
+}
 const roleLabel = (t: ReturnType<typeof useTranslations>, role: string) => t(`roles.${role as "member"}`);
 
 /**
@@ -69,13 +83,15 @@ function TeamScreen({ ministry, loaded, reload, onOpen }: { ministry: MembersShe
   const members = useMemo(() => sortMembers(loaded.members), [loaded.members]), shown = filterMembers(members, "", filter);
   const open = openInvitations(loaded.invitations, new Date()).length;
   return <div data-members-panel="">
-    <div data-density="compact"><ChipRow label={m("roleFilter")} labelHidden className="mx-0 px-0" chips={roleFilters.map((value) => ({ id: value, label: value === "all" ? m("allRoles") : roleLabel(m, value), active: filter === value, onSelect: () => setFilter(value) }))} /></div>
+    <div><ChipRow label={m("roleFilter")} labelHidden className="mx-0 px-0" chips={roleFilters.map((value) => ({ id: value, label: value === "all" ? m("allRoles") : roleLabel(m, value), active: filter === value, onSelect: () => setFilter(value) }))} /></div>
     {shown.length > 0 ? <SettingsList groups={[{ id: "team", label: t("team", { count: shown.length }), rows: shown.map((member) => ({
-      id: member.userId, kind: "open" as const, icon: UserRound, initial: initialOf(member), label: member.name ?? member.email, detail: member.email, value: roleLabel(m, member.role), onSelect: () => onOpen(`members/member/${member.userId}`) })) }]} />
+      id: member.userId, kind: "open" as const, icon: UserRound, leading: <MemberAvatar member={member} size={34} />, label: member.name ?? member.email, detail: member.email, valueNode: <RoleBadge role={member.role} label={roleLabel(m, member.role)} />, onSelect: () => onOpen(`members/member/${member.userId}`) })) }]} />
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><UsersRound aria-hidden="true" className="size-[22px]" /></span><h3>{m("noMatch")}</h3></div></div>}
-    <div className="st-stack"><button type="button" className="st-button" onClick={() => setInviting(true)} data-invite-open=""><Plus aria-hidden="true" className="size-[17px]" />{t("invite")}</button></div>
+    <div className="st-stack">
+      <Button type="button" className="min-h-12 w-full rounded-xl" onClick={() => setInviting(true)} data-invite-open=""><Plus aria-hidden="true" />{t("invite")}</Button>
+      <Button type="button" variant="outline" className="min-h-12 w-full rounded-xl" onClick={() => onOpen("members/invitations")}>{t("manageInvitations")}{open > 0 && <span className="text-muted-foreground">{open}</span>}</Button>
+    </div>
     <SettingsList groups={[{ id: "manage", rows: [
-      { id: "invitations", kind: "open", icon: Mail, label: list("members/invitations"), value: open > 0 ? String(open) : undefined, onSelect: () => onOpen("members/invitations") },
       { id: "ownership", kind: "open", icon: KeyRound, label: list("members/ownership"), value: loaded.offer?.outcome === "pending" ? t("pending") : undefined, onSelect: () => onOpen("members/ownership") },
     ] }]} />
     <InviteDialog tenantId={ministry.tenantId} open={inviting} owner={ministry.role === "owner"} onOpenChange={setInviting} onInvited={reload} />
@@ -86,7 +102,7 @@ function MemberScreen({ ministry, loaded, userId, reload, onOpen }: { ministry: 
   const t = useTranslations("SettingsScreens.members"), m = useTranslations("MembersSettings"), request = useRequest();
   const member = loaded.members.find((entry) => entry.userId === userId) ?? null, owner = ministry.role === "owner";
   const [role, setRole] = useState(member?.role ?? "member"), [grants, setGrants] = useState<AccessGrants>(member?.grants ?? {}), [admins, setAdmins] = useState(member?.canManageAdmins ?? false);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState(false), [leaving, setLeaving] = useState(false), [seen, setSeen] = useState<string | null>(null);
+  const phone = useMediaQuery("(max-width: 1023.98px)"), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState(false), [leaving, setLeaving] = useState(false), [seen, setSeen] = useState<string | null>(null);
   // A different member opened: start from their stored access.
   if (member && seen !== member.userId) { setSeen(member.userId); setRole(member.role); setGrants(member.grants); setAdmins(member.canManageAdmins); setError(""); }
   if (!member) return <p className="st-note">{t("notFound")}</p>;
@@ -102,16 +118,28 @@ function MemberScreen({ ministry, loaded, userId, reload, onOpen }: { ministry: 
     reload();
   }
   return <div data-member-screen={member.email}>
-    <div className="st-identity"><span className="st-tile">{initialOf(member)}</span><div className="min-w-0 flex-1"><h2 className="truncate">{name}</h2><p className="truncate">{member.email}</p></div><span className="st-value">{roleLabel(m, member.role)}</span></div>
+    <div className="st-identity"><MemberAvatar member={member} size={49} /><div className="min-w-0 flex-1"><h2 className="truncate">{name}</h2><p className="truncate">{member.email}</p></div><RoleBadge role={member.role} label={roleLabel(m, member.role)} /></div>
     {error && <p className="st-note" role="alert">{error}</p>}
     {locked ? <p className="st-note" data-owner-locked="">{t("ownerNote")}</p> : <>
-      <FieldCard title={m("member.role")}>
-        <CardField label={m("member.role")}>{(id) => <NativeSelect id={id} value={role} onChange={(event) => setRole(event.target.value)}>
-          {options.map((value) => <NativeSelectOption key={value} value={value} disabled={value === "guest"}>{roleLabel(m, value)}</NativeSelectOption>)}</NativeSelect>}</CardField>
-      </FieldCard>
+      {phone
+        ? <SettingsList groups={[{ id: "role", label: m("member.role"), rows: [{ id: "role", kind: "open", icon: KeyRound, label: t("ministryRole"), value: roleLabel(m, role), onSelect: () => setPicking(true) }] }]} />
+        : <FieldCard title={m("member.role")}>
+          <CardField label={m("member.role")}>{(id) => <NativeSelect id={id} value={role} onChange={(event) => setRole(event.target.value)}>
+            {options.map((value) => <NativeSelectOption key={value} value={value} disabled={value === "guest"}>{roleLabel(m, value)}</NativeSelectOption>)}</NativeSelect>}</CardField>
+        </FieldCard>}
+      <PhoneSheet open={picking} onOpenChange={setPicking}>
+        <PhoneSheetContent title={t("chooseRole")} closeLabel={m("cancel")}>
+          {options.filter((value) => value !== "guest").map((value) => <PhoneSheetClose key={value} asChild>
+            <button type="button" className={phoneSheetOption} aria-pressed={role === value} onClick={() => setRole(value)}><UserRound aria-hidden="true" />{roleLabel(m, value)}<PhoneSheetCheck show={role === value} /></button></PhoneSheetClose>)}
+        </PhoneSheetContent>
+      </PhoneSheet>
       {role === "admin" && owner && <SettingsList groups={[{ id: "admins", rows: [{ id: "manage-admins", kind: "switch", icon: UsersRound, label: m("manageAdmins"), checked: admins, onCheckedChange: setAdmins }] }]} />}
-      {role === "collaborator" && <section className="st-group"><h2 className="st-group-title">{t("featureAccess")}</h2><GrantRows grants={grants} onChange={setGrants} disabled={busy} /></section>}
-      <div className="st-stack"><button type="button" className="st-button" disabled={busy} onClick={() => void save()}>{m("member.save")}</button></div>
+      {role === "collaborator" && <FieldCard title={t("featureAccess")}>
+        {areaRows().map(({ area }) => <CardField key={area} label={m(`areas.${area}`)}>{(id) => <NativeSelect id={id} value={grants[area] ?? "none"} disabled={busy} data-grant-area={area}
+          onChange={(event) => setGrants(setGrant(grants, area, event.target.value as GrantChoice))}>
+          {(["none", "view", "manage"] as const).map((choice) => <NativeSelectOption key={choice} value={choice}>{m(`grants.${choice}`)}</NativeSelectOption>)}</NativeSelect>}</CardField>)}
+      </FieldCard>}
+      <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl" disabled={busy} onClick={() => void save()}>{m("member.save")}</Button></div>
       {!mine && <div className="st-stack"><button type="button" className="st-textbtn st-danger" onClick={() => setRemoving(true)}>{t("remove")}</button></div>}
     </>}
     {mine && !locked && <div className="st-stack"><button type="button" className="st-textbtn st-danger" onClick={() => setLeaving(true)}><LogOut aria-hidden="true" className="size-4" />{t("leave")}</button></div>}
@@ -153,7 +181,7 @@ function InvitationsScreen({ ministry, loaded, reload }: { ministry: MembersShel
   return <div>
     {open.length > 0 ? <SettingsList groups={[{ id: "pending", label: t("pendingInvitations"), rows: open.map((invitation) => ({ id: invitation.id, kind: "open" as const, icon: Mail, label: invitation.email, detail: date(invitation), value: roleLabel(m, invitation.role), onSelect: () => { setError(""); setSelected(invitation); } })) }]} />
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><Mail aria-hidden="true" className="size-[22px]" /></span><h3>{t("noInvitations")}</h3><p>{t("noInvitationsBody")}</p></div></div>}
-    <div className="st-stack"><button type="button" className="st-button" onClick={() => setInviting(true)}><Plus aria-hidden="true" className="size-[17px]" />{t("invite")}</button></div>
+    <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl" onClick={() => setInviting(true)}><Plus aria-hidden="true" />{t("invite")}</Button></div>
     <InviteDialog tenantId={ministry.tenantId} open={inviting} owner={ministry.role === "owner"} onOpenChange={setInviting} onInvited={reload} />
     <Dialog open={selected !== null && !revoking} onOpenChange={(next) => { if (!next) setSelected(null); }}>
       <DialogContent className="sm:max-w-sm" data-invitation-dialog="">
@@ -210,7 +238,7 @@ function OwnershipScreen({ ministry, loaded, reload }: { ministry: MembersShell;
       </div>}
     </>}
     {!offer && isOwner && (eligible.length > 0
-      ? <SettingsList groups={[{ id: "transfer", label: t("transferGroup"), rows: eligible.map((entry) => ({ id: entry.userId, kind: "open" as const, icon: UserRound, initial: initialOf(entry), label: entry.name ?? entry.email, detail: entry.email, onSelect: () => setTarget(entry) })) }]} />
+      ? <SettingsList groups={[{ id: "transfer", label: t("transferGroup"), rows: eligible.map((entry) => ({ id: entry.userId, kind: "open" as const, icon: UserRound, label: entry.name ?? entry.email, value: roleLabel(m, entry.role), onSelect: () => setTarget(entry) })) }]} />
       : <p className="st-note">{t("noEligible")}</p>)}
     <p className="st-note">{t("ownershipNote")}</p>
     <ConfirmDialog tone="neutral" open={target !== null} onOpenChange={(next) => { if (!next) setTarget(null); }} title={t("transferTitle")} description={target ? t("transferBody", { name: target.name ?? target.email }) : ""} cancelLabel={m("cancel")} confirmLabel={t("transferConfirm")}

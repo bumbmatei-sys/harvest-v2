@@ -97,3 +97,6 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-banner img { width: 100%; height: 100%; object-fit: cover; }
 .st-toolbar { display: flex; gap: 9px; margin-bottom: 20px; }
 .st-toolbar > * { flex: 1; }
+
+/* The role chips on the Members list: the reference's filled active chip (text colour on, inverse text). */
+.st-root [data-chip][aria-pressed="true"], .st-root [data-chip][aria-pressed="true"]:hover { border-color: var(--st-text); background: var(--st-text); color: var(--st-bg); }

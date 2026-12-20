@@ -6372,6 +6372,9 @@
     "members": {
       "team": "Team \u00b7 {count}",
       "invite": "Invite member",
+      "manageInvitations": "Manage invitations",
+      "ministryRole": "Ministry role",
+      "chooseRole": "Choose a role",
       "separator": " \u00b7 ",
       "pending": "Pending",
       "notFound": "This member is no longer in the ministry.",
