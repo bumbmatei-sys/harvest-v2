@@ -6744,7 +6744,9 @@
       }
     },
     "panels": {
-      "communityNotices": "Community notices",
+      "communityNotices": "Community notifications",
+      "ministryOnly": "Changes in this group apply only to this ministry.",
+      "overrides": "Overrides",
       "calendarSync": "Calendar sync",
       "ministriesFailed": "Your ministries could not be loaded.",
       "startMinistry": "Start a ministry",

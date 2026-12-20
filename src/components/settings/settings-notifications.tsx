@@ -15,7 +15,7 @@ const areaIcons: Record<NotificationArea, typeof BellRing> = { communities: Mess
  * (Communities, Office, Social, Task assignments, Volunteers, Ministry admin) on the area preferences route. Turning an area off also stops that
  * area's email.
  */
-export function NotificationList({ tenantId, areas, lead = [], leadError = "" }: { tenantId: string; areas: readonly NotificationArea[]; lead?: SettingsListRow[]; leadError?: string }) {
+export function NotificationList({ tenantId, areas, lead = [], leadError = "", label, note }: { tenantId: string; areas: readonly NotificationArea[]; lead?: SettingsListRow[]; leadError?: string; /** The group heading (the Settings screen names the ministry); the phone list says Notifications. */ label?: string; /** A quiet line under the card. */ note?: string }) {
   const t = useTranslations("SettingsDialog.home");
   const { data, error, setArea } = useNotificationAreas(tenantId);
   const rows: SettingsListRow[] = [...lead, ...areas.map((area): SettingsListRow => ({
@@ -25,13 +25,14 @@ export function NotificationList({ tenantId, areas, lead = [], leadError = "" }:
   const problem = leadError || (areas.length > 0 ? error : "");
   if (rows.length === 0) return null;
   return <div className="flex flex-col gap-2" data-settings-notifications="">
-    <SettingsList groups={[{ id: "notifications", label: t("groups.notifications"), rows }]} />
+    <SettingsList groups={[{ id: "notifications", label: label ?? t("groups.notifications"), rows }]} />
+    {note && <p className="st-note">{note}</p>}
     {problem && <p role="alert" className="px-1 text-xs text-destructive">{problem}</p>}
   </div>;
 }
 
 /** My due and overdue task reminders in the open ministry, on the same route and logic as the CRM bell, leading the Notifications group. */
-export function WithTaskReminders({ tenantId, areas }: { tenantId: string; areas: readonly NotificationArea[] }) {
+export function WithTaskReminders({ tenantId, areas, label, note }: { tenantId: string; areas: readonly NotificationArea[]; label?: string; note?: string }) {
   const t = useTranslations("SettingsDialog.home");
   const { data, error, setPreference } = useTaskNotifications(tenantId);
   const icons = { due: CalendarClock, overdue: BellRing } as const;
@@ -39,12 +40,12 @@ export function WithTaskReminders({ tenantId, areas }: { tenantId: string; areas
     id: `reminder-${key}`, kind: "switch", icon: icons[key], label: t(`reminders.${key}`), checked: data?.preferences[key] ?? true, disabled: data === null,
     onCheckedChange: (value: boolean) => void setPreference(key, value),
   }));
-  return <NotificationList tenantId={tenantId} areas={areas} lead={rows} leadError={error} />;
+  return <NotificationList tenantId={tenantId} areas={areas} lead={rows} leadError={error} label={label} note={note} />;
 }
 
 
 /** The notification switches the viewer's role and features allow: task reminders first where tasks are readable, then one switch per area. */
-export function NotificationSwitches({ tenantId, role, features }: { tenantId: string; role?: string; features: readonly NavFeature[] }) {
+export function NotificationSwitches({ tenantId, role, features, label, note }: { tenantId: string; role?: string; features: readonly NavFeature[]; label?: string; note?: string }) {
   const areas = notificationAreasFor({ role, features });
-  return showsTaskReminders({ hasMinistry: true, role }) ? <WithTaskReminders tenantId={tenantId} areas={areas} /> : <NotificationList tenantId={tenantId} areas={areas} />;
+  return showsTaskReminders({ hasMinistry: true, role }) ? <WithTaskReminders tenantId={tenantId} areas={areas} label={label} note={note} /> : <NotificationList tenantId={tenantId} areas={areas} label={label} note={note} />;
 }
