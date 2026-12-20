@@ -19,7 +19,7 @@ const failureKey = { [photoFailure.unsupported]: "photoUnsupported", [photoFailu
 
 /**
  * Profile, as in the Settings reference: the photo (cropped and encoded as WebP in the browser), the Personal details card (display name, bio, city, country; saves by
- * itself) and Other profiles, which holds Community profiles while communities exist.
+ * itself) and Other profiles, which holds Community profiles while the person has a community profile to edit.
  */
 export function ProfilePage({ communities, onOpen }: { communities: number | null; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.personal"), list = useTranslations("SettingsDialog.screens"), router = useRouter(), input = useRef<HTMLInputElement>(null);
@@ -66,7 +66,7 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
       <CardField label={t("country")}>{(id) => <Input id={id} className={cardControl} value={profile.country ?? ""} maxLength={100} autoComplete="country-name" onChange={(event) => change({ country: event.target.value })} onBlur={flush} />}</CardField>
     </FieldCard>
     <SavedStatus state={saving} />
-    {communities !== null && <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [{ id: "communities", kind: "open", icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] }]} />}
+    {communities !== null && communities > 0 && <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [{ id: "communities", kind: "open", icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] }]} />}
     <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground"><Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />{t("separate")}</p>
   </div>;
 }

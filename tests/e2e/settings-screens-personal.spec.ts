@@ -41,7 +41,8 @@ for (const scheme of ["light", "dark"] as const) {
     await signIn(page);
     await open(page, "profile");
     await expect(content(page).getByLabel("Display name")).toBeVisible();
-    await expect(content(page).getByRole("button", { name: "Community profiles" })).toBeVisible();
+    // No community joined: nothing to edit, so the Other profiles group is not offered.
+    await expect(content(page).getByRole("button", { name: /^Community profiles/ })).toHaveCount(0);
     await audit(page, "profile-personal", scheme);
     await open(page, "account");
     for (const name of ["Email address", "Language and region", "Purchases and receipts"]) await expect(content(page).getByRole("button", { name })).toBeVisible();
@@ -50,7 +51,7 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(content(page).getByLabel("New email address")).toBeVisible();
     await audit(page, "account-email", scheme);
     await open(page, "account/language");
-    await expect(content(page).getByLabel("Language")).toBeVisible();
+    await expect(content(page).getByLabel("App language")).toBeVisible();
     await audit(page, "account-language", scheme);
     await open(page, "appearance");
     await expect(content(page).getByRole("radiogroup", { name: "Themes" })).toBeVisible();

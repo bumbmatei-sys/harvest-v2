@@ -116,7 +116,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security", "Ministry details", "Plan and usage", "Members and access", "Church network", "Referrals", "Connections", "Module setup", "Data and migration", "Help and support"]);
   await expect(page.getByRole("button", { name: /^Billing/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
-  await dialog(page).getByRole("button", { name: "Community profiles", exact: true }).click();
+  await dialog(page).getByRole("button", { name: /^Community profiles/ }).click();
   await expect(dialog(page).getByLabel("Display name")).toBeVisible();
   await dialog(page).getByLabel("Display name").fill("Pastor Dan");
   await dialog(page).getByLabel("Bio").fill("Leads the Thursday Bible study.");
