@@ -32,7 +32,17 @@ for (const scheme of ["light", "dark"] as const) {
     const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
     await open(page, tenant, "connections");
     await expect(content(page).getByRole("heading", { name: "Churches" })).toBeVisible();
+    // Social media: one row per network; Connect links a synthetic account, then the row says Connected and opens that network's account.
+    await expect(content(page).getByText("Social media", { exact: true })).toBeVisible();
+    await expect(content(page).getByRole("button", { name: "Add test account" })).toHaveCount(0);
+    await content(page).getByRole("button", { name: /^Instagram/ }).click();
+    await page.getByRole("dialog", { name: "Add test account" }).getByRole("button", { name: "Add", exact: true }).click();
+    await expect(content(page).getByRole("button", { name: /^Instagram.*Connected/ })).toBeVisible();
     await audit(page, "connections", scheme);
+    await content(page).getByRole("button", { name: /^Instagram/ }).click();
+    await expect(page).toHaveURL(/settings=connections(%2F|\/)social(%2F|\/)instagram/);
+    await expect(content(page).getByTestId("account-card")).toHaveCount(1);
+    await dialog(page).getByRole("button", { name: "Connections" }).first().click();
     await content(page).getByRole("button", { name: "Church network" }).click();
     await expect(page).toHaveURL(/settings=connections(%2F|\/)network/);
     await expect(content(page).locator("[data-church-network-panel]")).toBeVisible();

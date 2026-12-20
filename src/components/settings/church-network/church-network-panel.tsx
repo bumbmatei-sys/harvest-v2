@@ -53,7 +53,7 @@ export function ChurchNetworkPanel({ tenantId }: { tenantId: string }) {
 
   const roleOf = (link: ChurchLink) => linkRole(link, tenantId);
   const name = (link: ChurchLink) => link.counterpartName ?? t("unnamed");
-  const open = <Button type="button" variant={links.length > 0 ? "outline" : "default"} className="min-h-12 w-full rounded-xl" onClick={() => setLinking(true)} data-link-church-open=""><Plus aria-hidden="true" />{t("linkChurch")}</Button>;
+  const open = <Button type="button" variant="outline" className="min-h-12 w-full rounded-xl" onClick={() => setLinking(true)} data-link-church-open=""><Plus aria-hidden="true" />{t("linkChurch")}</Button>;
   const confirm = pending && {
     accept: { title: t("confirm.acceptTitle", { name: name(pending.link) }), body: t("confirm.acceptBody", { name: name(pending.link) }), label: t("acceptShort"), tone: "neutral" as const },
     decline: { title: t("confirm.declineTitle"), body: t("confirm.declineBody", { name: name(pending.link) }), label: t("confirm.decline"), tone: "destructive" as const },

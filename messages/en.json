@@ -6633,6 +6633,7 @@
       "members/ownership": "Ownership",
       "ministries/membership": "Membership",
       "privacy/data": "Personal data",
+      "connections/social": "Social media",
       "connections/network": "Church network",
       "connections/referrals": "Referrals",
       "connections/churches": "Churches"
@@ -6825,6 +6826,10 @@
       "signInEmail": "Sign-in email",
       "deleteAccount": "Delete account",
       "accountAccess": "Account access",
+      "socialMedia": "Social media",
+      "connectedValue": "Connected",
+      "connectValue": "Connect",
+      "notConnected": "Not connected",
       "moduleCrm": "CRM",
       "moduleSocial": "Social",
       "moduleNewsletter": "Newsletter",

@@ -161,7 +161,9 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(dialog(page)).toBeVisible();
   await expect(section(page, "Connections")).toHaveAttribute("aria-current", "page");
   await sectionReady(page, "Connections");
-  await expect(dialog(page).getByRole("button", { name: "Add test account", exact: true })).toBeVisible();
+  await expect(dialog(page).getByText("Social media", { exact: true })).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: /^Instagram/ })).toContainText("Connect");
+  await expect(dialog(page).getByRole("button", { name: "Add test account", exact: true })).toHaveCount(0);
   await section(page, "Module setup").click(); await sectionReady(page, "Module setup");
   await dialog(page).getByRole("link", { name: "Pipeline settings", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${base}/crm/settings/pipelines$`));

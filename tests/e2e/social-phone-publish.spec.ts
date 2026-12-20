@@ -431,7 +431,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
 
   // Inbox settings open from the Settings pop-up (Connections), not from a button on the page.
   await page.goto(`${url}?settings=connections`);
-  const settingsLink = page.getByRole("dialog").getByTestId("inbox-settings-link").getByRole("link", { name: "Inbox settings" });
+  const settingsLink = page.getByRole("dialog").getByRole("link", { name: "Inbox settings" });
   await expect(settingsLink).toBeVisible();
   expect((await settingsLink.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await settingsLink.click();
