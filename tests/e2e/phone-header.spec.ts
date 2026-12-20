@@ -54,6 +54,13 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await expect(switcher.getByRole("link", { name: /Personal app/ })).toHaveAttribute("href", "/account/welcome");
   await expect(switcher.getByRole("link", { name: /Grace Community Church/ })).toHaveAttribute("aria-current", "true");
   await expect(switcher.getByRole("link", { name: /Start|Create/ })).toHaveCount(0);
+  await expect(switcher.getByText("One account · Two experiences")).toBeVisible();
+  // The ministry mark is the logo or the pixel wheat, never initials; the title is centred beside the round close button.
+  await expect(switcher.locator("img").first()).toBeVisible();
+  await expect(switcher).not.toContainText("GC");
+  const box = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
+  const sheetBox = await box(switcher), titleBox = await box(switcher.getByRole("heading", { name: "Switch account" }));
+  expect(Math.abs(titleBox.x + titleBox.width / 2 - (sheetBox.x + sheetBox.width / 2))).toBeLessThan(2);
   expect(await small(page, "[data-phone-switcher]")).toEqual([]);
   await checks(page, "switcher");
   await page.keyboard.press("Escape");
@@ -63,6 +70,8 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await row.locator("[data-phone-account]").click();
   const account = page.locator("[data-phone-account-sheet]");
   await expect(account.locator("[data-account-identity]")).toContainText("Paul Grant");
+  expect((await account.locator("[data-account-identity] span").first().boundingBox())!.width).toBe(48);
+  await expect(row.locator("[data-phone-account] [data-online]")).toBeVisible();
   for (const name of ["Switch ministry", "Settings", "Customize Home", "Notifications", "Help and support", "Sign out"]) await expect(account.getByRole(name === "Help and support" ? "link" : "button", { name: new RegExp(`^${name}`) })).toBeVisible();
   expect(await small(page, "[data-phone-account-sheet]")).toEqual([]);
   await checks(page, "account-sheet");

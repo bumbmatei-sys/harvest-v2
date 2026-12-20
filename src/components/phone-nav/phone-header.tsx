@@ -3,10 +3,10 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Bell, Check, SlidersHorizontal, ChevronDown, ChevronRight, CircleHelp, LogOut, Plus, Settings, Star, UserRound } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { useSettings } from "@/components/settings/settings-context";
 import { ownsMinistry, personalHomePath } from "@/lib/ministry-landing";
-import { ministryHref, ministryInitials, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
+import { ministryHref, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
 import { cn } from "@/lib/utils";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
 import { PhoneNotifications } from "./notifications-button";
@@ -17,7 +17,18 @@ import { PhoneSearch } from "./search";
 import type { PhoneTab } from "@/lib/navigation";
 
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase() || "?";
-const logoTile = "grid size-[30px] shrink-0 place-items-center rounded-[9px] border border-[var(--hv-line)] bg-[var(--hv-avatar)] text-xs font-semibold text-[var(--hv-tab-active)]";
+const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-[image:var(--hv-logo-grad)] text-[var(--hv-tab-active)]";
+/** The ministry's mark: its logo when it has one, else the pixel wheat (never initials). */
+function MinistryMark({ logoUrl }: { logoUrl?: string | null }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <span aria-hidden="true" className={logoTile}>{logoUrl ? <img src={logoUrl} alt="" className="size-full object-cover" /> : <HarvestLogo className="size-5" />}</span>;
+}
+/** The profile avatar: the reference's warm gradient, with its online dot where asked (the header button). */
+function ProfileAvatar({ name, size, online = false }: { name: string; size: "header" | "large"; online?: boolean }) {
+  return <span aria-hidden="true" className={cn("relative grid shrink-0 place-items-center rounded-full bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === "large" ? "size-12 text-base" : "size-[34px] text-[13px]")}>
+    {initialsOf(name)}{online && <span data-online="" className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-[var(--hv-header)] bg-[var(--hv-online)]" />}
+  </span>;
+}
 
 /**
  * The phone top bar of the founder's navigation reference (19 Dec 2026), first row: Home shows the ministry mark, its name and a chevron; every other screen shows its
@@ -33,7 +44,7 @@ export function PhoneHeaderRow({ home, title, ministryName, ministries, selected
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
     <button type="button" data-phone-identity="" onClick={() => setSheet("switcher")} aria-haspopup="dialog"
       className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      {home && <span aria-hidden="true" className={logoTile}>{ministryInitials(ministryName)}</span>}
+      {home && <MinistryMark logoUrl={ministries.find((item) => item.tenantId === selected)?.logoUrl} />}
       <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : title}</span>
       <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phoneSwitchAccountHint")}</span>
     </button>
@@ -41,7 +52,7 @@ export function PhoneHeaderRow({ home, title, ministryName, ministries, selected
       <PhoneNotifications tenantId={tenantId} />
       <button type="button" data-phone-account="" aria-label={t("accountMenu")} aria-haspopup="dialog" onClick={() => setSheet("account")}
         className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <Avatar className="size-[34px] border-0 bg-[var(--hv-avatar)] text-[13px] font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initialsOf(name)}</AvatarFallback></Avatar>
+        <ProfileAvatar name={name} size="header" online />
       </button>
     </div>
     <SwitcherSheet open={sheet === "switcher"} onClose={close} name={name} ministries={ministries} selected={selected} />
@@ -63,15 +74,16 @@ export function SwitcherSheet({ open, onClose, name, ministries, selected }: { o
     <PhoneSheetContent title={t("phoneSwitchAccountTitle")} closeLabel={t("phoneBack")} data-phone-switcher="">
       <p className="mt-4 mb-1 text-xs font-medium text-[var(--hv-count)]">{t("phoneSwitcherPersonal")}</p>
       <Link href={personalHomePath} onClick={onClose} aria-current={!inMinistry ? "true" : undefined} className={optionClass}>
-        <Row icon={<span aria-hidden="true" className={logoTile}>{initialsOf(name)}</span>} title={name} detail={menu("personalApp")} end={!inMinistry ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} />
+        <Row icon={<ProfileAvatar name={name} size="header" />} title={name} detail={menu("personalApp")} end={!inMinistry ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} />
       </Link>
       <p className="mt-4 mb-1 text-xs font-medium text-[var(--hv-count)]">{t("phoneSwitcherMinistries")}</p>
       {ministries.map((item) => <Link key={item.tenantId} href={ministryHref(item.tenantId)} onClick={onClose} aria-current={item.tenantId === selected ? "true" : undefined} className={optionClass}>
-        <Row icon={<span aria-hidden="true" className={logoTile}>{ministryInitials(item.name)}</span>} title={item.name} detail={roleDetail(item)} end={item.tenantId === selected ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} />
+        <Row icon={<MinistryMark logoUrl={item.logoUrl} />} title={item.name} detail={roleDetail(item)} end={item.tenantId === selected ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} />
       </Link>)}
       {ministries.length === 0 && <p role="status" className="py-3 text-sm text-[var(--hv-count)]">{t("noMinistries")}</p>}
       {/* One owned ministry per account (17 Dec 2026): an owner is not offered another one. */}
-      {!ownsMinistry(ministries) && <Link href="/workspaces/new" onClick={onClose} className={optionClass}><Row icon={<span aria-hidden="true" className={logoTile}><Plus className="size-4" /></span>} title={t("createMinistry")} /></Link>}
+      {!ownsMinistry(ministries) && <Link href="/workspaces/new" onClick={onClose} className={optionClass}><Row icon={<span aria-hidden="true" className={logoTile}><Plus className="size-4" /></span>} title={t("phoneStartMinistry")} detail={t("phoneStartMinistryDetail")} /></Link>}
+      <p className="my-4 text-center text-xs text-[var(--hv-count)]">{t("phoneSwitcherFooter")}</p>
     </PhoneSheetContent>
   </PhoneSheet>;
 }
@@ -90,7 +102,7 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
     <PhoneSheetContent title={t("phoneYourAccount")} closeLabel={t("phoneBack")} data-phone-account-sheet="">
       <div data-account-identity="" className="mb-2 flex items-center gap-3 rounded-[15px] border border-[var(--hv-line)] p-3.5">
-        <Avatar className="size-12 bg-[var(--hv-avatar)] text-base font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initialsOf(name)}</AvatarFallback></Avatar>
+        <ProfileAvatar name={name} size="large" />
         <span className="min-w-0"><b className="block truncate text-[17px] tracking-tight">{name}</b><span className="block truncate text-xs text-[var(--hv-count)]" title={email}>{detail}</span></span>
       </div>
       <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(UserRound)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
