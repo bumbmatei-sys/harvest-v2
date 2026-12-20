@@ -16,14 +16,14 @@ import { PhoneRoundButton } from "./create-button";
  * The phone header's search button and its bottom sheet (founder's prototype "Search Harvest"): every page this viewer can open from the phone
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
-export function PhoneSearch({ tabs, className = "ms-auto" }: { tabs: PhoneTab[]; /** `ms-auto` pushes it to the right edge; the shell drops it when the bell sits before it. */ className?: string }) {
+export function PhoneSearch({ tabs, className = "ms-auto", pill = false }: { tabs: PhoneTab[]; /** The reference's full-width search pill instead of the round icon. */ pill?: boolean; /** `ms-auto` pushes it to the right edge; the shell drops it when the bell sits before it. */ className?: string }) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), [query, setQuery] = useState("");
   const id = useId();
   const shown = useMemo(() => filterPhoneSearch(tabs, query, (key) => t(key)), [tabs, query, t]);
   if (!tabs.length) return null;
   return <Sheet open={open} onOpenChange={(value) => { setOpen(value); if (!value) setQuery(""); }}>
-    <SheetTrigger asChild><PhoneRoundButton plain label={t("phoneSearch")} data-phone-search className={cn(className, "lg:hidden")}><Search aria-hidden="true" className="size-[18px] [[data-unified-phone]_&]:size-[21px] [[data-unified-phone]_&]:stroke-[1.75]" /></PhoneRoundButton></SheetTrigger>
+    <SheetTrigger asChild>{pill ? <button type="button" data-phone-search="" aria-label={t("phoneSearch")} className={cn(className, "flex h-11 min-w-0 flex-1 items-center gap-[9px] rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] px-3 text-left text-sm text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Search aria-hidden="true" className="size-[19px] shrink-0" /><span className="truncate">{t("phoneSearchPill")}</span></button> : <PhoneRoundButton plain label={t("phoneSearch")} data-phone-search className={cn(className, "lg:hidden")}><Search aria-hidden="true" className="size-[18px] [[data-unified-phone]_&]:size-[21px] [[data-unified-phone]_&]:stroke-[1.75]" /></PhoneRoundButton>}</SheetTrigger>
     <SheetContent side="bottom" aria-describedby={undefined} data-phone-search-menu className="max-h-[85dvh] overflow-y-auto" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       <SheetHeader className="pb-0"><SheetTitle>{t("phoneSearch")}</SheetTitle></SheetHeader>
       <div className="px-4">

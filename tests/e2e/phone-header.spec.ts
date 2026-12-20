@@ -1,0 +1,93 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// The phone top bar of the founder's navigation reference (19 Dec 2026): Home = ministry mark, name and a chevron, bell, avatar, then the search pill and the customize button;
+// every other screen = its title with a chevron, bell, avatar and, only when the app has several pages, the page picker. The chevron opens the switcher sheet; the avatar the account sheet.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+const dir = `${process.env.UNIFIED_NAV_SHOTS ?? "test-results/unified-nav"}/r1`;
+const headers = { origin };
+async function scheme(page: Page, mode: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+  await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+}
+async function checks(page: Page, name: string) {
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode); await settleForAxe(page);
+    const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
+    await page.screenshot({ path: `${dir}/${name}-${mode}.png` });
+  }
+  await scheme(page, "light");
+}
+const small = (page: Page, scope: string) => page.locator(`${scope} :is(a, button)`).evaluateAll((nodes) => nodes.filter((n) => { const b = n.getBoundingClientRect(); return b.width > 0 && (b.height < 43.5 || b.width < 43.5) && getComputedStyle(n).visibility !== "hidden"; }).map((n) => (n.getAttribute("aria-label") ?? n.textContent ?? "").slice(0, 30)));
+
+test("phone header: Home identity, search and customize; a tool's title and page picker; the switcher and account sheets", async ({ page }) => {
+  test.setTimeout(420_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`;
+  await page.goto(`${root}/home`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+
+  // Home: ministry name with a chevron, bell and avatar, the search pill and the customize button; no page picker and no big title.
+  const row = page.locator("[data-phone-header-row]");
+  await expect(row.locator("[data-phone-destination]")).toHaveText("Grace Community Church");
+  await expect(page.locator("[data-phone-search-row] [data-phone-search]")).toBeVisible();
+  await expect(page.locator("[data-phone-customize]")).toBeVisible();
+  await expect(page.locator("[data-phone-page-picker]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Home" }).filter({ visible: true })).toHaveCount(0);
+  expect(await small(page, "[data-shell-header]")).toEqual([]);
+  await checks(page, "header-home");
+
+  // The switcher sheet: Personal, the ministries with the current one checked; an owner is not offered another ministry.
+  await row.locator("[data-phone-identity]").click();
+  const switcher = page.locator("[data-phone-switcher]");
+  await expect(switcher.getByRole("heading", { name: "Switch account" })).toBeVisible();
+  await expect(switcher.getByRole("link", { name: /Personal app/ })).toHaveAttribute("href", "/account/welcome");
+  await expect(switcher.getByRole("link", { name: /Grace Community Church/ })).toHaveAttribute("aria-current", "true");
+  await expect(switcher.getByRole("link", { name: /Start|Create/ })).toHaveCount(0);
+  expect(await small(page, "[data-phone-switcher]")).toEqual([]);
+  await checks(page, "switcher");
+  await page.keyboard.press("Escape");
+  await expect(switcher).toHaveCount(0);
+
+  // The account sheet: identity, and rows that open real screens (Settings opens the real Settings, Notifications the notifications screen).
+  await row.locator("[data-phone-account]").click();
+  const account = page.locator("[data-phone-account-sheet]");
+  await expect(account.locator("[data-account-identity]")).toContainText("Paul Grant");
+  for (const name of ["Switch ministry", "Settings", "Customize Home", "Notifications", "Help and support", "Sign out"]) await expect(account.getByRole(name === "Customize Home" || name === "Help and support" ? "link" : "button", { name: new RegExp(`^${name}`) })).toBeVisible();
+  expect(await small(page, "[data-phone-account-sheet]")).toEqual([]);
+  await checks(page, "account-sheet");
+  await account.getByRole("button", { name: /^Switch ministry/ }).click();
+  await expect(switcher).toBeVisible();
+  await page.keyboard.press("Escape");
+  await row.locator("[data-phone-account]").click();
+  await account.getByRole("button", { name: /^Notifications/ }).click();
+  await expect(page.locator("[data-phone-notifications-page]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await row.locator("[data-phone-account]").click();
+  await account.getByRole("button", { name: /^Settings/ }).click();
+  await expect(page.getByRole("dialog").filter({ hasText: /Settings/ }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A tool with several pages: its title with the chevron and the page picker under it.
+  await page.goto(`${root}/crm/people`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await expect(row.locator("[data-phone-destination]")).toHaveText("People");
+  const picker = page.locator("[data-phone-page-picker]");
+  await expect(picker.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
+  await expect(picker.getByRole("link", { name: "Organizations" })).toBeVisible();
+  await expect(page.locator("[data-phone-search-row]")).toHaveCount(0);
+  expect(await small(page, "[data-phone-header-row]")).toEqual([]);
+  await checks(page, "header-people");
+  await row.locator("[data-phone-identity]").click();
+  await expect(switcher).toBeVisible();
+});
