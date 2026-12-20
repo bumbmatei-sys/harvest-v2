@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContextOptions } from "@playwright/test";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
+import { closePageMenu, openPageMenu, phonePicker } from "./helpers/unified-nav";
 import { signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
@@ -293,7 +294,9 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Saved verses" })).toBeVisible();
   const rows = page.locator("[data-saved-verses] [data-verse-row]");
   await expect(rows).toHaveCount(4);
-  await expect(page.locator("[data-free-phone-header] [aria-current=page]").filter({ hasText: "Bookmarks" })).toBeVisible();
+  await openPageMenu(page);
+  await expect(phonePicker(page).locator("[aria-current=page]").filter({ hasText: "Bookmarks" })).toBeVisible();
+  await closePageMenu(page);
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "saved", 390, mode); await shot(page, `saved-390-${mode}`); }
   await scheme(page, "light");
   await page.getByRole("button", { name: "Highlights" }).click();

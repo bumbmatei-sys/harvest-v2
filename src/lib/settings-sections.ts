@@ -77,7 +77,9 @@ export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
   ministry: ["public", "branding", "locations"],
+  privacy: ["data"],
   members: ["member", "invitations", "ownership"],
+  ministries: ["membership"],
   connections: ["network", "referrals"],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 export type SettingsScreenKey = { [S in keyof typeof settingsScreens]: `${S}/${typeof settingsScreens[S][number]}` }[keyof typeof settingsScreens];
