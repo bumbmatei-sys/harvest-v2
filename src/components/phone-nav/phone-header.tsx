@@ -33,7 +33,7 @@ export function PhoneHeaderRow({ home, title, ministryName, ministries, selected
       className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {home && <span aria-hidden="true" className={logoTile}>{ministryInitials(ministryName)}</span>}
       <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : title}</span>
-      <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">, {t("phoneSwitchAccountHint")}</span>
+      <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phoneSwitchAccountHint")}</span>
     </button>
     <div className="ms-auto flex shrink-0 items-center gap-1.5">
       <PhoneNotifications tenantId={tenantId} />
