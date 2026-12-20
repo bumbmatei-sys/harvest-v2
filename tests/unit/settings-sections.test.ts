@@ -121,6 +121,8 @@ describe("settings screens", () => {
     expect(splitSettingsKey("home")).toEqual({ section: "home", screen: null, detail: null });
     expect(splitSettingsKey("ministry/locations/abc-1")).toEqual({ section: "ministry", screen: "locations", detail: "abc-1" });
     expect(splitSettingsKey("ministry/locations/")).toEqual({ section: "ministry", screen: "locations", detail: null });
+    expect(splitSettingsKey("members/member/u-1")).toEqual({ section: "members", screen: "member", detail: "u-1" });
+    expect(splitSettingsKey("members/ownership")).toEqual({ section: "members", screen: "ownership", detail: null });
     expect(splitSettingsKey(null)).toEqual({ section: null, screen: null, detail: null });
     expect(splitSettingsKey("purchases")).toEqual({ section: "account", screen: "purchases", detail: null });
   });

@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 /** Inside the Settings pop-up the lists draw as the founder's reference (settings.css); elsewhere they keep the shared kit look. */
 export const ReferenceChrome = createContext(false);
 
-type RowBase = { id: string; label: string; icon: LucideIcon; /** A second, quieter line under the label (the reference's detail). */ detail?: string; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
+type RowBase = { id: string; label: string; icon: LucideIcon; /** A letter shown in the tile instead of the icon (a person's initial). */ initial?: string; /** A second, quieter line under the label (the reference's detail). */ detail?: string; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
 /** A row that opens something (`onSelect`), follows a link (`href`), turns a setting on or off (`checked`), or only shows a value. */
 export type SettingsListRow = RowBase & (
   | { kind: "open"; onSelect: () => void; disabled?: boolean }
@@ -64,7 +64,7 @@ function ListRow({ item }: { item: SettingsListRow }) {
  */
 function ReferenceRow({ item }: { item: SettingsListRow }) {
   const id = useId();
-  const tile = <span className="st-tile"><item.icon className="size-[18px]" aria-hidden="true" /></span>;
+  const tile = <span className="st-tile">{item.initial ? <span aria-hidden="true">{item.initial}</span> : <item.icon className="size-[18px]" aria-hidden="true" />}</span>;
   const label = <span className="st-grow"><span data-slot="item-title" className={cn("st-title", item.destructive && "text-destructive")}>{item.label}</span>{item.detail && <span className="st-detail">{item.detail}</span>}</span>;
   const value = item.value ? <span className="st-value" data-settings-value="">{item.value}</span> : null;
   const cls = item.destructive ? "st-item st-danger" : "st-item";

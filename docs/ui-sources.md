@@ -1037,11 +1037,8 @@ Settings > Members (`?settings=members`, owners and admins) on the existing acce
 
 | Piece | Kit item | Harvest file | Notes |
 | --- | --- | --- | --- |
-| Member list, search, role filter, count | tables5 (premium), layout only on the shared `DataTable` | `src/components/settings/members/members-panel.tsx` | 9 of 92 (9%). No TanStack; the role filter is the shared `ChipRow`; no bulk actions or Remove (no remove-member route); no last-active column (the route returns none). |
 | Access per area (13 areas x None, View, Manage) | list-block3 (premium, approved 27 Nov, reused) | `src/components/settings/members/grant-rows.tsx` | 6 of 37 (16%). Tasks indented under Office; collaborators only. |
 | Invite | dashboard-modal4 (premium, approved 4 Dec, reused) | `src/components/settings/members/invite-dialog.tsx` | 10 of 69 (14%). Email, role, grant rows; the toast says the invitation is not sent; Copy link renders only when the route returns a link (`inviteLink`). |
-| Edit a member | sheet6 (free, approved 1 Dec, reused) | `src/components/settings/members/member-sheet.tsx` | 6 of 74 (8%). Right sheet, full screen with `PhoneDetailHeader` on a phone; owners read-only. |
-| Open invitations | list-block18 (premium) | `src/components/settings/members/invitation-list.tsx` | 13 of 49 (26%). Revoke via alert-dialog1 (`ConfirmDialog`); no Resend while invitation email is off. |
 
 Shared changes, opt-in only: `ToggleGroup` gains `variant="filled"` (the chosen item in the primary fill, readable in light and dark; default and outline unchanged), and the #450 phone pill search rule in `globals.css` also applies to a `[data-phone-pill-search]` container, so a search outside a list page (the Settings pop-up) is the same 38px pill in a 44px target. The phone role chips use the compact chip density.
 
