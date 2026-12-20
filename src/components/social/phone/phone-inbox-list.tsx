@@ -77,7 +77,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
     { id: "all", label: t("status.all"), active: !harvestOnly && filters.folder === "all" && !filters.platform && !filters.account, onSelect: () => onFilters({ folder: "all" }) },
     { id: "unread", label: t("status.unread"), active: !harvestOnly && filters.folder === "unread" && !filters.platform, onSelect: () => onFilters({ folder: "unread" }) },
     ...platforms.map((platform): Chip => ({ id: platform, label: platformLabels[platform], active: !harvestOnly && filters.platform === platform && !filters.account, onSelect: () => onFilters({ folder: "all", platform }) })),
-    ...(harvest ? [{ id: "harvest", label: phone("harvest"), active: harvestOnly, onSelect: () => onHarvestOnly(true) } satisfies Chip] : []),
+    ...(harvest?.length ? [{ id: "harvest", label: phone("harvest"), active: harvestOnly, onSelect: () => onHarvestOnly(true) } satisfies Chip] : []),
   ];
   const actions: PhoneAction[] = [
     { id: "filters", label: t("filters"), icon: SlidersHorizontal, onSelect: onFilterPane, checked: sheetActive || undefined },
