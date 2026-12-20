@@ -73,6 +73,7 @@ export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
   ministry: ["public", "branding", "locations"],
+  privacy: ["data"],
   members: ["member", "invitations", "ownership"],
   ministries: ["membership"],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;

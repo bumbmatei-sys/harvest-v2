@@ -67,7 +67,7 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   await page.setViewportSize({ width: 390, height: 844 });
   const email = await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  for (let index = 0; index < 30; index++) {
+  for (let index = 0; index < 45; index++) {
     expect((await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers: { origin }, data: { name: `Synthetic Person ${String(index).padStart(2, "0")}`, email: `scroll-${index}@example.test`, notes: "" } })).status()).toBe(201);
   }
   // Screenshots at deviceScaleFactor 2 in a second context with the same sign-in; the checks run in it too.
