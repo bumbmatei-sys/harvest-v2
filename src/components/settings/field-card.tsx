@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export function FieldCard({ title, children, className }: { title?: string; children: ReactNode; className?: string }) {
   const heading = useId();
   return <section aria-labelledby={title ? heading : undefined} className={cn("st-group", className)}>
-    {title && <h3 id={heading} className="st-group-title">{title}</h3>}
+    {title && <h2 id={heading} className="st-group-title">{title}</h2>}
     <div className="st-card">{children}</div>
   </section>;
 }
@@ -18,5 +18,3 @@ export function CardField({ label, children }: { label: string; children: (id: s
   const id = useId();
   return <div className="st-field"><label htmlFor={id}>{label}</label><div className="st-field-control">{children(id)}</div></div>;
 }
-/** The reference styles the controls of a CardField itself (settings.css); nothing to add. */
-export const cardControl = "";

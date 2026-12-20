@@ -1037,11 +1037,8 @@ Settings > Members (`?settings=members`, owners and admins) on the existing acce
 
 | Piece | Kit item | Harvest file | Notes |
 | --- | --- | --- | --- |
-| Member list, search, role filter, count | tables5 (premium), layout only on the shared `DataTable` | `src/components/settings/members/members-panel.tsx` | 9 of 92 (9%). No TanStack; the role filter is the shared `ChipRow`; no bulk actions or Remove (no remove-member route); no last-active column (the route returns none). |
 | Access per area (13 areas x None, View, Manage) | list-block3 (premium, approved 27 Nov, reused) | `src/components/settings/members/grant-rows.tsx` | 6 of 37 (16%). Tasks indented under Office; collaborators only. |
 | Invite | dashboard-modal4 (premium, approved 4 Dec, reused) | `src/components/settings/members/invite-dialog.tsx` | 10 of 69 (14%). Email, role, grant rows; the toast says the invitation is not sent; Copy link renders only when the route returns a link (`inviteLink`). |
-| Edit a member | sheet6 (free, approved 1 Dec, reused) | `src/components/settings/members/member-sheet.tsx` | 6 of 74 (8%). Right sheet, full screen with `PhoneDetailHeader` on a phone; owners read-only. |
-| Open invitations | list-block18 (premium) | `src/components/settings/members/invitation-list.tsx` | 13 of 49 (26%). Revoke via alert-dialog1 (`ConfirmDialog`); no Resend while invitation email is off. |
 
 Shared changes, opt-in only: `ToggleGroup` gains `variant="filled"` (the chosen item in the primary fill, readable in light and dark; default and outline unchanged), and the #450 phone pill search rule in `globals.css` also applies to a `[data-phone-pill-search]` container, so a search outside a list page (the Settings pop-up) is the same 38px pill in a 44px target. The phone role chips use the compact chip density.
 
@@ -1852,3 +1849,17 @@ Source: the founder's layout reference `docs/design/reference/navigation/nav-ref
 No new kit item. Layout source: the founder's navigation mockup `docs/design/reference/navigation/nav-reference.html` (`peoplePage`), an approved source. Reuse only: the shared list header, `ChipRow`, `PhoneMoreSheet` and `PhoneSheet`, the shared `FilterBuilder`. Changes: the phone People rows are flat (no card behind them) with the muted caption on `--hv-chip`; the count line is for screen readers only; the filter button is no longer drawn beside the search, a "Sort & filter" row in the ••• sheet opens the same sheet; the People chips are All, the ministry's tags, Follow-ups and Starred, where Follow-ups is the new `follow_up` person filter (people with an open follow-up case the caller can see, in the shared filter predicate so list, count, saved views and export agree); inactive chips on the unified phone take `--hv-line` as their border.
 
 Pieces behind the People screen (founder rule of 20 Dec 2026, every piece from shadcn or the kit): the chips are the shared `ChipRow` (kit `product-list5`, already approved, recorded above) over shadcn `Button` (`outline` and `secondary`); the search is the shared `InputGroup` (shadcn `Input`); the ••• sheet is `PhoneMoreSheet` over `PhoneSheet` (shadcn `Sheet`/Radix Dialog, a Harvest variant recorded above) and its new "Sort & filter" row is a plain row button using the existing `phoneSheetOption` class inside shadcn's `SheetClose`-equivalent `PhoneSheetClose`, with nothing new drawn; the rows are the existing `RecordGrid` phone rows (shadcn `Avatar`); the filter sheet is the existing `FilterBuilder` (shadcn `Command`-style option list, `Popover`, `Field`). No new kit item and no new visual component, so `src/lib/ui-provenance.ts` needs no new entry.
+## Settings: Members and access screens (founder, 20 Dec 2026)
+`src/components/settings/screens/members-screens.tsx` is composed from installed shadcn primitives and the Settings rows already in the repo; no kit item was copied and nothing was hand-rolled beyond token CSS in `settings.css`. Layout follows `docs/design/reference/settings/settings-reference.html` (members, invites, ownership). Server: existing access, invitation, member, leave and ownership-transfer routes only.
+
+| Piece | Source | File |
+| --- | --- | --- |
+| Team, invitation and transfer rows (tile, title, detail, value, chevron) | shared `SettingsList` reference rows over shadcn `Item` (list-block2 derivation, see its record) | `src/components/settings/settings-list.tsx` |
+| Role filter chips | shared `ChipRow` | `src/components/discover/discover-chips.tsx` |
+| Role select | shadcn `NativeSelect` in a `FieldCard` row | `src/components/ui/native-select.tsx` |
+| None/View/Manage per area | shadcn `ToggleGroup` (filled variant) in the existing `GrantRows` (list-block3) | `src/components/settings/members/grant-rows.tsx` |
+| Can change admins | shadcn `Switch` through a `SettingsList` switch row | `src/components/ui/switch.tsx` |
+| Invite | existing `InviteDialog` (dashboard-modal4): shadcn `Dialog`, `Input`, `Select` | `src/components/settings/members/invite-dialog.tsx` |
+| Manage invitation | shadcn `Dialog` | `src/components/ui/dialog.tsx` |
+| Remove, Leave, Revoke, Transfer, Cancel transfer | shared `ConfirmDialog` over shadcn `AlertDialog` | `src/components/confirm-dialog.tsx` |
+| Loading | shadcn `Skeleton` | `src/components/ui/skeleton.tsx` |
