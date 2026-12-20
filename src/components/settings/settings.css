@@ -17,6 +17,7 @@
 .st-item { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 57px; padding: 10px 13px; border: 0; background: none; color: inherit; text-align: start; text-decoration: none; cursor: pointer; transition: background 0.15s; }
 button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-card > * + *::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--st-line); }
+.st-card > .st-field + .st-field::before { left: 15px; }
 .st-tile { display: grid; place-items: center; flex-shrink: 0; width: 33px; height: 33px; border-radius: 9px; background: var(--st-tile); color: var(--st-text); }
 .st-grow { flex: 1; min-width: 0; }
 .st-title { display: block; font-size: 14px; font-weight: 500; line-height: 1.35; letter-spacing: -0.12px; }
