@@ -35,6 +35,9 @@ export const userProfiles = pgTable("user_profiles", {
   // Settings rework (Dec 2026): the country beside the city or region, private to the person like the rest of the profile.
   country: text("country"),
   timeZone: text("time_zone"),
+  // 0263: the personal app's Home favorites (null = the defaults) and the Home groups the person collapsed. Lists match src/lib/phone-apps.ts.
+  personalFavorites: text("personal_favorites").array(),
+  personalCollapsedGroups: text("personal_collapsed_groups").array().notNull().default(sql`'{}'::text[]`),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
   communityCalendarHash: text("community_calendar_hash"),
@@ -52,6 +55,8 @@ export const userProfiles = pgTable("user_profiles", {
   check("user_profile_time_zone", sql`length(${t.timeZone}) between 1 and 64`),
   check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`),
   check("user_profile_country", sql`${t.country} is null or length(${t.country}) between 1 and 100`),
+  check("user_profile_personal_favorites", sql`${t.personalFavorites} is null or (${t.personalFavorites} <@ ARRAY['bible','library','learning','notes','saved','events','serving','prayer','churches','communities','calendar','settings']::text[] and cardinality(${t.personalFavorites}) <= 12)`),
+  check("user_profile_personal_collapsed", sql`${t.personalCollapsedGroups} <@ ARRAY['favorites','continueLearning','myCommunities','upcomingEvents','recentlySaved']::text[] and cardinality(${t.personalCollapsedGroups}) <= 5`),
   check("user_profile_photo", sql`(${t.photo} is null and ${t.photoMime} is null and ${t.photoHash} is null)
     or (${t.photo} is not null and ${t.photoMime} = 'image/webp' and ${t.photoHash} ~ '^[0-9a-f]{64}$' and octet_length(${t.photo}) between 1 and 262144)`)]);
 // Settings rework: one pending email change per person. Holds only a keyed hash of the new address and the code (the address is typed again to confirm), so no
@@ -5730,10 +5735,15 @@ export const homeLayouts = pgTable("home_layouts", {
   blockOrder: text("block_order").array().notNull(),
   hiddenBlocks: text("hidden_blocks").array().notNull(),
   quickActions: text("quick_actions").array().notNull(),
+  // 0263: the apps pinned to Home (null = the ministry type's defaults) and the Home groups this person collapsed. Lists match src/lib/phone-apps.ts and home-layout.ts.
+  favorites: text("favorites").array(),
+  collapsedGroups: text("collapsed_groups").array().notNull().default(sql`'{}'::text[]`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.userId] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("home_layout_favorites", sql`${t.favorites} is null or (${t.favorites} <@ ARRAY['people','projects','tasks','calendar','finance','giving','social','newsletter','forms','communities','courses','store','events','docs','files','website','reports']::text[] and cardinality(${t.favorites}) <= 17)`),
+  check("home_layout_collapsed", sql`${t.collapsedGroups} <@ ARRAY['favorites','myWork','activeProjects','recent','pinned']::text[] and cardinality(${t.collapsedGroups}) <= 5`),
   check("home_layout_blocks", sql`${t.blockOrder} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.blockOrder}) = 6`),
   check("home_layout_hidden", sql`${t.hiddenBlocks} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.hiddenBlocks}) <= 6`),
   check("home_layout_quick", sql`${t.quickActions} <@ ARRAY['task','document','upload','event','campaign','person','organization','pipeline','form','fundraiser','expense','socialPost','newsletter','automation','article','linkInBio','adCampaign','autoDm','course','digitalProduct','community']::text[] and cardinality(${t.quickActions}) <= 8`),

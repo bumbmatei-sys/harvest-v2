@@ -81,7 +81,7 @@ test("Library > Learning lists the person's own courses with real counts, and an
   await learner.setViewportSize({ width: 390, height: 844 });
   await learner.reload();
   const dock = learner.locator("[data-phone-dock]");
-  await expect(dock.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Library" })).toHaveAttribute("aria-current", "page");
+  await expect(dock.getByRole("button", { name: "Open applications" })).toBeVisible(); // Library is a tool of the personal grid
   await expect(learner.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "My learning" })).toHaveAttribute("aria-current", "page");
   await expect(learner.locator("[data-learning-course]")).toHaveCount(3);
   await expect(learner.locator(`[data-learning-course="${walk}"]`)).toContainText("2 of 3 lessons · In progress");

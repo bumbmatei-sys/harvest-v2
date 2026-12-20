@@ -1,0 +1,41 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
+import type { PhoneCreateGroup, PhoneNavigation, PhoneTab } from "@/lib/navigation";
+import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
+import { appsFromGroups, defaultPersonalFavorites, personalAppIds, personalExtraApps } from "@/lib/phone-apps";
+import { writeLastTool } from "@/lib/phone-memory";
+import { userKey } from "@/lib/scroll-memory";
+import { PhoneCreateMenu } from "./create-menu";
+import { PhoneAppDock, dockPlusClass } from "./app-dock";
+
+/**
+ * The personal app\'s phone dock (founder\'s navigation reference): Home, Discover, Connect and the app grid, with the same component as the ministry\'s; the page groups come from the compact navigation model (`resolveCompactPhone`). A tool without a
+ * screen yet (Serving, Prayer, Churches, Calendar) is shown disabled. Pins are kept on the person's own profile (`/api/account/home-prefs`, 0263), so they follow
+ * the person across devices; the last tool stays on this device.
+ */
+export function PersonalPhoneDock({ name, nav, search, create }: { name?: string; nav: PhoneNavigation; search: readonly PhoneTab[]; create: PhoneCreateGroup[] }) {
+  const t = useTranslations("ComponentsAppShell");
+  const pathname = usePathname(), user = userKey(name);
+  const [saved, setSaved] = useState<string[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    // Signed-out visitors have no profile: the read is refused and the defaults stay.
+    void fetch("/api/account/home-prefs", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)).then((prefs: { favorites: string[] | null } | null) => { if (live && prefs) setSaved(prefs.favorites); }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  const pinned = saved ?? [...defaultPersonalFavorites];
+  const model = useMemo(() => resolveCompactPhone({ mode: "personal", nav, search }), [nav, search]);
+  const fixed = useMemo(() => appsFromGroups(model.fixed, personalAppIds), [model.fixed]);
+  const apps = useMemo(() => [...appsFromGroups(model.tools, personalAppIds), ...personalExtraApps(pathname)], [model.tools, pathname]);
+  const tool = apps.find((app) => app.active);
+  useEffect(() => { if (tool) writeLastTool(user, "personal", tool.id); }, [user, tool]);
+  const change = (ids: string[]) => {
+    setSaved(ids);
+    void fetch("/api/account/home-prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids }) }).catch(() => undefined);
+  };
+  return <PhoneAppDock mode="personal" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
+    create={create.length ? <PhoneCreateMenu groups={create} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><Plus aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
+}

@@ -1,0 +1,11 @@
+ALTER TABLE "home_layouts" ADD COLUMN "favorites" text[];--> statement-breakpoint
+ALTER TABLE "home_layouts" ADD COLUMN "collapsed_groups" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "user_profiles" ADD COLUMN "personal_favorites" text[];--> statement-breakpoint
+ALTER TABLE "user_profiles" ADD COLUMN "personal_collapsed_groups" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "home_layouts" ADD CONSTRAINT "home_layout_favorites" CHECK ("home_layouts"."favorites" is null or ("home_layouts"."favorites" <@ ARRAY['people','projects','tasks','calendar','finance','giving','social','newsletter','forms','communities','courses','store','events','docs','files','website','reports']::text[] and cardinality("home_layouts"."favorites") <= 17));--> statement-breakpoint
+ALTER TABLE "home_layouts" ADD CONSTRAINT "home_layout_collapsed" CHECK ("home_layouts"."collapsed_groups" <@ ARRAY['favorites','myWork','activeProjects','recent','pinned']::text[] and cardinality("home_layouts"."collapsed_groups") <= 5);--> statement-breakpoint
+ALTER TABLE "user_profiles" ADD CONSTRAINT "user_profile_personal_favorites" CHECK ("user_profiles"."personal_favorites" is null or ("user_profiles"."personal_favorites" <@ ARRAY['bible','library','learning','notes','saved','events','serving','prayer','churches','communities','calendar','settings']::text[] and cardinality("user_profiles"."personal_favorites") <= 12));--> statement-breakpoint
+ALTER TABLE "user_profiles" ADD CONSTRAINT "user_profile_personal_collapsed" CHECK ("user_profiles"."personal_collapsed_groups" <@ ARRAY['favorites','continueLearning','myCommunities','upcomingEvents','recentlySaved']::text[] and cardinality("user_profiles"."personal_collapsed_groups") <= 5);--> statement-breakpoint
+-- The app grid and the Home editor save their own parts: the app role may update the new Home layout columns (0236 granted the others by name) and read the new profile columns (0034 grants write at table level).
+GRANT UPDATE (favorites, collapsed_groups) ON public.home_layouts TO harvest_app;--> statement-breakpoint
+GRANT SELECT (personal_favorites, personal_collapsed_groups) ON public.user_profiles TO harvest_app;
