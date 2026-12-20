@@ -4,7 +4,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { phoneSettingsQuery, sectionsForContext, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
+import { phoneSettingsQuery, screensOf, sectionsForContext, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -17,8 +17,13 @@ import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import type { SettingsShell } from "@/components/settings/settings-host";
-import { AccountPanel, ConnectionsPanel, MinistryPanel } from "@/components/settings/settings-panels";
+import { ConnectionsPanel, MinistryPanel } from "@/components/settings/settings-panels";
 import { ProfilePanel } from "@/components/settings/profile-panel";
+import { SectionScreenList } from "@/components/settings/settings-screens";
+import { PersonalProfileScreen } from "@/components/settings/screens/personal-profile-screen";
+import { EmailChangeScreen } from "@/components/settings/screens/email-change-screen";
+import { LanguageRegionScreen } from "@/components/settings/screens/language-region-screen";
+import { ArrowLeft } from "lucide-react";
 import { MembersPanel } from "@/components/settings/members/members-panel";
 import { ChurchNetworkPanel } from "@/components/settings/church-network/church-network-panel";
 import { ReferralLiaisonsPanel } from "@/components/settings/referral-liaisons-panel";
@@ -27,15 +32,15 @@ import { AppearancePanel } from "@/components/appearance-panel";
 import { PlanPanel } from "@/components/plan/plan-panel";
 
 type Props = {
-  open: boolean; section: SettingsSectionId | null; /** The phone list is asked for (`?settings=home` or an unknown value). */ home: boolean; sections: readonly SettingsSection[]; shell: SettingsShell;
-  onSection: (section: SettingsSectionId | typeof settingsHome) => void; onClose: () => void; onCloseAutoFocus: (event: Event) => void;
+  open: boolean; section: SettingsSectionId | null; /** The screen open inside the section (`?settings=account/email`), or null for the section itself. */ screen: string | null; /** The phone list is asked for (`?settings=home` or an unknown value). */ home: boolean; sections: readonly SettingsSection[]; shell: SettingsShell;
+  onSection: (section: string) => void; onClose: () => void; onCloseAutoFocus: (event: Event) => void;
 };
 
 /**
  * The Settings pop-up: a section list beside the content from 768px. Below 768px it is full screen: the Settings list (SettingsHome), and each section
  * opened from it full screen with the round back button. Radix traps focus and closes on Escape; the desktop section list handles the arrow keys.
  */
-export function SettingsDialog({ open, section, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
+export function SettingsDialog({ open, section, screen, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
   const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery);
   const list = phone && home, detail = phone && !home;
   // The view (Ministry or Personal) the list shows: a ministry's, while one is open; a section of the other view opens that view, so a deep link or a search result lands where it belongs.
@@ -68,13 +73,18 @@ export function SettingsDialog({ open, section, home, sections, shell, onSection
         <DialogClose asChild><PhoneRoundButton label={t("home.close")}><X aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DialogClose>
       </div>}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={onSection} onSearch={() => setSearching(true)} /></div>}
-      {detail && section && <PhoneDetailHeader title={t(`sectionNames.${section}`)} backLabel={t("home.back")} onBack={() => guard(() => onSection(settingsHome))} testId="settings-back-bar" />}
+      {detail && section && <PhoneDetailHeader title={screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={t("home.back")} onBack={() => guard(() => onSection(screen ? section : settingsHome))} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
-          <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{t(`sectionNames.${section}`)}</h2>
-          {section === "profile" && <ProfilePanel communities={shell.settings.communities ?? []} userId={shell.settings.userId} guard={guard} onDirtyChange={setDirty} />}
-          {section === "account" && <AccountPanel />}
-          {section === "appearance" && <AppearancePanel tenantId={shell.tenantId} brandTheme={shell.brandTheme} role={shell.role} stacked />}
+          {!detail && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
+          <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
+          {screensOf(section).length > 0 && !screen && <SectionScreenList section={section} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "profile" && screen === "personal" && <PersonalProfileScreen />}
+          {section === "profile" && screen === "communities" && <ProfilePanel communities={shell.settings.communities ?? []} userId={shell.settings.userId} guard={guard} onDirtyChange={setDirty} />}
+          {section === "account" && screen === "email" && <EmailChangeScreen />}
+          {section === "account" && screen === "language" && <LanguageRegionScreen />}
+          {section === "account" && screen === "purchases" && <PersonalLinksPanel kind="purchases" />}
+          {section === "appearance" && <AppearancePanel stacked />}
           {section === "ministry" && shell.tenantId && <MinistryPanel tenantId={shell.tenantId} name={shell.ministryName ?? ""} role={shell.role ?? ""} audience={shell.audience ?? null} timeZone={shell.timeZone} />}
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersPanel tenantId={shell.tenantId} role={shell.role ?? ""} />}
@@ -88,7 +98,7 @@ export function SettingsDialog({ open, section, home, sections, shell, onSection
           {section === "security" && <SecurityPanel shell={shell} />}
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} />}
-          {(section === "purchases" || section === "saved" || section === "help") && <PersonalLinksPanel kind={section} />}
+          {(section === "saved" || section === "help") && <PersonalLinksPanel kind={section} />}
         </>}
       </section>}
     </DialogContent>

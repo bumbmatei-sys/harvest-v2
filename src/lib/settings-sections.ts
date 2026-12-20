@@ -1,4 +1,4 @@
-import { Bell, Building2, Cable, CalendarSync, CircleHelp, Database, Gauge, LayoutGrid, Lock, Network, Palette, Receipt, Bookmark, Church, ShieldCheck, UserRound, UserRoundCog, UsersRound, Waypoints, type LucideIcon } from "lucide-react";
+import { Bell, Building2, Cable, CalendarSync, CircleHelp, Database, Gauge, LayoutGrid, Lock, Network, Palette, Bookmark, Church, ShieldCheck, UserRound, UserRoundCog, UsersRound, Waypoints, type LucideIcon } from "lucide-react";
 import { can } from "./permissions";
 import type { NavFeature } from "./navigation";
 
@@ -7,7 +7,7 @@ import type { NavFeature } from "./navigation";
  * A section appears only when it already has a screen: Privacy and data and Plan billing (checkout) are not built and are not listed. Plan and usage (13 Dec 2026, owners only) is listed.
  * Presentation only: every route and API behind a section still enforces its own permissions.
  */
-export const settingsSectionIds = ["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "modules", "data", "purchases", "saved", "help"] as const;
+export const settingsSectionIds = ["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "modules", "data", "saved", "help"] as const;
 export type SettingsSectionId = typeof settingsSectionIds[number];
 /** The reference layout (docs/design/settings/settings-reference.html, 18 Dec 2026): You, Ministry (in a ministry), Your activity (the personal view) and Support. */
 export type SettingsGroupId = "you" | "ministry" | "activity" | "support";
@@ -18,7 +18,7 @@ export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; i
 export type ShellSettings = { communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; socialTestCredential?: string };
 
 const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => boolean })[] = [
-  { id: "profile", group: "you", icon: UserRound, visible: ({ settings }) => settings.communities !== undefined },
+  { id: "profile", group: "you", icon: UserRound, visible: () => true },
   { id: "account", group: "you", icon: UserRoundCog, visible: () => true },
   // Day/Night/System and the theme for everyone; the ministry theme inside it for owners and admins of an open ministry.
   { id: "appearance", group: "you", icon: Palette, visible: () => true },
@@ -42,7 +42,6 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   { id: "modules", group: "ministry", icon: LayoutGrid, visible: ({ staff }) => staff },
   // Data and migration: the CRM export and import that exist today (other exports, Recently deleted and the retention setting have no backing).
   { id: "data", group: "ministry", icon: Database, visible: ({ staff, role }) => staff && can(role ?? "", "crm:export") },
-  { id: "purchases", group: "activity", icon: Receipt, context: "personal", visible: () => true },
   { id: "saved", group: "activity", icon: Bookmark, context: "personal", visible: () => true },
   { id: "help", group: "support", icon: CircleHelp, visible: () => true },
 ];
@@ -66,6 +65,22 @@ export function openSection(value: string | null, sections: readonly SettingsSec
   return sections.find((section) => section.id === value)?.id ?? sections[0]?.id ?? null;
 }
 export const settingsParam = "settings";
+/**
+ * The screens one level below a section (Settings rework, Dec 2026): `?settings=account/email`. A section with screens opens a list of them; one without opens
+ * its content directly. Purchases and receipts are an Account screen, Community profiles a Profile screen.
+ */
+export const settingsScreens = {
+  profile: ["personal", "communities"],
+  account: ["email", "language", "purchases"],
+} as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
+export type SettingsScreenKey = { [S in keyof typeof settingsScreens]: `${S}/${typeof settingsScreens[S][number]}` }[keyof typeof settingsScreens];
+export const screensOf = (section: SettingsSectionId): readonly string[] => (settingsScreens as Partial<Record<SettingsSectionId, readonly string[]>>)[section] ?? [];
+/** `account/email` into its section and screen; a value without a known screen has none. The section is not checked here (see openSection). */
+export function splitSettingsKey(value: string | null): { section: string | null; screen: string | null } {
+  if (value === null) return { section: null, screen: null };
+  const [section, screen = null] = value.split("/", 2);
+  return { section, screen: screen !== null && screensOf(section as SettingsSectionId).includes(screen) ? screen : null };
+}
 /** `?settings=home`: the phone Settings list (every section as a row). On desktop it opens the first section, like any unknown value. */
 export const settingsHome = "home";
 /** Below 768px the pop-up is a full-screen list and each section a full-screen view; from 768px the side list sits beside the section. */

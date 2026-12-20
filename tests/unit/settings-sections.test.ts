@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { sectionsForContext, openSection, resolveSettingsSections, settingsHome, showsTaskReminders, notificationAreasFor, settingsGroups, settingsSectionIds, settingsViewer, type SettingsViewer } from "../../src/lib/settings-sections";
+import { sectionsForContext, openSection, resolveSettingsSections, settingsHome, showsTaskReminders, notificationAreasFor, settingsGroups, settingsSectionIds, settingsViewer, screensOf, splitSettingsKey, type SettingsViewer } from "../../src/lib/settings-sections";
 
 const viewer = (role: string | undefined, over: { hasMinistry?: boolean; features?: SettingsViewer["features"]; communities?: boolean } = {}) =>
   settingsViewer({ role, hasMinistry: over.hasMinistry ?? true, features: over.features ?? ["social"], settings: { communities: over.communities === false ? undefined : [] } });
 const ids = (v: SettingsViewer) => resolveSettingsSections(v).map((section) => section.id);
 
 const you = ["profile", "account", "appearance", "notifications", "ministries", "privacy", "security"];
-const personal = ["purchases", "saved", "help"];
+const personal = ["saved", "help"];
 const staffCore = ["ministry", "members", "connections", "modules", "data"];
 
 describe("settings sections by role", () => {
@@ -45,13 +45,14 @@ describe("settings sections by role", () => {
     expect(ids(viewer(undefined, { hasMinistry: false }))).toEqual([...you, ...personal]);
   });
   it("hides Profile while the member-profile routes are off, Connections while Social is off and Calendar until the shell says events exist", () => {
-    expect(ids(viewer("owner", { communities: false }))).not.toContain("profile");
+    // Profile always opens (its Personal info screen needs no community); Community profiles is a screen inside it.
+    expect(ids(viewer("owner", { communities: false }))).toContain("profile");
     expect(ids(viewer("owner", { features: [] }))).not.toContain("connections");
     expect(ids(viewer("owner"))).not.toContain("calendar");
     expect(ids(settingsViewer({ role: "owner", hasMinistry: true, settings: { calendar: true } }))).toContain("calendar");
   });
   it("lists no section that has no screen (Serve directory, Recently deleted, Connected apps, Terms are not built)", () => {
-    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "modules", "data", "purchases", "saved", "help"]);
+    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "modules", "data", "saved", "help"]);
     expect(settingsGroups).toEqual(["you", "ministry", "activity", "support"]);
   });
   it("gives every section its own icon and keeps the groups in order", () => {
@@ -109,5 +110,20 @@ describe("notification areas on the phone Settings list (M21)", () => {
     expect(member).not.toContain("ministryAdministration");
     expect(member).toContain("communities");
     expect(notificationAreasFor({ role: undefined, features: all })).toEqual([]);
+  });
+});
+
+describe("settings screens", () => {
+  it("splits a section/screen key and ignores an unknown screen", () => {
+    expect(splitSettingsKey("account/email")).toEqual({ section: "account", screen: "email" });
+    expect(splitSettingsKey("account/nope")).toEqual({ section: "account", screen: null });
+    expect(splitSettingsKey("appearance/email")).toEqual({ section: "appearance", screen: null });
+    expect(splitSettingsKey("home")).toEqual({ section: "home", screen: null });
+    expect(splitSettingsKey(null)).toEqual({ section: null, screen: null });
+  });
+  it("puts Purchases and receipts under Account and Community profiles under Profile", () => {
+    expect(screensOf("account")).toEqual(["email", "language", "purchases"]);
+    expect(screensOf("profile")).toEqual(["personal", "communities"]);
+    expect(screensOf("appearance")).toEqual([]);
   });
 });
