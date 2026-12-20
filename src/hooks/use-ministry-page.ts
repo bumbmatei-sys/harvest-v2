@@ -1,0 +1,77 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRequest } from "@/hooks/use-request";
+import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
+import { pageIssues, saveBody, toDraft, type ImageField, type MinistryPageDraft, type MinistryPageRead, type TextField, type Visibility } from "@/lib/ministry-page";
+
+export type MinistryPageState = { status: "loading" } | { status: "error" } | { status: "ready"; draft: MinistryPageDraft; read: MinistryPageRead; conflict: boolean; imageUrls: Record<ImageField, string | null> };
+const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fields[field] === "string" ? `${read.fields[field]}?v=${read.version}` : null;
+
+/**
+ * The ministry page (profile fields, images, locations) for the Settings screens: loaded once, edited as a draft and saved by itself as the one whole-page PUT the
+ * server expects (one version for the profile and its locations). A page changed elsewhere is never overwritten: the screen offers a reload. The ministry's name
+ * is `workspaces.name`; `canonicalName` fills an empty page name so publishing keeps a public name, and `renamed` keeps the draft in step with a rename.
+ */
+export function useMinistryPage(tenantId: string, owner: boolean, canonicalName: string) {
+  const request = useRequest(), endpoint = `/api/workspaces/${tenantId}/profile`;
+  const [state, setState] = useState<MinistryPageState>({ status: "loading" }), [attempt, setAttempt] = useState(0);
+  const draftRef = useRef<MinistryPageDraft | null>(null), readRef = useRef<MinistryPageRead | null>(null), versionRef = useRef(0);
+  const urls = (read: MinistryPageRead) => ({ logo: imageUrl(read, "logo"), cover: imageUrl(read, "cover") });
+  const apply = useCallback((read: MinistryPageRead, keepDraft = false) => {
+    const draft = keepDraft && draftRef.current ? draftRef.current : (() => { const next = toDraft(read); if (!next.text.name.value) next.text.name.value = canonicalName; return next; })();
+    draftRef.current = draft; readRef.current = read; versionRef.current = read.version;
+    setState({ status: "ready", draft, read, conflict: false, imageUrls: urls(read) });
+  }, [canonicalName]);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const result = await request<MinistryPageRead>(endpoint, { method: "GET" });
+      if (cancelled) return;
+      if (result.ok) apply(result.data); else setState({ status: "error" });
+    })();
+    return () => { cancelled = true; };
+  }, [endpoint, attempt, request, apply]);
+
+  const auto = useSettingsAutosave<MinistryPageDraft>(async (draft) => {
+    const read = readRef.current;
+    if (!read || pageIssues(draft, versionRef.current).length) return true; // an incomplete value waits for the person; nothing is sent
+    const unchanged = owner ? undefined : toDraft(read);
+    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(draft, versionRef.current, unchanged) });
+    if (!result.ok) {
+      if (result.status === 409) setState((current) => current.status === "ready" ? { ...current, conflict: true } : current);
+      return false;
+    }
+    const fresh = await request<MinistryPageRead>(endpoint, { method: "GET" });
+    if (fresh.ok) {
+      readRef.current = fresh.data; versionRef.current = fresh.data.version;
+      // The server may have re-created a location (a save sent without its id replaces it) and gives a new one its id only now: line every draft location up with what is
+      // stored. One whose id still exists keeps it; a new or replaced one takes the stored location with the same name, street and city that no other draft location holds.
+      const stored = new Set(fresh.data.locations.map((f) => f.id)), taken = new Set(draftRef.current?.locations.flatMap((l) => l.id && stored.has(l.id) ? [l.id] : []));
+      const claim = (l: MinistryPageDraft["locations"][number]) => fresh.data.locations.find((f) => !taken.has(f.id) && f.name === l.name.trim() && f.address1 === l.address1.trim() && f.city === l.city.trim());
+      if (draftRef.current) draftRef.current = { ...draftRef.current, locations: draftRef.current.locations.map((l) => {
+        if (l.id && stored.has(l.id)) return l;
+        const match = claim(l);
+        if (match) taken.add(match.id);
+        return match ? { ...l, id: match.id } : { ...l, id: undefined };
+      }) };
+      setState((current) => current.status === "ready" ? { ...current, read: fresh.data, draft: draftRef.current ?? current.draft, imageUrls: urls(fresh.data) } : current);
+    }
+    return true;
+  });
+  const edit = useCallback((change: (draft: MinistryPageDraft) => MinistryPageDraft, immediate = false) => {
+    const current = draftRef.current;
+    if (!current) return;
+    const next = change(current);
+    draftRef.current = next;
+    setState((s) => s.status === "ready" ? { ...s, draft: next } : s);
+    auto.schedule(next);
+    if (immediate) auto.flush();
+  }, [auto]);
+  const setText = useCallback((field: TextField, patch: Partial<{ value: string; visibility: Visibility }>, immediate = false) =>
+    edit((d) => ({ ...d, text: { ...d.text, [field]: { ...d.text[field], ...patch } } }), immediate), [edit]);
+  const setImage = useCallback((field: ImageField, patch: Partial<{ value: string | null; visibility: Visibility }>, url?: string | null) => {
+    edit((d) => ({ ...d, images: { ...d.images, [field]: { ...d.images[field], ...patch } } }), true);
+    if (url !== undefined) setState((s) => s.status === "ready" ? { ...s, imageUrls: { ...s.imageUrls, [field]: url } } : s);
+  }, [edit]);
+  return { state, edit, setText, setImage, flush: auto.flush, saving: auto.state, reload: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
+}
