@@ -85,7 +85,7 @@ test("settings members: team, invite, invitations, member access, remove, owners
 
   // ---- Invite a collaborator with People and CRM at View and Volunteers at Manage; Invitations lists it, a new link, then Revoke -----------------
   await panel(page).locator("[data-invite-open]").click();
-  const invite = page.getByRole("dialog", { name: "Invite to the ministry" });
+  const invite = page.getByRole("dialog", { name: "Invite a member" });
   await expect(invite).toBeVisible();
   await invite.getByRole("textbox", { name: "Email address" }).fill("helper@example.test");
   await invite.getByRole("combobox", { name: "Role" }).click();
@@ -157,6 +157,16 @@ test("settings members: team, invite, invitations, member access, remove, owners
   await ben.page.setViewportSize({ width: 390, height: 844 });
   await open(ben.page, base);
   await audit(ben.page, "access-390-members", true);
+  // Invite is the reference's bottom sheet on a phone.
+  await ben.page.locator("[data-invite-open]").click();
+  const sheet = ben.page.getByRole("dialog", { name: "Invite a member" });
+  await expect(sheet).toBeVisible();
+  expect(await sheet.evaluate((element) => getComputedStyle(element).position === "fixed" && element.getBoundingClientRect().bottom >= innerHeight - 1)).toBe(true);
+  await sheet.getByRole("combobox", { name: "Role" }).click();
+  await ben.page.getByRole("option", { name: "Collaborator", exact: true }).click();
+  await audit(ben.page, "access-390-invite", true, "[data-invite-dialog]");
+  await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
   await row(ben.page, /Ana Pop/).click();
   await expect(screen(ben.page, "members/member")).toBeVisible();
   await audit(ben.page, "access-390-member", true);
