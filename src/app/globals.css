@@ -182,12 +182,17 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -12px -16px; background: var(--hv-header); border-bottom: 1px solid var(--hv-line); z-index: 0; pointer-events: none; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { position: relative; z-index: 1; }
-  [data-phone-shell="list"][data-unified-phone] [data-shell-header] { border-bottom-width: 0; }
+  [data-phone-shell="list"][data-unified-phone] [data-shell-header] { border-bottom-width: 0 !important; }
   /* The search: a filled field with no border and a 20px icon. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 45px; height: 45px; min-width: 45px; border-radius: 13px; background: var(--secondary); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more]::before { display: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { margin-top: 26px; padding-right: 0; }
+  /* The count is for screen readers only on this phone, so it reserves no room beside the chips and draws no fade. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { padding: 0; background: none; margin: 0; }
   /* The chips: outlined pills, the open one filled. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { border-color: var(--border); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-chip][aria-current="page"], [data-chip][aria-pressed="true"], [data-chip][data-active="true"]) { border-color: transparent; }
   /* The chips: 31px, radius 20, 13px; the open one on a grey fill, the others with no border or fill. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before { display: none; }
