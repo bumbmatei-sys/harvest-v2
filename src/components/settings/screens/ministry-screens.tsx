@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- the logo and cover are short-lived signed redirects from the server; not optimisable */
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -75,7 +76,7 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
       </NativeSelect>}</CardField>}
     </FieldCard>
     <FieldCard title={t("contact")}>
-      <CardField label={t("website")}>{(id) => <Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder="https://" onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+      <CardField label={t("website")}>{(id) => <Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />}</CardField>
       <CardField label={t("email")}>{(id) => <Input id={id} type="email" dir="ltr" value={text("email")} maxLength={ministryPageLimits.email} onChange={(event) => page.setText("email", { value: event.target.value })} onBlur={page.flush} />}</CardField>
       <CardField label={t("phone")}>{(id) => <Input id={id} type="tel" dir="ltr" value={text("phone")} maxLength={ministryPageLimits.phone} onChange={(event) => page.setText("phone", { value: event.target.value })} onBlur={page.flush} />}</CardField>
     </FieldCard>
@@ -107,7 +108,7 @@ export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }
   const block = (field: "logo" | "cover") => <section key={field} className="st-group" data-ministry-image={field}>
     <h3 className="st-group-title">{t(`fields.${field}`)}</h3>
     <div className="st-card p-3">
-      {imageUrls[field] ? /* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed redirect, not optimisable */ <img src={imageUrls[field]!} alt={images(field === "logo" ? "logoAlt" : "coverAlt")} className={field === "logo" ? "mx-auto size-24 rounded-2xl object-cover" : "h-36 w-full rounded-xl object-cover"} />
+      {imageUrls[field] ? <img src={imageUrls[field]!} alt={images(field === "logo" ? "logoAlt" : "coverAlt")} className={field === "logo" ? "mx-auto size-24 rounded-2xl object-cover" : "h-36 w-full rounded-xl object-cover"} />
         : <p className="py-6 text-center text-sm" style={{ color: "var(--st-muted)" }}>{t("noImage")}</p>}
       <div className="mt-2 flex flex-wrap justify-center">
         <button type="button" className="st-textbtn" onClick={() => setPicking(field)}><ImagePlus aria-hidden="true" className="size-4" />{images(draft.images[field].value ? `change.${field}` : `add.${field}`)}</button>
@@ -185,7 +186,7 @@ export function MinistryPublicScreen({ ministry, origin }: { ministry: MinistryS
   return <div className="max-w-xl" data-settings-screen="ministry/public">
     {conflict && <Problem reload={page.reload} conflict />}
     {bio !== "error" && <FieldCard title={t("handleGroup")}>
-      <CardField label={t("handle")}>{(id) => <div className="flex items-center gap-1 text-[17px]"><span aria-hidden="true" style={{ color: "var(--st-muted)" }}>@</span>
+      <CardField label={t("handle")}>{(id) => <div className="flex items-center gap-1 text-[17px]"><AtSign aria-hidden="true" className="size-[17px] shrink-0" style={{ color: "var(--st-muted)" }} />
         <Input id={id} dir="ltr" autoCapitalize="off" autoComplete="off" spellCheck={false} maxLength={30} value={handle} disabled={locked} aria-describedby="ministry-handle-status" onChange={(event) => typed(event.target.value)} onBlur={handleSave.flush} /></div>}</CardField>
       <div className="px-4 py-2"><p id="ministry-handle-status" role="status" className="text-xs" style={{ color: shown?.problem ? "var(--st-red)" : "var(--st-muted)" }}>
         {locked ? problems("handleLocked") : shown?.problem ? problems(`problems.${shown.problem}`) : shown?.checking ? problems("handleChecking") : shown ? problems("handleAvailable") : t("handleHint")}</p></div>

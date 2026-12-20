@@ -6367,6 +6367,7 @@
       "denominationNone": "Not set",
       "contact": "Contact",
       "website": "Website",
+      "urlPlaceholder": "https://example.org",
       "email": "Contact email",
       "phone": "Phone number",
       "regional": "Regional",
