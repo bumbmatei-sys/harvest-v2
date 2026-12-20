@@ -1,10 +1,11 @@
 /** Derived from Shadcn UI Kit item tables16 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the transaction table's layout (entry with a muted reference line, category badge, date, signed amount on the right, an edit action) on Harvest's DataTable, without TanStack Table. Local changes: docs/ui-sources.md. */
 "use client";
 import { usePhoneList } from "@/hooks/use-phone-list";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
-import { Coins, Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { Coins, Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -31,6 +32,7 @@ import { LedgerFilterButton, LedgerFilterChips } from "./ledger-filters";
 import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
 import { LedgerCharts, LedgerPhoneStats } from "./ledger-charts";
+import { LedgerBalancePanel } from "./ledger-balance-panel";
 
 type Tab = "all" | LedgerType;
 const tabs: readonly Tab[] = ["all", "income", "expense"];
@@ -130,16 +132,16 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     },
   }));
 
+  const phoneList = usePhoneList(), unified = useUnifiedPhone();
   // Charts show one currency at a time (never added across currencies): the chosen one while it is in the totals, else the largest.
   const currencies = page.totals.map((total) => total.currency);
   const chartCurrency = currency && currencies.includes(currency) ? currency : leadCurrency(page.totals);
   const chartTotal = page.totals.find((total) => total.currency === chartCurrency);
   const totals = chartTotal && <div data-ledger-totals="" data-ledger-currency={chartTotal.currency}>
     <div className="phone-list:hidden"><LedgerCharts aggregates={page} total={chartTotal} currencies={currencies} ranged={Boolean(filters.from || filters.to)} onCurrency={setCurrency} /></div>
-    <div className="hidden phone-list:block"><LedgerPhoneStats aggregates={page} total={chartTotal} /></div>
+    <div className="hidden phone-list:block">{!unified && <LedgerPhoneStats aggregates={page} total={chartTotal} />}</div>
   </div>;
 
-  const phoneList = usePhoneList();
   const empty = filtered
     ? <EmptyState icon={Search} title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={() => { setQuery(""); apply({}); }}>{t("resetFilters")}</Button>} />
     : <EmptyState icon={Wallet} title={t("empty")} size="compact" action={addButton} />;
@@ -155,10 +157,11 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
       <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
-        <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { count })}</p></div>
+        <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
         <div className="hidden lg:contents">{exportButton}{addButton}</div>
         <PhoneMoreSheet title={t("title")} label={t("moreActions")} actions={[
+          { id: "filters", label: t("filters"), icon: SlidersHorizontal, checked: Boolean(filters.from || filters.to || filters.category || filters.campaignId) || undefined, onSelect: () => document.querySelector<HTMLElement>("main [data-ledger-filters]")?.click() },
           { id: "export", label: t("export"), icon: Download, href: exportHref },
           ...(currencies.length > 1 && chartCurrency ? currencies.map((code) => ({ id: `currency-${code}`, label: code, icon: Coins, checked: chartCurrency === code, onSelect: () => setCurrency(code) })) : []),
         ]} />
@@ -179,7 +182,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
-      <div {...phoneListSlot("chips")}><ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
+      <div {...phoneListSlot("chips")} className="[[data-unified-phone]_&]:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:gap-3">{unified && chartTotal && <LedgerBalancePanel total={chartTotal} />}<ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
       <div {...phoneListSlot("chips-end")}>{filterButton}</div>
       {/* Only when a filter is set, as the CRM list: an empty place would add a row gap above the count. */}
       {(filters.from || filters.to || filters.category || filters.campaignId) && <div {...phoneListSlot("filters")}>{chips}</div>}

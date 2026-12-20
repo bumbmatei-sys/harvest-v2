@@ -12998,7 +12998,11 @@
       "thisMonth": "This month",
       "thisMonthNote": "{amount} this month",
       "outsidePeriod": "Not in period"
-    }
+    },
+    "balance": {
+      "label": "Available balance · {currency}"
+    },
+    "transactions": "Transactions"
   },
   "CampaignEvents": {
     "title": "Events",

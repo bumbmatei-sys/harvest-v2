@@ -34,7 +34,7 @@ export function LedgerFilterButton({ filters, categories, campaigns, onChange }:
   // Desktop: the CRM toolbar's square filter button; phone: the round button of the search row (Discover).
   const trigger = desktop
     ? <Button variant="outline" size="icon-responsive" aria-label={label} data-ledger-filters="" data-active={active > 0} className="data-[active=true]:border-primary data-[active=true]:bg-accent"><ListFilter aria-hidden="true" /></Button>
-    : <PhoneRoundButton label={label} data-ledger-filters=""><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>;
+    : <PhoneRoundButton label={label} data-ledger-filters="" className="[[data-unified-phone]_&]:hidden"><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>;
   const fields = <FilterFields draft={draft} setDraft={setDraft} categories={categories} campaigns={campaigns} />;
   const done = <div className="flex gap-2">
     <Button type="button" variant="outline" size="responsive" className="flex-1 rounded-full" onClick={() => setDraft({})}>{t("clear")}</Button>
