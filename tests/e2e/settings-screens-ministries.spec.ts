@@ -38,7 +38,8 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page).toHaveURL(/settings=ministries(%2F|\/)membership(%2F|\/)/);
     await expect(content(page).getByText("Transfer ownership before leaving this ministry.")).toBeVisible();
     await expect(content(page).getByRole("button", { name: "Leave ministry" })).toHaveCount(0);
-    await expect(content(page).getByRole("link", { name: "Open ministry" })).toHaveAttribute("href", `/workspaces/${tenant}/home`);
+    await expect(content(page).getByRole("link", { name: "Open ministry settings" })).toHaveAttribute("href", `/workspaces/${tenant}/home?settings=ministry`);
+    await expect(page.getByTestId("settings-back-bar").getByRole("heading", { name: "Grace Community Church" })).toBeVisible();
     await audit(page, "ministries-membership", scheme);
     if (scheme === "dark") return;
     // A member can leave: a second person joins as a member, opens the membership and leaves.

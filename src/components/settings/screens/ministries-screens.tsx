@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Church, KeyRound, LogOut, Plus } from "lucide-react";
+import { Check, Church, KeyRound, Lock, LogOut, Plus } from "lucide-react";
 import { ownsMinistry } from "@/lib/ministry-landing";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
@@ -30,9 +30,11 @@ function useMinistries() {
  * My ministries, as in the Settings reference: an intro line and the person's ministries (name, role), each opening its Membership screen (your role, status, Open
  * ministry, and Leave ministry for anyone but the owner, who transfers ownership first). Starting a ministry stays offered while they own none.
  */
-export function MinistriesScreens({ currentTenantId, item, onOpen }: { currentTenantId?: string; item: string | null; onOpen: (key: string) => void }) {
+export function MinistriesScreens({ currentTenantId, item, onOpen, onTitle }: { currentTenantId?: string; item: string | null; onOpen: (key: string) => void; /** The open Membership screen is titled with the ministry's name. */ onTitle: (name: string | null) => void }) {
   const t = useTranslations("SettingsDialog.panels"), s = useTranslations("SettingsScreens.ministries"), roles = useTranslations("ComponentsAppShell"), router = useRouter(), request = useRequest();
   const { list, reload } = useMinistries(), [leaving, setLeaving] = useState(false);
+  const openName = item !== null && Array.isArray(list) ? (list.find((entry) => entry.tenantId === item)?.name ?? null) : null;
+  useEffect(() => { onTitle(openName); return () => onTitle(null); }, [openName, onTitle]);
   if (list === null) return <div className="max-w-xl space-y-2" aria-busy="true"><Skeleton className="h-14 w-full" /><Skeleton className="h-14 w-full" /></div>;
   if (list === "error") return <p role="alert" className="st-note">{t("ministriesFailed")}</p>;
   if (item !== null) {
@@ -42,11 +44,11 @@ export function MinistriesScreens({ currentTenantId, item, onOpen }: { currentTe
     return <div className="max-w-xl" data-settings-screen="ministries/membership">
       <SettingsList groups={[{ id: "membership", label: s("membership"), rows: [
         { id: "role", kind: "value", icon: KeyRound, label: s("yourRole"), value: roles(`roles.${ministry.role as "owner"}`) },
-        { id: "status", kind: "value", icon: Church, label: s("status"), value: s("active") },
+        { id: "status", kind: "value", icon: Check, label: s("status"), value: s("active") },
       ] }]} />
       <div className="st-stack">
-        <Button asChild variant="outline" className="min-h-12 w-full rounded-xl"><Link href={`/workspaces/${ministry.tenantId}/home`} prefetch={false}>{s("open")}</Link></Button>
-        {owner ? <p className="st-note">{s("ownerNote")}</p>
+        <Button asChild variant="outline" className="min-h-12 w-full rounded-xl"><Link href={`/workspaces/${ministry.tenantId}/home?settings=ministry`} prefetch={false}>{s("open")}</Link></Button>
+        {owner ? <p className="st-note"><Lock aria-hidden="true" className="size-3.5" />{s("ownerNote")}</p>
           : <button type="button" className="st-textbtn st-danger" onClick={() => setLeaving(true)}><LogOut aria-hidden="true" className="size-4" />{s("leave")}</button>}
       </div>
       <ConfirmDialog tone="destructive" open={leaving} onOpenChange={setLeaving} title={s("leaveTitle")} description={s("leaveBody", { name: ministry.name })} cancelLabel={s("cancel")} confirmLabel={s("leaveConfirm")}
