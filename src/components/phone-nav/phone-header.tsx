@@ -9,7 +9,7 @@ import { ownsMinistry, personalHomePath } from "@/lib/ministry-landing";
 import { ministryHref, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
 import { cn } from "@/lib/utils";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
-import { PhoneNotifications } from "./notifications-button";
+import { PhoneNotifications, requestNotifications } from "./notifications-button";
 import { customizeHomeHref, requestCustomizeHome } from "@/components/home/customize-home-event";
 import { usePathname, useRouter } from "next/navigation";
 import { PillRow, type PillRowItem } from "./page-pills";
@@ -17,7 +17,7 @@ import { PhoneSearch } from "./search";
 import type { PhoneTab } from "@/lib/navigation";
 
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase() || "?";
-const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-[image:var(--hv-logo-grad)] text-[var(--hv-tab-active)]";
+const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-[image:var(--hv-logo-grad)] text-[var(--hv-logo-fg)]";
 /** The ministry's mark: its logo when it has one, else the pixel wheat (never initials). */
 function MinistryMark({ logoUrl }: { logoUrl?: string | null }) {
   // eslint-disable-next-line @next/next/no-img-element
@@ -108,7 +108,7 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
       <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(UserRound)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
       <button type="button" className={optionClass} onClick={() => { onClose(); settings?.open(undefined, null); }}><Row icon={icon(Settings)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
       <button type="button" className={optionClass} onClick={() => { onClose(); openCustomize(`/workspaces/${tenantId}/home`); }}><Row icon={icon(Star)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); window.setTimeout(() => document.querySelector<HTMLElement>("[data-phone-notifications]")?.click(), 150); }}><Row icon={icon(Bell)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); requestNotifications(); }}><Row icon={icon(Bell)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
       <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(CircleHelp)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
       <button type="button" className={optionClass} disabled={busy} onClick={onSignOut}><Row icon={icon(LogOut)} title={t("signOut")} /></button>
     </PhoneSheetContent>

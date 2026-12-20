@@ -1,0 +1,135 @@
+import { readFile } from "node:fs/promises";
+import { Client } from "pg";
+import { expect as base, test } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { unifiedNavOn } from "./helpers/unified-nav";
+
+// U01-07, measured, synthetic data and the disposable test database only (rewritten for the app dock and the new header, R1 B).
+//  - Phone (390): the shell stays mounted across a page change, and the tapped dock control answers at touch-down.
+//  - Desktop: a page change whose query is slow shows the shell's skeleton (drawn by the shell on in-app navigation, never a loading boundary), and a quick
+//    one never flashes it. The slow page is real: a lock on the table the Projects page reads holds its query.
+//  - Desktop: a tap the unsaved-changes guard stops never hides the editor behind the skeleton.
+// U01_MEASURE_ONLY=1 prints the numbers and skips the expectations.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000 });
+const measureOnly = process.env.U01_MEASURE_ONLY === "1";
+const production = process.env.E2E_SERVER === "production";
+
+async function ministry(page: import("@playwright/test").Page) {
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  // Both pages are opened once first, so a development server has compiled them and the numbers are the pages' own.
+  await page.goto(`/workspaces/${tenant}/campaigns`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.goto(`/workspaces/${tenant}/crm/people`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  return tenant;
+}
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test("the shell stays mounted across a page change and the tapped dock control answers at touch-down", async ({ page }) => {
+    test.skip(!unifiedNavOn, "measured on the unified menu");
+    test.setTimeout(240_000);
+    const tenant = await ministry(page);
+    await page.goto(`/workspaces/${tenant}/home`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    const people = page.locator("[data-phone-tabs] [data-phone-tab='people']");
+    // The elements of the shell, marked now and looked up again after the change: the same nodes mean the shell was kept, not rebuilt.
+    await page.evaluate(() => { Object.assign(window, { __hv: { dock: document.querySelector("[data-phone-dock]"), main: document.querySelector("#main-content"), bar: document.querySelector("[data-phone-tabs]"), header: document.querySelector("[data-phone-header-row]") } }); });
+    const rest = await people.evaluate((element) => getComputedStyle(element).opacity);
+    await people.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    const pressed = await people.evaluate((element) => getComputedStyle(element).opacity);
+    await page.mouse.move(5, 5);
+    await page.mouse.up();
+    await people.click();
+    await expect(page).toHaveURL(/\/crm\/people/);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    const kept = await page.evaluate(() => {
+      const mark = (window as unknown as { __hv: Record<string, Element | null> }).__hv;
+      return { dock: document.querySelector("[data-phone-dock]") === mark.dock, main: document.querySelector("#main-content") === mark.main, bar: document.querySelector("[data-phone-tabs]") === mark.bar, header: document.querySelector("[data-phone-header-row]") === mark.header };
+    });
+    console.log("U01-07 PHONE METRICS " + JSON.stringify({ restOpacity: rest, pressedOpacity: pressed, shellKept: kept }));
+    if (measureOnly) return;
+    expect(kept).toEqual({ dock: true, main: true, bar: true, header: true });
+    expect(Number(pressed)).toBeLessThan(Number(rest));
+  });
+});
+
+test.describe("desktop", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test("a slow page change shows the shell's skeleton; a quick one does not flash it", async ({ page }) => {
+    test.skip(!unifiedNavOn, "measured on the unified menu");
+    test.setTimeout(240_000);
+    const tenant = await ministry(page);
+    const link = (name: string) => page.getByRole("navigation", { name: /^Ministry navigation/ }).getByRole("link", { name, exact: true }).first();
+    await page.evaluate(() => {
+      const w = window as unknown as { __skel: number[]; __tap: number };
+      w.__skel = [];
+      new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
+    });
+    // A quick change first (production only: a development server compiles on the way): the skeleton never shows.
+    let flashed: number | null = null;
+    if (production) {
+      await page.evaluate(() => { (window as unknown as { __tap: number }).__tap = performance.now(); });
+      await link("Projects").click();
+      await expect(page).toHaveURL(/\/campaigns/);
+      await page.waitForTimeout(300);
+      flashed = await page.evaluate(() => (window as unknown as { __skel: number[] }).__skel.length);
+      await page.goto(`/workspaces/${tenant}/crm/people`);
+      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+      await page.evaluate(() => { const w = window as unknown as { __skel: number[] }; w.__skel = []; });
+    }
+    // A slow change: hold the lock, tap, and see what the screen does while the query waits.
+    const lock = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8")).trim() });
+    await lock.connect();
+    await lock.query("begin");
+    await lock.query("lock table campaigns in access exclusive mode");
+    await page.evaluate(() => {
+      const w = window as unknown as { __skel: number[]; __tap: number };
+      w.__skel = [];
+      new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
+      w.__tap = performance.now();
+    });
+    await link("Projects").click();
+    const skeleton = await page.locator("[data-route-skeleton]").waitFor({ timeout: 3000 }).then(() => page.evaluate(() => (window as unknown as { __skel: number[] }).__skel[0] ?? null), () => null);
+    await lock.query("rollback"); await lock.end();
+    await expect(page.getByRole("heading", { name: /Projects|Campaigns/ }).first()).toBeVisible();
+    await expect(page.locator("[data-route-skeleton]")).toHaveCount(0);
+    await expect(page.locator("[data-shell-content][data-pending]")).toHaveCount(0);
+    console.log("U01-07 DESKTOP METRICS " + JSON.stringify({ skeletonAfterTapMs: skeleton, skeletonOnQuickChange: flashed }));
+    if (measureOnly) return;
+    expect(skeleton, "a skeleton while the page's query is slow").not.toBeNull();
+    expect(skeleton!).toBeGreaterThanOrEqual(100);
+    expect(skeleton!).toBeLessThan(1500);
+    if (production) expect(flashed).toBe(0);
+  });
+
+  test("a tap the unsaved-changes guard stops never hides the editor behind the skeleton", async ({ page }) => {
+    test.skip(!unifiedNavOn, "measured on the unified menu");
+    test.setTimeout(240_000);
+    const tenant = await ministry(page);
+    const created = await page.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Guard Test", slug: "guard-test" } });
+    expect(created.status()).toBe(201);
+    const id = (await created.json()).id as string;
+    await page.goto(`/workspaces/${tenant}/communities/${id}/edit`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    const tagline = page.getByLabel("Tagline (optional)", { exact: true });
+    await tagline.fill("Unsaved words");
+    const back = page.getByRole("link", { name: "Back to Communities", exact: true });
+    await (await back.count() ? back : page.getByRole("link", { name: "Communities", exact: true }).first()).click();
+    await expect(page.getByRole("alertdialog", { name: "Leave without saving?" })).toBeVisible();
+    await page.getByRole("button", { name: "Stay", exact: true }).click();
+    const stayedAt = Date.now();
+    await expect(tagline).toBeVisible({ timeout: 500 });
+    await expect(page.locator("[data-route-skeleton]")).toHaveCount(0);
+    await expect(page.locator("[data-shell-content][data-pending]")).toHaveCount(0);
+    // And it stays that way past the skeleton's own delay.
+    await page.waitForTimeout(400);
+    await expect(tagline).toBeVisible();
+    await expect(tagline).toHaveValue("Unsaved words");
+    expect(Date.now() - stayedAt).toBeLessThan(5000);
+  });
+});

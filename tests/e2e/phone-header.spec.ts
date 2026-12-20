@@ -133,6 +133,14 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await row.locator("[data-phone-identity]").click();
   const switcher = page.locator("[data-phone-switcher]");
   await expect(switcher.getByRole("link", { name: /Personal app/ })).toHaveAttribute("aria-current", "true");
+  // A user with no ministry is offered "Start a ministry", and its Plus is white on the navy tile in both themes (the tile's own foreground token).
+  const start = switcher.getByRole("link", { name: /Start a ministry/ });
+  await expect(start).toBeVisible();
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    expect(await start.locator("svg").first().evaluate((node) => getComputedStyle(node).color), `${mode} plus colour`).toBe("rgb(255, 255, 255)");
+  }
+  await scheme(page, "light");
   await checks(page, "personal-switcher");
   await page.keyboard.press("Escape");
   await page.goto("/discover");
