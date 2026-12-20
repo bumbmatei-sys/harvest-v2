@@ -1,19 +1,15 @@
 /** Reuse only: the shared SettingsList rows (list-block2 and list-block3, approved 2026-12-05), the shared ConfirmDialog behind Sign out everywhere and the existing screens each row opens. Settings layout restructure (founder reference docs/design/settings/settings-reference.html, 18 Dec 2026); no kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
-import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { BellRing, Bookmark, CalendarSync, Church, CircleHelp, Database, Download, FileDown, FileUp, LogOut, Mail, Plus, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
+import { BellRing, Bookmark, CalendarSync, CircleHelp, Database, Download, FileDown, FileUp, LogOut, Mail, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
 import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
 import type { SettingsShell } from "@/components/settings/settings-host";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ownsMinistry } from "@/lib/ministry-landing";
 import { navEntries, visibleTo } from "@/lib/navigation";
 import { can } from "@/lib/permissions";
 
-type Membership = { tenantId: string; name: string; role: string; memberCount?: number; createdAt: string };
 /** Saves a file from a same-origin address by clicking a download link. */
 function saveFile(href: string) { const link = document.createElement("a"); link.href = href; link.download = ""; document.body.append(link); link.click(); link.remove(); }
 const rows = (id: string, list: SettingsListRow[], label?: string): SettingsListGroup => ({ id, label, rows: list });
@@ -31,23 +27,6 @@ export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
 export function CalendarPanel() {
   const t = useTranslations("SettingsDialog.panels");
   return <div className="max-w-xl"><SettingsList groups={[rows("calendar", [{ id: "calendar-sync", kind: "link", icon: CalendarSync, label: t("calendarSync"), href: "/account/preferences/calendar" }])]} /></div>;
-}
-
-/** Ministries: the ministries the person belongs to, and a way to start one while they own none. */
-export function MinistriesPanel() {
-  const t = useTranslations("SettingsDialog.panels"), shell = useTranslations("ComponentsAppShell");
-  const [list, setList] = useState<Membership[] | "error" | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/workspaces", { cache: "no-store" }).then((response) => (response.ok ? response.json() : "error")).then((body: unknown) => { if (live) setList(Array.isArray(body) ? (body as Membership[]) : "error"); }).catch(() => { if (live) setList("error"); });
-    return () => { live = false; };
-  }, []);
-  if (list === null) return <div className="max-w-xl space-y-2" aria-busy="true"><Skeleton className="h-14 w-full" /><Skeleton className="h-14 w-full" /></div>;
-  if (list === "error") return <p role="alert" className="max-w-xl text-sm text-destructive">{t("ministriesFailed")}</p>;
-  const groups: SettingsListGroup[] = [];
-  if (list.length > 0) groups.push(rows("ministries", list.map((ministry) => ({ id: `ministry-${ministry.tenantId}`, kind: "link" as const, icon: Church, label: ministry.name, value: shell(`roles.${ministry.role as "owner"}`), href: `/workspaces/${ministry.tenantId}/home` }))));
-  if (!ownsMinistry(list)) groups.push(rows("start", [{ id: "start-ministry", kind: "link", icon: Plus, label: t("startMinistry"), href: "/workspaces/new" }]));
-  return <div className="max-w-xl">{list.length === 0 && <p className="mb-3 text-sm text-muted-foreground">{t("noMinistries")}</p>}<SettingsList groups={groups} /></div>;
 }
 
 /** Privacy and permissions, as in the Settings reference: Permissions (Response preferences, where responses are on) and Your information, whose Personal data row opens its screen. */
