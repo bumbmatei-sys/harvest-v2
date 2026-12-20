@@ -6410,6 +6410,7 @@
       "contactInformation": "Contact information",
       "emailPlaceholder": "hello@example.org",
       "contactNote": "Choose which contact details are public in Public identity.",
+      "contactOwnerOnly": "Only the owner can change the contact email and phone.",
       "uploadLogo": "Upload logo",
       "changeLogo": "Change logo",
       "changeCover": "Change cover",

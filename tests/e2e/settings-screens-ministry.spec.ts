@@ -122,3 +122,18 @@ test("locations: add, list, make primary, service times, public switch and remov
   await expect(content(page).getByRole("button", { name: /^Main campus/ })).toBeVisible();
   if (shots) await audit(page, "ministry-locations-list", "dark");
 });
+
+test("an admin sees the contact email and phone read-only, with the owner-only line", async ({ page, browser }) => {
+  const tenant = await ministry(page);
+  const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }), admin = await context.newPage();
+  const email = await signIn(admin);
+  expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers, data: { email, role: "admin" } })).status()).toBe(200);
+  await open(admin, tenant, "ministry");
+  await expect(content(admin).getByLabel("Contact email")).toHaveAttribute("readonly", "");
+  await expect(content(admin).getByLabel("Phone number")).toHaveAttribute("readonly", "");
+  await expect(content(admin).getByText("Only the owner can change the contact email and phone.")).toBeVisible();
+  await expect(content(admin).getByLabel("Website")).not.toHaveAttribute("readonly", "");
+  await open(page, tenant, "ministry");
+  await expect(content(page).getByLabel("Contact email")).not.toHaveAttribute("readonly", "");
+  await context.close();
+});
