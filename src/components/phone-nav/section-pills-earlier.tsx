@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The open tab's sections as rounded pills in the middle of the phone header (phones only); each pill opens its section's first page. With `swipe`,
- * one highlight slides between the pills (it follows a sideways swipe of the content, see section-swipe.ts); until it is measured the open
+ * one highlight slides between the pills; until it is measured the open
  * pill carries its own fill, so the bar reads the same before scripts run. A destination with more sections than fit (Connect's four, Publish's and Manage's)
  * keeps each name whole and the row scrolls sideways (the founder's reference design does the same); the open section is scrolled into view.
  */

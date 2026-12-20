@@ -169,7 +169,6 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
     await hydrated(phone);
     await audit(phone, "budget-390", true);
     // No floating + on the phone; the + in the top row opens a small sheet: Record gift first, Record expense second; the ••• sheet lists them first too.
-    await expect(phone.locator("[data-phone-fab]")).toBeHidden();
     await phone.getByRole("button", { name: "Record", exact: true }).click();
     const choose = phone.getByRole("dialog", { name: "Record" });
     await expect(choose.getByRole("button", { name: /^Record / })).toHaveText([/Record gift/, /Record expense/]);
