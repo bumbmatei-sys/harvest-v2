@@ -59,7 +59,7 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("Personal info saves the bio and country by itself, and shows them again", async ({ page }) => {
+test("Profile saves the bio and country by itself, and shows them again", async ({ page }) => {
   await signIn(page);
   // A new account has no name yet and the name cannot be empty, so a name is set first (as the profile specs do).
   expect((await page.request.put("/api/account/profile", { headers, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);

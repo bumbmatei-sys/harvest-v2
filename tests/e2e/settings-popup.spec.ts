@@ -23,7 +23,7 @@ async function sectionReady(page: Page, name: string) {
   const panel = dialog(page).locator("[data-settings-content]");
   await expect(panel.getByRole("heading", { name, level: 2, exact: true })).toBeVisible();
   const control: Record<string, Locator> = {
-    Profile: panel.getByRole("button", { name: "Personal info", exact: true }), Account: panel.getByRole("button", { name: "Email address", exact: true }),
+    Profile: panel.getByLabel("Display name"), Account: panel.getByRole("button", { name: "Email address", exact: true }),
     "Ministry details": panel.getByRole("radio", { name: "Church", exact: true }), Connections: panel.getByText("No accounts connected"),
     "Module setup": panel.getByRole("link", { name: "CRM fields", exact: true }), Appearance: panel.getByRole("radiogroup", { name: "Themes" }),
   };
