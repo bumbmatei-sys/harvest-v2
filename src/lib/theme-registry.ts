@@ -2650,7 +2650,7 @@ export const phoneChrome = {
     "--hv-shade": "#11182735", "--hv-handle": "#d9dcdf", "--hv-fab-shadow": "0 5px 16px #1672eb35",
     "--hv-nav-shadow": "0 4px 20px #0000000a, 0 1px 3px #00000006", "--hv-menu-shadow": "0 12px 40px #17203319, 0 2px 7px #00000008",
     // The app dock and grid (founder's navigation reference, 19 Dec 2026): the mockup is the Original dark theme; these are its light twin on the same structure.
-    "--hv-dock": "#fffffff0", "--hv-dock-line": "#dfe2e6", "--hv-dock-open": "#ffffff", "--hv-dock-active": "linear-gradient(115deg, #dfe8ff, #d6e1fb 55%, #e4dcf6)", "--hv-dock-active-fg": "#1f3a8a",
+    "--hv-dock": "#fffffff0", "--hv-dock-line": "#dfe2e6", "--hv-dock-open": "#ffffff", "--hv-dock-active": "linear-gradient(115deg, #dfe8ff, #d6e1fb 55%, #e4dcf6)", "--hv-dock-active-fg": "#1f3a8a", "--hv-dock-glow": "inset 0 0 12px #5a7ee62a", "--hv-dock-icon-glow": "drop-shadow(0 0 5px #5a7ee655)", "--hv-accent-text": "#2c48a8",
     "--hv-dock-plus": "#ffffff", "--hv-dock-icon": "#5b6169", "--hv-slot": "#eef0f3", "--hv-fade": "#fafafb", "--hv-dot": "#3b6df0", "--hv-dock-shadow": "0 7px 26px #1720331f",
     "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#5a7ee6", "--hv-tile-violet": "#7a5de0", "--hv-tile-rose": "#d4617a", "--hv-tile-teal": "#2f9a96", "--hv-tile-orange": "#d2843f", "--hv-tile-gold": "#c99a3d", "--hv-tile-slate": "#7c8190", "--hv-tile-green": "#34a085",
   },
@@ -2665,14 +2665,19 @@ export const phoneChrome = {
     "--hv-fab-shadow": "0 5px 16px #3b8bf035", "--hv-nav-shadow": "0 4px 20px #00000040, 0 1px 3px #00000030", "--hv-menu-shadow": "0 12px 40px #00000066, 0 2px 7px #00000030",
     // The dock and grid of the navigation reference (Original dark): the surfaces follow the theme's own tokens, the tile colours are the reference's.
     "--hv-dock": "color-mix(in srgb, var(--card) 93%, transparent)", "--hv-dock-line": "var(--border)", "--hv-dock-open": "var(--card)",
-    "--hv-dock-active": "linear-gradient(115deg, color-mix(in srgb, var(--primary) 34%, var(--card)), color-mix(in srgb, var(--primary) 24%, var(--card)) 55%, color-mix(in srgb, var(--primary) 20%, var(--card)))",
-    "--hv-dock-active-fg": "color-mix(in srgb, var(--primary) 18%, var(--foreground))", "--hv-dock-plus": "var(--card)", "--hv-dock-icon": "var(--muted-foreground)", "--hv-slot": "var(--muted)",
+    "--hv-dock-active": "linear-gradient(115deg, #38496e, #323e68 55%, #443861)", "--hv-dock-active-fg": "#e4eaff", "--hv-dock-glow": "inset 0 0 12px #8997ff27", "--hv-dock-icon-glow": "drop-shadow(0 0 6px #9caaff88)", "--hv-accent-text": "#a9bcff",
+    "--hv-dock-plus": "var(--card)", "--hv-dock-icon": "var(--muted-foreground)", "--hv-slot": "var(--muted)",
     "--hv-fade": "var(--background)", "--hv-dot": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-dock-shadow": "0 7px 26px #00000070",
     "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#e0768d", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d58e48", "--hv-tile-gold": "#d8a54e", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3ba68b",
   },
 } as const;
 /** The semantic mapping of the phone chrome: every colour comes from the theme's own tokens, so each of the other palettes recolours it (light and dark). */
-const phoneChromeThemed = { ...phoneChrome.dark, "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)" } as const;
+const phoneChromeThemed = { ...phoneChrome.dark,
+  // The Original dark values of the dock are exact hex; the other palettes recolour them from their own tokens.
+  "--hv-dock-active": "linear-gradient(115deg, color-mix(in srgb, var(--primary) 34%, var(--card)), color-mix(in srgb, var(--primary) 24%, var(--card)) 55%, color-mix(in srgb, var(--primary) 20%, var(--card)))",
+  "--hv-dock-active-fg": "color-mix(in srgb, var(--primary) 18%, var(--foreground))", "--hv-dock-glow": "inset 0 0 12px color-mix(in srgb, var(--primary) 18%, transparent)",
+  "--hv-dock-icon-glow": "drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 45%, transparent))", "--hv-accent-text": "color-mix(in srgb, var(--primary) 55%, var(--foreground))",
+  "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)" } as const;
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
 /** Original light carries the mockup's exact values (the default); Original dark and every other palette map onto their semantic tokens. */
 const phoneChromeCss = [
