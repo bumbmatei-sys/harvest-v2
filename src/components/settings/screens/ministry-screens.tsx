@@ -94,11 +94,11 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
       { id: "preview", kind: "open" as const, icon: Eye, label: t("previewPage"), value: draft.published ? t("published") : t("draft"), onSelect: () => setPreview(true) },
     ] }]} />
     <FieldCard title={t("contactInformation")}>
-      <CardField label={t("email")}>{(id) => <Input id={id} type="email" dir="ltr" value={text("email")} maxLength={ministryPageLimits.email} placeholder={t("emailPlaceholder")} onChange={(event) => page.setText("email", { value: event.target.value })} onBlur={page.flush} />}</CardField>
-      <CardField label={t("phone")}>{(id) => <Input id={id} type="tel" dir="ltr" value={text("phone")} maxLength={ministryPageLimits.phone} onChange={(event) => page.setText("phone", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+      <CardField label={t("email")}>{(id) => <Input id={id} type="email" dir="ltr" value={text("email")} maxLength={ministryPageLimits.email} placeholder={t("emailPlaceholder")} readOnly={!owner} onChange={(event) => page.setText("email", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+      <CardField label={t("phone")}>{(id) => <Input id={id} type="tel" dir="ltr" value={text("phone")} maxLength={ministryPageLimits.phone} readOnly={!owner} onChange={(event) => page.setText("phone", { value: event.target.value })} onBlur={page.flush} />}</CardField>
       <CardField label={t("website")}>{(id) => <Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />}</CardField>
     </FieldCard>
-    <p className="st-note" style={{ marginTop: -12 }}>{t("contactNote")}</p>
+    <p className="st-note" style={{ marginTop: -12 }}>{t(owner ? "contactNote" : "contactOwnerOnly")}</p>
     <FieldCard title={t("regional")}>
       <button type="button" className="st-item" onClick={() => onOpen("ministry/locations")}><span className="st-tile"><MapPin aria-hidden="true" className="size-[18px]" /></span><span className="st-grow"><span className="st-title">{t("screens.locations")}</span></span><span className="st-value">{draft.locations.length}</span><span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span></button>
       <CardField label={t("timeZone")}>{(id) => <NativeSelect id={id} value={zone} onChange={(event) => { setZone(event.target.value); zoneSave.schedule(event.target.value); zoneSave.flush(); }}>
