@@ -31,6 +31,7 @@ for (const scheme of ["light", "dark"] as const) {
     await audit(page, "help", scheme);
     await content(page).getByRole("button", { name: "Frequently asked questions" }).click();
     await expect(page).toHaveURL(/settings=help(%2F|\/)faq/);
+    await expect(content(page).getByRole("heading", { name: "Harvest accounts" })).toBeVisible();
     await content(page).getByRole("button", { name: "Can I join more than one community?" }).click();
     await expect(content(page).getByText("Join as many as you like from Discover.")).toBeVisible();
     await audit(page, "help-faq", scheme);

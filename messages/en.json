@@ -6412,6 +6412,7 @@
     },
     "help": {
       "getHelp": "Get help",
+      "accounts": "Harvest accounts",
       "explore": "Explore Harvest",
       "profile": "Complete your profile",
       "preferences": "Set your preferences",

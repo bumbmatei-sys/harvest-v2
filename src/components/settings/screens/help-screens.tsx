@@ -10,7 +10,7 @@ import { SettingsList } from "@/components/settings/settings-list";
  */
 export function HelpScreens({ screen, ministry, onOpen }: { screen: string | null; ministry: boolean; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.help"), list = useTranslations("SettingsDialog.screens");
-  if (screen === "faq") return <div className="max-w-xl" data-settings-screen="help/faq"><HelpFaq /></div>;
+  if (screen === "faq") return <div className="max-w-xl" data-settings-screen="help/faq"><HelpFaq settings /></div>;
   if (screen === "start") return <div className="max-w-xl" data-settings-screen="help/start">
     <SettingsList groups={[{ id: "explore", label: t("explore"), rows: [
       { id: "profile", kind: "open", icon: UserRound, label: t("profile"), onSelect: () => onOpen("profile") },
