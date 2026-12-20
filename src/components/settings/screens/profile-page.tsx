@@ -1,13 +1,14 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImageUp, Trash2 } from "lucide-react";
+import { ImageUp, Lock, Trash2, UsersRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SavedStatus } from "@/components/settings/saved-status";
 import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { CardField, FieldCard, cardControl } from "@/components/settings/field-card";
+import { SettingsList } from "@/components/settings/settings-list";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,9 +17,12 @@ import { encodeProfilePhoto, PhotoEncodeError, photoFailure } from "@/lib/photo-
 
 const failureKey = { [photoFailure.unsupported]: "photoUnsupported", [photoFailure.unreadable]: "photoUnreadable", [photoFailure.tooLarge]: "photoTooLarge" } as const;
 
-/** Profile → Personal info: the photo (cropped and encoded as WebP in the browser), display name, bio, city and country. Saves by itself. */
-export function PersonalProfileScreen() {
-  const t = useTranslations("SettingsScreens.personal"), router = useRouter(), input = useRef<HTMLInputElement>(null);
+/**
+ * Profile, as in the Settings reference: the photo (cropped and encoded as WebP in the browser), the Personal details card (display name, bio, city, country; saves by
+ * itself) and Other profiles, which holds Community profiles while communities exist.
+ */
+export function ProfilePage({ communities, onOpen }: { communities: number | null; onOpen: (key: string) => void }) {
+  const t = useTranslations("SettingsScreens.personal"), list = useTranslations("SettingsDialog.screens"), router = useRouter(), input = useRef<HTMLInputElement>(null);
   const { state, change, flush, saving, retry } = useAccountProfile();
   const [uploaded, setUploaded] = useState<string | null | undefined>(undefined), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null);
   if (state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-24 w-24 rounded-full" /><Skeleton className="h-11 w-full" /><Skeleton className="h-11 w-full" /></div>;
@@ -45,26 +49,24 @@ export function PersonalProfileScreen() {
     } catch { setProblem(t("photoFailed")); }
     finally { setBusy(false); }
   }
-  return <div className="max-w-xl space-y-6" data-settings-screen="profile/personal">
-    <div className="flex flex-col items-center gap-3">
+  return <div className="max-w-xl space-y-6" data-settings-screen="profile">
+    <div className="flex flex-col items-center gap-2">
       <UserAvatar name={profile.name} image={image} className="size-20 text-2xl" />
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => input.current?.click()}><ImageUp aria-hidden="true" />{image ? t("changePhoto") : t("uploadPhoto")}</Button>
+      <div className="flex flex-wrap justify-center gap-1">
+        <Button type="button" variant="ghost" className="min-h-11 text-primary hover:text-primary" disabled={busy} onClick={() => input.current?.click()}><ImageUp aria-hidden="true" />{image ? t("changePhoto") : t("uploadPhoto")}</Button>
         {image && <Button type="button" variant="ghost" className="min-h-11 text-destructive hover:text-destructive" disabled={busy} onClick={() => void remove()}><Trash2 aria-hidden="true" />{t("removePhoto")}</Button>}
       </div>
       {problem && <p role="alert" className="text-center text-sm text-destructive">{problem}</p>}
     </div>
-    <div className="space-y-5">
-      <Field><FieldLabel htmlFor="profile-name">{t("name")}</FieldLabel>
-        <Input id="profile-name" className="min-h-11" value={profile.name} maxLength={100} autoComplete="name" required onChange={(event) => change({ name: event.target.value })} onBlur={flush} /></Field>
-      <Field><FieldLabel htmlFor="profile-bio">{t("bio")}</FieldLabel>
-        <Textarea id="profile-bio" className="min-h-24" value={profile.bio ?? ""} maxLength={500} placeholder={t("bioPlaceholder")} onChange={(event) => change({ bio: event.target.value })} onBlur={flush} /></Field>
-      <Field><FieldLabel htmlFor="profile-city">{t("city")}</FieldLabel>
-        <Input id="profile-city" className="min-h-11" value={profile.cityRegion ?? ""} maxLength={200} autoComplete="address-level2" onChange={(event) => change({ cityRegion: event.target.value })} onBlur={flush} /></Field>
-      <Field><FieldLabel htmlFor="profile-country">{t("country")}</FieldLabel>
-        <Input id="profile-country" className="min-h-11" value={profile.country ?? ""} maxLength={100} autoComplete="country-name" onChange={(event) => change({ country: event.target.value })} onBlur={flush} /></Field>
-      <SavedStatus state={saving} />
-    </div>
+    <FieldCard title={t("details")}>
+      <CardField label={t("name")}>{(id) => <Input id={id} className={cardControl} value={profile.name} maxLength={100} autoComplete="name" required onChange={(event) => change({ name: event.target.value })} onBlur={flush} />}</CardField>
+      <CardField label={t("bio")}>{(id) => <Textarea id={id} className={`${cardControl} min-h-20 resize-y`} value={profile.bio ?? ""} maxLength={500} placeholder={t("bioPlaceholder")} onChange={(event) => change({ bio: event.target.value })} onBlur={flush} />}</CardField>
+      <CardField label={t("city")}>{(id) => <Input id={id} className={cardControl} value={profile.cityRegion ?? ""} maxLength={200} autoComplete="address-level2" onChange={(event) => change({ cityRegion: event.target.value })} onBlur={flush} />}</CardField>
+      <CardField label={t("country")}>{(id) => <Input id={id} className={cardControl} value={profile.country ?? ""} maxLength={100} autoComplete="country-name" onChange={(event) => change({ country: event.target.value })} onBlur={flush} />}</CardField>
+    </FieldCard>
+    <SavedStatus state={saving} />
+    {communities !== null && <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [{ id: "communities", kind: "open", icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] }]} />}
+    <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground"><Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />{t("separate")}</p>
   </div>;
 }

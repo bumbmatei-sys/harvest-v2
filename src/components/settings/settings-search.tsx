@@ -15,10 +15,11 @@ export function matchesSetting(query: string, name: string, keywords: string) {
 /** Find any setting: a bottom sheet with a text box and the matching sections (client only, over the same registry as the list). */
 export function SettingsSearch({ open, onOpenChange, sections, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; sections: readonly SettingsSection[]; onSelect: (key: string) => void }) {
   const t = useTranslations("SettingsDialog"), [query, setQuery] = useState("");
-  // A section with screens is searched by its screens (each opens `section/screen`); a section without them by itself.
-  const entries = sections.flatMap((section) => screensOf(section.id).length > 0
-    ? screensOf(section.id).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${t(`search.keywords.${section.id}/${screen}`)}` }))
-    : [{ key: section.id, icon: section.icon, name: t(`sectionNames.${section.id}`), keywords: t(`search.keywords.${section.id}`) }]);
+  // Every section, and each of its screens (which open `section/screen`).
+  const entries = sections.flatMap((section) => [
+    { key: section.id as string, icon: section.icon, name: t(`sectionNames.${section.id}`), keywords: t(`search.keywords.${section.id}`) },
+    ...screensOf(section.id).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${t(`search.keywords.${section.id}/${screen}`)}` })),
+  ]);
   const found = entries.filter((entry) => matchesSetting(query, entry.name, entry.keywords));
   return <Sheet open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) setQuery(""); }}>
     <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-xl pb-[calc(1rem+env(safe-area-inset-bottom))]" data-settings-search-sheet="">

@@ -66,11 +66,11 @@ export function openSection(value: string | null, sections: readonly SettingsSec
 }
 export const settingsParam = "settings";
 /**
- * The screens one level below a section (Settings rework, Dec 2026): `?settings=account/email`. A section with screens opens a list of them; one without opens
- * its content directly. Purchases and receipts are an Account screen, Community profiles a Profile screen.
+ * The screens one level below a section (Settings rework, Dec 2026): `?settings=account/email`. The section page itself is the reference's screen of that name
+ * (Profile's personal details, Account's rows) and opens its screens from rows. Purchases and receipts are an Account screen, Community profiles a Profile screen.
  */
 export const settingsScreens = {
-  profile: ["personal", "communities"],
+  profile: ["communities"],
   account: ["email", "language", "purchases"],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 export type SettingsScreenKey = { [S in keyof typeof settingsScreens]: `${S}/${typeof settingsScreens[S][number]}` }[keyof typeof settingsScreens];

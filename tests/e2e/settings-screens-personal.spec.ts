@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// Settings rework, part 1: the nested screens of Profile and Account, and Appearance. 390 px screenshots are written only when HARVEST_SHOTS_DIR is set.
+// Settings rework, part 1: Profile and Account (the reference pages, with their screens one level down), and Appearance. 390 px screenshots are written only when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_SHOTS_DIR;
@@ -36,15 +36,12 @@ async function audit(page: Page, name: string, scheme: string) {
 const stored = async (page: Page) => (await page.request.get("/api/account/profile")).json();
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`Profile and Account lists and screens pass axe, ${scheme}`, async ({ page }) => {
+  test(`Profile and Account pages and screens pass axe, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await signIn(page);
     await open(page, "profile");
-    await expect(content(page).getByRole("button", { name: "Personal info" })).toBeVisible();
-    await expect(content(page).getByRole("button", { name: "Community profiles" })).toBeVisible();
-    await audit(page, "profile-list", scheme);
-    await open(page, "profile/personal");
     await expect(content(page).getByLabel("Display name")).toBeVisible();
+    await expect(content(page).getByRole("button", { name: "Community profiles" })).toBeVisible();
     await audit(page, "profile-personal", scheme);
     await open(page, "account");
     for (const name of ["Email address", "Language and region", "Purchases and receipts"]) await expect(content(page).getByRole("button", { name })).toBeVisible();
@@ -66,7 +63,7 @@ test("Personal info saves the bio and country by itself, and shows them again", 
   await signIn(page);
   // A new account has no name yet and the name cannot be empty, so a name is set first (as the profile specs do).
   expect((await page.request.put("/api/account/profile", { headers, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
-  await open(page, "profile/personal");
+  await open(page, "profile");
   await content(page).getByLabel("Bio").fill("Paul Grant serves at Grace Church.");
   await content(page).getByLabel("Country").fill("Romania");
   await content(page).getByLabel("City").fill("Cluj");
@@ -77,7 +74,7 @@ test("Personal info saves the bio and country by itself, and shows them again", 
 
 test("the photo is cropped to WebP in the browser, stored, shown, and removable", async ({ page }) => {
   await signIn(page);
-  await open(page, "profile/personal");
+  await open(page, "profile");
   await content(page).locator('input[type="file"]').setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
   await expect.poll(async () => (await stored(page)).image).toMatch(/^\/api\/account\/photo\/.+\?v=[0-9a-f]{12}$/);
   const image = (await stored(page)).image as string, response = await page.request.get(image);
@@ -115,6 +112,6 @@ test("Purchases and receipts open from Account, and search finds the screens", a
   await open(page, "home");
   await page.getByRole("button", { name: "Search settings" }).first().click();
   await page.getByPlaceholder("Find a setting").fill("country");
-  await page.getByRole("button", { name: "Personal info" }).click();
-  await expect(page).toHaveURL(/settings=profile%2Fpersonal|settings=profile\/personal/);
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]settings=profile(&|$)/);
 });

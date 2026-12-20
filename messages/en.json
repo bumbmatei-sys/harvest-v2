@@ -6345,8 +6345,22 @@
       "name": "Display name",
       "bio": "Bio",
       "bioPlaceholder": "Tell us a little about yourself",
+      "details": "Personal details",
+      "otherProfiles": "Other profiles",
+      "separate": "Your personal details stay separate from ministry contact records.",
       "city": "City",
       "country": "Country"
+    },
+    "account": {
+      "signIn": "Sign-in",
+      "authentication": "Authentication",
+      "emailCode": "Email code",
+      "preferences": "Account preferences",
+      "automatic": "Browser language",
+      "information": "Account information",
+      "accountType": "Account type",
+      "personal": "Personal",
+      "note": "Your email is used to sign in to both your personal account and ministry workspaces."
     },
     "email": {
       "current": "Email address",
@@ -6369,6 +6383,8 @@
       "loadFailed": "Could not load your settings.",
       "retry": "Try again",
       "language": "Language",
+      "appLanguage": "App language",
+      "regional": "Regional preferences",
       "automatic": "Use browser language",
       "timeZone": "Time zone",
       "deviceTimeZone": "Use this device's time zone"
@@ -6390,7 +6406,6 @@
       "support": "Support"
     },
     "screens": {
-      "profile/personal": "Personal info",
       "profile/communities": "Community profiles",
       "account/email": "Email address",
       "account/language": "Language and region",
@@ -6535,12 +6550,11 @@
       "placeholder": "Find a setting",
       "none": "No matching settings",
       "keywords": {
-        "profile/personal": "photo avatar picture display name bio biography city country",
         "profile/communities": "community profile links visibility display name",
         "account/email": "sign in email change address verification code",
         "account/language": "language region time zone locale",
         "account/purchases": "receipts orders courses payments purchases",
-        "profile": "name photo bio community links country city",
+        "profile": "photo avatar picture display name bio biography city country community links",
         "account": "email language city sign in",
         "appearance": "theme colour color mode dark light night day",
         "notifications": "alerts reminders tasks email push",

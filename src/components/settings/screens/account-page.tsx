@@ -1,0 +1,31 @@
+"use client";
+import { Globe, KeyRound, Mail, Receipt, UserRound } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { SettingsList } from "@/components/settings/settings-list";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAccountProfile } from "@/hooks/use-account-profile";
+
+/**
+ * Account, as in the Settings reference: Sign-in (the email address, which opens its change screen, and how you sign in), Account preferences (Language and region,
+ * Purchases and receipts) and Account information. Security and devices come with the Privacy and security section.
+ */
+export function AccountPage({ onOpen }: { onOpen: (key: string) => void }) {
+  const t = useTranslations("SettingsScreens.account"), list = useTranslations("SettingsDialog.screens"), languages = useTranslations("Profile"), { state } = useAccountProfile();
+  if (state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>;
+  const profile = state.status === "ready" ? state.profile : null;
+  const language = profile?.locale ? languages(`languages.${profile.locale as "en"}`) : t("automatic");
+  return <div className="max-w-xl space-y-5" data-settings-screen="account">
+    <SettingsList groups={[
+      { id: "sign-in", label: t("signIn"), rows: [
+        { id: "email", kind: "open", icon: Mail, label: list("account/email"), value: profile?.email, onSelect: () => onOpen("account/email") },
+        { id: "authentication", kind: "value", icon: KeyRound, label: t("authentication"), value: t("emailCode") },
+      ] },
+      { id: "preferences", label: t("preferences"), rows: [
+        { id: "language", kind: "open", icon: Globe, label: list("account/language"), value: language, onSelect: () => onOpen("account/language") },
+        { id: "purchases", kind: "open", icon: Receipt, label: list("account/purchases"), onSelect: () => onOpen("account/purchases") },
+      ] },
+      { id: "information", label: t("information"), rows: [{ id: "type", kind: "value", icon: UserRound, label: t("accountType"), value: t("personal") }] },
+    ]} />
+    <p className="px-1 text-xs text-muted-foreground">{t("note")}</p>
+  </div>;
+}

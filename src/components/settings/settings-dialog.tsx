@@ -4,7 +4,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { phoneSettingsQuery, screensOf, sectionsForContext, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
+import { phoneSettingsQuery, sectionsForContext, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -19,8 +19,8 @@ import { SettingsNav } from "@/components/settings/settings-nav";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { ConnectionsPanel, MinistryPanel } from "@/components/settings/settings-panels";
 import { ProfilePanel } from "@/components/settings/profile-panel";
-import { SectionScreenList } from "@/components/settings/settings-screens";
-import { PersonalProfileScreen } from "@/components/settings/screens/personal-profile-screen";
+import { ProfilePage } from "@/components/settings/screens/profile-page";
+import { AccountPage } from "@/components/settings/screens/account-page";
 import { EmailChangeScreen } from "@/components/settings/screens/email-change-screen";
 import { LanguageRegionScreen } from "@/components/settings/screens/language-region-screen";
 import { ArrowLeft } from "lucide-react";
@@ -78,8 +78,8 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
         {section && <>
           {!detail && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
           <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
-          {screensOf(section).length > 0 && !screen && <SectionScreenList section={section} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "profile" && screen === "personal" && <PersonalProfileScreen />}
+          {section === "profile" && !screen && <ProfilePage communities={shell.settings.communities?.length ?? null} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "account" && !screen && <AccountPage onOpen={(key) => guard(() => onSection(key))} />}
           {section === "profile" && screen === "communities" && <ProfilePanel communities={shell.settings.communities ?? []} userId={shell.settings.userId} guard={guard} onDirtyChange={setDirty} />}
           {section === "account" && screen === "email" && <EmailChangeScreen />}
           {section === "account" && screen === "language" && <LanguageRegionScreen />}

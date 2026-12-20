@@ -123,7 +123,7 @@ describe("settings screens", () => {
   });
   it("puts Purchases and receipts under Account and Community profiles under Profile", () => {
     expect(screensOf("account")).toEqual(["email", "language", "purchases"]);
-    expect(screensOf("profile")).toEqual(["personal", "communities"]);
+    expect(screensOf("profile")).toEqual(["communities"]);
     expect(screensOf("appearance")).toEqual([]);
   });
 });
