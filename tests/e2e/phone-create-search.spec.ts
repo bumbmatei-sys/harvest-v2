@@ -56,6 +56,12 @@ test("phone create sheet and global search", async ({ page }) => {
   expect(await rows.count()).toBeGreaterThan(3);
   expect(await rows.evaluateAll((nodes) => nodes.every((node) => (node as HTMLAnchorElement).getAttribute("href")?.startsWith("/workspaces/")))).toBe(true);
   // Each row: a coloured 37px app tile, the action's name and a one-line description.
+  // No row is highlighted until there is hover or keyboard focus; the first key press shows the focused row.
+  const background = (locator: ReturnType<typeof page.locator>) => locator.evaluate((node) => getComputedStyle(node).backgroundColor);
+  await page.mouse.move(5, 5);
+  expect(await background(create.locator("[data-create-kind]").first())).toBe("rgba(0, 0, 0, 0)");
+  await create.getByRole("combobox").press("ArrowDown");
+  expect(await background(create.locator("[data-create-kind]").nth(1))).not.toBe("rgba(0, 0, 0, 0)");
   const personRow = create.locator("[data-create-kind='person']");
   await expect(personRow).toContainText("Save someone you've just met");
   const tile = (await personRow.locator("span[aria-hidden='true']").first().boundingBox())!;

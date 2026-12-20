@@ -35,11 +35,11 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
   side?: "bottom" | "left";
 }) {
   const t = useTranslations("ComponentsAppShell");
-  const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [phoneSheet, setPhoneSheet] = useState(false);
+  const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [phoneSheet, setPhoneSheet] = useState(false), [keyboard, setKeyboard] = useState(false);
   const id = useId(), router = useRouter();
   const shown = useMemo(() => filterPhoneCreate(groups, query, (key) => t(key)), [groups, query, t]);
   if (!groups.length) return null;
-  const close = (value: boolean) => { setOpen(value); if (!value) setQuery(""); };
+  const close = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setKeyboard(false); } };
   // The unified phone opens the same shared bottom sheet as every other menu (founder, 19 Dec 2026): decided when the menu opens, so nothing differs between server and client.
   const opener = trigger ?? <PhoneCreateButton label={t("phoneCreate")} />;
   const phoneOpener = side === "bottom" ? React.cloneElement(opener as React.ReactElement<{ onClick?: (event: React.MouseEvent) => void }>, { onClick: (event: React.MouseEvent) => {
@@ -50,12 +50,12 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
     <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="h-[92dvh] max-h-[92dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       {/* shadcn Command (cmdk) draws the search and the list; the filtering is ours (group and label, `filterPhoneCreate`). */}
-      <Command shouldFilter={false} className="h-auto min-h-0 flex-1 bg-transparent">
+      <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
         <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery}
           wrapperClassName="mb-2 h-11 rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)]" />
         <CommandList className="max-h-none flex-1 overflow-y-auto">
           {shown.flatMap((group) => group.items.map(({ id: kind, href, label, text, icon: Icon }) => <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
-            onSelect={() => { close(false); router.push(href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] data-[selected=true]:bg-[var(--hv-icon-hover)]">
+            onSelect={() => { close(false); router.push(href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]">
             <Link href={href} onClick={() => close(false)} data-create-kind={kind} data-create-group={group.id} aria-label={text ?? t(label)}>
               <AppTile app={{ icon: Icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className="size-[37px] rounded-[11px]" />
               <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{text ?? t(label)}</span>

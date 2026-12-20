@@ -23,7 +23,8 @@ import type { PhoneSearchHit, PhoneSearchKind } from "@/server/phone-search";
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
 const recordIcon: Record<PhoneSearchKind, LucideIcon> = { person: UserRound, organization: Building2, task: ListChecks, doc: FileText, file: FolderOpen };
-const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] data-[selected=true]:bg-[var(--hv-icon-hover)]";
+/** No row is highlighted until there is hover or keyboard focus (cmdk selects the first row by itself; its highlight shows only after a key press). */
+const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]";
 
 /**
  * The phone's global search (navigation reference "Search"): a full-height sheet. Without a query it suggests the open screen's apps first; with one it lists apps whose
@@ -32,7 +33,7 @@ const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] data-[selected=tr
  */
 function PhoneSearchSheet({ tabs, tenantId, className, apps: appList, scope }: { tabs: PhoneTab[]; tenantId?: string; className: string; apps: readonly PhoneApp[]; scope?: string }) {
   const t = useTranslations("ComponentsAppShell");
-  const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[] } | null>(null);
+  const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [keyboard, setKeyboard] = useState(false), [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[] } | null>(null);
   const router = useRouter(), wanted = query.trim();
   useEffect(() => {
     if (!tenantId || !open || wanted.length < 2) return;
@@ -56,12 +57,12 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList, scope }: {
   }, [tabs, query, wanted, t]);
   const records = found && found.q === wanted ? found.hits : [];
   const empty = apps.length === 0 && records.length === 0 && pages.length === 0;
-  const done = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setFound(null); } };
+  const done = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setFound(null); setKeyboard(false); } };
   return <PhoneSheet open={open} onOpenChange={done}>
     <PhoneSheetTrigger asChild><button type="button" data-phone-search="" aria-label={t("phoneSearch")} className={cn(className, "flex h-11 min-w-0 flex-1 items-center gap-[9px] rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)] px-3 text-left text-sm text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Search aria-hidden="true" className="size-[19px] shrink-0" /><span className="truncate">{t("phoneSearchPill")}</span></button></PhoneSheetTrigger>
     <PhoneSheetContent title={t("phoneSearchTitle")} closeLabel={t("phoneBack")} data-phone-search-menu="" className="h-[92dvh] max-h-[92dvh]">
       {/* shadcn Command (cmdk): the search field and the grouped list; the matching is ours (pages by name here, records from the server). */}
-      <Command shouldFilter={false} className="h-auto min-h-0 flex-1 bg-transparent">
+      <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
         <CommandInput autoFocus aria-label={t("phoneSearch")} placeholder={scope ? t("phoneSearchScoped", { page: scope }) : t("phoneSearchHarvest")} value={query} onValueChange={setQuery}
           wrapperClassName="mb-2 h-11 rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)]" />
         <CommandList className="max-h-none flex-1 overflow-y-auto">
