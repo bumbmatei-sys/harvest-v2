@@ -29,6 +29,18 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
     observer.observe(row);
     return () => { row.removeEventListener("scroll", update); observer.disconnect(); };
   }, [fadeEnd, chips.length]);
+  // Choosing a chip scrolls the row only as far as the open chip needs, never past the row's start (the browser's own focus scroll can push the first chips out of view).
+  const activeId = chips.find((chip) => chip.active)?.id;
+  useEffect(() => {
+    const row = ref.current, open = row?.querySelector<HTMLElement>('[aria-pressed="true"], [aria-current="page"]');
+    if (!row || !open) return;
+    const frame = requestAnimationFrame(() => {
+      const edge = row.getBoundingClientRect(), chip = open.getBoundingClientRect();
+      if (chip.right > edge.right - 12) row.scrollLeft += chip.right - (edge.right - 12);
+      else if (chip.left < edge.left + 12) row.scrollLeft = Math.max(0, row.scrollLeft - (edge.left + 12 - chip.left));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeId]);
   return (
     <nav
       ref={ref}
