@@ -42,7 +42,11 @@ BEGIN
   -- The resets blank app.user_id too; put the caller's own verified id back so the row policy sees the same person.
   PERFORM set_config('app.user_id', actor, true);
   PERFORM set_config('app.church_directory_read', 'on', true);
-  SELECT true INTO listed FROM public.church_directory_entries e WHERE e.tenant_id = p_tenant AND e.opted_in AND e.verified_at IS NOT NULL;
+  -- The same predicate as church_directory_search: opted in, verified, published profile with a public name, so only a church the person can see can be followed.
+  SELECT true INTO listed FROM public.church_directory_entries e
+    JOIN public.ministry_profiles p ON p.tenant_id = e.tenant_id AND p.published
+    JOIN public.ministry_profile_fields n ON n.tenant_id = e.tenant_id AND n.field = 'name' AND n.visibility = 'public'
+    WHERE e.tenant_id = p_tenant AND e.opted_in AND e.verified_at IS NOT NULL;
   IF listed THEN
     INSERT INTO public.church_follows (user_id, tenant_id) VALUES (actor, p_tenant) ON CONFLICT DO NOTHING;
   END IF;

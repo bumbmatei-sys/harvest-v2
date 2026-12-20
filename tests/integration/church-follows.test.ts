@@ -5,7 +5,7 @@ import { users } from "../../src/db/schema";
 import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
 import { listChurches, setChurchFollow } from "../../src/server/personal-churches";
 import { staffVerifyChurch } from "../../src/server/platform/church-directory";
-import { saveMinistryProfile } from "../../src/server/ministry-profile";
+import { readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
@@ -39,6 +39,14 @@ it("follows only a verified, listed church; each person has their own follows; t
   expect((await listChurches(f.db, ann)).items[0].following).toBe(true);
   await setChurchFollow(f.db, ann, { tenantId: tenant, follow: false });
   expect((await listChurches(f.db, ann)).items[0].following).toBe(false);
+  // A verified, opted-in church whose profile is unpublished is not in the directory, so it cannot be followed either.
+  const version = async () => (await readMinistryProfile(f.db, owner, tenant) as { version: number }).version;
+  await saveMinistryProfile(f.db, owner, tenant, { version: await version(), published: false });
+  await setChurchDirectoryOptIn(f.db, owner, tenant, { optedIn: true });
+  await expect(setChurchFollow(f.db, bob, { tenantId: tenant, follow: true })).rejects.toMatchObject({ status: 404 });
+  await saveMinistryProfile(f.db, owner, tenant, { version: await version(), published: true });
+  await expect(setChurchFollow(f.db, bob, { tenantId: tenant, follow: true })).resolves.toMatchObject({ following: true });
+  await setChurchFollow(f.db, bob, { tenantId: tenant, follow: false });
   // Unlisting hides the church from the list while the follow row is kept private to its owner.
   await setChurchFollow(f.db, ann, { tenantId: tenant, follow: true });
   await setChurchDirectoryOptIn(f.db, owner, tenant, { optedIn: false });
