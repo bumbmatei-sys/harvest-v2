@@ -370,6 +370,15 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await expect(rows.getByTestId("assigned-marker")).toHaveCount(0);
     await chips.getByRole("button", { name: "All" }).click();
     await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    // Resolved (Done) is the other folder the chips no longer carry: it stays reachable in the same sheet, ticked while it is on.
+    await filterButton.click();
+    await expect(page.getByTestId("filter-pane").getByTestId("folder-unassigned")).toBeVisible();
+    await page.getByTestId("filter-pane").getByTestId("folder-done").click();
+    await expect(page.getByTestId("filter-pane")).toBeHidden();
+    expect(await filtersActive()).toBe(true);
+    await chips.getByRole("button", { name: "All" }).click();
+    await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(await filtersActive()).toBe(false);
 
     // The filter sheet: Channels (All channels, then each account with its network mark), then the type, then the folders (the notes search sits in the list header).
     await filterButton.click();
