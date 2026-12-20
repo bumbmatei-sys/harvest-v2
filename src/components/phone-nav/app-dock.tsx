@@ -62,7 +62,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const title = mode === "ministry" ? t("phoneAppsMinistry") : t("phoneAppsPersonal");
   const pin = (id: string) => onPinnedChange(pinned.includes(id) ? pinned.filter((value) => value !== id) : [...pinned, id]);
   return <>
-    {expanded && <div data-app-shade="" aria-hidden="true" onClick={toggle} className="fixed inset-0 z-30 bg-[var(--hv-shade)] lg:hidden" />}
+    {expanded && <div data-app-shade="" aria-hidden="true" onClick={toggle} className="fixed inset-0 z-30 bg-[var(--hv-shade)] backdrop-blur-[3px] lg:hidden" />}
     <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[100px] bg-[linear-gradient(transparent,color-mix(in_srgb,var(--hv-fade)_94%,transparent)_75%)] lg:hidden" />
     <div ref={root} data-phone-dock="" data-app-dock={mode} data-unified-dock=""
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-end gap-2.5 pb-[calc(15px+env(safe-area-inset-bottom))] pl-[calc(15px+env(safe-area-inset-left))] pr-[calc(15px+env(safe-area-inset-right))] lg:hidden">

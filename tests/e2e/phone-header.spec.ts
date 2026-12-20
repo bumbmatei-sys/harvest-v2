@@ -24,6 +24,12 @@ async function checks(page: Page, name: string) {
   }
   await scheme(page, "light");
 }
+/** The page behind a sheet is dimmed like the reference: #000 at 60% with a 3px blur, the same overlay for every phone sheet. */
+async function dimmed(page: Page, selector = "[data-slot='sheet-overlay']") {
+  const style = await page.locator(selector).last().evaluate((node) => { const css = getComputedStyle(node); return { background: css.backgroundColor, filter: css.backdropFilter }; });
+  expect(style.background, "overlay background").toBe("rgba(0, 0, 0, 0.6)");
+  expect(style.filter, "overlay backdrop-filter").toBe("blur(3px)");
+}
 const small = (page: Page, scope: string) => page.locator(`${scope} :is(a, button)`).evaluateAll((nodes) => nodes.filter((n) => { const b = n.getBoundingClientRect(); return b.width > 0 && (b.height < 43.5 || b.width < 43.5) && getComputedStyle(n).visibility !== "hidden"; }).map((n) => (n.getAttribute("aria-label") ?? n.textContent ?? "").slice(0, 30)));
 
 test("phone header: Home identity, search and customize; a tool's title and page picker; the switcher and account sheets", async ({ page }) => {
@@ -51,6 +57,7 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await row.locator("[data-phone-identity]").click();
   const switcher = page.locator("[data-phone-switcher]");
   await expect(switcher.getByRole("heading", { name: "Switch account" })).toBeVisible();
+  await dimmed(page);
   await expect(switcher.getByRole("link", { name: /Personal app/ })).toHaveAttribute("href", "/account/welcome");
   await expect(switcher.getByRole("link", { name: /Grace Community Church/ })).toHaveAttribute("aria-current", "true");
   await expect(switcher.getByRole("link", { name: /Start|Create/ })).toHaveCount(0);
@@ -70,6 +77,7 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await row.locator("[data-phone-account]").click();
   const account = page.locator("[data-phone-account-sheet]");
   await expect(account.locator("[data-account-identity]")).toContainText("Paul Grant");
+  await dimmed(page);
   expect((await account.locator("[data-account-identity] span").first().boundingBox())!.width).toBe(48);
   await expect(row.locator("[data-phone-account] [data-online]")).toBeVisible();
   for (const name of ["Switch ministry", "Settings", "Customize Home", "Notifications", "Help and support", "Sign out"]) await expect(account.getByRole(name === "Help and support" ? "link" : "button", { name: new RegExp(`^${name}`) })).toBeVisible();
@@ -91,6 +99,7 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await row.locator("[data-phone-account]").click();
   await account.getByRole("button", { name: /^Customize Home/ }).click();
   await expect(page.getByRole("dialog", { name: "Customize Home" })).toBeVisible();
+  await dimmed(page);
   await page.keyboard.press("Escape");
   await page.locator("[data-phone-customize]").click();
   await expect(page.getByRole("dialog", { name: "Customize Home" })).toBeVisible();

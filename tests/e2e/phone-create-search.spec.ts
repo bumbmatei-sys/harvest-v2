@@ -23,6 +23,12 @@ async function checks(page: Page, name: string) {
   }
   await scheme(page, "light");
 }
+/** The page behind a sheet is dimmed like the reference: #000 at 60% with a 3px blur, the same overlay for every phone sheet. */
+async function dimmed(page: Page, selector = "[data-slot='sheet-overlay']") {
+  const style = await page.locator(selector).last().evaluate((node) => { const css = getComputedStyle(node); return { background: css.backgroundColor, filter: css.backdropFilter }; });
+  expect(style.background, "overlay background").toBe("rgba(0, 0, 0, 0.6)");
+  expect(style.filter, "overlay backdrop-filter").toBe("blur(3px)");
+}
 const small = (page: Page, scope: string) => page.locator(`${scope} :is(a, button)`).evaluateAll((nodes) => nodes.filter((n) => { const b = n.getBoundingClientRect(); return b.width > 0 && (b.height < 43.5 || b.width < 43.5) && getComputedStyle(n).visibility !== "hidden"; }).map((n) => (n.getAttribute("aria-label") ?? n.textContent ?? "").slice(0, 30)));
 
 
@@ -43,6 +49,7 @@ test("phone create sheet and global search", async ({ page }) => {
   await page.locator("[data-phone-create]").click();
   const create = page.locator("[data-slot='phone-sheet']");
   await expect(create.getByRole("heading", { name: "Create" })).toBeVisible();
+  await dimmed(page);
   const height = (await create.boundingBox())!.height;
   expect(height).toBeGreaterThan(844 * 0.85);
   const rows = create.locator("[data-create-kind]");
@@ -68,6 +75,7 @@ test("phone create sheet and global search", async ({ page }) => {
   await page.locator("[data-phone-search-row] [data-phone-search]").click();
   const search = page.locator("[data-phone-search-menu]");
   await expect(search.getByRole("heading", { name: "Search" })).toBeVisible();
+  await dimmed(page);
   await expect(search.locator("[data-search-group='apps']")).toBeVisible();
   await checks(page, "search");
   await search.getByRole("combobox").fill("Marta");
