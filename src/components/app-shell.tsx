@@ -10,11 +10,10 @@ import { resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, type UnifiedDe
 import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
 import { SectionPageMenu } from "@/components/shell/section-page-menu";
 import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
+import { userKey } from "@/lib/scroll-memory";
 import { MinistryPhoneDock } from "@/components/phone-nav/ministry-dock";
 import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
 import { PhoneBackButton, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
-import { useSectionSwipe } from "@/components/phone-nav/section-swipe";
-import { SectionPlaceholder } from "@/components/phone-nav/section-placeholder";
 import { ScrollMemory } from "@/components/scroll-memory";
 import { RouteSkeleton } from "@/components/route-skeleton";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
@@ -390,8 +389,6 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.
   const pills = Boolean(dock?.tab && dock.tab.sections.length > 0);
-  const swipe = useSectionSwipe(dock?.tab ?? null, pathname);
-  const { attachSurface, attachPlaceholder, enabled: swipeEnabled } = swipe;
   async function signOut() {
     setBusy(true); setError("");
     try {
@@ -454,7 +451,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList></Breadcrumb>
-        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} pageMenu={Boolean(unifiedPhone)} className={unifiedPhone ? "order-last mt-2 basis-full" : undefined} />}
+        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} pageMenu={Boolean(unifiedPhone)} className={unifiedPhone ? "order-last mt-2 basis-full" : undefined} />}
         {phone && !pills && <PhonePageTitle pathname={pathname} />}
         <ShellHeaderSlot className={phone ? "max-lg:empty:hidden" : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>
@@ -472,8 +469,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {phone && !pills && <span aria-hidden="true" className="size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
       </header>
       <ScrollMemory user={email} />
-      {/* Phone section swipe: sideways drags belong to the page, up-and-down and pinch stay with the browser. The pills it moves sit in the header. */}
-      <main ref={attachSurface} id="main-content" data-section-swipe-surface={swipeEnabled ? "" : undefined} className={cn("min-h-0 flex-1 overflow-y-auto", swipeEnabled && "max-lg:touch-pan-y max-lg:touch-pinch-zoom")}>
+      <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">
         {/* Workspace screens use the full width beside the sidebar with compact gutters
             (16px, 24px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}
@@ -483,12 +479,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           {children}
         </div>
       </main>
-      {/* What a section swipe or pill tap shows until the new section has rendered, so the release never waits on the server. Rendered whenever
-          the phone menu is, so a change never loses it. */}
-      {dock && <SectionPlaceholder handle={attachPlaceholder} label={t("loadingSection")} />}
     </SidebarInset>
     <SidePane />
-    {dock && selected && workspace && <MinistryPhoneDock tenantId={selected} user={memoryUser ?? email} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={createGroups} />}
+    {dock && selected && workspace && <MinistryPhoneDock tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={createGroups} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;

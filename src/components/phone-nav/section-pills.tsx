@@ -7,7 +7,6 @@ import { Building2, ChartColumn, Check, ChevronDown, Heart, Table, Target, Uploa
 import type { PhoneSection, PhoneTab } from "@/lib/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import type { SectionSwipe } from "./section-swipe";
 import { PhoneSectionPillsEarlier } from "./section-pills-earlier";
 
 /**
@@ -22,7 +21,7 @@ const tabOpen = "font-[650] text-[var(--hv-tab-active)] after:absolute after:ins
 /** The page menu's icons from the founder's reference (the registry's own icons stay for every other menu). */
 const menuIcons: Record<string, LucideIcon> = { people: UsersRound, companies: Building2, pipelines: Table, volunteers: Heart, imports: Upload, newsletterAudience: Target, crmReports: ChartColumn };
 
-function SectionTab({ section, index, pageMenu, select }: { section: PhoneSection; index: number; pageMenu: boolean; select?: SectionSwipe["select"] }) {
+function SectionTab({ section, index, pageMenu }: { section: PhoneSection; index: number; pageMenu: boolean }) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false);
   const menu = pageMenu && section.active && section.items.length > 1;
@@ -33,7 +32,7 @@ function SectionTab({ section, index, pageMenu, select }: { section: PhoneSectio
   return <li className="relative shrink-0">
     <Link href={section.href} prefetch={false} aria-current={section.active ? "page" : undefined} data-phone-section-segment="" data-section-pill={index} data-section-page-menu={menu ? "" : undefined}
       aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} aria-label={menu ? t("navChoosePage", { page: name }) : undefined} data-state={menu ? (open ? "open" : "closed") : undefined}
-      onClick={(event) => { if (menu) { event.preventDefault(); setOpen((value) => !value); } else select?.(index, event); }} className={cn(tab, section.active && tabOpen, "group/tab")}>
+      onClick={(event) => { if (menu) { event.preventDefault(); setOpen((value) => !value); } }} className={cn(tab, section.active && tabOpen, "group/tab")}>
       <span>{name}</span>{menu && <ChevronDown aria-hidden="true" className="transition-transform duration-200 group-data-[state=open]/tab:rotate-180" />}
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
@@ -54,17 +53,14 @@ function SectionTab({ section, index, pageMenu, select }: { section: PhoneSectio
   </li>;
 }
 
-export function PhoneSectionPills({ tab: destination, swipe, className, pageMenu = false }: { tab: PhoneTab; swipe?: SectionSwipe; className?: string; /** The unified menu: the open tab is the section's page menu. */ pageMenu?: boolean }) {
+export function PhoneSectionPills({ tab: destination, className, pageMenu = false }: { tab: PhoneTab; className?: string; /** The unified menu: the open tab is the section's page menu. */ pageMenu?: boolean }) {
   const t = useTranslations("ComponentsAppShell");
   if (!destination.sections.length) return null;
   // The earlier menus (HARVEST_UNIFIED_NAV=disabled) keep their own pill row, as before.
-  if (!pageMenu) return <PhoneSectionPillsEarlier tab={destination} swipe={swipe} />;
-  const { attachList, attachIndicator, select } = swipe ?? {};
+  if (!pageMenu) return <PhoneSectionPillsEarlier tab={destination} />;
   return <nav aria-label={t("phoneSections")} data-phone-sections className={cn("min-w-0 flex-1 lg:hidden", className)}>
-    <ul ref={attachList} className={cn("group/pills relative flex h-[45px] items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", destination.sections.length > 3 ? "justify-between gap-2" : "justify-start gap-6")}>
-      {attachIndicator && <li ref={attachIndicator} aria-hidden="true" data-section-indicator
-        className="pointer-events-none absolute bottom-0 left-0 h-[2.5px] origin-left rounded-[4px] bg-[var(--hv-underline)] opacity-0 group-data-[indicator=ready]/pills:opacity-100" />}
-      {destination.sections.map((section, index) => <SectionTab key={section.id} section={section} index={index} pageMenu={pageMenu} select={select} />)}
+    <ul className={cn("group/pills relative flex h-[45px] items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", destination.sections.length > 3 ? "justify-between gap-2" : "justify-start gap-6")}>
+      {destination.sections.map((section, index) => <SectionTab key={section.id} section={section} index={index} pageMenu={pageMenu} />)}
     </ul>
   </nav>;
 }
