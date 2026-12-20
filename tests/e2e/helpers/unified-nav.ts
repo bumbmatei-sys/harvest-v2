@@ -108,9 +108,11 @@ export async function moreFilters(page: Page) {
  * filter behind •••: the ••• button, its "Sort & filter" row, then "More filters" (a no-op where the builder opened directly).
  */
 export async function openFilters(page: Page) {
-  const button = page.getByRole("button", { name: "Filters", exact: true });
-  if (await button.isVisible().catch(() => false)) await button.click();
-  else { await page.locator("main [data-phone-more]").click(); await page.getByRole("button", { name: "Sort & filter", exact: true }).click(); }
+  // Decided by the screen size, not by what is drawn yet (the builder hydrates after the first paint): the unified phone has no filter button.
+  if (unifiedNavOn && onPhone(page)) {
+    await page.locator("main [data-phone-more]").click();
+    await page.getByRole("button", { name: "Sort & filter", exact: true }).click();
+  } else await page.getByRole("button", { name: "Filters", exact: true }).click();
   await moreFilters(page);
 }
 /** A control the unified phone hides behind its floating button (the list header's add): clicks it like the floating button does. */
