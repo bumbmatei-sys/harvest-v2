@@ -6,7 +6,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
+import { closePageMenu, phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M22 (founder approval of 11 Dec 2026, area 10, reuse only): the Store Dashboard on phones, first pill of Selling, with the Start selling
 // card, the three start steps (Payments greyed) and the Tools grid, at 390 and 360, light and dark (axe, 44px targets, no sideways scroll); desktop at 1440
@@ -55,6 +55,7 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
   await phone.goto(`${root}/store`);
   await expect(await phonePageEntry(phone)).toHaveText("Dashboard");
   await expect(await phonePageEntry(phone, "Dashboard")).toHaveAttribute("aria-current", "page");
+  await closePageMenu(phone);
 
   // Nothing set up yet: the Start selling card (no row of page links: the kinds are the Tools below), every step to do (Payments greyed, not a link), and the Tools.
   for (const width of [390, 360]) {
