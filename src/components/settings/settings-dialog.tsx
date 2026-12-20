@@ -93,7 +93,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "calendar" && <CalendarPanel />}
           {section === "ministries" && <MinistriesPanel />}
           {section === "privacy" && <PrivacyPanel shell={shell} />}
-          {section === "security" && <SecurityPanel shell={shell} />}
+          {section === "security" && <SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} />}
           {(section === "saved" || section === "help") && <PersonalLinksPanel kind={section} />}

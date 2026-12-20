@@ -60,8 +60,8 @@ export function PrivacyPanel({ shell }: { shell: SettingsShell }) {
       ...(permissions.length ? [rows("permissions", permissions, t("permissions"))] : []),
       rows("personal", [
         { id: "download", kind: "open", icon: Download, label: download.busy ? data("preparing") : data("download"), disabled: !download.hydrated || download.busy, onSelect: () => void download.download() },
-        { id: "delete-account", kind: "link", icon: Trash2, label: t("deleteAccount"), href: "/account/delete", destructive: true },
-      ], t("personalData")),
+      ], t("yourInformation")),
+      rows("actions", [{ id: "delete-account", kind: "link", icon: Trash2, label: t("deleteAccount"), href: "/account/delete", destructive: true }], t("accountActions")),
     ]} />
     {download.done && <p role="status" className="px-1 text-xs text-muted-foreground">{data("downloaded")}</p>}
     {download.error && <p role="alert" className="px-1 text-xs text-destructive">{download.error}</p>}
@@ -69,11 +69,11 @@ export function PrivacyPanel({ shell }: { shell: SettingsShell }) {
 }
 
 /** Security: this session's Sign out and Sign out everywhere (each device's own session list has no screen yet). */
-export function SecurityPanel({ shell }: { shell: SettingsShell }) {
+export function SecurityPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog"), everywhere = useSignOutEverywhere();
   return <div className="max-w-xl">
     <SettingsList groups={[rows("access", [
-      { id: "email", kind: "value", icon: Mail, label: t("home.email"), value: shell.email },
+      { id: "email", kind: "open", icon: Mail, label: t("panels.signInEmail"), value: shell.email, onSelect: () => onOpen("account/email") },
       ...(shell.onSignOut ? [{ id: "sign-out", kind: "open", icon: LogOut, label: t("home.signOut"), destructive: true, disabled: shell.signingOut, onSelect: shell.onSignOut } as const] : []),
       everywhere.row,
     ], t("panels.accountAccess"))]} />
