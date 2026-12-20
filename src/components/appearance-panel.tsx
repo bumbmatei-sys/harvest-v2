@@ -15,7 +15,7 @@ export function AppearancePanel({ tenantId, brandTheme, role, stacked = false }:
   const t = useTranslations("ComponentsAppearancePanel"), level = stacked ? 3 : 2;
   return <div className="space-y-5" data-appearance-panel>
     <SettingsSection id="appearance-mode" title={t("colorMode")} description={t("colorModeDescription")} stacked={stacked} level={level}><ColorModePicker /></SettingsSection>
-    <SettingsSection id="appearance-theme" title={t("theme")} description={t("themeDescription")} stacked={stacked} level={level}><ThemePicker /></SettingsSection>
+    <SettingsSection id="appearance-theme" title={t("theme")} description={t("themeDescription")} stacked={stacked} level={level}><ThemePicker threeAcross={stacked} /></SettingsSection>
     {tenantId && brandTheme && <SettingsSection id="appearance-ministry" title={t("workspaceTheme")} description={t("workspaceThemeDescription")} stacked={stacked} level={level}>
       <AppearanceForm tenantId={tenantId} current={brandTheme} writable={can(role ?? "", "settings:write")} />
     </SettingsSection>}

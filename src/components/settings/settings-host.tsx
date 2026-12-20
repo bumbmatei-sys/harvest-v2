@@ -5,9 +5,11 @@ import { useSearchParams } from "next/navigation";
 import type { Audience } from "@/lib/audience";
 import type { NavFeature } from "@/lib/navigation";
 import type { BrandTheme } from "@/lib/theme-registry";
-import { openSection, phoneSettingsQuery, resolveSettingsSections, settingsHome, settingsParam, settingsViewer, type SettingsSectionId, type ShellSettings } from "@/lib/settings-sections";
+import { openSection, phoneSettingsQuery, resolveSettingsSections, settingsHome, settingsParam, settingsViewer, splitSettingsKey, type ShellSettings } from "@/lib/settings-sections";
 import { SettingsContext, type SettingsOpener } from "@/components/settings/settings-context";
 import { useIdlePreload } from "@/hooks/use-idle-preload";
+// Static on purpose: the pop-up's own chunk is fetched lazily, and a stylesheet chunk requested while the device is offline rejects with an Event.
+import "@/components/settings/settings.css";
 
 // Phase 8 speed: the pop-up's sections (profile, members, church network, appearance, connections and more) are their own chunk, fetched while
 // the page is idle and drawn from the first time Settings opens, instead of being part of every ministry page's first load.
@@ -17,7 +19,7 @@ const SettingsDialog = dynamic(() => loadDialog().then((module) => module.Settin
 export type SettingsShell = { email: string; /** The name shown over the phone Settings list. */ name?: string; /** The shell's own sign out (the profile menu's); the phone list offers it. */ onSignOut?: () => void; signingOut?: boolean; tenantId?: string; ministryName?: string; role?: string; audience?: Audience | null; timeZone?: string; /** The open ministry's theme (Appearance). */ brandTheme?: BrandTheme; features: readonly NavFeature[]; settings: ShellSettings };
 
 /** Writes the section into the URL without a server round trip (Next keeps useSearchParams in step with the History API). */
-function writeSection(section: SettingsSectionId | typeof settingsHome | null) {
+function writeSection(section: string | null) {
   const url = new URL(window.location.href);
   if (section) url.searchParams.set(settingsParam, section); else url.searchParams.delete(settingsParam);
   window.history.replaceState(null, "", url);
@@ -51,16 +53,16 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
     if (shown !== address) {
       known.current = shown;
       writing.current = { value: shown };
-      writeSection(shown as SettingsSectionId | typeof settingsHome | null);
+      writeSection(shown);
     }
   });
-  const section = openSection(shown, sections);
+  const { section: named, screen: namedScreen } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named ? namedScreen : null;
   // Mounted from the first opening on (closing then animates as before); until then nothing of the pop-up is drawn or downloaded on the critical path.
   const [opened, setOpened] = useState(false);
   if (section !== null && !opened) setOpened(true);
   useIdlePreload(loadDialog);
   if (!opened && section === null) return null;
-  return <SettingsDialog open={section !== null} section={section} home={shown === settingsHome || (shown !== null && section !== shown)} sections={sections} shell={shell}
+  return <SettingsDialog open={section !== null} section={section} screen={screen} home={shown === settingsHome || (named !== null && section !== named)} sections={sections} shell={shell}
     onSection={setShown} onClose={() => setShown(null)}
     onCloseAutoFocus={(event) => { const target = returnRef.current; returnRef.current = null; if (target?.isConnected) { event.preventDefault(); target.focus(); } }} />;
 }

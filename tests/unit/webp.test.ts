@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { parseProfileWebp, photoMaxBytes } from "../../src/lib/webp";
+import { parseProfileWebp, photoMaxBytes, stripWebpMetadata } from "../../src/lib/webp";
 
 // The photo parser is the only gate between an upload and storage, so it is tested with files built to get past a careless check.
 let lossy: Buffer, lossless: Buffer;
@@ -78,5 +78,29 @@ describe("profile WebP parser", () => {
     expect(parseProfileWebp(Buffer.alloc(0))).toBeNull();
     const image = chunksOf(lossy).find((c) => c.kind === "VP8 ")!.data;
     expect(parseProfileWebp(riff(chunk("VP8 ", Buffer.concat([image, Buffer.alloc(photoMaxBytes)]))))).toBeNull();
+  });
+});
+
+describe("stripWebpMetadata (what the browser step does to Chrome's output)", () => {
+  const chromeLike = (image: Buffer) => riff(vp8x(0x20, 256, 256), chunk("ICCP", Buffer.alloc(456, 7)), chunk("VP8 ", image));
+  it("turns a Chrome-style VP8X + ICCP + VP8 file into one the server accepts", () => {
+    const image = chunksOf(lossy).find((c) => c.kind === "VP8 ")!.data, wrapped = chromeLike(image);
+    expect(parseProfileWebp(wrapped)).toBeNull();
+    const plain = stripWebpMetadata(wrapped)!;
+    expect(parseProfileWebp(plain)).toMatchObject({ width: 256, height: 256 });
+    expect(chunksOf(Buffer.from(plain)).map((c) => c.kind)).toEqual(["VP8 "]);
+  });
+  it("keeps an already plain file, odd-sized pictures and lossless pictures", () => {
+    expect(parseProfileWebp(stripWebpMetadata(lossy)!)).toMatchObject({ width: 256 });
+    expect(parseProfileWebp(stripWebpMetadata(lossless)!)).toMatchObject({ width: 64, height: 32 });
+  });
+  it("refuses alpha, animation, no picture, two pictures and non-WebP", () => {
+    const image = chunksOf(lossy).find((c) => c.kind === "VP8 ")!.data;
+    expect(stripWebpMetadata(riff(vp8x(0x10, 256, 256), chunk("VP8 ", image)))).toBeNull();
+    expect(stripWebpMetadata(riff(vp8x(0x02, 256, 256), chunk("VP8 ", image)))).toBeNull();
+    expect(stripWebpMetadata(riff(chunk("ALPH", Buffer.alloc(8)), chunk("VP8 ", image)))).toBeNull();
+    expect(stripWebpMetadata(riff(vp8x(0x20, 256, 256), chunk("ICCP", Buffer.alloc(8))))).toBeNull();
+    expect(stripWebpMetadata(riff(chunk("VP8 ", image), chunk("VP8 ", image)))).toBeNull();
+    expect(stripWebpMetadata(Buffer.from("not a webp at all, just text"))).toBeNull();
   });
 });

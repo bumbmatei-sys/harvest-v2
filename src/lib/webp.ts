@@ -51,3 +51,32 @@ export function parseProfileWebp(input: Uint8Array): WebpInfo | null {
   if (canvas && (canvas.width !== image.width || canvas.height !== image.height)) return null;
   return { ...image, bytes: n };
 }
+
+/**
+ * Rebuilds a browser-encoded WebP as a plain one: Chrome writes a `VP8X` header and an `ICCP` colour profile around the picture, which the server refuses.
+ * Keeps only the single `VP8 ` or `VP8L` picture chunk in a fresh RIFF (the colour is read as sRGB, as for any picture without a profile). Null when the
+ * input is not a WebP, has no picture, has more than one, or carries alpha or animation (the browser step paints an opaque background, so none is expected).
+ */
+export function stripWebpMetadata(input: Uint8Array): Uint8Array | null {
+  const b = input, n = b.length;
+  if (n < 20 || n > 4 * photoMaxBytes || text(b, 0) !== "RIFF" || text(b, 8) !== "WEBP" || u32(b, 4) !== n - 8) return null;
+  let at = 12, picture: Uint8Array | null = null;
+  while (at < n) {
+    if (at + 8 > n) return null;
+    const kind = text(b, at), size = u32(b, at + 4), start = at + 8, end = start + size, next = end + (size & 1);
+    if (next > n) return null;
+    if (kind === "VP8 " || kind === "VP8L") { if (picture) return null; picture = b.subarray(at, end + (size & 1)); }
+    else if (kind === "ALPH" || kind === "ANIM" || kind === "ANMF") return null;
+    else if (kind === "VP8X") { if (size !== 10 || (b[start] & 0x12) !== 0) return null; /* alpha 0x10 or animation 0x02 */ }
+    at = next;
+  }
+  if (!picture) return null;
+  const out = new Uint8Array(12 + picture.length);
+  out.set(b.subarray(0, 4), 0);
+  const length = 4 + picture.length;
+  out[4] = length & 255; out[5] = (length >> 8) & 255; out[6] = (length >> 16) & 255; out[7] = (length >>> 24) & 255;
+  out.set(b.subarray(8, 12), 8);
+  out.set(picture, 12);
+  if (picture.length % 2 !== 0) return null; // the chunk plus its zero pad is always even
+  return out;
+}

@@ -110,7 +110,8 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
     await expect(dialog.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
     await expect(dialog.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(13);
     await expect(dialog.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
-    await expect(dialog.getByRole("combobox", { name: "Ministry theme" })).toBeVisible();
+    // The ministry theme is not offered in the Settings pop-up (Settings rework, Dec 2026); the /appearance page still has it.
+    await expect(dialog.getByRole("combobox", { name: "Ministry theme" })).toHaveCount(0);
     await settleForAxe(page);
     await axe(page, `settings appearance ${mode}`);
     await page.screenshot({ path: `${evidence}/settings-appearance-1440-${mode}.png`, animations: "disabled" });

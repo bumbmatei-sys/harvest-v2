@@ -1,12 +1,15 @@
 /** Derived from Shadcn UI Kit item list-block2 (premium), registry retrieved 2026-12-05 (registry @shadcnuikit/list-block2, preview https://shadcnuikit.com/blocks/dashboard-ui/list; read from the registry JSON with the environment token), approved 2026-12-05 (phone Settings list): a small muted heading over a card of divided Item rows (icon tile, title, chevron) and a separate destructive row. Switch rows follow list-block3 (approved 2026-11-27). Kit layout and markup, rewritten as a shared Harvest list; local changes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
-import { useId } from "react";
+import { createContext, useContext, useId } from "react";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Switch } from "@/components/ui/switch";
+
+/** Inside the Settings pop-up the lists draw as the founder's reference (settings.css); elsewhere they keep the shared kit look. */
+export const ReferenceChrome = createContext(false);
 
 type RowBase = { id: string; label: string; icon: LucideIcon; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
 /** A row that opens something (`onSelect`), follows a link (`href`), turns a setting on or off (`checked`), or only shows a value. */
@@ -59,8 +62,30 @@ function ListRow({ item }: { item: SettingsListRow }) {
  * A grouped settings list (the phone Settings home and any other list of settings rows): a small muted heading over a rounded card of divided rows.
  * Each row has an icon tile, a label and either a muted value with a chevron, a switch, or a destructive action in red. Rows are 56px tall.
  */
+function ReferenceRow({ item }: { item: SettingsListRow }) {
+  const id = useId();
+  const tile = <span className="st-tile"><item.icon className="size-[18px]" aria-hidden="true" /></span>;
+  const label = <span className="st-grow"><span data-slot="item-title" className={cn("st-title", item.destructive && "text-destructive")}>{item.label}</span></span>;
+  const value = item.value ? <span className="st-value" data-settings-value="">{item.value}</span> : null;
+  const cls = item.destructive ? "st-item st-danger" : "st-item";
+  if (item.kind === "switch") return <label htmlFor={id} className={`${cls} st-switch-row`} data-settings-row={item.id}>{tile}{label}{value}<Switch id={id} checked={item.checked} disabled={item.disabled} onCheckedChange={item.onCheckedChange} className="after:absolute after:inset-0 after:content-['']" /></label>;
+  if (item.kind === "value") return <div className={cls} data-settings-row={item.id}>{tile}{label}{value}</div>;
+  const chevron = item.destructive ? null : <span className="st-chev"><ChevronRight className="size-[17px] rtl:rotate-180" aria-hidden="true" /></span>;
+  if (item.kind === "link") return <Link href={item.href} prefetch={false} className={cls} data-settings-row={item.id}>{tile}{label}{value}{chevron}</Link>;
+  return <button type="button" className={cls} onClick={item.onSelect} disabled={item.disabled} data-settings-row={item.id}>{tile}{label}{value}{chevron}</button>;
+}
+
 export function SettingsList({ groups, className }: { groups: readonly SettingsListGroup[]; className?: string }) {
-  const base = useId();
+  const base = useId(), reference = useContext(ReferenceChrome);
+  if (reference) return <div className={cn("flex w-full flex-col", className)} data-settings-list="">
+    {groups.filter((group) => group.rows.length > 0).map((group) => {
+      const heading = `${base}-${group.id}`;
+      return <section key={group.id} aria-labelledby={group.label ? heading : undefined} className="st-group" data-settings-group={group.id}>
+        {group.label && <h3 id={heading} className="st-group-title">{group.label}</h3>}
+        <div className="st-card">{group.rows.map((item) => <ReferenceRow key={item.id} item={item} />)}</div>
+      </section>;
+    })}
+  </div>;
   return <div className={cn("flex w-full flex-col gap-5", className)} data-settings-list="">
     {groups.filter((group) => group.rows.length > 0).map((group) => {
       const heading = `${base}-${group.id}`;
