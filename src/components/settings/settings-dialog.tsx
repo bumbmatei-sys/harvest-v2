@@ -107,7 +107,7 @@ export function SettingsDialog({ open, section, screen, home, sections, shell, o
 }
 
 function MinistryScreens({ ministry, screen, onOpen }: { ministry: MinistryShell; screen: string | null; onOpen: (key: string) => void }) {
-  if (screen === "public") return <MinistryPublicScreen ministry={ministry} origin={typeof window === "undefined" ? "" : window.location.origin} />;
+  if (screen === "public") return <MinistryPublicScreen ministry={ministry} />;
   if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
   if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} />;
   return <MinistryDetailsPage ministry={ministry} onOpen={onOpen} />;

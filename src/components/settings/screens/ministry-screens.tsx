@@ -137,12 +137,12 @@ export function MinistryLocationsScreen({ ministry }: { ministry: MinistryShell 
   </div>;
 }
 
-type Bio = { handle: string; handleLocked: boolean; status: "draft" | "published"; version: number; draft: unknown };
+type Bio = { publicOrigin: string; handle: string; handleLocked: boolean; status: "draft" | "published"; version: number; draft: unknown };
 /**
  * Ministry profile → Public identity: the handle (permanent once published, with the copyable /@handle address), the page's status, which fields appear on the public
  * page (each switch is that field's visibility; contact email and phone only an owner can make public) and a row to the public page editor for its sections.
  */
-export function MinistryPublicScreen({ ministry, origin }: { ministry: MinistryShell; origin: string }) {
+export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) {
   const t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
   const [bio, setBio] = useState<Bio | "error" | null>(ministry.linkInBio ? null : "error"), [handle, setHandle] = useState(""), [check, setCheck] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean } | null>(null);
@@ -179,7 +179,7 @@ export function MinistryPublicScreen({ ministry, origin }: { ministry: MinistryS
       if (!found) handleSave.schedule(next);
     }, 350);
   }
-  const shown = check?.value === handle ? check : null, address = `${origin}${bioPath(handle)}`;
+  const shown = check?.value === handle ? check : null, address = `${bio !== "error" ? bio.publicOrigin : ""}${bioPath(handle)}`;
   const flag = (field: "description" | "website" | "email" | "phone") => ({ id: field, kind: "switch" as const, icon: field === "website" ? Globe : field === "description" ? Building2 : Eye, label: t(`show.${field}`),
     checked: draft.text[field].visibility === "public", disabled: (field === "email" || field === "phone") && !owner || !draft.text[field].value.trim(),
     onCheckedChange: (on: boolean) => page.setText(field, { visibility: on ? "public" : "staff" }, true) });
