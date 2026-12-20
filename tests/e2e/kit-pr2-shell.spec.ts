@@ -156,7 +156,8 @@ test("switcher: 44px targets, axe and no overflow at five widths in light and da
   let current = "";
   for (const name of ["Alpha Church", "Bethel Mission", "Cedar Outreach", "Delta Fellowship", "Eden Chapel", "Fountain Parish", "A deliberately long ministry name that has to truncate inside the account menu panel"]) { const id = await ministryOwnedBy(browser, me, name); current ||= id; }
   const axe = async () => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
-  for (const width of [360, 390, 768, 1280, 1440]) for (const mode of ["light", "dark"]) {
+  // Phones switch ministries in the switcher sheet (tests/e2e/phone-header.spec.ts); this one covers the desktop account menu and its search.
+  for (const width of [1280, 1440]) for (const mode of ["light", "dark"]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/workspaces/${current}/crm/people`);
     await page.evaluate((value) => localStorage.setItem("harvest-color-mode", value), mode);
