@@ -1843,3 +1843,18 @@ The founder's HTML mockup `docs/design/reference/onboarding/onboarding-reference
 Source: the founder's layout reference `docs/design/reference/navigation/nav-reference.html` (a layout reference, not an in-depth mockup; the shell is copied, the screens behind it are not). No kit item; the founder's reference is the approved source, as for the earlier phone chrome.
 - PR A: the phone dock (`src/components/phone-nav/app-dock.tsx`, `ministry-dock.tsx`, `personal-dock.tsx`): Home, Inbox, People, the last-used tool's button that opens the app grid inside the dock, Edit pins to Home favorites, and the round +. Tile colours and dock surfaces are `--hv-dock-*` and `--hv-tile-*` tokens (theme-registry.ts `phoneChrome`): the reference is the Original dark theme, and the light values are its twin on the same structure.
 - Apps come from the navigation registry (`src/lib/phone-apps.ts`), filtered by role, access area, audience and enabled modules. Favorites live in `home_layouts.favorites` (0263); the last tool is remembered in localStorage (`hv:tool:`), which sign-out clears.
+
+## Settings: Members and access screens (founder, 20 Dec 2026)
+`src/components/settings/screens/members-screens.tsx` is composed from installed shadcn primitives and the Settings rows already in the repo; no kit item was copied and nothing was hand-rolled beyond token CSS in `settings.css`. Layout follows `docs/design/reference/settings/settings-reference.html` (members, invites, ownership). Server: existing access, invitation, member, leave and ownership-transfer routes only.
+
+| Piece | Source | File |
+| --- | --- | --- |
+| Team, invitation and transfer rows (tile, title, detail, value, chevron) | shared `SettingsList` reference rows over shadcn `Item` (list-block2 derivation, see its record) | `src/components/settings/settings-list.tsx` |
+| Role filter chips | shared `ChipRow` | `src/components/discover/discover-chips.tsx` |
+| Role select | shadcn `NativeSelect` in a `FieldCard` row | `src/components/ui/native-select.tsx` |
+| None/View/Manage per area | shadcn `ToggleGroup` (filled variant) in the existing `GrantRows` (list-block3) | `src/components/settings/members/grant-rows.tsx` |
+| Can change admins | shadcn `Switch` through a `SettingsList` switch row | `src/components/ui/switch.tsx` |
+| Invite | existing `InviteDialog` (dashboard-modal4): shadcn `Dialog`, `Input`, `Select` | `src/components/settings/members/invite-dialog.tsx` |
+| Manage invitation | shadcn `Dialog` | `src/components/ui/dialog.tsx` |
+| Remove, Leave, Revoke, Transfer, Cancel transfer | shared `ConfirmDialog` over shadcn `AlertDialog` | `src/components/confirm-dialog.tsx` |
+| Loading | shadcn `Skeleton` | `src/components/ui/skeleton.tsx` |

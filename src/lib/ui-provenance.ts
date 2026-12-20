@@ -750,3 +750,12 @@ export const givingLogoProvenance = {
   ],
   temporary: ["gofundme", "donorbox"],
 } as const;
+
+/**
+ * Settings > Members and access (20 Dec 2026): composed from installed shadcn primitives and the shared Settings rows; no kit item is copied, so there is no kit
+ * record (and no header) for this file. Each piece's source is listed in docs/ui-sources.md ("Settings: Members and access screens").
+ */
+export const settingsMembersShadcnSources = {
+  file: "src/components/settings/screens/members-screens.tsx",
+  pieces: { rows: "SettingsList over ui/item", chips: "ChipRow", roleSelect: "ui/native-select", access: "ui/toggle-group via GrantRows", switch: "ui/switch", invite: "ui/dialog via InviteDialog", manageInvitation: "ui/dialog", confirmations: "ui/alert-dialog via ConfirmDialog", loading: "ui/skeleton" },
+} as const;
