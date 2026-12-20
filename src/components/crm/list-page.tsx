@@ -19,7 +19,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { RecordGrid, type GridColumn, type GridRow } from "./record-grid";
 import { RecordPagination } from "./record-pagination";
-import { ListViewOptions, PhoneFilterRow, type ViewSummary } from "./view-menu";
+import { ListViewOptions, PhoneFilterRow, PhoneViewRows, type ViewSummary } from "./view-menu";
 import type { PeopleTag } from "@/lib/people-chips";
 
 /** False when a page passes only permission-filtered-out actions (a fragment of `false`), so the phone overflow button is not shown empty. */
@@ -76,6 +76,7 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
               <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p></PopoverContent></Popover>
           <PhoneMoreSheet title={title} label={t("moreListActions")}>
               <PhoneFilterRow />
+              <PhoneViewRows modified={modified} writable={writable} ownedEditable={writable && current.kind !== "system"} />
               {peopleTags && <ListViewOptions views={views} current={current} />}{hasContent(actions) && actions}
               <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p>
           </PhoneMoreSheet>

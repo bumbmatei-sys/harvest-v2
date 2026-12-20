@@ -68,6 +68,9 @@ test("People on phones: chips with Follow-ups, flat rows, the filter behind •�
   await expect(main.locator("[data-phone-rows]")).toBeVisible();
   // Flat rows: no card behind them.
   expect(await main.locator("[data-phone-rows]").evaluate((list) => getComputedStyle(list).backgroundColor)).toMatch(/^rgba\(0, 0, 0, 0\)$|^transparent$/);
+  // Gradient avatars (the mockup's four tones), light text.
+  const tones = await main.locator("[data-phone-rows] [data-avatar-tone]").evaluateAll((nodes) => new Set(nodes.map((node) => getComputedStyle(node).backgroundImage)).size);
+  expect(tones).toBeGreaterThan(1);
   await audit(page, "people");
 
   await chips.getByRole("button", { name: "Follow-ups" }).click();
@@ -75,10 +78,15 @@ test("People on phones: chips with Follow-ups, flat rows, the filter behind •�
   await expect(chips.getByRole("button", { name: "Follow-ups" })).toHaveAttribute("aria-pressed", "true");
   await expect(main.locator("[data-phone-rows] li")).toHaveCount(2);
   for (const name of followed) await expect(main.locator("[data-phone-rows] li", { hasText: name })).toBeVisible();
+  // The edited-list bar (Save as new list / Reset) is not drawn on the screen: the ••• sheet has those actions.
+  await expect(main.getByRole("button", { name: "Save as new list" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Reset", exact: false })).toHaveCount(0);
   await audit(page, "people-followups");
 
   await main.locator("[data-phone-more]").click();
   const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("button", { name: "Save as new list" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Reset/ })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Sort & filter" })).toBeVisible();
   await sheet.getByRole("button", { name: "Sort & filter" }).click();
   await expect(page.getByRole("dialog", { name: "Sort & filter" })).toBeVisible();

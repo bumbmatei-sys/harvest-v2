@@ -86,6 +86,22 @@ export function PhoneFilterRow() {
     onClick={() => document.querySelector<HTMLElement>("main [data-phone-list-head] [data-list-filter]")?.click()}><SlidersHorizontal aria-hidden="true" />{t("sortAndFilter")}</button></PhoneSheetClose>;
 }
 
+/**
+ * The phone list's ••• rows for an edited list (R4, the navigation reference has no "Save as new list / Reset" bar on the screen): Update list, Save as new list and
+ * Reset, each pressing the matching button the page keeps (ViewMenu), so the dialogs and requests stay in one place. Nothing is drawn when the list is not edited.
+ */
+export function PhoneViewRows({ modified, writable, ownedEditable }: { modified: boolean; writable: boolean; ownedEditable: boolean }) {
+  const t = useTranslations("Crm");
+  if (!modified) return null;
+  const row = (selector: string, label: string, Icon: typeof Save) => <PhoneSheetClose asChild><button type="button" className={phoneSheetOption}
+    onClick={() => document.querySelector<HTMLElement>(`main [data-phone-list-head] ${selector}`)?.click()}><Icon aria-hidden="true" />{label}</button></PhoneSheetClose>;
+  return <>
+    {ownedEditable && row("[data-view-update]", t("updateView"), Save)}
+    {writable && !ownedEditable && row("[data-view-save]", t("saveAsNewView"), Save)}
+    {row("[data-view-reset]", t("resetToView"), RotateCcw)}
+  </>;
+}
+
 export function ListViewOptions({ views, current }: { views: ViewSummary[]; current: ViewSummary }) {
   const t = useTranslations("Crm");
   const { navigate } = useListState();
@@ -153,11 +169,12 @@ export function ViewMenu({ tenantId, objectType, views, current, modified, writa
         </DropdownMenuContent>
       </DropdownMenu>
     </ButtonGroup>
-    {modified && <>
-      {ownedEditable && <Button size="responsive" variant="outline" disabled={busy} onClick={() => void update()}><Save aria-hidden="true" />{t("updateView")}</Button>}
-      {writable && !ownedEditable && <Button size="responsive" variant="outline" onClick={() => { setError(""); setSaveOpen(true); }}><Save aria-hidden="true" />{t("saveAsNewView")}</Button>}
-      <Button size="responsive" variant="ghost" className="text-muted-foreground" onClick={() => navigate(current.state, { view: current.id })}><RotateCcw aria-hidden="true" />{t("resetToView")}</Button>
-    </>}
+    {/* The unified phone keeps these buttons in the page but does not draw them: the ••• sheet has the same actions (PhoneViewRows). */}
+    {modified && <div className="flex flex-wrap items-center gap-1 lg:gap-2 [[data-unified-phone]_&]:max-lg:hidden">
+      {ownedEditable && <Button size="responsive" variant="outline" disabled={busy} data-view-update="" onClick={() => void update()}><Save aria-hidden="true" />{t("updateView")}</Button>}
+      {writable && !ownedEditable && <Button size="responsive" variant="outline" data-view-save="" onClick={() => { setError(""); setSaveOpen(true); }}><Save aria-hidden="true" />{t("saveAsNewView")}</Button>}
+      <Button size="responsive" variant="ghost" className="text-muted-foreground" data-view-reset="" onClick={() => navigate(current.state, { view: current.id })}><RotateCcw aria-hidden="true" />{t("resetToView")}</Button>
+    </div>}
     {error && !saveOpen && !deleteOpen && <p role="alert" className="basis-full text-xs text-destructive">{error}</p>}
     <Dialog open={saveOpen} onOpenChange={(value) => { if (!busy) setSaveOpen(value); }}>
       <DialogContent className="rounded-xl sm:max-w-[420px]">
