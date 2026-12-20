@@ -64,7 +64,7 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList, scope }: {
       {/* shadcn Command (cmdk): the search field and the grouped list; the matching is ours (pages by name here, records from the server). */}
       <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
         <CommandInput autoFocus aria-label={t("phoneSearch")} placeholder={scope ? t("phoneSearchScoped", { page: scope }) : t("phoneSearchHarvest")} value={query} onValueChange={setQuery}
-          wrapperClassName="mb-2 h-11 rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)]" />
+          wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />
         <CommandList className="max-h-none flex-1 overflow-y-auto">
           {records.length > 0 && <CommandGroup heading={t("phoneSearchRecords")} data-search-group="records" className="p-0">
             {records.map((hit) => <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} asChild onSelect={() => { done(false); router.push(hit.href); }} className={rowClass}>

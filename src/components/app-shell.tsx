@@ -390,7 +390,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const compact = useMemo(() => (dock ? resolveCompactPhone({ mode: "ministry", nav: dock }) : null), [dock]);
   const compactActive = compact?.active ?? null;
   // The apps the phone search suggests and matches: the model's dock destinations and tools (never Home), only those this person can open.
-  const searchApps = useMemo(() => (compact ? appsFromGroups([...compact.fixed.filter((group) => group.id !== "home"), ...compact.tools], ministryAppIds) : []), [compact]);
+  const searchApps = useMemo(() => (compact ? appsFromGroups([...compact.fixed.filter((group) => group.id !== "home").sort((a, b) => Number(b.id === "people") - Number(a.id === "people")), ...compact.tools], ministryAppIds) : []), [compact]);
   const compactPages = useMemo(() => (compact ? [...compact.fixed, ...compact.tools].find((group) => group.id === compactActive)?.pages ?? [] : []), [compact, compactActive]);
   // The desktop sidebar's Create button offers the phone's create menu, with the same role filtering.
   const createGroups = useMemo(() => phone?.create ?? (selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname: navPath, features, last }) : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })).create : []),
@@ -491,7 +491,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       </main>
     </SidebarInset>
     <SidePane />
-    {dock && selected && workspace && <MinistryPhoneDock tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={createGroups} />}
+    {dock && selected && workspace && <MinistryPhoneDock tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={[...createGroups, ...(dock.createExtra ?? [])]} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;

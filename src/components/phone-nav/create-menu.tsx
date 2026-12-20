@@ -14,7 +14,7 @@ import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui
 import { useRouter } from "next/navigation";
 import { PhoneCreateButton } from "./create-button";
 import { AppTile } from "./app-dock";
-import { createKindApp, phoneAppPresentation } from "@/lib/phone-apps";
+import { createKindApp, phoneAppPresentation, phoneCreateOrder, phoneCreateRows } from "@/lib/phone-apps";
 import { Badge } from "@/components/ui/badge";
 import { PhoneSheet, PhoneSheetContent } from "./phone-sheet";
 
@@ -38,6 +38,14 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [phoneSheet, setPhoneSheet] = useState(false), [keyboard, setKeyboard] = useState(false);
   const id = useId(), router = useRouter();
   const shown = useMemo(() => filterPhoneCreate(groups, query, (key) => t(key)), [groups, query, t]);
+  // The phone sheet is one flat list in the reference's order (`phoneCreateOrder`), matched by group and the row's own name.
+  const rows = useMemo(() => {
+    const wanted = query.trim().toLocaleLowerCase();
+    const order = (id: string) => { const at = (phoneCreateOrder as readonly string[]).indexOf(id); return at < 0 ? phoneCreateOrder.length : at; };
+    return groups.flatMap((group) => group.items.map((item) => ({ group, item, name: item.text ?? t((phoneCreateRows[item.id]?.label ?? item.label) as never) })))
+      .filter(({ group, name }) => !wanted || `${t(group.label)} ${name}`.toLocaleLowerCase().includes(wanted))
+      .map((row, index) => ({ row, index })).sort((a, b) => order(a.row.item.id) - order(b.row.item.id) || a.index - b.index).map(({ row }) => row);
+  }, [groups, query, t]);
   if (!groups.length) return null;
   const close = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setKeyboard(false); } };
   // The unified phone opens the same shared bottom sheet as every other menu (founder, 19 Dec 2026): decided when the menu opens, so nothing differs between server and client.
@@ -52,20 +60,20 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
       {/* shadcn Command (cmdk) draws the search and the list; the filtering is ours (group and label, `filterPhoneCreate`). */}
       <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
         <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery}
-          wrapperClassName="mb-2 h-11 rounded-[12px] border border-[var(--hv-search-line)] bg-[var(--hv-search)]" />
+          wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />
         <CommandList className="max-h-none flex-1 overflow-y-auto">
-          {shown.flatMap((group) => group.items.map(({ id: kind, href, label, text, icon: Icon }) => <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
-            onSelect={() => { close(false); router.push(href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]">
-            <Link href={href} onClick={() => close(false)} data-create-kind={kind} data-create-group={group.id} aria-label={text ?? t(label)}>
-              <AppTile app={{ icon: Icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className="size-[37px] rounded-[11px]" />
-              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{text ?? t(label)}</span>
-                <span className="block truncate text-xs text-[var(--hv-count)]">{createKindApp[kind] ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span></span>
+          {rows.map(({ group, item, name }) => { const kind = item.id, own = phoneCreateRows[kind]; return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
+            onSelect={() => { close(false); router.push(item.href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]">
+            <Link href={item.href} onClick={() => close(false)} data-create-kind={kind} data-create-group={group.id} aria-label={name}>
+              <AppTile app={{ icon: own?.icon ?? item.icon, tone: own?.tone ?? phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className="size-[37px] rounded-[11px]" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{name}</span>
+                <span className="block truncate text-xs text-[var(--hv-count)]">{t.has(`createDescriptions.${kind}` as never) ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span></span>
               {suggested?.has(kind) && <Badge data-suggested="" variant="secondary" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</Badge>}
             </Link>
-          </CommandItem>))}
+          </CommandItem>; })}
         </CommandList>
       </Command>
-      {shown.length === 0 && <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>}
+      {rows.length === 0 && <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>}
     </PhoneSheetContent>
   </PhoneSheet>
   <Sheet open={open && !phoneSheet} onOpenChange={close}>

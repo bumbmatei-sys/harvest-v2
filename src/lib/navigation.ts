@@ -1,4 +1,4 @@
-import { Calculator, ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CircleCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon, ArrowLeftRight, CalendarX2 } from "lucide-react";
+import { NotebookPen, Calculator, ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CircleCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon, ArrowLeftRight, CalendarX2 } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -13,7 +13,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "modeOperations" | "modePublic" | "modeAssistant"
   | "volunteersRota" | "volunteersTeams" | "volunteersRequests" | "volunteersAvailability"
   | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity" | "phoneYourAccess" | "phoneAnalytics"
-  | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
+  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
@@ -394,6 +394,25 @@ export const phoneCreateKinds: readonly PhoneCreateKind[] = [
   { id: "digitalProduct", group: "store", label: "createDigitalProduct", icon: Package, entryId: "products", path: "/products/new/download", permission: "catalog:manage" },
   { id: "community", group: "store", label: "createCommunity", icon: MessagesSquare, entryId: "communities", path: "/communities", intent: "community", permission: "communities:manage" },
 ];
+/**
+ * The phone Create sheet's rows that have no create flow of their own yet (navigation reference, 20 Dec 2026): each opens the closest real screen (Gift: the gifts list; Note: a
+ * new document; Message: the social inbox; Follow-up: the follow-up queue). They are kept apart from `phoneCreateKinds` (the desktop menu and the Home quick actions list that one).
+ */
+export const phoneOnlyCreateKinds: readonly PhoneCreateKind[] = [
+  { id: "gift", group: "giving", label: "createGift", icon: Coins, entryId: "gifts", path: "/giving/gifts", permission: "giving:record" },
+  { id: "note", group: "office", label: "createNote", icon: NotebookPen, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write" },
+  { id: "message", group: "publish", label: "createMessage", icon: MessageSquareText, entryId: "inbox", path: "/social/inbox", permission: "social:inbox" },
+  { id: "followUp", group: "people", label: "createFollowUp", icon: HeartHandshake, entryId: "followUp", path: "/connect/follow-up", permission: "followup:work" },
+];
+/** The phone-only rows this viewer may use, by group (same visibility and permission rules as `resolvePhoneCreate`). */
+export function resolvePhoneOnlyCreate({ tenantId, role, visible }: { tenantId: string; role?: string; visible: readonly NavEntry[] }): PhoneCreateGroup[] {
+  if (role === undefined) return [];
+  return phoneCreateGroups.map((group) => ({
+    id: group.id, label: group.label,
+    items: phoneOnlyCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
+      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, tone: (index % 4) as PhoneCreateTone }] : []),
+  })).filter((group) => group.items.length > 0);
+}
 /** Icon tint, cycling through the theme's series colours like the prototype (sage, blue, violet, sand) by the kind's place in the full list. */
 export type PhoneCreateTone = 0 | 1 | 2 | 3;
 /** `text` is an already written name (a community's own name) shown instead of the `label` message. */
@@ -433,7 +452,8 @@ export type PhoneTab = { id: PhoneTabId | FreeTabId | DestinationId; label: NavL
  */
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean;
   /** false (the unified menu): the dock draws no page pill row; a section's other pages are the page title's dropdown instead. Omitted: the earlier row. */ pagePills?: false;
-  /** The free app decides where its + shows itself (`freeCreateEligible`); when set, the ministry rule (Home tab section home pages) does not apply. */ createHere?: boolean };
+  /** The free app decides where its + shows itself (`freeCreateEligible`); when set, the ministry rule (Home tab section home pages) does not apply. */ createHere?: boolean;
+  /** Phone-only Create rows that open the closest existing screen (`resolvePhoneOnlyCreate`); the phone Create sheet appends them to `create`. */ createExtra?: PhoneCreateGroup[] };
 /**
  * The dock's row above the bottom tabs (founder, 11 Dec 2026): the open section's page pills only when the person has more than one page there (a
  * single pill is no choice, so the row is not drawn), and the + button on the Home tab's section home pages. Ministry and personal apps alike.

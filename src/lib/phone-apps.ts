@@ -1,4 +1,4 @@
-import { Bookmark, BookOpen, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, Cloud, Compass, FileText, FolderKanban, GraduationCap, Globe, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessagesSquare, NotebookPen, Send, Settings, ShoppingBag, TextCursorInput, UsersRound, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, Clock, DollarSign, Bookmark, BookOpen, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, Cloud, Compass, FileText, FolderKanban, GraduationCap, Globe, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessagesSquare, NotebookPen, Send, Settings, ShoppingBag, TextCursorInput, UsersRound, type LucideIcon } from "lucide-react";
 import type { CompactGroup } from "./compact-phone-navigation";
 
 /**
@@ -86,3 +86,15 @@ export const createKindApp: Record<string, string> = {
 };
 /** The app whose tile colour a search result wears. */
 export const recordKindApp: Record<string, string> = { person: "people", organization: "people", task: "tasks", doc: "docs", file: "files" };
+
+/**
+ * The Create sheet's first ten rows, in the navigation reference's order, with its own icon and tile colour each (the extra real actions after them keep the colour of
+ * their app, `createKindApp`). `label` names the sheet's own wording where it differs from the sidebar menu (Project is the campaign kind; Expense stands alone).
+ */
+export const phoneCreateRows: Record<string, { icon: LucideIcon; tone: PhoneTone; label?: string }> = {
+  person: { icon: UsersRound, tone: "blue" }, task: { icon: ClipboardCheck, tone: "violet" }, gift: { icon: ChartColumn, tone: "green" },
+  expense: { icon: DollarSign, tone: "orange", label: "createExpenseOnly" }, note: { icon: NotebookPen, tone: "gold" }, message: { icon: Inbox, tone: "blue" },
+  followUp: { icon: Clock, tone: "gold" }, campaign: { icon: FolderKanban, tone: "blue", label: "createProject" }, event: { icon: Calendar, tone: "orange" }, fundraiser: { icon: Heart, tone: "rose" },
+};
+/** The sheet's order: the reference's rows first, then the real actions it does not show; anything else follows in the menu's own order. */
+export const phoneCreateOrder = ["person", "task", "gift", "expense", "note", "message", "followUp", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;

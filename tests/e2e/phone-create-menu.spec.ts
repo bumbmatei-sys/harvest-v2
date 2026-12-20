@@ -41,13 +41,16 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await page.goto(`${root}/crm/tasks`);
   if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toBeHidden(); else await expect(page.locator("[data-phone-create]")).toHaveCount(0);
   if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toHaveAttribute("aria-label", "Add task"); else await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add task");
-  // From the Home dashboard the sheet offers several groups, Office first, and kinds from every other section too.
+  // From the Home dashboard the sheet is one flat list in the reference's order: Person, Task, Gift, Expense, Note, Message, Follow-up, Project (the campaign), Event, Fundraiser, then the other real actions.
   await page.goto(`${root}/home`);
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   let sheet = await openSheet(page);
   const groups = sheet.locator("[data-create-group]");
   expect(await groups.count()).toBeGreaterThanOrEqual(4);
-  await expect(groups.first()).toHaveAttribute("data-create-group", "office");
+  const kinds = await sheet.locator("[data-create-kind]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-create-kind")!));
+  const reference = ["person", "task", "gift", "expense", "note", "message", "followUp", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"];
+  expect(kinds.slice(0, 2)).toEqual(["person", "task"]);
+  expect(kinds.filter((kind) => reference.includes(kind)), "the reference's order").toEqual(reference.filter((kind) => kinds.includes(kind)));
   await expect(sheet.getByRole("option", { name: "Social post" })).toHaveAttribute("href", `${root}/social/compose`);
   await expect(sheet.getByRole("option", { name: "Article" })).toHaveAttribute("href", `${root}/blog?create=article`);
   await expect(sheet.getByRole("option", { name: "Form", exact: true })).toHaveAttribute("href", `${root}/crm/forms/new`);
@@ -94,7 +97,7 @@ test("phone create menu: every kind from any tab, search, create intent and role
   // The + belongs to Home's Today with the unified menu (Campaigns was the Ministry section's home page before).
   await page.goto(`${root}${unifiedNavOn ? "/home" : "/campaigns"}`);
   sheet = await openSheet(page);
-  await expect(sheet.locator("[data-create-group]").first()).toHaveAttribute("data-create-group", "office");
+  await expect(sheet.locator("[data-create-kind]").first()).toHaveAttribute("data-create-kind", "person");
   await sheet.getByRole("option", { name: "Person" }).click();
   const addPerson = page.getByRole("dialog", { name: "Add a person" });
   await expect(addPerson).toBeVisible();
