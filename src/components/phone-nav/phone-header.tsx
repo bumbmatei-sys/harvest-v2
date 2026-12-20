@@ -59,7 +59,7 @@ export function PhoneHeaderRow({ home, title, pages = [], ministryName, ministri
       </button>
     </div>
     {picker && <PhoneSheet open={sheet === "pages"} onOpenChange={(value) => { if (!value) close(); }}>
-      <PhoneSheetContent title={title} closeLabel={t("phoneBack")} data-phone-pages="">
+      <PhoneSheetContent title={title} closeLabel={t("phoneBack")} data-phone-page-sheet="">
         {pages.map((page) => { const Icon = page.icon; return <Link key={page.id} href={page.href} onClick={close} aria-current={page.active ? "page" : undefined} className={optionClass}>
           <Row icon={Icon ? <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" /> : null} title={page.label} end={page.active ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} /></Link>; })}
       </PhoneSheetContent>
