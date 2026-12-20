@@ -34,7 +34,8 @@ export async function openPageMenu(page: Page) {
 }
 /** Closes the title dropdown when it is open. */
 export async function closePageMenu(page: Page) {
-  if (onPhone(page)) return;
+  // On a phone the pages are a modal sheet: it must be closed before the page behind it is used again (the page drops out of the role tree while it is open).
+  if (onPhone(page)) { if (await phonePicker(page).isVisible()) { await page.keyboard.press("Escape"); await expect(phonePicker(page)).toBeHidden(); } return; }
   const trigger = pageMenuTrigger(page).first();
   if ((await trigger.count()) > 0 && (await trigger.getAttribute("aria-expanded")) === "true") { await page.keyboard.press("Escape"); await expect(page.getByRole("menu")).toHaveCount(0); }
 }
