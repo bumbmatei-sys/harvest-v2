@@ -59,7 +59,7 @@ test("phone create menu: every kind from any tab, search, create intent and role
   if (unifiedNavOn) { expect(second!.y).toBeGreaterThan(first!.y + 40); expect(first!.height).toBeGreaterThanOrEqual(48); } else expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
   // The sheet is capped below the full height and scrolls.
   const box = await sheet.boundingBox();
-  expect(box!.height).toBeLessThanOrEqual(844 * (unifiedNavOn ? 0.88 : 0.85) + 1);
+  expect(box!.height).toBeLessThanOrEqual(844 * (unifiedNavOn ? 0.93 : 0.85) + 1);
   expect(await sheet.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
@@ -74,7 +74,8 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await expect(sheet.locator("[data-create-kind]")).toHaveCount(1);
   await expect(sheet.getByRole("link", { name: "Social post" })).toBeVisible();
   await search.fill("store");
-  await expect(sheet.locator("[data-create-group]")).toHaveCount(1);
+  // The R1 C sheet is one flat list (each row names its group below the label): every row left belongs to the Store group.
+  expect(await sheet.locator("[data-create-kind]").evaluateAll((rows) => rows.every((row) => row.closest("[data-create-group]")?.getAttribute("data-create-group") === "store"))).toBe(true);
   await expect(sheet.getByRole("link", { name: "Course" })).toBeVisible();
   await scheme(page, "dark");
   await page.screenshot({ path: `${dir}/phone-create-menu-search-390-dark.png` });

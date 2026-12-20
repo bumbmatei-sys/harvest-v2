@@ -43,7 +43,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
   } }) : opener;
   const tile = "grid size-10 shrink-0 place-items-center rounded-[11px] bg-[var(--hv-slot)] [&_svg]:size-5 [&_svg]:stroke-[1.75]";
   const rows = shown.length ? <ul>{shown.flatMap((group) => group.items.map(({ id: kind, href, label, text, icon: Icon, tone }) => <li key={`${group.id}-${kind}`} data-create-group={group.id}>
-    <Link href={href} onClick={() => close(false)} data-create-kind={kind} className="flex min-h-[60px] items-center gap-3 rounded-[12px] px-1 py-2 outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <Link href={href} onClick={() => close(false)} data-create-kind={kind} aria-label={text ?? t(label)} className="flex min-h-[60px] items-center gap-3 rounded-[12px] px-1 py-2 outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <span className={tile}><Icon aria-hidden="true" className={toneClass[tone]} /></span>
       <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{text ?? t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group.label)}</span></span>
       {suggested?.has(kind) && <span data-suggested="" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</span>}
