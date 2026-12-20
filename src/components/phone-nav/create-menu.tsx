@@ -11,7 +11,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { EmptyState } from "@/components/empty-state";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PhoneCreateButton } from "./create-button";
-import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
+import { PhoneSheet, PhoneSheetContent } from "./phone-sheet";
 
 /** Icon tint per pill: the section accents (5.5:1 on every painted surface in every theme), in the prototype's order: sage, blue, violet, sand. */
 const toneClass: Record<PhoneCreateTone, string> = { 0: "text-accent-sage", 1: "text-accent-blue", 2: "text-accent-violet", 3: "text-accent-sand" };
@@ -20,7 +20,9 @@ const toneClass: Record<PhoneCreateTone, string> = { 0: "text-accent-sage", 1: "
  * The + button and its bottom sheet: everything this viewer can create, from any tab, grouped like the founder's prototype (the current tab's
  * group first). The search field filters by group and label; each pill opens the existing create page or the list page's own create dialog.
  */
-export function PhoneCreateMenu({ groups, trigger, side = "bottom" }: {
+export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }: {
+  /** Kinds the open screen suggests (phone sheet only): they carry a "Suggested" tag. */
+  suggested?: ReadonlySet<string>;
   groups: PhoneCreateGroup[];
   /** The control that opens the menu (default: the phone dock's round + button). The desktop sidebar passes its Create button. */
   trigger?: React.ReactElement;
@@ -39,15 +41,17 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom" }: {
     (opener.props as { onClick?: (event: React.MouseEvent) => void }).onClick?.(event);
     setPhoneSheet(document.querySelector("[data-unified-phone]") !== null && window.matchMedia("(max-width: 1023.98px)").matches);
   } }) : opener;
-  const rows = shown.length ? shown.map((group) => <section key={group.id} aria-labelledby={`${id}-${group.id}`} data-create-group={group.id}>
-    <h3 id={`${id}-${group.id}`} className="text-muted-foreground mt-2 mb-1 text-xs font-medium">{t(group.label)}</h3>
-    <ul>{group.items.map(({ id: kind, href, label, text, icon: Icon, tone }) => <li key={kind}>
-      <Link href={href} onClick={() => close(false)} data-create-kind={kind} className={phoneSheetOption}><Icon aria-hidden="true" className={toneClass[tone]} /><span className="min-w-0 [overflow-wrap:anywhere]">{text ?? t(label)}</span></Link>
-    </li>)}</ul>
-  </section>) : <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>;
+  const tile = "grid size-10 shrink-0 place-items-center rounded-[11px] bg-[var(--hv-slot)] [&_svg]:size-5 [&_svg]:stroke-[1.75]";
+  const rows = shown.length ? <ul>{shown.flatMap((group) => group.items.map(({ id: kind, href, label, text, icon: Icon, tone }) => <li key={`${group.id}-${kind}`} data-create-group={group.id}>
+    <Link href={href} onClick={() => close(false)} data-create-kind={kind} className="flex min-h-[60px] items-center gap-3 rounded-[12px] px-1 py-2 outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <span className={tile}><Icon aria-hidden="true" className={toneClass[tone]} /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{text ?? t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group.label)}</span></span>
+      {suggested?.has(kind) && <span data-suggested="" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</span>}
+    </Link>
+  </li>))}</ul> : <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>;
   return <>
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
-    <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="max-h-[88dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
+    <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="h-[92dvh] max-h-[92dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       <InputGroup className="mb-1 w-full min-h-11">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { freeTabIds, resolveFreePhoneNavigation, type NavFeature, type PhoneTab } from "../../src/lib/navigation";
 import { resolveUnifiedPhoneNavigation } from "../../src/lib/unified-navigation";
-import { compactKey, nextOverlay, resolveCompactPhone } from "../../src/lib/compact-phone-navigation";
+import { compactKey, nextOverlay, resolveCompactPhone, suggestedCreateKinds } from "../../src/lib/compact-phone-navigation";
 
 const features: NavFeature[] = ["communities", "catalog", "events", "social", "office", "newsletter",
   "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising", "churchReferrals"];
@@ -100,4 +100,12 @@ it("drops a revoked tool immediately and retains new eligible pages under More",
   expect(model.favorites).toEqual([]);
   expect(model.selected?.id).toBe("more");
   expect(model.tools[0].target).toBe(item);
+});
+
+describe("suggested create kinds", () => {
+  it("names the open app's kinds, and none without an app", () => {
+    expect(suggestedCreateKinds("people").has("person")).toBe(true);
+    expect(suggestedCreateKinds("people").has("gift")).toBe(false);
+    expect(suggestedCreateKinds(undefined).size).toBe(0);
+  });
 });

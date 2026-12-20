@@ -94,6 +94,7 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     }),
     verify: (text, records, actor) => expect(JSON.parse(text)).toEqual({ published: true, version: records.profileVersion + (actor.label === "owner" ? 1 : actor.label === "admin" ? 2 : 3) }),
   },
+  { path: "/search", method: "GET", ...membership, prepare: () => ({ query: new URLSearchParams({ q: "matrix" }) }) },
   { path: "/home-layout", method: "GET", ...membership },
   {
     path: "/home-layout", method: "PUT", ...membership, tables: [homeLayouts],
