@@ -189,7 +189,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     await openDockApp(page, "Social");
     // The Social app's page picker lists the Planner (Scheduled).
     await page.locator("[data-phone-identity]").click();
-    await expect(page.locator("[data-phone-pages]").getByRole("link", { name: /Scheduled|Calendar|Planner/ })).toHaveAttribute("href", `${base}/planner`);
+    await expect(page.locator("[data-phone-page-sheet]").getByRole("link", { name: /Scheduled|Calendar|Planner/ })).toHaveAttribute("href", `${base}/planner`);
     await page.screenshot({ path: `${shots}/sidebar-360-${scheme}.png`, animations: "disabled" });
   }
   await sidebarSession.send("Emulation.clearDeviceMetricsOverride"); await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" }); await page.setViewportSize({ width: 1280, height: 900 }); await page.reload();
