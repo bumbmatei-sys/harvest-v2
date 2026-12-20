@@ -341,10 +341,10 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await expect(page.getByTestId("list-pane").getByText("every connected account")).toHaveCount(0);
     await expect(page.locator("[data-phone-dock]").getByRole("link", { name: "Inbox" })).toHaveAttribute("aria-current", "page");
     const chips = page.getByTestId("status-chips");
-    // The chips are All, Unread and one per connected network (plus Harvest, which shows whenever the member may read community conversations; none exist here); Unassigned and Resolved live in the filter sheet.
+    // The chips are All, Unread and one per connected network (plus Harvest only when the member has community conversations; none exist here, so no Harvest chip); Unassigned and Resolved live in the filter sheet.
     const chipNames = async () => (await chips.getByRole("button").allTextContents()).map((text) => text.trim());
     await expect.poll(async () => (await chipNames()).slice(0, 2), "All and Unread come first").toEqual(["All", "Unread"]);
-    await expect.poll(async () => (await chipNames()).slice(2).sort(), "one chip per connected network, loaded with the sidebar").toEqual(["Facebook", "Harvest", "Instagram"]);
+    await expect.poll(async () => (await chipNames()).slice(2).sort(), "one chip per connected network, loaded with the sidebar").toEqual(["Facebook", "Instagram"]);
     await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("list-pane").getByRole("searchbox")).toHaveCount(0);
     await expect(page.getByTestId("list-pane").getByRole("combobox")).toHaveCount(0);
