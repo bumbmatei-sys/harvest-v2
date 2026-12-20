@@ -1,0 +1,79 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { UserRound, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
+import { useRequest } from "@/hooks/use-request";
+import { authClient } from "@/lib/auth-client";
+import { notify } from "@/lib/toast";
+import { QuickField, QuickSheet } from "./quick-form";
+
+const methods = ["call", "message", "meet"] as const;
+const pad = (value: number) => String(value).padStart(2, "0");
+/** The next whole hour as the `datetime-local` value the Tasks form sends (the ministry's own time zone is applied by the server, as for every task). */
+function nextHour() {
+  const at = new Date(Date.now() + 3_600_000);
+  return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, time: `${pad(at.getHours())}:00` };
+}
+
+/**
+ * Follow-up and Reminder (navigation reference `form()`), both a task over the existing Tasks service: a follow-up names a person (linked to their record), how and
+ * what to discuss, when and who owns it; a reminder is a task for the person themself. "How" is kept as the title's first words, as in the reference. Nothing is sent
+ * to anyone: no reminder delivery exists, and the sheet says so.
+ */
+export function QuickTask({ kind, tenantId, onClose }: { kind: "followUp" | "reminder"; tenantId: string; onClose: () => void }) {
+  const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
+  const follow = kind === "followUp";
+  const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null), [person, setPerson] = useState<PickerItem | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(nextHour);
+  useEffect(() => {
+    let live = true;
+    void request<{ members: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/crm/tasks?assignee=any`, { method: "GET" }).then((result) => { if (live && result.ok) setMembers(result.data.members); });
+    void authClient.getSession().then((session) => { if (live) setMe(session.data?.user.id ?? null); });
+    return () => { live = false; };
+  }, [request, tenantId]);
+  async function submit(form: FormData) {
+    const what = String(form.get("title") ?? "").trim();
+    if (follow && !person) { setError(t("choosePerson")); return; }
+    const how = String(form.get("how") ?? "call");
+    const title = follow ? `${t(`how.${how}` as never)} ${person!.label} · ${what}` : what;
+    setBusy(true); setError("");
+    const result = await request(`/api/workspaces/${tenantId}/crm/tasks`, { method: "POST", body: {
+      title: title.slice(0, 200), dueAt: `${String(form.get("date") ?? "")}T${String(form.get("time") ?? "")}`, assigneeUserId: follow ? String(form.get("owner") ?? "") || null : me, contactId: follow ? person!.id : null } });
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    notify.success(follow ? t("followUpSaved") : t("reminderSaved"));
+    onClose(); router.refresh();
+  }
+  return <QuickSheet formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+    {follow && <QuickField id="qt-person" label={t("person")}>
+      <div className="flex h-11 items-center gap-2 rounded-md border px-3">
+        <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+        <span id="qt-person" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("noPerson")}</span>
+        <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={person ? [person.id] : []} title={t("choosePersonTitle")}
+          placeholder={tasks("searchPeople")} emptyLabel={tasks("noRecordsFound")} align="end"
+          trigger={<Button type="button" size="sm" variant="ghost" className="h-11 text-xs">{person ? tasks("change") : tasks("choose")}</Button>} onSelect={(item) => { setPerson(item); }} />
+        {person && <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={t("removePerson")} onClick={() => setPerson(null)}><X aria-hidden="true" /></Button>}
+      </div>
+    </QuickField>}
+    {follow && <QuickField id="qt-how" label={t("howLabel")}>
+      <NativeSelect id="qt-how" name="how" defaultValue="call" className="w-full">{methods.map((value) => <NativeSelectOption key={value} value={value}>{t(`how.${value}`)}</NativeSelectOption>)}</NativeSelect>
+    </QuickField>}
+    <QuickField id="qt-title" label={follow ? t("whatToDiscuss") : t("remindMeTo")}><Input id="qt-title" name="title" required maxLength={150} autoComplete="off" /></QuickField>
+    <div className="grid grid-cols-2 gap-3">
+      <QuickField id="qt-date" label={t("date")}><Input id="qt-date" name="date" type="date" required defaultValue={due.date} /></QuickField>
+      <QuickField id="qt-time" label={t("time")}><Input id="qt-time" name="time" type="time" required defaultValue={due.time} /></QuickField>
+    </div>
+    {follow && <QuickField id="qt-owner" label={t("assignedTo")}>
+      <NativeSelect id="qt-owner" name="owner" defaultValue={me ?? ""} key={`${me ?? "none"}-${members.length}`} className="w-full">
+        <NativeSelectOption value="">{tasks("unassigned")}</NativeSelectOption>
+        {members.map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.id === me ? tasks("meNamed", { name: member.name }) : member.name}</NativeSelectOption>)}
+      </NativeSelect>
+    </QuickField>}
+    {!follow && <p className="text-muted-foreground text-xs">{t("reminderNote")}</p>}
+  </QuickSheet>;
+}

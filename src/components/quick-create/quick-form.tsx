@@ -1,0 +1,31 @@
+"use client";
+import * as React from "react";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+
+/**
+ * The quick-create sheet (navigation reference, `edit()`): the shared phone sheet with a title, the form's fields stacked, one full-width primary button and the
+ * error above it. Every quick-create form is this shell over its own fields and its own existing service call; nothing else is drawn here.
+ */
+export function QuickSheet({ title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId }: {
+  title: string; submitLabel: string; busyLabel: string; busy: boolean; error: string; onClose: () => void; onSubmit: (form: FormData) => void; children: React.ReactNode; formId: string;
+}) {
+  const t = useTranslations("ComponentsAppShell");
+  return <PhoneSheet open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} className="max-h-[92dvh]" data-quick-create={formId}>
+      <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11 [&_select]:h-11" noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
+        {children}
+        {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        <Button type="submit" size="lg" className="h-12 w-full rounded-[13px] text-[15px]" disabled={busy}>{busy ? busyLabel : submitLabel}</Button>
+      </form>
+    </PhoneSheetContent>
+  </PhoneSheet>;
+}
+
+/** A labelled field (label above, 44px control below), the sheet's one field pattern. */
+export function QuickField({ id, label, optional, children }: { id: string; label: string; optional?: string; children: React.ReactNode }) {
+  return <Field className="gap-1.5"><FieldLabel htmlFor={id}>{label}{optional && <span className="text-muted-foreground ms-1 text-xs font-normal">{optional}</span>}</FieldLabel>{children}</Field>;
+}

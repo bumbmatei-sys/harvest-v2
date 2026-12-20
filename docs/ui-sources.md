@@ -1879,3 +1879,7 @@ Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the 
 | Manage invitation | shadcn `Dialog` | `src/components/ui/dialog.tsx` |
 | Remove, Leave, Revoke, Transfer, Cancel transfer | shared `ConfirmDialog` over shadcn `AlertDialog` | `src/components/confirm-dialog.tsx` |
 | Loading | shadcn `Skeleton` | `src/components/ui/skeleton.tsx` |
+
+### Quick create A: Record gift, Follow-up, Reminder (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`), an approved source. The phone Create sheet now opens these in place over the current page (`QuickCreateHost` in `PhoneCreateMenu`). Pieces, each from shadcn or an existing Harvest form: the sheet is the shared `PhoneSheet` (Radix Dialog) through `QuickSheet`; fields are shadcn `Field`, `Input` and `NativeSelect`; the person picker is the existing `RecordPicker` (cmdk `Command` in a `Popover`); Record gift is the existing `GeneralGiftDialog` unchanged. No new kit code and no new route.

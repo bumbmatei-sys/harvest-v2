@@ -1,4 +1,4 @@
-import { NotebookPen, Calculator, ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CircleCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon, ArrowLeftRight, CalendarX2 } from "lucide-react";
+import { AlarmClock, NotebookPen, Calculator, ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CircleCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon, ArrowLeftRight, CalendarX2 } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -13,7 +13,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "modeOperations" | "modePublic" | "modeAssistant"
   | "volunteersRota" | "volunteersTeams" | "volunteersRequests" | "volunteersAvailability"
   | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity" | "phoneYourAccess" | "phoneAnalytics"
-  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
+  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createReminder" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
@@ -359,7 +359,10 @@ export const phoneCreateGroups: readonly { id: PhoneCreateGroupId; label: NavLab
 /** A capability, or `files:upload`: the Files rule (owners, admins and members upload; a collaborator's effective role there is viewer). */
 export type CreateRule = Permission | "files:upload";
 export const canCreate = (role: string, rule: CreateRule) => rule === "files:upload" ? ["owner", "admin", "member"].includes(role) : can(role, rule);
+import type { QuickCreate, QuickKind } from "./quick-create";
 export type PhoneCreateKind = {
+  /** Opens this quick-create form in place (`src/lib/quick-create.ts`) instead of navigating to `path`. */
+  quick?: QuickKind;
   id: string; group: PhoneCreateGroupId; label: NavLabelKey; icon: LucideIcon;
   /** The registry entry the create step belongs to: the kind shows only when the viewer can see it (role, area, audience, feature, not planned). */
   entryId: string;
@@ -399,10 +402,11 @@ export const phoneCreateKinds: readonly PhoneCreateKind[] = [
  * new document; Message: the social inbox; Follow-up: the follow-up queue). They are kept apart from `phoneCreateKinds` (the desktop menu and the Home quick actions list that one).
  */
 export const phoneOnlyCreateKinds: readonly PhoneCreateKind[] = [
-  { id: "gift", group: "giving", label: "createGift", icon: Coins, entryId: "gifts", path: "/giving/gifts", permission: "giving:record" },
+  { id: "gift", group: "giving", label: "createGift", icon: Coins, entryId: "gifts", path: "/giving/gifts", permission: "giving:record", quick: "gift" },
   { id: "note", group: "office", label: "createNote", icon: NotebookPen, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write" },
   { id: "message", group: "publish", label: "createMessage", icon: MessageSquareText, entryId: "inbox", path: "/social/inbox", permission: "social:inbox" },
-  { id: "followUp", group: "people", label: "createFollowUp", icon: HeartHandshake, entryId: "followUp", path: "/connect/follow-up", permission: "followup:work" },
+  { id: "followUp", group: "people", label: "createFollowUp", icon: HeartHandshake, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "followUp" },
+  { id: "reminder", group: "office", label: "createReminder", icon: AlarmClock, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "reminder" },
 ];
 /** The phone-only rows this viewer may use, by group (same visibility and permission rules as `resolvePhoneCreate`). */
 export function resolvePhoneOnlyCreate({ tenantId, role, visible }: { tenantId: string; role?: string; visible: readonly NavEntry[] }): PhoneCreateGroup[] {
@@ -410,13 +414,13 @@ export function resolvePhoneOnlyCreate({ tenantId, role, visible }: { tenantId: 
   return phoneCreateGroups.map((group) => ({
     id: group.id, label: group.label,
     items: phoneOnlyCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
-      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, tone: (index % 4) as PhoneCreateTone }] : []),
+      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
   })).filter((group) => group.items.length > 0);
 }
 /** Icon tint, cycling through the theme's series colours like the prototype (sage, blue, violet, sand) by the kind's place in the full list. */
 export type PhoneCreateTone = 0 | 1 | 2 | 3;
 /** `text` is an already written name (a community's own name) shown instead of the `label` message. */
-export type PhoneCreateItem = NavItem & { tone: PhoneCreateTone; text?: string };
+export type PhoneCreateItem = NavItem & { tone: PhoneCreateTone; text?: string; /** Set on the rows that open a quick-create form in place. */ quick?: QuickCreate };
 export type PhoneCreateGroup = { id: PhoneCreateGroupId; label: NavLabelKey; items: PhoneCreateItem[] };
 /** The + sheet for one viewer: visible kinds by group, the current tab's group first, then prototype order; empty groups left out. */
 export function resolvePhoneCreate({ tenantId, role, visible, tab }: { tenantId: string; role?: string; visible: readonly NavEntry[]; tab: PhoneTabId | null }): PhoneCreateGroup[] {
