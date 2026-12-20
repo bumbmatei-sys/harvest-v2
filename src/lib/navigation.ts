@@ -1,4 +1,4 @@
-import { AlarmClock, NotebookPen, Calculator, ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CircleCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon, ArrowLeftRight, CalendarX2 } from "lucide-react";
+import { AlarmClock, UserPlus, NotebookPen, Calculator, ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CircleCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon, ArrowLeftRight, CalendarX2 } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -13,7 +13,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "modeOperations" | "modePublic" | "modeAssistant"
   | "volunteersRota" | "volunteersTeams" | "volunteersRequests" | "volunteersAvailability"
   | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity" | "phoneYourAccess" | "phoneAnalytics"
-  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createReminder" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
+  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createReminder" | "createInvite" | "createQr" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
@@ -403,10 +403,12 @@ export const phoneCreateKinds: readonly PhoneCreateKind[] = [
  */
 export const phoneOnlyCreateKinds: readonly PhoneCreateKind[] = [
   { id: "gift", group: "giving", label: "createGift", icon: Coins, entryId: "gifts", path: "/giving/gifts", permission: "giving:record", quick: "gift" },
-  { id: "note", group: "office", label: "createNote", icon: NotebookPen, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write" },
+  { id: "note", group: "office", label: "createNote", icon: NotebookPen, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write", quick: "note" },
   { id: "message", group: "publish", label: "createMessage", icon: MessageSquareText, entryId: "inbox", path: "/social/inbox", permission: "social:inbox" },
   { id: "followUp", group: "people", label: "createFollowUp", icon: HeartHandshake, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "followUp" },
   { id: "reminder", group: "office", label: "createReminder", icon: AlarmClock, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "reminder" },
+  { id: "invite", group: "people", label: "createInvite", icon: UserPlus, entryId: "people", path: "/crm/people", permission: "members:write", quick: "invite" },
+  { id: "qr", group: "people", label: "createQr", icon: QrCode, entryId: "connectLinks", path: "/connect/links", permission: "campaigns:read", quick: "qr" },
 ];
 /** The phone-only rows this viewer may use, by group (same visibility and permission rules as `resolvePhoneCreate`). */
 export function resolvePhoneOnlyCreate({ tenantId, role, visible }: { tenantId: string; role?: string; visible: readonly NavEntry[] }): PhoneCreateGroup[] {

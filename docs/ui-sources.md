@@ -1883,3 +1883,7 @@ Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the 
 ### Quick create A: Record gift, Follow-up, Reminder (20 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`), an approved source. The phone Create sheet now opens these in place over the current page (`QuickCreateHost` in `PhoneCreateMenu`). Pieces, each from shadcn or an existing Harvest form: the sheet is the shared `PhoneSheet` (Radix Dialog) through `QuickSheet`; fields are shadcn `Field`, `Input` and `NativeSelect`; the person picker is the existing `RecordPicker` (cmdk `Command` in a `Popover`); Record gift is the existing `GeneralGiftDialog` unchanged. No new kit code and no new route.
+
+### Quick create B: Invite someone, Note, QR code (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`). Same shell as Quick create A (`QuickSheet` over the shared `PhoneSheet`; shadcn `Field`, `Input`, `Textarea`, `NativeSelect`, `Button`; the existing `RecordPicker` for the note's person). The QR code is drawn with the `qrcode` package the event check-in pass already uses (dark on white, the HC-03 export colours) and shown inside a plain bordered `div`; no new component library and no new route.
