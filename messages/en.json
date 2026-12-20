@@ -6379,6 +6379,7 @@
       "pending": "Pending",
       "notFound": "This member is no longer in the ministry.",
       "ownerNote": "The owner has full access. Transfer ownership from the Ownership screen.",
+      "adminNote": "Only the owner or an admin who can change admins can change this admin.",
       "featureAccess": "Feature access",
       "remove": "Remove member",
       "removeTitle": "Remove member?",

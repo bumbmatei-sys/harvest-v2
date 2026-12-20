@@ -107,6 +107,8 @@ function MemberScreen({ ministry, loaded, userId, reload, onOpen }: { ministry: 
   if (member && seen !== member.userId) { setSeen(member.userId); setRole(member.role); setGrants(member.grants); setAdmins(member.canManageAdmins); setError(""); }
   if (!member) return <p className="st-note">{t("notFound")}</p>;
   const mine = member.email.toLowerCase() === ministry.email.toLowerCase(), locked = member.role === "owner";
+  // Only an owner, or an admin with the right to manage admins, changes another admin; for anyone else the screen is read-only (the database refuses it too).
+  const viewer = loaded.members.find((entry) => entry.email.toLowerCase() === ministry.email.toLowerCase()), adminLocked = member.role === "admin" && !mine && !owner && viewer?.canManageAdmins !== true;
   const name = member.name ?? member.email, options = (assignableRoles as readonly string[]).includes(member.role) ? [...assignableRoles] : [member.role, ...assignableRoles];
   async function save() {
     if (!member) return;
@@ -120,7 +122,7 @@ function MemberScreen({ ministry, loaded, userId, reload, onOpen }: { ministry: 
   return <div data-member-screen={member.email}>
     <div className="st-identity"><MemberAvatar member={member} size={49} /><div className="min-w-0 flex-1"><h2 className="truncate">{name}</h2><p className="truncate">{member.email}</p></div><RoleBadge role={member.role} label={roleLabel(m, member.role)} /></div>
     {error && <p className="st-note" role="alert">{error}</p>}
-    {locked ? <p className="st-note" data-owner-locked="">{t("ownerNote")}</p> : <>
+    {locked || adminLocked ? <p className="st-note" data-owner-locked={locked ? "" : undefined} data-admin-locked={adminLocked ? "" : undefined}>{t(locked ? "ownerNote" : "adminNote")}</p> : <>
       {phone
         ? <SettingsList groups={[{ id: "role", label: m("member.role"), rows: [{ id: "role", kind: "open", icon: KeyRound, label: t("ministryRole"), value: roleLabel(m, role), onSelect: () => setPicking(true) }] }]} />
         : <FieldCard title={m("member.role")}>

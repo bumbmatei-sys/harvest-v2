@@ -139,13 +139,58 @@ test("settings members: team, invite, invitations, member access, remove, owners
   await toast(page, "Member removed");
   expect(((await (await page.request.get(access)).json()) as { email: string }[]).some((item) => item.email === vera.email)).toBe(false);
 
-  // ---- Ownership: the owner offers it to Ben (an admin); Ben accepts -----------------------------------------------------------------------------
+  // ---- An admin without the admin-management right sees another admin read-only; forced changes are refused ------------------------------------------
+  const cara = await person(browser, page, tenant, "Cara Hill", "admin");
+  const people = ((await (await page.request.get(access)).json()) as { userId: string; email: string }[]);
+  const caraId = people.find((item) => item.email === cara.email)!.userId;
+  await open(ben.page, base);
+  await row(ben.page, /Cara Hill/).click();
+  await expect(ben.page.locator("[data-admin-locked]")).toBeVisible();
+  await expect(ben.page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await expect(ben.page.getByRole("button", { name: "Remove member" })).toHaveCount(0);
+  expect((await ben.page.request.put(access, { headers, data: { userId: caraId, role: "member", grants: {} } })).status(), "admin changes an admin").toBeGreaterThanOrEqual(400);
+  expect((await ben.page.request.delete(`/api/workspaces/${tenant}/members/${caraId}`, { headers })).status(), "admin removes an admin").toBeGreaterThanOrEqual(400);
+  expect(((await (await page.request.get(access)).json()) as { email: string; role: string }[]).find((item) => item.email === cara.email)?.role).toBe("admin");
+
+  // ---- A sole owner is not offered Leave, and a forced leave is refused -------------------------------------------------------------------------------
+  await open(page, base);
+  await row(page, /Grace Owner/).click();
+  await expect(settings(page).locator("[data-owner-locked]")).toBeVisible();
+  await expect(settings(page).getByRole("button", { name: "Leave ministry" })).toHaveCount(0);
+  const leave = await page.request.post(`/api/workspaces/${tenant}/leave`, { headers, data: {} });
+  expect(leave.status()).toBe(409);
+  expect(await leave.text()).toContain("A ministry must keep at least one owner.");
+
+  // ---- Ownership: the owner offers it to Ben (an admin); Ben declines; offered again, a third admin sees no Accept or Decline and a forced accept is refused; the owner cancels; offered once more, Ben accepts -
+  const offer = async () => {
+    await open(page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+    await row(page, /Ben Stone/).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Send request", exact: true }).click();
+    await toast(page, "Transfer request sent");
+    await expect(settings(page).getByText("Pending transfer")).toBeVisible();
+  };
   await open(page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
   await audit(page, "access-1280-ownership", false);
-  await row(page, /Ben Stone/).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Send request", exact: true }).click();
-  await toast(page, "Transfer request sent");
-  await expect(settings(page).getByText("Pending transfer")).toBeVisible();
+  await offer();
+  await open(ben.page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+  await expect(ben.page.locator("[data-ownership-request]")).toBeVisible();
+  await ben.page.getByRole("button", { name: "Decline", exact: true }).click();
+  await toast(ben.page, "Transfer declined");
+  await offer();
+  await open(cara.page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+  await expect(cara.page.getByRole("heading", { name: "Current owner" })).toBeVisible();
+  // A third admin is not shown the offer at all.
+  await expect(cara.page.locator("[data-ownership-request]")).toHaveCount(0);
+  await expect(cara.page.getByText("Pending transfer")).toHaveCount(0);
+  await expect(cara.page.getByRole("button", { name: /Accept ownership|Decline/ })).toHaveCount(0);
+  const pending = ((await (await page.request.get(`/api/workspaces/${tenant}/ownership-transfer`)).json()) as { offer: { id: string } }).offer;
+  expect((await cara.page.request.post(`/api/workspaces/${tenant}/ownership-transfer`, { headers, data: { action: "accept", offerId: pending.id } })).status(), "third admin accepts").toBeGreaterThanOrEqual(400);
+  await open(page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+  await settings(page).getByRole("button", { name: "Cancel transfer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel transfer", exact: true }).click();
+  await toast(page, "Transfer cancelled");
+  await expect(settings(page).getByText("Pending transfer")).toHaveCount(0);
+  await offer();
   await open(ben.page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
   await expect(ben.page.locator("[data-ownership-request]")).toBeVisible();
   await ben.page.getByRole("button", { name: "Accept ownership" }).click();
