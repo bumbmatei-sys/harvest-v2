@@ -1879,3 +1879,7 @@ Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the 
 | Manage invitation | shadcn `Dialog` | `src/components/ui/dialog.tsx` |
 | Remove, Leave, Revoke, Transfer, Cancel transfer | shared `ConfirmDialog` over shadcn `AlertDialog` | `src/components/confirm-dialog.tsx` |
 | Loading | shadcn `Skeleton` | `src/components/ui/skeleton.tsx` |
+
+### R5-8 Calendar (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Calendar). `src/components/calendar/personal-calendar.tsx` is composed from existing parts only: shared `PhoneListHead` (month heading, round previous, Today, next and add buttons, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for a reminder and the form, shadcn `Button`, `Field`, `Input`, `Alert`, `Skeleton`, `EmptyState` and `ConfirmDialog`. The week strip is shadcn-token buttons (no new component). The page (`src/app/account/calendar/page.tsx`) uses the free app's frame like `/account/prayer`.

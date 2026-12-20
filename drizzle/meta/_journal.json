@@ -1772,6 +1772,13 @@
       "when": 1797718930696,
       "tag": "0263_phone_favorites",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1797800562715,
+      "tag": "0266_personal_reminders",
+      "breakpoints": true
     }
   ]
 }
