@@ -1,0 +1,122 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
+
+// UI rework R2: the ministry Home body on phones (the founder's navigation reference): four quick cards over the collapsible Favorites, My work, Active
+// projects, Recent and Pinned groups, and a Customize Home sheet. Synthetic data and the local test database only. Screenshots go to HOME_SHOTS
+// (default audit-shots/, which CI uploads); they are never committed.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+test.skip(!unifiedNavOn, "the new Home body ships with the unified menu");
+const dir = process.env.HOME_SHOTS ?? "audit-shots";
+const post = (page: Page, url: string, data: unknown) => page.request.post(url, { headers: { origin }, data, timeout: 120_000 });
+async function scheme(page: Page, mode: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+  await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+  await settleForAxe(page);
+}
+
+test("ministry Home body: quick cards, groups, real task completion, Customize Home, 44px targets, axe light and dark", async ({ page }) => {
+  test.setTimeout(600_000);
+  await mkdir(dir, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`, api = `/api${root}`;
+  const me = ((await (await page.request.get(`${api}/crm/tasks?assignee=any`)).json()) as { members: { id: string }[] }).members[0].id;
+  const project = await (await post(page, `${api}/crm/task-projects`, { name: "Easter outreach" })).json() as { id: string };
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  expect((await post(page, `${api}/crm/tasks`, { title: "Prepare Sunday update", assigneeUserId: me, dueAt: ago(5), projectId: project.id })).status()).toBe(201);
+  expect((await post(page, `${api}/crm/tasks`, { title: "Call the new family", assigneeUserId: me, dueAt: ago(26 * 60), projectId: project.id })).status()).toBe(201);
+  const doneTask = await (await post(page, `${api}/crm/tasks`, { title: "Book the hall", assigneeUserId: me, projectId: project.id })).json() as { id: string; version: number };
+  expect((await page.request.patch(`${api}/crm/tasks/${doneTask.id}`, { headers: { origin }, data: { status: "done", version: doneTask.version } })).ok()).toBe(true);
+  expect((await post(page, `${api}/contacts`, { name: "Synthetic Supporter", email: "r2-home@example.invalid" })).ok()).toBe(true);
+
+  await page.goto(`${root}/home`);
+  const main = page.locator("main");
+  const body = main.locator("[data-ministry-home-body]");
+  await expect(body).toBeVisible();
+  // Quick cards with real counts, each a link to the real screen.
+  const tasks = body.locator('[data-home-quick-card="tasks"]');
+  await expect(tasks).toContainText("2");
+  await expect(tasks).toContainText("overdue");
+  await expect(tasks).toHaveAttribute("href", `${root}/crm/tasks?assignee=me`);
+  await expect(body.locator('[data-home-quick-card="followUps"]')).toContainText("0");
+  await expect(body.locator('[data-home-quick-card="events"]')).toHaveAttribute("href", `${root}/events`);
+  // Groups in the reference's order; no charts on the phone Home.
+  await expect(body.getByRole("heading", { level: 2 })).toHaveText(["Favorites", "My work", "Active projects", "Recent", "Pinned"]);
+  await expect(main.locator("[data-home-figure]")).toHaveCount(0);
+  // Church defaults (the phone grid's apps): People, Calendar, Giving, Communities.
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["People", "Calendar", "Giving", "Communities"]);
+  // Active projects: 1 of 3 tasks done is 33%.
+  await expect(body.locator("[data-home-project]")).toContainText("Easter outreach");
+  await expect(body.locator("[data-home-project]")).toContainText("33%");
+  await expect(body.locator("[data-home-project]")).toContainText("3 tasks");
+  await expect(body.locator("[data-home-project]").getByRole("progressbar")).toHaveCount(0);
+
+  // A group folds and opens again.
+  const pinned = body.locator('[data-home-group="pinned"]');
+  await pinned.getByRole("button", { name: "Pinned" }).click();
+  await expect(pinned.getByText("Nothing pinned yet")).toBeHidden();
+  await pinned.getByRole("button", { name: "Pinned" }).click();
+  await expect(pinned.getByText("Nothing pinned yet")).toBeVisible();
+  // Folded groups are saved per person: fold Pinned, reload, it stays folded.
+  const saved = () => page.waitForResponse((response) => /\/home-layout\/favorites$/.test(response.url()) && response.request().method() === "PUT" && response.ok());
+  await Promise.all([saved(), pinned.getByRole("button", { name: "Pinned" }).click()]);
+  await expect(pinned.getByText("Nothing pinned yet")).toBeHidden();
+  await page.reload();
+  await expect(body.locator('[data-home-group="pinned"]').getByText("Nothing pinned yet")).toBeHidden();
+  await body.locator('[data-home-group="pinned"]').getByRole("button", { name: "Pinned" }).click();
+  await expect(body.locator('[data-home-group="pinned"]').getByText("Nothing pinned yet")).toBeVisible();
+
+  // Customize Home picks the favorites.
+  await body.getByRole("button", { name: "Customize Home" }).last().click();
+  const sheet = page.getByRole("dialog", { name: "Customize Home" });
+  await expect(sheet).toBeVisible();
+  await Promise.all([saved(), sheet.locator('[data-home-customize-app="people"]').click()]);
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Calendar", "Giving", "Communities"]);
+  // The choice is saved per person: it is still there after a reload.
+  await page.reload();
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Calendar", "Giving", "Communities"]);
+
+  // The check completes the real task; the Home no longer lists it after a reload.
+  const row = body.locator("[data-home-work-row]").filter({ hasText: "Prepare Sunday update" });
+  await row.getByRole("checkbox").click();
+  await expect(row.getByRole("checkbox")).toBeChecked();
+  await page.reload();
+  await expect(body.locator("[data-home-work-row]").filter({ hasText: "Prepare Sunday update" })).toHaveCount(0);
+  await expect(body.locator("[data-home-work-row]").filter({ hasText: "Call the new family" })).toBeVisible();
+  await expect(body.locator('[data-home-quick-card="tasks"]')).toContainText("1");
+
+  // Every link and button is a 44px target; no text under 12px.
+  for (const target of await body.locator("a, button").all()) {
+    await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = await target.boundingBox();
+    if (!box) continue;
+    // A stretched link (the card's whole face) counts: the target is what a tap at its centre, 21px up and down, reaches.
+    const hit = await target.evaluate((el, y) => { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2;
+      return [y - 21, y + 21].every((at) => { const found = document.elementFromPoint(x, at); return !!found && (found === el || el.contains(found) || found.closest("a, button") === el); }); }, box.y + box.height / 2);
+    expect(hit || box.height >= 44, `${await target.textContent()} ${JSON.stringify(box)}`).toBe(true);
+  }
+  const small = await body.evaluate((el) => [...el.querySelectorAll("*")].filter((node) => node.childNodes.length && [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent?.trim()))
+    .filter((node) => parseFloat(getComputedStyle(node).fontSize) < 12).map((node) => node.textContent));
+  expect(small).toEqual([]);
+
+  await main.evaluate((el) => el.scrollTo(0, 0));
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0; }); });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${mode} overflow`).toBe(true);
+    const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${mode} axe`).toEqual([]);
+    await page.screenshot({ path: `${dir}/ministry-home-390-${mode}.png` });
+  }
+  expect(errors).toEqual([]);
+});

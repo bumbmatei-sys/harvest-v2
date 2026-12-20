@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { CalendarDays, HandCoins, LayoutDashboard, ListChecks, UsersRound } from "lucide-react";
@@ -11,8 +12,12 @@ import { enabledNavFeatures } from "@/server/nav-features";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { getWorkspace } from "@/server/workspaces";
 import { resolvePhoneNavigation } from "@/lib/navigation";
+import { resolveUnifiedPhoneNavigation } from "@/lib/unified-navigation";
+import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
+import { appsFromGroups, defaultFavorites, ministryAppIds } from "@/lib/phone-apps";
+import { ministryHomeBody } from "@/server/home-body";
+import { MinistryHomeBody, type HomeApp, type QuickCard } from "@/components/home/ministry-home-body";
 import { arrangeHomeBlocks, defaultBlockOrder, defaultHomeLayout, homeBlockIds, resolveQuickActions, type HomeBlockId, type QuickActionId } from "@/lib/home-layout";
-import { EditHome } from "@/components/home/edit-home";
 import { QuickActionTiles } from "@/components/home/quick-action-tiles";
 import { dayKey } from "@/lib/event-view";
 import { uuidInput } from "@/lib/contact-input";
@@ -54,9 +59,10 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
-  const [home, recentItems, dash, workspace, savedLayout] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
+  const [home, recentItems, dash, workspace, savedLayout, body] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
     listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId, new Date(), homePageParts).catch(denied),
-    getWorkspace(getDb(), session.user.id, tenantId).catch(denied), getHomeLayout(getDb(), session.user.id, tenantId).catch(denied)]);
+    getWorkspace(getDb(), session.user.id, tenantId).catch(denied), getHomeLayout(getDb(), session.user.id, tenantId).catch(denied),
+    unifiedNavEnabled() ? ministryHomeBody(getDb(), session.user.id, tenantId).catch(denied) : null]);
   if (!home || !workspace) return <AccessState />;
   const layout = savedLayout ?? defaultHomeLayout;
   const recent: RecentRow[] = (recentItems ?? []).map((item) => ({ key: `${item.kind}-${item.id}`, kind: item.kind, title: item.title.trim() || t("untitled"), meta: t(`recentKind.${item.kind}`), href: item.href }));
@@ -121,6 +127,34 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     weeks: home.giving.trend.map((point) => ({ week: point.week, cents: point.value })) } : null;
   const desktop = kpis.length > 0 || dash?.tasks !== undefined || dash?.upcomingEvents !== undefined || dash?.community !== undefined;
 
+  // The unified phone Home body (UI rework R2): four quick cards over collapsible Favorites, My work, Active projects, Recent and Pinned groups, with real counts.
+  // It replaces the earlier phone sections (and their trend charts, which live in Finance and Reports); the desktop dashboard keeps its own blocks.
+  const shell = await getTranslations("ComponentsAppShell");
+  let homeBody: ReactNode = null;
+  if (unified && body) {
+    const b = await getTranslations("MinistryHome.body");
+    // The same apps, ids, labels and routes as the phone grid: the compact navigation model over what this member can open (R1's phone-apps).
+    const model = resolveCompactPhone({ mode: "ministry", nav: resolveUnifiedPhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: enabledNavFeatures() }) });
+    const apps: HomeApp[] = appsFromGroups([...model.fixed, ...model.tools], ministryAppIds).filter((app) => app.pinnable && app.href).map((app) => ({ id: app.id, label: shell(`phoneApps.${app.label}`), href: app.href! }));
+    const favorites = (layout.favorites ?? defaultFavorites(workspace.audience)).filter((id) => apps.some((app) => app.id === id));
+    const todays = (dash?.tasks ?? []).filter((task) => taskOverdue(task) || taskDay(task) === today);
+    const overdueCount = todays.filter(taskOverdue).length;
+    const quickCards: QuickCard[] = [];
+    if (dash?.tasks) quickCards.push({ id: "tasks", count: todays.length, sub: overdueCount > 0 ? b("overdueCount", { count: overdueCount }) : b("dueToday"), href: `${root}/crm/tasks?assignee=me` });
+    if (body.followUps !== null) quickCards.push({ id: "followUps", count: body.followUps, sub: b("toDo"), href: `${root}/connect/follow-up` });
+    if (body.messages !== null) quickCards.push({ id: "messages", count: body.messages.count, sub: b("unreadLabel"), href: body.messages.source === "social" ? `${root}/social/inbox` : `${root}/communities` });
+    if (body.upcomingEvents !== null) quickCards.push({ id: "events", count: body.upcomingEvents, sub: b("eventsLabel"), href: `${root}/events` });
+    const work = home.focus === undefined ? null : focus.filter((row) => row.kind === "task").map((row) => ({ id: row.id, title: row.title, subtitle: row.overdue ? b("workOverdue") : b("workToday"),
+      end: row.meta.split(" · ").at(-1) ?? "", overdue: row.overdue, href: row.href }));
+    const projects = body.projects?.map((project) => { const total = project.open + project.done;
+      return { id: project.id, name: project.name, percent: total === 0 ? 0 : Math.round((project.done / total) * 100), href: `${root}/crm/tasks?project=${project.id}&assignee=all`,
+        subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;
+    homeBody = <MinistryHomeBody tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} work={work}
+      projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
+      draft={saved ? <div data-home-saved-draft className="mb-2"><HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /></div> : null}
+      pinned={body.pinned?.map((doc) => ({ id: doc.id, title: doc.title.trim() || t("untitled"), subtitle: b("document"), href: `${root}/docs/${doc.id}` })) ?? null} />;
+  }
+
   const blocks: HomeBlock[] = [];
   // An empty section shows on phones only; the desktop dashboard keeps its own blocks and empty states.
   if (home.communities !== undefined) blocks.push({ id: "communities", on: communities ? "both" : "phone", labelledBy: "home-communities", node: <>
@@ -128,7 +162,6 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     {communities ? <CommunityShortcuts tenantId={tenantId} communities={communities} /> : <HomeEmptyCard id="communities" text={t("noCommunities")} />}
   </> });
   // Quick-action tiles (M19; Eden 31's row under the communities): the person's own choice from their + menu, or the defaults.
-  const shell = await getTranslations("ComponentsAppShell");
   const creatable = resolvePhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: enabledNavFeatures() })
     .create.flatMap((group) => group.items).map((item) => ({ ...item, id: item.id as QuickActionId, label: shell(item.label) }));
   const quick = resolveQuickActions(creatable.map((item) => item.id), layout).flatMap((id) => creatable.filter((item) => item.id === id));
@@ -156,7 +189,8 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     <BlockHeading id="home-focus" title={unified ? t("todaysFocus") : t("todaysFocusEarlier")} href={unified ? `${root}/crm/tasks?create=task` : `${root}/crm/tasks?assignee=me`} seeAll={unified ? t("addTask") : t("seeAll")} plain={unified} />
     {taskFocus.length > 0 ? <HomeFocus rows={taskFocus} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") } : undefined} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
   </> });
-  if (saved) blocks.push({ id: "saved-draft", on: "both", label: t("savedDraft"), node: <HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /> });
+  // The unified phone Home shows the draft as a row under the quick cards (inside the body); the desktop block stays.
+  if (saved) blocks.push({ id: "saved-draft", on: homeBody ? "desktop" : "both", label: t("savedDraft"), node: <HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /> });
   if (recent.length > 0) blocks.push({ id: "recent", on: "both", span: notices ? 2 : 3, labelledBy: "home-recent", node: <>
     <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
     <HomeRecent rows={recent} />
@@ -177,22 +211,19 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   // Edit Home (M19): the person's order and hidden blocks apply on phones only; a hidden block that desktop also shows stays on desktop.
   const editable = (block: HomeBlock): block is HomeBlock & { id: HomeBlockId } => block.on !== "desktop" && (homeBlockIds as readonly string[]).includes(block.id);
   const arranged = arrangeHomeBlocks(blocks, layout, unified ? defaultBlockOrder : homeBlockIds);
-  const names: Record<HomeBlockId, string> = { communities: t("yourCommunities"), quick: t("edit.quick"), figures: t("analytics"), notifications: unified ? t("notifications") : t("notificationsEarlier"),
-    focus: unified ? t("todaysFocus") : t("todaysFocusEarlier"), recent: t("recentlyOpened") };
-  const shown = arranged.filter(editable).map((block) => ({ id: block.id, label: names[block.id] }));
-  const placed = arranged.flatMap((block): HomeBlock[] => !editable(block) || !layout.hidden.includes(block.id) ? [block] : block.on === "both" ? [{ ...block, on: "desktop" }] : []);
-  const editHome = (shown.length > 0 || creatable.length > 0) ? <EditHome tenantId={tenantId} layout={layout} blocks={shown} actions={creatable.map(({ id, label }) => ({ id, label }))} chosen={quick.map((item) => item.id)} icon={unified} /> : null;
-  if (editHome && !unified) placed.push({ id: "edit", on: "phone", label: t("edit.title"), node: <div className="flex justify-center">{editHome}</div> });
+  let placed = arranged.flatMap((block): HomeBlock[] => !editable(block) || !layout.hidden.includes(block.id) ? [block] : block.on === "both" ? [{ ...block, on: "desktop" }] : []);
   // The greeting and date open the phone Home (not editable, always first).
   const hour = Number(format.dateTime(new Date(), { hour: "numeric", hourCycle: "h23", timeZone: home.timeZone }));
   const first = (session.user.name ?? "").trim().split(/\s+/)[0] || t("greetingFallback");
   if (scheduleBlock) { const at = placed.findIndex((block) => block.id === "focus"); placed.splice(at === -1 ? 0 : at, 0, scheduleBlock); }
-  if (unified) placed.unshift({ id: "greeting", on: "phone", label: t("greetingLabel"), node: <div data-home-greeting className="flex items-center justify-between gap-2">
+  // The new body stands in for every earlier phone section; what desktop shows from those sections stays.
+  if (homeBody) placed = placed.flatMap((block): HomeBlock[] => block.on === "phone" ? [] : block.on === "both" ? [{ ...block, on: "desktop" }] : [block]);
+  if (unified && !homeBody) placed.unshift({ id: "greeting", on: "phone", label: t("greetingLabel"), node: <div data-home-greeting className="flex items-center justify-between gap-2">
     <div className="min-w-0">
       <p className="text-2xl font-semibold [[data-unified-phone]_&]:max-lg:text-[23px] [[data-unified-phone]_&]:max-lg:font-bold [[data-unified-phone]_&]:max-lg:tracking-[-0.85px] [[data-unified-phone]_&]:max-lg:leading-[1.3]">{t(hour < 12 ? "greetingMorning" : hour < 18 ? "greetingAfternoon" : "greetingEvening", { name: first })}</p>
       <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", ...(unified ? { year: "numeric" } : {}), timeZone: home.timeZone })}</p>
     </div>
-    {unified && editHome}
   </div> });
+  if (homeBody) placed.unshift({ id: "home-body", on: "phone", label: t("pageTitle"), node: homeBody });
   return <HomeDashboard title={t("pageTitle")} blocks={placed} />;
 }

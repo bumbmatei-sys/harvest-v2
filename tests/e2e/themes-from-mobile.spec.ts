@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { BRAND_THEMES, themeRegistry, type BrandTheme } from "../../src/lib/theme-registry";
 
 // Themes from Harvest Mobile (founder decision, 3 Dec 2026): the Appearance picker (Day/Night/System and 13 themes), the move of a saved dropped
@@ -126,9 +127,14 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   for (const mode of ["light", "dark"] as const) {
     await look(page, null, mode);
     await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
-    const icons = await page.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("class")!.match(/text-accent-(\w+)/)![1]));
-    expect(icons.slice(0, 4).length, "accent-coloured pill icons").toBeGreaterThan(1);
-    expect(icons.slice(0, 2)).toEqual(["sage", "blue"]);
+    if (unifiedNavOn) {
+      // The unified Home body paints its app tiles with the shared tile tones (`--hv-tile-*`) instead of the section accents.
+      expect(await page.locator('[data-ministry-home-body] [class*="--hv-tile-"]').count(), "app tiles").toBeGreaterThan(1);
+    } else {
+      const icons = await page.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("class")!.match(/text-accent-(\w+)/)![1]));
+      expect(icons.slice(0, 4).length, "accent-coloured pill icons").toBeGreaterThan(1);
+      expect(icons.slice(0, 2)).toEqual(["sage", "blue"]);
+    }
     await page.screenshot({ path: `${evidence}/phone-menu-original-${mode}-390.png`, animations: "disabled" });
     await page.getByRole("button", { name: "Create" }).click();
     const sheet = page.getByRole("dialog", { name: "Create" });

@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Bundle 1 (4 Dec 2026): the desktop Home dashboard (dashboards-block9, kpi-card1, chart9, chart26) and the campaign page charts (dashboards-block5,
 // chart7, kpi-card4), approved on the Studio Admin audit list (1 Dec 2026). Synthetic data and the local test database only. Screenshots go to
@@ -104,7 +105,9 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   // Phone: the prototype's Home stays as it was; the desktop blocks are not shown.
   await page.setViewportSize(phone);
   await page.reload();
-  await expect(main.locator("[data-home-figures]")).toBeVisible();
+  // The unified phone Home is the new body without charts (UI rework R2); the earlier phone Home keeps its figures.
+  if (unifiedNavOn) await expect(main.locator("[data-ministry-home-body]")).toBeVisible();
+  else await expect(main.locator("[data-home-figures]")).toBeVisible();
   await expect(main.locator("[data-home-kpis]")).toBeHidden();
   await expect(main.getByTestId("report-card-home-people")).toBeHidden();
   await main.evaluate((el) => el.scrollTo(0, 0));

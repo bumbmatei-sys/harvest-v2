@@ -2652,7 +2652,7 @@ export const phoneChrome = {
     // The app dock and grid (founder's navigation reference, 19 Dec 2026): the mockup is the Original dark theme; these are its light twin on the same structure.
     "--hv-dock": "#fffffff0", "--hv-dock-line": "#dfe2e6", "--hv-dock-open": "#ffffff", "--hv-dock-active": "linear-gradient(115deg, #dfe8ff, #d6e1fb 55%, #e4dcf6)", "--hv-dock-active-fg": "#1f3a8a", "--hv-dock-glow": "inset 0 0 12px #5a7ee62a", "--hv-dock-icon-glow": "drop-shadow(0 0 5px #5a7ee655)", "--hv-accent-text": "#2c48a8",
     "--hv-dock-plus": "#ffffff", "--hv-dock-icon": "#5b6169", "--hv-slot": "#eef0f3", "--hv-fade": "#fafafb", "--hv-dot": "#3b6df0", "--hv-dock-shadow": "0 7px 26px #1720331f",
-    "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#5a7ee6", "--hv-tile-violet": "#7a5de0", "--hv-tile-rose": "#d4617a", "--hv-tile-teal": "#2f9a96", "--hv-tile-orange": "#d2843f", "--hv-tile-gold": "#c99a3d", "--hv-tile-slate": "#7c8190", "--hv-tile-green": "#34a085",
+    "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#5a7ee6", "--hv-tile-violet": "#7a5de0", "--hv-tile-rose": "#d4617a", "--hv-tile-teal": "#2f9a96", "--hv-tile-orange": "#c47831", "--hv-tile-gold": "#b5862a", "--hv-tile-slate": "#7c8190", "--hv-tile-green": "#34a085",
   },
   dark: {
     "--hv-header": "var(--card)", "--hv-line": "var(--border)", "--hv-avatar": "var(--muted)", "--hv-icon-hover": "var(--accent)", "--hv-tab": "var(--muted-foreground)", "--hv-tab-active": "var(--foreground)",
@@ -2671,6 +2671,8 @@ export const phoneChrome = {
     "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#e0768d", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d58e48", "--hv-tile-gold": "#d8a54e", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3ba68b",
   },
 } as const;
+/** The Home's first quick card: a quiet gradient (founder navigation mockup), deeper in Day so the white text keeps its contrast; the tile colours are the shared `--hv-tile-*`. */
+const homeHeroVars = (day: boolean) => ({ "--hv-hero": day ? "linear-gradient(130deg, #3d4a86, #2b3160)" : "linear-gradient(130deg, #283052, #202128)" });
 /** The semantic mapping of the phone chrome: every colour comes from the theme's own tokens, so each of the other palettes recolours it (light and dark). */
 const phoneChromeThemed = { ...phoneChrome.dark,
   // The Original dark values of the dock are exact hex; the other palettes recolour them from their own tokens.
@@ -2681,8 +2683,8 @@ const phoneChromeThemed = { ...phoneChrome.dark,
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
 /** Original light carries the mockup's exact values (the default); Original dark and every other palette map onto their semantic tokens. */
 const phoneChromeCss = [
-  `:root{${cssVars(phoneChrome.light)}}`,
-  `:root[data-theme="dark"]{${cssVars(phoneChrome.dark)}}`,
+  `:root{${cssVars({ ...phoneChrome.light, ...homeHeroVars(true) })}}`,
+  `:root[data-theme="dark"]{${cssVars({ ...phoneChrome.dark, ...homeHeroVars(false) })}}`,
   ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => {
     const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"], "--hv-dock-shadow": phoneChrome.light["--hv-dock-shadow"] } : {};
     return `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars({ ...phoneChromeThemed, ...light })}}`;

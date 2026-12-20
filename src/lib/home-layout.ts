@@ -45,8 +45,12 @@ export const homeLayoutInput = z.object({
   collapsedGroups: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
 }).strict();
 export type HomeLayoutInput = z.infer<typeof homeLayoutInput>;
-/** The app grid saves only its pins (PUT .../home-layout/favorites). */
-export const favoritesInput = z.object({ favorites: z.array(z.enum(ministryAppIds)).max(maxFavorites).refine(unique) }).strict();
+/** The app grid saves its pins and the Home its folded groups (PUT .../home-layout/favorites), each leaving the rest of the layout alone. */
+export const favoritesInput = z.object({
+  favorites: z.array(z.enum(ministryAppIds)).max(maxFavorites).refine(unique).optional(),
+  // The Home saves which groups the person folded through the same route; each save keeps what it leaves out.
+  collapsedGroups: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
+}).strict().refine((input) => input.favorites !== undefined || input.collapsedGroups !== undefined);
 
 /** Block order for this person: their saved order, with any block missing from it in its default place after the saved ones. */
 export function homeBlockOrder(layout: HomeLayout, fallback: readonly HomeBlockId[] = defaultBlockOrder): HomeBlockId[] {

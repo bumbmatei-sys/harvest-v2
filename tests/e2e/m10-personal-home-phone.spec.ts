@@ -3,6 +3,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
 // Harvest Mobile M10 (partial, founder approval 11 Dec 2026): the personal Home on phones (your communities, the four quick actions, continue
@@ -86,7 +87,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   const home = member.locator("[data-personal-home]");
   await expect(home.locator("[data-home-empty=communities]")).toHaveText("No communities yet");
   await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet");
-  await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up");
+  if (!unifiedNavOn) await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up");
   await audit(member, "home-empty");
   // Nothing to create yet (no community, FA-3): no +; since FA-8 the section has Dashboard and Activity, so its page pills draw the dock row.
   await expect(member.locator("[data-phone-create]")).toHaveCount(0);
@@ -106,23 +107,29 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
     videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
 
   await member.goto("/account/welcome");
-  // Your communities: one tile, opening the community.
-  await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toHaveAttribute("href", `/communities/${slug}/forum`);
-  await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toContainText("Youth Group");
-  await expect(home.getByRole("link", { name: "See all", exact: true }).first()).toHaveAttribute("href", "/account/communities");
-  // The four quick actions (fixed default set), as the prototype's pill buttons since FA-8 (fa8-free-home-phone.spec.ts).
-  const quick = home.locator("[data-personal-quick] a");
-  await expect(quick).toHaveText(["Notes", "Saved", "Learning", "Discover"]);
-  expect(await quick.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual(["/account/notes", "/account/saved", "/account/learning", "/discover"]);
-  expect((await quick.first().boundingBox())!.height).toBe(44);
-  // Continue learning: the course with its next lesson.
-  const learning = home.locator("[data-slot=learning-path]");
-  await expect(learning.getByRole("link")).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
-  await expect(learning.getByText("1 of 3 lessons completed")).toBeVisible();
-  // Notifications: the community's announcement, opening the post.
-  const notice = home.locator("[data-personal-notifications] a").first();
-  await expect(notice).toContainText("Youth Group");
-  await expect(notice).toHaveAttribute("href", new RegExp(`^/communities/${slug}/`));
+  // The unified Home is the new body (UI rework R2, r2-personal-home.spec.ts): its communities and learning groups hold the same real links.
+  if (unifiedNavOn) {
+    await expect(home.locator('[data-home-group="myCommunities"]').getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
+    await expect(home.locator("[data-home-continue]")).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
+  } else {
+    // Your communities: one tile, opening the community.
+    await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toHaveAttribute("href", `/communities/${slug}/forum`);
+    await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toContainText("Youth Group");
+    await expect(home.getByRole("link", { name: "See all", exact: true }).first()).toHaveAttribute("href", "/account/communities");
+    // The four quick actions (fixed default set), as the prototype's pill buttons since FA-8 (fa8-free-home-phone.spec.ts).
+    const quick = home.locator("[data-personal-quick] a");
+    await expect(quick).toHaveText(["Notes", "Saved", "Learning", "Discover"]);
+    expect(await quick.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual(["/account/notes", "/account/saved", "/account/learning", "/discover"]);
+    expect((await quick.first().boundingBox())!.height).toBe(44);
+    // Continue learning: the course with its next lesson.
+    const learning = home.locator("[data-slot=learning-path]");
+    await expect(learning.getByRole("link")).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
+    await expect(learning.getByText("1 of 3 lessons completed")).toBeVisible();
+    // Notifications: the community's announcement, opening the post.
+    const notice = home.locator("[data-personal-notifications] a").first();
+    await expect(notice).toContainText("Youth Group");
+    await expect(notice).toHaveAttribute("href", new RegExp(`^/communities/${slug}/`));
+  }
   // Desktop's welcome content is not drawn on a phone; its title stays for screen readers.
   await expect(member.getByRole("link", { name: "Manage my profile" })).toBeHidden();
   await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveClass(/sr-only/);

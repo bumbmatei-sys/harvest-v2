@@ -65,20 +65,25 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await page.setViewportSize({ width: 390, height: 844 });
   const email = await signIn(page);
   const main = page.locator("main");
-  const headings = unifiedNavOn ? ["Needs attention", "Today’s schedule", "My tasks", "Ministry analytics", "Your communities", "Quick actions"] : ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"];
+  const headings = unifiedNavOn ? ["Favorites", "My work", "Active projects", "Recent", "Pinned"] : ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"];
 
   // An empty ministry: every section the owner may read still shows, with a short empty line.
   // One owned ministry per account: the empty ministry belongs to someone else (this person is its admin); the demo ministry below is this person's own.
   const empty = await ministryOwnedBy(browser, email, "Empty Fellowship");
   await page.goto(`/workspaces/${empty}/home`);
   await expect(main.getByRole("heading", { level: 2 })).toHaveText(headings);
-  await expect(main.locator('[data-home-empty="communities"]')).toHaveText("No communities yet");
-  await expect(main.locator('[data-home-figure="contacts"] [data-home-figure-empty]')).toHaveText("No contacts yet");
-  await expect(main.locator('[data-home-figure="giving"] [data-home-figure-empty]')).toHaveText("No gifts yet");
-  await expect(main.locator('[data-home-empty="notifications"]')).toHaveText("No notifications");
-  await expect(main.locator('[data-home-empty="focus"]')).toHaveText("Nothing due today");
+  // The unified phone Home body (UI rework R2): each group the owner may read shows with a short empty line.
+  if (unifiedNavOn) for (const [group, text] of [["favorites", "No favorites yet"], ["myWork", "Nothing due today"], ["activeProjects", "No active projects"], ["recent", "Nothing opened yet"], ["pinned", "Nothing pinned yet"]] as const) {
+    if (group !== "favorites") await expect(main.locator(`[data-home-group="${group}"]`)).toContainText(text);
+  } else {
+    await expect(main.locator('[data-home-empty="communities"]')).toHaveText("No communities yet");
+    await expect(main.locator('[data-home-figure="contacts"] [data-home-figure-empty]')).toHaveText("No contacts yet");
+    await expect(main.locator('[data-home-figure="giving"] [data-home-figure-empty]')).toHaveText("No gifts yet");
+    await expect(main.locator('[data-home-empty="notifications"]')).toHaveText("No notifications");
+    await expect(main.locator('[data-home-empty="focus"]')).toHaveText("Nothing due today");
+  }
   await audit(page, "home-empty");
-  await twinShots(browser, page, `/workspaces/${empty}/home`, "home-empty", '[data-home-empty="focus"]');
+  await twinShots(browser, page, `/workspaces/${empty}/home`, "home-empty", unifiedNavOn ? '[data-home-group="myWork"]' : '[data-home-empty="focus"]');
 
   // The demo ministry (forty synthetic people, tags, organizations, stars, gifts, communities, tasks and events).
   const demo = await seedDemo(email);
@@ -132,13 +137,16 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await page.goto(`${root}/home`);
   await expect(main.getByRole("heading", { level: 2 }).first()).toHaveText(headings[0]);
   for (const heading of headings) await expect(main.getByRole("heading", { level: 2, name: heading })).toBeVisible();
-  await expect(main.locator("[data-home-communities] a")).toHaveCount(3);
-  await expect(main.locator('[data-home-figure="contacts"]')).toContainText("40");
-  await expect(main.locator("[data-home-figure-empty]")).toHaveCount(0);
-  await expect(main.locator("[data-home-focus] li").first()).toBeVisible();
-  await expect(main.locator("[data-home-empty]")).toHaveCount(0);
+  if (unifiedNavOn) await expect(main.locator("[data-home-work-row]").first()).toBeVisible();
+  else {
+    await expect(main.locator("[data-home-communities] a")).toHaveCount(3);
+    await expect(main.locator('[data-home-figure="contacts"]')).toContainText("40");
+    await expect(main.locator("[data-home-figure-empty]")).toHaveCount(0);
+    await expect(main.locator("[data-home-focus] li").first()).toBeVisible();
+    await expect(main.locator("[data-home-empty]")).toHaveCount(0);
+  }
   await audit(page, "home");
-  await twinShots(browser, page, `${root}/home`, "home", "[data-home-focus]");
+  await twinShots(browser, page, `${root}/home`, "home", unifiedNavOn ? "[data-home-work-row]" : "[data-home-focus]");
 
   // Feature pages keep the section names in the top pill and show no title (founder, 4 Dec 2026): Organizations, Tasks and Office mail.
   // Every phone list header follows the same order (founder rule, 5 Dec 2026), audited light and dark with axe.
