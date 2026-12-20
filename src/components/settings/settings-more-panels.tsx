@@ -93,7 +93,7 @@ export function SecurityPanel({ shell, onOpen }: { shell: SettingsShell; onOpen:
   </div>;
 }
 
-/** Module setup: the setup page each module already has, shown where the viewer's role, ministry type and features reach it. */
+/** Applications (module setup): the setup page each module already has, shown where the viewer's role, ministry type and features reach it. */
 export function ModulesPanel({ shell }: { shell: SettingsShell }) {
   const t = useTranslations("SettingsDialog"), nav = useTranslations("ComponentsAppShell");
   const tenant = shell.tenantId;
@@ -108,7 +108,7 @@ export function ModulesPanel({ shell }: { shell: SettingsShell }) {
     rows("newsletter", pick("newsletterSender", Mail), t("panels.moduleNewsletter")),
     rows("giving", pick("receiptSettings", Receipt), t("panels.moduleGiving")),
   ];
-  return <div className="max-w-xl"><SettingsList groups={groups} /></div>;
+  return <div className="max-w-xl" data-settings-screen="applications"><p className="st-intro">{t("panels.applicationsIntro")}</p><SettingsList groups={groups} /></div>;
 }
 
 /** Data and migration: the CRM export and the CRM import screen. (Other exports, Recently deleted and the retention setting have no backing yet.) */

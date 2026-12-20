@@ -6630,7 +6630,7 @@
       "churchNetwork": "Church network",
       "referrals": "Referrals",
       "connections": "Connections",
-      "modules": "Module setup",
+      "modules": "Applications",
       "data": "Data and migration",
       "purchases": "Purchases and receipts",
       "saved": "Saved items",
@@ -6811,6 +6811,7 @@
       "exportPeople": "Export people (CSV)",
       "exportOrganizations": "Export organizations (CSV)",
       "importRecords": "Import records",
+      "applicationsIntro": "Configure the tools your ministry uses. Each module has one place for its defaults.",
       "open": {
         "purchases": "Purchases and receipts",
         "saved": "Saved items",
