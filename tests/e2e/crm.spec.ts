@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectBackLinkAligned, expectFullWidthShell } from "./helpers/layout";
 import { openPage, pageLink } from "./helpers/unified-nav";
+import { settleForAxe } from "./helpers/settle";
 
 // CRM-01/02 browser proof: real database, real routes, mocked email only.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -44,6 +45,9 @@ async function capture(page: Page, name: string, { axe = true } = {}) {
   await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true, animations: "disabled" });
   if (overflow > 0) await page.setViewportSize(size);
   if (axe) {
+    // The page heading renders after the shell; scanning before it flakes page-has-heading-one. A CSS locator, because an open dialog hides the page behind it from the accessibility tree.
+    await expect(page.locator("h1").first()).toBeVisible();
+    await settleForAxe(page);
     const result = await new AxeBuilder({ page }).analyze();
     report.push({ screen: name, violations: result.violations.length });
     expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), name).toEqual([]);
