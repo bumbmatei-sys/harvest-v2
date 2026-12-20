@@ -100,18 +100,18 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
             const unreadRow = !item.readInHarvest, mine = item.assigneeId === me, time = when(item);
             return (
               <ChatListRow key={item.id} active={null} onSelect={() => onSelect(item.id)}
-                className="pe-0" buttonClassName="min-h-[4.5rem] items-start gap-3 px-0 py-3" nameClassName={cn("text-sm", unreadRow ? "font-semibold" : "font-medium")}
+                className="pe-0" buttonClassName="min-h-14 items-start gap-3 px-0 py-2" nameClassName={cn("text-sm", unreadRow ? "font-semibold" : "font-medium")}
                 buttonProps={{ "data-testid": "row", "data-unread": unreadRow, "data-platform": item.account.platform, "data-kind": item.kind }}
-                avatar={<Avatar className="mt-0.5 size-10" aria-hidden="true" data-avatar-tone={avatarTone(item.id)}><AvatarFallback className="bg-transparent text-xs text-foreground">{memberInitials(title)}</AvatarFallback></Avatar>}
+                avatar={<Avatar className="mt-0.5 size-8" aria-hidden="true" data-avatar-tone={avatarTone(item.id)}><AvatarFallback className="bg-transparent text-xs text-foreground">{memberInitials(title)}</AvatarFallback></Avatar>}
                 name={<><span className="sr-only">{t("row.label", { platform, kind, unread: unreadRow ? "yes" : "no" })} </span>{title}</>}
-                time={time && <time dateTime={item.activityAt ?? undefined} className={cn("shrink-0 text-xs tabular-nums", unreadRow ? "text-foreground" : "text-muted-foreground")}>{time}</time>}
-                preview={<span className="min-w-0 flex-1 text-muted-foreground line-clamp-2 text-[13px] leading-snug">{item.preview ?? (view.local ? t("search.openToRead") : "")}</span>}
+                time={time && <time dateTime={item.activityAt ?? undefined} className="text-muted-foreground shrink-0 text-xs tabular-nums">{time}</time>}
+                preview={<span className="min-w-0 flex-1 text-muted-foreground line-clamp-2 text-xs leading-snug">{item.preview ?? (view.local ? t("search.openToRead") : "")}</span>}
                 trailing={<span className="ms-auto flex shrink-0 items-center gap-1.5 self-start pt-0.5">
                   {item.assigneeId && <UserRoundCheck className={cn("size-3.5", mine ? "text-primary" : "text-muted-foreground")} role="img" aria-label={mine ? t("row.assignedYou") : t("row.assigned")} data-testid="assigned-marker" />}
                   {item.status === "done" && <CheckCheck className="text-muted-foreground size-3.5" role="img" aria-label={t("row.done")} />}
                   {item.starred && <StarIcon className="text-warning size-3.5 fill-current" role="img" aria-label={t("row.starred")} />}
                   {unreadRow
-                    ? <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs" data-testid="unread-dot" aria-hidden="true">{platform}</Badge>
+                    ? <Badge variant="secondary" className="h-5 rounded-full border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-dot" aria-hidden="true">{platform}</Badge>
                     : <span className="text-muted-foreground text-xs" aria-hidden="true" data-testid="row-caption">{platform}</span>}
                 </span>} />
             );
@@ -120,15 +120,15 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
     const unreadRow = row.unread > 0, title = row.title || phone("formerMember"), time = row.at ? format.dateTime(new Date(row.at), new Date().toDateString() === new Date(row.at).toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) : null;
     return (
       <ChatListRow key={row.key} active={null} onSelect={() => router.push(harvestHref(row))}
-        className="pe-0" buttonClassName="min-h-[4.5rem] items-start gap-3 px-0 py-3" nameClassName={cn("text-sm", unreadRow ? "font-semibold" : "font-medium")}
+        className="pe-0" buttonClassName="min-h-14 items-start gap-3 px-0 py-2" nameClassName={cn("text-sm", unreadRow ? "font-semibold" : "font-medium")}
         buttonProps={{ "data-testid": "row", "data-unread": unreadRow, "data-platform": "harvest", "data-kind": row.kind }}
-        avatar={<Avatar className="mt-0.5 size-10" aria-hidden="true" data-avatar-tone={avatarTone(row.key)}><AvatarFallback className="bg-transparent text-xs text-foreground">{memberInitials(title.replace(/^#/, ""))}</AvatarFallback></Avatar>}
+        avatar={<Avatar className="mt-0.5 size-8" aria-hidden="true" data-avatar-tone={avatarTone(row.key)}><AvatarFallback className="bg-transparent text-xs text-foreground">{memberInitials(title.replace(/^#/, ""))}</AvatarFallback></Avatar>}
         name={<><span className="sr-only">{phone("harvestRowLabel", { community: row.communityName })} </span>{title}</>}
-        time={time && <time dateTime={row.at ?? undefined} className={cn("shrink-0 text-xs tabular-nums", unreadRow ? "text-foreground" : "text-muted-foreground")}>{time}</time>}
-        preview={<span className="min-w-0 flex-1 text-muted-foreground line-clamp-2 text-[13px] leading-snug">{row.preview ?? phone("channelUnread", { count: row.unread, community: row.communityName })}</span>}
+        time={time && <time dateTime={row.at ?? undefined} className="text-muted-foreground shrink-0 text-xs tabular-nums">{time}</time>}
+        preview={<span className="min-w-0 flex-1 text-muted-foreground line-clamp-2 text-xs leading-snug">{row.preview ?? phone("channelUnread", { count: row.unread, community: row.communityName })}</span>}
         trailing={<span className="ms-auto flex shrink-0 items-center gap-1.5 self-start pt-0.5">
           {unreadRow
-            ? <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs" data-testid="unread-dot" aria-hidden="true">{phone("harvest")}</Badge>
+            ? <Badge variant="secondary" className="h-5 rounded-full border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-dot" aria-hidden="true">{phone("harvest")}</Badge>
             : <span className="text-muted-foreground text-xs" aria-hidden="true" data-testid="row-caption">{phone("harvest")}</span>}
         </span>} />
     );
@@ -142,8 +142,8 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
         <ChipRow label={t("status.label")} labelHidden chips={chips} className="mx-0 px-0" />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[17px] font-semibold">{heading}</h2>
-        <Button type="button" variant="ghost" size="sm" className="h-11 px-3 text-[13px]" disabled={!unreadLoaded} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>
+        <h2 className="text-[15px] font-semibold">{heading}</h2>
+        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground h-11 px-3 text-[13px] font-normal" disabled={!unreadLoaded} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>
       </div>
       {searching && <p className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground" data-testid="search-active">
         <SearchIcon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{joinParts([t("search.results"), search], ": ")}</span>
