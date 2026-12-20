@@ -282,6 +282,7 @@
     "createSearchPlaceholder": "Search actions…",
     "createNoMatch": "Nothing matches",
     "phoneSuggested": "Suggested",
+    "phoneNotificationsUnread": "Notifications, {count} unread",
     "createDescriptions": {
       "gift": "Record financial support",
       "note": "Capture a thought or conversation",
@@ -14208,6 +14209,7 @@
     "privacy": "Privacy and data"
   },
   "PersonalHome": {
+    "communityNew": "{count} new",
     "join": "Join",
     "forYourDay": "For your day",
     "readChapter": "Read chapter",
