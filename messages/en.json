@@ -6189,7 +6189,7 @@
     },
     "search": {
       "label": "Search inbox notes",
-      "placeholder": "Search inbox notes",
+      "placeholder": "Search inbox…",
       "clear": "Clear search",
       "results": "Matches in your notes",
       "openToRead": "Open to read the conversation"
