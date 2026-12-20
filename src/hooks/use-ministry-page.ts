@@ -44,10 +44,16 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     const fresh = await request<MinistryPageRead>(endpoint, { method: "GET" });
     if (fresh.ok) {
       readRef.current = fresh.data; versionRef.current = fresh.data.version;
-      // A location added in this session has no id until the server stored it: give each its id now, so the next save updates it instead of adding it again.
-      const taken = new Set(draftRef.current?.locations.flatMap((l) => l.id ? [l.id] : []));
+      // The server may have re-created a location (a save sent without its id replaces it) and gives a new one its id only now: line every draft location up with what is
+      // stored. One whose id still exists keeps it; a new or replaced one takes the stored location with the same name, street and city that no other draft location holds.
+      const stored = new Set(fresh.data.locations.map((f) => f.id)), taken = new Set(draftRef.current?.locations.flatMap((l) => l.id && stored.has(l.id) ? [l.id] : []));
       const claim = (l: MinistryPageDraft["locations"][number]) => fresh.data.locations.find((f) => !taken.has(f.id) && f.name === l.name.trim() && f.address1 === l.address1.trim() && f.city === l.city.trim());
-      if (draftRef.current) draftRef.current = { ...draftRef.current, locations: draftRef.current.locations.map((l) => { if (l.id) return l; const match = claim(l); if (match) taken.add(match.id); return match ? { ...l, id: match.id } : l; }) };
+      if (draftRef.current) draftRef.current = { ...draftRef.current, locations: draftRef.current.locations.map((l) => {
+        if (l.id && stored.has(l.id)) return l;
+        const match = claim(l);
+        if (match) taken.add(match.id);
+        return match ? { ...l, id: match.id } : { ...l, id: undefined };
+      }) };
       setState((current) => current.status === "ready" ? { ...current, read: fresh.data, draft: draftRef.current ?? current.draft, imageUrls: urls(fresh.data) } : current);
     }
     return true;
