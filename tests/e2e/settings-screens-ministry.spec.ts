@@ -39,7 +39,7 @@ for (const scheme of ["light", "dark"] as const) {
       ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
       ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
       ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Add logo" })],
-      ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByText("No locations yet.")],
+      ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
     ] as const) {
       await open(page, tenant, key);
       await expect(ready(page)).toBeVisible();
@@ -81,17 +81,35 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
 });
 
-test("locations: add one with a service time", async ({ page }) => {
+async function addLocation(page: Page, name: string, city: string) {
+  await content(page).getByRole("button", { name: "Add location" }).click();
+  await expect(page.getByTestId("settings-back-bar").getByRole("heading", { name: "Location details" })).toBeVisible();
+  await content(page).getByLabel("Location name").fill(name);
+  await content(page).getByLabel("Country").fill("Romania");
+  await content(page).getByLabel("Street address").fill("1 Church Street");
+  await content(page).getByLabel("City").fill(city);
+}
+
+test("locations: add, list, make primary, service times, public switch and remove", async ({ page }) => {
   const tenant = await ministry(page);
   await open(page, tenant, "ministry/locations");
-  await content(page).getByRole("button", { name: "Add location" }).first().click();
-  const form = page.getByRole("dialog").filter({ hasText: "Add location" });
-  await form.getByLabel("Name").fill("Main campus");
-  await form.getByLabel("Address", { exact: true }).fill("1 Church Street");
-  await form.getByLabel("City").fill("Cluj-Napoca");
-  await form.getByLabel("Country").fill("Romania");
-  await form.getByRole("button", { name: "Add service time" }).click();
-  await form.getByRole("textbox", { name: "Service time 1" }).fill("Sunday 10:00");
-  await form.getByRole("button", { name: "Done" }).click();
+  await expect(content(page).getByText("Add your campuses, addresses and service times.")).toBeVisible();
+  await addLocation(page, "Main campus", "Cluj-Napoca");
+  await content(page).getByLabel("Service times").fill("Sunday 10:00\nWednesday 19:00");
+  await expect.poll(async () => (await profile(page, tenant)).locations?.map((l: { name: string; serviceTimes: string[] }) => [l.name, l.serviceTimes])).toEqual([["Main campus", ["Sunday 10:00", "Wednesday 19:00"]]]);
+  await page.getByTestId("settings-back-bar").getByRole("button", { name: "Locations and service times" }).click();
+  const row = content(page).getByRole("button", { name: /^Main campus/ });
+  await expect(row).toContainText("Cluj-Napoca, Romania");
+  await expect(row).toContainText("Primary");
+  await addLocation(page, "Youth house", "Turda");
+  await expect.poll(async () => (await profile(page, tenant)).locations?.length).toBe(2);
+  await content(page).getByRole("button", { name: "Make primary location" }).click();
+  await expect(content(page).getByText("Primary location", { exact: true })).toBeVisible();
+  await content(page).getByRole("switch", { name: "Show on public page" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).locations?.find((l: { name: string }) => l.name === "Youth house")?.visibility).toBe("public");
+  await content(page).getByRole("button", { name: "Remove location" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove location" }).click();
   await expect.poll(async () => (await profile(page, tenant)).locations?.map((l: { name: string }) => l.name)).toEqual(["Main campus"]);
+  await expect(content(page).getByRole("button", { name: /^Main campus/ })).toBeVisible();
+  if (shots) await audit(page, "ministry-locations-list", "dark");
 });

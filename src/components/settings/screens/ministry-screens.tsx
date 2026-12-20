@@ -2,10 +2,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Copy, Eye, Globe, ImagePlus, MapPin, PenLine, Trash2, AtSign } from "lucide-react";
+import { Building2, Copy, Eye, Globe, ImagePlus, MapPin, PenLine, Plus, Star, Trash2, AtSign } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
-import { MinistryLocations } from "@/components/ministry-page/ministry-locations";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CardField, FieldCard } from "@/components/settings/field-card";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { SettingsList } from "@/components/settings/settings-list";
@@ -21,7 +21,7 @@ import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
-import { ministryPageLimits, type MinistryPageDraft } from "@/lib/ministry-page";
+import { blankLocation, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -124,15 +124,50 @@ export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }
   </div>;
 }
 
-/** Ministry profile → Locations: the ministry's places and service times (the existing location list and dialog), saved with the page. */
-export function MinistryLocationsScreen({ ministry }: { ministry: MinistryShell }) {
+/**
+ * Ministry profile → Locations, as in the Settings reference: an intro, a Locations card (pin tile, name, "City, Country", Primary) and Add location; a row opens that
+ * location's details (`ministry/locations/<key>`): the Location details field card, Gatherings (service times, one per line), Show on public page, Make primary and Remove.
+ * Everything saves with the page, by itself.
+ */
+export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: MinistryShell; item: string | null; onOpen: (key: string) => void }) {
+  const t = useTranslations("SettingsScreens.ministry.locations"), router = useRouter();
   const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
+  const [removing, setRemoving] = useState(false);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
-  const { draft, conflict } = page.state;
+  const { draft, conflict } = page.state, locations = draft.locations, church = ministry.audience === "church";
+  const setLocations = (next: LocationDraft[]) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: next }), true);
+  const current = item ? locations.find((l) => l.key === item) : undefined;
+  if (item && !current) return <p className="st-note" role="status">{t("notFound")}</p>;
+  if (current) {
+    const patch = (change: Partial<LocationDraft>) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: d.locations.map((l) => l.key === current.key ? { ...l, ...change } : l) }));
+    const field = (key: "name" | "country" | "address1" | "address2" | "city" | "region" | "postalCode", auto: string) => <CardField key={key} label={t(`fields.${key}`)}>{(id) =>
+      <Input id={id} autoComplete={auto} maxLength={key === "name" ? ministryPageLimits.locationName : key === "country" ? ministryPageLimits.country : key === "city" ? ministryPageLimits.city : key === "region" ? ministryPageLimits.region : key === "postalCode" ? ministryPageLimits.postalCode : ministryPageLimits.address}
+        value={current[key]} onChange={(event) => patch({ [key]: event.target.value })} onBlur={page.flush} />}</CardField>;
+    return <div className="max-w-xl" data-settings-screen="ministry/location">
+      {conflict && <Problem reload={page.reload} conflict />}
+      <FieldCard title={t("details")}>{field("name", "organization")}{field("country", "country-name")}{field("address1", "address-line1")}{field("address2", "address-line2")}{field("city", "address-level2")}{field("region", "address-level1")}{field("postalCode", "postal-code")}</FieldCard>
+      <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>
+      <p className="st-note" style={{ marginTop: -12 }}>{t("gatheringsNote")}</p>
+      <SettingsList groups={[{ id: "listing", label: t("listing"), rows: [{ id: "public", kind: "switch", icon: Eye, label: t("showOnPage"), detail: t("showOnPageDetail"), checked: current.visibility === "public", onCheckedChange: (on) => { patch({ visibility: on ? "public" : "staff" }); page.flush(); } }] }]} />
+      <div className="st-stack">
+        {current.primary ? <span className="st-tag"><Star aria-hidden="true" className="size-3.5" />{t("primaryTag")}</span>
+          : <button type="button" className="st-button" onClick={() => { setLocations(withPrimary(locations, current.key)); notify.success(t("primaryUpdated")); }}>{t("makePrimary")}</button>}
+        <button type="button" className="st-textbtn st-danger" onClick={() => setRemoving(true)}>{t("remove")}</button>
+      </div>
+      <SavedStatus state={page.saving} />
+      <ConfirmDialog tone="destructive" open={removing} onOpenChange={setRemoving} title={t("removeTitle")} description={t("removeDescription")} cancelLabel={t("cancel")} confirmLabel={t("remove")}
+        onConfirm={() => { setRemoving(false); setLocations(withoutLocation(locations, current.key)); onOpen("ministry/locations"); router.refresh(); }} />
+    </div>;
+  }
+  const rows = locations.map((l) => ({ id: l.key, kind: "open" as const, icon: MapPin, label: l.name || t("unnamed"), detail: [l.city, l.country].filter(Boolean).join(", ") || undefined, value: l.primary ? t("primary") : undefined, onSelect: () => onOpen(`ministry/locations/${l.key}`) }));
   return <div className="max-w-xl" data-settings-screen="ministry/locations">
     {conflict && <Problem reload={page.reload} conflict />}
-    <MinistryLocations locations={draft.locations} onChange={(locations) => page.edit((d: MinistryPageDraft) => ({ ...d, locations }), true)} />
+    <p className="st-intro">{t(church ? "introChurch" : "intro")}</p>
+    {rows.length > 0 ? <SettingsList groups={[{ id: "locations", label: t("title"), rows }]} />
+      : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><MapPin aria-hidden="true" className="size-[22px]" /></span><h3>{t("emptyTitle")}</h3><p>{t("emptyDescription")}</p></div></div>}
+    <div className="st-stack"><button type="button" className="st-button" disabled={locations.length >= ministryPageLimits.locations}
+      onClick={() => { const added = blankLocation(locations.length === 0); setLocations([...locations, added]); onOpen(`ministry/locations/${added.key}`); }}><Plus aria-hidden="true" className="size-[17px]" />{t("add")}</button></div>
     <SavedStatus state={page.saving} />
   </div>;
 }

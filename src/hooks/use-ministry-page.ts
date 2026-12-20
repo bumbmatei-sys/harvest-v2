@@ -42,7 +42,14 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
       return false;
     }
     const fresh = await request<MinistryPageRead>(endpoint, { method: "GET" });
-    if (fresh.ok) { readRef.current = fresh.data; versionRef.current = fresh.data.version; setState((current) => current.status === "ready" ? { ...current, read: fresh.data, imageUrls: urls(fresh.data) } : current); }
+    if (fresh.ok) {
+      readRef.current = fresh.data; versionRef.current = fresh.data.version;
+      // A location added in this session has no id until the server stored it: give each its id now, so the next save updates it instead of adding it again.
+      const taken = new Set(draftRef.current?.locations.flatMap((l) => l.id ? [l.id] : []));
+      const claim = (l: MinistryPageDraft["locations"][number]) => fresh.data.locations.find((f) => !taken.has(f.id) && f.name === l.name.trim() && f.address1 === l.address1.trim() && f.city === l.city.trim());
+      if (draftRef.current) draftRef.current = { ...draftRef.current, locations: draftRef.current.locations.map((l) => { if (l.id) return l; const match = claim(l); if (match) taken.add(match.id); return match ? { ...l, id: match.id } : l; }) };
+      setState((current) => current.status === "ready" ? { ...current, read: fresh.data, draft: draftRef.current ?? current.draft, imageUrls: urls(fresh.data) } : current);
+    }
     return true;
   });
   const edit = useCallback((change: (draft: MinistryPageDraft) => MinistryPageDraft, immediate = false) => {
