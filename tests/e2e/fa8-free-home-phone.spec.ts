@@ -87,7 +87,10 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   }
   await expect(home.locator("[data-home-empty=events]")).toHaveText("Nothing coming up");
   // Home has no page picker (founder's navigation reference): its other pages are reached from the grid and search.
-  await expect(member.locator("[data-phone-page-picker]")).toHaveCount(0);
+  await member.locator("[data-phone-identity]").click();
+  await expect(member.locator("[data-phone-switcher]")).toBeVisible();
+  await expect(member.locator("[data-phone-page-sheet]")).toHaveCount(0);
+  await member.keyboard.press("Escape");
   await audit(member, "home-empty");
 
   // Join, enrol, finish one lesson and keep a note; the host posts an announcement.
