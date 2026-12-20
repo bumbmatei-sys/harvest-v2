@@ -148,8 +148,7 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; grid-row: 1; order: -6; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; grid-row: 1; order: -5; justify-self: end; margin: 0 -5px 0 -4px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-list-add] { display: none; }
-  /* An empty list hides the floating button; when its empty state has no action of its own the header add comes back, so a list can always be added to. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone]:has([data-slot="empty"]:not(:has(a, button))) [data-phone-list-head] [data-list-add] { display: inline-flex; }
+  /* The phone has one + (the dock's Create sheet, founder 20 Dec 2026): the list header's own add stays hidden on every list, empty or not; the page's create dialog opens from the sheet. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 1; grid-row: 1; order: -4; justify-self: end; align-self: center; z-index: 2; margin-right: 5px; min-width: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { padding-right: 46px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1 / -1; grid-row: 2; order: -3; margin: 14px 0 18px; padding-right: 76px; }
@@ -275,11 +274,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 /* Instant tap feedback on the phone's navigation (U01-07): the pressed control dims and sinks on touch-down, before the page answers. Opacity and a 3% shrink
    only, 70 ms in; reduced motion keeps the dimming and drops the shrink (the transition rule above already removes the animation). */
 @media (max-width: 1023.98px) {
-  [data-phone-tab], [data-phone-section-segment], [data-phone-create], [data-phone-fab] { transition: opacity 70ms ease-out, transform 70ms ease-out; -webkit-tap-highlight-color: transparent; }
-  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active, [data-phone-fab]:active { opacity: 0.6; transform: scale(0.97); }
+  [data-phone-tab], [data-phone-section-segment], [data-phone-create] { transition: opacity 70ms ease-out, transform 70ms ease-out; -webkit-tap-highlight-color: transparent; }
+  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active:active { opacity: 0.6; transform: scale(0.97); }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active, [data-phone-fab]:active { transform: none; }
+  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active:active { transform: none; }
 }
 
 /* While the shell's skeleton stands in for a page change (src/components/route-skeleton.tsx), the old page's content is not drawn (kept mounted, not removed). */

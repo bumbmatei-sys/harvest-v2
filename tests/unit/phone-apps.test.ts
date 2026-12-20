@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveUnifiedPhoneNavigation } from "../../src/lib/unified-navigation";
 import { resolveCompactPhone } from "../../src/lib/compact-phone-navigation";
-import { appsFromGroups, defaultFavorites, ministryAppIds, ministryToolIds } from "../../src/lib/phone-apps";
+import { phoneAppPresentation, appsFromGroups, defaultFavorites, ministryAppIds, ministryToolIds } from "../../src/lib/phone-apps";
 import type { NavFeature } from "../../src/lib/navigation";
 
 const features: NavFeature[] = ["communities", "catalog", "events", "social", "office", "newsletter", "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising", "churchReferrals"];
@@ -28,5 +28,16 @@ describe("phone dock apps from the compact model", () => {
       for (const id of ids) expect(ministryAppIds).toContain(id);
     }
     expect(defaultFavorites("church")).not.toEqual(defaultFavorites("creator"));
+  });
+});
+
+describe("the one app-colour map", () => {
+  it("gives the first apps Search suggests (People, Inbox, Projects, Tasks, Calendar, Finance, Giving, Social) eight different hues", () => {
+    const tones = ["people", "inbox", "projects", "tasks", "calendar", "finance", "giving", "social"].map((id) => phoneAppPresentation(id).tone);
+    expect(new Set(tones).size).toBe(8);
+  });
+  it("never colours two neighbouring grid apps alike", () => {
+    const tones = ministryAppIds.map((id) => phoneAppPresentation(id).tone);
+    tones.slice(1).forEach((tone, index) => expect(tone, `${ministryAppIds[index]} and ${ministryAppIds[index + 1]}`).not.toBe(tones[index]));
   });
 });

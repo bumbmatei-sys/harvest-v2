@@ -12,7 +12,7 @@ import { PhoneSectionPillsEarlier } from "./section-pills-earlier";
 /**
  * The open destination's sections as the phone's underline tabs (founder's People reference, 18 Dec 2026): 45px tall, 13px, muted; the open one in the text colour at
  * weight 650 with a 2.5px bar under it. The row is spaced across the width and scrolls sideways when the names do not fit. With `swipe`, one bar slides between the
- * tabs (it follows a sideways swipe of the content, see section-swipe.ts); until it is measured the open tab carries its own bar. A section with other pages makes its
+ * tabs; until it is measured the open tab carries its own bar. A section with other pages makes its
  * open tab the page menu ("People ▾"): tapping it lists the section's pages with an icon each, the open one checked; tapping another tab switches section.
  */
 const tab = "relative flex h-[45px] min-w-11 shrink-0 items-center gap-1 px-px text-[13px] font-medium tracking-[-0.2px] whitespace-nowrap text-[var(--hv-tab)] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-[15px]";

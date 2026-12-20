@@ -10,8 +10,13 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { EmptyState } from "@/components/empty-state";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { useRouter } from "next/navigation";
 import { PhoneCreateButton } from "./create-button";
-import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
+import { AppTile } from "./app-dock";
+import { createKindApp, phoneAppPresentation, phoneCreateOrder, phoneCreateRows } from "@/lib/phone-apps";
+import { Badge } from "@/components/ui/badge";
+import { PhoneSheet, PhoneSheetContent } from "./phone-sheet";
 
 /** Icon tint per pill: the section accents (5.5:1 on every painted surface in every theme), in the prototype's order: sage, blue, violet, sand. */
 const toneClass: Record<PhoneCreateTone, string> = { 0: "text-accent-sage", 1: "text-accent-blue", 2: "text-accent-violet", 3: "text-accent-sand" };
@@ -20,7 +25,9 @@ const toneClass: Record<PhoneCreateTone, string> = { 0: "text-accent-sage", 1: "
  * The + button and its bottom sheet: everything this viewer can create, from any tab, grouped like the founder's prototype (the current tab's
  * group first). The search field filters by group and label; each pill opens the existing create page or the list page's own create dialog.
  */
-export function PhoneCreateMenu({ groups, trigger, side = "bottom" }: {
+export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }: {
+  /** Kinds the open screen suggests (phone sheet only): they carry a "Suggested" tag. */
+  suggested?: ReadonlySet<string>;
   groups: PhoneCreateGroup[];
   /** The control that opens the menu (default: the phone dock's round + button). The desktop sidebar passes its Create button. */
   trigger?: React.ReactElement;
@@ -28,31 +35,45 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom" }: {
   side?: "bottom" | "left";
 }) {
   const t = useTranslations("ComponentsAppShell");
-  const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [phoneSheet, setPhoneSheet] = useState(false);
-  const id = useId();
+  const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [phoneSheet, setPhoneSheet] = useState(false), [keyboard, setKeyboard] = useState(false);
+  const id = useId(), router = useRouter();
   const shown = useMemo(() => filterPhoneCreate(groups, query, (key) => t(key)), [groups, query, t]);
+  // The phone sheet is one flat list in the reference's order (`phoneCreateOrder`), matched by group and the row's own name.
+  const rows = useMemo(() => {
+    const wanted = query.trim().toLocaleLowerCase();
+    const order = (id: string) => { const at = (phoneCreateOrder as readonly string[]).indexOf(id); return at < 0 ? phoneCreateOrder.length : at; };
+    return groups.flatMap((group) => group.items.map((item) => ({ group, item, name: item.text ?? t((phoneCreateRows[item.id]?.label ?? item.label) as never) })))
+      .filter(({ group, name }) => !wanted || `${t(group.label)} ${name}`.toLocaleLowerCase().includes(wanted))
+      .map((row, index) => ({ row, index })).sort((a, b) => order(a.row.item.id) - order(b.row.item.id) || a.index - b.index).map(({ row }) => row);
+  }, [groups, query, t]);
   if (!groups.length) return null;
-  const close = (value: boolean) => { setOpen(value); if (!value) setQuery(""); };
+  const close = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setKeyboard(false); } };
   // The unified phone opens the same shared bottom sheet as every other menu (founder, 19 Dec 2026): decided when the menu opens, so nothing differs between server and client.
   const opener = trigger ?? <PhoneCreateButton label={t("phoneCreate")} />;
   const phoneOpener = side === "bottom" ? React.cloneElement(opener as React.ReactElement<{ onClick?: (event: React.MouseEvent) => void }>, { onClick: (event: React.MouseEvent) => {
     (opener.props as { onClick?: (event: React.MouseEvent) => void }).onClick?.(event);
     setPhoneSheet(document.querySelector("[data-unified-phone]") !== null && window.matchMedia("(max-width: 1023.98px)").matches);
   } }) : opener;
-  const rows = shown.length ? shown.map((group) => <section key={group.id} aria-labelledby={`${id}-${group.id}`} data-create-group={group.id}>
-    <h3 id={`${id}-${group.id}`} className="text-muted-foreground mt-2 mb-1 text-xs font-medium">{t(group.label)}</h3>
-    <ul>{group.items.map(({ id: kind, href, label, text, icon: Icon, tone }) => <li key={kind}>
-      <Link href={href} onClick={() => close(false)} data-create-kind={kind} className={phoneSheetOption}><Icon aria-hidden="true" className={toneClass[tone]} /><span className="min-w-0 [overflow-wrap:anywhere]">{text ?? t(label)}</span></Link>
-    </li>)}</ul>
-  </section>) : <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>;
   return <>
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
-    <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="max-h-[88dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
-      <InputGroup className="mb-1 w-full min-h-11">
-        <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
-      </InputGroup>
-      {rows}
+    <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="h-[92dvh] max-h-[92dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
+      {/* shadcn Command (cmdk) draws the search and the list; the filtering is ours (group and label, `filterPhoneCreate`). */}
+      <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
+        <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery}
+          wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />
+        <CommandList className="max-h-none flex-1 overflow-y-auto">
+          {rows.map(({ group, item, name }) => { const kind = item.id, own = phoneCreateRows[kind]; return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
+            onSelect={() => { close(false); router.push(item.href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]">
+            <Link href={item.href} onClick={() => close(false)} data-create-kind={kind} data-create-group={group.id} aria-label={name}>
+              <AppTile app={{ icon: own?.icon ?? item.icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className="size-[37px] rounded-[11px]" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{name}</span>
+                <span className="block truncate text-xs text-[var(--hv-count)]">{t.has(`createDescriptions.${kind}` as never) ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span></span>
+              {suggested?.has(kind) && <Badge data-suggested="" variant="secondary" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</Badge>}
+            </Link>
+          </CommandItem>; })}
+        </CommandList>
+      </Command>
+      {rows.length === 0 && <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>}
     </PhoneSheetContent>
   </PhoneSheet>
   <Sheet open={open && !phoneSheet} onOpenChange={close}>
