@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { createTask, updateTask } from "../../src/server/crm-tasks";
 import { createTaskProject } from "../../src/server/task-projects";
+import { getHomeLayout, saveHomeFavorites } from "../../src/server/home-layout";
 import { ministryHomeBody, myFollowUpCount, upcomingEventCount } from "../../src/server/home-body";
 
 // UI rework R2: the ministry Home body's own reads. Each answers null for a member who may not read that module, and the project progress comes
@@ -18,6 +19,17 @@ beforeAll(async () => {
   await f.admin.query("insert into workspace_members (tenant_id, user_id, role_id) values ($1, $2, 'owner'), ($1, $3, 'guest')", [tenant, owner, guest]);
 }, 180_000);
 afterAll(async () => { await f?.close(); });
+
+describe("ministry Home saves", () => {
+  it("keeps pins and folded groups apart, per person", async () => {
+    await saveHomeFavorites(f.db, owner, tenant, { favorites: ["people", "giving"] });
+    await saveHomeFavorites(f.db, owner, tenant, { collapsedGroups: ["myWork", "pinned"] });
+    expect(await getHomeLayout(f.db, owner, tenant)).toMatchObject({ favorites: ["people", "giving"], collapsedGroups: ["myWork", "pinned"] });
+    await saveHomeFavorites(f.db, owner, tenant, { favorites: [] });
+    expect(await getHomeLayout(f.db, owner, tenant)).toMatchObject({ favorites: [], collapsedGroups: ["myWork", "pinned"] });
+    expect(await getHomeLayout(f.db, guest, tenant)).toMatchObject({ favorites: null, collapsedGroups: [] });
+  });
+});
 
 describe("ministry Home body reads", () => {
   it("counts every upcoming published event, not just the five a chart lists", async () => {

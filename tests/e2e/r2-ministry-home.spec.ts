@@ -52,8 +52,8 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
   // Groups in the reference's order; no charts on the phone Home.
   await expect(body.getByRole("heading", { level: 2 })).toHaveText(["Favorites", "My work", "Active projects", "Recent", "Pinned"]);
   await expect(main.locator("[data-home-figure]")).toHaveCount(0);
-  // Church defaults: People, Events, Tasks, Giving.
-  await expect(body.locator("[data-home-favorite]")).toHaveText(["People", "Events", "Tasks", "Fundraising"]);
+  // Church defaults (the phone grid's apps): People, Calendar, Giving, Communities.
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["People", "Calendar", "Giving", "Communities"]);
   // Active projects: 1 of 3 tasks done is 33%.
   await expect(body.locator("[data-home-project]")).toContainText("Easter outreach");
   await expect(body.locator("[data-home-project]")).toContainText("33%");
@@ -66,14 +66,25 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
   await expect(pinned.getByText("Nothing pinned yet")).toBeHidden();
   await pinned.getByRole("button", { name: "Pinned" }).click();
   await expect(pinned.getByText("Nothing pinned yet")).toBeVisible();
+  // Folded groups are saved per person: fold Pinned, reload, it stays folded.
+  const saved = () => page.waitForResponse((response) => /\/home-layout\/favorites$/.test(response.url()) && response.request().method() === "PUT" && response.ok());
+  await Promise.all([saved(), pinned.getByRole("button", { name: "Pinned" }).click()]);
+  await expect(pinned.getByText("Nothing pinned yet")).toBeHidden();
+  await page.reload();
+  await expect(body.locator('[data-home-group="pinned"]').getByText("Nothing pinned yet")).toBeHidden();
+  await body.locator('[data-home-group="pinned"]').getByRole("button", { name: "Pinned" }).click();
+  await expect(body.locator('[data-home-group="pinned"]').getByText("Nothing pinned yet")).toBeVisible();
 
   // Customize Home picks the favorites.
   await body.getByRole("button", { name: "Customize Home" }).last().click();
   const sheet = page.getByRole("dialog", { name: "Customize Home" });
   await expect(sheet).toBeVisible();
-  await sheet.locator('[data-home-customize-app="people"]').click();
+  await Promise.all([saved(), sheet.locator('[data-home-customize-app="people"]').click()]);
   await sheet.getByRole("button", { name: "Done" }).click();
-  await expect(body.locator("[data-home-favorite]")).toHaveText(["Events", "Tasks", "Fundraising"]);
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Calendar", "Giving", "Communities"]);
+  // The choice is saved per person: it is still there after a reload.
+  await page.reload();
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Calendar", "Giving", "Communities"]);
 
   // The check completes the real task; the Home no longer lists it after a reload.
   const row = body.locator("[data-home-work-row]").filter({ hasText: "Prepare Sunday update" });

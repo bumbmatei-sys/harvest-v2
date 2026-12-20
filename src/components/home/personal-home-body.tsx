@@ -7,13 +7,13 @@ import { cn } from "@/lib/utils";
 import { formatReference } from "@/lib/bible/reference";
 import { BibleClientProvider, useBibleClient } from "@/lib/bible/client";
 import type { VerseOfTheDay } from "@/lib/bible/verse-of-the-day";
-import { maxHomeFavorites, type HomeGroupId } from "@/lib/home-apps";
+import type { PersonalAppId, PersonalGroupId } from "@/lib/phone-apps";
 import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { HomeGroup, HomeTile } from "./home-group";
-import { personalHomeApps } from "@/lib/personal-home-apps";
-import { saveHomePrefs } from "./home-prefs";
+import { savePersonalHomePrefs, type PersonalPrefs } from "./home-prefs";
 
-export type PersonalGroup = { id: Exclude<HomeGroupId, "favorites" | "myWork" | "activeProjects" | "recent" | "pinned">; title: string; action?: { label: string; href: string }; node: React.ReactNode };
+export type PersonalApp = { id: string; label: string; href: string };
+export type PersonalGroup = { id: Exclude<PersonalGroupId, "favorites">; title: string; action?: { label: string; href: string }; node: React.ReactNode };
 
 /** The verse of the day: the reference's gradient card, the verse in a serif, the reference as a link and a save that uses the Bible's own bookmarks. */
 function VerseCard({ verse }: { verse: VerseOfTheDay }) {
@@ -57,26 +57,27 @@ function VerseCard({ verse }: { verse: VerseOfTheDay }) {
  * My communities, Upcoming events and Recently saved, and Customize Home. The groups' contents are server-rendered and passed in; every tap opens the real screen.
  */
 export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavorites, collapsed: initialCollapsed, apps }: {
-  owner: string; verse: VerseOfTheDay | null; groups: PersonalGroup[]; favorites: string[]; collapsed: HomeGroupId[]; apps: readonly string[];
+  owner: string; verse: VerseOfTheDay | null; groups: PersonalGroup[]; favorites: PersonalAppId[]; collapsed: PersonalGroupId[]; apps: PersonalApp[];
 }) {
-  const t = useTranslations("PersonalHome.body"), nav = useTranslations("PersonalHome.apps");
-  const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed), [customizing, setCustomizing] = React.useState(false);
-  const available = personalHomeApps.filter((app) => apps.includes(app.id));
-  const open = (id: HomeGroupId) => !collapsed.includes(id);
-  const toggle = (id: HomeGroupId, show: boolean) => { const next = show ? collapsed.filter((item) => item !== id) : [...collapsed, id]; setCollapsed(next); void saveHomePrefs(null, { collapsedGroups: next }).catch(() => undefined); };
+  const t = useTranslations("PersonalHome.body");
+  const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed), [customizing, setCustomizing] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
+  const save = (prefs: PersonalPrefs) => { setNotSaved(false); void savePersonalHomePrefs(prefs).catch(() => setNotSaved(true)); };
+  const open = (id: PersonalGroupId) => !collapsed.includes(id);
+  const toggle = (id: PersonalGroupId, show: boolean) => { const next = show ? collapsed.filter((item) => item !== id) : [...collapsed, id]; setCollapsed(next); save({ collapsedGroups: next }); };
   const toggleApp = (id: string) => {
-    const next = favorites.includes(id) ? favorites.filter((item) => item !== id) : favorites.length < maxHomeFavorites ? [...favorites, id] : favorites;
-    setFavorites(next); void saveHomePrefs(null, { favorites: next }).catch(() => undefined);
+    const next = favorites.includes(id as PersonalAppId) ? favorites.filter((item) => item !== id) : [...favorites, id as PersonalAppId];
+    setFavorites(next); save({ favorites: next });
   };
-  const shown = favorites.flatMap((id) => available.filter((app) => app.id === id));
+  const shown = favorites.flatMap((id) => apps.filter((app) => app.id === id));
   return (
     <BibleClientProvider owner={owner}>
       <div data-personal-home-body className="flex flex-col gap-1.5">
         {verse && <VerseCard verse={verse} />}
+        {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
         <HomeGroup id="favorites" title={t("favorites")} open={open("favorites")} onOpenChange={(show) => toggle("favorites", show)} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
           {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1">{shown.map((app) => <li key={app.id}>
             <Link href={app.href} prefetch={false} data-home-favorite={app.id} className="flex min-h-[66px] min-w-[60px] flex-col items-center gap-[7px] rounded-xl px-1 py-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <HomeTile icon={app.icon} app={app.id} size="lg" /><span className="max-w-[72px] truncate">{nav(app.id)}</span></Link></li>)}</ul>
+              <HomeTile app={app.id} size="lg" /><span className="max-w-[72px] truncate">{app.label}</span></Link></li>)}</ul>
             : <p className="text-muted-foreground flex min-h-12 items-center text-sm">{t("noFavorites")}</p>}
         </HomeGroup>
         {groups.map((group) => <HomeGroup key={group.id} id={group.id} title={group.title} open={open(group.id)} onOpenChange={(show) => toggle(group.id, show)} action={group.action ? { label: group.action.label, href: group.action.href } : undefined}>{group.node}</HomeGroup>)}
@@ -84,11 +85,11 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
           <PhoneSheetTrigger asChild><button type="button" className="bg-muted text-foreground mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <Settings2 aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
           <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")}>
-            <p className="text-muted-foreground mb-3 text-sm">{t("chooseFavorites", { max: maxHomeFavorites })}</p>
-            <ul>{available.map((app) => {
-              const chosen = favorites.includes(app.id), full = !chosen && favorites.length >= maxHomeFavorites;
-              return <li key={app.id}><button type="button" role="checkbox" aria-checked={chosen} disabled={full} onClick={() => toggleApp(app.id)} data-home-customize-app={app.id} className={cn(phoneSheetOption, "min-h-12 disabled:opacity-50")}>
-                <HomeTile icon={app.icon} app={app.id} /><span className="flex-1 text-start">{nav(app.id)}</span>
+            <p className="text-muted-foreground mb-3 text-sm">{t("chooseFavorites")}</p>
+            <ul>{apps.map((app) => {
+              const chosen = favorites.includes(app.id as PersonalAppId);
+              return <li key={app.id}><button type="button" role="checkbox" aria-checked={chosen} onClick={() => toggleApp(app.id)} data-home-customize-app={app.id} className={cn(phoneSheetOption, "min-h-12")}>
+                <HomeTile app={app.id} /><span className="flex-1 text-start">{app.label}</span>
                 {chosen ? <PhoneSheetCheck show /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
             })}</ul>
             <PhoneSheetClose asChild><button type="button" className="bg-[var(--hv-blue)] text-primary-foreground mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-[600]">{t("done")}</button></PhoneSheetClose>

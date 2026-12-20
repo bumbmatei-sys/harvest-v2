@@ -41,6 +41,14 @@ const presentation: Record<string, { icon: LucideIcon; tone: PhoneTone }> = {
   library: { icon: Library, tone: "blue" }, learning: { icon: GraduationCap, tone: "blue" }, notes: { icon: NotebookPen, tone: "gold" },
   more: { icon: LayoutGrid, tone: "slate" },
 };
+const personalExtraPresentation: Record<string, { icon: LucideIcon; tone: PhoneTone }> = {
+  saved: { icon: Bookmark, tone: "violet" }, serving: { icon: HandHeart, tone: "rose" }, prayer: { icon: HeartHandshake, tone: "violet" }, churches: { icon: Church, tone: "teal" },
+  calendar: { icon: CalendarDays, tone: "rose" }, settings: { icon: Settings, tone: "slate" },
+};
+/** The icon and tile tone of an app id (the grid's and the Home's one drawing; an unknown id is drawn as More). */
+export function phoneAppPresentation(id: string): { icon: LucideIcon; tone: PhoneTone } {
+  return presentation[id] ?? personalExtraPresentation[id] ?? presentation.more;
+}
 /** The dock's fixed destinations or the grid's tools from the model's groups (each opens the group's current or first page). */
 export function appsFromGroups(groups: readonly CompactGroup[], pinnable: readonly string[]): PhoneApp[] {
   return groups.map((group) => ({ id: group.id, label: group.id, ...(presentation[group.id] ?? presentation.more), href: group.target.href, active: group.target.active, pinnable: pinnable.includes(group.id) }));

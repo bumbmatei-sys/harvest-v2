@@ -3,6 +3,8 @@ import * as React from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { phoneAppPresentation } from "@/lib/phone-apps";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 /**
@@ -47,9 +49,8 @@ export function HomeLine({ href, title, subtitle, left, end, chevron = true, str
   );
 }
 
-/** The reference's app tile: a rounded square filled with the app's identity colour (a theme token, `--app-<id>`) holding a white icon. */
-export function HomeTile({ icon: Icon, app, size = "md" }: { icon: React.ComponentType<{ className?: string; "aria-hidden"?: "true" }>; app: string; size?: "sm" | "md" | "lg" }) {
-  const box = size === "lg" ? "size-10 rounded-xl" : size === "sm" ? "size-6 rounded-[7px]" : "size-8 rounded-[9px]";
-  return <span aria-hidden="true" style={{ background: `var(--app-${app}, var(--muted))` }} className={cn("flex shrink-0 items-center justify-center text-[color:var(--app-ink)] shadow-[inset_0_1px_1px_color-mix(in_srgb,var(--app-ink)_19%,transparent)]", box)}>
-    <Icon aria-hidden="true" className={size === "sm" ? "size-3.5" : size === "lg" ? "size-5" : "size-4"} /></span>;
+/** The reference's app tile: the shared coloured app tile (`AppTile`, the tone's `--hv-tile-*` colour and a white icon) at the Home's three sizes. */
+export function HomeTile({ app, size = "md" }: { app: string; size?: "sm" | "md" | "lg" }) {
+  const { icon, tone } = phoneAppPresentation(app);
+  return <AppTile app={{ icon, tone }} className={size === "lg" ? "size-10 rounded-xl [&>svg]:size-5" : size === "sm" ? "size-6 rounded-[7px] [&>svg]:size-3.5" : undefined} />;
 }

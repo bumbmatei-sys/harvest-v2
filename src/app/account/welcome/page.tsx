@@ -19,7 +19,10 @@ import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { searchDiscover } from "@/server/discover/public";
 import { publicHref } from "@/lib/discover-ui";
 import { PersonalHomeBody, type PersonalGroup } from "@/components/home/personal-home-body";
-import { defaultPersonalFavorites, personalHomeApps } from "@/lib/personal-home-apps";
+import { resolveFreePhoneNavigation } from "@/lib/navigation";
+import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
+import { appsFromGroups, defaultPersonalFavorites, personalAppIds, personalExtraApps } from "@/lib/phone-apps";
+import { getPersonalHome } from "@/server/personal-home";
 import { HomeLine } from "@/components/home/home-group";
 import { HomeLearningCard } from "@/components/home/home-learning-card";
 import { PublicFrame } from "@/components/connect/public-frame";
@@ -70,11 +73,11 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  if(!phone)return <PublicFrame personal notice={false} {...frame}>{welcome}</PublicFrame>;
  return <PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),
   extras:<div className="flex flex-col gap-2">{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11 w-full"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11 w-full"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}</div>,
-  hasExtras:profile.onboarding==="skipped"||source!=="/resources/start"})}</div></PublicFrame>;
+  hasExtras:profile.onboarding==="skipped"||source!=="/resources/start",phone})}</div></PublicFrame>;
 }
 
 /** The phone Home's blocks. A section always shows, empty or not (founder rule, 4 Dec 2026); a module that is switched off leaves its block out. */
-async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean}){
+async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean;phone:FreePhoneProps}){
  const db=getDb(),t=await getTranslations("PersonalHome"),now=serverNow();
  const catalog=freeCatalogEnabled();
  const [joined,courses]=await Promise.all([joinedCommunities(db,userId),catalog?listMyLearning(db,userId):null]);
@@ -126,9 +129,14 @@ async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;
    end={unread[index]?<span className="bg-primary/15 text-primary rounded-[7px] px-2 py-1 text-xs font-medium">{b("newCount",{count:unread[index]})}</span>:undefined}/></li>)}</ul>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>});
   if(next!==undefined)groups.push({id:"upcomingEvents",title:b("upcomingEvents"),node:next?<div data-home-event=""><EventCard event={next.event} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>:<HomeEmptyCard id="events" text={t("noEvents")}/>});
   if(saved)groups.push({id:"recentlySaved",title:b("recentlySaved"),node:saved.length?<ul>{saved.map((item)=><li key={`${item.type}-${item.id}`}><HomeLine href={publicHref(item)} title={item.name} subtitle={kinds(item.type)}/></li>)}</ul>:<HomeEmptyCard id="saved" text={b("noSaved")}/>});
-  const apps:string[]=personalHomeApps.filter((app)=>(app.id!=="bible"||bibleScreensEnabled())&&(app.id!=="saved"||saved!==null)&&(app.id!=="learning"||catalog)&&(app.id!=="communities"||communitiesEnabled())).map((app)=>app.id);
+  // The same apps, ids, labels and routes as the phone grid: the compact navigation model for the free app plus its two screens outside it (R1's phone-apps).
+  const shell=await getTranslations("ComponentsAppShell"),prefs=await getPersonalHome(db,userId).catch(()=>({favorites:null,collapsedGroups:[]}));
+  const {nav,search}=resolveFreePhoneNavigation({tab:phone.tab,page:phone.page,signedIn:phone.signedIn,discover:phone.discover,create:phone.create,unified:phone.unified});
+  const model=resolveCompactPhone({mode:"personal",nav,search});
+  const apps=[...appsFromGroups([...model.fixed,...model.tools],personalAppIds),...personalExtraApps("/account/welcome")].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
+  const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
   const kept=blocks.filter((block)=>block.id==="extras");
-  kept.unshift({id:"home-body",on:"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={defaultPersonalFavorites.filter((id)=>apps.includes(id))} collapsed={[]} apps={apps}/>});
+  kept.unshift({id:"home-body",on:"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps}/>});
   return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={kept}/></div>;
  }
  return <div data-personal-home="" data-unified-phone={unifiedNavEnabled()?"":undefined}><HomeDashboard title={title} blocks={blocks}/></div>;

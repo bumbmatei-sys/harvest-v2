@@ -11,8 +11,10 @@ import { getHomeLayout } from "@/server/home-layout";
 import { enabledNavFeatures } from "@/server/nav-features";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { getWorkspace } from "@/server/workspaces";
-import { navEntries, resolvePhoneNavigation, visibleTo } from "@/lib/navigation";
-import { defaultHomePrefs, ministryHomeAppIds, resolveHomeFavorites } from "@/lib/home-apps";
+import { resolvePhoneNavigation } from "@/lib/navigation";
+import { resolveUnifiedPhoneNavigation } from "@/lib/unified-navigation";
+import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
+import { appsFromGroups, defaultFavorites, ministryAppIds } from "@/lib/phone-apps";
 import { ministryHomeBody } from "@/server/home-body";
 import { MinistryHomeBody, type HomeApp, type QuickCard } from "@/components/home/ministry-home-body";
 import { arrangeHomeBlocks, defaultBlockOrder, defaultHomeLayout, homeBlockIds, resolveQuickActions, type HomeBlockId, type QuickActionId } from "@/lib/home-layout";
@@ -131,9 +133,10 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   let homeBody: ReactNode = null;
   if (unified && body) {
     const b = await getTranslations("MinistryHome.body");
-    const apps: HomeApp[] = ministryHomeAppIds.flatMap((id) => { const entry = navEntries.find((item) => item.id === id);
-      return entry && visibleTo(entry, workspace.role, workspace.audience, enabledNavFeatures()) ? [{ id, label: shell(entry.label), href: `${root}${entry.path}` }] : []; });
-    const favorites = resolveHomeFavorites(apps.map((app) => app.id), null, workspace.audience);
+    // The same apps, ids, labels and routes as the phone grid: the compact navigation model over what this member can open (R1's phone-apps).
+    const model = resolveCompactPhone({ mode: "ministry", nav: resolveUnifiedPhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: enabledNavFeatures() }) });
+    const apps: HomeApp[] = appsFromGroups([...model.fixed, ...model.tools], ministryAppIds).filter((app) => app.pinnable && app.href).map((app) => ({ id: app.id, label: shell(`phoneApps.${app.label}`), href: app.href! }));
+    const favorites = (layout.favorites ?? defaultFavorites(workspace.audience)).filter((id) => apps.some((app) => app.id === id));
     const todays = (dash?.tasks ?? []).filter((task) => taskOverdue(task) || taskDay(task) === today);
     const overdueCount = todays.filter(taskOverdue).length;
     const quickCards: QuickCard[] = [];
@@ -146,7 +149,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     const projects = body.projects?.map((project) => { const total = project.open + project.done;
       return { id: project.id, name: project.name, percent: total === 0 ? 0 : Math.round((project.done / total) * 100), href: `${root}/crm/tasks?project=${project.id}&assignee=all`,
         subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;
-    homeBody = <MinistryHomeBody tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={defaultHomePrefs.collapsedGroups} work={work}
+    homeBody = <MinistryHomeBody tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
       draft={saved ? <div data-home-saved-draft className="mb-2"><HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /></div> : null}
       pinned={body.pinned?.map((doc) => ({ id: doc.id, title: doc.title.trim() || t("untitled"), subtitle: b("document"), href: `${root}/docs/${doc.id}` })) ?? null} />;

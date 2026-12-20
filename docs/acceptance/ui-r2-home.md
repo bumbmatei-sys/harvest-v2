@@ -9,8 +9,8 @@ Layout source: `docs/design/reference/navigation/nav-reference.html` (layout ref
 - Edit Home UI removed (both flag states). Legacy, kept: `home_layouts` data (0236), `home-layout` route, `src/server/home-layout.ts`, `src/lib/home-layout.ts`.
 - No migration, no new API route.
 
-## Not saved yet
-Favorites and folded groups last for the page lifetime only. They are saved per person once the shell store (#637, migration 0263) is wired into `src/components/home/home-prefs.ts`.
+## Saved per person
+Favorites and folded groups are saved per person through the shell store (migration 0263): ministry Home via `PUT /api/workspaces/:id/home-layout/favorites` (`favorites` and `collapsedGroups`, read back with `getHomeLayout`), personal Home via `GET/PUT /api/account/home-prefs`. Initial pins come from the store, else the ministry type's defaults (`defaultFavorites`) or the personal defaults. The app list is the phone grid's (`phone-apps.ts`); tile colours are the shared `--hv-tile-*` tokens.
 
 ## Evidence
-e2e `r2-ministry-home`, `r2-personal-home` (390 px, axe light and dark, 44 px targets, no text under 12 px); unit `home-apps`; integration `home-body`.
+e2e `r2-ministry-home`, `r2-personal-home` (390 px, axe light and dark, 44 px targets, no text under 12 px, favorites and folded groups kept after a reload); unit `phone-tiles`, `home-prefs-input`; integration `home-body` (counts, saves).

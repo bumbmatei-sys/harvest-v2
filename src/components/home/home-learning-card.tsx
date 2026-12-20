@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronRight, GraduationCap } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { percentComplete } from "@/lib/course-progress";
 import { continueHref, type MyCourse } from "@/components/catalog/learning/my-course";
 import { HomeTile } from "./home-group";
@@ -15,7 +15,7 @@ export function HomeLearningCard({ course }: { course: MyCourse }) {
   return (
     <Link href={continueHref(course)} prefetch={false} data-home-continue="" className="bg-card hover:bg-muted/40 my-1 block rounded-[15px] border p-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <span className="flex items-center gap-[11px]">
-        <HomeTile icon={GraduationCap} app="learning" size="lg" />
+        <HomeTile app="learning" size="lg" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-[600]">{course.title}</span>
           <span className="text-muted-foreground mt-[3px] block truncate text-xs">{course.nextLessonTitle ? t("lessonLine", { number: course.completed + 1, title: course.nextLessonTitle }) : t("lessonsDone", { done: course.completed, total: course.lessons })}</span>
