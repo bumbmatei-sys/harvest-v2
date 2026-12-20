@@ -1,3 +1,4 @@
+import { openDockApp } from "./helpers/unified-nav";
 import { mkdir } from "node:fs/promises";
 import { expect as playwrightExpect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -226,8 +227,7 @@ test("five widths, light and dark: axe, no overflow, 44px targets below 1024px, 
       }
       await axe(page);
       if (width === 360) await page.screenshot({ path: `${evidence}/phone-360-menu-people-${mode}.png` });
-      await tabs.getByRole("link", { name: "Store", exact: true }).click();
-      await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Communities", exact: true }).click();
+      await openDockApp(page, "Communities");
       await expect(page).toHaveURL(/\/communities$/);
       await axe(page);
       if (width === 360) await page.screenshot({ path: `${evidence}/phone-360-menu-store-${mode}.png` });

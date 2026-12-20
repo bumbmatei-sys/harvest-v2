@@ -1,0 +1,71 @@
+import { Bookmark, BookOpen, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, Cloud, Compass, FileText, FolderKanban, GraduationCap, Globe, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessagesSquare, NotebookPen, Send, Settings, ShoppingBag, TextCursorInput, UsersRound, type LucideIcon } from "lucide-react";
+import type { CompactGroup } from "./compact-phone-navigation";
+
+/**
+ * The phone app grid's apps (founder's navigation reference, 19 Dec 2026). The ids are what a person's Home favorites store (home_layouts.favorites, 0263),
+ * so the database check and `src/lib/home-layout.ts` use this list; a unit test keeps the SQL and the list equal. People is a dock destination as well
+ * and can still be a favorite.
+ */
+export const ministryAppIds = ["people", "projects", "tasks", "calendar", "finance", "giving", "social", "newsletter", "forms", "communities", "courses", "store", "events", "docs", "files", "website", "reports"] as const;
+export type MinistryAppId = typeof ministryAppIds[number];
+/** The ministry grid's tools (People is a dock destination, not a tool), in the founder's order. */
+export const ministryToolIds = ministryAppIds.filter((id): id is Exclude<MinistryAppId, "people"> => id !== "people");
+/** Favorites a person sees before choosing their own: the founder's default order, People, Projects, Finance, Social; the ministry type reorders it (see `defaultFavorites`). */
+export const defaultMinistryFavorites: readonly MinistryAppId[] = ["people", "projects", "finance", "social"];
+/** Ministry type from onboarding orders the default favorites and tools (founder README, 19 Dec 2026). */
+export function defaultFavorites(audience: string | null | undefined): readonly MinistryAppId[] {
+  if (audience === "church") return ["people", "calendar", "giving", "communities"];
+  if (audience === "ministry_nonprofit") return ["people", "projects", "giving", "finance"];
+  if (audience === "evangelist_missionary") return ["people", "projects", "finance", "social"];
+  if (audience === "creator") return ["people", "courses", "store", "social"];
+  return defaultMinistryFavorites;
+}
+
+
+/** The tile colours of the grid, favorites and lists (theme tokens `--hv-tile-*`, theme-registry.ts). */
+export type PhoneTone = "blue" | "violet" | "rose" | "teal" | "orange" | "gold" | "slate" | "green";
+/** One dock destination or grid app. A null `href` is a tool without a screen yet: shown disabled ("coming soon"), never invented. */
+export type PhoneApp = { id: string; /** Key under ComponentsAppShell.phoneApps. */ label: string; icon: LucideIcon; tone: PhoneTone; href: string | null; active: boolean; /** The Home favorites store accepts this id. */ pinnable: boolean };
+/**
+ * How each group of the compact navigation model (`resolveCompactPhone`, src/lib/compact-phone-navigation.ts, the ONE page map: which registry pages sit in
+ * which group, filtered by the viewer's role, area, audience and modules) is drawn: icon and tile colour. Nothing here decides which pages exist.
+ */
+const presentation: Record<string, { icon: LucideIcon; tone: PhoneTone }> = {
+  home: { icon: House, tone: "blue" }, inbox: { icon: Inbox, tone: "blue" }, people: { icon: UsersRound, tone: "blue" },
+  projects: { icon: FolderKanban, tone: "blue" }, tasks: { icon: ListChecks, tone: "violet" }, calendar: { icon: Calendar, tone: "rose" },
+  finance: { icon: ChartColumn, tone: "green" }, giving: { icon: Heart, tone: "rose" }, social: { icon: Send, tone: "violet" },
+  newsletter: { icon: Mail, tone: "orange" }, forms: { icon: TextCursorInput, tone: "violet" }, communities: { icon: MessagesSquare, tone: "teal" },
+  courses: { icon: BookOpen, tone: "blue" }, store: { icon: ShoppingBag, tone: "orange" }, events: { icon: CalendarCheck, tone: "gold" },
+  docs: { icon: FileText, tone: "blue" }, files: { icon: Cloud, tone: "gold" }, website: { icon: Globe, tone: "teal" }, reports: { icon: ChartColumn, tone: "violet" },
+  discover: { icon: Compass, tone: "blue" }, connect: { icon: MessagesSquare, tone: "teal" }, bible: { icon: BookOpen, tone: "gold" },
+  library: { icon: Library, tone: "blue" }, learning: { icon: GraduationCap, tone: "blue" }, notes: { icon: NotebookPen, tone: "gold" },
+  more: { icon: LayoutGrid, tone: "slate" },
+};
+/** The dock's fixed destinations or the grid's tools from the model's groups (each opens the group's current or first page). */
+export function appsFromGroups(groups: readonly CompactGroup[], pinnable: readonly string[]): PhoneApp[] {
+  return groups.map((group) => ({ id: group.id, label: group.id, ...(presentation[group.id] ?? presentation.more), href: group.target.href, active: group.target.active, pinnable: pinnable.includes(group.id) }));
+}
+
+const under = (pathname: string, ...paths: string[]) => paths.some((path) => pathname === path || pathname.startsWith(`${path}/`) || pathname.startsWith(`${path}?`));
+/**
+ * The personal grid's tools that are not pages of the free navigation: two real screens outside it (Saved, Settings) and the reference's tools with no screen yet
+ * (Serving, Prayer, Churches, Calendar), shown disabled. Nothing is invented: each has a real route or none.
+ */
+export function personalExtraApps(pathname: string): PhoneApp[] {
+  return [
+    { id: "saved", label: "saved", icon: Bookmark, tone: "violet", href: "/account/saved", active: under(pathname, "/account/saved", "/account/bible/saved"), pinnable: true },
+    { id: "serving", label: "serving", icon: HandHeart, tone: "rose", href: null, active: false, pinnable: false },
+    { id: "prayer", label: "prayer", icon: HeartHandshake, tone: "violet", href: null, active: false, pinnable: false },
+    { id: "churches", label: "churches", icon: Church, tone: "teal", href: null, active: false, pinnable: false },
+    { id: "calendar", label: "calendar", icon: CalendarDays, tone: "rose", href: null, active: false, pinnable: false },
+    { id: "settings", label: "settings", icon: Settings, tone: "slate", href: "/account/preferences", active: under(pathname, "/account/preferences", "/account/profile"), pinnable: true },
+  ];
+}
+
+/** The personal app's pinnable tools (those with a screen today) and Home groups, saved on the person's own profile (`user_profiles.personal_favorites`, 0263). */
+export const personalAppIds = ["bible", "library", "learning", "notes", "saved", "events", "serving", "prayer", "churches", "communities", "calendar", "settings"] as const;
+export type PersonalAppId = typeof personalAppIds[number];
+export const personalGroupIds = ["favorites", "continueLearning", "myCommunities", "upcomingEvents", "recentlySaved"] as const;
+export type PersonalGroupId = typeof personalGroupIds[number];
+/** What a person pins before choosing: the reference's first tools that have a screen. */
+export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "events"];

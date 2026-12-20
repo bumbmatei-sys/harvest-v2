@@ -8,7 +8,7 @@ import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
 import { platformLabels } from "../../src/lib/social/labels";
-import { unifiedNavOn } from "./helpers/unified-nav";
+import { unifiedNavOn, openDockApp } from "./helpers/unified-nav";
 
 // Social Publish screens: accounts, composer (rings, media, options, review), queue, calendar and drafts, against the real Publish routes with the
 // non-production fake provider. Media bytes are not inspected here (no media inspector exists), so the media routes are answered by the test and the
@@ -186,7 +186,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     // Phones get the phone menu (founder default, 4 Dec 2026) instead of the sidebar drawer: the Publish tab's page pills list the Planner
     // (phone label Scheduled, as in the prototype).
     await page.goto(`/workspaces/${tenant}/crm/people`);
-    await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Publish", exact: true }).click();
+    await openDockApp(page, "Social");
     // Scheduled is Publish's Calendar section with the unified menu (the top row), a page pill of the Social section before.
     await expect(unifiedNavOn ? page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Calendar" }) : page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Scheduled" })).toHaveAttribute("href", `${base}/planner`);
     await page.screenshot({ path: `${shots}/sidebar-360-${scheme}.png`, animations: "disabled" });

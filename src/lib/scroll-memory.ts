@@ -27,7 +27,7 @@ export function userKey(identity: string | undefined): string {
   for (let index = 0; index < (identity ?? "").length; index++) hash = ((hash << 5) + hash + (identity as string).charCodeAt(index)) | 0;
   return identity ? `u${(hash >>> 0).toString(36)}` : "anonymous";
 }
-const USER_KEY = "hv:user", PREFIXES = ["hv:view:", STORAGE_KEY];
+const USER_KEY = "hv:user", PREFIXES = ["hv:view:", STORAGE_KEY, "hv:tool:"]; // the last is the phone dock's last tool (phone-memory.ts), kept in localStorage
 /** When a different person is signed in than the one this tab remembered for, forget the saved scroll positions and list filters. Returns whether it cleared. */
 export function adoptUser(storage: Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length"> | undefined, key: string): boolean {
   try {

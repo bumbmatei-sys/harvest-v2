@@ -7,7 +7,7 @@ Source: the founder's mockup `docs/design/reference/onboarding/onboarding-refere
 
 Only first-run people see it. A signed-in person with a finished profile or any ministry goes to their normal Home; "Get started" with an existing account signs in to the Home and never overwrites the profile. A signed-in person whose profile is pending resumes at the Profile step (`/account/onboarding`, which "Finish setup" also opens for a skipped profile). HARVEST_UNIFIED_NAV only chooses the menu of the Home the person lands on.
 
-## Mapping decisions (no migration; 0257 stays unused)
+## Mapping decisions (no migration; 0257 stays unused: the phone favorites took 0263)
 - Types: Church → church · Evangelist and Missionary → evangelist_missionary · Ministry / nonprofit → ministry_nonprofit · Christian creator → creator · Other → no type.
 - Goals open a create path of the phone create menu registry (`phoneCreateKinds`), shown only when the new owner can see it: Add contact → People create · gathering → /events/new · community → Communities create · outreach project, mission trip, project → /campaigns/new · response form → /crm/forms/new · fundraiser → Fundraising create · course → /products/new/course · resource → /products/new/download · Draft a post → /social/compose. No local draft form.
 - No screen yet, so the goal opens Home: Record a gift, Schedule a follow-up, Organize volunteers; Personal: Find a local church, Find opportunities to serve (free Home).

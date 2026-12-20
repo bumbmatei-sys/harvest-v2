@@ -232,7 +232,7 @@ async function shellMatrix(page: Page) {
     await expect(tabs).toBeVisible();
     await capture(page, `shell-mobile-${brand}-${mode}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await tabs.getByRole("link", { name: unifiedNavOn ? "Connect" : "People", exact: true }).click();
+    await tabs.getByRole("link", { name: "People", exact: true }).click();
     await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 800 });
   }
@@ -437,7 +437,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
     await page.goto(base);
-    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: unifiedNavOn ? "Connect" : "People", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible();
     await capture(page, `contacts-list-mobile-${brand}-${mode}`);
     await page.getByRole("link", { name: /^Synthetic Ada Rivers/ }).click();

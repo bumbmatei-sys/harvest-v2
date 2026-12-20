@@ -1765,6 +1765,13 @@
       "when": 1797709265481,
       "tag": "0262_email_change_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1797718930696,
+      "tag": "0263_phone_favorites",
+      "breakpoints": true
     }
   ]
 }
