@@ -18,7 +18,6 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { planCatalog, planIds, type MeterId, type PlanId } from "@/lib/plan-catalog";
 import { isNotIncluded, percentUsed, usageMeters, type MeterUsageView, type PlanUsageView } from "@/lib/plan-usage";
 import { phoneSettingsQuery } from "@/lib/settings-sections";
-import { cn } from "@/lib/utils";
 
 const meterIcons: Record<MeterId, LucideIcon> = {
   seats: Users, contacts: Contact, activeProjects: FolderKanban, tasks: ListChecks, communities: MessagesSquare, communityMembers: UsersRound,
@@ -95,18 +94,18 @@ function PhonePlans({ usage }: { usage: PlanUsageView }) {
     <FieldCard title={t("sections.currentPlan")}>
       <div className="flex items-center justify-between gap-3 px-[15px] py-3.5" data-plan-current="">
         <div className="min-w-0"><p className="text-[17px] font-semibold tracking-tight">{t(`names.${usage.plan}`)}</p>
-          {usage.plan === "free" && <p className="text-sm text-[var(--st-muted)]">{t("freeForever")}</p>}</div>
-        <Badge variant="secondary" className="shrink-0 rounded-md border-0 bg-[color-mix(in_srgb,var(--st-accent)_11%,transparent)] px-2 py-1 text-xs font-medium text-[var(--st-accent)]">{t("current")}</Badge>
+          {usage.plan === "free" && <p className="mt-1.5"><span className="text-[28px] font-semibold tracking-tight">{t("freePrice")}</span><span className="ms-1 text-[13px] text-[var(--st-muted)]">{t("perMonth")}</span></p>}
+          {usage.plan === "free" && <p className="mt-1 text-sm text-[var(--st-muted)]">{t("freeForever")}</p>}</div>
+        <Badge variant="secondary" className="shrink-0 self-start rounded-md border-0 bg-[color-mix(in_srgb,var(--st-green)_9%,transparent)] px-2 py-1 text-xs font-medium text-[color-mix(in_srgb,var(--st-green)_70%,var(--st-text))]">{t("current")}</Badge>
       </div>
     </FieldCard>
     <FieldCard title={t("sections.usage")}>
       {usageMeters.map((meter) => {
         const view = usage.meters[meter], numeric = typeof view.limit === "number" && !isNotIncluded(view), percent = numeric ? percentUsed(view.used, view.limit as number) : 0;
-        const tone = view.state === "warn80" ? "[&>[data-slot=progress-indicator]]:bg-warning" : view.state === "warn95" || view.state === "full" ? "[&>[data-slot=progress-indicator]]:bg-destructive" : "";
-        return <div key={meter} className="flex flex-col gap-2 px-[15px] py-3" data-settings-row={meter} data-plan-meter-row={meter}>
+        return <div key={meter} className="st-pad flex flex-col gap-2 px-[15px] py-2.5" data-settings-row={meter} data-plan-meter-row={meter}>
           <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 text-[15px]">{sentence(t(`meters.${meter}`))}</span>
-            <span className="shrink-0 text-sm text-[var(--st-muted)] tabular-nums">{usageValue(view, t, amount)}</span></div>
-          {numeric && <Progress value={percent} aria-label={sentence(t(`meters.${meter}`))} className={cn("h-1.5 bg-[var(--st-line)]", tone)} />}
+            <span className="shrink-0 text-[13px] text-[var(--st-muted)] tabular-nums">{usageValue(view, t, amount)}</span></div>
+          {numeric && <Progress value={percent} aria-label={sentence(t(`meters.${meter}`))} className="h-1.5 bg-[var(--st-line)]" />}
         </div>;
       })}
     </FieldCard>

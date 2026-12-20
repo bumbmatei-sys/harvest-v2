@@ -904,6 +904,8 @@
     "current": "Current plan",
     "comingSoon": "Coming soon",
     "freeForever": "Free forever. No card needed.",
+    "freePrice": "$0",
+    "perMonth": "/ month",
     "billing": {
       "monthly": "Billed monthly",
       "yearly": "Billed yearly"
