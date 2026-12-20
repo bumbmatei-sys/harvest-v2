@@ -22,7 +22,7 @@ const rows = (id: string, list: SettingsListRow[], label?: string): SettingsList
 export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
   const t = useTranslations("SettingsDialog.panels");
   return <div className="flex max-w-xl flex-col gap-5">
-    {shell.tenantId && <NotificationSwitches tenantId={shell.tenantId} role={shell.role} features={shell.features} label={shell.ministryName} note={t("ministryOnly")} />}
+    {shell.tenantId && <NotificationSwitches tenantId={shell.tenantId} role={shell.role} features={shell.features} label={shell.ministryName} note={t("ministryOnly")} plain />}
     <SettingsList groups={[rows("notices", [{ id: "notices", kind: "link", icon: BellRing, label: t("communityNotices"), href: "/account/notifications" }], t("overrides"))]} />
   </div>;
 }
