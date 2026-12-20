@@ -60,7 +60,7 @@ function MemberAvatar({ member, size }: { member: Pick<MemberAccess, "name" | "e
 }
 /** The role as the reference's tag: the owner's in the accent colour, the others neutral. */
 function RoleBadge({ role, label }: { role: string; label: string }) {
-  return <Badge variant="secondary" className={cn("rounded-md border-0 px-2 py-1 text-[11px] font-medium", role === "owner" ? "bg-[color-mix(in_srgb,var(--st-accent)_11%,transparent)] text-[var(--st-accent)]" : "bg-[var(--st-tile)] text-[var(--st-muted)]")}>{label}</Badge>;
+  return <Badge variant="secondary" className={cn("rounded-md border-0 px-2 py-1 text-xs font-medium", role === "owner" ? "bg-[color-mix(in_srgb,var(--st-accent)_11%,transparent)] text-[var(--st-accent)]" : "bg-[var(--st-tile)] text-[var(--st-muted)]")}>{label}</Badge>;
 }
 const roleLabel = (t: ReturnType<typeof useTranslations>, role: string) => t(`roles.${role as "member"}`);
 
@@ -71,7 +71,7 @@ const roleLabel = (t: ReturnType<typeof useTranslations>, role: string) => t(`ro
  */
 export function MembersScreens({ ministry, screen, item, onOpen }: { ministry: MembersShell; screen: string | null; item: string | null; onOpen: (key: string) => void }) {
   const { data, reload, retry } = useMembers(ministry.tenantId);
-  if (screen === "member") return <Shell screen="members/member" data={data} retry={retry}>{(loaded) => <MemberScreen ministry={ministry} loaded={loaded} userId={item} reload={reload} onOpen={onOpen} />}</Shell>;
+  if (screen === "member") return <Shell screen="members/member" data={data} retry={retry}>{(loaded) => <MemberScreen key={item ?? ""} ministry={ministry} loaded={loaded} userId={item} reload={reload} onOpen={onOpen} />}</Shell>;
   if (screen === "invitations") return <Shell screen="members/invitations" data={data} retry={retry}>{(loaded) => <InvitationsScreen ministry={ministry} loaded={loaded} reload={reload} />}</Shell>;
   if (screen === "ownership") return <Shell screen="members/ownership" data={data} retry={retry}>{(loaded) => <OwnershipScreen ministry={ministry} loaded={loaded} reload={reload} />}</Shell>;
   return <Shell screen="members" data={data} retry={retry}>{(loaded) => <TeamScreen ministry={ministry} loaded={loaded} reload={reload} onOpen={onOpen} />}</Shell>;
@@ -102,9 +102,7 @@ function MemberScreen({ ministry, loaded, userId, reload, onOpen }: { ministry: 
   const t = useTranslations("SettingsScreens.members"), m = useTranslations("MembersSettings"), request = useRequest();
   const member = loaded.members.find((entry) => entry.userId === userId) ?? null, owner = ministry.role === "owner";
   const [role, setRole] = useState(member?.role ?? "member"), [grants, setGrants] = useState<AccessGrants>(member?.grants ?? {}), [admins, setAdmins] = useState(member?.canManageAdmins ?? false);
-  const phone = useMediaQuery("(max-width: 1023.98px)"), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState(false), [leaving, setLeaving] = useState(false), [seen, setSeen] = useState<string | null>(null);
-  // A different member opened: start from their stored access.
-  if (member && seen !== member.userId) { setSeen(member.userId); setRole(member.role); setGrants(member.grants); setAdmins(member.canManageAdmins); setError(""); }
+  const phone = useMediaQuery("(max-width: 1023.98px)"), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState(false), [leaving, setLeaving] = useState(false);
   if (!member) return <p className="st-note">{t("notFound")}</p>;
   const mine = member.email.toLowerCase() === ministry.email.toLowerCase(), locked = member.role === "owner";
   // Only an owner, or an admin with the right to manage admins, changes another admin; for anyone else the screen is read-only (the database refuses it too).
