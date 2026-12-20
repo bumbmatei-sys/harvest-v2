@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Harvest · Mobile review</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#111113;--top:#1b1b1e;--card:#202023;--line:#2b2b2f;--muted:#99999f;--fg:#f1f1f3;--accent:#a9bcff}
+body{margin:0;background:#09090b;color:var(--fg);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;text-align:inherit;padding:0;-webkit-tap-highlight-color:transparent;transition:background .15s,transform .15s}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid #879cff;outline-offset:3px}
+#app{max-width:470px;height:100dvh;min-height:440px;margin:auto;background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column}
+header{background:var(--top);padding:17px 15px 16px;flex-shrink:0}
+.row,.between,.identity,.search,.nav,.dock,.line,.grouphead,.tag,.action,.quicktop,.chips{display:flex;align-items:center}
+.row{gap:10px}
+.between,.grouphead,.quicktop{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1,h2,h3,p{margin:0}
+h1{font-size:21px;font-weight:650;letter-spacing:-.65px}
+h2{font-size:17px;letter-spacing:-.4px}
+h3{font-size:14px;font-weight:550}
+p{color:var(--muted);font-size:13px;line-height:1.55}
+small,.small{font-size:12px;color:var(--muted)}
+.identity{gap:8px;font-size:17px;font-weight:600;letter-spacing:-.4px;max-width:78%}
+.logo{width:30px;height:30px;flex-shrink:0;display:grid;place-items:center;background:linear-gradient(145deg,#39415b,#20283b);border:1px solid #454c62;border-radius:9px}
+.logo svg{width:20px;height:23px}
+.avatar{width:33px;height:33px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;color:#f6e8df;background:linear-gradient(140deg,#a57666,#503f48);position:relative}
+.avatar.large{width:48px;height:48px;font-size:16px}
+.avatar.online:after{content:"";position:absolute;bottom:0;right:0;width:8px;height:8px;border-radius:50%;background:#74c397;border:2px solid var(--top)}
+.iconbtn{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;flex-shrink:0;position:relative;color:#d4d4d9}
+.iconbtn:hover{background:#ffffff0b}
+.dot{width:7px;height:7px;border-radius:50%;background:#8aa2ff;position:absolute;right:5px;top:5px;border:1px solid var(--top)}
+.search{background:#29292d;height:43px;gap:9px;border-radius:12px;padding:0 12px;color:#a6a6af;flex:1;min-width:0;font-size:14px}
+.search input{background:none;outline:0;border:0;width:100%;min-width:0;font-size:16px}
+.search input::placeholder{color:#9999a2}
+.searchbar{display:flex;gap:8px;margin-top:16px}
+.filterbtn{display:grid;place-items:center;width:42px;height:43px;flex-shrink:0;background:#29292d;border-radius:12px;color:#b9bac2}
+#content{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 15px 119px;margin-top:-3px;animation:fade .22s}
+#content::-webkit-scrollbar,.scroll::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+@keyframes fade{from{opacity:.35;transform:translateY(4px)}to{opacity:1;transform:none}}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:1px 0 17px}
+.quick button{background:var(--card);border-radius:14px;min-width:0;padding:11px 9px 10px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;position:relative;overflow:hidden}
+.quick button:first-child{background:linear-gradient(130deg,#283052,#202128)}
+.quicktop{width:100%;margin-bottom:5px}
+.quick b{font-size:16px;font-weight:550}
+.quick strong{font-size:12px;font-weight:500;max-width:100%;white-space:nowrap;letter-spacing:-.35px}
+.quick small{font-size:11px;white-space:nowrap}
+.quick.two{grid-template-columns:1fr 1fr;gap:9px}
+.quick.two button{padding:14px;gap:7px}
+.quick.two strong{font-size:14px}
+.quick.two b{font-size:19px}
+.tile{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;background:var(--c,#708ae7);color:white;box-shadow:inset 0 1px 1px #ffffff30}
+.tile.sm{width:24px;height:24px;border-radius:7px}
+.tile.big{width:40px;height:40px;border-radius:12px}
+.group{margin:0 -15px;padding:11px 15px 13px;border-top:1px solid #222226}
+.grouphead{min-height:34px;gap:7px;margin-bottom:5px}
+.grouphead>button:first-child{display:flex;align-items:center;gap:6px;flex:1;font-size:13px;font-weight:550;color:#aeafb7;min-height:34px}
+.grouphead .iconbtn{width:30px;height:30px;color:var(--muted)}
+.line{width:100%;min-height:48px;text-align:left;gap:11px;padding:8px 0;position:relative}
+.line:hover{background:#ffffff05}
+.line .title{display:block;font-size:14px;font-weight:480;line-height:1.4;letter-spacing:-.15px}
+.line .subtitle{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:3px}
+.line .end{color:#8e8f99;flex-shrink:0;display:flex;align-items:center;gap:5px;font-size:12px}
+.lines .line+.line{border-top:1px solid #222226}
+.scroll{display:flex;gap:17px;overflow-x:auto;scrollbar-width:none;padding:7px 0}
+.shortcut{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11px;min-width:52px;color:#d5d5da}
+.shortcut .tile{height:40px;width:40px;border-radius:12px}
+.check{height:19px;width:19px;display:grid;place-items:center;flex-shrink:0;border:1.6px solid #676874;border-radius:50%}
+.check.done{background:#7ac4a4;border-color:#7ac4a4;color:#14251e}
+.strike{text-decoration:line-through;color:var(--muted)}
+.tag{display:inline-flex;gap:4px;padding:4px 8px;font-weight:500;font-size:11px;border-radius:7px;color:var(--c,#aabcf8);background:color-mix(in srgb,var(--c,#aabcf8) 13%,transparent)}
+.chips{gap:7px;overflow:auto;scrollbar-width:none;padding:0 0 15px}
+.chip{border:1px solid #343438;font-size:12px;color:#c5c6cf;padding:7px 12px;border-radius:30px;white-space:nowrap}
+.chip.active{background:#303136;color:#fff;border-color:#45464c}
+.dock{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:15px;right:15px;gap:10px;z-index:15;align-items:flex-end;pointer-events:none}
+.navwrap{flex:1;border:1px solid #35353b;background:#202023ed;backdrop-filter:blur(24px);border-radius:31px;box-shadow:0 7px 26px #0007;overflow:hidden;pointer-events:auto}
+.navwrap.expanded{border-radius:24px 24px 31px 31px;background:#1f1f22;animation:up .2s ease-out}
+.nav{height:58px;padding:5px 6px;gap:2px}
+.nav button{flex:1;display:flex;justify-content:center;align-items:center;gap:3px;color:#b2b3bc;min-width:0;height:100%;border-radius:25px;position:relative}
+.nav button.active{background:linear-gradient(115deg,#38496e,#323e68 55%,#443861);color:#e4eaff;box-shadow:inset 0 0 12px #8997ff27}
+.nav button.active svg{filter:drop-shadow(0 0 6px #9caaff88)}
+.nav .unread{position:absolute;top:5px;right:17%;width:7px;height:7px;background:#91a7ff;border:1px solid #202023;border-radius:50%}
+.plus{height:58px;width:58px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:#222225;border:1px solid #3b3b40;color:#f1f1f4;box-shadow:0 5px 18px #0006;pointer-events:auto}
+.fadebottom{position:absolute;bottom:0;left:0;right:0;height:100px;pointer-events:none;background:linear-gradient(transparent,#111113ef 75%);z-index:4}
+.toolgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 5px;padding:16px 8px 13px;max-height:58dvh;overflow-y:auto;scrollbar-width:none}
+.toolgrid button{display:flex;align-items:center;flex-direction:column;gap:6px;font-size:11px;color:#c3c4cc;white-space:nowrap;letter-spacing:-.2px;min-width:0}
+.toolgrid .slot{width:50px;height:48px;display:grid;place-items:center;border-radius:14px;background:#2c2d31;position:relative}
+.toolgrid .slot.selected{outline:1.5px solid #e6e6ec}
+.toolgrid .tile{width:28px;height:28px;border-radius:8px}
+.gridhead{display:flex;padding:14px 15px 0;justify-content:space-between;align-items:center;color:#b5b6be;font-size:12px}
+.gridhead button{font-size:12px;color:var(--accent)}
+#shade{position:absolute;inset:0;background:#0006;z-index:10;animation:fade .18s}
+#overlay{position:absolute;inset:0;background:#0009;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;backdrop-filter:blur(3px);animation:fade .18s}
+.sheet{max-height:92%;background:#19191c;border:1px solid #303036;border-radius:23px 23px 0 0;overflow-y:auto;scrollbar-width:none;padding:10px 16px max(24px,env(safe-area-inset-bottom));animation:up .24s ease-out}
+.sheet.full{height:92%;background:#141416}
+@keyframes up{from{opacity:.2;transform:translateY(24px)}to{opacity:1;transform:none}}
+.grip{width:34px;height:4px;background:#424248;border-radius:5px;margin:0 auto 13px}
+.sheethead{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;gap:8px}
+.sheethead .iconbtn{background:#29292e}
+.sheethead h2{flex:1;text-align:center}
+.sheet .search{margin-bottom:16px;background:#252529}
+.sheet .line{min-height:56px}
+.action{width:100%;padding:11px 4px;gap:12px;border-radius:12px}
+.action:hover{background:#232327}
+.action .tile{width:37px;height:37px;border-radius:11px}
+.action h3{font-size:15px}
+.action p{font-size:12px;margin-top:2px}
+.sectionlabel{font-size:12px;color:#92939e;font-weight:550;margin:16px 0 6px;letter-spacing:.1px}
+.primary,.secondary{width:100%;min-height:48px;border-radius:13px;display:flex;justify-content:center;align-items:center;gap:7px;padding:11px 14px;text-align:center;font-size:14px;font-weight:600;margin-top:12px}
+.primary{background:#f0f0f3;color:#171719}
+.secondary{background:#29292e;border:1px solid #36363b}
+.primary:disabled{opacity:.4}
+.field{display:block;margin:15px 0}
+.field span{display:block;font-size:12px;color:#b3b4be;margin-bottom:7px}
+.field input,.field select,.field textarea{font-size:16px;width:100%;padding:13px;background:#242428;border:1px solid #36363b;border-radius:12px;outline:0;min-height:48px}
+.field textarea{resize:vertical;min-height:96px}
+.field input:focus,.field textarea:focus{border-color:#7b8cc1}
+.panel{padding:15px;border-radius:15px;background:var(--card);border:1px solid var(--line);margin:0 0 16px}
+.panel h2{margin-bottom:5px}
+.panel p{margin:5px 0}
+.panel .line:last-child{padding-bottom:0}
+.amount{font-size:29px;letter-spacing:-1px;font-weight:650;margin:5px 0 16px}
+.progress{height:5px;background:#ffffff16;border-radius:5px;overflow:hidden;margin:12px 0 6px}
+.progress i{display:block;height:100%;border-radius:5px;background:#91a9fa}
+.verse{font:21px/1.45 Georgia,serif;margin:14px 0 19px;letter-spacing:-.15px}
+.verseCard{background:radial-gradient(ellipse at 100% 0%,#3f4157,#25272d 60%,#202126);padding:18px;border-radius:17px;border:1px solid #363840;margin-bottom:18px}
+.verseCard .between{color:#c6c8d6}
+.booktext{font:20px/1.7 Georgia,serif;color:#e5e3df;letter-spacing:.1px;margin:14px 0}
+.booktext sup{color:#93949f;font:12px Arial;margin-right:6px}
+.highlight{background:#80623180}
+.empty{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:11px;padding:60px 20px 30px}
+.empty .tile{width:56px;height:56px;border-radius:17px;margin-bottom:5px}
+#toast{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);background:#eeeef0;color:#18181b;padding:12px 17px;max-width:92%;white-space:nowrap;border-radius:30px;font-size:13px;font-weight:550;z-index:60;box-shadow:0 5px 18px #0005}
+.message{padding:11px 14px;border-radius:17px 17px 17px 4px;max-width:86%;background:#2b2b31;margin:12px 0;font-size:14px}
+.message.mine{margin-left:auto;background:#35476d;border-radius:17px 17px 4px 17px}
+.faint{font-size:11px;color:#83848f;text-align:center;margin:15px 0}
+@media(min-width:600px){#app{border-inline:1px solid #2b2b30}}
+@media(max-width:350px){.quick button{padding:9px 6px}.quick strong{font-size:11px}.quick small{font-size:10px}.toolgrid .slot{width:42px;height:42px}.toolgrid button{font-size:10px}.dock{left:10px;right:10px;gap:7px}.plus{width:53px;height:53px}.nav{height:53px}.identity{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+ .review{display:flex;justify-content:space-between;margin:-9px 0 9px}.review button{display:flex;gap:6px;align-items:center;color:#abaeba;letter-spacing:1.15px;font-size:10px;font-weight:600;min-height:29px}.review button+button{color:#bbcbff;letter-spacing:0;font-size:12px}
+.cover{position:relative;overflow:hidden;border-radius:18px;background:#242940;display:flex;width:100%;flex-direction:column;justify-content:space-between;min-height:172px;padding:17px;margin-bottom:16px;isolation:isolate}.cover svg.art{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.cover b{font:26px/1.1 Georgia;letter-spacing:-.7px}.cover small{color:#e1e3ff;font-size:12px}.cover .row{font-size:11px;text-transform:uppercase;letter-spacing:1.6px}.cover .row:last-child{letter-spacing:0;text-transform:none;font-size:13px;font-weight:600}
+.lines .line{min-height:65px}.lines .title{font-weight:550}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair>*{min-width:0}.sectionlabel{margin-top:16px}.sheet p,.panel p{line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}.sheet input,.sheet select{min-width:0;max-width:100%}.sheet .secondary{margin-top:9px}.toggle{display:flex;align-items:center;justify-content:space-between;padding:15px 0;border-bottom:1px solid var(--line)}.toggle input{appearance:none;width:42px;height:24px;border-radius:30px;background:#44444c;margin:0}.toggle input:checked{background:#6686e3}.toggle input:before{display:block;content:'';margin:3px;background:white;border-radius:50%;width:18px;height:18px}.toggle input:checked:before{margin-left:21px}.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:12px 0}.week button{display:grid;place-items:center;gap:6px;padding:9px 0;border-radius:13px;background:#232329}.week .sel{background:#aec2ff;color:#151629}.week i{height:5px;width:5px;border-radius:50%}.msg{padding:10px 14px;background:#303035;border-radius:17px;max-width:83%;width:fit-content;margin:9px 0;overflow-wrap:anywhere}.out{background:#4766bd;margin-left:auto}.danger{background:#fa8589;color:#310608}.end{flex-shrink:0}#toast{white-space:normal;width:max-content}.field input[name=amount]{font-size:29px;font-weight:600}.lines .line .subtitle{margin-top:4px}.line .title{overflow-wrap:anywhere}.sheet form{margin:0}.sheet .field input[type=date],.sheet .field input[type=time]{padding:10px 5px}.sheet button:disabled{opacity:.42}.sheet .primary{margin-top:12px}.hint{font-size:12px;color:#acaebb;margin:10px 0 15px}.sheet h2{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const app=document.getElementById('app'),$=s=>document.querySelector(s);
+const P={
+home:'M3 10l9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 15q4 4 8 0',
+inbox:'M3 15l3-10h12l3 10v5H3zM3 14h5l2 3h4l2-3h5',
+people:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 3a5 5 0 0 1 5 5v2',
+user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+plus:'M12 4v16M4 12h16',down:'M6 9l6 6 6-6',up:'M6 15l6-6 6 6',right:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',close:'M6 6l12 12M6 18L18 6',
+search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+filter:'M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z',
+bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 10h18c0-3-3-3-3-10M10 21h4',
+check:'M5 12l4 4L19 6',
+task:'M4 5h16v16H4zM9 3h6v4H9zM8 13l3 3 5-6',
+calendar:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h3m4 0h3m-10 3h3',
+clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+folder:'M3 5h7l2 3h9v12H3z',
+money:'M12 2v20M17 6H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',
+heart:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-5 5 1 11 8 16 7-5 13-11 8-16Z',
+send:'M3 3l18 9-18 9 3-9zM6 12h15',
+mail:'M3 5h18v14H3zM3 6l9 7 9-7',
+file:'M5 2h9l5 5v15H5zM14 2v6h6M9 12h6m-6 4h6',
+book:'M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15',
+store:'M4 10v11h16V10M2 10l3-7h14l3 7q-2 4-5 0-3 4-5 0-3 4-5 0-3 4-5 0M9 21v-7h6v7',
+globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 6-6 14 0 20 6-6 6-14 0-20',
+chart:'M4 20V10m5 10V4m5 16v-7m5 7V7',
+note:'M4 3h16v13l-5 5H4zM15 21v-5h5M8 8h8m-8 4h6',
+message:'M3 4h18v14H9l-6 4zM7 9h10m-10 4h6',
+star:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',
+bookmark:'M6 3h12v18l-6-4-6 4z',
+church:'M3 21h18M5 21V10l7-5 7 5v11M12 1v6M9 3h6M10 21v-6a2 2 0 0 1 4 0v6',
+pen:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+more:'M5 12h.1M12 12h.1M19 12h.1',
+settings:'M4 7h16M4 17h16M8 4v6m8 4v6',
+lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+video:'M3 5h13v14H3zM16 10l6-4v12l-6-4',
+qr:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v7h-4M13 21h1',
+pin:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0M14 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+};
+function I(k,n=20){return `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==='more'?3.5:1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]||P.grid}"/></svg>`}
+const logo=`<span class="logo"><svg viewBox="0 0 24 30" fill="#edbe67" shape-rendering="crispEdges"><path d="M10 1h4v3h2v5h-3v3h-2V9H8V4h2zM2 7h4v2h3v3h2v4H7v-2H4v-3H2zM22 7h-4v2h-3v3h-2v4h4v-2h3v-3h2zM2 15h4v2h3v2h2v4H7v-2H4v-3H2zM22 15h-4v2h-3v2h-2v4h4v-2h3v-3h2zM11 12h2v17h-2z"/></svg></span>`;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const apps={
+Home:['home','#778de7'],Inbox:['inbox','#617ee5'],People:['people','#648dec'],Tools:['grid','#969ab1'],Projects:['folder','#678af0'],Tasks:['task','#8365e8'],Calendar:['calendar','#e0768d'],Finance:['chart','#3ba68b'],Giving:['heart','#db6888'],Social:['send','#9370e5'],Newsletter:['mail','#d58e48'],Forms:['file','#7868d5'],Communities:['people','#3d9d9b'],Courses:['book','#508ec7'],Store:['store','#df9159'],Events:['calendar','#e19645'],Docs:['file','#438fda'],Files:['folder','#d8a54e'],Website:['globe','#4f9bac'],Reports:['chart','#b060c5'],Discover:['search','#6387df'],Connect:['message','#479e92'],Bible:['book','#b58a54'],Library:['bookmark','#7687d5'],Notes:['note','#d29a42'],Saved:['bookmark','#9373d2'],Serving:['heart','#c8778f'],Prayer:['heart','#9c76dc'],Churches:['church','#559a9d'],Learning:['book','#6689d4'],Messages:['message','#4da99f'],Settings:['settings','#797e8e']
+};
+const ministryTools=['Projects','Tasks','Calendar','Finance','Giving','Social','Newsletter','Forms','Communities','Courses','Store','Events','Docs','Files','Website','Reports'];
+const personalTools=['Bible','Library','Learning','Notes','Saved','Events','Serving','Prayer','Churches','Communities','Calendar','Settings'];
+let mode='personal',page='Saved',last={ministry:'Tools',personal:'Saved'},expanded=false,editing=false,filter='All',fn=[],collapsed={},toastTimer;
+let fav={ministry:['People','Projects','Finance','Social'],personal:['Saved','Prayer','Serving','Calendar']};
+let tasks=[['Call Daniel about the outreach','Today · 10:00','Follow-ups',false],['Review Tanzania budget','Today · 14:00','Tanzania',false],['Prepare Sunday message','Today · 18:00','Ministry',false],['Book team transport','Tomorrow','Tanzania',false],['Send partner update','Overdue','Partners',false]];
+let people=[['Ruth Lane','Team · Ministry','Team'],['Daniel Grant','Ministry partner · Follow up today','Partners'],['Ruth Coleman','Volunteer · Orlando','Volunteers'],['James Carter','Partner · Monthly support','Partners'],['Grace Church','Church · Florida','Churches'],['Anna Williams','New contact · Yesterday','All']];
+let conversations=[['Daniel Grant','Can we meet tomorrow morning?','WhatsApp','9:42',true],['Grace Church','Re: Partnership opportunity','Email','8:15',true],['Young Adults','See you at Bible study tonight!','Harvest','Yesterday',true],['Alex Morgan','We are praying for Tanzania.','Instagram','Yesterday',false],['Hope Ministries','Your event has been confirmed.','Email','Monday',false]];
+let personalChats=[['Young Adults','Bible study starts at 7 tonight.','Community','18:10',true],['Ruth Lane','I saved the lesson for you.','Message','16:25',true],['Discipleship Group','New reading plan available.','Community','Yesterday',false]];
+let projects=[['Tanzania outreach','Mission trip · 8 tasks',62],['Orlando ministry','Discipleship · 5 tasks',38],['Partner development','Fundraising · 3 tasks',75]];
+let tx=[['Ministry partner','Monthly gift',150],['Transportation','Tanzania outreach',-85],['One-time gift','Ministry support',250],['Equipment','Orlando ministry',-45]];
+let records={
+Calendar:[['Team meeting','Today · 14:00'],['Partner call','Tomorrow · 10:30'],['Sunday gathering','Sunday · 11:00']],
+Giving:[['Tanzania outreach','Fundraiser · $4,200 raised'],['Monthly partners','12 active partners'],['General ministry','Giving page']],
+Social:[['Christmas update','Instagram · Draft'],['Tanzania mission','Facebook · Scheduled'],['Sunday message','YouTube · Published']],
+Newsletter:[['December update','Draft'],['From the mission field','Sent · Example campaign']],
+Forms:[['Outreach response','Active · 12 responses'],['Volunteer application','Draft'],['Prayer request','Active']],
+Communities:[['Young Adults','24 members'],['Discipleship Group','12 members'],['Ministry partners','Private community']],
+Courses:[['Foundations of Faith','8 lessons'],['Learning to pray','6 lessons'],['Evangelism essentials','Draft']],
+Store:[['Discipleship guide','Digital resource · $9'],['Prayer devotional','Free resource']],
+Events:[['Sunday gathering','Sunday · 11:00'],['Community outreach','Saturday · 10:00'],['Bible study','Friday · 19:00']],
+Docs:[['CfaN School of Ministry','Private document'],['Grace Church','Ministry vision'],['Tanzania outreach plan','Shared with team']],
+Files:[['Ministry resources','Folder · 8 files'],['Event photos','Folder · 24 files'],['Partnership presentation.pdf','Document']],
+Website:[['Public ministry page','theharvestos.com/@gracechurch'],['Link in Bio','Draft'],['Journal','3 articles']],
+Reports:[['Ministry overview','People and activity'],['Giving report','Income and expenses'],['Project progress','Active projects']],
+Library:[['Foundations of Faith','Continue lesson 3'],['Prayer devotional','Saved resource'],['Matthew 5:16','Highlighted verse']],
+Learning:[['Foundations of Faith','3 of 8 lessons'],['Learning to pray','1 of 6 lessons']],
+Notes:[['The love of the Father','Personal note'],['Sermon on the Mount','Bible study notes']],
+Saved:[['Matthew 5:16','Bible highlight'],['Discipleship guide','Resource']],
+Serving:[['Community outreach','Saturday · Volunteers needed'],['Hospitality team','Sunday · 9:00']],
+Prayer:[['Tanzania outreach','Personal prayer'],['Family and friends','Personal prayer']],
+Churches:[['Grace Church','Orlando · Sunday 10 AM'],['Hope Fellowship','Orlando · Sunday 11 AM']]
+};
+let highlights=false,replies={},hidden=new Set(),recent=['Projects','People','Docs'];
+function bind(f){fn.push(f);return `run(${fn.length-1})`}
+function run(i){fn[i]?.()}
+function B(t,f,c='primary'){return `<button class="${c}" onclick="${bind(f)}">${t}</button>`}
+function tile(k,c,sz=''){return `<span class="tile ${sz}" style="--c:${c}">${I(k,sz==='sm'?15:sz==='big'?23:18)}</span>`}
+function appTile(a,sz=''){let [k,c]=apps[a]||apps.Tools;return tile(k,c,sz)}
+function avatar(n,i=0,cl=''){return `<span class="avatar ${cl}" style="background:${['linear-gradient(145deg,#a67e66,#593d43)','linear-gradient(145deg,#6587a7,#32445e)','linear-gradient(145deg,#8878a9,#443951)','linear-gradient(145deg,#629e8c,#2e554a)'][i%4]}">${esc(n.split(' ').map(w=>w[0]).slice(0,2).join(''))}</span>`}
+function line(t,d,left,f,end='',chev=true){return `<button class="line" onclick="${bind(f)}">${left}<span class="grow"><span class="title">${esc(t)}</span>${d?`<span class="subtitle ellipsis">${esc(d)}</span>`:''}</span><span class="end">${end}${chev?I('right',15):''}</span></button>`}
+function tag(t,c='#91aafa'){return `<span class="tag" style="--c:${c}">${esc(t)}</span>`}
+function group(t,html,add=null){
+let key=mode+t,shut=collapsed[key];
+return `<section class="group"><div class="grouphead">${B(esc(t)+I(shut?'right':'down',14),()=>{collapsed[key]=!shut;render(true)},'')}${add?B(I('plus',18),add,'iconbtn'):''}</div>${shut?'':html}</section>`
+}
+function shortcuts(list){return `<div class="scroll">${list.map(t=>B(appTile(t)+`<span>${esc(t)}</span>`,()=>navTo(t),'shortcut')).join('')}</div>`}
+function navigate(t){page=t;filter='All';expanded=false;editing=false;render()}
+function navTo(t){
+if(t==='Settings'){settings();return}
+let tools=mode==='ministry'?ministryTools:personalTools;
+if(tools.includes(t))last[mode]=t;
+if(mode==='ministry'&&t!=='Home')recent=[t,...recent.filter(x=>x!==t)].slice(0,4);
+navigate(t)
+}
+function changeMode(m){mode=m;closeSheet();navigate('Home')}
+function toast(t){clearTimeout(toastTimer);$('#toast')?.remove();let d=document.createElement('div');d.id='toast';d.textContent=t;app.appendChild(d);toastTimer=setTimeout(()=>d.remove(),2300)}
+function closeSheet(){$('#overlay')?.remove()}
+function sheet(t,html,full=false){
+closeSheet();let el=document.createElement('div');el.id='overlay';
+el.innerHTML=`<div class="sheet ${full?'full':''}"><div class="grip"></div><div class="sheethead"><span style="width:34px"></span><h2>${esc(t)}</h2>${B(I('close',20),closeSheet,'iconbtn')}</div>${html}</div>`;
+el.onclick=e=>{if(e.target===el)closeSheet()};app.appendChild(el)
+}
+function switcher(){
+sheet('Switch account',`<div class="sectionlabel">Personal</div>${line('Paul Grant','Personal · Free',avatar('Paul Grant'),()=>changeMode('personal'),mode==='personal'?I('check',18):'',false)}<div class="sectionlabel">Ministries</div>${line('Grace Church','Owner · Ministry workspace',logo,()=>changeMode('ministry'),mode==='ministry'?I('check',18):'',false)}${line('Start a ministry','Create another authorized workspace',tile('plus','#464850'),()=>form('Ministry','Projects'),'',false)}<div class="faint">One account · Two experiences</div>`)
+}
+function profile(){
+sheet('Your account',`<div class="row panel">${avatar('Paul Grant',0,'large')}<div><h2>Paul Grant</h2><p>${mode==='ministry'?'Grace Church · Owner':'Personal account'}</p></div></div>${line('Switch workspace','Personal or Ministry',I('people'),switcher)}${line('Settings','Manage your preferences',I('settings'),settings)}${line('Customize Home','Favorites and sections',I('star'),customize)}${line('Notifications','Recent activity',I('bell'),notifications)}${line('Help and support','Explore Harvest',I('message'),()=>detail('Help and support','This is a mobile navigation prototype. Explore both experiences using the workspace switcher.'))}`)
+}
+function oldSettings(){
+let a=mode==='ministry'?[['Ministry profile','church','Name, @handle, logo and locations'],['Members and access','people','Invitations, permissions and ownership'],['Preferences','settings','Time zone, currency and defaults'],['Applications','grid','Module configuration'],['Connections','globe','Social, email and integrations'],['Plan and usage','chart','Free workspace'],['Data and security','lock','Exports, activity and administration']]:[['Profile','user','Name, photo, bio and city'],['Account','mail','Email and language'],['Appearance','star','Theme and display'],['Notifications','bell','Alerts and delivery'],['Privacy and security','lock','Personal data and devices'],['My ministries','church','Memberships'],['Integrations','globe','Calendar and applications'],['Help and support','message','Resources and policies']];
+sheet('Settings',`<div class="chips">${B('Ministry',()=>{mode='ministry';navigate('Home');settings()},'chip '+(mode==='ministry'?'active':''))}${B('Personal',()=>{mode='personal';navigate('Home');settings()},'chip '+(mode==='personal'?'active':''))}</div>${a.map(([t,k,d])=>line(t,d,tile(k,'#383940'),()=>{if(t==='Applications'){closeSheet();expanded=true;render(true)}else if(t==='Ministry profile'){sheet(t,`<div class="panel"><h2>Grace Church</h2><p>Missionary · @gracechurch</p></div>${['Ministry information','Public identity','Branding','Locations and service times'].map(v=>line(v,'',I('right'),()=>detail(v,v==='Public identity'?'theharvestos.com/@gracechurch':'Manage '+v.toLowerCase()+' here.'))).join('')}`)}else detail(t,d)})).join('')}<div class="faint">Simplified settings overview</div>`)
+}
+function customize(){
+let a=mode==='ministry'?['People',...ministryTools]:personalTools;
+sheet('Customize Home',`<p>Choose your favorite applications.</p><div style="height:12px"></div>${a.map(t=>line(t,'',appTile(t),()=>{let x=fav[mode];if(x.includes(t))x.splice(x.indexOf(t),1);else x.push(t);render(true);customize()},fav[mode].includes(t)?I('check',19):I('plus',17),false)).join('')}${B('Done',()=>{closeSheet();render(true)})}`)
+}
+function notifications(){sheet('Notifications',line('Follow-up due','Daniel Grant · Today',tile('clock','#d58c45'),()=>{closeSheet();navTo('People')})+line('New message','Young Adults',tile('message','#449d89'),()=>{closeSheet();navTo(mode==='ministry'?'Inbox':'Connect')})+line('Upcoming event','Sunday gathering',tile('calendar','#9671dc'),()=>{closeSheet();navTo('Events')}))}
+function detail(t,d){sheet(t,`<div class="panel"><h2>${esc(t)}</h2><p>${esc(d)}</p></div>${B('Done',closeSheet,'secondary')}`)}
+function quick(t,n,k,c,f,sub=''){return B(`<div class="quicktop">${tile(k,c,'sm')}<b>${n}</b></div><strong>${esc(t)}</strong>${sub?`<small>${esc(sub)}</small>`:''}`,f,'')}
+function taskLine(t,i){
+return `<div class="line"><button class="check ${t[3]?'done':''}" aria-label="Toggle completed" onclick="${bind(()=>{t[3]=!t[3];render(true);toast(t[3]?'Task completed':'Task reopened')})}">${t[3]?I('check',13):''}</button><button class="grow" onclick="${bind(()=>taskDetail(i))}"><span class="title ${t[3]?'strike':''}">${esc(t[0])}</span><span class="subtitle">${esc(t[2])}</span></button><span class="end" style="${t[1]==='Overdue'?'color:#e48181':''}">${esc(t[1].replace('Today · ',''))}</span></div>`
+}
+function taskDetail(i){let t=tasks[i];sheet('Task',`<h2>${esc(t[0])}</h2><p style="margin-top:8px">${esc(t[1])} · ${esc(t[2])}</p><div style="height:15px"></div>${B(t[3]?'Mark incomplete':'Complete task',()=>{t[3]=!t[3];closeSheet();render(true);toast('Task updated')})}${B('Close',closeSheet,'secondary')}`)}
+function projectLine(p,i){return line(p[0],p[1],appTile('Projects'),()=>projectDetail(i),esc(p[2])+'%')}
+function projectDetail(i){
+let p=projects[i];sheet(p[0],`<div class="panel"><div class="between"><h3>Project progress</h3>${tag(p[2]+'%')}</div><div class="progress"><i style="width:${p[2]}%"></i></div><p>${esc(p[1])}</p></div>${['Overview','Tasks','Team','Budget'].map((t,j)=>line(t,'',I(['grid','task','people','money'][j]),()=>{if(t==='Tasks'){closeSheet();navTo('Tasks')}else if(t==='Budget'){closeSheet();navTo('Finance')}else detail(t,p[0]+' · '+t)})).join('')}${B('Add task',()=>form('Task','Tasks'))}`)
+}
+function ministryHome(){
+let unread=conversations.filter(c=>c[4]).length;
+return `<div class="quick">${quick('Today',tasks.filter(t=>!t[3]&&t[1].startsWith('Today')).length,'task','#7358d8',()=>navTo('Tasks'),'1 overdue')}${quick('Follow-ups',2,'people','#497fc7',()=>{navTo('People');filter='Follow-ups';render()},'Due today')}${quick('Messages',unread,'message','#399981',()=>navTo('Inbox'),'Unread')}${quick('Upcoming',3,'calendar','#ca7a4b',()=>navTo('Calendar'),'Events')}</div>`+
+group('Favorites',shortcuts(fav.ministry),customize)+
+group('My work',tasks.slice(0,3).map((t,i)=>taskLine(t,i)).join(''),()=>form('Task','Tasks'))+
+group('Active projects',projects.slice(0,2).map(projectLine).join(''),()=>form('Project','Projects'))+
+group('Recent',recent.map(t=>line(t,'',appTile(t,'sm'),()=>navTo(t))).join(''))+
+group('Pinned',line('Tanzania outreach plan','Document',appTile('Docs','sm'),()=>navTo('Docs'))+line('Ministry partners','People list',appTile('People','sm'),()=>navTo('People')))+
+B(I('settings',15)+' Customize Home',customize,'secondary')
+}
+function personalHome(){
+return `<div class="verseCard"><div class="between"><small>Verse of the day</small>${I('book',19)}</div><div class="verse">“Ye are the light of the world. A city that is set on an hill cannot be hid.”</div><div class="between"><button onclick="${bind(()=>navTo('Bible'))}">Matthew 5:14 ${I('right',13)}</button><button aria-label="Save verse" onclick="${bind(()=>{let i=saved.findIndex(x=>x[0]==='Matthew 5:14');if(i<0)saved.unshift(['Matthew 5:14','Verses','Verse of the day','Ye are the light of the world. A city that is set on an hill cannot be hid.','Bible']);else saved.splice(i,1);render(true);toast(i<0?'Verse saved':'Verse unsaved')})}" style="color:${saved.some(x=>x[0]==='Matthew 5:14')?'#ecc080':'inherit'}">${I('bookmark')}</button></div></div>`+
+group('Favorites',shortcuts(fav.personal),customize)+
+group('Continue learning',`<button class="panel" style="width:100%;margin:4px 0" onclick="${bind(()=>navTo('Learning'))}"><div class="row">${appTile('Learning')}<div class="grow"><h3>Foundations of Faith</h3><p>Lesson 3 · Learning to pray</p></div>${I('right',16)}</div><div class="progress"><i style="width:38%"></i></div><small>3 of 8 lessons</small></button>`)+
+group('My communities',records.Communities.slice(0,2).map((r,i)=>line(r[0],r[1],avatar(r[0],i+1),()=>navTo('Connect'),i===0?tag('2 new'):'')).join(''))+
+group('Upcoming events',records.Events.slice(0,2).map(r=>line(r[0],r[1],appTile('Events'),()=>navTo('Events'))).join(''))+
+group('Recently saved',records.Saved.map(r=>line(r[0],r[1],I('bookmark'),()=>navTo('Saved'))).join(''))
+}
+function chips(a){return `<div class="chips">${a.map(t=>B(esc(t),()=>{filter=t;render(true)},'chip '+(filter===t?'active':''))).join('')}</div>`}
+function peoplePage(){
+return chips(['All','Partners','Volunteers','Follow-ups','Churches','Team'])+`<div class="lines">${people.map((p,i)=>filter==='All'||p[2]===filter||filter==='Follow-ups'&&i<2?line(p[0],p[1],avatar(p[0],i),()=>person(i)):'').join('')}</div>`
+}
+function person(i){let p=people[i];sheet(p[0],`<div class="row panel">${avatar(p[0],i,'large')}<div><h2>${esc(p[0])}</h2><p>${esc(p[1])}</p></div></div>${line('Send message','Start a conversation',I('message'),()=>form('Message','Inbox'))}${line('Add note','Record a conversation',I('note'),()=>form('Note','Docs'))}${line('Schedule follow-up','Set a reminder',I('clock'),()=>form('Follow-up','Tasks'))}${line('Record gift','Add to Finance',I('money'),()=>form('Gift','Finance'))}`)}
+function inbox(){
+let data=mode==='ministry'?conversations:personalChats;
+let f=data.filter(c=>filter==='All'||filter==='Unread'&&c[4]||c[2]===filter);
+return chips(mode==='ministry'?['All','Unread','Email','Harvest','WhatsApp','Instagram']:['All','Unread','Message','Community'])+
+`<div class="between" style="margin:0 0 12px"><h3>${filter==='All'?'Primary':filter}</h3>${B('Mark all read',()=>{data.forEach(c=>c[4]=false);render(true);toast('All caught up')},'small')}</div>`+
+(f.length?`<div class="lines">${f.map(c=>line(c[0],c[1],avatar(c[0],data.indexOf(c)),()=>chat(c),`<span style="text-align:right"><small>${esc(c[3])}</small><br>${c[4]?tag(c[2]):`<small>${esc(c[2])}</small>`}</span>`,false)).join('')}</div>`:empty('inbox','You’re all caught up!','There are no messages in this view.'))
+}
+function oldChat(c){
+c[4]=false;render(true);
+let key=mode+c[0];
+sheet(c[0],`<div class="center faint">${esc(c[2])} · ${esc(c[3])}</div><div class="message">${esc(c[1])}</div>${(replies[key]||[]).map(t=>`<div class="message mine">${esc(t)}</div>`).join('')}<label class="field"><textarea id="reply" placeholder="Write a reply…"></textarea></label>${B('Send in preview',()=>{let t=$('#reply').value.trim();if(!t)return;(replies[key]??=[]).push(t);chat(c)})}<div class="faint">No external messages are sent</div>`)
+}
+function taskPage(){return `<div class="quick two">${quick('Today',tasks.filter(t=>!t[3]&&t[1].startsWith('Today')).length,'task','#815de5',()=>{filter='Today';render(true)})}${quick('Overdue',tasks.filter(t=>!t[3]&&t[1]==='Overdue').length,'bell','#d85866',()=>{filter='Overdue';render(true)})}${quick('Upcoming',tasks.filter(t=>!t[3]&&t[1]==='Tomorrow').length,'calendar','#e19b35',()=>{filter='Upcoming';render(true)})}${quick('Completed',tasks.filter(t=>t[3]).length,'check','#36a18c',()=>{filter='Completed';render(true)})}</div>`+chips(['All','Today','Overdue','Upcoming','Completed'])+`<div class="lines">${tasks.map((t,i)=>filter==='All'||filter==='Today'&&t[1].startsWith('Today')&&!t[3]||filter==='Overdue'&&t[1]==='Overdue'&&!t[3]||filter==='Upcoming'&&t[1]==='Tomorrow'&&!t[3]||filter==='Completed'&&t[3]?taskLine(t,i):'').join('')||empty('check','No tasks here','Choose a different filter.')}</div>`}
+function finance(){
+let gifts=tx.filter(t=>t[2]>0).reduce((a,t)=>a+t[2],0),expenses=-tx.filter(t=>t[2]<0).reduce((a,t)=>a+t[2],0);
+return `<div class="panel"><small>Available balance · USD</small><div class="amount">$${(gifts-expenses).toLocaleString('en-US',{minimumFractionDigits:2})}</div><div class="between"><div><small>Income</small><h2 style="color:#7dcaad">$${gifts.toLocaleString()}</h2></div><div><small>Expenses</small><h2>$${expenses.toLocaleString()}</h2></div>${appTile('Finance')}</div></div>`+chips(['All','Income','Expenses'])+group('Transactions',tx.filter(t=>filter==='All'||filter==='Income'&&t[2]>0||filter==='Expenses'&&t[2]<0).map(t=>line(t[0],t[1],appTile(t[2]>0?'Giving':'Finance'),()=>detail(t[0],t[1]+' · $'+Math.abs(t[2])),`<span style="color:${t[2]>0?'#84cdb1':'#eee'}">${t[2]>0?'+':'−'}$${Math.abs(t[2])}</span>`,false)).join(''),create)
+}
+function baseDiscover(){
+return chips(['All','Churches','Communities','Courses','Events','Serving'])+['Churches','Communities','Courses','Events','Serving'].filter(t=>filter==='All'||filter===t).map(t=>group(t,records[t].slice(0,2).map(r=>line(r[0],r[1],appTile(t),()=>detail(r[0],r[1]))).join(''))).join('')
+}
+function bible(){
+return `<div class="between"><h2>Matthew 5</h2><button class="chip" onclick="${bind(()=>toast('King James Version'))}">KJV</button></div><div class="booktext"><sup>14</sup>Ye are the light of the world. A city that is set on an hill cannot be hid.</div><div class="booktext"><sup>15</sup>Neither do men light a candle, and put it under a bushel, but on a candlestick; and it giveth light unto all that are in the house.</div><div class="booktext"><sup>16</sup><span class="${highlights?'highlight':''}">Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.</span></div>${B(I('pen',17)+(highlights?' Remove highlight':' Highlight verse 16'),()=>{highlights=!highlights;render(true)},'secondary')}${B(I('note',17)+' Add a note',()=>form('Note','Notes'),'secondary')}`
+}
+function empty(k,t,d){return `<div class="empty">${tile(k,'#313b52','big')}<h2>${esc(t)}</h2><p>${esc(d)}</p></div>`}
+function baseBody(){
+if(page==='Home')return mode==='ministry'?ministryHome():personalHome();
+if(page==='Inbox'||page==='Connect')return inbox();
+if(page==='People')return peoplePage();
+if(page==='Tasks')return taskPage();
+if(page==='Finance')return finance();
+if(page==='Discover')return discover();
+if(page==='Bible')return bible();
+if(page==='Projects')return chips(['All','Active','Completed'])+(filter==='Completed'?empty('folder','No completed projects','Completed projects will appear here.'):projects.map((p,i)=>`<button class="panel" style="display:block;width:100%" onclick="${bind(()=>projectDetail(i))}"><div class="row">${appTile('Projects')}<div class="grow"><h3>${esc(p[0])}</h3><p>${esc(p[1])}</p></div>${I('right',16)}</div><div class="progress"><i style="width:${p[2]}%"></i></div><small>${p[2]}% complete</small></button>`).join(''));
+let list=records[page]||[];
+let f=page==='Docs'?['All','Created by me','Shared with me','Private']:['All','Recent','Favorites'];
+let actual=filter==='All'?list:filter==='Recent'?list.slice(0,2):filter==='Favorites'?list.slice(0,1):filter==='Private'?list.filter(r=>r[1].includes('Private')):filter==='Shared with me'?list.filter(r=>r[1].includes('Shared')):list.slice(0,2);
+return chips(f)+(actual.length?`<div class="lines">${actual.map(r=>line(r[0],r[1],appTile(page,'sm'),()=>detail(r[0],r[1]))).join('')}</div>`:empty(apps[page]?.[0]||'folder','Nothing here yet','Use the + button to get started.'))
+}
+const actions=[
+['Person','People','Save someone you’ve just met'],['Task','Tasks','Assign work or track a next step'],['Gift','Finance','Record financial support'],['Expense','Finance','Track ministry spending'],['Note','Notes','Capture a thought or conversation'],['Message','Inbox','Start a conversation'],['Follow-up','Tasks','Remember to reconnect'],['Project','Projects','Plan a mission or ministry initiative'],['Event','Events','Organize a gathering'],['Fundraiser','Giving','Set a fundraising goal'],['Form','Forms','Collect information and responses'],['QR code','Forms','Share a response form'],['Social post','Social','Prepare a post for your audience'],['Newsletter','Newsletter','Write an email campaign'],['Community','Communities','Bring people together'],['Course','Courses','Create a learning experience'],['Document','Docs','Write and collaborate'],['File','Files','Select a ministry file'],['Reminder','Tasks','Set a personal reminder'],['Invitation','People','Invite someone to your team'],['Prayer','Prayer','Add a personal prayer'],['Bookmark','Saved','Save a resource for later']
+];
+function baseCreate(){
+if(expanded){expanded=false;render(true)}
+let a=actions.filter(x=>mode==='ministry'?!['Prayer','Bookmark'].includes(x[0]):['Note','Message','Prayer','Bookmark','Reminder'].includes(x[0]));
+let target=page==='Connect'?'Inbox':page;
+a.sort((x,y)=>Number(y[1]===target)-Number(x[1]===target));
+sheet('Create',`<div class="search">${I('search',19)}<input id="createSearch" placeholder="Search actions…" oninput="document.querySelectorAll('.action').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(this.value.toLowerCase())?'flex':'none')"></div>${a.map(([t,k,d],i)=>`<button class="action" onclick="${bind(()=>form(t,k))}">${t==='Expense'?tile('money','#d87950'):t==='QR code'?tile('qr','#7487a2'):t==='Follow-up'?tile('clock','#d5a04b'):appTile(k)}<span class="grow"><h3>${esc(t)}</h3><p>${esc(d)}</p></span>${i<2&&k===target?tag('Suggested'):''}</button>`).join('')}`,true)
+}
+function baseForm(t,k){
+let money=['Gift','Expense','Fundraiser'].includes(t);
+let label=money?'Description':t==='Person'?'Full name':t==='Message'?'Recipient':t==='Invitation'?'Email address':'Title';
+let date=['Task','Follow-up','Event','Reminder','Social post'].includes(t);
+sheet('New '+t.toLowerCase(),`<label class="field"><span>${label}</span><input id="name" placeholder="Enter ${label.toLowerCase()}" autocomplete="off"></label>${money?'<label class="field"><span>Amount · USD</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="0.00"></label>':''}${date?'<label class="field"><span>Date</span><input id="date" type="date"></label>':''}${t==='File'?'<input id="upload" type="file">':''}${t==='Person'?'<label class="field"><span>Relationship</span><select id="relationship"><option>Partners</option><option>Volunteers</option><option>Team</option><option>Churches</option></select></label>':''}<label class="field"><span>${t==='Message'?'Message':'Details · Optional'}</span><textarea id="details" placeholder="Add details…"></textarea></label>${B(t==='Message'?'Save message draft':money?'Record '+t.toLowerCase():'Create '+t.toLowerCase(),()=>{
+let v=$('#name').value.trim()||$('#upload')?.files?.[0]?.name;
+if(!v){toast('Enter a '+label.toLowerCase());return}
+let d=$('#details').value.trim(),n=Number($('#amount')?.value);
+if(money&&!(n>0)){toast('Enter an amount');return}
+if(t==='Person')people.unshift([v,d||$('#relationship').value,$('#relationship').value]);
+else if(t==='Gift'||t==='Expense')tx.unshift([v,d||t,t==='Gift'?n:-n]);
+else if(k==='Tasks')tasks.unshift([v,$('#date')?.value||'Today',d||'My work',false]);
+else if(t==='Project')projects.unshift([v,d||'New project',0]);
+else if(t==='Message')(mode==='ministry'?conversations:personalChats).unshift([v,d||'Draft','Draft','Now',false]);
+else if(t==='Invitation'){closeSheet();toast('Invitation prepared locally');return}
+else if(t==='Ministry'){closeSheet();toast('Workspace draft prepared');return}
+else (records[k]??=[]).unshift([v,money?'Goal · $'+n:d||'New '+t.toLowerCase()]);
+closeSheet();
+if(mode==='personal'&&k==='Inbox')navTo('Connect');else if(mode==='personal'&&k==='Tasks'){records.Notes.unshift([v,'Reminder']);navTo('Notes')}else navTo(k);
+toast(t+' saved in preview')
+})}<div class="faint">Local preview · Nothing is sent or published</div>`)
+}
+function baseSearch(){
+let tools=mode==='ministry'?['People','Inbox',...ministryTools]:['Discover','Connect',...personalTools];
+let data=tools.map(t=>[t,'Application',()=>{closeSheet();navTo(t)},t]);
+if(mode==='ministry'){
+people.forEach((p,i)=>data.push([p[0],p[1],()=>person(i),'People']));
+projects.forEach((p,i)=>data.push([p[0],p[1],()=>projectDetail(i),'Projects']));
+tasks.forEach((p,i)=>data.push([p[0],p[1],()=>taskDetail(i),'Tasks']));
+}
+for(let t of tools)(records[t]||[]).forEach(r=>data.push([r[0],t,()=>detail(r[0],r[1]),t]));
+sheet('Search',`<div class="search">${I('search',19)}<input id="global" placeholder="${page==='Home'?'Search Harvest…':'Search '+page.toLowerCase()+'…'}"></div><div id="results"></div>`,true);
+function update(q){let a=data.filter(r=>(r[0]+' '+r[1]).toLowerCase().includes(q.toLowerCase()));if(page!=='Home')a.sort((x,y)=>Number(y[3]===page)-Number(x[3]===page));$('#results').innerHTML=`<div class="sectionlabel">${q?'Results':'Suggested'}</div>`+(a.slice(0,q?25:8).map(([t,d,f,k])=>line(t,d,appTile(k),f)).join('')||empty('search','No results','Try a different search.'))}
+update('');$('#global').oninput=e=>update(e.target.value);$('#global').focus()
+}
+function baseFilters(){
+if(page==='Home'){customize();return}
+sheet('View options',line('Search '+page,'Find records',I('search'),search)+line('Favorites',fav[mode].includes(page)?'Remove from Home':'Pin to Home',I('star'),()=>{let a=fav[mode];if(a.includes(page))a.splice(a.indexOf(page),1);else a.push(page);closeSheet();toast('Favorites updated')})+line('Settings','Open configuration',I('settings'),settings))
+}
+function toggleTools(){expanded=!expanded;editing=false;render(true)}
+function dock(){
+let fixed=mode==='ministry'?['Home','Inbox','People']:['Home','Discover','Connect'];
+let tools=mode==='ministry'?ministryTools:personalTools;
+let cur=last[mode],active=tools.includes(page);
+return `${expanded?`<div id="shade" onclick="toggleTools()"></div>`:''}<div class="fadebottom"></div><div class="dock"><div class="navwrap ${expanded?'expanded':''}">${expanded?`<div class="gridhead"><span>${editing?'Tap an app to pin or unpin':mode==='ministry'?'Ministry apps':'Personal apps'}</span>${B(editing?'Done':'Edit',()=>{editing=!editing;render(true)},'')}</div><div class="toolgrid">${tools.map(t=>`<button aria-label="${t}" onclick="${bind(()=>{if(editing){let a=fav[mode];if(a.includes(t))a.splice(a.indexOf(t),1);else a.push(t);render(true)}else navTo(t)})}"><span class="slot ${cur===t&&!editing||editing&&fav[mode].includes(t)?'selected':''}">${appTile(t)}${editing&&fav[mode].includes(t)?`<span style="position:absolute;top:-5px;right:-5px;background:#8ba3ea;color:#101827;border-radius:50%;display:grid;place-items:center;width:17px;height:17px">${I('check',13)}</span>`:''}</span><span>${t}</span></button>`).join('')}</div>`:''}<nav class="nav">${fixed.map(t=>`<button title="${t}" aria-label="${t}" class="${page===t&&!expanded?'active':''}" onclick="${bind(()=>navTo(t))}">${I(apps[t][0],23)}${['Inbox','Connect'].includes(t)&&(mode==='ministry'?conversations:personalChats).some(c=>c[4])?'<span class="unread"></span>':''}</button>`).join('')}<button title="${cur} · All applications" aria-label="Open applications" class="${active||expanded?'active':''}" onclick="toggleTools()">${I(apps[cur][0],22)}${I(expanded?'up':'down',13)}</button></nav></div><button class="plus" onclick="create()" aria-label="Create">${I('plus',26)}</button></div>`
+}
+function render(keep=false){
+let pos=keep?$('#content')?.scrollTop||0:0;fn=[];
+app.innerHTML=`<header><div class="review">${B("HARVEST  /  "+(mode==="personal"?"PERSONAL":"GRACE CHURCH"),switcher,"")}${B("16 screens "+I("grid",14),guide,"")}</div><div class="between">${page==='Home'?`<button class="identity" onclick="switcher()">${mode==='ministry'?logo:avatar('Paul Grant')}<span class="ellipsis">${mode==='ministry'?'Grace Church':'Personal'}</span>${I('down',16)}</button>`:`<button class="identity" onclick="picker()"><h1>${esc(page)}</h1>${I('down',15)}</button>`}<div class="row">${B(I('bell',20)+'<span class="dot"></span>',notifications,'iconbtn')}<button aria-label="Account" onclick="profile()">${avatar('Paul Grant',0,'online')}</button></div></div><div class="searchbar">${B(I('search',19)+`<span>${page==='Home'?'Search':page==='Bible'?'Search Scripture':'Search '+page.toLowerCase()+'…'}</span>`,search,'search')}${B(I(page==='Home'?'filter':'more',20),filters,'filterbtn')}</div></header><main id="content">${body()}</main>${dock()}`;
+$('#content').scrollTop=pos
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#overlay'))closeSheet();else if(expanded)toggleTools();else navigate('Home')}});
+
+/* Copyright (c) 2009 Kazuhiko Arase
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+==============================================================
+This product also include the following software:
+==============================================================
+
+ QRCode for JavaScript
+
+ Copyright (c) 2009 Kazuhiko Arase
+
+ URL: http://www.d-project.com/
+
+ Licensed under the MIT license:
+   http://www.opensource.org/licenses/mit-license.php
+
+ The word "QR Code" is registered trademark of 
+ DENSO WAVE INCORPORATED
+   http://www.denso-wave.com/qrcode/faqpatent-e.html
+
+Located in ./vendor/QRCode
+- project has been modified to work in Node and some refactoring was done for code cleanup
+*/
+const QR=(()=>{let modules={};
+modules['./QR8bitByte']=function(module,require){var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+};
+modules['./QRBitBuffer']=function(module,require){function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+};
+modules['./QRErrorCorrectLevel']=function(module,require){module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+};
+modules['./QRMaskPattern']=function(module,require){module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+};
+modules['./QRMath']=function(module,require){var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+};
+modules['./QRMode']=function(module,require){module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+};
+modules['./QRPolynomial']=function(module,require){var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+};
+modules['./QRRSBlock']=function(module,require){var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+};
+modules['./QRUtil']=function(module,require){var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+};
+modules['./index']=function(module,require){//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+};
+function req(n){let m={};modules[n](m,req);return m.exports}return req('./index')})();
+
+const personal=['Saved','Prayer','Serving','Churches','Calendar','Connect'],forms=['Record gift','Note','New message','Follow-up','Reminder','Invite someone','QR code'],prefs=['Push notifications','Delete ministry','Applications'],icons=['Giving','Notes','Messages','Tasks','Calendar','People','Tools'],all=[...personal,...forms,...prefs]
+const rows=(a,f)=>a.map(f).join(''),panel=t=>'<div class="panel">'+t+'</div>',hint=t=>'<div class="hint">'+esc(t)+'</div>',section=t=>'<div class="sectionlabel">'+esc(t)+'</div>',go=t=>{closeSheet();navTo(t)},names=['Ruth Lane','Daniel Grant','Mia Park','Lucas Silva']
+function review(t){
+const i=all.indexOf(t);if(i<6){mode='personal';go(t);return}
+mode=[6,9,11,12,14,15].includes(i)?'ministry':'personal';navigate(i===6?'Finance':i===9?'Tasks':i===8?'Connect':i===7?'Notes':i===10?'Calendar':'Home');if(i<13)form(t);else [push,removeMinistry,applications][i-13]()
+}
+function guide(){sheet('16 screens',hint('Design preview · Sample data resets on reload. No external actions.')+rows([personal,forms,prefs],(list,i)=>section(['Personal','Quick create','Settings'][i])+rows(list,(t,j)=>line(t==='Connect'?'Connect chats':t==='Calendar'?'Personal calendar':t,t==='Push notifications'?'Quiet hours and delivery':'',appTile(i===0?t:i===1?icons[j]:'Settings'),()=>review(t),String(all.indexOf(t)+1).padStart(2,'0'))))+B('Download HTML for Claude',()=>{let a=document.createElement('a');a.href='Harvest-Mobile.html';a.download='Harvest-Mobile.html';a.click()},'secondary'),true)}
+function picker(){sheet('Go to',rows(mode==='personal'?personal:['People','Inbox','Tasks','Finance','Calendar'],t=>line(t,'',appTile(t),()=>go(t),page===t?I('check'):'',false))+line('Settings','',I('settings'),settings)+line('Switch workspace','',I('people'),switcher)+B('Review all 16 screens',guide))}
+const art='<svg class="art" viewBox="0 0 360 175" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x2=".95" y2=".38"><stop stop-color="#293451"/><stop offset=".62" stop-color="#626e9d"/><stop offset="1" stop-color="#f2bc95"/></linearGradient></defs><path fill="url(#sky)" d="M0 0h360v175H0z"/><circle cx="280" cy="64" r="32" fill="#ffe1ae"/><path fill="#8b8199" d="M120 144L245 67l22 17 26-9 67-35v135H120"/><path fill="#555778" d="M0 105l50-22 60 17 55-17 105 36 90-52v108H0"/><path fill="#323953" d="M0 125Q120 93 237 134L360 86v90H0"/><path fill="#efb48a" d="M257 126q-40 8 3 12t-18 37h-48q100-30 52-34t11-15"/><path fill="#1e273f" d="M0 120Q105 105 235 151l-49 24H0M360 113q-80 22-109 62h109"/><path stroke="#33354b" fill="none" stroke-width="1.5" d="M208 41q5-2 8 3 2-6 7-6m-26 13q3-1 6 2 0-4 5-5"/></svg>'
+let saved=[['Walking by faith','Courses','Foundations · Lesson 3 of 8','Read Hebrews 11:1–6. What step of trust could you take this week?','Learning'],['Matthew 5:16','Verses','Sermon on the Mount','Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.','Bible'],['A heart for the city','Posts','Grace Church · Ruth Lane','We are gathering on Saturday to serve families in our neighborhood. Bring a friend and meet us at the welcome desk.','Communities'],['Worship night','Events','Friday · 19:00 · Grace Church','An evening of worship and prayer in the main hall.','Events'],['Discipleship guide','Resources','Small groups · 12 pages','Week one · Read John 15 together. Discuss what it means to abide in Christ.','Docs'],['Romans 12:12','Verses','Life in community','Rejoicing in hope; patient in tribulation; continuing instant in prayer.','Bible'],['Grace Church','Churches','Orlando · Sunday at 10:00','English · Kids ministry · Downtown Orlando','Churches']]
+let prayers=[['Tanzania outreach','For open doors in the schools and wisdom for our team.',false,false],['Daniel’s family','Peace and strength as they settle into a new city.',false,true],['Our small group','For courage to share our faith.',false,false],['A meeting space','A local church offered us a room on Tuesdays.',true,true]]
+let serving=[['Welcome team','Grace Church · Sun, 09:00','Welcome new families and help them find a seat.','People'],['Food pantry','Hope Fellowship · Sat, 11:00','Pack and distribute groceries in pairs.','Giving'],['Youth media','City Chapel · Wed, 18:00','Help run slides during youth worship.','Social']]
+let churches=[['Grace Church','Downtown Orlando · 1.2 mi','English','Sunday 10:00','Kids ministry · Accessible entrance'],['Hope Fellowship','Winter Park · 4.8 mi','English','Sunday 11:00','Small groups · Youth ministry'],['Biserica Betel','Orlando · 6.1 mi','Romanian','Sunday 10:30','Family service · Romanian worship'],['City Chapel','Orlando · 7.3 mi','Spanish','Sunday 09:00','Prayer groups · Childcare']]
+let joined=new Set(),following=new Set()
+function saveButton(r){let old=saved.find(x=>x[0]===r[0]);return B(old?'Remove from Saved':'Save bookmark',()=>{if(old)saved.splice(saved.indexOf(old),1);else saved.unshift(r);done(old?'Bookmark removed':'Added to Saved')},'secondary')}
+function openSaved(r){sheet(r[1],panel('<h2>'+esc(r[0])+'</h2>'+hint(r[2])+'<p>'+esc(r[3])+'</p>')+(r[1]==='Events'?B('Add to calendar',()=>eventForm(r[0],5,'19:00')):r[1]==='Churches'?B('View church',()=>church(churches.find(c=>c[0]===r[0]))):r[1]==='Courses'?B('Write a reflection',()=>form('Note',null,r[0])):'')+saveButton(r))}
+function prayer(r){sheet('Prayer',panel('<h2>'+esc(r[0])+'</h2><p>'+esc(r[1])+'</p>')+hint('Private · Only you')+B(r[3]?'Undo prayed today':'I prayed today',()=>{r[3]=!r[3];done('Prayer updated')})+B(r[2]?'Return to active':'Mark answered',()=>{r[2]=!r[2];done('Prayer updated')},'secondary')+B('Edit prayer',()=>prayerForm(r),'secondary'))}
+function prayerForm(r){edit(r?'Edit prayer':'New prayer',field('title','Prayer for',r?.[0])+area('body','Details',r?.[1],false)+hint('Only you can see this prayer.'),'Save prayer',d=>{if(r){r[0]=d.title;r[1]=d.body}else prayers.unshift([d.title,d.body,false,false]);finish('Prayer','Prayer saved')})}
+function serve(r){let yes=joined.has(r);sheet('Serving opportunity',panel('<h2>'+r[0]+'</h2>'+hint(r[1])+'<p>'+r[2]+'</p>')+B(yes?'Withdraw interest':'I’m interested',()=>{if(yes)joined.delete(r);else joined.add(r);done(yes?'Interest withdrawn':'Interest recorded in preview')})+saveButton([r[0],'Serving',r[1],r[2],r[3]]))}
+function church(r){let yes=following.has(r);sheet('Church details',panel(appTile('Churches','big')+'<h2 style="margin-top:12px">'+r[0]+'</h2>'+hint(r[1])+'<p>'+r.slice(2).join('<br>')+'</p>')+B(yes?'Unfollow':'Follow church',()=>{if(yes)following.delete(r);else following.add(r);done(yes?'Unfollowed':'Following '+r[0])})+B('Plan a visit',()=>eventForm(r[0],0,r[3].slice(-5)),'secondary')+saveButton([r[0],'Churches',r[1],r[4],'Churches']))}
+function discover(){return chips(['All','Churches','Serving','Courses','Events','Communities'])+['Churches','Serving','Courses','Events','Communities'].filter(t=>filter==='All'||filter===t).map(t=>group(t,t==='Churches'||t==='Serving'?rows((t==='Churches'?churches:serving).slice(0,2),r=>line(r[0],r[1],appTile(t),()=>t==='Churches'?church(r):serve(r)))+B('View all '+t.toLowerCase(),()=>go(t),'secondary'):rows(records[t].slice(0,2),r=>line(r[0],r[1],appTile(t),()=>detail(...r))))).join('')}
+function baseRows(){return {Saved:saved,Prayer:prayers,Serving:serving,Churches:churches,Connect:personalChats}[page]}
+function renderRow(r){if(page==='Saved')return line(r[0],r[2],appTile(r[4]),()=>openSaved(r),I('bookmark',16),false)
+if(page==='Prayer')return line(r[0],r[1],appTile('Prayer'),()=>prayer(r),r[2]?tag('Answered','#8bd7af'):r[3]?I('check'):I('right',16),false)
+if(page==='Serving')return line(r[0],r[1],appTile(r[3]),()=>serve(r),joined.has(r)?tag('Interested'):'')
+if(page==='Churches')return line(r[0],r[1],appTile('Churches'),()=>church(r),following.has(r)?I('check'):r[2])
+return line(r[0],replies[mode+r[0]]?.at(-1)||r[1],avatar(r[0],personalChats.indexOf(r)%4),()=>chat(r),r[4]?tag(r[3]):esc(r[3]),false)}
+function body(){
+if(mode!=='personal')return baseBody()
+if(page==='Calendar')return calendar()
+if(!baseRows())return baseBody()
+let list=baseRows(),head='',title='',add=null
+if(page==='Saved'){
+head=chips(['All',...new Set(saved.map(r=>r[1]))]);list=list.filter(r=>filter==='All'||filter===r[1]);let featured=list.find(r=>r[1]==='Courses')
+if(featured){head+=B(art+'<span class="row">'+I('book',16)+' Continue lesson</span><b>Walking by faith</b><small>Foundations · 3 of 8</small><span class="row">Resume '+I('right',16)+'</span>',()=>openSaved(featured),'cover');list=list.filter(r=>r!==featured)}title='Bookmarks · '+list.length}
+if(page==='Prayer'){let active=list.filter(r=>!r[2]),n=active.filter(r=>r[3]).length;head=panel('<div class="between"><h2>Today’s prayers</h2>'+tag(n+' of '+active.length)+'</div><div class="progress"><i style="width:'+100*n/(active.length||1)+'%"></i></div>'+hint('Private · Only you')+(n<active.length?B('Pray next',()=>prayer(active.find(r=>!r[3]))):'All caught up'))+chips(['All','Active','Answered']);list=list.filter(r=>filter==='All'||r[2]===(filter==='Answered'));title='Prayer list';add=()=>prayerForm()}
+if(page==='Serving'){head=chips(['All','Interested','Weekend']);list=list.filter(r=>filter==='All'||(filter==='Interested'?joined.has(r):/Sun|Sat/.test(r[1])));title='Opportunities near Orlando'}
+if(page==='Churches'){head=chips(['All','Following','English','Romanian','Spanish']);list=list.filter(r=>filter==='All'||(filter==='Following'?following.has(r):r[2]===filter));title='Near Orlando · by distance'}
+if(page==='Connect'){head=chips(['All','Direct','Unread','Community']);list=list.filter(r=>filter==='All'||(filter==='Unread'?r[4]:filter==='Direct'?r[2]==='Message':r[2]===filter));title='Chats';add=()=>form('New message')}
+return head+group(title,list.length?'<div class="lines">'+rows(list,renderRow)+'</div>':empty('bookmark','Nothing here yet','Try another filter or explore Discover.'),add)}
+
+
+const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=dateKey(new Date()),dateOf=d=>new Date(d+'T12:00:00'),shift=(d,n)=>{let x=dateOf(d);x.setDate(x.getDate()+n);return dateKey(x)},pretty=d=>dateOf(d).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})
+let day=today,agenda=[['Morning prayer',day,'08:00','Prayer'],['Coffee with Ruth',day,'15:30','Connect'],['Small group',shift(day,2),'19:00','Communities']],notes={personal:records.Notes,ministry:[]},invites=[]
+function calendar(){let first=shift(day,-dateOf(day).getDay()),week=Array.from({length:7},(_,i)=>shift(first,i)),move=n=>{day=n?shift(day,n):today;render()},events=agenda.filter(r=>filter==='Week'?week.includes(r[1]):r[1]===day).sort((a,b)=>(a[1]+a[2]).localeCompare(b[1]+b[2]))
+return '<div class="between"><h2>'+dateOf(day).toLocaleDateString('en-US',{month:'long',year:'numeric'})+'</h2><div class="row">'+B('‹',()=>move(-7),'iconbtn')+B('Today',()=>move(0),'chip')+B('›',()=>move(7),'iconbtn')+'</div></div><div class="week">'+rows(week,d=>B('<span>'+pretty(d).slice(0,1)+'</span><b>'+dateOf(d).getDate()+'</b><i style="background:'+(agenda.some(r=>r[1]===d)?'#748cee':'transparent')+'"></i>',()=>{day=d;filter='Day';render()},d===day?'sel':''))+'</div>'+chips(['Day','Week']).replace('chip ','chip '+(filter==='All'?'active':''))+group(filter==='Week'?'This week':pretty(day),rows(events,r=>line(r[0],pretty(r[1])+' · '+r[2],appTile(r[3]),()=>sheet(r[0],panel(pretty(r[1])+' · '+r[2]+hint(r[4]||r[3]))+B('Remove from calendar',()=>{agenda.splice(agenda.indexOf(r),1);done('Removed')},'secondary'))))||empty('calendar','A free day','Add an event or reminder.'),()=>eventForm())}
+function done(t){closeSheet();render(true);toast(t)}
+function finish(p,t){go(p);toast(t)}
+const field=(k,l,v='',type='text',extra='required')=>'<label class="field"><span>'+l+'</span><input name="'+k+'" type="'+type+'" value="'+esc(v)+'" '+extra+'></label>',area=(k,l,v='',required=true)=>'<label class="field"><span>'+l+'</span><textarea name="'+k+'" '+(required?'required':'')+'>'+esc(v)+'</textarea></label>',select=(k,l,a,v)=>'<label class="field"><span>'+l+'</span><select name="'+k+'">'+rows(a,t=>'<option '+(t===v?'selected':'')+'>'+esc(t)+'</option>')+'</select></label>',pair=(a,b)=>'<div class="pair">'+a+b+'</div>',when=(d=today,t='09:00')=>pair(field('date','Date',d,'date'),field('time','Time',t,'time')),toggle=(k,l,v)=>'<label class="toggle">'+l+'<input type="checkbox" name="'+k+'" '+(v?'checked':'')+'></label>'
+function edit(t,html,cta,save){sheet(t,'<form id="edit">'+html+'<button class="primary">'+cta+'</button></form>');$('#edit').onsubmit=e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target));for(let k in data)data[k]=data[k].trim();if([...e.target.querySelectorAll('[required]')].some(x=>!x.value.trim()))return toast('Complete the required fields');save(data)}}
+function eventForm(title='',weekday,time='10:00'){let d=weekday==null?day:shift(today,(7+weekday-dateOf(today).getDay())%7);edit('Personal event',field('title','Event name',title)+when(d,time)+field('place','Location (optional)','','text',''),'Add to calendar',v=>{day=v.date;agenda.push([v.title,day,v.time,'Calendar',v.place]);finish('Calendar','Event added')})}
+function chat(c){c[4]=false;render(true);let key=mode+c[0];edit(c[0],hint(c[2]==='Message'?'Private chat · Personal':c[2])+(c[1]?'<div class="msg">'+esc(c[1])+'</div>':'')+rows(replies[key]||[],s=>'<div class="msg out">'+esc(s)+'</div>')+area('text','Reply')+hint('Messages stay in this preview.'),'Send in preview',d=>{(replies[key]??=[]).push(d.text);c[3]='Now';chat(c);$('.sheet').scrollTop=99999})}
+function create(){let a=mode==='personal'?['Note','New message','Prayer','Reminder','Personal event','Bookmark']:[...forms],top={Prayer:'Prayer',Saved:'Bookmark',Connect:'New message',Calendar:'Personal event',Finance:'Record gift',Tasks:'Follow-up',Inbox:'New message',People:'Follow-up'}[page]
+if(a.includes(top))a=[top,...a.filter(t=>t!==top)]
+sheet('Create',hint(mode==='personal'?'Personal':'Grace Church · Ministry')+rows(a,t=>line(t,'',appTile(icons[forms.indexOf(t)]||({Bookmark:'Saved','Personal event':'Calendar'})[t]||t),()=>form(t)))+(mode==='ministry'?B('More actions',baseCreate,'secondary'):'')+B('Review all 16 screens',guide,'secondary'))}
+function form(t,k,prefill=''){
+t=({Gift:'Record gift',Message:'New message',Invitation:'Invite someone'})[t]||t
+let ministry=mode==='ministry'
+if(t==='Prayer')return prayerForm()
+if(t==='Personal event')return eventForm()
+if(t==='Bookmark')return edit(t,field('title','Title')+field('url','Link','','url'),'Save bookmark',d=>{saved.unshift([d.title,'Links',d.url,d.url,'Website']);finish('Saved','Bookmark saved')})
+if(t==='Record gift')return edit(t,hint('Grace Church · Record a gift already received.')+field('amount','Amount · USD','','number','required min="0.01" step="0.01" placeholder="0.00" inputmode="decimal"')+select('person','Donor',['Anonymous',...names])+select('fund','Fund or project',['General fund','Tanzania outreach','Orlando ministry'])+pair(field('date','Received',today,'date'),select('method','Method',['Cash','Transfer','Check','Card']))+field('memo','Reference (optional)','','text',''),'Record gift',d=>{tx.unshift([d.person,[d.fund,d.method,d.date,d.memo].filter(Boolean).join(' · '),Number(d.amount)]);finish('Finance','Gift recorded in preview')})
+if(t==='Note')return edit(t,hint(ministry?'Grace Church · Team note':'Personal · Only you')+field('title','Title',prefill)+area('text','Note')+(ministry?select('link','Link to',['Workspace',...names]):''),'Save note',d=>{notes[mode].unshift([d.title,(d.link?d.link+' · ':'')+d.text]);if(ministry){render();sheet('Team notes',rows(notes.ministry,r=>line(r[0],r[1],appTile('Notes'),()=>detail(...r))))}else finish('Notes','Note saved')})
+if(t==='New message')return edit(t,hint(ministry?'Grace Church · Inbox':'Personal · Direct message')+select('name','To',names)+area('text','Message')+hint('No message will leave this preview.'),'Send in preview',d=>{let arr=ministry?conversations:personalChats,c=arr.find(r=>r[0]===d.name&&r[2]===(ministry?'Harvest':'Message'));if(c)arr.splice(arr.indexOf(c),1);else c=[d.name,'',ministry?'Harvest':'Message','Now',false];arr.unshift(c);(replies[mode+d.name]??=[]).push(d.text);go(ministry?'Inbox':'Connect');chat(c)})
+if(t==='Follow-up'||t==='Reminder'){let follow=t==='Follow-up';return edit(t,(follow?select('person','Person',names)+select('method','How',['Call','Message','Meet']):'')+field('title',follow?'What to discuss':'Remind me to')+when(ministry?today:day)+(follow?select('owner','Assigned to',['Me',...names]):hint('Preview only · No alert will be sent.')),follow?'Schedule follow-up':'Save reminder',d=>{if(ministry){tasks.unshift([(follow?d.method+' '+d.person+' · ':'')+d.title,(d.date===today?'Today':d.date)+' · '+d.time+(follow?' · '+d.owner:''),follow?'Follow-ups':'Reminders',false]);finish('Tasks','Task added')}else{day=d.date;agenda.push([d.title,day,d.time,'Tasks','Reminder']);finish('Calendar','Reminder saved')}})}
+if(t==='Invite someone')return edit(t,hint('Invite to Grace Church')+field('email','Email address','','email')+select('role','Role',['Member','Volunteer','Admin'])+area('message','Personal message (optional)','',false)+hint('Preview only · No email will be sent.'),'Preview invitation',d=>sheet('Review invitation',panel(esc(d.email)+hint('Grace Church · '+d.role)+'<p>'+esc(d.message)+'</p>')+B('Simulate invite',()=>{invites.push(d);sheet('Pending invitations',rows(invites,x=>line(x.email,x.role,I('mail'),()=>detail(x.email,x.message||x.role))))})))
+if(t==='QR code')return edit(t,hint('Create a standalone code for any public HTTPS link.')+field('url','Destination','https://theharvestos.com','url','required maxlength="200" pattern="https://.+"')+field('label','Label','Visit our website'),'Generate QR code',d=>{let q=new QR(-1,1);try{q.addData(new URL(d.url).href);q.make()}catch{return toast('Check the link or shorten it')}let n=q.getModuleCount(),canvas=document.createElement('canvas');canvas.width=canvas.height=(n+8)*10;let ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='black';for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(q.isDark(i,j))ctx.fillRect((j+4)*10,(i+4)*10,10,10);let src=canvas.toDataURL();sheet(d.label,'<center><img width="245" style="max-width:100%" alt="QR code" src="'+src+'"><p>'+esc(d.url)+'</p></center><a class="primary" download="Harvest-QR.png" href="'+src+'">Download PNG</a>')})
+baseForm(t,k)}
+
+
+let pushState={push:true,chat:true,tasks:true,quiet:true,start:'22:00',end:'07:00'},options={},toolsConfig={
+People:['Default contact type','Visitor|Member|Partner','Flag possible duplicates'],Inbox:['Default view','All|Unread|Assigned to me','Show message previews'],Projects:['Default tab','Overview|Tasks|Team|Budget','Show completed projects'],Tasks:['Default view','Today|All|Upcoming','Show completed tasks'],Calendar:['Week starts','Monday|Sunday','Show reminders'],Finance:['Default payment method','Cash|Transfer|Check|Card','Ask for a reference'],Giving:['Default fund','General fund|Tanzania outreach','Offer anonymous giving'],Social:['Default view','Planner|Posts','Show unscheduled drafts'],Newsletter:['Default audience','Subscribers|Team|Partners','Require test email'],Forms:['After submission','Thank you|Redirect','Notify on responses'],Communities:['Post order','Newest|Most active','Review new posts'],Courses:['Access','Enrolled|Public','Show lesson progress'],Store:['Sort products','Newest|Title|Price','Show unavailable products'],Events:['Guest list','Staff only|Attendees','Enable check-in'],Docs:['Start view','Recent|Shared|Mine','Show favorites'],Files:['Layout','List|Grid','Show file sizes'],Website:['Landing page','Public page|Link in bio|Articles','Show social links'],Reports:['Default period','Month|Quarter|Year','Compare previous period'],Saved:['Group by','Recent|Type','Show featured lesson'],Prayer:['Start view','Active|All|Answered','Show daily progress'],Connect:['Open chats','All|Direct|Unread','Show previews'],Churches:['Distance','Miles|Kilometers','Show followed first'],Serving:['View','All|Weekend','Show interests first']}
+function settings(){sheet('Settings',hint(mode==='personal'?'Personal · Paul Grant':'Grace Church · Owner')+line('Push notifications','Delivery and quiet hours',I('bell'),push)+line('Applications','Per-tool preferences',I('grid'),applications)+(mode==='ministry'?line('Delete ministry','Owner only',I('close'),removeMinistry):'')+B('All mockups',guide,'secondary'))}
+function push(){let v=pushState;edit('Push notifications',hint('Personal · This device · Preview only')+toggle('push','Allow push notifications',v.push)+'<div id="types">'+toggle('chat','Direct messages',v.chat)+toggle('tasks','Tasks and reminders',v.tasks)+section('Quiet hours')+toggle('quiet','Pause notifications',v.quiet)+'<div id="hours">'+pair(field('start','From',v.start,'time'),field('end','Until',v.end,'time'))+hint('Every day · '+Intl.DateTimeFormat().resolvedOptions().timeZone)+'</div></div>','Save preferences',d=>{if(d.push&&d.quiet&&d.start===d.end)return toast('Choose different times');pushState=d;settings();toast('Preferences saved in preview')});let f=$('#edit');f.onchange=()=>{$('#types').hidden=!f.elements.push.checked;$('#hours').hidden=!f.elements.quiet.checked};f.onchange()}
+function removeMinistry(){edit('Delete ministry',panel('<h2>Grace Church</h2><p>Members would lose access to this workspace. Review your exports and billing before proceeding. Your personal account stays separate.</p>')+hint('Simulation only. No account or data will be deleted.')+field('confirm','Type Grace Church to confirm')+toggle('ack','I understand the impact',false),'Simulate deletion',d=>{if(d.confirm==='Grace Church'&&d.ack)sheet('Simulation complete',panel('Grace Church and all its data are unchanged.')+B('Back to settings',settings))});let f=$('#edit'),b=$('#edit button');b.classList.add('danger');f.oninput=()=>b.disabled=f.elements.confirm.value!=='Grace Church'||!f.elements.ack.checked;f.oninput()}
+function applications(){sheet('Applications',hint('Suggested defaults · Preview only. Changes stay here until reload.')+rows(mode==='personal'?personal:['People','Inbox',...ministryTools],t=>{let [l,o,c]=toolsConfig[t],key=mode+t,v=options[key]||{value:o.split('|')[0]};return line(t,l+' · '+v.value,appTile(t),()=>edit(t,hint('Settings / Applications / '+t)+select('value',l,o.split('|'),v.value)+toggle('on',c,v.on),'Save preferences',d=>{options[key]=d;applications();toast('Preference saved')}))}),true)}
+function filters(){if(mode!=='personal'||!personal.includes(page))return baseFilters();sheet(page,line('Create','',I('plus'),create)+line('Application settings','',I('settings'),applications)+line('All mockups','',I('grid'),guide))}
+function search(){if(mode!=='personal'||!personal.includes(page))return baseSearch();sheet('Search '+page,field('query','Search by name or keyword','','search','')+'<div id="matches"></div>',true);let q=$('[name=query]');q.oninput=()=>{let a=(baseRows()||agenda).filter(r=>r.join(' ').toLowerCase().includes(q.value.toLowerCase()));$('#matches').innerHTML=rows(a,r=>page==='Calendar'?line(r[0],r[1],appTile('Calendar'),()=>{day=r[1];go('Calendar')}):renderRow(r))||hint('No matches. Try a different keyword.')};q.oninput();q.focus()}
+render()
+</script></body></html>

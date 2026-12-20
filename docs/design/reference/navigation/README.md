@@ -22,3 +22,12 @@ Decisions:
 - Settings: 7 first-level Ministry sections and 8 Personal sections (see `../settings/`); the Settings mockup's
   screens sit one level down.
 - Ministry type from onboarding orders the default favorites and tools.
+
+## Missing screens reference (founder, 20 Dec 2026)
+
+`missing-screens-reference.html` is the founder's layout for the 16 screens that did not exist yet:
+- Personal: Saved, Prayer, Serving, Churches, Calendar, Connect.
+- Quick create: Record gift, Note, New message, Follow-up, Reminder, Invite someone, QR code.
+- Settings: Push notifications, Delete ministry, Applications.
+
+The same rules apply: layout 1:1, real data and permissions, shadcn components, and no demo scaffolding.

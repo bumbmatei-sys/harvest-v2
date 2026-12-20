@@ -2647,7 +2647,7 @@ export const phoneChrome = {
     "--hv-menu-line": "#e6e8eb", "--hv-menu-chosen": "#f1f4f7", "--hv-menu-icon": "#666c73", "--hv-blue": "#1672eb", "--hv-link": "#1165d8", "--hv-search-line": "#e1e4e6", "--hv-search": "#ffffff",
     "--hv-search-ph": "#868b91", "--hv-search-focus": "#9bbce9", "--hv-search-ring": "#1874ed0d", "--hv-search-shadow": "0 1px 2px #00000003", "--hv-filter-on": "#e8f1ff",
     "--hv-chip": "#62676e", "--hv-chip-active": "#e5e8ea", "--hv-count": "#6e737a", "--hv-row-line": "#f0f1f2", "--hv-initial-bg": "#e9f1ff", "--hv-initial": "#3c659e",
-    "--hv-avatar-grad": "linear-gradient(140deg, #8a5f50, #5c4650)", "--hv-avatar-fg": "#ffffff", "--hv-logo-fg": "#ffffff", "--hv-online": "#2fa56d", "--hv-logo-grad": "linear-gradient(145deg, #3a4260, #232b40)", "--hv-logo-line": "#4a5270", "--hv-shade": "#11182735", "--hv-handle": "#d9dcdf", "--hv-avatar-1": "linear-gradient(145deg, #a67e66, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #6587a7, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #8878a9, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #629e8c, #2e554a)", "--hv-fab-shadow": "0 5px 16px #1672eb35",
+    "--hv-avatar-grad": "linear-gradient(140deg, #8a5f50, #5c4650)", "--hv-avatar-fg": "#ffffff", "--hv-logo-fg": "#ffffff", "--hv-online": "#2fa56d", "--hv-logo-grad": "linear-gradient(145deg, #3a4260, #232b40)", "--hv-logo-line": "#4a5270", "--hv-shade": "#11182735", "--hv-handle": "#d9dcdf", "--hv-avatar-1": "linear-gradient(145deg, #906e59, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #5a7895, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #7c6d9a, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #4e7e70, #2e554a)", "--hv-fab-shadow": "0 5px 16px #1672eb35",
     "--hv-nav-shadow": "0 4px 20px #0000000a, 0 1px 3px #00000006", "--hv-menu-shadow": "0 12px 40px #17203319, 0 2px 7px #00000008",
     // The app dock and grid (founder's navigation reference, 19 Dec 2026): the mockup is the Original dark theme; these are its light twin on the same structure.
     "--hv-dock": "#fffffff0", "--hv-dock-line": "#dfe2e6", "--hv-dock-open": "#ffffff", "--hv-dock-active": "linear-gradient(115deg, #dfe8ff, #d6e1fb 55%, #e4dcf6)", "--hv-dock-active-fg": "#1f3a8a", "--hv-dock-glow": "inset 0 0 12px #5a7ee62a", "--hv-dock-icon-glow": "drop-shadow(0 0 5px #5a7ee655)", "--hv-accent-text": "#2c48a8",
@@ -2661,7 +2661,7 @@ export const phoneChrome = {
     "--hv-menu-icon": "var(--muted-foreground)", "--hv-blue": "#3b8bf0", "--hv-link": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-search-line": "var(--border)", "--hv-search": "var(--card)", "--hv-search-ph": "var(--muted-foreground)",
     "--hv-search-focus": "var(--ring)", "--hv-search-ring": "color-mix(in srgb, var(--ring) 30%, transparent)", "--hv-search-shadow": "none", "--hv-filter-on": "color-mix(in srgb, var(--primary) 22%, transparent)",
     "--hv-chip": "var(--muted-foreground)", "--hv-chip-active": "var(--accent)", "--hv-count": "var(--muted-foreground)", "--hv-row-line": "var(--border)",
-    "--hv-initial-bg": "color-mix(in srgb, var(--primary) 18%, transparent)", "--hv-initial": "var(--foreground)", "--hv-avatar-grad": "linear-gradient(140deg, #a57666, #503f48)", "--hv-avatar-fg": "#f6e8df", "--hv-logo-fg": "#ffffff", "--hv-online": "#74c397", "--hv-logo-grad": "linear-gradient(145deg, #39415b, #20283b)", "--hv-logo-line": "#454c62", "--hv-shade": "#00000066", "--hv-handle": "var(--border)", "--hv-avatar-1": "linear-gradient(145deg, #a67e66, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #6587a7, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #8878a9, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #629e8c, #2e554a)",
+    "--hv-initial-bg": "color-mix(in srgb, var(--primary) 18%, transparent)", "--hv-initial": "var(--foreground)", "--hv-avatar-grad": "linear-gradient(140deg, #a57666, #503f48)", "--hv-avatar-fg": "#f6e8df", "--hv-logo-fg": "#ffffff", "--hv-online": "#74c397", "--hv-logo-grad": "linear-gradient(145deg, #39415b, #20283b)", "--hv-logo-line": "#454c62", "--hv-shade": "#00000066", "--hv-handle": "var(--border)", "--hv-avatar-1": "linear-gradient(145deg, #816250, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #506b84, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #70628b, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #467063, #2e554a)",
     "--hv-fab-shadow": "0 5px 16px #3b8bf035", "--hv-nav-shadow": "0 4px 20px #00000040, 0 1px 3px #00000030", "--hv-menu-shadow": "0 12px 40px #00000066, 0 2px 7px #00000030",
     // The dock and grid of the navigation reference (Original dark): the surfaces follow the theme's own tokens, the tile colours are the reference's.
     "--hv-dock": "color-mix(in srgb, var(--card) 93%, transparent)", "--hv-dock-line": "var(--border)", "--hv-dock-open": "var(--card)",
@@ -2971,18 +2971,19 @@ const onboardingChromeCss = [
 export const settingsChrome = {
   dark: {
     "--st-bg": "#151619", "--st-card": "#202125", "--st-hover": "#292a2f", "--st-line": "#303136", "--st-text": "#f2f2f4", "--st-muted": "#a1a3ad",
-    "--st-sub": "#777b86", "--st-accent": "#8eaef8", "--st-tile": "#303238", "--st-green": "#87c8af", "--st-red": "#ee8888", "--st-switch": "#555860",
+    "--st-sub": "#777b86", "--st-accent": "#8eaef8", "--st-tile": "#303238", "--st-green": "#87c8af", "--st-red": "#ee8888", "--st-switch": "#555860", "--st-thumb": "#ffffff", "--st-org-tile": "#393226", "--st-org-fg": "#edbe67",
   },
   light: {
     "--st-bg": "#f4f5f7", "--st-card": "#ffffff", "--st-hover": "#f1f2f5", "--st-line": "#e4e6eb", "--st-text": "#191b22", "--st-muted": "#636976",
-    "--st-sub": "#858b99", "--st-accent": "#3f63c6", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9",
+    "--st-sub": "#5f6675", "--st-accent": "#3f63c6", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9", "--st-thumb": "#ffffff", "--st-org-tile": "#f6e8cc", "--st-org-fg": "#a8741d",
   },
   themed: {
     "--st-bg": "var(--surface)", "--st-card": "var(--surface-card)", "--st-hover": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",
     "--st-line": "var(--border-default)", "--st-text": "var(--text-strong)", "--st-muted": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
     "--st-sub": "color-mix(in srgb, var(--text-strong) 52%, var(--surface-card))", "--st-accent": "color-mix(in srgb, var(--primary) 82%, var(--text-strong))",
     "--st-tile": "color-mix(in srgb, var(--text-strong) 8%, var(--surface-card))", "--st-green": "var(--success)", "--st-red": "var(--destructive)",
-    "--st-switch": "color-mix(in srgb, var(--text-strong) 30%, var(--surface-card))",
+    "--st-switch": "color-mix(in srgb, var(--text-strong) 30%, var(--surface-card))", "--st-thumb": "var(--primary-foreground)",
+    "--st-org-tile": "color-mix(in srgb, var(--accent-sand) 22%, var(--surface-card))", "--st-org-fg": "var(--accent-sand)",
   },
 } as const;
 const settingsChromeCss = [
