@@ -40,7 +40,7 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   { id: "connections", group: "ministry", icon: Cable, visible: ({ staff, role, features }) => staff && features.includes("social") && can(role ?? "", "social:connect") },
   // Module setup: the setup pages each module already has (CRM fields and pipelines, Social inbox hours, Newsletter sender, Giving receipts, Connect).
   { id: "modules", group: "ministry", icon: LayoutGrid, visible: ({ staff }) => staff },
-  // Data and migration: the CRM export and import that exist today (other exports, Recently deleted and the retention setting have no backing).
+  // Data and security: the CRM export and import that exist today (other exports, Recently deleted and the retention setting have no backing).
   { id: "data", group: "ministry", icon: Database, visible: ({ staff, role }) => staff && can(role ?? "", "crm:export") },
   { id: "saved", group: "activity", icon: Bookmark, context: "personal", visible: () => true },
   { id: "help", group: "support", icon: CircleHelp, visible: () => true },
