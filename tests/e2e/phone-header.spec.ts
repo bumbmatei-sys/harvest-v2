@@ -204,3 +204,30 @@ test("desktop is unchanged at 1280: no phone header or dock, the sidebar as befo
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.getByRole("navigation", { name: /^Ministry navigation/ })).toBeVisible();
 });
+
+test("Start a ministry: hidden for an owner, shown for a member who owns no ministry", async ({ page, browser }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.locator("[data-phone-identity]").click();
+  await expect(page.locator("[data-phone-switcher]").getByRole("link", { name: /Start a ministry/ })).toHaveCount(0);
+
+  // A member of that ministry who owns none of their own is offered one.
+  const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const member = await context.newPage(), email = await signIn(member, `member-${Date.now()}@example.invalid`);
+  const invite = await page.request.post(`/api/workspaces/${tenant}/invitations`, { headers, data: { email, role: "member", grants: {} } });
+  expect(invite.status()).toBe(201);
+  await member.goto((await invite.json()).acceptUrl);
+  await member.getByRole("button", { name: "Accept invitation" }).click();
+  await expect(member.getByRole("heading", { name: "Invitation accepted" })).toBeVisible();
+  await member.goto(`/workspaces/${tenant}/home`);
+  await expect(member.locator("[data-hydrated=true]")).toBeVisible();
+  await member.locator("[data-phone-identity]").click();
+  const switcher = member.locator("[data-phone-switcher]");
+  await expect(switcher.getByRole("link", { name: /Grace Community Church/ })).toHaveAttribute("aria-current", "true");
+  await expect(switcher.getByRole("link", { name: /Start a ministry/ })).toBeVisible();
+  await context.close();
+});
