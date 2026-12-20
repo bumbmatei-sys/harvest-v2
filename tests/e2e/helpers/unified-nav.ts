@@ -99,8 +99,6 @@ export async function phonePageEntry(page: Page, name?: string) {
  */
 export async function tapAdd(page: Page, scope: ReturnType<Page["locator"]> = page.locator("main")) {
   if (!unifiedNavOn) { await scope.locator("[data-list-add]:visible").first().click(); return; }
-  const fab = page.locator("[data-phone-fab]");
-  if (await fab.isVisible()) { await fab.click(); return; }
   await scope.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click());
 }
 

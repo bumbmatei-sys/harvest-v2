@@ -1869,6 +1869,22 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 ### Tool screens in the navigation pattern (UI rework R4, Tools A, 20 Dec 2026)
 
 No new kit item and no new component. Courses: the shared `PhoneMoreSheet` (over `PhoneSheet`) now sits in the list header's `actions` place beside the search (shadcn `Input`), with the existing round add; Files drops one helper line on the unified phone. Both reuse the shared list header, `ChipRow` and the kit-derived rows already recorded above.
+## R1 C: Create sheet, global search, old navigation removed (20 Dec 2026)
+
+Layout reference: `docs/design/reference/navigation/` (Create, Search). Reused: `PhoneSheet`, `PhoneCreateMenu` (sheet6 derivation, unchanged flows), `PhoneSearch`, the compact navigation model (`contextualCreate`, new `suggestedCreateKinds`). New: `src/server/phone-search.ts` and `GET /api/workspaces/[tenantId]/search` (read-only fan-out over `searchContactsByName`, `searchCompaniesByName`, `listTasks`, `listDocs`, `listFiles`, each with its own permission check). Removed: `PhoneFab`, `PhoneDock`, `PhoneTabBar` (`tab-bar.tsx`, `tab-bar-gesture.ts`, `src/lib/tab-bar-gesture.ts`), `src/lib/section-swipe.ts` and their unit tests, the `data-no-section-swipe` attributes; toggle6's record no longer lists `tab-bar.tsx`.
+
+### R1 C: shadcn composition (founder rule, 20 Dec 2026)
+
+Every new visual piece is composed from the installed shadcn primitives, shadcn registry blocks or kit items, restyled with tokens (no hand-rolled primitives). Recorded in `src/lib/ui-provenance.ts` (`shadcnComposition`):
+
+| Piece | shadcn source |
+| --- | --- |
+| Phone bottom sheet (every phone menu) | `ui/sheet` (Sheet, SheetContent, SheetTitle, SheetClose, SheetTrigger); `overlayClassName` added for the dimmed, blurred backdrop. Tokens `--hv-sheet`, `--hv-sheet-line`, `--hv-close`, `--hv-shade`, `--hv-handle`, light and dark. |
+| Create sheet | PhoneSheet + `ui/command` (Command, CommandInput, CommandList, CommandItem; cmdk). `wrapperClassName` added to CommandInput. |
+| Search sheet | PhoneSheet + `ui/command` (adds CommandGroup). |
+
+Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the same tokens.
+
 ## Settings: Members and access screens (founder, 20 Dec 2026)
 `src/components/settings/screens/members-screens.tsx` is composed from installed shadcn primitives and the Settings rows already in the repo; no kit item was copied and nothing was hand-rolled beyond token CSS in `settings.css`. Layout follows `docs/design/reference/settings/settings-reference.html` (members, invites, ownership). Server: existing access, invitation, member, leave and ownership-transfer routes only.
 

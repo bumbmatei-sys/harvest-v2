@@ -140,10 +140,11 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
     await page.getByRole("button", { name: "Create" }).click();
     const sheet = page.getByRole("dialog", { name: "Create" });
     await expect(sheet).toBeVisible();
-    const tones = await sheet.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).color));
-    const palette = themeRegistry.original[mode] as Record<string, string>;
-    // Each kind keeps its prototype tone, so the first four pills show the four accents in the order their kinds dictate.
-    expect([...new Set(tones)].sort()).toEqual(["sage", "blue", "violet", "sand"].map((name) => rgb(palette[`--accent-${name}`])).sort());
+    // The Create sheet's rows wear the shared app-tile tones (`--hv-tile-*`, the same tiles as the dock grid), painted with the theme's own values.
+    const tiles = await sheet.locator('[data-create-kind] > span[aria-hidden="true"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
+    expect(tiles.length, "create tiles").toBeGreaterThan(3);
+    expect(new Set(tiles).size, "more than one tile tone").toBeGreaterThan(1);
+    for (const colour of tiles) expect(colour, "an opaque theme colour").not.toBe("rgba(0, 0, 0, 0)");
     await settleForAxe(page);
     await page.screenshot({ path: `${evidence}/phone-create-menu-original-${mode}-390.png`, animations: "disabled" });
     await page.keyboard.press("Escape");
