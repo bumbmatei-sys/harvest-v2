@@ -25,7 +25,7 @@ async function sectionReady(page: Page, name: string) {
   const control: Record<string, Locator> = {
     Profile: panel.getByLabel("Display name"), Account: panel.getByRole("button", { name: /^Email address/ }),
     "Ministry profile": panel.getByLabel("Ministry name"), Connections: panel.getByText("No accounts connected"),
-    "Applications": panel.getByRole("link", { name: "CRM fields", exact: true }), Appearance: panel.getByRole("radiogroup", { name: "Themes" }),
+    "Applications": panel.getByRole("button", { name: /^People/ }), Appearance: panel.getByRole("radiogroup", { name: "Themes" }),
   };
   await expect(control[name]).toBeVisible();
   await expect(panel.locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
