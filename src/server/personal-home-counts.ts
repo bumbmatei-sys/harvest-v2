@@ -7,7 +7,7 @@ import { withUser } from "./tenancy";
 /** Counts for a verified session user. The reminder cutoff is the inclusive UTC calendar date. */
 export async function getPersonalHomeCounts(db: Database, userId: string, opts?: { now?: Date }) {
   if (typeof userId !== "string" || userId.trim().length === 0) {
-    throw new TypeError("userId must be a non-empty string");
+    throw new TypeError("INVALID_USER_ID");
   }
   const today = (opts?.now ?? new Date()).toISOString().slice(0, 10);
 
