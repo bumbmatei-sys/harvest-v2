@@ -2665,7 +2665,8 @@
     },
     "statuses": {
       "draft": "Planning",
-      "active": "Active"
+      "active": "Active",
+      "completed": "Completed"
     },
     "structures": {
       "single": "Single location",

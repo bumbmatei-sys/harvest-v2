@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaigns, users } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
@@ -43,10 +43,12 @@ export function createCampaign(db: Database, userId: string, workspace: string, 
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", (tx, tenantId) => insertCampaign(tx, userId, tenantId, data, key));
 }
 
-export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1) {
+/** `completed` lists the campaigns that are archived or whose end date has passed (the phone Completed chip); the others list as before. */
+export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1, { completed = false }: { completed?: boolean } = {}) {
   const page = campaignPage.parse(pageInput);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId) => {
-    const where = and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt));
+    const today = new Date().toISOString().slice(0, 10);
+    const where = completed ? and(eq(campaigns.tenantId, tenantId), or(isNotNull(campaigns.archivedAt), lt(campaigns.endDate, today))) : and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt));
     const [{ total }] = await tx.select({ total: count() }).from(campaigns).where(where);
     const rows = await tx.select(columns).from(campaigns).where(where)
       .orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(CAMPAIGN_PAGE_SIZE).offset((page - 1) * CAMPAIGN_PAGE_SIZE);
@@ -55,10 +57,10 @@ export function listCampaigns(db: Database, userId: string, workspace: string, p
     `) : { rows: [] };
     const byCampaign = new Map(progressRows.rows.map(({ id, done }) => [id, { done, total: checklistItemKeys.length }]));
     return {
-      campaigns: rows.flatMap((row) => {
+      campaigns: rows.flatMap((row): (typeof row & { progress: { done: number; total: number } | null })[] => {
         const progress = byCampaign.get(row.id);
-        // An archive committed between the list and progress reads removes the card.
-        return progress ? [{ ...row, progress }] : [];
+        // An archive committed between the list and progress reads removes the card; the Completed list keeps archived ones, without a checklist bar.
+        return progress ? [{ ...row, progress }] : completed ? [{ ...row, progress: null }] : [];
       }),
       total, page, pageSize: CAMPAIGN_PAGE_SIZE,
     };
