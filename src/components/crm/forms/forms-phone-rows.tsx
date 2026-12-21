@@ -44,7 +44,7 @@ export function FormsPhoneRows({
   const stateLabel = (form: FormSummary) => form.state === "published" ? tb("published") : form.state === "retired" ? tb("retired") : tb("draft");
 
   return (
-    <ItemGroup className="gap-0" role="list" aria-label={t("tableLabel")} data-forms-phone-rows="">
+    <ItemGroup className="gap-0" role="list" aria-label={t("tableLabel")} data-phone-rows="" data-forms-phone-rows="">
       {forms.map((form) => {
         const starred = favorites.includes(form.id);
         return (

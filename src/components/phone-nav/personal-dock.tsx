@@ -5,18 +5,19 @@ import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { PhoneCreateGroup, PhoneNavigation, PhoneTab } from "@/lib/navigation";
 import { resolveCompactPhone, suggestedCreateKinds } from "@/lib/compact-phone-navigation";
-import { appsFromGroups, defaultPersonalFavorites, personalAppIds, personalExtraApps } from "@/lib/phone-apps";
+import { defaultPersonalFavorites, personalApps, type PersonalAppGates } from "@/lib/phone-apps";
 import { writeLastTool } from "@/lib/phone-memory";
 import { userKey } from "@/lib/scroll-memory";
 import { PhoneCreateMenu } from "./create-menu";
 import { PhoneAppDock, dockPlusClass } from "./app-dock";
 
 /**
- * The personal app\'s phone dock (founder\'s navigation reference): Home, Discover, Connect and the app grid, with the same component as the ministry\'s; the page groups come from the compact navigation model (`resolveCompactPhone`). A tool without a
- * screen yet (Serving, Prayer, Churches, Calendar) is shown disabled. Pins are kept on the person's own profile (`/api/account/home-prefs`, 0263), so they follow
+ * The personal app\'s phone dock (founder\'s navigation reference): Home, Discover, Connect and the app grid, with the same component as the ministry\'s; the page groups come from the compact navigation model (`resolveCompactPhone`)
+ * and the screens outside it (`personalApps`). A tool without a screen yet (Serving) is shown disabled; a gated screen (Connect, Churches, Saved, My communities)
+ * shows only while its gate, read by the page on the server, is open. Pins are kept on the person's own profile (`/api/account/home-prefs`, 0263), so they follow
  * the person across devices; the last tool stays on this device.
  */
-export function PersonalPhoneDock({ name, nav, search, create }: { name?: string; nav: PhoneNavigation; search: readonly PhoneTab[]; create: PhoneCreateGroup[] }) {
+export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?: string; nav: PhoneNavigation; search: readonly PhoneTab[]; create: PhoneCreateGroup[]; gates?: PersonalAppGates }) {
   const t = useTranslations("ComponentsAppShell");
   const pathname = usePathname(), user = userKey(name);
   const [saved, setSaved] = useState<string[] | null>(null);
@@ -28,8 +29,7 @@ export function PersonalPhoneDock({ name, nav, search, create }: { name?: string
   }, []);
   const pinned = saved ?? [...defaultPersonalFavorites];
   const model = useMemo(() => resolveCompactPhone({ mode: "personal", nav, search }), [nav, search]);
-  const fixed = useMemo(() => appsFromGroups(model.fixed, personalAppIds), [model.fixed]);
-  const apps = useMemo(() => [...appsFromGroups(model.tools, personalAppIds), ...personalExtraApps(pathname)], [model.tools, pathname]);
+  const { fixed, apps } = useMemo(() => personalApps(model, pathname, gates), [model, pathname, gates]);
   const tool = apps.find((app) => app.active);
   useEffect(() => { if (tool) writeLastTool(user, "personal", tool.id); }, [user, tool]);
   const change = (ids: string[]) => {
