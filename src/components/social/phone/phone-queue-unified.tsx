@@ -28,7 +28,6 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
@@ -276,9 +275,11 @@ export function PhoneQueueUnified({
         <div {...phoneListSlot("chips")}>
           <ChipRow label={u("show")} labelHidden className="mx-0 px-0" chips={chips} />
         </div>
-        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">
-          {u("count", { count: filtered.length })}
-        </p>
+        <div {...phoneListSlot("count")}>
+          <p data-phone-count className="text-muted-foreground">
+            {u("count", { count: filtered.length })}
+          </p>
+        </div>
       </div>
 
       {failed ? (
@@ -309,11 +310,11 @@ export function PhoneQueueUnified({
           }
         />
       ) : (
-        <ItemGroup
+        <ul
           aria-label={p("queueLabel")}
           data-phone-rows=""
           data-testid="queue-list"
-          className="divide-y divide-[var(--hv-row-line)] border-t border-[var(--hv-row-line)]"
+          className="flex flex-col divide-y divide-[var(--hv-row-line)] border-t border-[var(--hv-row-line)]"
         >
           {filtered.map((row) => {
             const tile = bucketTile[row.bucket];
@@ -359,13 +360,12 @@ export function PhoneQueueUnified({
             );
 
             return (
-              <div
+              <li
                 key={row.key}
-                role="listitem"
                 data-testid={row.kind === "draft" ? "draft-item" : row.bucket === "sent" ? "sent-item" : "queue-item"}
                 data-queue-kind={row.bucket === "upcoming" ? "scheduled" : row.bucket === "drafts" ? "draft" : row.bucket}
               >
-                <Item asChild size="sm" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 hover:bg-accent/40">
+                <Item asChild size="sm" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-3 py-2.5 hover:bg-accent/40">
                   {row.kind === "draft" ? (
                     <Link
                       href={`/workspaces/${tenantId}/social/compose?draft=${row.draft.id}`}
@@ -386,10 +386,10 @@ export function PhoneQueueUnified({
                     </button>
                   )}
                 </Item>
-              </div>
+              </li>
             );
           })}
-        </ItemGroup>
+        </ul>
       )}
     </PhoneListHead>
   );
