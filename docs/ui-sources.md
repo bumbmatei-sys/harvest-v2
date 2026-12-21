@@ -1945,3 +1945,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 ### R5 Saved / Pins (21 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Saved). `src/components/account/saved-pins.tsx` is composed from existing parts only: shared `PhoneListHead`, shadcn `InputGroup` search, `ChipRow`, `AppTile`, `Button`, `Alert` and `EmptyState`. It is rendered inside `src/components/account/saved-items.tsx` on `src/app/account/saved/page.tsx`, wired to `listPersonalPins` and `DELETE /api/account/pins` with optimistic unpin rollback and a destructive alert on failure.
+
+### R4 Ministry Docs list (21 Dec 2026)
+
+No new kit item. Layout follows the unified phone tool list pattern (`title · search · chips · list · •••`) on `useUnifiedPhone()`. `src/components/docs/phone/docs-unified-list.tsx` is composed from existing parts only: shadcn `ItemGroup`/`Item` (`ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`), `Button` and `DropdownMenu`, plus the shared `AppTile`, `StatusBadge`, and `DocRowMenu`. `src/components/docs/docs-screen.tsx` keeps the existing `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `InputGroup`, `DocsEmpty`, and `EmptyState`, and leaves desktop and legacy phone layouts unchanged.
