@@ -16607,5 +16607,27 @@
     "emptyDescription": "Add what you are praying for. Only you can see it.",
     "emptyFiltered": "Nothing here",
     "noDetails": "Personal prayer"
+  },
+  "MyChurches": {
+    "title": "Churches",
+    "search": "Search churches",
+    "searchPlaceholder": "Search by name or city",
+    "clearSearch": "Clear search",
+    "chipsLabel": "Church filters",
+    "chips": {
+      "all": "All",
+      "following": "Following"
+    },
+    "following": "Following",
+    "follow": "Follow church",
+    "unfollow": "Unfollow",
+    "detailsTitle": "Church details",
+    "serviceTimes": "Service times: {times}",
+    "website": "Website",
+    "noDetails": "Church",
+    "empty": "No churches listed yet",
+    "emptyDescription": "Verified churches that choose to be listed appear here.",
+    "emptyFollowing": "You are not following any church",
+    "emptyFiltered": "No church matches"
   }
 }
