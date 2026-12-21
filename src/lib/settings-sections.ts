@@ -1,4 +1,4 @@
-import { Bell, Building2, Cable, CalendarSync, CircleHelp, Database, Gauge, LayoutGrid, Lock, Network, Palette, Bookmark, Church, ShieldCheck, UserRound, UserRoundCog, UsersRound, Waypoints, type LucideIcon } from "lucide-react";
+import { Bell, Building2, Cable, CalendarSync, CircleHelp, Database, Gauge, LayoutGrid, Lock, Palette, Bookmark, Church, ShieldCheck, UserRound, UserRoundCog, UsersRound, type LucideIcon } from "lucide-react";
 import { can } from "./permissions";
 import type { NavFeature } from "./navigation";
 
@@ -7,7 +7,7 @@ import type { NavFeature } from "./navigation";
  * A section appears only when it already has a screen: Privacy and data and Plan billing (checkout) are not built and are not listed. Plan and usage (13 Dec 2026, owners only) is listed.
  * Presentation only: every route and API behind a section still enforces its own permissions.
  */
-export const settingsSectionIds = ["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "modules", "data", "saved", "help"] as const;
+export const settingsSectionIds = ["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "connections", "modules", "data", "saved", "help"] as const;
 export type SettingsSectionId = typeof settingsSectionIds[number];
 /** The reference layout (docs/design/settings/settings-reference.html, 18 Dec 2026): You, Ministry (in a ministry), Your activity (the personal view) and Support. */
 export type SettingsGroupId = "you" | "ministry" | "activity" | "support";
@@ -33,11 +33,8 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   { id: "plan", group: "ministry", icon: Gauge, visible: ({ staff, role }) => staff && can(role ?? "", "plan:read") },
   // Members (5 Dec 2026): who is in the ministry and what each person can open; owners and admins only, as every access and invitation route (members:write).
   { id: "members", group: "ministry", icon: UsersRound, visible: ({ staff, role }) => staff && can(role ?? "", "members:write") },
-  // Church network (F2 screens, 10 Dec 2026): links with other churches; owners only, as the church network routes (a ministry owner requests, accepts and unlinks).
-  { id: "churchNetwork", group: "ministry", icon: Network, visible: ({ staff, role }) => staff && role === "owner" },
-  // Referrals (HC-18 screens, 10 Dec 2026): the referral liaisons; owners and admins, as the liaison route; only while synthetic referrals are on (never in production).
-  { id: "referrals", group: "ministry", icon: Waypoints, visible: ({ staff, role, features }) => staff && can(role ?? "", "members:write") && features.includes("churchReferrals") },
-  { id: "connections", group: "ministry", icon: Cable, visible: ({ staff, role, features }) => staff && features.includes("social") && can(role ?? "", "social:connect") },
+  // Connections (Church network and Referrals live under it, founder 11 Dec 2026): the social accounts for those who can connect them, the church network for owners and the referral liaisons for owners and admins while referrals are on.
+  { id: "connections", group: "ministry", icon: Cable, visible: ({ staff, role, features }) => staff && connectionsVisible(role, features) },
   // Applications (module setup): the setup pages each module already has (CRM fields and pipelines, Social inbox hours, Newsletter sender, Giving receipts, Connect).
   { id: "modules", group: "ministry", icon: LayoutGrid, visible: ({ staff }) => staff },
   // Data and security: the CRM export and import that exist today (other exports, Recently deleted and the retention setting have no backing).
@@ -45,6 +42,13 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   { id: "saved", group: "activity", icon: Bookmark, context: "personal", visible: () => true },
   { id: "help", group: "support", icon: CircleHelp, visible: () => true },
 ];
+/** What the Connections section holds for a role: social accounts, the church network (owners) and referral liaisons (owners and admins, while on). */
+export const connectionParts = (role: string | undefined, features: readonly NavFeature[]) => ({
+  social: features.includes("social") && can(role ?? "", "social:connect"),
+  network: role === "owner",
+  referrals: can(role ?? "", "members:write") && features.includes("churchReferrals"),
+});
+const connectionsVisible = (role: string | undefined, features: readonly NavFeature[]) => Object.values(connectionParts(role, features)).some(Boolean);
 export type SettingsViewer = { role?: string; /** True when a ministry is open and the viewer is its owner or admin. */ staff: boolean; features: readonly NavFeature[]; settings: ShellSettings };
 export const settingsGroups: readonly SettingsGroupId[] = ["you", "ministry", "activity", "support"];
 
@@ -78,6 +82,7 @@ export const settingsScreens = {
   modules: ["crm", "social", "newsletter", "giving"],
   members: ["member", "invitations", "ownership"],
   ministries: ["membership"],
+  connections: ["social", "network", "referrals"],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 export type SettingsScreenKey = { [S in keyof typeof settingsScreens]: `${S}/${typeof settingsScreens[S][number]}` }[keyof typeof settingsScreens];
 export const screensOf = (section: SettingsSectionId): readonly string[] => (settingsScreens as Partial<Record<SettingsSectionId, readonly string[]>>)[section] ?? [];
@@ -89,6 +94,9 @@ export function splitSettingsKey(value: string | null): { section: string | null
   if (value === null) return { section: null, screen: null, detail: null };
   // The old Purchases and receipts row is now an Account screen: a saved link to `?settings=purchases` still lands there.
   if (value === "purchases") return { section: "account", screen: "purchases", detail: null };
+  // Church network and Referrals moved under Connections: saved links to the old sections still land on their screens.
+  if (value === "churchNetwork") return { section: "connections", screen: "network", detail: null };
+  if (value === "referrals") return { section: "connections", screen: "referrals", detail: null };
   const [section, screen = null, ...rest] = value.split("/");
   const known = screen !== null && screensOf(section as SettingsSectionId).includes(screen);
   return { section, screen: known ? screen : null, detail: known && rest.length > 0 && rest.join("/") ? rest.join("/") : null };

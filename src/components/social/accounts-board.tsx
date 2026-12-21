@@ -34,10 +34,11 @@ const abilities = (caps: Capabilities): { key: string; level: Level }[] => [
  * Connected accounts with health, what each can do, and an explicit unavailable state (never an empty list). Linking an account here is for the
  * non-production test provider only (`testConnect`): one button, no sign-in flow and no field that asks for a credential.
  */
-export function AccountsBoard({ tenantId, testConnect, testCredential, embedded = false }: { tenantId: string; testConnect: boolean; testCredential: string; /** Inside the Settings pop-up: its panel owns the heading, so only the action row remains. */ embedded?: boolean }) {
+export function AccountsBoard({ tenantId, testConnect, testCredential, embedded = false, platform: only }: { tenantId: string; testConnect: boolean; testCredential: string; /** Only this network's accounts (a Settings Connections detail). */ platform?: SocialPlatform; /** Inside the Settings pop-up: its panel owns the heading, so only the action row remains. */ embedded?: boolean }) {
   const t = useTranslations("SocialPublish.accounts"), caps = useTranslations("SocialPublish.capabilities"), reason = useReason(), locale = useLocale();
   const data = useSocialData(tenantId), api = socialApi(tenantId);
   const [busy, setBusy] = useState<string | null>(null), [addOpen, setAddOpen] = useState(false), [platform, setPlatform] = useState<SocialPlatform>("instagram"), [error, setError] = useState("");
+  const shown = only ? data.connections.filter((connection) => connection.platform === only) : data.connections;
   const taken = new Set(data.connections.map((connection) => connection.platform));
   const postable = socialPlatforms.filter((value) => platformCapabilities[value].postTypes.post !== "unavailable");
   async function patch(connection: ConnectionView, body: { enabled: boolean } | { refreshHealth: true }) {
@@ -61,9 +62,9 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
   return <div className="min-w-0 space-y-4">
     {header}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {data.connections.length === 0 ? <EmptyState icon={ShieldAlert} title={t("empty")} description={testConnect ? undefined : t("emptyNoConnect")} solid />
+    {shown.length === 0 ? <EmptyState icon={ShieldAlert} title={t("empty")} description={testConnect ? undefined : t("emptyNoConnect")} solid />
       : <ul className="m-0 grid list-none gap-3 p-0 lg:grid-cols-2" data-testid="accounts-list">
-        {data.connections.map((connection) => <li key={connection.id} className={`space-y-3 rounded-xl border p-4 ${connection.health !== "healthy" || connection.availability !== "available" ? "border-destructive/30 bg-destructive/5" : "bg-card"}`} data-testid="account-card" data-platform={connection.platform}>
+        {shown.map((connection) => <li key={connection.id} className={`space-y-3 rounded-xl border p-4 ${connection.health !== "healthy" || connection.availability !== "available" ? "border-destructive/30 bg-destructive/5" : "bg-card"}`} data-testid="account-card" data-platform={connection.platform}>
           <div className="flex flex-wrap items-center gap-3">
             <RingMark platform={connection.platform} active={false} />
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{platformLabels[connection.platform]}</p><p className="truncate text-xs text-muted-foreground">{connection.displayName}</p></div>
@@ -83,7 +84,7 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
           </div>
         </li>)}
       </ul>}
-    {data.connections.some((connection) => abilities(connection.capabilities).some(({ level }) => level === "conditional")) && <p className="text-xs text-muted-foreground" data-testid="marker-legend">{caps("markerLegend")}</p>}
+    {shown.some((connection) => abilities(connection.capabilities).some(({ level }) => level === "conditional")) && <p className="text-xs text-muted-foreground" data-testid="marker-legend">{caps("markerLegend")}</p>}
     <Dialog open={addOpen} onOpenChange={(open) => { if (busy !== "add") setAddOpen(open); }}><DialogContent className="max-w-sm">
       <DialogHeader><DialogTitle>{t("addTest")}</DialogTitle><DialogDescription>{t("addTestLead")}</DialogDescription></DialogHeader>
       <label className="block space-y-1 text-sm font-medium">{t("platform")}<NativeSelect value={platform} onChange={(event) => setPlatform(event.target.value as SocialPlatform)} className="min-h-11">

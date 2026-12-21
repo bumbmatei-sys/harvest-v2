@@ -24,7 +24,7 @@ async function sectionReady(page: Page, name: string) {
   await expect(panel.getByRole("heading", { name, level: 2, exact: true })).toBeVisible();
   const control: Record<string, Locator> = {
     Profile: panel.getByLabel("Display name"), Account: panel.getByRole("button", { name: /^Email address/ }),
-    "Ministry profile": panel.getByLabel("Ministry name"), Connections: panel.getByText("No accounts connected"),
+    "Ministry profile": panel.getByLabel("Ministry name"), Connections: panel.getByText("Social media", { exact: true }),
     "Applications": panel.getByRole("button", { name: /^People/ }), Appearance: panel.getByRole("radiogroup", { name: "Themes" }),
   };
   await expect(control[name]).toBeVisible();
@@ -112,8 +112,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(page).toHaveURL(/[?&]settings=profile/);
   await expect(dialog(page).getByText("You", { exact: true })).toBeVisible();
   await expect(sections(page).getByText("Ministry", { exact: true })).toBeVisible();
-  // Church network (10 Dec 2026) is for owners only; the admin below does not get it.
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry profile", "Plan and usage", "Members and access", "Church network", "Referrals", "Connections", "Applications", "Data and security", "Help and support"]);
+  // Church network and Referrals are screens inside Connections (the church network is for owners only).
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry profile", "Plan and usage", "Members and access", "Connections", "Applications", "Data and security", "Help and support"]);
   await expect(page.getByRole("button", { name: /^Billing/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
   await dialog(page).getByRole("button", { name: /^Community profiles/ }).click();
@@ -161,7 +161,9 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(dialog(page)).toBeVisible();
   await expect(section(page, "Connections")).toHaveAttribute("aria-current", "page");
   await sectionReady(page, "Connections");
-  await expect(dialog(page).getByRole("button", { name: "Add test account", exact: true })).toBeVisible();
+  await expect(dialog(page).getByText("Social media", { exact: true })).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: /^Instagram/ })).toContainText("Connect");
+  await expect(dialog(page).getByRole("button", { name: "Add test account", exact: true })).toHaveCount(0);
   await section(page, "Applications").click(); await sectionReady(page, "Applications");
   await dialog(page).getByRole("button", { name: /^People/ }).click();
   await dialog(page).getByRole("link", { name: "Pipeline settings", exact: true }).click();
@@ -225,7 +227,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry profile", "Members and access", "Referrals", "Connections", "Applications", "Data and security", "Help and support"] : ["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Saved items", "Help and support"]);
+    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry profile", "Members and access", "Connections", "Applications", "Data and security", "Help and support"] : ["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Saved items", "Help and support"]);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");

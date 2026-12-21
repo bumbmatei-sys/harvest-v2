@@ -1275,8 +1275,6 @@ Settings > Church network (F2, "Several churches together"): a Settings pop-up s
 
 | Item | Tier | Harvest file | Identical lines | What was kept, what changed |
 | --- | --- | --- | --- | --- |
-| `list-block18` | premium (third file) | `src/components/settings/church-network/church-link-list.tsx` | 9 of 44 (20%) | Divided Item rows with a letter avatar, the counterpart's public name and a muted line saying what the link shares; Accept and Decline on requests to answer, Cancel (with a Pending badge from 640px) on requests sent, Unlink on linked churches; 44px below 1024px. |
-| `stat-card17` | premium (third file) | `src/components/settings/church-network/church-outreach-card.tsx` | 10 of 27 (37%) | The card header and the large figure with its muted unit: one linked church's active outreach campaign count, shown only to the parent ministry; no bar, limit popover or footer. |
 | `dashboard-modal3` | premium (second file) | `src/components/settings/church-network/link-church-dialog.tsx` | 17 of 101 (16%) | "Link a church": the dialog, the command search over the verified church directory (server search, one choice, this ministry left out, churches already linked or asked disabled), the footer with Send request; the 409 "publish your ministry profile with a public name first" stays in the dialog with a link to the ministry page; full screen on a phone. |
 
 Reuse (no new item, no kit code in the file): `alert-dialog1` (`ConfirmDialog`) asks before Accept (neutral: what is shared), Decline, Cancel and Unlink; `empty-state15` (`EmptyState`) when there are no links; the phone round + (`PhoneRoundButton`) and the Settings pop-up's full-screen phone section with its back bar. The panel that composes them (`church-network-panel.tsx`) has no kit header. The route lists no dates, so the rows show no "since" date.
@@ -1883,6 +1881,10 @@ Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the 
 | Manage invitation | shadcn `Dialog` | `src/components/ui/dialog.tsx` |
 | Remove, Leave, Revoke, Transfer, Cancel transfer | shared `ConfirmDialog` over shadcn `AlertDialog` | `src/components/confirm-dialog.tsx` |
 | Loading | shadcn `Skeleton` | `src/components/ui/skeleton.tsx` |
+
+## Settings Connections restyle (founder, 21 Dec 2026)
+
+The Church network screen's `church-link-list.tsx` (was list-block18) and `church-outreach-card.tsx` (was stat-card17) no longer carry kit code: they are built only from the shared Settings reference chrome (`SettingsList` rows, `FieldCard` and the `st-*` tokens), so they are removed from those items' file lists in `src/lib/ui-provenance.ts`. `referral-liaisons-panel.tsx` keeps its dashboard-modal3 header and record. The social media rows (`social-networks.tsx`) are the same `SettingsList` with the existing platform logos.
 
 ### Quick create A: Record gift, Follow-up, Reminder (20 Dec 2026)
 
