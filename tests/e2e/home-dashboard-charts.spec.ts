@@ -38,6 +38,8 @@ async function check(page: Page, name: string) {
   }
 }
 const day = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+// The 15th of last month (UTC, the dashboard's month math). A fixed 20 days back lands in the current month from the 21st on, so "This month" would include it.
+const lastMonthDay = () => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15)).toISOString().slice(0, 10); };
 
 test("desktop Home dashboard and campaign charts: real figures, empty states, permissions-shaped blocks, light and dark with axe", async ({ page }) => {
   test.setTimeout(600_000);
@@ -58,7 +60,7 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   await expect(main.locator('[data-home-list="tasks"]')).toContainText("No open tasks");
 
   const fund = await (await post(page, `${api}/fundraising`, { title: "Synthetic general fund", goalCents: "100000", currency: "EUR" }, { "idempotency-key": randomUUID() })).json();
-  for (const [n, amount, date] of [[1, "10000", day()], [2, "15000", day(-20)], [3, "25000", day(-20)], [4, null, null], [5, null, null]] as const) {
+  for (const [n, amount, date] of [[1, "10000", day()], [2, "15000", lastMonthDay()], [3, "25000", lastMonthDay()], [4, null, null], [5, null, null]] as const) {
     const person = await (await post(page, `${api}/contacts`, { name: `Synthetic Supporter ${n}`, email: `dash-${n}-${randomUUID().slice(0, 6)}@example.invalid` })).json();
     if (amount) expect((await post(page, `${api}/fundraising/${fund.id}/gifts`, { amountCents: amount, giftDate: date, contactId: person.id, confirmed: true }, { "idempotency-key": randomUUID() })).ok()).toBe(true);
   }
