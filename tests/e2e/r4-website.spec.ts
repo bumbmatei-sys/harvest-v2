@@ -77,7 +77,7 @@ test("Website / Blog articles on phones: flat rows, search, chips, actions behin
   await audit(page, "website-blog");
 
   await chips.getByRole("button", { name: "Published" }).click();
-  await expect(main.getByText("No articles match.")).toBeVisible();
+  await expect(main.getByText("No articles match.").filter({ visible: true })).toBeVisible();
   await chips.getByRole("button", { name: "Drafts" }).click();
   await expect(rows).toHaveCount(2);
 
