@@ -1,0 +1,97 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+
+// R5-8 Calendar (navigation reference, Personal → Calendar): the month, a week strip, Day and Week, and the day's items; a private reminder is added, marked done and deleted. Synthetic data only.
+// Screenshots go to R5_SHOTS (default audit-shots/), never committed.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+const dir = process.env.R5_SHOTS ?? "audit-shots";
+
+async function audit(page: Page, name: string, scope = "main") {
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+    await settleForAxe(page);
+    expect.soft(await smallTouchTargets(page, { scope, heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
+    const result = await new AxeBuilder({ page }).include(scope).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    await page.screenshot({ path: `${dir}/${name}-390-${mode}.png` });
+  }
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.evaluate(() => { const root = document.documentElement; root.dataset.theme = "light"; root.classList.remove("dark"); });
+}
+
+test("Calendar: a free day, then add, finish and delete private reminders; Day and Week", async ({ page }) => {
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto("/account/calendar");
+  const month = page.locator("[data-calendar-month]");
+  await expect(month).toBeVisible();
+  await expect(page.getByText("A free day")).toBeVisible();
+  const today = await page.evaluate(() => { const d = new Date(), p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; });
+  await expect(page.locator(`[data-day="${today}"]`)).toHaveAttribute("aria-pressed", "true");
+  await audit(page, "calendar-empty");
+
+  // A reminder for today at 09:30, through the sheet.
+  await page.getByRole("button", { name: "New reminder" }).click();
+  const form = page.locator("[data-calendar-form]");
+  await form.getByLabel("Reminder", { exact: true }).fill("Call Paul Grant");
+  await form.getByLabel("Time").fill("09:30");
+  await audit(page, "calendar-form", "[data-calendar-form]");
+  await form.getByRole("button", { name: "Add reminder" }).click();
+  await expect(form).toBeHidden();
+  const rows = page.getByTestId("calendar-row");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Call Paul Grant");
+  await expect(rows.first()).toContainText("09:30");
+  await expect(page.locator(`[data-day="${today}"]`)).toBeVisible();
+  await audit(page, "calendar-day");
+
+  // A prayer prayed today (through the prayer list's own route) shows on today with a check and opens the prayer list.
+  const prayer = await (await page.request.post("/api/account/prayers", { headers: { origin: new URL(page.url()).origin }, data: { action: "create", title: "Tanzania outreach" } })).json() as { id: string; version: number };
+  expect((await page.request.post("/api/account/prayers", { headers: { origin: new URL(page.url()).origin }, data: { action: "prayed", id: prayer.id, version: prayer.version, day: today } })).ok()).toBe(true);
+  await page.reload();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: "Tanzania outreach" })).toContainText("Prayed");
+  await audit(page, "calendar-prayer");
+
+  // A second one without a time, for tomorrow: Week shows both; Day shows the open day only.
+  const tomorrow = await page.evaluate((day) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + 1); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }, today);
+  await page.getByRole("button", { name: "New reminder" }).click();
+  await form.getByLabel("Reminder", { exact: true }).fill("Prepare Sunday notes");
+  await form.getByLabel("Date").fill(tomorrow);
+  await form.getByRole("button", { name: "Add reminder" }).click();
+  await expect(form).toBeHidden();
+  await expect(page.locator(`[data-day="${tomorrow}"]`)).toHaveAttribute("aria-pressed", "true");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Prepare Sunday notes");
+  await page.getByRole("navigation", { name: "View" }).getByRole("button", { name: "Week" }).click();
+  await expect(rows).toHaveCount(3);
+  await audit(page, "calendar-week");
+  await page.getByRole("navigation", { name: "View" }).getByRole("button", { name: "Day" }).click();
+
+  // Mark done, kept after a reload; then delete.
+  await rows.first().click();
+  const detail = page.locator("[data-calendar-detail]");
+  await audit(page, "calendar-detail", "[data-calendar-detail]");
+  await detail.getByRole("button", { name: "Mark done" }).click();
+  await expect(detail).toBeHidden();
+  await expect(rows.first().getByRole("img", { name: "Done" })).toBeVisible();
+  await page.reload();
+  await page.locator(`[data-day="${tomorrow}"]`).click();
+  await expect(page.getByTestId("calendar-row").first().getByRole("img", { name: "Done" })).toBeVisible();
+  await page.getByTestId("calendar-row").first().click();
+  await page.locator("[data-calendar-detail]").getByRole("button", { name: "Delete reminder" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete reminder" }).click();
+  await expect(page.getByText("A free day")).toBeVisible();
+  const api = await page.request.get(`/api/account/calendar?from=${today}&to=${tomorrow}`);
+  expect(((await api.json()) as { reminders: { title: string }[] }).reminders.map((row) => row.title)).toEqual(["Call Paul Grant"]);
+  // Another range and a malformed one: the route answers, and refuses a bad range.
+  expect((await page.request.get("/api/account/calendar?from=2026-01-01&to=2026-12-31")).status()).toBe(400);
+});

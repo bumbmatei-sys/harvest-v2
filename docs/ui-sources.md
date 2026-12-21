@@ -1275,8 +1275,6 @@ Settings > Church network (F2, "Several churches together"): a Settings pop-up s
 
 | Item | Tier | Harvest file | Identical lines | What was kept, what changed |
 | --- | --- | --- | --- | --- |
-| `list-block18` | premium (third file) | `src/components/settings/church-network/church-link-list.tsx` | 9 of 44 (20%) | Divided Item rows with a letter avatar, the counterpart's public name and a muted line saying what the link shares; Accept and Decline on requests to answer, Cancel (with a Pending badge from 640px) on requests sent, Unlink on linked churches; 44px below 1024px. |
-| `stat-card17` | premium (third file) | `src/components/settings/church-network/church-outreach-card.tsx` | 10 of 27 (37%) | The card header and the large figure with its muted unit: one linked church's active outreach campaign count, shown only to the parent ministry; no bar, limit popover or footer. |
 | `dashboard-modal3` | premium (second file) | `src/components/settings/church-network/link-church-dialog.tsx` | 17 of 101 (16%) | "Link a church": the dialog, the command search over the verified church directory (server search, one choice, this ministry left out, churches already linked or asked disabled), the footer with Send request; the 409 "publish your ministry profile with a public name first" stays in the dialog with a link to the ministry page; full screen on a phone. |
 
 Reuse (no new item, no kit code in the file): `alert-dialog1` (`ConfirmDialog`) asks before Accept (neutral: what is shared), Decline, Cancel and Unlink; `empty-state15` (`EmptyState`) when there are no links; the phone round + (`PhoneRoundButton`) and the Settings pop-up's full-screen phone section with its back bar. The panel that composes them (`church-network-panel.tsx`) has no kit header. The route lists no dates, so the rows show no "since" date.
@@ -1899,3 +1897,35 @@ Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the 
 | Manage invitation | shadcn `Dialog` | `src/components/ui/dialog.tsx` |
 | Remove, Leave, Revoke, Transfer, Cancel transfer | shared `ConfirmDialog` over shadcn `AlertDialog` | `src/components/confirm-dialog.tsx` |
 | Loading | shadcn `Skeleton` | `src/components/ui/skeleton.tsx` |
+
+## Settings Connections restyle (founder, 21 Dec 2026)
+
+The Church network screen's `church-link-list.tsx` (was list-block18) and `church-outreach-card.tsx` (was stat-card17) no longer carry kit code: they are built only from the shared Settings reference chrome (`SettingsList` rows, `FieldCard` and the `st-*` tokens), so they are removed from those items' file lists in `src/lib/ui-provenance.ts`. `referral-liaisons-panel.tsx` keeps its dashboard-modal3 header and record. The social media rows (`social-networks.tsx`) are the same `SettingsList` with the existing platform logos.
+
+### Quick create A: Record gift, Follow-up, Reminder (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`), an approved source. The phone Create sheet now opens these in place over the current page (`QuickCreateHost` in `PhoneCreateMenu`). Pieces, each from shadcn or an existing Harvest form: the sheet is the shared `PhoneSheet` (Radix Dialog) through `QuickSheet`; fields are shadcn `Field`, `Input` and `NativeSelect`; the person picker is the existing `RecordPicker` (cmdk `Command` in a `Popover`); Record gift is the existing `GeneralGiftDialog` unchanged. No new kit code and no new route.
+
+### Quick create B: Invite someone, Note, QR code (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`). Same shell as Quick create A (`QuickSheet` over the shared `PhoneSheet`; shadcn `Field`, `Input`, `Textarea`, `NativeSelect`, `Button`; the existing `RecordPicker` for the note's person). The QR code is drawn with the `qrcode` package the event check-in pass already uses (dark on white, the HC-03 export colours) and shown inside a plain bordered `div`; no new component library and no new route.
+
+### Quick create C: New message (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`, "New message"). Same shell as Quick create A and B (`QuickSheet` over the shared `PhoneSheet`; shadcn `Field`, `Input`, `Textarea`, `NativeSelect`, `Button`). The person list reuses the pattern and the avatar (`UserAvatar`) of the communities' own New message dialog (`src/components/communities/chat/dm-new-message-dialog.tsx`, derived from the founder-supplied chat app, see its header) and its request helpers (`dm-api.ts`); nothing is hand-rolled beyond layout classes. The row is added by `withMessageCreate` (`src/lib/navigation.ts`), only when `messageCommunities` (`src/server/message-communities.ts`) finds a community where the member can start a message.
+
+### R5-4 Connect (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Connect: the `Connect` branch of the list, title "Chats"). `src/components/connect-chats/connect-chats.tsx` is composed from existing parts only: shared `PhoneListHead`, `ChipRow`, `ChatListRow` (the Inbox's Harvest rows), shadcn `Avatar` and `Badge`, `PhoneSheet`, `EmptyState`, and the communities' own New message dialog (`dm-new-message-dialog.tsx`). Its data is the Inbox's Harvest adapter (`harvestConversations`, now optionally across every community and with read channels) and the communities' own chat and message reads.
+
+### R5-5 Prayer (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Prayer: `prayer()`, `prayerForm()` and the `Prayer` branch of the list). `src/components/prayer/prayer-screen.tsx` is composed from existing parts only: shared `PhoneListHead` (title, round add button, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for the prayer and the form, shadcn `Card`-style panel classes, `Badge`, `Progress`, `Field`, `Input`, `Textarea`, `Button`, `EmptyState` and `ConfirmDialog`. The page (`src/app/account/prayer/page.tsx`) uses the free app's frame like `/account/notes`; the personal-app navigation entry belongs to R5-1.
+
+### R5-6 Churches (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Churches: the list, `church()` details sheet). `src/components/churches/churches-screen.tsx` is composed from existing parts only: shared `PhoneListHead`, the shadcn `InputGroup` search, `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent`, `Badge`, `Button`, `Alert` and `EmptyState`. The reference's distance ("1.2 mi") and language chip are not drawn: the church directory has no coordinates and no language field.
+
+### R5-8 Calendar (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Calendar). `src/components/calendar/personal-calendar.tsx` is composed from existing parts only: shared `PhoneListHead` (month heading, round previous, Today, next and add buttons, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for a reminder and the form, shadcn `Button`, `Field`, `Input`, `Alert`, `Skeleton`, `EmptyState` and `ConfirmDialog`. The week strip is shadcn-token buttons (no new component). The page (`src/app/account/calendar/page.tsx`) uses the free app's frame like `/account/prayer`.

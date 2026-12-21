@@ -1,0 +1,85 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+import { unifiedNavOn } from "./helpers/unified-nav";
+
+// Quick create A (navigation reference `form()`): Record gift, Follow-up and Reminder open as real forms over the current page from the phone Create sheet, each over its
+// existing service (gifts, tasks). Synthetic data only. Screenshots go to QC_SHOTS (default audit-shots/), never committed.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+test.skip(!unifiedNavOn, "the Create sheet rows ship with the unified menu");
+const dir = process.env.QC_SHOTS ?? "audit-shots", headers = { origin };
+
+async function audit(page: Page, name: string) {
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+    await settleForAxe(page);
+    // The attestation checkbox of the Gifts form is a 16px box inside a full-row label (its tap area); everything else is 44px.
+    const small = (await smallTouchTargets(page, { scope: "[role=dialog]", heightOnly: true })).filter((line) => line !== "BUTTON  16x16");
+    expect.soft(small, `${name} ${mode} targets under 44px`).toEqual([]);
+    const result = await new AxeBuilder({ page }).include("[role=dialog]").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    await page.screenshot({ path: `${dir}/${name}-390-${mode}.png` });
+  }
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.evaluate(() => { const root = document.documentElement; root.dataset.theme = "light"; root.classList.remove("dark"); });
+}
+const openCreate = async (page: Page, kind: string) => {
+  await page.locator("[data-phone-create]").click();
+  await page.locator(`[data-create-kind="${kind}"]`).click();
+};
+
+test("Quick create: Record gift, Follow-up and Reminder open in place and save through the existing services", async ({ page }) => {
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}`;
+  expect((await page.request.post(`${api}/contacts`, { headers, data: { name: "Daniel Grant" } })).ok()).toBe(true);
+  await page.goto(`/workspaces/${tenant}/home`);
+
+  // Record gift: the Gifts form over the current page.
+  await openCreate(page, "gift");
+  const gift = page.getByRole("dialog");
+  await expect(gift).toBeVisible();
+  await expect(page).toHaveURL(/\/home/);
+  await audit(page, "quick-gift");
+  await gift.getByLabel("Amount").fill("150.00");
+  await gift.getByLabel(/^Name/).fill("Maria Santos");
+  await gift.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
+  await gift.getByRole("button", { name: "Record gift" }).click();
+  await expect(gift).toBeHidden();
+  const gifts = await (await page.request.get(`${api}/giving/gifts`)).json() as { items?: { amountCents: string | number }[]; entries?: unknown[] };
+  expect(JSON.stringify(gifts)).toContain("15000");
+
+  // Follow-up: a task linked to the person, "How" as the title's first words.
+  await openCreate(page, "followUp");
+  const follow = page.getByRole("dialog");
+  await expect(follow.getByRole("heading", { name: "Follow-up" })).toBeVisible();
+  await follow.getByRole("button", { name: "Choose", exact: true }).click();
+  await page.getByRole("option", { name: "Daniel Grant" }).click();
+  await expect(follow.getByLabel("Assigned to")).not.toHaveValue("");
+  await follow.getByLabel("How").selectOption("message");
+  await follow.getByLabel("What to discuss").fill("the outreach plan");
+  await audit(page, "quick-follow-up");
+  await follow.getByRole("button", { name: "Schedule follow-up" }).click();
+  await expect(follow).toBeHidden();
+  const list = await (await page.request.get(`${api}/crm/tasks?assignee=any`)).json() as { tasks: { title: string; contactName: string | null }[] };
+  expect(list.tasks.find((task) => task.title === "Message Daniel Grant · the outreach plan")?.contactName).toBe("Daniel Grant");
+
+  // Reminder: a task for me, with the no-alert note.
+  await openCreate(page, "reminder");
+  const reminder = page.getByRole("dialog");
+  await expect(reminder.getByText("No alert will be sent.")).toBeVisible();
+  await reminder.getByLabel("Remind me to").fill("Order the welcome packs");
+  await audit(page, "quick-reminder");
+  await reminder.getByRole("button", { name: "Save reminder" }).click();
+  await expect(reminder).toBeHidden();
+  const mine = await (await page.request.get(`${api}/crm/tasks`)).json() as { tasks: { title: string }[] };
+  expect(mine.tasks.map((task) => task.title)).toContain("Order the welcome packs");
+});

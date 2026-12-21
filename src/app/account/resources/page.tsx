@@ -5,7 +5,7 @@ import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listMyResources } from "@/server/my-resources";
 import { pageSession } from "@/server/page-session";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
-import { ResourcesList } from "@/components/library/resources-list";
+import { LibraryList } from "@/components/library/library-list";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
@@ -15,10 +15,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 
 /** Library > Resources (Harvest Mobile FA-7): the files of the signed-in person's own courses and downloads, across ministries. */
-export default async function MyResources() {
+export default async function MyResources({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), t = await getTranslations("Library");
-  const resources = await listMyResources(getDb(), session.user.id);
+  const resources = await listMyResources(getDb(), session.user.id), show = (await searchParams).show === "downloads" ? "downloads" : "all";
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "library", page: "resources", signedIn: true, name: session.user.name, returnTo: "/account/resources" };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
@@ -26,7 +26,7 @@ export default async function MyResources() {
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4 lg:max-w-3xl">
       <h1 className="text-page-title font-semibold tracking-tight">{t("resourcesTitle")}</h1>
-      <ResourcesList resources={resources} user={session.user.id} />
+      <LibraryList resources={resources} user={session.user.id} initial={show} />
     </div>
   </DiscoverFrame>;
 }
