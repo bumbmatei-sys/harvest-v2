@@ -1929,3 +1929,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 ### R5-8 Calendar (20 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Calendar). `src/components/calendar/personal-calendar.tsx` is composed from existing parts only: shared `PhoneListHead` (month heading, round previous, Today, next and add buttons, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for a reminder and the form, shadcn `Button`, `Field`, `Input`, `Alert`, `Skeleton`, `EmptyState` and `ConfirmDialog`. The week strip is shadcn-token buttons (no new component). The page (`src/app/account/calendar/page.tsx`) uses the free app's frame like `/account/prayer`.
+
+### R5 Saved / Pins (21 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Saved). `src/components/account/saved-pins.tsx` is composed from existing parts only: shared `PhoneListHead`, shadcn `InputGroup` search, `ChipRow`, `AppTile`, `Button`, `Alert` and `EmptyState`. It is rendered inside `src/components/account/saved-items.tsx` on `src/app/account/saved/page.tsx`, wired to `listPersonalPins` and `DELETE /api/account/pins` with optimistic unpin rollback and a destructive alert on failure.

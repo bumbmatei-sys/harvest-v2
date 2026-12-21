@@ -15459,7 +15459,27 @@
       "notes": "Your notes",
       "empty": "Nothing saved yet",
       "explore": "Explore Discover",
-      "saveFailed": "Could not change your saved items. Try again."
+      "saveFailed": "Could not change your saved items. Try again.",
+      "pins": {
+        "heading": "Pinned",
+        "chipsLabel": "Filter pinned items",
+        "searchLabel": "Search pinned items",
+        "searchPlaceholder": "Search pinned",
+        "all": "All",
+        "note": "Notes",
+        "prayer": "Prayers",
+        "reminder": "Reminders",
+        "typeLabel": {
+          "note": "Note",
+          "prayer": "Prayer",
+          "reminder": "Reminder"
+        },
+        "untitled": "Untitled",
+        "unpin": "Remove pin for {title}",
+        "unpinFailed": "Could not remove that pin. Try again.",
+        "noMatch": "No matching pinned items",
+        "listLabel": "Pinned items"
+      }
     },
     "help": {
       "title": "Help",
