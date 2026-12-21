@@ -33,8 +33,8 @@ export function PersonalRowList({ rows, app, placeholder, searchLabel, empty, no
     {chips && <ChipRow label={chips.label} labelHidden chips={chips.chips} />}
     {rows.length === 0 ? empty : shown.length === 0 ? <div role="status">{noMatch}</div> : <ul>
       {shown.map((item) => <li key={item.id}>{item.onOpen
-        ? <button type="button" onClick={item.onOpen} data-personal-row={item.id} {...item.data} className={rowClass}>{row(item)}</button>
-        : <Link href={item.href ?? "#"} prefetch={false} data-personal-row={item.id} {...item.data} className={rowClass}>{row(item)}</Link>}</li>)}
+        ? <button type="button" onClick={item.onOpen} {...item.data} data-personal-row={item.id} className={rowClass}>{row(item)}</button>
+        : <Link href={item.href ?? "#"} prefetch={false} {...item.data} data-personal-row={item.id} className={rowClass}>{row(item)}</Link>}</li>)}
     </ul>}
   </div>;
 }
