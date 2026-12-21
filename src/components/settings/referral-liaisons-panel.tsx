@@ -76,7 +76,7 @@ export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
         })}
       </div>
     </section>
-    {error && <p className="st-note" role="alert" data-liaison-error="">{error}</p>}
+    {error && <Alert variant="destructive" role="alert" data-liaison-error=""><AlertDescription>{error}</AlertDescription></Alert>}
     <p className="st-note" data-liaison-summary="">{names.length ? t("summary", { count: names.length, names: names.join(", ") }) : t("none")}</p>
     <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl" disabled={!changed || busy} onClick={() => void save()} data-liaisons-save="">{busy && <Spinner />}{t("save")}</Button></div>
   </div>;
