@@ -14052,7 +14052,24 @@
       "emptyTitle": "Your next post starts here",
       "emptyBody": "Choose a time or let your schedule find a slot.",
       "createPost": "Create a post",
-      "changeTimes": "Edit posting times"
+      "changeTimes": "Edit posting times",
+      "unified": {
+        "search": "Search posts",
+        "more": "More options",
+        "show": "Show posts",
+        "count": "{count, plural, one {# post} other {# posts}}",
+        "noMatch": "No matching posts",
+        "allSchedules": "All schedules",
+        "analytics": "Analytics",
+        "openLabel": "{action}: {title}",
+        "chips": {
+          "all": "All",
+          "upcoming": "Scheduled",
+          "drafts": "Drafts",
+          "sent": "Sent",
+          "attention": "Attention"
+        }
+      }
     },
     "publish": {
       "title": "Publish",
