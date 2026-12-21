@@ -66,6 +66,8 @@ const scopedFlagDefiners: Record<string, string | string[]> = {
   community_harvest_hidden: "app.community_takedown",
   // 0190: the Discover member count (5 or more active members) runs per result inside discover_search; it keys on the one community and restores its flag.
   discover_member_count: "app.discover_member_count",
+  // 0268: the kept active member count; a trigger with no application EXECUTE that keys on the one community and restores its flag.
+  community_member_count_sync: "app.community_member_count",
   // Trigger functions with no application EXECUTE: they scope to NEW.tenant_id and restore the previous value.
   community_chat_grant_revision: "app.community_definer_tenant", community_chat_initialize: "app.community_definer_tenant",
   community_chat_settings_revision: "app.community_definer_tenant",
