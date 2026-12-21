@@ -21,6 +21,7 @@ import { ConnectionsPanel } from "@/components/settings/settings-panels";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
 import { MinistryBrandingScreen, MinistryDetailsPage, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
+import { HelpScreens } from "@/components/settings/screens/help-screens";
 import { CalendarScreen } from "@/components/settings/screens/calendar-screen";
 import { MinistriesScreens } from "@/components/settings/screens/ministries-screens";
 import { MembersScreens } from "@/components/settings/screens/members-screens";
@@ -98,7 +99,8 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "security" && <SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} />}
-          {(section === "saved" || section === "help") && <PersonalLinksPanel kind={section} />}
+          {section === "saved" && <PersonalLinksPanel kind="saved" />}
+          {section === "help" && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
     </DialogContent>

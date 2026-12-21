@@ -5869,6 +5869,13 @@ export const personalPrayers = pgTable("personal_prayers", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [primaryKey({ columns: [t.userId, t.id] }), index("personal_prayers_user_idx").on(t.userId, t.createdAt.desc()),
   check("personal_prayers_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_prayers_body", sql`char_length(${t.body}) <= 5000`)]);
+// Churches a person follows (migration 0265, R5-6): private to the person, row-level security by user. Rows are added only by `church_follow()`, which checks that the church is
+// in the verified directory; the app role cannot insert directly.
+export const churchFollows = pgTable("church_follows", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tenantId: uuid("tenant_id").notNull().references(() => churchDirectoryEntries.tenantId, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.tenantId] }), index("church_follows_tenant_idx").on(t.tenantId)]);
 // Ministry plan (migration 0244, docs/prd/freemium-pricing-business-model.md). A ministry with no row is on the Free plan. Owners change the plan; the
 // staff override is set by operators only (no application route writes it). Read by src/server/plans.ts.
 export const ministryPlans = pgTable("ministry_plans", {

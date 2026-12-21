@@ -1,0 +1,30 @@
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { getDb } from "@/db/client";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
+import { pageSession } from "@/server/page-session";
+import { listChurches } from "@/server/personal-churches";
+import { freeCreateOptions } from "@/server/free-create";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { unifiedNavEnabled } from "@/server/unified-nav";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
+import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { ChurchesScreen } from "@/components/churches/churches-screen";
+
+export const dynamic = "force-dynamic";
+export const metadata = { robots: { index: false, follow: false } };
+
+/** Verified churches from the Harvest directory, with the ones this person follows. The directory stays closed in production until the open-listing rules are decided. */
+export default async function Churches() {
+  if (!churchDirectoryListingEnabled()) notFound();
+  const session = await pageSession("personal");
+  const [list, create] = await Promise.all([listChurches(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "discover", page: "churches", signedIn: true, name: session.user.name, returnTo: "/account/churches", create };
+  const brand = (await getTranslations("Invitations"))("personalBrand");
+  return <DiscoverFrame signedIn tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName={freePhoneHeaderClass(phone.unified)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <ChurchesScreen initial={list.items} />
+  </DiscoverFrame>;
+}
