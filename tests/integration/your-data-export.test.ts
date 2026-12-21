@@ -1,4 +1,5 @@
 import { listNotes, writeNote } from "../../src/server/personal-notes";
+import { writePrayer } from "../../src/server/personal-prayers";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -82,6 +83,7 @@ afterAll(async () => { await f?.close(); vi.unstubAllEnvs(); });
 it("exports every section of the caller's own data", async () => {
   await f.admin.query("insert into user_profiles (user_id, bio, time_zone) values ($1, 'My private bio', 'Europe/Paris')", [me]);
   const folder = await writeNote(f.db, me, { action: "folder", name: "Synthetic journal" });
+  await writePrayer(f.db, me, { action: "create", title: "Synthetic prayer" });
   const draft = await writeNote(f.db, me, { action: "note", folderId: folder.id, body: "Synthetic draft" });
   const save = { action: "save", id: draft.id, version: 1, title: "Synthetic title", pinned: true };
   await expect(writeNote(f.db, peer, save)).rejects.toMatchObject({ status: 409 });
@@ -105,6 +107,7 @@ it("exports every section of the caller's own data", async () => {
   expect(rows(data, "courseNotes")).toEqual([expect.objectContaining({ lesson: "Lesson one", note: "My private synthetic note" })]);
   expect(rows(data, "personalNotes")).toMatchObject([{ body: "Synthetic draft" }]);
   expect(rows(data, "noteFolders")).toMatchObject([{ name: "Synthetic journal" }]);
+  expect(rows(data, "personalPrayers")).toMatchObject([{ title: "Synthetic prayer" }]);
   await writeNote(f.db, me, { action: "deleteFolder", id: folder.id });
   await expect(writeNote(f.db, me, { action: "delete", id: draft.id, version: 3 })).resolves.toEqual({ id: draft.id });
   const attendance = rows(data, "events");

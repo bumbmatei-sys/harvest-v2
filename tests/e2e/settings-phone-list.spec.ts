@@ -77,7 +77,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   const labels = async (id: string) => (await group(page, id).locator("[data-slot=item-title]").allInnerTexts());
   // Profile is listed when the shell offers community profiles; Account and Appearance always.
   expect((await labels("you")).filter((name) => name !== "Profile")).toEqual(["Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices"]);
-  expect(await labels("ministry")).toEqual(["Ministry profile", "Plan and usage", "Members and access", "Church network", "Referrals", "Connections", "Module setup", "Data and migration"]);
+  expect(await labels("ministry")).toEqual(["Ministry profile", "Plan and usage", "Members and access", "Church network", "Referrals", "Connections", "Applications", "Data and migration"]);
   expect(await labels("support")).toEqual(["Help and support"]);
   // The Ministry view hides Your activity; the Personal tab (underline tabs, no pill switch) shows it and hides the Ministry group.
   await expect(group(page, "activity")).toHaveCount(0);
@@ -156,7 +156,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   await expect(page).toHaveURL(/[?&]settings=profile/);
   await expect(settings(page).getByRole("heading", { name: "Profile", level: 2 })).toBeVisible();
   const nav = settings(page).getByRole("navigation", { name: "Settings sections" });
-  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Account", "Appearance", "Ministry profile", "Members and access", "Connections", "Module setup"]));
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Account", "Appearance", "Ministry profile", "Members and access", "Connections", "Applications"]));
   await expect(home(page)).toHaveCount(0);
   await expect(settings(page).getByTestId("settings-back-bar")).toHaveCount(0);
   await page.goto(`${root}/crm/people?settings=home`); await ready(page);
