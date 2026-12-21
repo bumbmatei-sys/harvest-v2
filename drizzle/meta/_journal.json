@@ -1793,6 +1793,13 @@
       "when": 1797802159798,
       "tag": "0266_personal_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1797845679509,
+      "tag": "0267_personal_pins",
+      "breakpoints": true
     }
   ]
 }
