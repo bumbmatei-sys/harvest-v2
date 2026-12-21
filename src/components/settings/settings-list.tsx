@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 /** Inside the Settings pop-up the lists draw as the founder's reference (settings.css); elsewhere they keep the shared kit look. */
 export const ReferenceChrome = createContext(false);
 
-type RowBase = { id: string; label: string; icon: LucideIcon; /** No tile at all: the reference's Notifications switches are the label and the switch only. */ plain?: boolean; /** Replaces the icon tile (a person's avatar). */ leading?: React.ReactNode; /** Replaces the value text (a badge). */ valueNode?: React.ReactNode; /** A letter shown in the tile instead of the icon (a person's initial). */ initial?: string; /** A second, quieter line under the label (the reference's detail). */ detail?: string; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
+type RowBase = { id: string; label: string; icon: LucideIcon; /** A destructive row keeps its chevron (a row that opens a confirmation, not one that acts at once). */ chevron?: boolean; /** No tile at all: the reference's Notifications switches are the label and the switch only. */ plain?: boolean; /** Replaces the icon tile (a person's avatar). */ leading?: React.ReactNode; /** Replaces the value text (a badge). */ valueNode?: React.ReactNode; /** A letter shown in the tile instead of the icon (a person's initial). */ initial?: string; /** A second, quieter line under the label (the reference's detail). */ detail?: string; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
 /** A row that opens something (`onSelect`), follows a link (`href`), turns a setting on or off (`checked`), or only shows a value. */
 export type SettingsListRow = RowBase & (
   | { kind: "open"; onSelect: () => void; disabled?: boolean }
@@ -19,7 +19,7 @@ export type SettingsListRow = RowBase & (
   | { kind: "switch"; checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean }
   | { kind: "value" }
 );
-export type SettingsListGroup = { id: string; /** The small muted heading; omit for an unlabelled card (Sign out). */ label?: string; rows: SettingsListRow[] };
+export type SettingsListGroup = { id: string; /** Extra content inside the card under the rows (the calendar link). Reference style only. */ footer?: React.ReactNode; /** The small muted heading; omit for an unlabelled card (Sign out). */ label?: string; rows: SettingsListRow[] };
 
 const row = "min-h-14 w-full rounded-none border-x-0 border-t-0 px-4 text-start last:border-b-0";
 const tile = "size-8 rounded-md border bg-muted text-muted-foreground";
@@ -70,7 +70,7 @@ function ReferenceRow({ item }: { item: SettingsListRow }) {
   const cls = (item.destructive ? "st-item st-danger" : "st-item") + (item.plain ? " st-plain" : "");
   if (item.kind === "switch") return <label htmlFor={id} className={`${cls} st-switch-row`} data-settings-row={item.id}>{tile}{label}{value}<Switch id={id} checked={item.checked} disabled={item.disabled} onCheckedChange={item.onCheckedChange} className="after:absolute after:inset-0 after:content-['']" /></label>;
   if (item.kind === "value") return <div className={cls} data-settings-row={item.id}>{tile}{label}{value}</div>;
-  const chevron = item.destructive ? null : <span className="st-chev"><ChevronRight className="size-[17px] rtl:rotate-180" aria-hidden="true" /></span>;
+  const chevron = item.destructive && !item.chevron ? null : <span className="st-chev"><ChevronRight className="size-[17px] rtl:rotate-180" aria-hidden="true" /></span>;
   if (item.kind === "link") return <Link href={item.href} prefetch={false} className={cls} data-settings-row={item.id}>{tile}{label}{value}{chevron}</Link>;
   return <button type="button" className={cls} onClick={item.onSelect} disabled={item.disabled} data-settings-row={item.id}>{tile}{label}{value}{chevron}</button>;
 }
@@ -82,7 +82,7 @@ export function SettingsList({ groups, className }: { groups: readonly SettingsL
       const heading = `${base}-${group.id}`;
       return <section key={group.id} aria-labelledby={group.label ? heading : undefined} className="st-group" data-settings-group={group.id}>
         {group.label && <h2 id={heading} className="st-group-title">{group.label}</h2>}
-        <div className="st-card">{group.rows.map((item) => <ReferenceRow key={item.id} item={item} />)}</div>
+        <div className="st-card">{group.rows.map((item) => <ReferenceRow key={item.id} item={item} />)}{group.footer && <div className="st-footer">{group.footer}</div>}</div>
       </section>;
     })}
   </div>;

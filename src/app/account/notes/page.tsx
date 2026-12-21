@@ -13,6 +13,7 @@ import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { PersonalRowList } from "@/components/personal/personal-row-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,14 @@ export default async function MyNotes() {
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <div className="space-y-6">
+    {/* Phones: the reference's list (search, then a row per note that opens its lesson). Desktop keeps the cards. */}
+    <div className="lg:hidden" data-my-notes-phone="">
+      <PersonalRowList app="notes" placeholder={t("searchPlaceholder")} searchLabel={t("search")}
+        rows={notes.map((note) => ({ id: note.lessonId, title: note.lesson ?? note.course?.title ?? t("unavailable"), subtitle: note.course && note.lesson ? note.course.title : t("updated", { date: new Date(note.updatedAt) }),
+          keywords: `${note.course?.title ?? ""} ${note.body}`, href: note.course && note.lesson ? `/courses/${note.course.slug}/learn?lesson=${note.lessonId}` : "/account/notes" }))}
+        empty={<EmptyState illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} />} noMatch={<EmptyState illustration="emptyFiles" size="compact" title={t("noMatch")} />} />
+    </div>
+    <div className="space-y-6 max-lg:hidden">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       {notes.length === 0 ? <EmptyState illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} />
         : <ul aria-label={t("title")} className="grid gap-4 lg:grid-cols-2">{notes.map((note) => <li key={`${note.lessonId}`} data-my-note>
