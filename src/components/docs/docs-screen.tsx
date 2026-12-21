@@ -28,8 +28,10 @@ import { EntryIcon } from "@/components/files/entry-icon";
 import { NameDialog } from "@/components/docs/name-dialog";
 import { MoveDialog } from "@/components/docs/move-dialog";
 import { DocRowMenu } from "@/components/docs/phone/doc-row-menu";
+import { DocsUnifiedDocList, DocsUnifiedFolderList } from "@/components/docs/phone/docs-unified-list";
 import { NotificationsBell } from "@/components/docs/panels/notifications-bell";
 import { useRequest } from "@/hooks/use-request";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { docHref, docsHref, folderPath, folderSubtree, type ListView } from "@/lib/docs-list";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -79,7 +81,7 @@ function CrumbDrop({ id, children }: { id: string; children: React.ReactNode }) 
 export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorites, driveImport = false }: { tenantId: string; list: DocsList; folderId: string | null; q: string; status: Status; sort: "updated" | "title"; favorites: boolean;
   /** The person has their own connected drive (and the Office gate is open): offer Import from drive. */
   driveImport?: boolean }) {
-  const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest();
+  const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone();
   const [search, setSearch] = useState(q), [dialog, setDialog] = useState<DialogState>(null), [error, setError] = useState(""), [dragging, setDragging] = useState<DocRow | null>(null);
   const canWrite = list.role === "owner" || list.role === "admin" || list.role === "member", manager = list.role === "owner" || list.role === "admin";
   // The phone create menu (`?create=document`) opens the New menu; picking a blank doc or wiki stays the person's own step.
@@ -234,16 +236,31 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
       </BreadcrumbList></Breadcrumb>
       {!searching && list.pinned.length > 0 && <section aria-label={t("favoritesRow")} data-docs-pinned><h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("favoritesRow")}</h2>
         <ul className="flex flex-wrap gap-2">{list.pinned.map((f) => <li key={f.id}><Link href={docHref(tenantId, f.id)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-card px-3 text-sm hover:bg-accent"><Star className="size-4 fill-current text-warning" aria-hidden="true" /><span className="max-w-48 truncate">{f.title || t("untitled")}</span></Link></li>)}</ul></section>}
-      {!searching && children.length > 0 && <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("folders")} data-testid="doc-folder-cards">
-        {children.map((f) => <FolderCard key={f.id} folder={f} subfolders={subfoldersOf(f.id)} href={docsHref(tenantId, { folder: f.id })} canChange={manager || (canWrite && f.ownerId === list.userId)}
-          onOpen={() => go({ folder: f.id })} onAction={(kind) => setDialog({ kind: kind === "rename" ? "renameFolder" : kind === "move" ? "moveFolder" : "deleteFolder", folder: f })} />)}
-      </ul>}
+      {!searching && children.length > 0 && (unifiedPhone
+        ? <DocsUnifiedFolderList tenantId={tenantId} folders={children} subfoldersOf={subfoldersOf}
+            canChangeFolder={(f) => manager || (canWrite && f.ownerId === list.userId)}
+            onOpenFolder={(id) => go({ folder: id })}
+            onFolderAction={(folder, kind) => setDialog({ kind: kind === "rename" ? "renameFolder" : kind === "move" ? "moveFolder" : "deleteFolder", folder })} />
+        : <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("folders")} data-testid="doc-folder-cards">
+            {children.map((f) => <FolderCard key={f.id} folder={f} subfolders={subfoldersOf(f.id)} href={docsHref(tenantId, { folder: f.id })} canChange={manager || (canWrite && f.ownerId === list.userId)}
+              onOpen={() => go({ folder: f.id })} onAction={(kind) => setDialog({ kind: kind === "rename" ? "renameFolder" : kind === "move" ? "moveFolder" : "deleteFolder", folder: f })} />)}
+          </ul>)}
       {noDocs ? (!searching && canWrite
         // Create and Import side by side (empty-state15); Import opens the drive picker when the person has a drive, otherwise the file chooser.
         ? <DocsEmpty title={emptyTitle} description={t("emptyDescription")} createLabel={t("newDoc")} importLabel={t("emptyImport")} onCreate={() => void createDoc()}
           onImport={() => (driveImport ? setDriveOpen(true) : picker.current?.click())} />
         : <EmptyState icon={searching ? Search : FileText} size={searching ? "compact" : "standard"} title={emptyTitle} />)
-        : <DataTable label={t("title")} columns={columns} rows={rows} />}
+        : unifiedPhone
+          ? <DocsUnifiedDocList tenantId={tenantId} docs={list.docs} canWrite={canWrite} showPath={Boolean(q || favorites || status !== "active")} folderName={folderName}
+              onOpen={(doc) => router.push(docHref(tenantId, doc.id))}
+              onToggleFavorite={(doc) => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}
+              onRename={(doc) => setDialog({ kind: "renameDoc", doc })}
+              onDuplicate={async (doc) => { const r = await call<{ id: string }>("POST", `/${doc.id}/duplicate`); if (r.ok) notify.success(t("duplicated")); }}
+              onMove={(doc) => setDialog({ kind: "moveDoc", doc })}
+              onArchive={(doc, archived) => void call("PATCH", `/${doc.id}`, { archived })}
+              onTrash={(doc) => setDialog({ kind: "trashDoc", doc })}
+              onRestore={(doc) => void call("PATCH", `/${doc.id}`, { trashed: false })} />
+          : <DataTable label={t("title")} columns={columns} rows={rows} />}
     </PhoneListHead>
     <DragOverlay>{dragging ? <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 shadow-lg"><FileText className="size-4" aria-hidden="true" />{dragging.title || t("untitled")}</div> : null}</DragOverlay>
 
