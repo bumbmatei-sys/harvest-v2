@@ -26,10 +26,12 @@ import { useSocialData } from "@/components/social/use-social-data";
 import { WeekView } from "@/components/calendar/week-view";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { PhoneDraftList } from "@/components/social/phone/phone-draft-list";
 import { cardWhen, PhonePostCard } from "@/components/social/phone/phone-post-card";
 import { PhonePublish } from "@/components/social/phone/phone-publish";
 import { PhoneQueue } from "@/components/social/phone/phone-queue";
+import { PhoneQueueUnified } from "@/components/social/phone/phone-queue-unified";
 import { socialApi, SocialApiError, type DraftSummary, type DraftView, type PlannerItem, type Target } from "@/lib/social/api";
 import { parseMonth, type CalendarEvent } from "@/lib/event-view";
 import { openingHour } from "@/lib/calendar-days";
@@ -53,7 +55,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const t = useTranslations("SocialPublish.planner"), status = useTranslations("SocialPublish.status"), reason = useReason(), locale = useLocale(), phoneText = useTranslations("SocialPhone.queue");
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]);
-  const zone = useMemo(() => browserTimeZone(), []), wide = useMediaQuery("(min-width: 1280px)"), phone = useMediaQuery("(max-width: 767px)"), mobile = useIsMobile();
+  const zone = useMemo(() => browserTimeZone(), []), wide = useMediaQuery("(min-width: 1280px)"), phone = useMediaQuery("(max-width: 767px)"), mobile = useIsMobile(), unified = useUnifiedPhone();
   // Publish is a phone page (start a post, pick up a draft); a wider screen shows the Queue there.
   const view = requested === "publish" && !mobile ? "queue" : requested;
   const mode = params.get("mode") === "month" ? "month" : "week", schedule = params.get("schedule") ?? "";
@@ -377,6 +379,10 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     return <>
       {view === "publish"
         ? <PhonePublish tenantId={tenantId} zone={zone} {...schedules} connections={data.connections} drafts={data.drafts} newPostHref={newPostHref} />
+        : unified
+        ? <PhoneQueueUnified tenantId={tenantId} zone={zone} schedules={data.schedules} schedule={schedule} onSchedule={schedules.onSchedule} onManage={schedules.onManage}
+            connections={data.connections} drafts={data.drafts} newPostHref={newPostHref}
+            items={items === null ? null : visible} failed={failed} upcoming={upcoming} attention={attention} sent={sent} onOpenPost={setDetail} />
         : <PhoneQueue {...schedules} draftCount={data.drafts.length} onDrafts={() => setDraftsOpen(true)} newPostHref={newPostHref}
           items={items === null ? null : visible} failed={failed} upcoming={upcoming} attention={attention} sent={sent} renderCard={phoneCard} />}
       <Sheet open={draftsOpen} onOpenChange={setDraftsOpen}><SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-[25px] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]" aria-describedby={undefined} data-testid="phone-drafts-sheet">
