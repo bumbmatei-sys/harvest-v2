@@ -4,8 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { AppTile } from "@/components/phone-nav/app-dock";
-import type { PhoneTone } from "@/lib/phone-apps";
-import type { LucideIcon } from "lucide-react";
+import { phoneAppPresentation } from "@/lib/phone-apps";
 
 export type PersonalRow = { id: string; title: string; subtitle: string; /** Opens a link, or (with `onOpen`) the screen's own sheet. */ href?: string; onOpen?: () => void; /** What the search matches besides the title. */ keywords?: string };
 
@@ -13,8 +12,8 @@ export type PersonalRow = { id: string; title: string; subtitle: string; /** Ope
  * The personal app's list screens, as the navigation reference draws them: a filled search field, then rows of an app tile, the title, a one-line subtitle and a chevron.
  * The screens keep their own data and their own empty state (`empty`); this draws the search and the rows. Phones only (the desktop pages keep their own layout).
  */
-export function PersonalRowList({ rows, icon, tone, placeholder, searchLabel, empty, noMatch }: { rows: readonly PersonalRow[]; icon: LucideIcon; tone: PhoneTone; placeholder: string; searchLabel: string; empty: ReactNode; noMatch: ReactNode }) {
-  const [query, setQuery] = useState("");
+export function PersonalRowList({ rows, app, placeholder, searchLabel, empty, noMatch }: { rows: readonly PersonalRow[]; /** The app whose tile the rows wear (an id of the one app-colour map: events, notes, library ...). */ app: string; placeholder: string; searchLabel: string; empty: ReactNode; noMatch: ReactNode }) {
+  const [query, setQuery] = useState(""), { icon, tone } = phoneAppPresentation(app);
   const shown = useMemo(() => {
     const wanted = query.trim().toLocaleLowerCase();
     return wanted ? rows.filter((row) => `${row.title} ${row.keywords ?? ""}`.toLocaleLowerCase().includes(wanted)) : rows;
