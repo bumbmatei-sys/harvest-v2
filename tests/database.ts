@@ -104,9 +104,12 @@ export async function testDatabase(options: { migrationOwner?: boolean; beforeCo
   const workerPool = observePool(new Pool({ connectionString: workerURL, max: 1 }));
   return { db, pool, workerPool, admin, migrationOwner, appURL, workerURL, async close() {
     await pool.end(); await workerPool.end(); await admin.end();
-    await root.query(`DROP DATABASE ${name}`);
-    if (migrationOwner) await root.query(`DROP ROLE ${migrationOwner}`);
-    await root.end();
+    // Best effort: the database is throwaway, and when the runner's teardown signal has already stopped the embedded server (the e2e server's shutdown) these connections are refused.
+    try {
+      await root.query(`DROP DATABASE ${name}`);
+      if (migrationOwner) await root.query(`DROP ROLE ${migrationOwner}`);
+      await root.end();
+    } catch (error) { if ((error as { code?: string }).code !== "ECONNREFUSED") throw error; }
     stoppingEmbedded = true; await embedded?.stop();
     if (poolErrors.length) throw new AggregateError(poolErrors, "Test database pool failed");
   } };
