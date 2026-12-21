@@ -37,6 +37,8 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: (text) => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/resources", method: "GET", ...account,
     verify: (text) => expect(JSON.parse(text)).toEqual([]) },
+  { path: "/api/account/notifications/unread", method: "GET", ...account,
+    verify: (text) => expect(JSON.parse(text)).toEqual({ unread: 0 }) },
   { path: "/api/account/home-prefs", method: "GET", ...account,
     verify: (text) => expect(JSON.parse(text)).toMatchObject({ collapsedGroups: [] }) },
   { path: "/api/account/home-prefs", method: "PUT", ...account, tables: [userProfiles],
