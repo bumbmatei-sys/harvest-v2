@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/file-manager/page.tsx and app/dashboard/(auth)/apps/file-manager/components/file-manager.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -137,6 +138,8 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
   const home = () => { setNav(null); setBrowseAll(false); setQuery(""); };
   const toggle = (id: string) => { setSelection((current) => toggleSource(current, id, sources.map((source) => source.id))); home(); };
 
+  // The unified phone drops the "only ready files can be downloaded" line (the status column says it); the 25-file cap note stays, it is a constraint.
+  const unifiedPhone = useUnifiedPhone();
   const harvestNote = harvestShown && harvestFiles.length > 0 ? (harvestFiles.length >= HARVEST_LIMIT ? t("latest", { count: HARVEST_LIMIT }) : t("readyOnly")) : undefined;
   const sourceAlerts = activeDrives.map((source) => {
     const listing = listings[source.id];
@@ -205,7 +208,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
             <BreadcrumbItem>{crumb.onSelect ? <BreadcrumbLink asChild><button type="button" onClick={crumb.onSelect} className="inline-flex min-h-11 items-center rounded-md px-1 lg:min-h-8">{crumb.label}</button></BreadcrumbLink> : <BreadcrumbPage>{crumb.label}</BreadcrumbPage>}</BreadcrumbItem></Fragment>)}
         </BreadcrumbList></Breadcrumb></CardHeader>
         <CardContent className="p-0">
-          <FilesTable {...tableProps} entries={explorerEntries} label={t("listLabel")} note={harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && explorerEntries.length === 0 ? "loading" : "ready"}
+          <FilesTable {...tableProps} entries={explorerEntries} label={t("listLabel")} note={unifiedPhone && harvestFiles.length < HARVEST_LIMIT ? undefined : harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && explorerEntries.length === 0 ? "loading" : "ready"}
             empty={<EmptyState icon={FolderOpen} size="compact" title={search ? t("noMatches") : t("emptyFolder")} />} pagination={<>{moreButtons}</>} />
         </CardContent>
       </Card>
@@ -215,7 +218,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
         <Card className="gap-0 py-0" data-testid="recent-files">
           <CardHeader className="border-b py-4"><CardTitle><h2>{t("recent")}</h2></CardTitle><CardAction><Button type="button" variant="outline" size="responsive" onClick={() => setBrowseAll(true)} data-testid="view-all">{t("viewAll")}</Button></CardAction></CardHeader>
           <CardContent className="p-0">
-            <FilesTable {...tableProps} entries={recent} label={t("recent")} note={harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && recent.length === 0 ? "loading" : "ready"} empty={noneYet} />
+            <FilesTable {...tableProps} entries={recent} label={t("recent")} note={unifiedPhone && harvestFiles.length < HARVEST_LIMIT ? undefined : harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && recent.length === 0 ? "loading" : "ready"} empty={noneYet} />
           </CardContent>
         </Card>
         {harvestShown && <StorageOverview files={harvestFiles} limit={HARVEST_LIMIT} />}
