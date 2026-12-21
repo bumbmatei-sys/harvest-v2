@@ -211,7 +211,9 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(page.locator("[data-phone-dock]")).toBeVisible();
   const day = page.getByTestId("phone-day");
   await expect(day.getByTestId("agenda-row")).toHaveText([/Team prayer/, /Pastoral visit/]);
-  await expect(page.getByTestId("view-switch").getByRole("radio")).toHaveText(["Month", "Week", "Day", "Agenda", "Availability"]);
+  const viewSwitch = page.getByTestId("view-switch");
+  await expect(viewSwitch.getByRole(unifiedNavOn ? "button" : "radio")).toHaveText(["Month", "Week", "Day", "Agenda", "Availability"]);
+  if (unifiedNavOn) await expect(viewSwitch.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
   await check(page, "calendar-month", calScope);
 
   await page.getByTestId("phone-calendars").click();
@@ -249,6 +251,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   for (const view of ["agenda", "week"] as const) {
     await page.getByTestId(`view-${view}`).click();
     await expect(page.getByTestId("calendar")).toHaveAttribute("data-view", view);
+    if (unifiedNavOn) await expect(page.getByTestId(`view-${view}`)).toHaveAttribute("aria-pressed", "true");
     await check(page, `calendar-${view}`, calScope);
   }
 
