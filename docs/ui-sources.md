@@ -1863,6 +1863,10 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 ### Tool screens in the navigation pattern (UI rework R4, Projects, 20 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (the Projects page). The Projects app opens Campaigns (`compact-phone-navigation.ts`: projects → campaigns), so the screen restyled is the campaign list. Pieces, each from shadcn or an item already approved above: the card is the existing kit-derived campaign card (list-block22, approved 1 and 10 Dec 2026) with the shared `AppTile` for the tile and the shadcn `Progress` for the checklist bar; the chips are the shared `ChipRow` (kit `product-list5`) over `Button`; the search is shadcn `Input`; ••• is the shared phone sheet with the Drafts link. No new kit code.
+
+### Tool screens in the navigation pattern (UI rework R4, Tools A, 20 Dec 2026)
+
+No new kit item and no new component. Courses: the shared `PhoneMoreSheet` (over `PhoneSheet`) now sits in the list header's `actions` place beside the search (shadcn `Input`), with the existing round add; Files drops one helper line on the unified phone. Both reuse the shared list header, `ChipRow` and the kit-derived rows already recorded above.
 ## R1 C: Create sheet, global search, old navigation removed (20 Dec 2026)
 
 Layout reference: `docs/design/reference/navigation/` (Create, Search). Reused: `PhoneSheet`, `PhoneCreateMenu` (sheet6 derivation, unchanged flows), `PhoneSearch`, the compact navigation model (`contextualCreate`, new `suggestedCreateKinds`). New: `src/server/phone-search.ts` and `GET /api/workspaces/[tenantId]/search` (read-only fan-out over `searchContactsByName`, `searchCompaniesByName`, `listTasks`, `listDocs`, `listFiles`, each with its own permission check). Removed: `PhoneFab`, `PhoneDock`, `PhoneTabBar` (`tab-bar.tsx`, `tab-bar-gesture.ts`, `src/lib/tab-bar-gesture.ts`), `src/lib/section-swipe.ts` and their unit tests, the `data-no-section-swipe` attributes; toggle6's record no longer lists `tab-bar.tsx`.
