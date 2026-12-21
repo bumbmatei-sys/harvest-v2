@@ -95,7 +95,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     // ---- B (1440): Settings > Referrals: choose the owner as the referral contact --------------------------------------------------------------------
     await bPage.goto(`${baseB}/crm/people?settings=referrals`);
     const settingsB = bPage.getByRole("dialog", { name: "Settings", exact: true });
-    await expect(settingsB.getByRole("button", { name: "Referrals", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(settingsB.getByRole("button", { name: "Connections", exact: true }).first()).toHaveAttribute("aria-current", "page");
     const liaisons = bPage.locator("[data-referral-liaisons-panel]");
     await expect(liaisons.locator("[data-liaison-summary]")).toContainText("No contacts");
     await audit(bPage, "liaisons-1440-empty", false, "[data-settings-dialog]");

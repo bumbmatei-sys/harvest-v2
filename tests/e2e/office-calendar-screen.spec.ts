@@ -26,6 +26,8 @@ async function guest(browser: Browser) {
   return { context, page, email };
 }
 
+/** Pins the page clock to midday UTC today. The availability view starts at the next quarter hour of the browser clock, so late in the UTC day the rest of the day (or week) holds no free slots and the slot assertions fail; midday keeps them present whatever time the run happens. */
+async function pinMidday(page: Page) { const pinned = new Date(); pinned.setUTCHours(12, 0, 0, 0); await page.clock.setFixedTime(pinned); }
 /** Every scene is checked at 1280, 768 and 360 in both schemes, once loaded: WCAG 2.2 AA through axe, no horizontal overflow, and a screenshot. */
 async function audit(page: Page, name: string, ready: () => Promise<void>, restore: () => Promise<void> = async () => {}) {
   const session = await page.context().newCDPSession(page);
@@ -67,6 +69,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const actions = recordActions(page);
+  await pinMidday(page);
   await signIn(page);
   const tenant = await ministry(page, "Grace Community Church");
   const api = `/api/workspaces/${tenant}`, calendar = `/workspaces/${tenant}/calendar`;
@@ -247,6 +250,7 @@ const day = (days: number) => { const date = new Date(); date.setDate(date.getDa
 test("office calendar: calendars, source chips and marks, all-day, meeting link, social overlay, partial, failures, reconnect and attention (stubbed)", async ({ page }) => {
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
+  await pinMidday(page);
   await signIn(page);
   const tenant = await ministry(page, "Hope Outreach"), calendar = `/workspaces/${tenant}/calendar`;
   const actions = recordActions(page);

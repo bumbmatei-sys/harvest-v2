@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Empty, Ic, PhoneSheet } from "./ui";
+import { PersonalRowList } from "@/components/personal/personal-row-list";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { EventState } from "@/lib/event-view";
@@ -48,6 +49,8 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
     {!bare && <div className="cp-between"><div><h1 className="cp-h1">{t("title")}</h1><p className="cp-sub">{t("subtitle")}</p></div>{menu}</div>}
     {!bare && <div className="cp-scroll" role="group" aria-label={t("filter")}>{(["upcoming", "going"] as const).map((key) =>
       <button key={key} type="button" className={cn("cp-btn cp-chip", filter === key && "cp-active")} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === "going" ? t("goingChip", { count: going.length }) : t("upcoming")}</button>)}</div>}
+    {bare ? <PersonalRowList rows={shown.map((event) => ({ id: event.id, title: event.title, subtitle: `${event.date} · ${event.time}`, keywords: event.location ?? "", onOpen: () => setOpen(event.id) }))}
+      app="events" placeholder={t("searchPlaceholder")} searchLabel={t("search")} empty={<Empty icon="calendar" title={emptyText ?? t("none")} desc="" />} noMatch={<Empty icon="calendar" title={t("noMatch")} desc="" />} /> : <>
     {shown.map((event) => <div key={event.id} className="cp-card cp-pad" data-phone-event="">
       <button type="button" className="cp-btn cp-row cp-left" onClick={() => setOpen(event.id)} aria-label={t("open", { title: event.title })}>
         <span className="cp-date" aria-hidden="true"><span>{event.month}</span>{event.day}</span>
@@ -62,7 +65,8 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
         {action(event)}
       </div>
     </div>)}
-    {shown.length === 0 && (bare ? <Empty icon="calendar" title={emptyText ?? t("none")} desc="" /> : filter === "going" ? <Empty icon="calendar" title={t("noRsvps")} desc={t("noRsvpsBody")} /> : <Empty icon="calendar" title={t("none")} desc={t("noneBody")} />)}
+    </>}
+    {!bare && shown.length === 0 && (filter === "going" ? <Empty icon="calendar" title={t("noRsvps")} desc={t("noRsvpsBody")} /> : <Empty icon="calendar" title={t("none")} desc={t("noneBody")} />)}
     <PhoneSheet open={current !== null} onOpenChange={(next) => !next && setOpen(null)} title={t("details")} closeLabel={t("close")}>
       {current && <>
         <div className="cp-row"><span className="cp-date" aria-hidden="true"><span>{current.month}</span>{current.day}</span><h2 className="cp-h2">{current.title}</h2></div>

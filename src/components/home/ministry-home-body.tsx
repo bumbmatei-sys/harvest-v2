@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { useCustomizeHomeRequest } from "./customize-home-event";
 import { maxFavorites, type HomeGroupId } from "@/lib/home-layout";
 import type { MinistryAppId, PhoneTone } from "@/lib/phone-apps";
-import { AppTile } from "@/components/phone-nav/app-dock";
+import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
 import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { completeTask } from "./home-focus";
 import { HomeGroup, HomeLine, HomeTile } from "./home-group";
@@ -57,19 +57,8 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   const empty = (text: string) => <p className="text-muted-foreground flex min-h-12 items-center text-sm">{text}</p>;
   return (
     <div data-ministry-home-body className="flex flex-col gap-1.5">
-      <ul data-home-quick className="mb-3 grid gap-[7px]" style={{ gridTemplateColumns: `repeat(${Math.max(quick.length, 1)}, minmax(0, 1fr))` }}>
-        {quick.map((card, index) => {
-          const Icon = quickIcons[card.id];
-          return <li key={card.id} className="min-w-0">
-            <Link href={card.href} data-home-quick-card={card.id} className={cn("flex min-h-[88px] flex-col items-start gap-[5px] rounded-[14px] px-[9px] pt-[11px] pb-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              index === 0 ? "bg-[image:var(--hv-hero)] text-[var(--hv-tile-fg)]" : "bg-card text-card-foreground border")}>
-              <span className="mb-[5px] flex w-full items-center justify-between"><AppTile app={{ icon: Icon, tone: quickTone[card.id] }} className="size-6 rounded-[7px] [&>svg]:size-3.5" /><b className="text-base font-[550]">{card.count}</b></span>
-              <span className="max-w-full truncate text-xs font-medium tracking-[-0.35px]">{t(`quick.${card.id}`)}</span>
-              <span className={cn("max-w-full truncate text-xs", index === 0 ? "text-[var(--hv-tile-fg)]" : "text-muted-foreground")}>{card.sub}</span>
-            </Link>
-          </li>;
-        })}
-      </ul>
+      <PhoneQuickCards data-home-quick="" className="mb-3" hero attribute="data-home-quick-card"
+        cards={quick.map((card) => ({ id: card.id, label: t(`quick.${card.id}`), sub: card.sub, count: card.count, href: card.href, icon: quickIcons[card.id], tone: quickTone[card.id] }))} />
       {draft}
       {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
 

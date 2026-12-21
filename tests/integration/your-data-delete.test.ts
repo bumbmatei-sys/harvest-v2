@@ -1,4 +1,6 @@
 import { writeNote } from "../../src/server/personal-notes";
+import { writePrayer } from "../../src/server/personal-prayers";
+import { writeReminder } from "../../src/server/personal-reminders";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
@@ -104,10 +106,12 @@ it("revokes mail and calendar connections first, and stops the deletion if any r
 
 it("deletes the account: per-table outcomes, chat erasure, kept audit and suppression", async () => {
   const auditBefore = await count("select count(*)::int n from audit_logs where actor_id = $1", [me]);
+  await writeReminder(f.db, me, { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24" });
   const folder = await writeNote(f.db, me, { action: "folder", name: "Synthetic journal" });
   await writeNote(f.db, me, { action: "note", folderId: folder.id });
+  await writePrayer(f.db, me, { action: "create", title: "Synthetic prayer" });
   const result = await deleteMyAccount(f.db, me, fresh, { confirm: "DELETE" }, deleter, now, office());
-  expect((await f.admin.query("select id from personal_notes where user_id=$1 union all select id from note_folders where user_id=$1", [me])).rows).toEqual([]);
+  expect((await f.admin.query("select id from personal_notes where user_id=$1 union all select id from note_folders where user_id=$1 union all select id from personal_prayers where user_id=$1 union all select id from personal_reminders where user_id=$1", [me])).rows).toEqual([]);
   // Both connections were revoked at the provider, then deleted.
   expect(revoked.sort()).toEqual(["yd-calendar-ref", "yd-mail-ref"]);
   expect(await count("select count(*)::int n from office_connections where owner_user_id = $1", [me])).toBe(0);

@@ -58,8 +58,8 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
         !hide.includes("deal") && task.opportunityId && task.dealName ? { href: `${base}/deals/${task.opportunityId}`, label: task.dealName } : null,
       ].filter((item): item is { href: string; label: string } => !!item);
       // Phone list (prototype): a round check, and the whole row opens the task instead of the pencil; the check and links stay above that cover.
-      return <li key={task.id} className="relative flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0">
-        <Checkbox className="relative z-10 mt-0.5 border-muted-foreground/50 phone-list:size-5 phone-list:rounded-full" checked={status === "done"} disabled={!writable || task.id in pending} aria-label={status === "done" ? t("reopenTask", { task: task.title }) : t("completeTask", { task: task.title })}
+      return <li key={task.id} className="relative flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0 max-lg:min-h-11">
+        <Checkbox className="relative z-10 mt-0.5 border-muted-foreground/50 phone-list:size-5 phone-list:rounded-full max-lg:after:absolute max-lg:after:-inset-3 max-lg:after:content-['']" checked={status === "done"} disabled={!writable || task.id in pending} aria-label={status === "done" ? t("reopenTask", { task: task.title }) : t("completeTask", { task: task.title })}
           onCheckedChange={(checked) => void toggle(task, checked === true)} />
         <div className="min-w-0 flex-1">
           <p className={cn("text-sm font-medium [overflow-wrap:anywhere]", status === "done" && "text-muted-foreground line-through")}>{task.title}</p>

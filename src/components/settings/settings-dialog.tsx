@@ -10,26 +10,27 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
-import { CalendarPanel, DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
+import { DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { ReferenceChrome } from "@/components/settings/settings-list";
 import { SettingsHeader } from "@/components/settings/settings-header";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import type { SettingsShell } from "@/components/settings/settings-host";
-import { ConnectionsPanel } from "@/components/settings/settings-panels";
+import { isSocialPlatform } from "@/lib/social/platforms";
+import { platformLabels } from "@/lib/social/labels";
+import { ConnectionsScreens } from "@/components/settings/screens/connections-screens";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
 import { MinistryBrandingScreen, MinistryDetailsPage, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
+import { HelpScreens } from "@/components/settings/screens/help-screens";
+import { CalendarScreen } from "@/components/settings/screens/calendar-screen";
 import { MinistriesScreens } from "@/components/settings/screens/ministries-screens";
 import { MembersScreens } from "@/components/settings/screens/members-screens";
 import { AccountPage } from "@/components/settings/screens/account-page";
 import { EmailChangeScreen } from "@/components/settings/screens/email-change-screen";
 import { LanguageRegionScreen } from "@/components/settings/screens/language-region-screen";
 import { ArrowLeft } from "lucide-react";
-import { ChurchNetworkPanel } from "@/components/settings/church-network/church-network-panel";
-import { ReferralLiaisonsPanel } from "@/components/settings/referral-liaisons-panel";
-import { can } from "@/lib/permissions";
 import { AppearanceScreen } from "@/components/settings/screens/appearance-screen";
 import { PlanPanel } from "@/components/plan/plan-panel";
 
@@ -72,7 +73,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={onSection} /></div>}
-      {detail && section && <SettingsHeader title={item && itemTitle ? itemTitle : item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : screen || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
+      {detail && section && <SettingsHeader title={item && itemTitle ? itemTitle : item && section === "connections" && isSocialPlatform(item) ? platformLabels[item] : item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : screen || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
           {!phone && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
@@ -87,17 +88,16 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersScreens ministry={{ tenantId: shell.tenantId, ministryName: shell.ministryName ?? "", role: shell.role ?? "", email: shell.email }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "churchNetwork" && shell.tenantId && <ChurchNetworkPanel tenantId={shell.tenantId} />}
-          {section === "referrals" && shell.tenantId && <ReferralLiaisonsPanel tenantId={shell.tenantId} />}
-          {section === "connections" && shell.tenantId && <ConnectionsPanel tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={can(shell.role ?? "", "social:inbox")} />}
+          {section === "connections" && shell.tenantId && <ConnectionsScreens shell={{ ...shell, tenantId: shell.tenantId }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "notifications" && <NotificationsPanel shell={shell} />}
-          {section === "calendar" && <CalendarPanel />}
+          {section === "calendar" && <CalendarScreen />}
           {section === "ministries" && <MinistriesScreens currentTenantId={shell.tenantId} item={item} onTitle={setItemTitle} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "privacy" && (screen === "data" ? <PersonalDataScreen shell={shell} /> : <PrivacyPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
           {section === "security" && <SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} />}
-          {section === "data" && shell.tenantId && <DataPanel shell={shell} />}
-          {(section === "saved" || section === "help") && <PersonalLinksPanel kind={section} />}
+          {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "data" && shell.tenantId && <DataPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "saved" && <PersonalLinksPanel kind="saved" />}
+          {section === "help" && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
     </DialogContent>

@@ -7,7 +7,6 @@ import { expect as baseExpect, test, type Browser, type Page } from "./helpers/t
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { closePageMenu, openPageMenu, phonePicker } from "./helpers/unified-nav";
 
 // FA-7 (free personal app): Library > Resources lists the files of the person's own courses and downloads; a resource opens full screen with a
 // preview, details, Open (the FA-9 in-app viewer, no download) and Save offline; Downloads lists the copies saved on this device (browser Cache Storage) and Remove deletes only the copy.
@@ -104,9 +103,6 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await expect(page.getByText("not-yours.pdf")).toHaveCount(0);
   await expect(rows.first()).toContainText("Foundations of faith");
   // The Library title's page sheet shows Resources as the open page.
-  await openPageMenu(page);
-  await expect(phonePicker(page).locator("[aria-current=page]").filter({ hasText: "Resources" })).toBeVisible();
-  await closePageMenu(page);
   await page.getByRole("button", { name: "Media", exact: true }).click();
   await expect(rows).toHaveCount(1);
   await page.getByRole("button", { name: "Documents" }).click();
@@ -160,12 +156,9 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
 
   // Downloads: one saved file, its size, search, and Remove keeps the Library resource.
   await page.goto("/account/downloads");
-  await expect(page.getByRole("heading", { name: "Downloads", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/account\/resources\?show=downloads/);
   await expect(page.getByText("1 saved file")).toBeVisible();
   await expect(page.locator("[data-download]")).toHaveCount(1);
-  await openPageMenu(page);
-  await expect(phonePicker(page).locator("[aria-current=page]").filter({ hasText: "Downloads" })).toBeVisible();
-  await closePageMenu(page);
   await page.getByRole("searchbox", { name: "Search downloads" }).fill("nothing here");
   await expect(page.getByText("Nothing matches")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search downloads" }).fill("");
