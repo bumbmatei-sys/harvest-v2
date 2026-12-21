@@ -1,4 +1,4 @@
-import { ClipboardCheck, Clock, DollarSign, Bookmark, BookOpen, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, Cloud, Compass, FileText, FolderKanban, GraduationCap, Globe, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessagesSquare, NotebookPen, Send, Settings, ShoppingBag, TextCursorInput, UsersRound, type LucideIcon } from "lucide-react";
+import { MessageSquare, Search, ClipboardCheck, Clock, DollarSign, Bookmark, BookOpen, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, Cloud, FileText, FolderKanban, GraduationCap, Globe, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessagesSquare, NotebookPen, Send, Settings, ShoppingBag, TextCursorInput, UsersRound, type LucideIcon } from "lucide-react";
 import type { CompactGroup } from "./compact-phone-navigation";
 
 /**
@@ -38,7 +38,7 @@ const presentation: Record<string, { icon: LucideIcon; tone: PhoneTone }> = {
   newsletter: { icon: Mail, tone: "sky" }, forms: { icon: TextCursorInput, tone: "indigo" }, communities: { icon: MessagesSquare, tone: "lime" },
   courses: { icon: BookOpen, tone: "sky" }, store: { icon: ShoppingBag, tone: "orange" }, events: { icon: CalendarCheck, tone: "gold" },
   docs: { icon: FileText, tone: "blue" }, files: { icon: Cloud, tone: "slate" }, website: { icon: Globe, tone: "teal" }, reports: { icon: ChartColumn, tone: "violet" },
-  discover: { icon: Compass, tone: "blue" }, connect: { icon: MessagesSquare, tone: "teal" }, bible: { icon: BookOpen, tone: "gold" },
+  discover: { icon: Search, tone: "blue" }, connect: { icon: MessageSquare, tone: "teal" }, bible: { icon: BookOpen, tone: "gold" },
   library: { icon: Library, tone: "indigo" }, learning: { icon: GraduationCap, tone: "sky" }, notes: { icon: NotebookPen, tone: "lime" },
   more: { icon: LayoutGrid, tone: "slate" },
 };

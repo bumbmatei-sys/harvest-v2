@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 806 |
-| Role matrix | 711 |
+| Explicit API methods | 807 |
+| Role matrix | 712 |
 | Not covered by ministry roles | 95 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -113,6 +113,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/home-prefs` | GET, PUT | GET, PUT |
 | `/api/account/learning` | GET | GET |
 | `/api/account/notes` | GET, POST | GET, POST |
+| `/api/account/notifications/unread` | GET | GET |
 | `/api/account/onboarding` | POST | POST |
 | `/api/account/photo` | PUT, DELETE | — |
 | `/api/account/photo/[userId]` | GET | — |
