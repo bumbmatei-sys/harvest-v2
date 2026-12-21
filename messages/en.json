@@ -16718,6 +16718,13 @@
     "qrFor": "QR code for {url}",
     "downloadPng": "PNG",
     "downloadSvg": "SVG",
+    "messageTitle": "New message",
+    "to": "To",
+    "community": "Community",
+    "message": "Message",
+    "messageEmpty": "Write a message first",
+    "messageSent": "Message sent to {name}",
+    "messageNote": "Sent inside Harvest as a private message. Nothing leaves the app.",
     "inviteSent": "The invitation was emailed. You can also share this link.",
     "noteWithoutText": "The note was created without its text."
   },

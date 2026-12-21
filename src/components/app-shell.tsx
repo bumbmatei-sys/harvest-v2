@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Building2, ChevronRight, CirclePlusIcon, type LucideIcon } from "lucide-react";
-import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup } from "@/lib/navigation";
+import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup, withMessageCreate } from "@/lib/navigation";
 import { resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, type UnifiedDestination, type UnifiedNavigation } from "@/lib/unified-navigation";
 import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
 import { SectionPageMenu } from "@/components/shell/section-page-menu";
@@ -332,7 +332,7 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
 }
 /** The breadcrumb separator between the destination and the open page (a machine value, not copy). */
 const breadcrumbSlash = "/";
-export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, homeFavorites = null, ministryLogo = null, phoneMenu = false, assistant = false, settings = {} }: {
+export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, homeFavorites = null, messageCommunities = [], ministryLogo = null, phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
   settings?: ShellSettings;
@@ -342,6 +342,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   unifiedNav?: boolean;
   /** The signed-in person's id, so the remembered sections are theirs on a shared device. */ memoryUser?: string;
   /** The open ministry's logo address (its profile image, read with the member's permissions); null: the pixel wheat shows. */ ministryLogo?: string | null;
+  /** Communities where this member can start a private message (the Create sheet's New message row; none: no row). */ messageCommunities?: readonly { slug: string; name: string }[];
   /** The person's saved Home favorites for the phone dock's app grid (null: the ministry type's defaults). */ homeFavorites?: readonly string[] | null;
   /** Harvest Mobile phone menu (bottom tabs, section and page pills, create button) below lg; on by default in the ministry layout. Off (HARVEST_PHONE_MENU=disabled) keeps the earlier phone layout. */
   phoneMenu?: boolean;
@@ -491,7 +492,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       </main>
     </SidebarInset>
     <SidePane />
-    {dock && selected && workspace && <MinistryPhoneDock tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={[...createGroups, ...(dock.createExtra ?? [])]} />}
+    {dock && selected && workspace && <MinistryPhoneDock tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={[...createGroups, ...(dock.createExtra ?? []), ...withMessageCreate([], selected, messageCommunities)]} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
