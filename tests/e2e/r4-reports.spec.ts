@@ -81,7 +81,11 @@ test("Reports on unified phone: flat summary and breakdown rows, search, period 
   await chips.getByRole("button", { name: "Last month" }).click();
   await expect(root).toHaveAttribute("data-period", "lastMonth");
   await expect(root).toHaveAttribute("data-ready", "true");
-  await expect(root.getByRole("heading", { name: "Nothing to report in this period" })).toBeVisible();
+  // Open tasks are current (not period-scoped), so quiet stays false while seeded open tasks remain; period-scoped counts read 0.
+  await expect(root.locator('[data-metric="deals"]').getByTestId("report-value")).toHaveText("0");
+  await expect(root.locator('[data-metric="conversion"]').getByTestId("report-value")).toHaveText("–");
+  await expect(root.locator('[data-metric="completed"]').getByTestId("report-value")).toHaveText("0");
+  await expect(root.locator('[data-metric="overdue"]').getByTestId("report-value")).toHaveText("0");
 
   await chips.getByRole("button", { name: "30 days" }).click();
   await expect(root).toHaveAttribute("data-period", "last30");

@@ -21,7 +21,7 @@ import { publicHref } from "@/lib/discover-ui";
 import { PersonalHomeBody, type PersonalGroup } from "@/components/home/personal-home-body";
 import { resolveFreePhoneNavigation } from "@/lib/navigation";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
-import { appsFromGroups, defaultPersonalFavorites, personalAppIds, personalExtraApps } from "@/lib/phone-apps";
+import { defaultPersonalFavorites, personalApps } from "@/lib/phone-apps";
 import { getPersonalHome } from "@/server/personal-home";
 import { HomeLine } from "@/components/home/home-group";
 import { HomeLearningCard } from "@/components/home/home-learning-card";
@@ -43,6 +43,7 @@ import { Button } from "@/components/ui/button";
 import { freeCreateOptions } from "@/server/free-create";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
@@ -65,7 +66,7 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  const {owns}=await landingFor(db,session.user.id,undefined);
  // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
  // FA-3: the + on Home offers what this person can create today (a post in a joined community that lets them post).
- const phone:FreePhoneProps|null=communitiesEnabled()?{unified:unifiedNavEnabled(),tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
+ const phone:FreePhoneProps|null=communitiesEnabled()?{unified:unifiedNavEnabled(),apps:personalAppGates(),tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
  const frame=phone?{header:<><p className="hidden items-center gap-2 text-base font-semibold lg:flex"><HarvestLogo className="size-6 text-foreground" />{t("personalBrand")}</p><FreePhoneHeader {...phone}/></>,
   headerClassName:freePhoneHeaderClass(phone.unified),mainClassName:`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`,after:<FreePhoneDock {...phone}/>}:{};
  const welcome=<div className="space-y-6"><h1 className="text-3xl font-semibold">{t("welcomeTitle")}</h1><p className="max-w-prose">{t("welcomeBody")}</p>
@@ -133,7 +134,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const shell=await getTranslations("ComponentsAppShell"),prefs=await getPersonalHome(db,userId).catch(()=>({favorites:null,collapsedGroups:[]}));
   const {nav,search}=resolveFreePhoneNavigation({tab:phone.tab,page:phone.page,signedIn:phone.signedIn,discover:phone.discover,create:phone.create,unified:phone.unified});
   const model=resolveCompactPhone({mode:"personal",nav,search});
-  const apps=[...appsFromGroups([...model.fixed,...model.tools],personalAppIds),...personalExtraApps("/account/welcome")].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
+  const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
   const kept=blocks.filter((block)=>block.id==="extras");
   kept.unshift({id:"home-body",on:"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps}/>});

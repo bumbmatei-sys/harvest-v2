@@ -5,6 +5,7 @@ import { origin, signIn } from "./helpers/session";
 import { startMinistry } from "./helpers/ministry";
 import { expectFullWidthShell } from "./helpers/layout";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // CRM reports follow-ups: ministry time zone (creation, settings, report footer), stage-to-stage movement, CSV export for owners and admins.
 // Axe and overflow at 360, 768 and 1280 in light and dark. Run it with and without HARVEST_SHELL_MODES=disabled.
@@ -105,9 +106,9 @@ test("CRM reports follow-ups: time zone, stage movement and export", async ({ pa
   }
   await setMode(page, "light");
   await page.setViewportSize({ width: 360, height: 800 });
-  // Phones (phone batch 2, 10 Dec 2026): the card exports move into the top row's round More menu, a 44px target; the stage export is one of its items.
+  // Phones: the card exports move into the More menu (• • • sheet with the unified menu, round button before), a 44px target; the stage export is one of its items.
   await expect(page.getByTestId("report-export-stages")).toBeHidden();
-  const more = page.locator("[data-report-more]");
+  const more = page.locator(unifiedNavOn ? "main [data-phone-more]" : "[data-report-more]");
   expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await more.click();
   expect((await page.getByTestId("phone-report-export-stages").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);

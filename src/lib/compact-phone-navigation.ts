@@ -22,9 +22,13 @@ const ministry = {
 const personal = {
   home: ["dashboard", "activity"],
   discover: ["all", "community", "course", "product", "discoverCommunities"],
-  connect: ["yours"],
+  // Connect is the person's chats (/account/connect), a screen outside the free navigation: `personalApps` (phone-apps.ts) adds it to the dock while community
+  // chat is open. Its key stays third so the dock's anchors are Home, Discover, Connect.
+  connect: [],
   bible: ["read", "bookmarks", "plans"], library: ["resources"],
   learning: ["learning"], notes: ["notes"], events: ["upcoming", "going", "past"],
+  // My communities: the person's joined communities (/account/communities), a grid tool.
+  communities: ["yours"],
 };
 
 export type CompactId = keyof typeof ministry | keyof typeof personal | "more";
