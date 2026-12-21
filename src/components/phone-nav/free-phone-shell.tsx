@@ -8,6 +8,7 @@ import { PhoneHomeSearchRow } from "./phone-header";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { PersonalPhoneDock } from "./personal-dock";
 import { PhoneSearch } from "./search";
+import { personalHomePath } from "@/lib/ministry-landing";
 import { appsFromGroups, personalAppIds } from "@/lib/phone-apps";
 import { PhoneSectionPills } from "./section-pills";
 import { forgetCommunityReturns } from "@/components/communities/community-return";
@@ -41,7 +42,7 @@ export function FreePhoneHeader(props: FreePhoneProps) {
   const pages = group?.pages ?? [];
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
     <PersonalHeaderRow home={active === "home"} title={active ? t(`phoneApps.${active}` as never) : ""} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
-    {active === "home" && <PhoneHomeSearchRow tabs={search as PhoneTab[]} apps={appsFromGroups([...model.fixed.filter((item) => item.id !== "home"), ...model.tools], personalAppIds)} />}
+    {active === "home" && <PhoneHomeSearchRow customizeHref={personalHomePath} tabs={search as PhoneTab[]} apps={appsFromGroups([...model.fixed.filter((item) => item.id !== "home"), ...model.tools], personalAppIds)} />}
   </div>;
 }
 export function FreePhoneDock(props: FreePhoneProps) {
