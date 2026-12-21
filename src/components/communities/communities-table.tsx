@@ -155,6 +155,7 @@ export function JoinedCommunitiesTable({ communities: all, explore, openBase, vi
             <Item asChild size="sm" variant="outline" className="min-h-16 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 text-start">
               <Link href={`${openBase}/${encodeURIComponent(community.slug)}/forum`} prefetch={false}
                 onClick={(event) => open(event, community.slug, `${openBase}/${encodeURIComponent(community.slug)}`)}>
+                <span className="sr-only">{t("open")} </span>
                 <AppTile app={{ icon: MessagesSquare, tone: "lime" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
                 <ItemContent className="min-w-0 flex-1 gap-0.5">
                   <ItemTitle className="block w-full truncate">{community.name}</ItemTitle>
