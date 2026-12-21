@@ -308,7 +308,8 @@
       "autoDm": "Reply to messages automatically",
       "course": "Create a learning experience",
       "digitalProduct": "Sell a download",
-      "community": "Bring people together"
+      "community": "Bring people together",
+      "reminder": "Get a nudge on a date"
     },
     "phoneSearchApplication": "Application",
     "phoneSearchPages": "Pages",
@@ -450,7 +451,8 @@
     "navSocialDashboard": "Social dashboard",
     "navSocialAnalytics": "Social analytics",
     "navNewsletterDashboard": "Newsletter dashboard",
-    "navNewsletterAnalytics": "Newsletter analytics"
+    "navNewsletterAnalytics": "Newsletter analytics",
+    "createReminder": "Reminder"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -16572,6 +16574,32 @@
         }
       }
     }
+  },
+  "QuickCreate": {
+    "giftSaved": "Gift recorded",
+    "followUpTitle": "Follow-up",
+    "reminderTitle": "Reminder",
+    "scheduleFollowUp": "Schedule follow-up",
+    "saveReminder": "Save reminder",
+    "person": "Person",
+    "noPerson": "Choose a person",
+    "choosePerson": "Choose the person to follow up with.",
+    "choosePersonTitle": "Choose a person",
+    "removePerson": "Remove the person",
+    "howLabel": "How",
+    "how": {
+      "call": "Call",
+      "message": "Message",
+      "meet": "Meet"
+    },
+    "whatToDiscuss": "What to discuss",
+    "remindMeTo": "Remind me to",
+    "assignedTo": "Assigned to",
+    "followUpSaved": "Follow-up scheduled",
+    "reminderSaved": "Reminder saved",
+    "reminderNote": "No alert will be sent.",
+    "date": "Date",
+    "time": "Time"
   },
   "MyPrayers": {
     "title": "Prayer",
