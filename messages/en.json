@@ -309,7 +309,9 @@
       "course": "Create a learning experience",
       "digitalProduct": "Sell a download",
       "community": "Bring people together",
-      "reminder": "Get a nudge on a date"
+      "reminder": "Get a nudge on a date",
+      "invite": "Invite someone to your team",
+      "qr": "Share a link as a QR code"
     },
     "phoneSearchApplication": "Application",
     "phoneSearchPages": "Pages",
@@ -452,7 +454,9 @@
     "navSocialAnalytics": "Social analytics",
     "navNewsletterDashboard": "Newsletter dashboard",
     "navNewsletterAnalytics": "Newsletter analytics",
-    "createReminder": "Reminder"
+    "createReminder": "Reminder",
+    "createInvite": "Invite someone",
+    "createQr": "QR code"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -16660,7 +16664,41 @@
     "reminderSaved": "Reminder saved",
     "reminderNote": "No alert will be sent.",
     "date": "Date",
-    "time": "Time"
+    "time": "Time",
+    "done": "Done",
+    "inviteTitle": "Invite someone",
+    "createInvitation": "Create invitation",
+    "email": "Email address",
+    "role": "Role",
+    "roles": {
+      "member": "Member",
+      "viewer": "Viewer",
+      "admin": "Admin"
+    },
+    "inviteNote": "No email is sent. You share the link yourself.",
+    "inviteRecorded": "Invitation created for {email}",
+    "inviteNotSent": "No email was sent. Share this link with them yourself.",
+    "inviteLink": "Invitation link",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "noteTitle": "Note",
+    "saveNote": "Save note",
+    "title": "Title",
+    "note": "Note",
+    "linkTo": "Link to",
+    "optional": "optional",
+    "noLink": "Not linked to a person",
+    "noteSaved": "Note saved as a doc",
+    "noteSavedOnPerson": "Note saved on {name}",
+    "qrTitle": "QR code",
+    "createCode": "Create code",
+    "destination": "Destination",
+    "qrInvalid": "Enter a public link that starts with https://.",
+    "qrFor": "QR code for {url}",
+    "downloadPng": "PNG",
+    "downloadSvg": "SVG",
+    "inviteSent": "The invitation was emailed. You can also share this link.",
+    "noteWithoutText": "The note was created without its text."
   },
   "MyPrayers": {
     "title": "Prayer",

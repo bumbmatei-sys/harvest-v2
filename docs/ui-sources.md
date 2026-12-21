@@ -1894,6 +1894,10 @@ The Church network screen's `church-link-list.tsx` (was list-block18) and `churc
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`), an approved source. The phone Create sheet now opens these in place over the current page (`QuickCreateHost` in `PhoneCreateMenu`). Pieces, each from shadcn or an existing Harvest form: the sheet is the shared `PhoneSheet` (Radix Dialog) through `QuickSheet`; fields are shadcn `Field`, `Input` and `NativeSelect`; the person picker is the existing `RecordPicker` (cmdk `Command` in a `Popover`); Record gift is the existing `GeneralGiftDialog` unchanged. No new kit code and no new route.
 
+### Quick create B: Invite someone, Note, QR code (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`). Same shell as Quick create A (`QuickSheet` over the shared `PhoneSheet`; shadcn `Field`, `Input`, `Textarea`, `NativeSelect`, `Button`; the existing `RecordPicker` for the note's person). The QR code is drawn with the `qrcode` package the event check-in pass already uses (dark on white, the HC-03 export colours) and shown inside a plain bordered `div`; no new component library and no new route.
+
 ### R5-5 Prayer (20 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Prayer: `prayer()`, `prayerForm()` and the `Prayer` branch of the list). `src/components/prayer/prayer-screen.tsx` is composed from existing parts only: shared `PhoneListHead` (title, round add button, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for the prayer and the form, shadcn `Card`-style panel classes, `Badge`, `Progress`, `Field`, `Input`, `Textarea`, `Button`, `EmptyState` and `ConfirmDialog`. The page (`src/app/account/prayer/page.tsx`) uses the free app's frame like `/account/notes`; the personal-app navigation entry belongs to R5-1.
