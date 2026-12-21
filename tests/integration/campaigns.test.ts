@@ -10,6 +10,7 @@ import { campaigns, users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCampaign, getCampaign, listCampaigns } from "../../src/server/campaigns";
 import { setChecklistItem } from "../../src/server/campaign-checklist";
+import { createBudgetLine } from "../../src/server/campaign-budget";
 import { withTenant } from "../../src/server/tenancy";
 
 vi.mock("server-only", () => ({}));
@@ -204,6 +205,24 @@ describe("CW-01 campaign tenancy and creation", () => {
     })).rejects.toThrow("SYNTHETIC_ROLLBACK");
     expect(await fixture.db.select().from(campaigns)).toEqual([]);
     expect((await fixture.pool.query("select pg_backend_pid() as pid")).rows[0].pid).toBe(pid);
+  });
+  it("opens an archived campaign from the Completed list for readers, keeps writes refused and tenants isolated", async () => {
+    const archived = (await createCampaign(fixture.db, "member-a", tenantA, { ...input, name: "Synthetic finished outreach" }, "archived-key")).id;
+    await fixture.admin.query("update campaigns set archived_at = now() where tenant_id = $1 and id = $2", [tenantA, archived]);
+    const completed = await listCampaigns(fixture.db, "viewer-a", tenantA, 1, { completed: true });
+    expect(completed.campaigns.map((row) => row.id)).toContain(archived);
+    for (const user of ["viewer-a", "member-a", "admin-a", "owner-a"]) {
+      const row = await getCampaign(fixture.db, user, tenantA, archived);
+      expect(row).toMatchObject({ id: archived, tenantId: tenantA, name: "Synthetic finished outreach" });
+      expect(row.archivedAt).toBeInstanceOf(Date);
+    }
+    expect((await getCampaign(fixture.db, "viewer-a", tenantA, campaignA)).archivedAt).toBeNull();
+    // Still bound to the caller's tenant and membership.
+    await expect(getCampaign(fixture.db, "owner-b", tenantB, archived)).rejects.toMatchObject({ status: 404 });
+    await expect(getCampaign(fixture.db, "owner-b", tenantA, archived)).rejects.toMatchObject({ status: 403 });
+    await expect(getCampaign(fixture.db, "outsider", tenantA, archived)).rejects.toMatchObject({ status: 403 });
+    // Writes keep their own live-campaign check.
+    await expect(createBudgetLine(fixture.db, "owner-a", tenantA, archived, { category: "venue", plannedCents: "100" })).rejects.toMatchObject({ status: 404 });
   });
   it("paginates deterministically with tenant-local totals", async () => {
     for (let i = 0; i < 21; i++) await createCampaign(fixture.db, "owner-b", tenantB, { ...input, name: `Draft ${i}` }, `page-${i}`);

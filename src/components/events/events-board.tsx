@@ -1,6 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/calendar/components/agenda-view.tsx; code written for Harvest, no kit code copied. */
 "use client";
 import { usePhoneList } from "@/hooks/use-phone-list";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +16,7 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Input } from "@/components/ui/input";
 import { EventCard } from "@/components/events/event-card";
+import { EventsPhoneRows } from "@/components/events/events-phone-rows";
 import { MonthCalendar } from "@/components/events/month-calendar";
 import { WeekView } from "@/components/calendar/week-view";
 import { Button } from "@/components/ui/button";
@@ -61,13 +63,17 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   // Eden 24: no events coming up shows the calendar cards, then the latest past events.
   // The next three months' short names on the cards (distinct labels: the shared state keys its cards by label).
   const monthLabel = (ahead: number) => { const at = new Date(now); return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + ahead, 1))).toUpperCase(); };
-  const phoneList = usePhoneList();
+  const phoneList = usePhoneList(), unified = useUnifiedPhone();
+  const useUnifiedRows = Boolean(unified && phone && !phone.menu);
+  const pastSlice = phone ? filterEvents(phone.past, "past", now).slice(0, 5) : [];
   const phoneEmpty = <div className="space-y-6" data-events-phone-empty="">
     <CardsEmptyState title={t(filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : needle ? "noMatch" : "emptyComing")} action={filter === "upcoming" && !needle ? emptyAction : undefined}
       cards={[{ icon: CalendarDays, label: monthLabel(0), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarPlus, label: monthLabel(1), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarCheck, label: monthLabel(2), badge: "bg-accent-rose-soft text-accent-rose" }]} />
-    {filter === "upcoming" && !needle && phone && phone.past.length > 0 && <section aria-labelledby="past-events" className="space-y-2">
+    {filter === "upcoming" && !needle && pastSlice.length > 0 && <section aria-labelledby="past-events" className="space-y-2">
       <h2 id="past-events" className="text-sm font-medium text-muted-foreground">{t("pastEvents")}</h2>
-      <ul className="space-y-2">{filterEvents(phone.past, "past", now).slice(0, 5).map(card)}</ul></section>}
+      {useUnifiedRows
+        ? <EventsPhoneRows events={pastSlice} detail={detail} now={now} label={t("pastEvents")} />
+        : <ul className="space-y-2">{pastSlice.map(card)}</ul>}</section>}
   </div>;
   const days = filter === "past" ? groupByDay(events).reverse() : groupByDay(events);
   const time = (value: Date) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(value);
@@ -101,6 +107,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
       ? phone ? (phoneList ? <div className="hidden phone-list:block">{phoneEmpty}</div>
         : <div className="phone-list:hidden"><EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} /></div>)
         : <EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />
+      : useUnifiedRows ? <EventsPhoneRows events={events} detail={detail} now={now} label={t("title")} />
       : <div className="space-y-6">{days.map((group) => <section key={group.key} aria-labelledby={`day-${group.key}`} className="space-y-2">
           <h2 id={`day-${group.key}`} className="text-sm font-medium text-muted-foreground">{formatLongDay(group.events[0].startsAt, group.events[0].timeZone, locale)}</h2>
           <ul className="space-y-2">{group.events.map(card)}</ul></section>)}</div>)

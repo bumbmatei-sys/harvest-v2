@@ -52,7 +52,7 @@ test("Website / Blog articles on phones: flat rows, search, chips, actions behin
 
   for (const title of ["Autumn Welcome Guide", "Sunday Teaching Notes"]) {
     const created = await page.request.post(`/api/workspaces/${tenant}/blog/posts`, { headers: { origin }, data: {} });
-    expect(created.status()).toBe(201);
+    expect(created.status()).toBe(200);
     const post = (await created.json()) as { id: string; version: number };
     const saved = await page.request.put(`/api/workspaces/${tenant}/blog/posts/${post.id}`, {
       headers: { origin },

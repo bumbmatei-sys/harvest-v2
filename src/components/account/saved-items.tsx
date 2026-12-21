@@ -9,15 +9,28 @@ import { CommunityRows, ProductRows, type DiscoverRowItem, type SaveControl } fr
 import { SettingsList } from "@/components/settings/settings-list";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { SavedPins, type SavedPin } from "@/components/account/saved-pins";
 
 /**
- * The free app's Saved items (FA-4; prototype personal-account.js `saved`): the person's Discover saves as phone rows (communities, then courses and
- * products), each bookmark unsaving in place through the existing saves route, then "Your other saved things" (notes). `more` links to the full
- * saved view on Discover when there are more than one page.
+ * The free app's Saved items (FA-4; prototype personal-account.js `saved`): the person's private pins (`note`, `prayer`, `reminder`),
+ * their Discover saves as phone rows (communities, then courses and products) when Discover is open, each bookmark unsaving in place
+ * through the existing saves route, then "Your other saved things" (notes). `more` links to the full saved view on Discover when there
+ * are more than one page.
  */
-export function SavedItems({ items, more }: { items: readonly DiscoverRowItem[]; more: boolean }) {
+export function SavedItems({
+  items,
+  more,
+  pins = [],
+  discoverOpen = true,
+}: {
+  items: readonly DiscoverRowItem[];
+  more: boolean;
+  pins?: readonly SavedPin[];
+  discoverOpen?: boolean;
+}) {
   const t = useTranslations("AccountScreens.saved");
   const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(items.map(saveKey))), [error, setError] = useState(false);
+  const [pinCount, setPinCount] = useState(pins.length);
   async function toggle(item: DiscoverRowItem) {
     const key = saveKey(item), on = !saved.has(key);
     const flip = (value: boolean) => setSaved((current) => { const next = new Set(current); if (value) next.add(key); else next.delete(key); return next; });
@@ -29,11 +42,13 @@ export function SavedItems({ items, more }: { items: readonly DiscoverRowItem[];
   }
   const control: SaveControl = { saved, signedIn: true, signInHref: "/sign-in?next=%2Faccount%2Fsaved", onToggle: (item) => void toggle(item) };
   const people = items.filter((item) => item.type === "community"), growth = items.filter((item) => item.type !== "community");
-  return <div className="space-y-5" data-saved-items="">
+  const empty = items.length === 0 && pinCount === 0;
+  return <div className="min-w-0 space-y-5" data-saved-items="">
+    <SavedPins initial={pins} onCountChange={setPinCount} />
     {error && <p role="alert" className="text-xs text-destructive">{t("saveFailed")}</p>}
-    {items.length === 0
+    {empty
       ? <EmptyState icon={Bookmark} illustration="emptyList" size="compact" headingLevel={2} title={t("empty")}
-        action={<Button asChild className="min-h-11"><Link href="/discover" prefetch={false}>{t("explore")}</Link></Button>} />
+        action={discoverOpen ? <Button asChild className="min-h-11"><Link href="/discover" prefetch={false}>{t("explore")}</Link></Button> : undefined} />
       : <>
         {people.length > 0 && <section aria-labelledby="saved-communities" className="space-y-2">
           <h2 id="saved-communities" className="px-1 text-xs font-medium text-muted-foreground">{t("communities")}</h2>
