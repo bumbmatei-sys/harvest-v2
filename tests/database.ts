@@ -109,7 +109,7 @@ export async function testDatabase(options: { migrationOwner?: boolean; beforeCo
       await root.query(`DROP DATABASE ${name}`);
       if (migrationOwner) await root.query(`DROP ROLE ${migrationOwner}`);
       await root.end();
-    } catch (error) { if ((error as { code?: string }).code !== "ECONNREFUSED") throw error; }
+    } catch (error) { if ((error as { code?: string }).code !== "ECONNREFUSED") throw error; console.warn("test database teardown: the embedded server was already stopped, so the throwaway database was not dropped"); }
     stoppingEmbedded = true; await embedded?.stop();
     if (poolErrors.length) throw new AggregateError(poolErrors, "Test database pool failed");
   } };
