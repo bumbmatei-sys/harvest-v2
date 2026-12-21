@@ -1887,3 +1887,19 @@ Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the 
 | Manage invitation | shadcn `Dialog` | `src/components/ui/dialog.tsx` |
 | Remove, Leave, Revoke, Transfer, Cancel transfer | shared `ConfirmDialog` over shadcn `AlertDialog` | `src/components/confirm-dialog.tsx` |
 | Loading | shadcn `Skeleton` | `src/components/ui/skeleton.tsx` |
+
+### Quick create A: Record gift, Follow-up, Reminder (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`), an approved source. The phone Create sheet now opens these in place over the current page (`QuickCreateHost` in `PhoneCreateMenu`). Pieces, each from shadcn or an existing Harvest form: the sheet is the shared `PhoneSheet` (Radix Dialog) through `QuickSheet`; fields are shadcn `Field`, `Input` and `NativeSelect`; the person picker is the existing `RecordPicker` (cmdk `Command` in a `Popover`); Record gift is the existing `GeneralGiftDialog` unchanged. No new kit code and no new route.
+
+### R5-5 Prayer (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Prayer: `prayer()`, `prayerForm()` and the `Prayer` branch of the list). `src/components/prayer/prayer-screen.tsx` is composed from existing parts only: shared `PhoneListHead` (title, round add button, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for the prayer and the form, shadcn `Card`-style panel classes, `Badge`, `Progress`, `Field`, `Input`, `Textarea`, `Button`, `EmptyState` and `ConfirmDialog`. The page (`src/app/account/prayer/page.tsx`) uses the free app's frame like `/account/notes`; the personal-app navigation entry belongs to R5-1.
+
+### R5-6 Churches (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Churches: the list, `church()` details sheet). `src/components/churches/churches-screen.tsx` is composed from existing parts only: shared `PhoneListHead`, the shadcn `InputGroup` search, `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent`, `Badge`, `Button`, `Alert` and `EmptyState`. The reference's distance ("1.2 mi") and language chip are not drawn: the church directory has no coordinates and no language field.
+
+### R5-8 Calendar (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Calendar). `src/components/calendar/personal-calendar.tsx` is composed from existing parts only: shared `PhoneListHead` (month heading, round previous, Today, next and add buttons, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for a reminder and the form, shadcn `Button`, `Field`, `Input`, `Alert`, `Skeleton`, `EmptyState` and `ConfirmDialog`. The week strip is shadcn-token buttons (no new component). The page (`src/app/account/calendar/page.tsx`) uses the free app's frame like `/account/prayer`.

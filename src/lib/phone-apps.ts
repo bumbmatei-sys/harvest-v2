@@ -1,4 +1,4 @@
-import { ClipboardCheck, Clock, DollarSign, Bookmark, BookOpen, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, Cloud, Compass, FileText, FolderKanban, GraduationCap, Globe, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessagesSquare, NotebookPen, Send, Settings, ShoppingBag, TextCursorInput, UsersRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, BookOpen, Bookmark, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, ClipboardCheck, Clock, Cloud, DollarSign, FileText, FolderKanban, Globe, GraduationCap, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessageSquare, MessagesSquare, NotebookPen, Search, Send, Settings, ShoppingBag, TextCursorInput, UsersRound, type LucideIcon } from "lucide-react";
 import type { CompactGroup } from "./compact-phone-navigation";
 
 /**
@@ -38,7 +38,7 @@ const presentation: Record<string, { icon: LucideIcon; tone: PhoneTone }> = {
   newsletter: { icon: Mail, tone: "sky" }, forms: { icon: TextCursorInput, tone: "indigo" }, communities: { icon: MessagesSquare, tone: "lime" },
   courses: { icon: BookOpen, tone: "sky" }, store: { icon: ShoppingBag, tone: "orange" }, events: { icon: CalendarCheck, tone: "gold" },
   docs: { icon: FileText, tone: "blue" }, files: { icon: Cloud, tone: "slate" }, website: { icon: Globe, tone: "teal" }, reports: { icon: ChartColumn, tone: "violet" },
-  discover: { icon: Compass, tone: "blue" }, connect: { icon: MessagesSquare, tone: "teal" }, bible: { icon: BookOpen, tone: "gold" },
+  discover: { icon: Search, tone: "blue" }, connect: { icon: MessageSquare, tone: "teal" }, bible: { icon: BookOpen, tone: "gold" },
   library: { icon: Library, tone: "indigo" }, learning: { icon: GraduationCap, tone: "sky" }, notes: { icon: NotebookPen, tone: "lime" },
   more: { icon: LayoutGrid, tone: "slate" },
 };
@@ -58,7 +58,7 @@ export function appsFromGroups(groups: readonly CompactGroup[], pinnable: readon
 const under = (pathname: string, ...paths: string[]) => paths.some((path) => pathname === path || pathname.startsWith(`${path}/`) || pathname.startsWith(`${path}?`));
 /**
  * The personal grid's tools that are not pages of the free navigation: two real screens outside it (Saved, Settings) and the reference's tools with no screen yet
- * (Serving, Prayer, Churches, Calendar), shown disabled. Nothing is invented: each has a real route or none.
+ * (Serving, Prayer, Churches), shown disabled. Nothing is invented: each has a real route or none.
  */
 export function personalExtraApps(pathname: string): PhoneApp[] {
   return [
@@ -66,7 +66,7 @@ export function personalExtraApps(pathname: string): PhoneApp[] {
     { id: "serving", label: "serving", icon: HandHeart, tone: "rose", href: null, active: false, pinnable: false },
     { id: "prayer", label: "prayer", icon: HeartHandshake, tone: "violet", href: null, active: false, pinnable: false },
     { id: "churches", label: "churches", icon: Church, tone: "teal", href: null, active: false, pinnable: false },
-    { id: "calendar", label: "calendar", icon: CalendarDays, tone: "rose", href: null, active: false, pinnable: false },
+    { id: "calendar", label: "calendar", icon: CalendarDays, tone: "rose", href: "/account/calendar", active: under(pathname, "/account/calendar"), pinnable: true },
     { id: "settings", label: "settings", icon: Settings, tone: "slate", href: "/account/preferences", active: under(pathname, "/account/preferences", "/account/profile"), pinnable: true },
   ];
 }
@@ -81,7 +81,7 @@ export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "lea
 
 /** The app whose tile colour a create kind wears in the Create sheet (the compact model's group it belongs to). */
 export const createKindApp: Record<string, string> = {
-  task: "tasks", gift: "finance", note: "docs", message: "inbox", followUp: "tasks", document: "docs", upload: "files", event: "calendar", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
+  task: "tasks", gift: "finance", note: "docs", message: "inbox", followUp: "tasks", reminder: "tasks", document: "docs", upload: "files", event: "calendar", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
   fundraiser: "giving", expense: "finance", socialPost: "social", adCampaign: "social", autoDm: "social", newsletter: "newsletter", automation: "newsletter",
   article: "website", linkInBio: "website", course: "courses", digitalProduct: "store", community: "communities",
 };
@@ -93,7 +93,7 @@ export const recordKindApp: Record<string, string> = { person: "people", organiz
  */
 export const phoneCreateRows: Record<string, { icon: LucideIcon; label?: string }> = {
   person: { icon: UsersRound }, task: { icon: ClipboardCheck }, gift: { icon: ChartColumn }, expense: { icon: DollarSign, label: "createExpenseOnly" }, note: { icon: NotebookPen },
-  message: { icon: Inbox }, followUp: { icon: Clock }, campaign: { icon: FolderKanban, label: "createProject" }, event: { icon: Calendar }, fundraiser: { icon: Heart },
+  message: { icon: Inbox }, followUp: { icon: Clock }, reminder: { icon: AlarmClock }, campaign: { icon: FolderKanban, label: "createProject" }, event: { icon: Calendar }, fundraiser: { icon: Heart },
 };
 /** The sheet's order: the reference's rows first, then the real actions it does not show; anything else follows in the menu's own order. */
-export const phoneCreateOrder = ["person", "task", "gift", "expense", "note", "message", "followUp", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;
+export const phoneCreateOrder = ["person", "task", "gift", "expense", "note", "message", "followUp", "reminder", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;

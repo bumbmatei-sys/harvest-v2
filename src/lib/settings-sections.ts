@@ -38,7 +38,7 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   // Referrals (HC-18 screens, 10 Dec 2026): the referral liaisons; owners and admins, as the liaison route; only while synthetic referrals are on (never in production).
   { id: "referrals", group: "ministry", icon: Waypoints, visible: ({ staff, role, features }) => staff && can(role ?? "", "members:write") && features.includes("churchReferrals") },
   { id: "connections", group: "ministry", icon: Cable, visible: ({ staff, role, features }) => staff && features.includes("social") && can(role ?? "", "social:connect") },
-  // Module setup: the setup pages each module already has (CRM fields and pipelines, Social inbox hours, Newsletter sender, Giving receipts, Connect).
+  // Applications (module setup): the setup pages each module already has (CRM fields and pipelines, Social inbox hours, Newsletter sender, Giving receipts, Connect).
   { id: "modules", group: "ministry", icon: LayoutGrid, visible: ({ staff }) => staff },
   // Data and migration: the CRM export and import that exist today (other exports, Recently deleted and the retention setting have no backing).
   { id: "data", group: "ministry", icon: Database, visible: ({ staff, role }) => staff && can(role ?? "", "crm:export") },
@@ -73,7 +73,11 @@ export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
   ministry: ["public", "branding", "locations"],
+  help: ["faq", "start"],
+  privacy: ["data"],
+  modules: ["crm", "social", "newsletter", "giving"],
   members: ["member", "invitations", "ownership"],
+  ministries: ["membership"],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 export type SettingsScreenKey = { [S in keyof typeof settingsScreens]: `${S}/${typeof settingsScreens[S][number]}` }[keyof typeof settingsScreens];
 export const screensOf = (section: SettingsSectionId): readonly string[] => (settingsScreens as Partial<Record<SettingsSectionId, readonly string[]>>)[section] ?? [];

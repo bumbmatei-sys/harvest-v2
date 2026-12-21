@@ -1,0 +1,26 @@
+import { getTranslations } from "next-intl/server";
+import { getDb } from "@/db/client";
+import { pageSession } from "@/server/page-session";
+import { freeCreateOptions } from "@/server/free-create";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { unifiedNavEnabled } from "@/server/unified-nav";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
+import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { PersonalCalendar } from "@/components/calendar/personal-calendar";
+
+export const dynamic = "force-dynamic";
+export const metadata = { robots: { index: false, follow: false } };
+
+/** The signed-in person's own calendar: the events they are going to and their private reminders (only they can read or write the reminders; row-level security by user). */
+export default async function MyCalendar() {
+  const session = await pageSession("personal");
+  const create = await freeCreateOptions(getDb(), session.user.id);
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "library", page: "calendar", signedIn: true, name: session.user.name, returnTo: "/account/calendar", create };
+  const brand = (await getTranslations("Invitations"))("personalBrand");
+  return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName={freePhoneHeaderClass(phone.unified)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <PersonalCalendar />
+  </DiscoverFrame>;
+}

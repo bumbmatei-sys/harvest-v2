@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronUp, LayoutGrid } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
@@ -44,7 +44,8 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const expanded = session?.path === pathname, editing = expanded && session.edit;
   const lastId = useSyncExternalStore(subscribe, useCallback(() => readLastTool(user, mode), [user, mode]), () => null);
   const current = apps.find((app) => app.active) ?? apps.find((app) => app.id === lastId) ?? null;
-  const CurrentIcon = current?.icon ?? LayoutGrid;
+  // With no tool opened yet the fourth slot shows the reference's default: the open book in the personal app, the grid in a ministry.
+  const CurrentIcon = current?.icon ?? (mode === "personal" ? BookOpen : LayoutGrid);
   const toggle = () => setSession(expanded ? null : { path: pathname, edit: false });
   // The open grid is modal: the page behind it is inert, focus moves into it, Escape closes it from anywhere and focus returns to the tools button.
   const root = useRef<HTMLDivElement>(null), tools = useRef<HTMLButtonElement>(null), edit = useRef<HTMLButtonElement>(null);

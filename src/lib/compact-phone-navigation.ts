@@ -23,7 +23,7 @@ const personal = {
   home: ["dashboard", "activity"],
   discover: ["all", "community", "course", "product", "discoverCommunities"],
   connect: ["yours"],
-  bible: ["read", "bookmarks", "plans"], library: ["resources", "downloads"],
+  bible: ["read", "bookmarks", "plans"], library: ["resources"],
   learning: ["learning"], notes: ["notes"], events: ["upcoming", "going", "past"],
 };
 
