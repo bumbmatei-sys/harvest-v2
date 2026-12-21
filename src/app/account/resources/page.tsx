@@ -8,6 +8,7 @@ import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { LibraryList } from "@/components/library/library-list";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
@@ -19,7 +20,7 @@ export default async function MyResources({ searchParams }: { searchParams: Prom
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), t = await getTranslations("Library");
   const resources = await listMyResources(getDb(), session.user.id), show = (await searchParams).show === "downloads" ? "downloads" : "all";
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "library", page: "resources", signedIn: true, name: session.user.name, returnTo: "/account/resources" };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "resources", signedIn: true, name: session.user.name, returnTo: "/account/resources" };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}

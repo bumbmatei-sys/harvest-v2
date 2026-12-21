@@ -370,7 +370,7 @@ export function PhoneQueueUnified({
                     <Link
                       href={`/workspaces/${tenantId}/social/compose?draft=${row.draft.id}`}
                       prefetch={false}
-                      aria-label={`${d("open")}: ${row.title}`}
+                      aria-label={u("openLabel", { action: d("open"), title: row.title })}
                       className="w-full text-left"
                     >
                       {body}
@@ -379,7 +379,7 @@ export function PhoneQueueUnified({
                     <button
                       type="button"
                       onClick={() => onOpenPost(row.first)}
-                      aria-label={`${p("postTitle")}: ${row.title}`}
+                      aria-label={u("openLabel", { action: p("postTitle"), title: row.title })}
                       className="w-full text-left"
                     >
                       {body}

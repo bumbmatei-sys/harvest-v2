@@ -47,7 +47,7 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: 
   // The compact model's apps (People, Inbox, Projects ...): the open screen's first; with no query a short suggestion list. A query also matches the pages inside the apps.
   const apps = useMemo(() => {
     const sorted = [...appList].filter((app) => app.href).sort((a, b) => Number(b.active) - Number(a.active));
-    const named = wanted ? sorted.filter((app) => t(`phoneApps.${app.id}` as never).toLocaleLowerCase().includes(wanted.toLocaleLowerCase())) : sorted;
+    const named = wanted ? sorted.filter((app) => t(`phoneApps.${app.label}` as never).toLocaleLowerCase().includes(wanted.toLocaleLowerCase())) : sorted;
     return wanted ? named : named.slice(0, 8);
   }, [appList, wanted, t]);
   const pages = useMemo(() => {
@@ -75,7 +75,7 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: 
           {apps.length > 0 && <CommandGroup heading={wanted ? t("phoneSearchApps") : t("phoneSuggested")} data-search-group="apps" className="p-0">
             {apps.map((app) => <CommandItem key={app.id} value={`app-${app.id}`} asChild onSelect={() => { done(false); router.push(app.href!); }} className={rowClass}>
               <Link href={app.href!} onClick={() => done(false)} aria-current={app.active ? "page" : undefined}><AppTile app={app} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(`phoneApps.${app.id}` as never)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t("phoneSearchApplication")}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(`phoneApps.${app.label}` as never)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t("phoneSearchApplication")}</span></span>
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-count)]" /></Link>
             </CommandItem>)}
           </CommandGroup>}

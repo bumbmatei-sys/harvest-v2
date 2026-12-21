@@ -6,6 +6,7 @@ import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M18: natural posting times on a schedule (the switch in the schedule form, and queue posts placed a few minutes into the slot),
 // and "times usual" on top posts in phone analytics. 390 and 360 in light and dark; desktop 1440 keeps working. Synthetic data and the local test
@@ -59,6 +60,15 @@ async function adminDb() {
   return admin;
 }
 
+async function openPostingTimes(page: Page) {
+  if (unifiedNavOn) {
+    await page.locator("[data-phone-more]:visible").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Posting times" }).click();
+    return;
+  }
+  await page.getByTestId("queue-posting-times").click();
+}
+
 test("natural posting times: the schedule switch on phones, queue posts a few minutes into the slot; desktop keeps the dialog", async ({ page }) => {
   test.setTimeout(600_000);
   await mkdir(shots, { recursive: true });
@@ -78,7 +88,7 @@ test("natural posting times: the schedule switch on phones, queue posts a few mi
     await phone(page, width, scheme);
     await page.goto(url);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
-    await page.getByTestId("queue-posting-times").click();
+    await openPostingTimes(page);
     const sheet = page.getByTestId("phone-schedule-sheet");
     await sheet.getByRole("button", { name: /Ministry schedule/ }).click();
     const toggle = sheet.getByRole("switch", { name: "Natural posting times" });
@@ -93,7 +103,7 @@ test("natural posting times: the schedule switch on phones, queue posts a few mi
   // Turn it on through the phone form and save through the real route.
   await phone(page, 390, "light");
   await page.goto(url);
-  await page.getByTestId("queue-posting-times").click();
+  await openPostingTimes(page);
   const sheet = page.getByTestId("phone-schedule-sheet");
   // A new schedule starts with natural times off, as the stored default.
   await sheet.getByRole("button", { name: "New schedule" }).click();

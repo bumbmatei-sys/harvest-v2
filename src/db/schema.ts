@@ -1855,10 +1855,13 @@ export const communities = pgTable("communities", {
   // Cleared if the creator's account is deleted, so account erasure is never blocked by a community.
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   version: integer("version").notNull().default(1),
+  // 0268: active members, kept by a trigger on community_memberships (status = 'active' only). Never written by the application.
+  memberCount: integer("member_count").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   uniqueIndex("communities_slug_idx").on(t.slug),
+  check("community_member_count", sql`${t.memberCount} >= 0`),
   check("community_forum_posting", sql`${t.forumPosting} in ('everyone', 'hosts')`),
   check("community_dm_policy", sql`${t.dmPolicy} in ('channels_only','members')`),
   check("community_slug", sql`${t.slug} ~ '^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$' and ${t.slug} not in (${reservedSlugSql})`),
