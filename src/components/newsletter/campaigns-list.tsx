@@ -10,12 +10,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePhoneList } from "@/hooks/use-phone-list";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -43,7 +46,7 @@ const shows: Record<Exclude<Show, "all">, readonly string[]> = { draft: ["draft"
  * Scheduled and Sent chips, the count, then one card of list-block13 campaign rows. The template row is the + there.
  */
 export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { tenantId: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
-  const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList();
+  const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList(), unified = useUnifiedPhone();
   const [show, setShow] = useState<Show>("all");
   const [query, setQuery] = useState(""), [sort, setSort] = useState<Sort>("name"), [error, setError] = useState(""), [picker, setPicker] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("newsletter", () => setPicker(true));
@@ -100,9 +103,32 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
         <PhoneRoundButton label={t("newCampaign")} data-list-add="" onClick={() => setPicker(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
       <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={(["all", "draft", "scheduled", "sent"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>
-      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{tp("count", { count: rows.length })}</p>
+      <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{tp("count", { count: rows.length })}</span></p>
     </div>
-    {phone && <div className="hidden phone-list:block">{phoneItems.length ? <PhoneItemList label={t("heading")} items={phoneItems} />
+    {phone && <div className="hidden phone-list:block">{phoneItems.length ? unified ? (
+      <ItemGroup aria-label={t("heading")} data-newsletter-phone-rows="" className="gap-0" role="list">
+        {rows.map((c) => {
+          const actions = tableRows.find((row) => row.id === c.id)?.cells.actions;
+          return (
+            <div key={c.id} role="listitem" data-campaign-row={c.id} className="border-b last:border-b-0">
+              <Item size="sm" className="relative min-h-16 flex-nowrap rounded-none border-0 px-0 py-2.5">
+                <AppTile app={{ icon: Mail, tone: "sky" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
+                <ItemContent className="min-w-0 flex-1 gap-0.5">
+                  <ItemTitle className="w-full min-w-0 flex-nowrap font-semibold">
+                    <Link href={`${base}/${c.id}`} className="min-w-0 truncate outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50">{c.name}</Link>
+                  </ItemTitle>
+                  <ItemDescription className="flex min-w-0 items-center gap-2 text-xs line-clamp-none">
+                    <span className="shrink-0"><StatusBadge tone={tones[c.state] ?? "neutral"} label={t(`status.${c.state}` as "status.draft")} dot /></span>
+                    <span className="min-w-0 truncate">{when(c)}</span>
+                  </ItemDescription>
+                </ItemContent>
+                {actions && <ItemActions className="relative z-10 gap-0.5">{actions}</ItemActions>}
+              </Item>
+            </div>
+          );
+        })}
+      </ItemGroup>
+    ) : <PhoneItemList label={t("heading")} items={phoneItems} />
       : phoneList && <EmptyState icon={Search} illustration={campaigns.length === 0 ? "emptyList" : undefined} size={campaigns.length === 0 ? undefined : "compact"} title={campaigns.length === 0 ? t("emptyTitle") : t("noMatch")}
         action={campaigns.length === 0 ? <Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button> : undefined} />}</div>}
     <div className="min-w-0 space-y-8 phone-list:hidden">
