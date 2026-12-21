@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 /** The open chip (founder, 3 Dec 2026, prototype): a soft grey fill with a hairline border and foreground text, not the primary fill. */
 const activeChip = "border border-border bg-foreground/10 text-foreground hover:bg-foreground/15";
 
-export type Chip = { id: string; label: string; active: boolean; count?: number; href?: string; onSelect?: () => void; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
+export type Chip = { id: string; label: string; active: boolean; count?: number; href?: string; onSelect?: () => void; testId?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
 
 /**
  * A labelled row of filter chips (type, category or price). Chips with an `href` are links (the page URL is the state); the others are toggle buttons. The row scrolls
@@ -58,6 +58,7 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
           variant={chip.active ? "secondary" : "outline"}
           size="responsive"
           data-chip=""
+          data-testid={chip.testId}
           className={cn("shrink-0 rounded-full [[data-unified-phone]_&]:max-lg:border-[var(--hv-line)]", chip.active && activeChip)}
           asChild
         >
@@ -74,6 +75,7 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
           aria-pressed={chip.active}
           onClick={chip.onSelect}
           data-chip=""
+          data-testid={chip.testId}
           className={cn("shrink-0 rounded-full [[data-unified-phone]_&]:max-lg:border-[var(--hv-line)]", chip.active && activeChip)}
         >
           {chip.icon && <chip.icon aria-hidden className="size-[15px]" />}{chip.label}
