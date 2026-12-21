@@ -18,6 +18,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,11 +43,21 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
+import { StatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { GeneralGiftDialog, RecurrenceDialog, RecurrenceEndDialog, type GiftDefaults } from "@/components/fundraising/giving-dialogs";
 import { formatCents } from "@/lib/fundraising";
@@ -64,6 +75,12 @@ const statusDot: Record<Status | "due" | "upcoming", string> = {
   upcoming: "bg-muted-foreground",
 };
 
+const statusTone: Record<Status, "danger" | "success" | "neutral"> = {
+  expected: "danger",
+  settled: "success",
+  ended: "neutral",
+};
+
 /**
  * Giving > Recurring gifts (the kit's receivables table): what each recurring giver is expected to give, which due dates are settled by a recorded
  * gift (the server matches the donor, currency and amount within seven days) and which are not recorded yet, with Add, Change end date and End.
@@ -75,7 +92,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
   tenantId: string; list: RecurrenceList; names: Record<string, string>; campaigns: { id: string; name: string }[]; today: string;
 }) {
   const t = useTranslations("ManualGiving"), g = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale();
-  const router = useRouter(), request = useRequest();
+  const router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone();
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
   const [creating, setCreating] = React.useState(false), [ending, setEnding] = React.useState<RecurrenceSchedule | null>(null);
@@ -212,7 +229,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
           <PhoneMoreSheet title={t("recurring.title")} />
           <PhoneRoundButton label={t("recurring.add")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
         <div {...phoneListSlot("chips")}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={phoneChips} /></div>
-        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("recurring.phoneCount", { count: rows.length })}</p>
+        <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("recurring.phoneCount", { count: rows.length })}</p>
       </div>
       <Card className="w-full phone-list:gap-0 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none">
         <CardHeader className="max-sm:flex max-sm:flex-col phone-list:p-0">
@@ -293,37 +310,141 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
             </DropdownMenu>
           </div>
 
-          <DataTable label={t("recurring.listLabel")} columns={columns} rows={tableRows} bordered={false}
-            empty={<EmptyState icon={CalendarClock} title={t("recurring.empty")} size="compact" action={list.schedules.length ? undefined : add} />} />
+          {unifiedPhone ? (
+            rows.length ? (
+              <ItemGroup className="gap-0" role="list" aria-label={t("recurring.listLabel")} data-recurring-phone-rows="">
+                {rows.map((schedule) => {
+                  const row = summary.get(schedule.id)!, status = getStatus(schedule), name = donor(schedule);
+                  const subtitle = t("recurring.scheduleLine", { frequency: t(`recurring.frequencies.${schedule.frequency}`), since: t("recurring.since", { date: day(schedule.startsOn) }) });
+                  return (
+                    <div key={schedule.id} role="listitem" className="border-b last:border-b-0" data-recurring-row={schedule.id}>
+                      <Item size="sm" variant="outline" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 text-start">
+                        <AppTile app={{ icon: CalendarClock, tone: "rose" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
+                        <ItemContent className="min-w-0 flex-1 gap-0.5">
+                          <ItemTitle className="block w-full truncate">
+                            {schedule.contactId ? (
+                              <Link href={`/workspaces/${tenantId}/crm/people/${schedule.contactId}`} className="inline-flex min-h-11 items-center truncate underline-offset-4 hover:underline">
+                                {name}
+                              </Link>
+                            ) : (
+                              name
+                            )}
+                          </ItemTitle>
+                          <ItemDescription className="truncate text-xs">{subtitle}</ItemDescription>
+                        </ItemContent>
+                        <ItemActions className="shrink-0 items-center gap-1.5">
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="text-sm font-medium tabular-nums">{formatCents(schedule.amountCents, schedule.currency, locale)}</span>
+                            <StatusBadge
+                              tone={statusTone[status]}
+                              label={status === "expected" ? t("recurring.expectedCount", { count: row.expected.length }) : t(`recurring.statuses.${status}`)}
+                              dot
+                            />
+                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="size-11 shrink-0"
+                                aria-label={t("actionsFor", { name })}
+                              >
+                                <MoreHorizontal aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52">
+                              <DropdownMenuItem className="min-h-11" onSelect={() => record(schedule, row.expected[0] ?? row.due)}>
+                                <HandCoins aria-hidden="true" />
+                                {t("recordGift")}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem className="min-h-11" onSelect={() => setChanging(schedule)}>
+                                <CalendarClock aria-hidden="true" />
+                                {t("recurring.endChange")}
+                              </DropdownMenuItem>
+                              {recurrenceActive(schedule, today) && (
+                                <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => setEnding(schedule)}>
+                                  <CalendarX aria-hidden="true" />
+                                  {t("recurring.end")}
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </ItemActions>
+                      </Item>
+                    </div>
+                  );
+                })}
+              </ItemGroup>
+            ) : (
+              <EmptyState icon={CalendarClock} title={t("recurring.empty")} size="compact" action={list.schedules.length ? undefined : add} />
+            )
+          ) : (
+            <DataTable label={t("recurring.listLabel")} columns={columns} rows={tableRows} bordered={false}
+              empty={<EmptyState icon={CalendarClock} title={t("recurring.empty")} size="compact" action={list.schedules.length ? undefined : add} />} />
+          )}
         </CardContent>
       </Card>
 
-      <Card className="w-full" data-recurring-expected="">
-        <CardHeader>
-          <CardTitle><h2>{t("recurring.expectedTitle")}</h2></CardTitle>
-        </CardHeader>
-        <CardContent className="px-0">
-          {expected.length === 0 ? <p className="text-muted-foreground px-4 text-sm">{t("recurring.expectedEmpty")}</p> :
-          <ul className="divide-y">
-            {expected.map((due) => {
-              const schedule = schedules.get(due.recurrenceId)!;
-              return (
-                <li key={`${due.recurrenceId}:${due.dueOn}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2" data-expected-row={due.dueOn}>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{donor(schedule)}</p>
-                    <p className="text-muted-foreground text-xs">{t("recurring.dueLine", { date: day(due.dueOn), amount: formatCents(schedule.amountCents, schedule.currency, locale) })}</p>
+      {unifiedPhone ? (
+        <section className="flex flex-col gap-1" data-recurring-expected="" aria-label={t("recurring.expectedTitle")}>
+          <h2 className="text-[15px] font-semibold">{t("recurring.expectedTitle")}</h2>
+          {expected.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{t("recurring.expectedEmpty")}</p>
+          ) : (
+            <ItemGroup className="gap-0" role="list">
+              {expected.map((due) => {
+                const schedule = schedules.get(due.recurrenceId)!;
+                const name = donor(schedule);
+                return (
+                  <div key={`${due.recurrenceId}:${due.dueOn}`} role="listitem" className="border-b last:border-b-0" data-expected-row={due.dueOn}>
+                    <Item size="sm" variant="outline" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 text-start">
+                      <AppTile app={{ icon: HandCoins, tone: "rose" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
+                      <ItemContent className="min-w-0 flex-1 gap-0.5">
+                        <ItemTitle className="block w-full truncate">{name}</ItemTitle>
+                        <ItemDescription className="truncate text-xs">{t("recurring.dueLine", { date: day(due.dueOn), amount: formatCents(schedule.amountCents, schedule.currency, locale) })}</ItemDescription>
+                      </ItemContent>
+                      <ItemActions className="shrink-0">
+                        <Button size="sm" variant="outline" className="min-h-11" aria-label={t("recurring.recordFor", { name, date: day(due.dueOn) })}
+                          onClick={() => record(schedule, due)}>
+                          <HandCoins aria-hidden="true" />
+                          {t("recordGift")}
+                        </Button>
+                      </ItemActions>
+                    </Item>
                   </div>
-                  <Button size="sm" variant="outline" className="max-lg:min-h-11" aria-label={t("recurring.recordFor", { name: donor(schedule), date: day(due.dueOn) })}
-                    onClick={() => record(schedule, due)}>
-                    <HandCoins />
-                    {t("recordGift")}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>}
-        </CardContent>
-      </Card>
+                );
+              })}
+            </ItemGroup>
+          )}
+        </section>
+      ) : (
+        <Card className="w-full" data-recurring-expected="">
+          <CardHeader>
+            <CardTitle><h2>{t("recurring.expectedTitle")}</h2></CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            {expected.length === 0 ? <p className="text-muted-foreground px-4 text-sm">{t("recurring.expectedEmpty")}</p> :
+            <ul className="divide-y">
+              {expected.map((due) => {
+                const schedule = schedules.get(due.recurrenceId)!;
+                return (
+                  <li key={`${due.recurrenceId}:${due.dueOn}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2" data-expected-row={due.dueOn}>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{donor(schedule)}</p>
+                      <p className="text-muted-foreground text-xs">{t("recurring.dueLine", { date: day(due.dueOn), amount: formatCents(schedule.amountCents, schedule.currency, locale) })}</p>
+                    </div>
+                    <Button size="sm" variant="outline" className="max-lg:min-h-11" aria-label={t("recurring.recordFor", { name: donor(schedule), date: day(due.dueOn) })}
+                      onClick={() => record(schedule, due)}>
+                      <HandCoins />
+                      {t("recordGift")}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>}
+          </CardContent>
+        </Card>
+      )}
 
       <RecurrenceDialog endpoint={endpoint} tenantId={tenantId} open={creating} onOpenChange={setCreating} onSaved={refresh} />
       {changing && <RecurrenceEndDialog key={changing.id} endpoint={`${endpoint}/${changing.id}`} endsOn={changing.endsOn} open
