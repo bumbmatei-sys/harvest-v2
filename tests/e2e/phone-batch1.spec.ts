@@ -68,21 +68,22 @@ test("giving on phones: Fundraising cards and detail, Ways to give and Recurring
   const main = page.locator("main");
   await expect(main.locator("[data-phone-count]")).toHaveText("2 fundraisers");
   expect(await phoneListOrderProblems(page)).toEqual([]);
-  const card = main.locator(`[data-fundraiser-card="${fund.id}"]`);
+  const itemAttr = unifiedNavOn ? "data-fundraising-row" : "data-fundraiser-card";
+  const card = main.locator(`[${itemAttr}="${fund.id}"]`);
   await expect(card).toContainText("Winter warmth");
   await expect(card).toContainText("€3,200.00");
-  await expect(card.getByRole("progressbar")).toBeVisible();
+  if (!unifiedNavOn) await expect(card.getByRole("progressbar")).toBeVisible();
   await main.getByRole("button", { name: "Draft", exact: true }).click();
   await expect(main.locator("[data-phone-count]")).toHaveText("2 fundraisers");
   await main.getByRole("searchbox", { name: "Search" }).fill("team");
-  await expect(main.locator("[data-fundraiser-card]")).toHaveCount(1);
+  await expect(main.locator(`[${itemAttr}]`)).toHaveCount(1);
   await main.getByRole("searchbox", { name: "Search" }).fill("");
   await main.getByRole("button", { name: "All", exact: true }).click();
   await audit(page, "fundraising", [390, 360]);
 
   // The card opens the fundraiser full screen: "Fundraiser" in the header pill, Edit and the lifecycle actions in a round More menu, the cover band.
   await page.setViewportSize({ width: 390, height: 844 });
-  await card.getByRole("link", { name: "Winter warmth" }).click();
+  await (unifiedNavOn ? card.getByRole("link").first() : card.getByRole("link", { name: "Winter warmth" })).click();
   await expect(page).toHaveURL(new RegExp(`${root}/giving/fundraising/${fund.id}$`));
   await expect(page.locator("[data-phone-title]")).toHaveText("Fundraiser");
   await expect(page.locator("[data-phone-back]")).toBeVisible();
