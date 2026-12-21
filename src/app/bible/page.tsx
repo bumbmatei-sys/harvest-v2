@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { bibleScreensEnabled } from "@/server/bible-mode";
 import { optionalSession } from "@/server/page-session";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
@@ -24,7 +25,7 @@ export default async function BiblePage() {
   return <DiscoverFrame signedIn={session !== null} tab="bible" titleAligned brand={brand} headerClassName="max-lg:hidden"
     surfaceClassName="bg-[var(--reading-bg,var(--background))] transition-colors" mainClassName={`pt-0 pb-10 lg:py-10 ${phoneDockPadding}`}>
     <BibleClientProvider owner={session?.user.id ?? null}><Suspense>
-      <BibleReader phone={{ unified: unifiedNavEnabled(), tab: "bible", page: "read", signedIn: session !== null, name: session?.user.name, returnTo: "/bible" }} shareBase={appOriginIfConfigured() ?? ""} />
+      <BibleReader phone={{ unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "bible", page: "read", signedIn: session !== null, name: session?.user.name, returnTo: "/bible" }} shareBase={appOriginIfConfigured() ?? ""} />
     </Suspense></BibleClientProvider>
   </DiscoverFrame>;
 }
