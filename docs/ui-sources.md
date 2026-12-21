@@ -1929,3 +1929,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 ### R5-8 Calendar (20 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Calendar). `src/components/calendar/personal-calendar.tsx` is composed from existing parts only: shared `PhoneListHead` (month heading, round previous, Today, next and add buttons, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for a reminder and the form, shadcn `Button`, `Field`, `Input`, `Alert`, `Skeleton`, `EmptyState` and `ConfirmDialog`. The week strip is shadcn-token buttons (no new component). The page (`src/app/account/calendar/page.tsx`) uses the free app's frame like `/account/prayer`.
+
+### R4 Store / Products unified phone list (21 Dec 2026)
+
+No new kit item. Layout follows the unified phone tool list pattern (`title · search · chips · list · •••`) on `ui-rework`. `src/components/catalog/catalog-list.tsx` renders flat divided rows only when `useUnifiedPhone()` is true, leaving desktop and legacy phone unchanged. Composed from existing parts only: shared `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `AppTile` (as `CatalogCover` fallback), `StatusBadge`, `EmptyState`, shadcn `ItemGroup` / `Item` / `ItemMedia` / `ItemContent` / `ItemTitle` / `ItemDescription` / `ItemActions`, and `Input`.
