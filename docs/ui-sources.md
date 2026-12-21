@@ -1942,6 +1942,10 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (unified tool list pattern: title, search pill, chips, flat list rows, `•••` sheet). `src/components/events/events-phone-rows.tsx` is composed from existing parts only: shadcn `Item` (`ItemActions`, `ItemContent`, `ItemDescription`, `ItemTitle`), Harvest `AppTile` (matching the Events app tile in `src/lib/phone-apps.ts`), `StatusBadge` (reusing `phaseTone` exported from `src/components/events/event-card.tsx`), and `joinParts`, with semantic theme tokens only. `src/components/events/events-board.tsx` renders `EventsPhoneRows` only when `useUnifiedPhone()` is true on the ministry Events list (and for the past events list under the empty state), preserving desktop and legacy phone layouts, routes, permissions, and the existing `PhoneListHead` / `PhoneMoreSheet` header unchanged.
 
+### R4 Store / Products unified phone list (21 Dec 2026)
+
+No new kit item. Layout follows the unified phone tool list pattern (`title · search · chips · list · •••`) on `ui-rework`. `src/components/catalog/catalog-list.tsx` renders flat divided rows only when `useUnifiedPhone()` is true, leaving desktop and legacy phone unchanged. Composed from existing parts only: shared `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `AppTile` (as `CatalogCover` fallback), `StatusBadge`, `EmptyState`, shadcn `ItemGroup` / `Item` / `ItemMedia` / `ItemContent` / `ItemTitle` / `ItemDescription` / `ItemActions`, and `Input`.
+
 ### R5 Saved / Pins (21 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Saved). `src/components/account/saved-pins.tsx` is composed from existing parts only: shared `PhoneListHead`, shadcn `InputGroup` search, `ChipRow`, `AppTile`, `Button`, `Alert` and `EmptyState`. It is rendered inside `src/components/account/saved-items.tsx` on `src/app/account/saved/page.tsx`, wired to `listPersonalPins` and `DELETE /api/account/pins` with optimistic unpin rollback and a destructive alert on failure.
