@@ -16640,6 +16640,27 @@
       }
     }
   },
+  "MyConnect": {
+    "title": "Chats",
+    "newChat": "New chat",
+    "chipsLabel": "Chat filters",
+    "chips": {
+      "all": "All",
+      "direct": "Direct",
+      "unread": "Unread",
+      "community": "Community"
+    },
+    "direct": "Message",
+    "community": "Community",
+    "formerMember": "Former member",
+    "channelUnread": "{count, plural, one {# new message} other {# new messages}} in {community}",
+    "channelIn": "Chat in {community}",
+    "unreadCount": "{count} unread",
+    "pickCommunity": "Choose a community",
+    "empty": "No chats yet",
+    "emptyDescription": "Your private messages and community chats appear here.",
+    "emptyFiltered": "Nothing here"
+  },
   "QuickCreate": {
     "giftSaved": "Gift recorded",
     "followUpTitle": "Follow-up",
