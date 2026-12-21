@@ -17,6 +17,8 @@ import { AppTile } from "./app-dock";
 import { createKindApp, phoneAppPresentation, phoneCreateOrder, phoneCreateRows } from "@/lib/phone-apps";
 import { Badge } from "@/components/ui/badge";
 import { PhoneSheet, PhoneSheetContent } from "./phone-sheet";
+import { QuickCreateHost } from "@/components/quick-create/quick-create-host";
+import type { QuickCreate } from "@/lib/quick-create";
 
 /** Icon tint per pill: the section accents (5.5:1 on every painted surface in every theme), in the prototype's order: sage, blue, violet, sand. */
 const toneClass: Record<PhoneCreateTone, string> = { 0: "text-accent-sage", 1: "text-accent-blue", 2: "text-accent-violet", 3: "text-accent-sand" };
@@ -35,6 +37,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
   side?: "bottom" | "left";
 }) {
   const t = useTranslations("ComponentsAppShell");
+  const [quick, setQuick] = useState<QuickCreate | null>(null);
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [phoneSheet, setPhoneSheet] = useState(false), [keyboard, setKeyboard] = useState(false);
   const id = useId(), router = useRouter();
   const shown = useMemo(() => filterPhoneCreate(groups, query, (key) => t(key)), [groups, query, t]);
@@ -55,6 +58,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
     setPhoneSheet(document.querySelector("[data-unified-phone]") !== null && window.matchMedia("(max-width: 1023.98px)").matches);
   } }) : opener;
   return <>
+  <QuickCreateHost create={quick} onClose={() => setQuick(null)} />
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
     <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="h-[92dvh] max-h-[92dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       {/* shadcn Command (cmdk) draws the search and the list; the filtering is ours (group and label, `filterPhoneCreate`). */}
@@ -63,8 +67,8 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
           wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />
         <CommandList className="max-h-none flex-1 overflow-y-auto">
           {rows.map(({ group, item, name }) => { const kind = item.id, own = phoneCreateRows[kind]; return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
-            onSelect={() => { close(false); router.push(item.href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]">
-            <Link href={item.href} onClick={() => close(false)} data-create-kind={kind} data-create-group={group.id} aria-label={name}>
+            onSelect={() => { close(false); if (item.quick) setQuick(item.quick); else router.push(item.href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]">
+            <Link href={item.href} onClick={(event) => { close(false); if (item.quick) { event.preventDefault(); setQuick(item.quick); } }} data-create-kind={kind} data-create-group={group.id} aria-label={name}>
               <AppTile app={{ icon: own?.icon ?? item.icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className="size-[37px] rounded-[11px]" />
               <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{name}</span>
                 <span className="block truncate text-xs text-[var(--hv-count)]">{t.has(`createDescriptions.${kind}` as never) ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span></span>

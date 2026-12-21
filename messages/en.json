@@ -308,7 +308,8 @@
       "autoDm": "Reply to messages automatically",
       "course": "Create a learning experience",
       "digitalProduct": "Sell a download",
-      "community": "Bring people together"
+      "community": "Bring people together",
+      "reminder": "Get a nudge on a date"
     },
     "phoneSearchApplication": "Application",
     "phoneSearchPages": "Pages",
@@ -450,7 +451,8 @@
     "navSocialDashboard": "Social dashboard",
     "navSocialAnalytics": "Social analytics",
     "navNewsletterDashboard": "Newsletter dashboard",
-    "navNewsletterAnalytics": "Newsletter analytics"
+    "navNewsletterAnalytics": "Newsletter analytics",
+    "createReminder": "Reminder"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -6198,7 +6200,7 @@
     },
     "search": {
       "label": "Search inbox notes",
-      "placeholder": "Search inbox notes",
+      "placeholder": "Search inbox…",
       "clear": "Clear search",
       "results": "Matches in your notes",
       "openToRead": "Open to read the conversation"
@@ -6398,7 +6400,44 @@
       "sep": "to",
       "accountOption": "{platform} · {name}"
     },
-    "sidebarLabel": "Inbox sidebar"
+    "sidebarLabel": "Inbox sidebar",
+    "phone": {
+      "markSome": "Some conversations could not be marked as read.",
+      "markFailed": "Could not mark the conversations as read."
+    }
+  },
+  "MyCalendar": {
+    "event": "Event",
+    "reminder": "Reminder",
+    "prayer": "Prayed",
+    "previous": "Previous week",
+    "next": "Next week",
+    "today": "Today",
+    "newReminder": "New reminder",
+    "newReminderTitle": "New reminder",
+    "weekLabel": "This week",
+    "viewLabel": "View",
+    "chips": { "day": "Day", "week": "Week" },
+    "thisWeek": "This week",
+    "freeDay": "A free day",
+    "freeDayDescription": "Add a reminder.",
+    "onlyYou": "Only you see your reminders.",
+    "loadFailed": "Your calendar could not be loaded.",
+    "retry": "Try again",
+    "reminderFor": "Reminder",
+    "date": "Date",
+    "time": "Time",
+    "optional": "optional",
+    "saveReminder": "Add reminder",
+    "saving": "Saving",
+    "markDone": "Mark done",
+    "markNotDone": "Mark not done",
+    "done": "Done",
+    "deleteReminder": "Delete reminder",
+    "deleteTitle": "Delete this reminder?",
+    "deleteDescription": "It is removed from your calendar.",
+    "deleteFailed": "The reminder could not be deleted.",
+    "cancel": "Cancel"
   },
   "SettingsScreens": {
     "personal": {
@@ -14010,7 +14049,16 @@
       "usual": "{multiple}× usual"
     },
     "inbox": {
-      "title": "Social inbox"
+      "title": "Social inbox",
+      "primary": "Primary",
+      "markAllRead": "Mark all read",
+      "harvest": "Harvest",
+      "settings": "Inbox settings",
+      "formerMember": "Former member",
+      "harvestRowLabel": "Harvest, {community}",
+      "channelUnread": "{count, plural, one {# new message} other {# new messages}} in {community}",
+      "harvestEmptyTitle": "You are all caught up",
+      "harvestEmpty": "Private messages and chat channels with new messages show up here."
     },
     "dashboard": {
       "title": "Social dashboard",
@@ -16581,6 +16629,32 @@
         }
       }
     }
+  },
+  "QuickCreate": {
+    "giftSaved": "Gift recorded",
+    "followUpTitle": "Follow-up",
+    "reminderTitle": "Reminder",
+    "scheduleFollowUp": "Schedule follow-up",
+    "saveReminder": "Save reminder",
+    "person": "Person",
+    "noPerson": "Choose a person",
+    "choosePerson": "Choose the person to follow up with.",
+    "choosePersonTitle": "Choose a person",
+    "removePerson": "Remove the person",
+    "howLabel": "How",
+    "how": {
+      "call": "Call",
+      "message": "Message",
+      "meet": "Meet"
+    },
+    "whatToDiscuss": "What to discuss",
+    "remindMeTo": "Remind me to",
+    "assignedTo": "Assigned to",
+    "followUpSaved": "Follow-up scheduled",
+    "reminderSaved": "Reminder saved",
+    "reminderNote": "No alert will be sent.",
+    "date": "Date",
+    "time": "Time"
   },
   "MyPrayers": {
     "title": "Prayer",

@@ -45,6 +45,8 @@ export const inboxApi = (tenantId: string) => ({
     ? socialRequest<Conversation>(tenantId, `/inbox/items/${id}/conversation`, { method: "POST", body: { cursor }, signal })
     : socialRequest<Conversation>(tenantId, `/inbox/items/${id}/conversation`, { signal }),
   change: (id: string, version: number, change: ItemChange) => socialRequest<{ id: string; version: number }>(tenantId, `/inbox/items/${id}`, { method: "PATCH", body: { version, change } }),
+  /** One change for up to 25 items (the phone's "Mark all read"); each result says whether it applied. */
+  bulk: (items: { id: string; version: number }[], change: ItemChange) => socialRequest<{ results: { id: string; version?: number; status: "updated" | "unavailable" | "stale" }[] }>(tenantId, "/inbox/bulk", { method: "POST", body: { items, change } }),
   eligibility: (id: string, mode: ReplyMode, targetRef: string | null, signal?: AbortSignal) => socialRequest<{ eligibility: Eligibility }>(tenantId, `/inbox/items/${id}/reply-eligibility`, { method: "POST", body: { mode, targetRef }, signal }),
   reply: (id: string, body: { id: string; mode: ReplyMode; targetRef: string | null; text: string }) => socialRequest<{ reply: Receipt }>(tenantId, `/inbox/items/${id}/replies`, { method: "POST", body }),
   receipt: (id: string, replyId: string, signal?: AbortSignal) => socialRequest<{ reply: Receipt }>(tenantId, `/inbox/items/${id}/replies/${replyId}`, { signal }),
