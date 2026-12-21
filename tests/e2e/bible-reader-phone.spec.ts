@@ -21,6 +21,8 @@ async function scheme(page: Page, colorScheme: "light" | "dark") {
 }
 async function check(page: Page, name: string, width: number, mode: string, { scope = "main" }: { scope?: string } = {}) {
   await page.mouse.move(0, 0);
+  // After a client-side chapter change the document title is streamed in with the page's metadata and can be empty for a moment; axe's document-title rule would catch that gap.
+  await expect(page).toHaveTitle(/\S/);
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${mode}`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${mode} scrolls sideways`).toBe(true);
