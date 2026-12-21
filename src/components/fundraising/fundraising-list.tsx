@@ -2,6 +2,7 @@
 "use client";
 
 import { usePhoneList } from "@/hooks/use-phone-list";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,6 +12,7 @@ import {
   HandCoins,
   ListFilter,
   MoreHorizontal,
+  PiggyBank,
   Plus,
   Search,
 } from "lucide-react";
@@ -50,10 +52,21 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Progress } from "@/components/ui/progress";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
+import { EmptyState } from "@/components/empty-state";
+import { StatusBadge as SharedStatusBadge } from "@/components/status-badge";
 import { FundraisingFormDialog } from "@/components/fundraising/giving-dialogs";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { FundraiserCard } from "@/components/fundraising/fundraiser-card";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -66,6 +79,13 @@ const statusDot: Record<Status, string> = {
   published: "bg-success",
   closed: "bg-warning",
   archived: "bg-muted-foreground",
+};
+
+const fundraisingTone: Record<Status, "neutral" | "success" | "warning"> = {
+  draft: "neutral",
+  published: "success",
+  closed: "warning",
+  archived: "neutral",
 };
 
 function StatusBadge({
@@ -94,6 +114,7 @@ function StatusBadge({
 export function FundraisingList({ tenantId, rows: initialRows, canManage, campaigns }: { tenantId: string; rows: FundraisingRow[]; canManage: boolean; campaigns: { id: string; name: string }[] }) {
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
   const [query, setQuery] = React.useState(""), phoneList = usePhoneList();
+  const unifiedPhone = useUnifiedPhone();
   const [creating, setCreating] = React.useState(false);
   useCreateIntent("fundraiser", () => setCreating(true), canManage);
   const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
@@ -209,14 +230,49 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         <InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup>
       </div>
-      {canManage && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+      {(canManage || unifiedPhone) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
         <PhoneMoreSheet title={t("title")} />
-        <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>}
+        {canManage && <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}</div>}
       <div {...phoneListSlot("chips")}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={phoneChips} /></div>
-      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: rows.length })}</p>
+      <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("phoneCount", { count: rows.length })}</p>
     </div>
     <div className="hidden phone-list:block" data-fundraising-phone="">
-      {rows.length ? <ul className="flex flex-col gap-3" aria-label={t("listLabel")}>
+      {unifiedPhone ? (
+        rows.length ? (
+          <ItemGroup className="gap-0" role="list" aria-label={t("listLabel")} data-fundraising-phone-rows="">
+            {rows.map((row) => (
+              <div key={row.id} role="listitem" className="border-b last:border-b-0" data-fundraising-row={row.id}>
+                <Item size="sm" variant="outline" asChild className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 text-start">
+                  <Link href={`${root}/${row.id}`}>
+                    <AppTile app={{ icon: PiggyBank, tone: "rose" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
+                    <ItemContent className="min-w-0 flex-1 gap-0.5">
+                      <ItemTitle className="block w-full truncate">{row.title}</ItemTitle>
+                      <ItemDescription className="truncate text-xs">
+                        {[row.campaignName, formatCents(row.goalCents, row.currency, locale)].filter(Boolean).join(" · ")}
+                      </ItemDescription>
+                    </ItemContent>
+                    <ItemActions className="shrink-0 flex-col items-end gap-1">
+                      {row.totals && (
+                        <span className="text-sm font-medium tabular-nums">
+                          {formatCents(row.totals.raisedCents, row.currency, locale)}
+                        </span>
+                      )}
+                      <SharedStatusBadge tone={fundraisingTone[row.status]} label={label(row.status)} dot />
+                    </ItemActions>
+                  </Link>
+                </Item>
+              </div>
+            ))}
+          </ItemGroup>
+        ) : (
+          <EmptyState
+            icon={hasFilters ? Search : HandCoins}
+            title={hasFilters ? t("noMatches") : t("empty")}
+            size="compact"
+            action={hasFilters ? <Button variant="outline" size="sm" className="min-h-11" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button> : undefined}
+          />
+        )
+      ) : rows.length ? <ul className="flex flex-col gap-3" aria-label={t("listLabel")}>
         {rows.map((row) => <li key={row.id}><FundraiserCard row={row} href={`${root}/${row.id}`} label={label(row.status)} /></li>)}
       </ul> : phoneList && <Empty className="border"><EmptyHeader><EmptyMedia variant="icon">{hasFilters ? <Search /> : <HandCoins />}</EmptyMedia>
         <EmptyTitle>{hasFilters ? t("noMatches") : t("empty")}</EmptyTitle></EmptyHeader>
