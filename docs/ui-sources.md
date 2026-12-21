@@ -1949,3 +1949,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 ### R4 Ministry Docs list (21 Dec 2026)
 
 No new kit item. Layout follows the unified phone tool list pattern (`title · search · chips · list · •••`) on `useUnifiedPhone()`. `src/components/docs/phone/docs-unified-list.tsx` is composed from existing parts only: shadcn `ItemGroup`/`Item` (`ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`), `Button` and `DropdownMenu`, plus the shared `AppTile`, `StatusBadge`, and `DocRowMenu`. `src/components/docs/docs-screen.tsx` keeps the existing `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `InputGroup`, `DocsEmpty`, and `EmptyState`, and leaves desktop and legacy phone layouts unchanged.
+
+### R4 Ministry Calendar (21 Dec 2026)
+
+No new kit item. Layout source: the R4 unified phone tool pattern (`title · search · chips · flat list · •••`). `src/components/home/home-calendar-phone.tsx`, `src/components/office/calendar/agenda-view.tsx` (behind `unifiedPhone`), and `src/components/office/calendar/calendar-workspace.tsx` (behind `useUnifiedPhone()`) compose existing shadcn and shared phone-nav components only: `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `Input`, and `EmptyState`. Desktop and legacy phone layouts remain unchanged.
