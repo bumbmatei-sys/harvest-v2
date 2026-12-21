@@ -35,7 +35,7 @@ describe("free app phone menu (M2)", () => {
     expect(nav.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["read", "/bible", true], ["plans", "/coming-soon/bible", false], ["bookmarks", "/account/bible/saved", false]]);
     expect(search.map((tab) => tab.id)).toEqual(["home", "discover", "library", "bible", "events"]);
     expect(search[3].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["read", "bookmarks"]);
-    expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes", "/account/resources", "/account/downloads"]);
+    expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes", "/account/resources"]);
     expect(search.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.href)))).not.toContain("/coming-soon/bible");
     // A visitor reads without signing in; Saved verses signs in first.
     expect(resolveFreePhoneNavigation({ tab: "bible", signedIn: false }).nav.section?.items.map((item) => item.href)).toEqual(["/bible", "/coming-soon/bible", "/sign-in?next=%2Faccount%2Fbible%2Fsaved"]);
@@ -44,10 +44,10 @@ describe("free app phone menu (M2)", () => {
 });
 
 describe("Library pills (free app follow-ups, 12 Dec 2026)", () => {
-  it("open Learning, Notes, Resources and Downloads, never Coming soon; a visitor signs in first", () => {
+  it("open Learning, Notes and Resources (Downloads is a chip on Resources), never Coming soon; a visitor signs in first", () => {
     const pills = (signedIn: boolean) => resolveFreePhoneNavigation({ tab: "library", page: "resources", signedIn }).nav.section!.items.map((item) => [item.id, item.href, item.active]);
-    expect(pills(true)).toEqual([["learning", "/account/learning", false], ["notes", "/account/notes", false], ["resources", "/account/resources", true], ["downloads", "/account/downloads", false]]);
-    expect(pills(false).map(([, href]) => href)).toEqual(["/account/learning", "/account/notes", "/account/resources", "/account/downloads"].map((href) => `/sign-in?next=${encodeURIComponent(href)}`));
+    expect(pills(true)).toEqual([["learning", "/account/learning", false], ["notes", "/account/notes", false], ["resources", "/account/resources", true]]);
+    expect(pills(false).map(([, href]) => href)).toEqual(["/account/learning", "/account/notes", "/account/resources"].map((href) => `/sign-in?next=${encodeURIComponent(href)}`));
   });
 });
 
