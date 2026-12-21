@@ -92,6 +92,17 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
   await expect(note.getByRole("heading", { name: "Scripture" })).toBeVisible();
   await expect(note.getByText("Walking with God")).toBeVisible();
   await expect(note.getByText("Read Psalm 23 each morning.")).toBeVisible();
+  // On a phone it is the reference's list: a search field, then a row per note (lesson, course) that opens the lesson.
+  await learner.setViewportSize({ width: 390, height: 844 });
+  const row = learner.locator("[data-my-notes-phone] [data-personal-row]");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Scripture");
+  await expect(row).toContainText("Walking with God");
+  await learner.getByRole("searchbox", { name: "Search notes" }).fill("psalm");
+  await expect(row).toHaveCount(1);
+  await learner.getByRole("searchbox", { name: "Search notes" }).fill("zzzz");
+  await expect(learner.getByRole("status")).toContainText("Nothing matches");
+  await learner.setViewportSize({ width: 1280, height: 900 });
 
   // The owner sees counts only; with fewer than five learners every count is withheld.
   const summary = await (await owner.request.get(`/api/workspaces/${tenant}/catalog/${created.id}/progress`)).json();

@@ -282,6 +282,7 @@
     "createSearchPlaceholder": "Search actions…",
     "createNoMatch": "Nothing matches",
     "phoneSuggested": "Suggested",
+    "phoneNotificationsUnread": "Notifications, {count} unread",
     "createDescriptions": {
       "gift": "Record financial support",
       "note": "Capture a thought or conversation",
@@ -6411,6 +6412,31 @@
       "city": "City",
       "country": "Country"
     },
+    "calendar": {
+      "intro": "Subscribe to Harvest events from your personal calendar.",
+      "subscription": "Calendar subscription",
+      "sync": "Calendar sync",
+      "syncDetail": "Use a private calendar link.",
+      "resetLink": "Reset private link",
+      "note": "Anyone with your private subscription link could see the events it contains."
+    },
+    "ministries": {
+      "intro": "Your personal account belongs to you, even when you serve in several ministries.",
+      "yours": "Your ministries",
+      "membership": "Membership",
+      "yourRole": "Your role",
+      "status": "Status",
+      "active": "Active",
+      "open": "Open ministry settings",
+      "ownerNote": "Transfer ownership before leaving this ministry.",
+      "leave": "Leave ministry",
+      "leaveTitle": "Leave this ministry?",
+      "leaveBody": "You will lose access to {name}. Your personal account and learning remain available.",
+      "leaveConfirm": "Leave",
+      "cancel": "Cancel",
+      "left": "You left {name}",
+      "gone": "You are no longer a member of this ministry."
+    },
     "members": {
       "team": "Team \u00b7 {count}",
       "invite": "Invite member",
@@ -6602,6 +6628,7 @@
     },
     "locationDetails": "Location details",
     "memberDetails": "Member",
+    "membershipDetails": "Membership",
     "screens": {
       "profile/communities": "Community profiles",
       "account/email": "Email address",
@@ -6613,6 +6640,7 @@
       "members/member": "Member",
       "members/invitations": "Invitations",
       "members/ownership": "Ownership",
+      "ministries/membership": "Membership",
       "privacy/data": "Personal data"
     },
     "sectionNames": {
@@ -6620,8 +6648,8 @@
       "account": "Account",
       "appearance": "Appearance",
       "notifications": "Notifications",
-      "calendar": "Calendar",
-      "ministries": "Ministries",
+      "calendar": "Calendar sync",
+      "ministries": "My ministries",
       "privacy": "Privacy and permissions",
       "security": "Security and devices",
       "ministry": "Ministry profile",
@@ -6760,6 +6788,7 @@
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
         "members/member": "member person role access collaborator remove leave",
+        "ministries/membership": "membership role leave ministry church",
         "privacy/data": "personal data download export delete account response preferences",
         "members/invitations": "invite pending invitation email link revoke",
         "members/ownership": "owner transfer ownership admin accept decline",
@@ -13511,6 +13540,9 @@
     "phoneCount": "{count, plural, one {# article} other {# articles}}"
   },
   "MyNotes": {
+    "searchPlaceholder": "Search notes…",
+    "search": "Search notes",
+    "noMatch": "Nothing matches",
     "title": "My notes",
     "empty": "No notes yet",
     "emptyDescription": "Notes you write on lessons appear here.",
@@ -14193,6 +14225,7 @@
     "privacy": "Privacy and data"
   },
   "PersonalHome": {
+    "communityNew": "{count} new",
     "join": "Join",
     "forYourDay": "For your day",
     "readChapter": "Read chapter",
@@ -15700,6 +15733,9 @@
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
       "noneBody": "New gatherings will appear here.",
+      "searchPlaceholder": "Search events…",
+      "search": "Search events",
+      "noMatch": "Nothing matches",
       "details": "Event details",
       "about": "About this gathering",
       "fullPage": "Open event page",
