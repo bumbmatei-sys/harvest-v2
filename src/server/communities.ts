@@ -77,6 +77,7 @@ export async function createCommunity(db: Database, userId: string, workspace: s
   }
 }
 
+/** The ministry's communities with every column, memberCount (active members, 0268) included. */
 export function listCommunities(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, z.uuid().parse(workspace), "communities:read", (tx, tenantId) =>
     tx.select().from(communities).where(eq(communities.tenantId, tenantId)).orderBy(communities.createdAt));
@@ -91,9 +92,9 @@ export function activeMemberCounts(db: Database, userId: string, workspace: stri
   return withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId) => {
     const counts: Record<string, number | null> = Object.fromEntries(wanted.map((id) => [id, 0]));
     if (wanted.length === 0) return counts;
-    const rows = await tx.select({ id: communityMemberships.communityId, n: sql<number>`count(*)::int` }).from(communityMemberships)
-      .where(and(eq(communityMemberships.tenantId, tenantId), eq(communityMemberships.status, "active"), sql`${communityMemberships.communityId} = any(${`{${wanted.join(",")}}`}::uuid[])`))
-      .groupBy(communityMemberships.communityId);
+    // The kept count on the community row (0268), one read for all of them.
+    const rows = await tx.select({ id: communities.id, n: communities.memberCount }).from(communities)
+      .where(and(eq(communities.tenantId, tenantId), sql`${communities.id} = any(${`{${wanted.join(",")}}`}::uuid[])`));
     for (const row of rows) counts[row.id] = suppressSmall(row.n);
     return counts;
   });

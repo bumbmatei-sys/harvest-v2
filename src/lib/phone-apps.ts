@@ -57,18 +57,26 @@ export function appsFromGroups(groups: readonly CompactGroup[], pinnable: readon
 
 const under = (pathname: string, ...paths: string[]) => paths.some((path) => pathname === path || pathname.startsWith(`${path}/`) || pathname.startsWith(`${path}?`));
 /**
- * The personal grid's tools that are not pages of the free navigation: two real screens outside it (Saved, Settings) and the reference's tools with no screen yet
- * (Serving, Prayer, Churches), shown disabled. Nothing is invented: each has a real route or none.
+ * Which gated personal screens this deployment opens, read by the page on the server from each screen's own guard (`personalAppGates`,
+ * src/components/phone-nav/personal-app-gates.ts): Connect (community chat), Churches (the church directory), Saved (Discover) and My communities
+ * (Communities). A closed gate hides the tile or dock button, so nobody is sent to a page that answers "not found". Missing gates count as closed.
  */
-export function personalExtraApps(pathname: string): PhoneApp[] {
+export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boolean; communities: boolean };
+export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false };
+const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...personalExtraPresentation[id], href, active, pinnable });
+/**
+ * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings) and Serving,
+ * which has no screen yet and is shown disabled. Nothing is invented: each has a real route or none, and a gated screen is left out while its gate is closed.
+ */
+export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
   return [
-    { id: "saved", label: "saved", icon: Bookmark, tone: "violet", href: "/account/saved", active: under(pathname, "/account/saved", "/account/bible/saved"), pinnable: true },
-    { id: "serving", label: "serving", icon: HandHeart, tone: "rose", href: null, active: false, pinnable: false },
-    { id: "prayer", label: "prayer", icon: HeartHandshake, tone: "violet", href: null, active: false, pinnable: false },
-    { id: "churches", label: "churches", icon: Church, tone: "teal", href: null, active: false, pinnable: false },
-    { id: "calendar", label: "calendar", icon: CalendarDays, tone: "rose", href: "/account/calendar", active: under(pathname, "/account/calendar"), pinnable: true },
-    { id: "settings", label: "settings", icon: Settings, tone: "slate", href: "/account/preferences", active: under(pathname, "/account/preferences", "/account/profile"), pinnable: true },
-  ];
+    gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
+    extra("serving", null, false, false),
+    extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
+    gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches"), true),
+    extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
+    extra("settings", "/account/preferences", under(pathname, "/account/preferences", "/account/profile"), true),
+  ].filter((app): app is PhoneApp => app !== false);
 }
 
 /** The personal app's pinnable tools (those with a screen today) and Home groups, saved on the person's own profile (`user_profiles.personal_favorites`, 0263). */
@@ -78,6 +86,20 @@ export const personalGroupIds = ["favorites", "continueLearning", "myCommunities
 export type PersonalGroupId = typeof personalGroupIds[number];
 /** What a person pins before choosing: the reference's first tools that have a screen. */
 export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "events"];
+
+/**
+ * The personal dock and grid (navigation reference: Home, Discover, Connect and the grid of Bible, Library, Learning, Notes, Saved, Events, Serving, Prayer,
+ * Churches, Communities, Calendar, Settings), drawn from the compact model's groups plus the screens outside it. Connect opens the person's chats and My
+ * communities their joined communities; each shows only while its gate is open. The grid keeps the reference's order (`personalAppIds`).
+ */
+export function personalApps(model: { fixed: readonly CompactGroup[]; tools: readonly CompactGroup[] }, pathname: string, gates: PersonalAppGates = closedPersonalApps): { fixed: PhoneApp[]; apps: PhoneApp[] } {
+  const fixed = appsFromGroups(model.fixed, personalAppIds);
+  if (gates.connect) fixed.push({ id: "connect", label: "connect", ...presentation.connect, href: "/account/connect", active: under(pathname, "/account/connect"), pinnable: false });
+  const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => app.id !== "communities" || gates.communities)
+    .map((app) => (app.id === "communities" ? { ...app, label: "myCommunities" } : app));
+  const order = (id: string) => { const index = (personalAppIds as readonly string[]).indexOf(id); return index < 0 ? personalAppIds.length : index; };
+  return { fixed, apps: [...tools, ...personalExtraApps(pathname, gates)].sort((a, b) => order(a.id) - order(b.id)) };
+}
 
 /** The app whose tile colour a create kind wears in the Create sheet (the compact model's group it belongs to). */
 export const createKindApp: Record<string, string> = {

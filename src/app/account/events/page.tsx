@@ -14,6 +14,7 @@ import { toPhoneEvents } from "@/lib/phone-events";
 import { EventCard } from "@/components/events/event-card";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
@@ -31,7 +32,7 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
   const [events, create] = await Promise.all([personalEventList(db, session.user.id, view, now), freeCreateOptions(db, session.user.id)]);
   if (events === undefined) notFound();
   const locale = await getLocale(), rows = events.map(({ event, slug, tenantId }) => ({ ...toPhoneEvents([event], now, locale)[0], tenantId, slug }));
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
   return <DiscoverFrame signedIn tab="events" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
