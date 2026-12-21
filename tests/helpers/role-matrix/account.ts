@@ -1,10 +1,11 @@
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, personalNotes, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import type { MatrixCase } from "./cases";
 
 type Ministries = { tenant: string; other: string };
 const account = { staff: [], allSignedIn: true, denied: 404 } as const;
+const pin = { itemType: "prayer", itemId: "00000000-0000-4000-8000-000000000067" };
 const profile = (actor: Actor) => ({ name: `Synthetic profile ${actor.label}`, locale: null, cityRegion: "Synthetic Region" });
 const profileTables = [users, userProfiles] as const;
 const workspaceName = (actor: Actor) => `Synthetic role matrix workspace ${actor.label}`;
@@ -35,6 +36,17 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],
     prepare: () => ({ body: { action: "create", title: "Synthetic prayer" } }),
     verify: text => expect(JSON.parse(text)).toMatchObject({ title: "Synthetic prayer", version: 1 }) },
+  { path: "/api/account/pins", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ pins: [] }) },
+  { path: "/api/account/pins", method: "POST", ...account, tables: [personalPins],
+    prepare: async ({ admin }, _, actor) => {
+      if (actor.user) await admin.query("insert into personal_prayers (user_id,id,title) values ($1,$2,'Synthetic pin')", [actor.user, pin.itemId]);
+      return { body: pin };
+    },
+    verify: text => expect(JSON.parse(text)).toEqual({ ...pin, pinned: true }) },
+  { path: "/api/account/pins", method: "DELETE", ...account, tables: [personalPins],
+    prepare: () => ({ body: pin }),
+    verify: text => expect(JSON.parse(text)).toEqual({ ...pin, pinned: false }) },
   { path: "/api/account/learning", method: "GET", ...account,
     verify: (text) => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/resources", method: "GET", ...account,
