@@ -52,8 +52,8 @@ Merge rule: both reviewers' MERGE-OK at the exact head, and all 15 Actions check
 4. **Helper:** the NoteEntry app fix (local e8e98a1d) and a static fallback `<title>` in the root layout.
 5. **Final:** a full 390px side-by-side against the mockups in light and dark, green CI on `ui-rework`, then ask the founder to approve merging `ui-rework` into `main`.
 
-## Sessions (claude.ai/code)
-Orchestrator: session_01MsvLrjVXawnX4t6eEZs7Fw. Senior reviewer: session_01MsvLrnWdPo7CCbXsQiAF3c. UI reviewer: session_01MsvLriiUgFWT7bUkvbyHE8. Builders: R1/personal session_01MsvLrmhXhnHeaS6y4hTrL9; R4 and quick create session_01MsvLriMbZwaq3DwSQJUNqj; Settings session_01MsvLrjNwCYJxNcPfC5bzmG; helper for test flakes session_01MsvLrjYKGQBnKprJahTf79. The writer is never the reviewer.
+## Team structure
+One orchestrator (Chief of Staff), up to 3 builders working in parallel (R1 and personal app; R4 tool screens and quick create; Settings), one helper for test-flake fixes, and two independent reviewers (senior: code, security and migrations; UI: layout against the mockup, accessibility, shadcn). The writer is never the reviewer.
 
 ## Questions for the founder (not yet asked as a form)
 - Serving: where the data comes from.
