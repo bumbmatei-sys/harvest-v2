@@ -25,6 +25,12 @@ async function tapTargets(scope: Locator, name: string) {
     if (!(await item.isVisible())) continue;
     // A switch's hit area is its label row (44px); the thumb itself is the kit's size.
     if ((await item.getAttribute("role")) === "switch") { const row = await item.locator("xpath=..").boundingBox(); if (row) expect(row.height, `${name}: switch row`).toBeGreaterThanOrEqual(43.5); continue; }
+    // The filter chips are the reference's 31px pills; their tap area is the pill plus its ::after extension (`[data-unified-phone] [data-chip]::after`, 7px above and below), which must reach 44px.
+    if ((await item.getAttribute("data-chip")) !== null) {
+      const tap = await item.evaluate((el) => { const own = el.getBoundingClientRect().height, after = getComputedStyle(el, "::after"); return after.position === "absolute" && after.pointerEvents !== "none" ? own - parseFloat(after.top) - parseFloat(after.bottom) : own; });
+      expect(tap, `${name}: chip tap area`).toBeGreaterThanOrEqual(43.5);
+      continue;
+    }
     const box = await item.boundingBox();
     if (box) expect(box.height, `${name}: ${await item.getAttribute("aria-label") ?? await item.innerText().catch(() => "")}`).toBeGreaterThanOrEqual(43.5);
   }
@@ -339,27 +345,46 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await expect(page.getByTestId("list-pane").getByText("every connected account")).toHaveCount(0);
     await expect(page.locator("[data-phone-dock]").getByRole("link", { name: "Inbox" })).toHaveAttribute("aria-current", "page");
     const chips = page.getByTestId("status-chips");
-    expect((await chips.getByRole("radio").allTextContents()).map((text) => text.trim())).toEqual(["All", "Unread", "Unassigned", "Resolved"]);
-    await expect(page.getByTestId("status-all")).toHaveAttribute("data-state", "on");
+    // The chips are All, Unread and one per connected network (plus Harvest only when the member has community conversations; none exist here, so no Harvest chip); Unassigned and Resolved live in the filter sheet.
+    const chipNames = async () => (await chips.getByRole("button").allTextContents()).map((text) => text.trim());
+    await expect.poll(async () => (await chipNames()).slice(0, 2), "All and Unread come first").toEqual(["All", "Unread"]);
+    await expect.poll(async () => (await chipNames()).slice(2).sort(), "one chip per connected network, loaded with the sidebar").toEqual(["Facebook", "Instagram"]);
+    await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("list-pane").getByRole("searchbox")).toHaveCount(0);
     await expect(page.getByTestId("list-pane").getByRole("combobox")).toHaveCount(0);
-    const filterButton = page.getByTestId("phone-inbox-filters"), dot = filterButton.locator('[data-slot="badge"]');
-    await expect(dot).toHaveCount(0);
-    const chipBox = (await chips.boundingBox())!, filterBox = (await filterButton.boundingBox())!;
-    expect(Math.abs(chipBox.y + chipBox.height / 2 - (filterBox.y + filterBox.height / 2))).toBeLessThan(4);
-    // Rows as the prototype: initials, name and time, preview and a "Network · kind" caption.
-    await expect(rows.filter({ hasText: "Priya Nair" }).getByTestId("row-caption")).toHaveText(/^Instagram · /);
+    // Filters and Settings sit in the round ••• button's sheet (the People pattern); a ticked Filters row means a sheet filter is active.
+    const more = page.getByTestId("list-pane").locator("[data-phone-more]"), sheetMenu = page.getByRole("dialog");
+    const openMore = async () => { await more.click(); await expect(sheetMenu).toBeVisible(); };
+    const filterButton = { click: async () => { await openMore(); await sheetMenu.getByRole("button", { name: "Filters" }).click(); } };
+    const filtersActive = async () => { await openMore(); const value = await sheetMenu.getByRole("button", { name: "Filters" }).getAttribute("aria-pressed"); await page.keyboard.press("Escape"); await expect(sheetMenu).toBeHidden(); return value === "true"; };
+    expect(await filtersActive()).toBe(false);
+    const listMoreBox = (await more.boundingBox())!;
+    expect(listMoreBox.width).toBeGreaterThanOrEqual(44); expect(listMoreBox.height).toBeGreaterThanOrEqual(44);
+    // Rows as the prototype: initials, name and time, preview, and at the end the unread tag or, once read, the network's name.
+    await expect(rows.filter({ hasText: "Priya Nair" })).toHaveAttribute("data-platform", "instagram");
+    expect((await rows.getByTestId("unread-dot").count()) + (await rows.getByTestId("row-caption").count()), "every row ends in the unread tag or the network name").toBe(await rows.count());
     await expect(rows.and(page.locator('[data-platform="facebook"]')).first()).toBeVisible();
     await check(page, "inbox", scheme, page.getByTestId("list-pane"));
 
-    // Status chips: Unassigned shows only unassigned conversations.
-    await page.getByTestId("status-unassigned").click();
-    await expect(page.getByTestId("status-unassigned")).toHaveAttribute("data-state", "on");
+    // Unassigned (a folder in the filter sheet) shows only unassigned conversations; the All chip returns to the full list.
+    await filterButton.click();
+    await page.getByTestId("filter-pane").getByTestId("folder-unassigned").click();
+    await expect(page.getByTestId("filter-pane")).toBeHidden();
+    await expect(rows.first()).toBeVisible();
     await expect(rows.getByTestId("assigned-marker")).toHaveCount(0);
-    await page.getByTestId("status-all").click();
-    await expect(page.getByTestId("status-all")).toHaveAttribute("data-state", "on");
+    await chips.getByRole("button", { name: "All" }).click();
+    await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    // Resolved (Done) is the other folder the chips no longer carry: it stays reachable in the same sheet, ticked while it is on.
+    await filterButton.click();
+    await expect(page.getByTestId("filter-pane").getByTestId("folder-unassigned")).toBeVisible();
+    await page.getByTestId("filter-pane").getByTestId("folder-done").click();
+    await expect(page.getByTestId("filter-pane")).toBeHidden();
+    expect(await filtersActive()).toBe(true);
+    await chips.getByRole("button", { name: "All" }).click();
+    await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(await filtersActive()).toBe(false);
 
-    // The filter sheet: Channels (All channels, then each account with its network mark), then the type, then the notes search.
+    // The filter sheet: Channels (All channels, then each account with its network mark), then the type, then the folders (the notes search sits in the list header).
     await filterButton.click();
     const sheet = page.getByTestId("filter-pane");
     await expect(sheet.getByTestId("channel-all")).toHaveAttribute("aria-current", "true");
@@ -368,17 +393,17 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     const instagram = accountsInSheet.and(page.locator('[data-platform="instagram"]'));
     await expect(instagram.locator('[data-platform-logo="instagram"]')).toBeVisible();
     const headings = (await sheet.locator("h3").allTextContents()).map((text) => text.toLowerCase());
-    expect(headings.slice(0, 3)).toEqual(["channels", "type", "notes"]);
+    expect(headings.slice(0, 3)).toEqual(["channels", "type", "folders"]);
     await expect(sheet.getByTestId("type-comment")).toBeVisible();
-    await expect(sheet.getByRole("searchbox", { name: "Search inbox notes" }).or(sheet.getByLabel("Search inbox notes"))).toBeVisible();
+    await expect(sheet.getByLabel("Search inbox notes")).toHaveCount(0);
     await expect(sheet.locator('[data-testid^="platform-"]')).toHaveCount(0);
     await expect(sheet.getByTestId("folder-unread")).toHaveCount(0);
     await check(page, "inbox-filters-open", scheme, sheet);
 
-    // Instagram only: every row is from Instagram and the filter button shows a dot.
+    // Instagram only: every row is from Instagram and the Filters row is ticked.
     await instagram.click();
     await expect(sheet).toBeHidden();
-    await expect(dot).toHaveCount(1);
+    expect(await filtersActive()).toBe(true);
     await expect(rows.first()).toBeVisible();
     await expect(rows.and(page.locator('[data-platform="facebook"]'))).toHaveCount(0);
     expect(await rows.count()).toBeGreaterThan(0);
@@ -386,7 +411,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await filterButton.click();
     await expect(sheet.locator('[data-platform="instagram"][data-testid^="channel-"]')).toHaveAttribute("aria-current", "true");
     await sheet.getByTestId("channel-all").click();
-    await expect(dot).toHaveCount(0);
+    expect(await filtersActive()).toBe(false);
     await expect(rows.and(page.locator('[data-platform="facebook"]')).first()).toBeVisible();
 
     // Full-screen thread, then back.

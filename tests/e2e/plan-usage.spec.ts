@@ -96,6 +96,9 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await expect(page.locator("[data-plan-phone]")).toBeVisible();
   await expect(page.locator('[data-plan-phone] [data-settings-row="contacts"]')).toContainText("81 of 100");
   await expect(page.locator('[data-plan-phone] [data-settings-row="communities"]')).toContainText("Full");
+  await expect(page.locator("[data-plan-phone] [data-plan-current]")).toContainText("Free");
+  await expect(page.locator("[data-plan-phone] [data-plan-current]")).toContainText("Current plan");
+  await expect(page.locator('[data-plan-meter-row="contacts"] [role=progressbar]')).toHaveAttribute("aria-valuenow", "81");
   await page.getByRole("button", { name: /^Starter/ }).click();
   await expect(page.locator('[data-plan-detail="starter"]')).toBeVisible();
   await expect(page.locator('[data-plan-detail="starter"] button[disabled]')).toHaveText("Coming soon");

@@ -135,7 +135,11 @@ test("copy, composer and note actions work, and roles without write access see n
   await page.getByRole("button", { name: "Edit", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Edit note", exact: true }).fill("Synthetic edited note"); await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByText("Synthetic edited note", { exact: true })).toBeVisible();
-  const archived = page.waitForResponse((response) => /\/crm\/notes\//.test(response.url()) && response.request().method() === "PATCH");
+  // The edit box holds that text before the save finishes, and the note shows its old body until the refresh lands. "(edited)" appears only on the refreshed note, which also carries the new
+  // version: Delete sent earlier uses the old version and is refused (409), leaving the note in place.
+  await expect(page.getByText("(edited)", { exact: true })).toBeVisible();
+  // The archive request itself (not the earlier edit's response).
+  const archived = page.waitForResponse((response) => /\/crm\/notes\//.test(response.url()) && response.request().method() === "PATCH" && (response.request().postData() ?? "").includes('"archived":true'));
   await page.getByRole("button", { name: "Delete", exact: true }).first().click();
   expect((await archived).status()).toBe(200); // saved on the server first; the timeline then refreshes, which can take longer on a loaded runner
   await expect(page.getByText("Synthetic edited note", { exact: true })).toHaveCount(0, { timeout: 30_000 });

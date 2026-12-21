@@ -282,6 +282,7 @@
     "createSearchPlaceholder": "Search actions…",
     "createNoMatch": "Nothing matches",
     "phoneSuggested": "Suggested",
+    "phoneNotificationsUnread": "Notifications, {count} unread",
     "createDescriptions": {
       "gift": "Record financial support",
       "note": "Capture a thought or conversation",
@@ -916,6 +917,8 @@
     "current": "Current plan",
     "comingSoon": "Coming soon",
     "freeForever": "Free forever. No card needed.",
+    "freePrice": "$0",
+    "perMonth": "/ month",
     "billing": {
       "monthly": "Billed monthly",
       "yearly": "Billed yearly"
@@ -6201,7 +6204,7 @@
     },
     "search": {
       "label": "Search inbox notes",
-      "placeholder": "Search inbox notes",
+      "placeholder": "Search inbox…",
       "clear": "Clear search",
       "results": "Matches in your notes",
       "openToRead": "Open to read the conversation"
@@ -6401,7 +6404,44 @@
       "sep": "to",
       "accountOption": "{platform} · {name}"
     },
-    "sidebarLabel": "Inbox sidebar"
+    "sidebarLabel": "Inbox sidebar",
+    "phone": {
+      "markSome": "Some conversations could not be marked as read.",
+      "markFailed": "Could not mark the conversations as read."
+    }
+  },
+  "MyCalendar": {
+    "event": "Event",
+    "reminder": "Reminder",
+    "prayer": "Prayed",
+    "previous": "Previous week",
+    "next": "Next week",
+    "today": "Today",
+    "newReminder": "New reminder",
+    "newReminderTitle": "New reminder",
+    "weekLabel": "This week",
+    "viewLabel": "View",
+    "chips": { "day": "Day", "week": "Week" },
+    "thisWeek": "This week",
+    "freeDay": "A free day",
+    "freeDayDescription": "Add a reminder.",
+    "onlyYou": "Only you see your reminders.",
+    "loadFailed": "Your calendar could not be loaded.",
+    "retry": "Try again",
+    "reminderFor": "Reminder",
+    "date": "Date",
+    "time": "Time",
+    "optional": "optional",
+    "saveReminder": "Add reminder",
+    "saving": "Saving",
+    "markDone": "Mark done",
+    "markNotDone": "Mark not done",
+    "done": "Done",
+    "deleteReminder": "Delete reminder",
+    "deleteTitle": "Delete this reminder?",
+    "deleteDescription": "It is removed from your calendar.",
+    "deleteFailed": "The reminder could not be deleted.",
+    "cancel": "Cancel"
   },
   "SettingsScreens": {
     "personal": {
@@ -6422,6 +6462,23 @@
       "separate": "Your personal details stay separate from ministry contact records.",
       "city": "City",
       "country": "Country"
+    },
+    "help": {
+      "getHelp": "Get help",
+      "accounts": "Harvest accounts",
+      "explore": "Explore Harvest",
+      "profile": "Complete your profile",
+      "preferences": "Set your preferences",
+      "notifications": "Manage notifications",
+      "ministry": "Explore ministry settings"
+    },
+    "calendar": {
+      "intro": "Subscribe to Harvest events from your personal calendar.",
+      "subscription": "Calendar subscription",
+      "sync": "Calendar sync",
+      "syncDetail": "Use a private calendar link.",
+      "resetLink": "Reset private link",
+      "note": "Anyone with your private subscription link could see the events it contains."
     },
     "ministries": {
       "intro": "Your personal account belongs to you, even when you serve in several ministries.",
@@ -6663,15 +6720,21 @@
       "members/member": "Member",
       "members/invitations": "Invitations",
       "members/ownership": "Ownership",
+      "help/faq": "Frequently asked questions",
+      "help/start": "Getting started",
       "ministries/membership": "Membership",
-      "privacy/data": "Personal data"
+      "privacy/data": "Personal data",
+      "modules/crm": "People",
+      "modules/social": "Inbox",
+      "modules/newsletter": "Newsletter",
+      "modules/giving": "Giving"
     },
     "sectionNames": {
       "profile": "Profile",
       "account": "Account",
       "appearance": "Appearance",
       "notifications": "Notifications",
-      "calendar": "Calendar",
+      "calendar": "Calendar sync",
       "ministries": "My ministries",
       "privacy": "Privacy and permissions",
       "security": "Security and devices",
@@ -6681,7 +6744,7 @@
       "churchNetwork": "Church network",
       "referrals": "Referrals",
       "connections": "Connections",
-      "modules": "Module setup",
+      "modules": "Applications",
       "data": "Data and migration",
       "purchases": "Purchases and receipts",
       "saved": "Saved items",
@@ -6811,8 +6874,14 @@
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
         "members/member": "member person role access collaborator remove leave",
+        "help/faq": "questions answers faq help courses communities notes data",
+        "help/start": "start begin first steps profile preferences notifications",
         "ministries/membership": "membership role leave ministry church",
         "privacy/data": "personal data download export delete account response preferences",
+        "modules/crm": "people crm fields pipelines custom fields stages",
+        "modules/social": "inbox settings social messages",
+        "modules/newsletter": "newsletter sender name address",
+        "modules/giving": "giving receipts donations",
         "members/invitations": "invite pending invitation email link revoke",
         "members/ownership": "owner transfer ownership admin accept decline",
         "account/email": "sign in email change address verification code",
@@ -6856,13 +6925,16 @@
       "signInEmail": "Sign-in email",
       "deleteAccount": "Delete account",
       "accountAccess": "Account access",
-      "moduleCrm": "CRM",
-      "moduleSocial": "Social",
+      "moduleCrm": "People",
+      "moduleSocial": "Inbox",
+      "ministryTools": "Ministry tools",
+      "moduleOptions": "{count, plural, one {# option} other {# options}}",
       "moduleNewsletter": "Newsletter",
       "moduleGiving": "Giving",
       "exportPeople": "Export people (CSV)",
       "exportOrganizations": "Export organizations (CSV)",
       "importRecords": "Import records",
+      "applicationsIntro": "Configure the tools your ministry uses. Each module has one place for its defaults.",
       "open": {
         "purchases": "Purchases and receipts",
         "saved": "Saved items",
@@ -13558,6 +13630,9 @@
     "phoneCount": "{count, plural, one {# article} other {# articles}}"
   },
   "MyNotes": {
+    "searchPlaceholder": "Search notes…",
+    "search": "Search notes",
+    "noMatch": "Nothing matches",
     "title": "My notes",
     "empty": "No notes yet",
     "emptyDescription": "Notes you write on lessons appear here.",
@@ -13566,6 +13641,9 @@
     "updated": "Updated {date, date, medium}"
   },
   "Library": {
+    "views": "Library views",
+    "viewAll": "All files",
+    "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
     "downloadsTitle": "Downloads",
     "search": "Search resources",
@@ -13967,7 +14045,16 @@
       "usual": "{multiple}× usual"
     },
     "inbox": {
-      "title": "Social inbox"
+      "title": "Social inbox",
+      "primary": "Primary",
+      "markAllRead": "Mark all read",
+      "harvest": "Harvest",
+      "settings": "Inbox settings",
+      "formerMember": "Former member",
+      "harvestRowLabel": "Harvest, {community}",
+      "channelUnread": "{count, plural, one {# new message} other {# new messages}} in {community}",
+      "harvestEmptyTitle": "You are all caught up",
+      "harvestEmpty": "Private messages and chat channels with new messages show up here."
     },
     "dashboard": {
       "title": "Social dashboard",
@@ -14240,6 +14327,7 @@
     "privacy": "Privacy and data"
   },
   "PersonalHome": {
+    "communityNew": "{count} new",
     "join": "Join",
     "forYourDay": "For your day",
     "readChapter": "Read chapter",
@@ -15747,6 +15835,9 @@
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
       "noneBody": "New gatherings will appear here.",
+      "searchPlaceholder": "Search events…",
+      "search": "Search events",
+      "noMatch": "Nothing matches",
       "details": "Event details",
       "about": "About this gathering",
       "fullPage": "Open event page",
@@ -16593,5 +16684,65 @@
     "downloadSvg": "SVG",
     "inviteSent": "The invitation was emailed. You can also share this link.",
     "noteWithoutText": "The note was created without its text."
+  },
+  "MyPrayers": {
+    "title": "Prayer",
+    "listTitle": "Prayer list",
+    "newPrayer": "New prayer",
+    "newPrayerTitle": "New prayer",
+    "editPrayer": "Edit prayer",
+    "todayTitle": "Today’s prayers",
+    "progress": "{done} of {total}",
+    "private": "Private · Only you",
+    "prayNext": "Pray next",
+    "caughtUp": "All caught up",
+    "chipsLabel": "Prayer filters",
+    "chips": {
+      "all": "All",
+      "active": "Active",
+      "answered": "Answered"
+    },
+    "answered": "Answered",
+    "prayedToday": "I prayed today",
+    "undoPrayed": "Undo prayed today",
+    "markAnswered": "Mark answered",
+    "returnToActive": "Return to active",
+    "prayerFor": "Prayer for",
+    "details": "Details",
+    "optional": "Optional",
+    "onlyYou": "Only you can see this prayer.",
+    "savePrayer": "Save prayer",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "deletePrayer": "Delete prayer",
+    "deleteTitle": "Delete this prayer?",
+    "deleteDescription": "It is removed for good. This cannot be undone.",
+    "deleteFailed": "The prayer could not be deleted. Try again.",
+    "empty": "No prayers yet",
+    "emptyDescription": "Add what you are praying for. Only you can see it.",
+    "emptyFiltered": "Nothing here",
+    "noDetails": "Personal prayer"
+  },
+  "MyChurches": {
+    "title": "Churches",
+    "search": "Search churches",
+    "searchPlaceholder": "Search by name or city",
+    "clearSearch": "Clear search",
+    "chipsLabel": "Church filters",
+    "chips": {
+      "all": "All",
+      "following": "Following"
+    },
+    "following": "Following",
+    "follow": "Follow church",
+    "unfollow": "Unfollow",
+    "detailsTitle": "Church details",
+    "serviceTimes": "Service times: {times}",
+    "website": "Website",
+    "noDetails": "Church",
+    "empty": "No churches listed yet",
+    "emptyDescription": "Verified churches that choose to be listed appear here.",
+    "emptyFollowing": "You are not following any church",
+    "emptyFiltered": "No church matches"
   }
 }

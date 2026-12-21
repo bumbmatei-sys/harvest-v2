@@ -1,0 +1,28 @@
+import { getTranslations } from "next-intl/server";
+import { getDb } from "@/db/client";
+import { pageSession } from "@/server/page-session";
+import { listPrayers } from "@/server/personal-prayers";
+import { freeCreateOptions } from "@/server/free-create";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { unifiedNavEnabled } from "@/server/unified-nav";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
+import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { PrayerScreen } from "@/components/prayer/prayer-screen";
+
+export const dynamic = "force-dynamic";
+export const metadata = { robots: { index: false, follow: false } };
+
+/** The signed-in person's private prayer list. Only they can read or write it (row-level security by user); nobody else, including a ministry's owners, sees it. */
+export default async function MyPrayers() {
+  const session = await pageSession("personal");
+  const [prayers, create] = await Promise.all([listPrayers(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "library", page: "prayer", signedIn: true, name: session.user.name, returnTo: "/account/prayer", create };
+  const brand = (await getTranslations("Invitations"))("personalBrand");
+  const rows = prayers.map((prayer) => ({ ...prayer, answeredAt: prayer.answeredAt ? new Date(prayer.answeredAt).toISOString() : null, createdAt: new Date(prayer.createdAt).toISOString() }));
+  return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName={freePhoneHeaderClass(phone.unified)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <PrayerScreen initial={rows} />
+  </DiscoverFrame>;
+}
