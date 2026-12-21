@@ -98,6 +98,8 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-toolbar { display: flex; gap: 9px; margin-bottom: 20px; }
 .st-toolbar > * { flex: 1; }
 
-.st-card > .st-item.st-plain::before { left: 15px; }
+.st-card > .st-item.st-plain::before, .st-card > .st-footer::before { left: 15px; }
+.st-footer { padding: 4px 15px 15px; }
+.st-footer .st-linkbox { margin: 0; }
 /* The role chips on the Members list: the reference's filled active chip (text colour on, inverse text). */
 .st-root [data-chip][aria-pressed="true"], .st-root [data-chip][aria-pressed="true"]:hover { border-color: var(--st-text); background: var(--st-text); color: var(--st-bg); }

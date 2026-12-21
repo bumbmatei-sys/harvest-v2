@@ -19,7 +19,7 @@ export type SettingsListRow = RowBase & (
   | { kind: "switch"; checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean }
   | { kind: "value" }
 );
-export type SettingsListGroup = { id: string; /** The small muted heading; omit for an unlabelled card (Sign out). */ label?: string; rows: SettingsListRow[] };
+export type SettingsListGroup = { id: string; /** Extra content inside the card under the rows (the calendar link). Reference style only. */ footer?: React.ReactNode; /** The small muted heading; omit for an unlabelled card (Sign out). */ label?: string; rows: SettingsListRow[] };
 
 const row = "min-h-14 w-full rounded-none border-x-0 border-t-0 px-4 text-start last:border-b-0";
 const tile = "size-8 rounded-md border bg-muted text-muted-foreground";
@@ -82,7 +82,7 @@ export function SettingsList({ groups, className }: { groups: readonly SettingsL
       const heading = `${base}-${group.id}`;
       return <section key={group.id} aria-labelledby={group.label ? heading : undefined} className="st-group" data-settings-group={group.id}>
         {group.label && <h2 id={heading} className="st-group-title">{group.label}</h2>}
-        <div className="st-card">{group.rows.map((item) => <ReferenceRow key={item.id} item={item} />)}</div>
+        <div className="st-card">{group.rows.map((item) => <ReferenceRow key={item.id} item={item} />)}{group.footer && <div className="st-footer">{group.footer}</div>}</div>
       </section>;
     })}
   </div>;
