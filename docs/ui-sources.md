@@ -1929,3 +1929,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 ### R5-8 Calendar (20 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Calendar). `src/components/calendar/personal-calendar.tsx` is composed from existing parts only: shared `PhoneListHead` (month heading, round previous, Today, next and add buttons, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for a reminder and the form, shadcn `Button`, `Field`, `Input`, `Alert`, `Skeleton`, `EmptyState` and `ConfirmDialog`. The week strip is shadcn-token buttons (no new component). The page (`src/app/account/calendar/page.tsx`) uses the free app's frame like `/account/prayer`.
+
+### R4 Ministry Reports unified phone (21 Dec 2026)
+
+No new kit item. Composed strictly from existing shadcn primitives and shared Harvest phone-nav components (`PhoneListHead`, `PhoneMoreSheet`, `phoneSheetOption`, `ChipRow`, `Input`, `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `ItemSeparator`, `AppTile`, `StatusBadge`, `EmptyState`, `Alert`, `Button`) reusing the existing `ReportBarsCard` and `ReportStagesCard` components inside expandable breakdown rows. Rendered in `src/components/crm/reports/reports-phone-unified.tsx` only when `useUnifiedPhone()` is true; desktop and legacy phone layouts in `src/components/crm/reports/reports-view.tsx` stay untouched.

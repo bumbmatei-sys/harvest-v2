@@ -11,8 +11,10 @@ import { ReportBarsCard } from "@/components/charts/lazy-charts";
 import { ReportPeriodTabs } from "@/components/crm/reports/report-period-tabs";
 import { ReportExportButton } from "@/components/crm/reports/report-export-button";
 import { ReportPhoneBar, type ReportExport } from "@/components/crm/reports/report-phone-bar";
+import { ReportsPhoneUnified } from "@/components/crm/reports/reports-phone-unified";
 import { ReportStagesCard } from "@/components/crm/reports/report-stages-card";
 import { ReportStatCards, type ReportStat } from "@/components/crm/reports/report-stat-cards";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { reportSources, type ReportPeriod } from "@/lib/crm-reports";
 import type { CrmReport } from "@/server/crm-reports";
 
@@ -24,6 +26,7 @@ type State = { report: CrmReport; loading: boolean; failed: boolean };
  */
 export function ReportsView({ tenantId, initial }: { tenantId: string; initial: CrmReport }) {
   const t = useTranslations("CrmReports"), format = useFormatter();
+  const unifiedPhone = useUnifiedPhone();
   const [period, setPeriod] = useState<ReportPeriod>(initial.period), [state, setState] = useState<State>({ report: initial, loading: false, failed: false });
   // The last (period, attempt) fetched; the server already rendered the first one. Keyed rather than a "first run" flag, so a repeated mount effect
   // (React StrictMode in development) does not refetch and dim a page that is already showing the right report.
@@ -68,6 +71,24 @@ export function ReportsView({ tenantId, initial }: { tenantId: string; initial: 
   ];
   const quiet = deals.created === 0 && tasks.completed === 0 && tasks.open === 0 && (!contacts || contacts.added === 0);
   const sources = contacts ? reportSources.map((source) => contacts.sources.find((row) => row.source === source)!) : [];
+
+  if (unifiedPhone) {
+    return (
+      <ReportsPhoneUnified
+        tenantId={tenantId}
+        report={report}
+        period={period}
+        ready={ready}
+        failed={state.failed}
+        stats={stats}
+        sources={sources}
+        quiet={quiet}
+        exports={phoneExports}
+        onPeriod={choosePeriod}
+        onRetry={() => setAttempt((count) => count + 1)}
+      />
+    );
+  }
 
   return <div className="flex flex-col gap-6" data-testid="reports-page" data-period={report.period} data-scope={report.scope} data-ready={ready ? "true" : undefined} aria-busy={!ready || undefined}>
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 max-lg:sr-only">
