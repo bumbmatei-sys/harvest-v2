@@ -122,6 +122,8 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
     await expect(home.locator("[data-home-verse] a")).toHaveAttribute("href", /^\/bible\?v=KJV&ref=(JHN\.1|PSA\.23)&verse=\d+$/);
     await expect(home.locator("[data-home-communities] [data-home-join]")).toHaveAttribute("href", "/discover?type=community");
     await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toHaveAttribute("href", `/communities/${slug}/forum`);
+    // The community row's "N new" badge counts that community's unread notices (the bell's own source).
+    await expect(home.locator("[data-home-communities] [data-community-new]")).toHaveText(/^\d+ new$/);
     // The bell: a dot and the unread count in its name; it opens the notifications on the page.
     await expect(home.locator("[data-home-bell]")).toHaveAccessibleName(/^Notifications, \d+ unread$/);
     await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeVisible();

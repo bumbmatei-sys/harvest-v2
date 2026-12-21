@@ -137,9 +137,21 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   expect((await page.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+  // Synthetic unread notices for the bell's dot.
+  await page.route("**/api/account/notifications/unread", (route) => route.fulfill({ json: { unread: 2 } }));
   await page.goto("/account/welcome");
   const row = page.locator("[data-phone-header-row]");
   await expect(row.locator("[data-phone-destination]")).toHaveText("Personal");
+  // The reference's header: the gradient avatar with the online dot, the Home mark as the same avatar, the bell with its count and dot, and the dock's Discover magnifier and Connect chat bubble.
+  await expect(row.locator("[data-phone-account] [data-online]")).toBeVisible();
+  await expect(row.getByRole("link", { name: "Notifications, 2 unread" }).locator("[data-unread-dot]")).toBeVisible();
+  expect(await row.locator("[data-phone-account] span[aria-hidden='true']").first().evaluate((node) => getComputedStyle(node).backgroundImage)).toContain("linear-gradient");
+  // The customize button beside the search pill opens the personal Home's own Customize sheet.
+  await page.locator("[data-phone-customize]").click();
+  await expect(page.getByRole("dialog", { name: "Customize Home" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-phone-tabs] [data-phone-tab='discover'] svg")).toHaveClass(/lucide-search/);
+  await expect(page.locator("[data-phone-tabs] [data-phone-tab='connect'] svg")).toHaveClass(/lucide-message-square/);
   await expect(page.locator("[data-phone-search-row] [data-phone-search]")).toBeVisible();
   await expect(page.locator("[data-phone-page-sheet]")).toHaveCount(0);
   expect(await small(page, "[data-free-phone-header]")).toEqual([]);
