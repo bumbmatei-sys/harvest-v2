@@ -57,7 +57,7 @@ export function DownloadsList({ available, user }: { available: string[]; user: 
       : <>
         <ResourceFilters query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} placeholder={t("searchDownloads")} />
         {visible.length
-          ? <PhoneItemList label={t("downloadsTitle")} items={visible.map((file) => ({
+          ? <PhoneItemList flat label={t("downloadsTitle")} items={visible.map((file) => ({
             id: file.key, icon: <ResourceIcon resource={file} />, title: file.name, href: resourceHref(file), openLabel: t("openNamed", { name: file.name }),
             meta: t("line", { item: file.itemTitle, size: size(file.size) }), data: { "data-download": file.key },
             actions: <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("removeNamed", { name: file.name })} onClick={() => void remove(file)}>

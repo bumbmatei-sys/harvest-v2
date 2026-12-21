@@ -30,7 +30,7 @@ export function ResourceFilters({ query, onQuery, filter, onFilter, placeholder 
   const t = useTranslations("Library");
   const chip = (id: KindFilter, label: string) => ({ id, label, active: filter === id, onSelect: () => onFilter(id) });
   return <>
-    <InputGroup className="h-11 rounded-xl shadow-soft">
+    <InputGroup className="h-11 rounded-[12px] border-0 bg-[var(--hv-search-fill,var(--muted))] shadow-none">
       <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
       <InputGroupInput type="search" className="h-11" value={query} onChange={(event) => onQuery(event.target.value)} placeholder={placeholder} aria-label={placeholder} />
     </InputGroup>
@@ -58,7 +58,7 @@ export function ResourcesList({ resources, user }: { resources: MyResource[]; us
     <ResourceFilters query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} placeholder={t("search")} />
     <p className="text-sm text-muted-foreground" aria-live="polite">{t("count", { count: visible.length })}</p>
     {visible.length
-      ? <PhoneItemList label={t("resourcesTitle")} items={visible.map((resource) => ({
+      ? <PhoneItemList flat label={t("resourcesTitle")} items={visible.map((resource) => ({
         id: resource.key, icon: <ResourceIcon resource={resource} />, title: resource.name, href: resourceHref(resource), openLabel: t("openNamed", { name: resource.name }),
         badge: saved.has(resource.key) ? <Badge variant="secondary">{t("savedBadge")}</Badge> : undefined,
         meta: resource.size === null ? resource.itemTitle : t("line", { item: resource.itemTitle, size: size(resource.size) }),

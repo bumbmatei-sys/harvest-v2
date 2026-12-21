@@ -77,6 +77,7 @@ export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
   ministry: ["public", "branding", "locations"],
+  help: ["faq", "start"],
   privacy: ["data"],
   modules: ["crm", "social", "newsletter", "giving"],
   members: ["member", "invitations", "ownership"],

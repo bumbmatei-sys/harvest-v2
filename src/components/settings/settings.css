@@ -99,6 +99,8 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-toolbar > * { flex: 1; }
 
 .st-card > .st-item.st-plain::before, .st-card > .st-footer::before { left: 15px; }
+.st-pad { position: relative; }
+.st-card > .st-pad::before { left: 15px; }
 .st-footer { padding: 4px 15px 15px; }
 .st-footer .st-linkbox { margin: 0; }
 /* The role chips on the Members list: the reference's filled active chip (text colour on, inverse text). */

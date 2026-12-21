@@ -911,6 +911,8 @@
     "current": "Current plan",
     "comingSoon": "Coming soon",
     "freeForever": "Free forever. No card needed.",
+    "freePrice": "$0",
+    "perMonth": "/ month",
     "billing": {
       "monthly": "Billed monthly",
       "yearly": "Billed yearly"
@@ -6418,6 +6420,15 @@
       "city": "City",
       "country": "Country"
     },
+    "help": {
+      "getHelp": "Get help",
+      "accounts": "Harvest accounts",
+      "explore": "Explore Harvest",
+      "profile": "Complete your profile",
+      "preferences": "Set your preferences",
+      "notifications": "Manage notifications",
+      "ministry": "Explore ministry settings"
+    },
     "calendar": {
       "intro": "Subscribe to Harvest events from your personal calendar.",
       "subscription": "Calendar subscription",
@@ -6666,6 +6677,8 @@
       "members/member": "Member",
       "members/invitations": "Invitations",
       "members/ownership": "Ownership",
+      "help/faq": "Frequently asked questions",
+      "help/start": "Getting started",
       "ministries/membership": "Membership",
       "privacy/data": "Personal data",
       "connections/social": "Social media",
@@ -6823,6 +6836,8 @@
         "connections/network": "church network linked churches link unlink request directory",
         "connections/referrals": "referral liaison contact staff linked churches",
         "members/member": "member person role access collaborator remove leave",
+        "help/faq": "questions answers faq help courses communities notes data",
+        "help/start": "start begin first steps profile preferences notifications",
         "ministries/membership": "membership role leave ministry church",
         "privacy/data": "personal data download export delete account response preferences",
         "modules/crm": "people crm fields pipelines custom fields stages",
@@ -13591,6 +13606,9 @@
     "updated": "Updated {date, date, medium}"
   },
   "Library": {
+    "views": "Library views",
+    "viewAll": "All files",
+    "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
     "downloadsTitle": "Downloads",
     "search": "Search resources",
@@ -16601,5 +16619,27 @@
     "emptyDescription": "Add what you are praying for. Only you can see it.",
     "emptyFiltered": "Nothing here",
     "noDetails": "Personal prayer"
+  },
+  "MyChurches": {
+    "title": "Churches",
+    "search": "Search churches",
+    "searchPlaceholder": "Search by name or city",
+    "clearSearch": "Clear search",
+    "chipsLabel": "Church filters",
+    "chips": {
+      "all": "All",
+      "following": "Following"
+    },
+    "following": "Following",
+    "follow": "Follow church",
+    "unfollow": "Unfollow",
+    "detailsTitle": "Church details",
+    "serviceTimes": "Service times: {times}",
+    "website": "Website",
+    "noDetails": "Church",
+    "empty": "No churches listed yet",
+    "emptyDescription": "Verified churches that choose to be listed appear here.",
+    "emptyFollowing": "You are not following any church",
+    "emptyFiltered": "No church matches"
   }
 }
