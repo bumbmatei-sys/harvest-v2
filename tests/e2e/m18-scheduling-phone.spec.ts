@@ -6,6 +6,7 @@ import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M18: natural posting times on a schedule (the switch in the schedule form, and queue posts placed a few minutes into the slot),
 // and "times usual" on top posts in phone analytics. 390 and 360 in light and dark; desktop 1440 keeps working. Synthetic data and the local test
@@ -24,7 +25,14 @@ async function tapTargets(scope: Locator, name: string) {
     const box = await item.boundingBox();
     // A switch's hit area is its label row (44px); the thumb itself is the kit's size.
     if ((await item.getAttribute("role")) === "switch") { const row = await item.locator("xpath=..").boundingBox(); if (row) expect(row.height, `${name}: switch row`).toBeGreaterThanOrEqual(43.5); continue; }
-    if (box) expect(box.height, `${name}: ${await item.getAttribute("aria-label") ?? await item.innerText().catch(() => "")}`).toBeGreaterThanOrEqual(43.5);
+    // A unified-phone chip is 31px tall with an absolutely placed ::after that extends its hit area (globals.css); count that extension.
+    const height = box && await item.evaluate((element, own) => {
+      const style = getComputedStyle(element, "::after");
+      if (style.position !== "absolute" || style.content === "none" || style.content === "normal" || style.pointerEvents === "none" || getComputedStyle(element).position === "static") return own;
+      const top = parseFloat(style.top), bottom = parseFloat(style.bottom);
+      return Number.isNaN(top) || Number.isNaN(bottom) ? own : Math.max(own, own - Math.min(top, 0) - Math.min(bottom, 0));
+    }, box.height);
+    if (box) expect(height, `${name}: ${await item.getAttribute("aria-label") ?? await item.innerText().catch(() => "")}`).toBeGreaterThanOrEqual(43.5);
   }
 }
 async function check(page: Page, name: string, width: number, scheme: string, scope: Locator) {
@@ -59,6 +67,15 @@ async function adminDb() {
   return admin;
 }
 
+async function openPostingTimes(page: Page) {
+  if (unifiedNavOn) {
+    await page.locator("[data-phone-more]:visible").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Posting times" }).click();
+    return;
+  }
+  await page.getByTestId("queue-posting-times").click();
+}
+
 test("natural posting times: the schedule switch on phones, queue posts a few minutes into the slot; desktop keeps the dialog", async ({ page }) => {
   test.setTimeout(600_000);
   await mkdir(shots, { recursive: true });
@@ -78,7 +95,7 @@ test("natural posting times: the schedule switch on phones, queue posts a few mi
     await phone(page, width, scheme);
     await page.goto(url);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
-    await page.getByTestId("queue-posting-times").click();
+    await openPostingTimes(page);
     const sheet = page.getByTestId("phone-schedule-sheet");
     await sheet.getByRole("button", { name: /Ministry schedule/ }).click();
     const toggle = sheet.getByRole("switch", { name: "Natural posting times" });
@@ -93,7 +110,7 @@ test("natural posting times: the schedule switch on phones, queue posts a few mi
   // Turn it on through the phone form and save through the real route.
   await phone(page, 390, "light");
   await page.goto(url);
-  await page.getByTestId("queue-posting-times").click();
+  await openPostingTimes(page);
   const sheet = page.getByTestId("phone-schedule-sheet");
   // A new schedule starts with natural times off, as the stored default.
   await sheet.getByRole("button", { name: "New schedule" }).click();

@@ -1946,6 +1946,10 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 
 No new kit item. Layout source: the approved `ui-rework` unified phone tool list pattern (`title · search · chips · list · •••`, matching `ledger-phone-rows.tsx` from #650). `src/components/fundraising/fundraising-list.tsx` and `src/components/giving/recurring-givers.tsx` render flat rows only when `useUnifiedPhone()` is true, composing existing shadcn and shared phone-nav components (`ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile` rose tone, `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `InputGroup`, `DropdownMenu`, `Button`, `EmptyState`). Desktop and legacy phone layouts remain unchanged; finance ledger rows (`src/components/giving/ledger-*.tsx`) were not modified.
 
+### R4 Social planner/posts list on unified phone (21 Dec 2026)
+
+No new kit item. Layout source: the unified phone tool list pattern (`title · search · chips · list · •••`, matching `PhoneListHead` / `campaigns-list.tsx` / `r4-projects`). `src/components/social/phone/phone-queue-unified.tsx` is rendered from `src/components/social/planner.tsx` only when `useUnifiedPhone()` is true (leaving desktop and legacy phone `PhoneQueue` untouched). It composes existing shadcn and shared phone-nav parts only: `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `AppTile`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `Input`, `Button`, `Alert`, `Skeleton`, `EmptyState`, `StatusBadge`, and `PlatformLogo`. It reuses the existing Social planner data, schedule switcher, compose link, draft links, and post detail dialog.
+
 ### R4 Website / Blog articles (21 Dec 2026)
 
 No new kit item. Reuses the unified-phone flat row pattern from `list-block7` (already approved 2026-12-05 for ministry administration screens and used by `LedgerPhoneRows`). `src/components/blog/blog-phone-rows.tsx` is composed from existing shared parts only: shadcn `ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile` (Website teal tone), and `StatusBadge`. `src/components/blog/blog-list.tsx` renders `BlogPhoneRows` only when `useUnifiedPhone()` is true, keeping the legacy phone `PhoneItemList` and desktop `DataTable` unchanged, and reuses the existing `PhoneListHead`, `InputGroup`, `ChipRow`, `PhoneMoreSheet`, `PhoneRoundButton`, and `EmptyState`.
@@ -1957,6 +1961,10 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 ### R4 Store / Products unified phone list (21 Dec 2026)
 
 No new kit item. Layout follows the unified phone tool list pattern (`title · search · chips · list · •••`) on `ui-rework`. `src/components/catalog/catalog-list.tsx` renders flat divided rows only when `useUnifiedPhone()` is true, leaving desktop and legacy phone unchanged. Composed from existing parts only: shared `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `AppTile` (as `CatalogCover` fallback), `StatusBadge`, `EmptyState`, shadcn `ItemGroup` / `Item` / `ItemMedia` / `ItemContent` / `ItemTitle` / `ItemDescription` / `ItemActions`, and `Input`.
+
+### R4 Ministry Reports unified phone (21 Dec 2026)
+
+No new kit item. Composed strictly from existing shadcn primitives and shared Harvest phone-nav components (`PhoneListHead`, `PhoneMoreSheet`, `phoneSheetOption`, `ChipRow`, `Input`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `EmptyState`, `Alert`, `Button`) with `ul[data-phone-rows]` lists reusing the existing `ReportBarsCard` and `ReportStagesCard` components inside expandable breakdown rows. Rendered in `src/components/crm/reports/reports-phone-unified.tsx` only when `useUnifiedPhone()` is true; desktop and legacy phone layouts in `src/components/crm/reports/reports-view.tsx` stay untouched.
 
 ### R5 Saved / Pins (21 Dec 2026)
 

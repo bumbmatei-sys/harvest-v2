@@ -5,7 +5,8 @@ import { origin, signIn } from "./helpers/session";
 import { ministryOwnedBy } from "./helpers/ministry";
 import { expectFullWidthShell } from "./helpers/layout";
 import { settleForAxe } from "./helpers/settle";
-import { openPage } from "./helpers/unified-nav";
+import { smallTouchTargets } from "./helpers/touch-targets";
+import { openPage, unifiedNavOn } from "./helpers/unified-nav";
 
 // CRM reports browser proof: figures from seeded data, role scopes, period switching by keyboard, the "fewer than 5" display, access denial,
 // and axe plus overflow checks at 360, 768 and 1280 in light and dark. Run it with and without HARVEST_SHELL_MODES=disabled.
@@ -118,15 +119,25 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   }
   await setMode(page, "light");
   await page.setViewportSize({ width: 360, height: 800 });
-  // Phones (phone batch 2, 10 Dec 2026): one period button opens the five periods as 44px menu items.
-  const periodButton = page.locator("[data-report-period-button]");
-  expect((await periodButton.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-  await periodButton.click();
-  for (const period of ["last7", "last30", "last90", "thisMonth", "lastMonth"]) {
-    const box = await page.getByTestId(`phone-period-${period}`).boundingBox();
-    expect(box!.height, period).toBeGreaterThanOrEqual(43.5);
+  if (unifiedNavOn) {
+    // R4 unified phone: the five periods are horizontal chips, each a 44px target (31px chip plus its ::after hit extension, counted by the shared check).
+    const chips = page.locator("[data-reports-unified]").getByRole("navigation", { name: "Reporting period" });
+    await expect(chips.getByRole("button")).toHaveText(["7 days", "30 days", "90 days", "This month", "Last month"]);
+    for (const label of ["7 days", "30 days", "90 days", "This month", "Last month"]) {
+      await chips.getByRole("button", { name: label }).scrollIntoViewIfNeeded();
+      expect(await smallTouchTargets(page, { scope: '[data-reports-unified] nav[aria-label="Reporting period"]', heightOnly: true }), label).toEqual([]);
+    }
+  } else {
+    // Phones (phone batch 2, 10 Dec 2026): one period button opens the five periods as 44px menu items.
+    const periodButton = page.locator("[data-report-period-button]");
+    expect((await periodButton.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    await periodButton.click();
+    for (const period of ["last7", "last30", "last90", "thisMonth", "lastMonth"]) {
+      const box = await page.getByTestId(`phone-period-${period}`).boundingBox();
+      expect(box!.height, period).toBeGreaterThanOrEqual(43.5);
+    }
+    await page.keyboard.press("Escape");
   }
-  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // Member: own work only, no contact sections, and three of six deals read "Fewer than 5".
