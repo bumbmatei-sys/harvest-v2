@@ -6623,7 +6623,13 @@
       "screens": {
         "public": "Public identity",
         "branding": "Branding",
-        "locations": "Locations and service times"
+        "locations": "Locations and service times",
+        "general": "General preferences"
+      },
+      "general": {
+        "regionalPreferences": "Regional preferences",
+        "timeZone": "Ministry time zone",
+        "note": "Ministry time zone is used for report periods and labels."
       },
       "fields": {
         "logo": "Logo",
@@ -6719,6 +6725,7 @@
       "ministry/public": "Public identity",
       "ministry/branding": "Branding",
       "ministry/locations": "Locations and service times",
+      "ministry/general": "General preferences",
       "members/member": "Member",
       "members/invitations": "Invitations",
       "members/ownership": "Ownership",
@@ -6877,6 +6884,7 @@
         "ministry/public": "handle address link public page publish description website email phone visibility",
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
+        "ministry/general": "general preferences time zone regional defaults ministry",
         "connections/social": "social media networks instagram facebook accounts connect connected",
         "connections/network": "church network linked churches link unlink request directory",
         "connections/referrals": "referral liaison contact staff linked churches",
