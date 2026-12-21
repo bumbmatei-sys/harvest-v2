@@ -5856,6 +5856,39 @@ export const personalNotes = pgTable("personal_notes", {
   primaryKey({ columns: [t.userId, t.id] }),
   foreignKey({ columns: [t.userId, t.folderId], foreignColumns: [noteFolders.userId, noteFolders.id] }),
 ]);
+// Personal prayers (migration 0264, R5-5): private to the person, row-level security by user. `lastPrayedOn` is the person's own calendar day of "I prayed today".
+export const personalPrayers = pgTable("personal_prayers", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").defaultRandom().notNull(),
+  title: text("title").notNull(),
+  body: text("body").default("").notNull(),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+  lastPrayedOn: date("last_prayed_on", { mode: "string" }),
+  version: integer("version").default(1).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.id] }), index("personal_prayers_user_idx").on(t.userId, t.createdAt.desc()),
+  check("personal_prayers_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_prayers_body", sql`char_length(${t.body}) <= 5000`)]);
+// Churches a person follows (migration 0265, R5-6): private to the person, row-level security by user. Rows are added only by `church_follow()`, which checks that the church is
+// in the verified directory; the app role cannot insert directly.
+export const churchFollows = pgTable("church_follows", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tenantId: uuid("tenant_id").notNull().references(() => churchDirectoryEntries.tenantId, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.tenantId] }), index("church_follows_tenant_idx").on(t.tenantId)]);
+// Personal reminders (migration 0266, R5-8): private to the person, row-level security by user. `dueOn` and `dueTime` are the person's own calendar day and clock time (no time zone), as "I prayed today".
+export const personalReminders = pgTable("personal_reminders", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").defaultRandom().notNull(),
+  title: text("title").notNull(),
+  dueOn: date("due_on", { mode: "string" }).notNull(),
+  dueTime: text("due_time"),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  version: integer("version").default(1).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.id] }), index("personal_reminders_user_due_idx").on(t.userId, t.dueOn),
+  check("personal_reminders_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_reminders_time", sql`${t.dueTime} is null or ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`)]);
 // Ministry plan (migration 0244, docs/prd/freemium-pricing-business-model.md). A ministry with no row is on the Free plan. Owners change the plan; the
 // staff override is set by operators only (no application route writes it). Read by src/server/plans.ts.
 export const ministryPlans = pgTable("ministry_plans", {

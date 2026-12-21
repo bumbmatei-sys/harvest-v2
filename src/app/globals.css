@@ -120,7 +120,6 @@
   [data-phone-shell="list"] [data-phone-list-head] > *, [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] > * { grid-column: 1 / -1; min-width: 0; margin-block: 0; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; order: -6; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; order: -5; }
-  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="picker"] { grid-column: 1 / -1; order: -5; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1; order: -4; }
   /* The round filter button sits at the row's right edge, under the + button (founder, 5 Dec 2026), not under More. */
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; justify-self: end; min-width: max-content; }

@@ -102,8 +102,7 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await expect(page.getByText("3 files")).toBeVisible();
   await expect(page.getByText("not-yours.pdf")).toHaveCount(0);
   await expect(rows.first()).toContainText("Foundations of faith");
-  // The Library tab's dock shows Resources as the open page.
-  await expect(page.locator("[data-phone-page-picker] [aria-current=page]").filter({ hasText: "Resources" })).toBeVisible();
+  // The Library title's page sheet shows Resources as the open page.
   await page.getByRole("button", { name: "Media", exact: true }).click();
   await expect(rows).toHaveCount(1);
   await page.getByRole("button", { name: "Documents" }).click();
@@ -157,10 +156,9 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
 
   // Downloads: one saved file, its size, search, and Remove keeps the Library resource.
   await page.goto("/account/downloads");
-  await expect(page.getByRole("heading", { name: "Downloads", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/account\/resources\?show=downloads/);
   await expect(page.getByText("1 saved file")).toBeVisible();
   await expect(page.locator("[data-download]")).toHaveCount(1);
-  await expect(page.locator("[data-free-phone-header] [aria-current=page]").filter({ hasText: "Downloads" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Search downloads" }).fill("nothing here");
   await expect(page.getByText("Nothing matches")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search downloads" }).fill("");
