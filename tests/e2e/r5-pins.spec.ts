@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
-import { signIn } from "./helpers/session";
+import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
@@ -37,14 +37,14 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
 
   // Create synthetic personal note, prayer, and reminder and pin each through the real APIs.
   const dueOn = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  const noteRes = await page.request.post("/api/account/notes", { data: { action: "note", title: "Sunday reflection", body: "Notes from study." } });
-  const prayerRes = await page.request.post("/api/account/prayers", { data: { action: "create", title: "Peace for family", body: "" } });
-  const reminderRes = await page.request.post("/api/account/reminders", { data: { action: "create", title: "Call mentor", dueOn } });
+  const noteRes = await page.request.post("/api/account/notes", { headers: { origin }, data: { action: "note", title: "Sunday reflection", body: "Notes from study." } });
+  const prayerRes = await page.request.post("/api/account/prayers", { headers: { origin }, data: { action: "create", title: "Peace for family", body: "" } });
+  const reminderRes = await page.request.post("/api/account/reminders", { headers: { origin }, data: { action: "create", title: "Call mentor", dueOn } });
   expect(noteRes.ok() && prayerRes.ok() && reminderRes.ok()).toBe(true);
   const [note, prayer, reminder] = await Promise.all([noteRes.json(), prayerRes.json(), reminderRes.json()]);
 
   for (const [itemType, itemId] of [["note", note.id], ["prayer", prayer.id], ["reminder", reminder.id]] as const) {
-    const pinRes = await page.request.post("/api/account/pins", { data: { itemType, itemId } });
+    const pinRes = await page.request.post("/api/account/pins", { headers: { origin }, data: { itemType, itemId } });
     expect(pinRes.ok()).toBe(true);
   }
 
