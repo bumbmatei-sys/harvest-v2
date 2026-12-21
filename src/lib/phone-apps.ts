@@ -58,7 +58,7 @@ export function appsFromGroups(groups: readonly CompactGroup[], pinnable: readon
 const under = (pathname: string, ...paths: string[]) => paths.some((path) => pathname === path || pathname.startsWith(`${path}/`) || pathname.startsWith(`${path}?`));
 /**
  * The personal grid's tools that are not pages of the free navigation: two real screens outside it (Saved, Settings) and the reference's tools with no screen yet
- * (Serving, Prayer, Churches, Calendar), shown disabled. Nothing is invented: each has a real route or none.
+ * (Serving, Prayer, Churches), shown disabled. Nothing is invented: each has a real route or none.
  */
 export function personalExtraApps(pathname: string): PhoneApp[] {
   return [
@@ -66,7 +66,7 @@ export function personalExtraApps(pathname: string): PhoneApp[] {
     { id: "serving", label: "serving", icon: HandHeart, tone: "rose", href: null, active: false, pinnable: false },
     { id: "prayer", label: "prayer", icon: HeartHandshake, tone: "violet", href: null, active: false, pinnable: false },
     { id: "churches", label: "churches", icon: Church, tone: "teal", href: null, active: false, pinnable: false },
-    { id: "calendar", label: "calendar", icon: CalendarDays, tone: "rose", href: null, active: false, pinnable: false },
+    { id: "calendar", label: "calendar", icon: CalendarDays, tone: "rose", href: "/account/calendar", active: under(pathname, "/account/calendar"), pinnable: true },
     { id: "settings", label: "settings", icon: Settings, tone: "slate", href: "/account/preferences", active: under(pathname, "/account/preferences", "/account/profile"), pinnable: true },
   ];
 }

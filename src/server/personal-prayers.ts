@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { personalPrayers as prayers } from "../db/schema";
@@ -32,6 +32,13 @@ export type Prayer = { id: string; title: string; body: string; answeredAt: Date
 /** The person's prayers, newest first. Only they can read or write them (row-level security by user). */
 export function listPrayers(db: Database, userId: string): Promise<Prayer[]> {
   return withUser(db, userId, (tx) => tx.select(columns).from(prayers).where(eq(prayers.userId, userId)).orderBy(desc(prayers.createdAt), desc(prayers.id)).limit(500));
+}
+
+/** The prayers the person last prayed on a day in a range (their own calendar days, inclusive), for the calendar. */
+export function listPrayedBetween(db: Database, userId: string, range: { from: string; to: string }): Promise<{ id: string; title: string; day: string }[]> {
+  return withUser(db, userId, async (tx) => (await tx.select({ id: prayers.id, title: prayers.title, day: prayers.lastPrayedOn }).from(prayers)
+    .where(and(eq(prayers.userId, userId), gte(prayers.lastPrayedOn, range.from), lte(prayers.lastPrayedOn, range.to)))
+    .orderBy(asc(prayers.lastPrayedOn), asc(prayers.id)).limit(500)).flatMap((row) => row.day ? [{ id: row.id, title: row.title, day: row.day }] : []));
 }
 
 export function writePrayer(db: Database, userId: string, raw: unknown) {

@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, personalNotes, personalPrayers, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, personalNotes, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import type { MatrixCase } from "./cases";
 
@@ -12,6 +12,12 @@ const ministryOwners = ["owner", "other ministry"];
 const ownsMinistry = (actor: Actor) => ministryOwners.includes(actor.label);
 
 export const accountCases: MatrixCase<Ministries>[] = [
+  { path: "/api/account/calendar", method: "GET", ...account,
+    prepare: () => ({ query: new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" }) }),
+    verify: text => expect(JSON.parse(text)).toEqual({ reminders: [], prayers: [], events: [] }) },
+  { path: "/api/account/reminders", method: "POST", ...account, tables: [personalReminders],
+    prepare: () => ({ body: { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24" } }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ title: "Synthetic reminder", dueOn: "2026-12-24", dueTime: null, version: 1 }) },
   { path: "/api/account/notes", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ folders: [], notes: [] }) },
   { path: "/api/account/notes", method: "POST", ...account, tables: [personalNotes],
