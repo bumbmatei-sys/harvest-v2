@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { pressHidden } from "./helpers/unified-nav";
+import { pressHidden, unifiedNavOn } from "./helpers/unified-nav";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -90,25 +90,48 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await page.setViewportSize({ width, height: 844 });
     const full = width === 390;
 
-    // Reports: the period button (a menu of the five periods), the scope badge and More with the CSV exports; the stat cards in pairs.
+    // Reports: on unified phone, flat summary rows, period chip row, and CSV exports in ••• sheet; legacy phone keeps period button, scope badge, More menu, and paired stat cards.
     await page.goto(`${root}/crm/reports`);
-    const bar = main.locator("[data-report-phone-bar]");
-    await expect(bar.getByRole("button", { name: "Reporting period: 30 days" })).toBeVisible();
-    await expect(main.getByRole("tablist", { name: "Reporting period" })).toBeHidden();
-    await expect(main.getByTestId("report-export-deals")).toBeHidden();
-    const cards = main.getByTestId("report-stat");
-    const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
-    expect(Math.abs(first.y - second.y)).toBeLessThan(1);
-    await checkScreen(page, "reports");
-    if (full) {
-      await bar.getByRole("button", { name: "More actions" }).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
-      await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
-      await page.keyboard.press("Escape");
-      await bar.getByRole("button", { name: "Reporting period: 30 days" }).click();
-      await page.getByRole("menuitemradio", { name: "7 days" }).click();
-      await expect(main.getByTestId("reports-page")).toHaveAttribute("data-period", "last7");
-      await expect(bar.getByRole("button", { name: "Reporting period: 7 days" })).toBeVisible();
+    if (unifiedNavOn) {
+      const unified = main.locator("[data-reports-unified]");
+      await expect(unified).toBeVisible();
+      const chips = unified.getByRole("navigation", { name: "Reporting period" });
+      await expect(chips.getByRole("button")).toHaveText(["7 days", "30 days", "90 days", "This month", "Last month"]);
+      await expect(main.getByRole("tablist", { name: "Reporting period" })).toBeHidden();
+      await expect(main.getByTestId("report-export-deals")).toBeHidden();
+      const cards = unified.getByTestId("report-stat");
+      const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+      expect(second.y).toBeGreaterThan(first.y);
+      await checkScreen(page, "reports");
+      if (full) {
+        await main.locator("[data-phone-more]").click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.getByRole("link")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
+        await checkScreen(page, "reports-more", { scope: "[role=dialog]", axe: false });
+        await page.keyboard.press("Escape");
+        await chips.getByRole("button", { name: "7 days" }).click();
+        await expect(unified).toHaveAttribute("data-period", "last7");
+        await expect(chips.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
+      }
+    } else {
+      const bar = main.locator("[data-report-phone-bar]");
+      await expect(bar.getByRole("button", { name: "Reporting period: 30 days" })).toBeVisible();
+      await expect(main.getByRole("tablist", { name: "Reporting period" })).toBeHidden();
+      await expect(main.getByTestId("report-export-deals")).toBeHidden();
+      const cards = main.getByTestId("report-stat");
+      const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+      expect(Math.abs(first.y - second.y)).toBeLessThan(1);
+      await checkScreen(page, "reports");
+      if (full) {
+        await bar.getByRole("button", { name: "More actions" }).click();
+        await expect(page.getByRole("menuitem")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
+        await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
+        await page.keyboard.press("Escape");
+        await bar.getByRole("button", { name: "Reporting period: 30 days" }).click();
+        await page.getByRole("menuitemradio", { name: "7 days" }).click();
+        await expect(main.getByTestId("reports-page")).toHaveAttribute("data-period", "last7");
+        await expect(bar.getByRole("button", { name: "Reporting period: 7 days" })).toBeVisible();
+      }
     }
 
     // Forms: the phone list header (search, More and +), All/Published/Draft pills, the count, then one card of rows with status and counts.

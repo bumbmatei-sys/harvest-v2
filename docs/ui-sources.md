@@ -1954,6 +1954,10 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 
 No new kit item. Layout follows the unified phone tool list pattern (`title · search · chips · list · •••`) on `ui-rework`. `src/components/catalog/catalog-list.tsx` renders flat divided rows only when `useUnifiedPhone()` is true, leaving desktop and legacy phone unchanged. Composed from existing parts only: shared `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `AppTile` (as `CatalogCover` fallback), `StatusBadge`, `EmptyState`, shadcn `ItemGroup` / `Item` / `ItemMedia` / `ItemContent` / `ItemTitle` / `ItemDescription` / `ItemActions`, and `Input`.
 
+### R4 Ministry Reports unified phone (21 Dec 2026)
+
+No new kit item. Composed strictly from existing shadcn primitives and shared Harvest phone-nav components (`PhoneListHead`, `PhoneMoreSheet`, `phoneSheetOption`, `ChipRow`, `Input`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `EmptyState`, `Alert`, `Button`) with `ul[data-phone-rows]` lists reusing the existing `ReportBarsCard` and `ReportStagesCard` components inside expandable breakdown rows. Rendered in `src/components/crm/reports/reports-phone-unified.tsx` only when `useUnifiedPhone()` is true; desktop and legacy phone layouts in `src/components/crm/reports/reports-view.tsx` stay untouched.
+
 ### R5 Saved / Pins (21 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Saved). `src/components/account/saved-pins.tsx` is composed from existing parts only: shared `PhoneListHead`, shadcn `InputGroup` search, `ChipRow`, `AppTile`, `Button`, `Alert` and `EmptyState`. It is rendered inside `src/components/account/saved-items.tsx` on `src/app/account/saved/page.tsx`, wired to `listPersonalPins` and `DELETE /api/account/pins` with optimistic unpin rollback and a destructive alert on failure.

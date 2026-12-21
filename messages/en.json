@@ -2087,7 +2087,13 @@
     "phone": {
       "periodButton": "Reporting period: {period}",
       "more": "More actions",
-      "exports": "Download as CSV"
+      "exports": "Download as CSV",
+      "search": "Search reports",
+      "noMatch": "No matching reports",
+      "summary": "Summary",
+      "breakdowns": "Breakdowns",
+      "expand": "Show details for {title}",
+      "collapse": "Hide details for {title}"
     },
     "pageTitle": "Reports · Harvest",
     "title": "Reports",
