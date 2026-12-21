@@ -911,6 +911,8 @@
     "current": "Current plan",
     "comingSoon": "Coming soon",
     "freeForever": "Free forever. No card needed.",
+    "freePrice": "$0",
+    "perMonth": "/ month",
     "billing": {
       "monthly": "Billed monthly",
       "yearly": "Billed yearly"
@@ -6451,6 +6453,15 @@
       "city": "City",
       "country": "Country"
     },
+    "help": {
+      "getHelp": "Get help",
+      "accounts": "Harvest accounts",
+      "explore": "Explore Harvest",
+      "profile": "Complete your profile",
+      "preferences": "Set your preferences",
+      "notifications": "Manage notifications",
+      "ministry": "Explore ministry settings"
+    },
     "calendar": {
       "intro": "Subscribe to Harvest events from your personal calendar.",
       "subscription": "Calendar subscription",
@@ -6699,8 +6710,14 @@
       "members/member": "Member",
       "members/invitations": "Invitations",
       "members/ownership": "Ownership",
+      "help/faq": "Frequently asked questions",
+      "help/start": "Getting started",
       "ministries/membership": "Membership",
-      "privacy/data": "Personal data"
+      "privacy/data": "Personal data",
+      "modules/crm": "People",
+      "modules/social": "Inbox",
+      "modules/newsletter": "Newsletter",
+      "modules/giving": "Giving"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6717,7 +6734,7 @@
       "churchNetwork": "Church network",
       "referrals": "Referrals",
       "connections": "Connections",
-      "modules": "Module setup",
+      "modules": "Applications",
       "data": "Data and migration",
       "purchases": "Purchases and receipts",
       "saved": "Saved items",
@@ -6847,8 +6864,14 @@
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
         "members/member": "member person role access collaborator remove leave",
+        "help/faq": "questions answers faq help courses communities notes data",
+        "help/start": "start begin first steps profile preferences notifications",
         "ministries/membership": "membership role leave ministry church",
         "privacy/data": "personal data download export delete account response preferences",
+        "modules/crm": "people crm fields pipelines custom fields stages",
+        "modules/social": "inbox settings social messages",
+        "modules/newsletter": "newsletter sender name address",
+        "modules/giving": "giving receipts donations",
         "members/invitations": "invite pending invitation email link revoke",
         "members/ownership": "owner transfer ownership admin accept decline",
         "account/email": "sign in email change address verification code",
@@ -6892,13 +6915,16 @@
       "signInEmail": "Sign-in email",
       "deleteAccount": "Delete account",
       "accountAccess": "Account access",
-      "moduleCrm": "CRM",
-      "moduleSocial": "Social",
+      "moduleCrm": "People",
+      "moduleSocial": "Inbox",
+      "ministryTools": "Ministry tools",
+      "moduleOptions": "{count, plural, one {# option} other {# options}}",
       "moduleNewsletter": "Newsletter",
       "moduleGiving": "Giving",
       "exportPeople": "Export people (CSV)",
       "exportOrganizations": "Export organizations (CSV)",
       "importRecords": "Import records",
+      "applicationsIntro": "Configure the tools your ministry uses. Each module has one place for its defaults.",
       "open": {
         "purchases": "Purchases and receipts",
         "saved": "Saved items",
