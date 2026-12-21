@@ -172,14 +172,24 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
     const top = (selector: string) => [...document.querySelectorAll(selector)].find((element) => element.getClientRects().length)!.getBoundingClientRect();
     return { count: top("[data-phone-count]").bottom, totals: top("[data-ledger-totals]").top, totalsBottom: top("[data-ledger-totals]").bottom, rows: top("[data-ledger-phone-rows]").top };
   });
-  expect(order.count).toBeLessThanOrEqual(order.totals);
+  // With the unified menu the count line is for screen readers only (R4), so only the earlier phone keeps the count-above-totals order.
+  if (!unifiedNavOn) expect(order.count).toBeLessThanOrEqual(order.totals);
   expect(order.totalsBottom).toBeLessThanOrEqual(order.rows);
   // Phone: Income and Expenses side by side with their trend lines; no big chart.
-  await expect(phone.locator("[data-ledger-phone-stats] [data-testid=stat-card]")).toHaveCount(2);
-  await expect(phone.locator("[data-ledger-phone-stats] [data-sparkline] svg")).toHaveCount(2);
-  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$400");
-  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$846");
-  await expect(phone.locator("[data-ledger-phone-stats]")).not.toContainText(".00");
+  if (unifiedNavOn) {
+    // R4 (navigation reference): one balance panel with income and expenses, no trend lines; the balance keeps its cents, income and expenses are whole amounts.
+    await expect(phone.locator("[data-ledger-balance]")).toContainText("Available balance · USD");
+    await expect(phone.locator("[data-ledger-balance]")).toContainText("$400");
+    await expect(phone.locator("[data-ledger-balance]")).toContainText("$846");
+    await expect(phone.locator("[data-ledger-phone-stats] [data-testid=stat-card]")).toHaveCount(0);
+    await expect(phone.getByRole("heading", { name: "Transactions", level: 2 })).toBeVisible();
+  } else {
+    await expect(phone.locator("[data-ledger-phone-stats] [data-testid=stat-card]")).toHaveCount(2);
+    await expect(phone.locator("[data-ledger-phone-stats] [data-sparkline] svg")).toHaveCount(2);
+    await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$400");
+    await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$846");
+    await expect(phone.locator("[data-ledger-phone-stats]")).not.toContainText(".00");
+  }
   await expect(phone.locator("[data-ledger-charts]")).toBeHidden();
   await audit(phone, "ledger-390", true);
   // The phone's currency choice sits in the More menu.
@@ -188,7 +198,9 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("€90");
   await phone.getByRole("navigation", { name: "Entry type" }).getByRole("button", { name: "Expenses" }).click();
   await expect(phone.locator("[data-phone-count]")).toHaveText("3 entries");
-  await phone.locator("[data-ledger-filters]").first().click();
+  // With the unified menu the filter is a row of the ••• sheet (no filter button beside the search).
+  if (unifiedNavOn) { await phone.getByRole("button", { name: "More actions" }).click(); await phone.getByRole("button", { name: "Filters", exact: true }).click(); }
+  else await phone.locator("[data-ledger-filters]").first().click();
   await expect(phone.locator("[data-ledger-filter-sheet]")).toBeVisible();
   await phone.screenshot({ path: `${dir}/ledger-390-filters-light.png` });
   await phone.keyboard.press("Escape");
