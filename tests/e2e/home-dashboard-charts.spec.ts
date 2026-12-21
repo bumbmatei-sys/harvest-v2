@@ -40,6 +40,7 @@ async function check(page: Page, name: string) {
 const day = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 // The 15th of last month (UTC, the dashboard's month math). A fixed 20 days back lands in the current month from the 21st on, so "This month" would include it.
 const lastMonthDay = () => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15)).toISOString().slice(0, 10); };
+const utcMonth = () => new Date().toISOString().slice(0, 7);
 
 test("desktop Home dashboard and campaign charts: real figures, empty states, permissions-shaped blocks, light and dark with axe", async ({ page }) => {
   test.setTimeout(600_000);
@@ -59,6 +60,8 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   await expect(main.getByTestId("report-card-home-people")).toContainText("No people yet");
   await expect(main.locator('[data-home-list="tasks"]')).toContainText("No open tasks");
 
+  // The month the gifts are dated in. The server reads "this month" when the page loads (the ministry's zone, UTC by default).
+  const seededMonth = utcMonth();
   const fund = await (await post(page, `${api}/fundraising`, { title: "Synthetic general fund", goalCents: "100000", currency: "EUR" }, { "idempotency-key": randomUUID() })).json();
   for (const [n, amount, date] of [[1, "10000", day()], [2, "15000", lastMonthDay()], [3, "25000", lastMonthDay()], [4, null, null], [5, null, null]] as const) {
     const person = await (await post(page, `${api}/contacts`, { name: `Synthetic Supporter ${n}`, email: `dash-${n}-${randomUUID().slice(0, 6)}@example.invalid` })).json();
@@ -79,6 +82,8 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   expect((await post(page, `${capi}/budget/expenses`, { spentOn: day(), amountCents: "125000", category: "venue", description: "Synthetic hall deposit" })).status()).toBe(201);
 
   // Desktop Home: the KPI row, charts and lists from the server, in the kit dashboard grid.
+  // A run that crosses a UTC month boundary after seeding reads today's gift as last month's and the older two as outside both months.
+  const crossedMonth = utcMonth() !== seededMonth;
   await page.reload();
   await expect(main.locator("[data-home-kpis]")).toBeVisible();
   await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("5");
@@ -91,8 +96,8 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   const giving = main.locator("[data-home-giving-stats]");
   await expect(giving).toContainText("€500");
   await expect(giving).toContainText("Gifts3");
-  await expect(giving).toContainText("This month€100");
-  await expect(giving).toContainText("Last month€400");
+  await expect(giving).toContainText(crossedMonth ? "This month€0" : "This month€100");
+  await expect(giving).toContainText(crossedMonth ? "Last month€100" : "Last month€400");
   // The weekly table carries every figure; the range toggle shows the last 4 or 12 weeks.
   const people = main.getByTestId("report-card-home-people");
   await expect(people.getByTestId("report-table-home-people").locator("tbody tr")).toHaveCount(12);

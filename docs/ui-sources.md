@@ -1900,7 +1900,11 @@ Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the 
 
 ## Settings Connections restyle (founder, 21 Dec 2026)
 
-The Church network screen's `church-link-list.tsx` (was list-block18) and `church-outreach-card.tsx` (was stat-card17) no longer carry kit code: they are built only from the shared Settings reference chrome (`SettingsList` rows, `FieldCard` and the `st-*` tokens), so they are removed from those items' file lists in `src/lib/ui-provenance.ts`. `referral-liaisons-panel.tsx` keeps its dashboard-modal3 header and record. The social media rows (`social-networks.tsx`) are the same `SettingsList` with the existing platform logos.
+The Church network screen's `church-link-list.tsx` (was list-block18) and `church-outreach-card.tsx` (was stat-card17) no longer carry kit code: they are built only from the shared Settings reference chrome (`SettingsList` rows, `FieldCard` and the `st-*` tokens), so they are removed from those items' file lists in `src/lib/ui-provenance.ts`. `referral-liaisons-panel.tsx` keeps its dashboard-modal3 header and record; its `Command`+`UserAvatar` body was replaced by `st-group`/`st-card`/`button.st-item`. The social media rows (`social-networks.tsx`) are the same `SettingsList` with the existing platform logos.
+
+## Settings phase 3: General preferences (21 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/settings/settings-reference.html` (`case 'details'` Regional settings rows and `case 'general'`). `MinistryDetailsPage` (`src/components/settings/screens/ministry-screens.tsx`) now renders Regional settings with the shared `SettingsList` (`Locations and service times` and `General preferences`, showing the current ministry time zone). `MinistryGeneralScreen` (`ministry/general`, wired in `src/components/settings/settings-dialog.tsx` and `src/lib/settings-sections.ts`) composes only the existing `FieldCard`, `CardField`, `SavedStatus`, and shadcn `NativeSelect`, and shows only the backed setting today (`Ministry time zone`, saved through `PATCH /api/workspaces/{tenantId}/time-zone`). Unbacked controls from the reference (`Default currency`, `Default language`, `Date format`, `First day of the week`, `Default landing page`, `Getting started suggestions`) are intentionally hidden.
 
 ### Quick create A: Record gift, Follow-up, Reminder (20 Dec 2026)
 
@@ -1929,6 +1933,10 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 ### R5-8 Calendar (20 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Calendar). `src/components/calendar/personal-calendar.tsx` is composed from existing parts only: shared `PhoneListHead` (month heading, round previous, Today, next and add buttons, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for a reminder and the form, shadcn `Button`, `Field`, `Input`, `Alert`, `Skeleton`, `EmptyState` and `ConfirmDialog`. The week strip is shadcn-token buttons (no new component). The page (`src/app/account/calendar/page.tsx`) uses the free app's frame like `/account/prayer`.
+
+### R4 Events list on unified phone (21 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (unified tool list pattern: title, search pill, chips, flat list rows, `•••` sheet). `src/components/events/events-phone-rows.tsx` is composed from existing parts only: shadcn `Item` (`ItemActions`, `ItemContent`, `ItemDescription`, `ItemTitle`), Harvest `AppTile` (matching the Events app tile in `src/lib/phone-apps.ts`), `StatusBadge` (reusing `phaseTone` exported from `src/components/events/event-card.tsx`), and `joinParts`, with semantic theme tokens only. `src/components/events/events-board.tsx` renders `EventsPhoneRows` only when `useUnifiedPhone()` is true on the ministry Events list (and for the past events list under the empty state), preserving desktop and legacy phone layouts, routes, permissions, and the existing `PhoneListHead` / `PhoneMoreSheet` header unchanged.
 
 ### R5 Saved / Pins (21 Dec 2026)
 
