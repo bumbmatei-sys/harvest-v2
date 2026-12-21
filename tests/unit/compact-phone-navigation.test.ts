@@ -31,7 +31,8 @@ describe("Compact phone projection", () => {
       const actual = groups(model).flatMap(group => group.pages);
       expect(actual.map(item => item.href).sort()).toEqual(items(result.search).map(item => item.href).sort());
       expect(actual.some(item => item.id === "plans")).toBe(false);
-      expect(model.fixed.map(group => group.id)).toEqual(["home", "discover", "connect"]);
+      // Connect (the person's chats) is a screen outside the free navigation: phone-apps' personalApps adds it to the dock while its gate is open.
+      expect(model.fixed.map(group => group.id)).toEqual(["home", "discover"]);
       expect(model.tools.some(group => group.id === "more")).toBe(false);
       if (tab === "events") expect(model.selected?.id).toBe("events");
       if (!signedIn) expect(model.create).toEqual([]);
@@ -80,7 +81,7 @@ it("limits Personal creation to eligible community composers and preserves encod
   for (const signedIn of [true, false]) {
     const result = resolveFreePhoneNavigation({ tab: "home", page: "yours", signedIn, create });
     const model = resolveCompactPhone({ mode: "personal", ...result });
-    expect(model.active).toBe("connect");
+    expect(model.active).toBe("communities");
     expect(model.create.flatMap(group => group.items.map(item => item.href))).toEqual(
       signedIn ? ["/communities/test%20team/forum?new=a%26b"] : [],
     );

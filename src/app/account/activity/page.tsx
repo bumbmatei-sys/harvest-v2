@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
@@ -34,7 +35,7 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
   const [notes, courses, communities, create] = await Promise.all([catalog ? listMyNotes(db, session.user.id) : [], catalog ? listMyLearning(db, session.user.id) : [],
     communitiesEnabled() ? joinedCommunities(db, session.user.id) : [], freeCreateOptions(db, session.user.id)]);
   const rows = personalActivity({ notes, courses, communities }, kind);
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "home", page: "activity", signedIn: true, name: session.user.name, returnTo: "/account/activity", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "activity", signedIn: true, name: session.user.name, returnTo: "/account/activity", create };
   const meta = (row: PersonalActivityRow) => row.kind === "note" ? (row.course ? t("noteIn", { course: row.course }) : t("note"))
     : row.kind === "course" ? t("lessons", { count: row.completed }) : t("member");
   return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
