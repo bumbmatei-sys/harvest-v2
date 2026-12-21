@@ -5,42 +5,72 @@ import { useState, useTransition } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
 import { taskQueryParams, taskSorts, type TaskQuery } from "@/lib/crm-tasks";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Bell, Calendar, Check, ListChecks } from "lucide-react";
+import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 
-/** URL-backed task filters. Every change resets to page 1. */
-export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string }) {
-  const t = useTranslations("Tasks");
+/** Moves the list to another URL state (page 1); shared by the toolbar and the phone ••• sheet. */
+function useTaskNavigate(query: TaskQuery) {
   const router = useRouter(), pathname = usePathname();
   const [pending, startTransition] = useTransition();
-  const [text, setText] = useState(query.q), [seen, setSeen] = useState(query.q);
-  if (query.q !== seen) { setSeen(query.q); setText(query.q); }
-  function navigate(next: Partial<TaskQuery>) {
+  const navigate = (next: Partial<TaskQuery>) => {
     const value = taskQueryParams({ ...query, page: 1, ...next }).toString();
     startTransition(() => router.push(value ? `${pathname}?${value}` : pathname));
-  }
+  };
+  return { navigate, pending };
+}
+
+/** The phone ••• sheet (reference): the add first, then the assignee choice and reset. Drawn only with the unified menu. */
+export function TaskMoreSheet({ query, members, currentUserId, title }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string; title: string }) {
+  const t = useTranslations("Tasks");
+  const { navigate } = useTaskNavigate(query);
+  const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
+  return <PhoneMoreSheet title={title}>
+    <div className="flex flex-col gap-3 py-3">
+      <NativeSelect aria-label={t("filterAssignee")} value={query.assignee === currentUserId ? "me" : query.assignee} onChange={(event) => navigate({ assignee: event.target.value })} className="h-11 w-full">
+        <NativeSelectOption value="me">{t("assignedToMe")}</NativeSelectOption><NativeSelectOption value="any">{t("anyone")}</NativeSelectOption><NativeSelectOption value="none">{t("unassigned")}</NativeSelectOption>
+        {members.filter((member) => member.id !== currentUserId).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}
+      </NativeSelect>
+      {filtered && <PhoneSheetClose asChild><Button type="button" variant="outline" className="min-h-11" onClick={() => navigate({ assignee: "me", status: "open", due: "", related: "", q: "" })}>{t("resetFilters")}</Button></PhoneSheetClose>}
+    </div>
+  </PhoneMoreSheet>;
+}
+
+/** URL-backed task filters. Every change resets to page 1. */
+export function TaskToolbar({ query, members, currentUserId, counts }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string; /** The four phone cards; each opens the list with that chip. */ counts?: { today: number; overdue: number; upcoming: number; done: number } }) {
+  const t = useTranslations("Tasks");
+  const { navigate, pending } = useTaskNavigate(query);
+  const pathname = usePathname();
+  const [text, setText] = useState(query.q), [seen, setSeen] = useState(query.q);
+  if (query.q !== seen) { setSeen(query.q); setText(query.q); }
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   const [sortKey, descending] = [query.sort.replace(/^-/, ""), query.sort.startsWith("-")];
   // Phone list (prototype, founder 3 Dec 2026): Today, Upcoming, All and Completed chips with a round filter button (assignee, reset), under the
   // search (the page's PhoneListHead, founder 5 Dec 2026); the status, due, link and sort selects stay on wider screens.
-  const chip = query.status === "done" ? "done" : query.due === "today" ? "today" : query.due === "upcoming" ? "upcoming" : query.due === "" && query.status === "open" ? "all" : "";
+  const chip = query.status === "done" ? "done" : query.due === "today" ? "today" : query.due === "overdue" ? "overdue" : query.due === "upcoming" ? "upcoming" : query.due === "" && query.status === "open" ? "all" : "";
   const assigneeSelect = <NativeSelect aria-label={t("filterAssignee")} value={query.assignee === currentUserId ? "me" : query.assignee} onChange={(event) => navigate({ assignee: event.target.value })} className="h-9 w-40">
       <NativeSelectOption value="me">{t("assignedToMe")}</NativeSelectOption><NativeSelectOption value="any">{t("anyone")}</NativeSelectOption><NativeSelectOption value="none">{t("unassigned")}</NativeSelectOption>
       {members.filter((member) => member.id !== currentUserId).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}
     </NativeSelect>;
   const reset = () => { setText(""); navigate({ assignee: "me", status: "open", due: "", related: "", q: "" }); };
   return <div {...phoneListFlat} className="flex flex-wrap items-center gap-2" aria-busy={pending} data-density="compact">
-    <div {...phoneListSlot("chips")} className="hidden min-w-0 basis-full items-center gap-2 phone-list:flex">
+    <div {...phoneListSlot("chips")} className="hidden min-w-0 basis-full items-center gap-2 phone-list:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:items-stretch [[data-unified-phone]_&]:gap-3">
+    {counts && <PhoneQuickCards className="hidden w-full [[data-unified-phone]_&]:grid" columns={2} data-phone-quick="" attribute="data-task-quick-card"
+      cards={([["today", ListChecks, "violet", { status: "open", due: "today" }], ["overdue", Bell, "rose", { status: "open", due: "overdue" }], ["upcoming", Calendar, "orange", { status: "open", due: "upcoming" }], ["done", Check, "green", { status: "done", due: "" }]] as const)
+        .map(([id, icon, tone, next]) => ({ id, label: t(`phoneChip.${id}`), count: counts[id], icon, tone, href: `${pathname}?${taskQueryParams({ ...query, page: 1, ...next }).toString()}` }))} />}
     <ChipRow label={t("phoneChips")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={([
-      ["today", { status: "open", due: "today" }], ["upcoming", { status: "open", due: "upcoming" }], ["all", { status: "open", due: "" }], ["done", { status: "done", due: "" }],
+      ["all", { status: "open", due: "" }], ["today", { status: "open", due: "today" }], ["overdue", { status: "open", due: "overdue" }], ["upcoming", { status: "open", due: "upcoming" }], ["done", { status: "done", due: "" }],
     ] as const).map(([id, next]) => ({ id, label: t(`phoneChip.${id}`), active: chip === id, onSelect: () => navigate(next) }))} />
     {/* The assignee choice and reset live in a filter sheet behind a round button at the end of the chips (prototype). */}
     <Sheet>
-      <SheetTrigger asChild><PhoneRoundButton label={t("phoneFilters")} data-task-filters><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></SheetTrigger>
+      <SheetTrigger asChild><PhoneRoundButton label={t("phoneFilters")} data-task-filters className="[[data-unified-phone]_&]:hidden"><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></SheetTrigger>
       <SheetContent side="bottom" aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto">
         <SheetHeader className="pb-0"><SheetTitle>{t("phoneFilters")}</SheetTitle></SheetHeader>
         <div className="flex flex-col gap-3 px-4 pb-4 [&_select]:h-11 [&_select]:w-full [&_[data-slot=native-select-wrapper]]:w-full">
