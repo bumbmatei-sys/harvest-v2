@@ -1,7 +1,7 @@
 /** Reuse only: the shared SettingsList rows (list-block2 and list-block3, approved 2026-12-05), the shared ConfirmDialog behind Sign out everywhere and the existing screens each row opens. Settings layout restructure (founder reference docs/design/settings/settings-reference.html, 18 Dec 2026); no kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { BellRing, Bookmark, CircleHelp, Database, Download, Inbox, FileDown, FileUp, LogOut, Mail, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
+import { BellRing, Bookmark, Building2, CircleHelp, Database, Download, Inbox, KeyRound, LogOut, Mail, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Upload, User, Users, Workflow } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -93,17 +93,23 @@ export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; 
   return <div className="max-w-xl" data-settings-screen="applications"><p className="st-intro">{t("panels.applicationsIntro")}</p><SettingsList groups={[rows("tools", list, t("panels.ministryTools"))]} /></div>;
 }
 
-/** Data and migration: the CRM export and the CRM import screen. (Other exports, Recently deleted and the retention setting have no backing yet.) */
-export function DataPanel({ shell }: { shell: SettingsShell }) {
+/**
+ * Data and security, as far as it works today: Export (people and organizations as CSV), Import (the CRM import screen) and, for the owner, Administration with
+ * Transfer ownership (the Ownership screen). Activity and audit history, Recently deleted, retention and Delete ministry have no backing yet and are not shown.
+ */
+export function DataPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog.panels");
   const tenant = shell.tenantId;
   if (!tenant) return null;
-  return <div className="max-w-xl"><SettingsList groups={[rows("crm-data", [
+  return <div className="max-w-xl"><SettingsList groups={[
     // The export routes answer with a CSV file (Content-Disposition), so a download link click saves it and leaves this page where it is.
-    { id: "export-people", kind: "open", icon: FileDown, label: t("exportPeople"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=person`) },
-    { id: "export-organizations", kind: "open", icon: FileDown, label: t("exportOrganizations"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=company`) },
-    ...(can(shell.role ?? "", "crm:import") ? [{ id: "import", kind: "link" as const, icon: FileUp, label: t("importRecords"), href: `/workspaces/${tenant}/crm/imports` }] : []),
-  ], t("moduleCrm"))]} /></div>;
+    rows("export", [
+      { id: "export-people", kind: "open", icon: User, label: t("exportPeople"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=person`) },
+      { id: "export-organizations", kind: "open", icon: Building2, label: t("exportOrganizations"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=company`) },
+    ], t("exportGroup")),
+    ...(can(shell.role ?? "", "crm:import") ? [rows("import", [{ id: "import", kind: "link", icon: Upload, label: t("importRecords"), href: `/workspaces/${tenant}/crm/imports` }], t("importGroup"))] : []),
+    ...(shell.role === "owner" ? [rows("administration", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, label: t("transferOwnership"), onSelect: () => onOpen("members/ownership") }], t("administration"))] : []),
+  ]} /></div>;
 }
 
 /** Purchases and receipts, Saved items and Help: rows into the personal pages that exist. */
