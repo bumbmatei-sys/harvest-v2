@@ -248,6 +248,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
         id: value,
         label: t(`views.${value}`),
         active: view === value,
+        testId: `view-${value}`,
         onSelect: () => go({ view: value === "month" ? null : value }),
       }));
       return <div className="space-y-3" data-testid="calendar" data-view={view} data-calendar-unified="">
