@@ -5,7 +5,7 @@ import { defineStatusTones } from "@/lib/status-tone";
 import { eventPhase, formatDay, formatTimeRange, type EventItem } from "@/lib/event-view";
 import { cn } from "@/lib/utils";
 
-const phaseTone = defineStatusTones({ draft: "pending", cancelled: "danger", ended: "neutral", live: "success", upcoming: "info" });
+export const phaseTone = defineStatusTones({ draft: "pending", cancelled: "danger", ended: "neutral", live: "success", upcoming: "info" });
 const rsvpTone = defineStatusTones({ going: "success", maybe: "neutral", not_going: "neutral", waitlisted: "warning" });
 
 /** The badges every Events screen shows for an event: where it is in time, my RSVP, and seats. Nothing is shown that the server did not send. */

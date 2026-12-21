@@ -17,6 +17,7 @@ import { defineStatusTones } from "@/lib/status-tone";
 import { Button } from "@/components/ui/button";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,7 +63,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   const row = (key: string, name: string, extra: React.ReactNode, action: React.ReactNode) => <li key={key} className="flex flex-wrap items-center justify-between gap-3 py-3">
     <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-medium break-words">{name}</span>{extra}</div><div className="w-full sm:w-auto">{action}</div></li>;
   // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities", create: await freeCreateOptions(getDb(), session.user.id) };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities", create: await freeCreateOptions(getDb(), session.user.id) };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   // Desktop: the free app's rail with Communities current.
   return <DiscoverFrame signedIn tab="communities" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}

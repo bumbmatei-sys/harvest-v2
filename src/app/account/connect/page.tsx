@@ -8,6 +8,7 @@ import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { ConnectChats } from "@/components/connect-chats/connect-chats";
@@ -21,7 +22,7 @@ export default async function Connect() {
   const session = await pageSession("personal");
   const [chats, create] = await Promise.all([personalChats(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
   if (!chats) notFound();
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "home", page: "connect", signedIn: true, name: session.user.name, returnTo: "/account/connect", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "connect", signedIn: true, name: session.user.name, returnTo: "/account/connect", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}

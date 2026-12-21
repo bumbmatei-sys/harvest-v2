@@ -1800,6 +1800,13 @@
       "when": 1797845679509,
       "tag": "0267_personal_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1797848641821,
+      "tag": "0268_community_member_counts",
+      "breakpoints": true
     }
   ]
 }
