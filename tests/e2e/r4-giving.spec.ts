@@ -64,10 +64,12 @@ test("Giving tool lists on unified phone: Fundraising and Recurring flat rows, c
   expect(fundUsd.id).toBeTruthy();
 
   // Seed a synthetic contact and two recurring pledges in separate currencies.
-  const person = (await (await page.request.post(`${api}/contacts`, {
+  const personRes = await page.request.post(`${api}/contacts`, {
     headers: { origin, "idempotency-key": randomUUID() },
-    data: { firstName: "Elena", lastName: "Vasile" },
-  })).json()) as { id: string };
+    data: { name: "Elena Vasile", email: `elena-${randomUUID().slice(0, 6)}@example.invalid` },
+  });
+  expect(personRes.ok()).toBe(true);
+  const person = (await personRes.json()) as { id: string };
   expect((await page.request.post(`${api}/giving/recurrences`, {
     headers: { origin, "idempotency-key": randomUUID() },
     data: { contactId: person.id, amountCents: "2500", currency: "EUR", frequency: "monthly", startsOn: "2026-10-01" },
@@ -108,7 +110,7 @@ test("Giving tool lists on unified phone: Fundraising and Recurring flat rows, c
   await audit(page, "giving-recurring");
 
   // Status chips filter recurring rows.
-  const chips = main.getByRole("navigation", { name: "Filter" });
+  const chips = main.getByRole("navigation", { name: "Status" });
   await chips.getByRole("button", { name: "Ended" }).click();
   await expect(recList).toBeHidden();
   await chips.getByRole("button", { name: "All" }).click();

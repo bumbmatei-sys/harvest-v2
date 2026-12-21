@@ -9,7 +9,7 @@ import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { PersonalPhoneDock } from "./personal-dock";
 import { PhoneSearch } from "./search";
 import { personalHomePath } from "@/lib/ministry-landing";
-import { appsFromGroups, personalAppIds } from "@/lib/phone-apps";
+import { personalApps, type PersonalAppGates } from "@/lib/phone-apps";
 import { PhoneSectionPills } from "./section-pills";
 import { forgetCommunityReturns } from "@/components/communities/community-return";
 
@@ -20,7 +20,8 @@ import { forgetCommunityReturns } from "@/components/communities/community-retur
  * `create` (FA-3) is what this person can create, read by the page; the + (sheet6, PhoneCreateMenu) shows on the main screens that pass it
  * (`freeCreateEligible`) and only when there is something to create.
  */
-export type FreePhoneProps = { /** The unified menu (default); false is the earlier menu (HARVEST_UNIFIED_NAV=disabled), read by the page on the server. */ unified?: boolean; tab: FreeTabId; page?: string; signedIn: boolean; name?: string; returnTo: string;
+export type FreePhoneProps = { /** The unified menu (default); false is the earlier menu (HARVEST_UNIFIED_NAV=disabled), read by the page on the server. */ unified?: boolean;
+  /** Which gated personal screens open here (`personalAppGates`, read by the page on the server); a closed or missing gate hides its tile. */ apps?: PersonalAppGates; tab: FreeTabId; page?: string; signedIn: boolean; name?: string; returnTo: string;
   discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions };
 
 function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true }: FreePhoneProps) {
@@ -39,15 +40,22 @@ export function FreePhoneHeader(props: FreePhoneProps) {
   </div>;
   const model = resolveCompactPhone({ mode: "personal", nav, search });
   const active = model.active ?? null, group = [...model.fixed, ...model.tools].find((item) => item.id === active);
+  // The open app's own label (My communities, not the ministry grid's Communities).
+  const drawn = personalApps(model, props.returnTo, props.apps), label = [...drawn.fixed, ...drawn.apps].find((app) => app.id === active)?.label ?? active;
   const pages = group?.pages ?? [];
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
-    <PersonalHeaderRow home={active === "home"} title={active ? t(`phoneApps.${active}` as never) : ""} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
-    {active === "home" && <PhoneHomeSearchRow customizeHref={personalHomePath} tabs={search as PhoneTab[]} apps={appsFromGroups([...model.fixed.filter((item) => item.id !== "home"), ...model.tools], personalAppIds)} />}
+    <PersonalHeaderRow home={active === "home"} title={label ? t(`phoneApps.${label}` as never) : ""} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
+    {active === "home" && <PhoneHomeSearchRow customizeHref={personalHomePath} tabs={search as PhoneTab[]} apps={homeSearchApps(model, props.apps)} />}
   </div>;
+}
+/** The apps Search offers on Home: the dock's destinations after Home, then the grid's tools that open a screen. */
+function homeSearchApps(model: Parameters<typeof personalApps>[0], gates: PersonalAppGates | undefined) {
+  const { fixed, apps } = personalApps(model, personalHomePath, gates);
+  return [...fixed.filter((app) => app.id !== "home"), ...apps.filter((app) => app.href !== null)].map((app) => ({ ...app, active: false }));
 }
 export function FreePhoneDock(props: FreePhoneProps) {
   // In the free app now: its communities go back to My communities, not to a ministry page remembered earlier in this tab.
   useEffect(() => { forgetCommunityReturns(); }, []);
   const { nav, search } = useFreeNavigation(props);
-  return <PersonalPhoneDock name={props.name} nav={nav} search={search} create={nav.create} />;
+  return <PersonalPhoneDock name={props.name} nav={nav} search={search} create={nav.create} gates={props.apps} />;
 }

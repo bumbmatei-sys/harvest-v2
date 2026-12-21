@@ -54,7 +54,7 @@ function Problem({ reload, conflict, error }: { reload: () => void; conflict?: b
 export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistryShell; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.ministry"), kinds = useTranslations("ComponentsAudienceField"), router = useRouter(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
-  const handle = useHandle(ministry), [preview, setPreview] = useState(false), [name, setName] = useState(ministry.name), [audience, setAudience] = useState(ministry.audience), [zone, setZone] = useState(ministry.timeZone ?? "UTC"), [problem, setProblem] = useState<string | null>(null);
+  const handle = useHandle(ministry), [preview, setPreview] = useState(false), [name, setName] = useState(ministry.name), [audience, setAudience] = useState(ministry.audience), [problem, setProblem] = useState<string | null>(null);
   const send = async (path: string, body: object) => {
     const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (response.status === 401) { router.replace("/sign-in"); return true; }
@@ -63,12 +63,11 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
   };
   const rename = useSettingsAutosave<string>(async (value) => { const ok = await send("name", { name: value }); if (ok) page.setText("name", { value }); return ok; });
   const type = useSettingsAutosave<Audience>((value) => send("audience", { audience: value }));
-  const zoneSave = useSettingsAutosave<string>((value) => send("time-zone", { timeZone: value }));
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
   const { draft, conflict, imageUrls } = page.state;
   const text = (field: "description" | "website" | "email" | "phone" | "tradition") => draft.text[field].value;
-  const states = [rename.state, type.state, zoneSave.state, page.saving], saving = states.includes("saving") ? "saving" : states.includes("error") ? "error" : states.includes("saved") ? "saved" : "idle";
+  const states = [rename.state, type.state, page.saving], saving = states.includes("saving") ? "saving" : states.includes("error") ? "error" : states.includes("saved") ? "saved" : "idle";
   return <div className="max-w-xl" data-settings-screen="ministry">
     {conflict && <Problem reload={page.reload} conflict />}
     {problem && <p role="alert" className="mb-3 text-sm text-destructive">{problem}</p>}
@@ -99,14 +98,36 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
       <CardField label={t("website")}>{(id) => <Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />}</CardField>
     </FieldCard>
     <p className="st-note" style={{ marginTop: -12 }}>{t(owner ? "contactNote" : "contactOwnerOnly")}</p>
-    <FieldCard title={t("regional")}>
-      <button type="button" className="st-item" onClick={() => onOpen("ministry/locations")}><span className="st-tile"><MapPin aria-hidden="true" className="size-[18px]" /></span><span className="st-grow"><span className="st-title">{t("screens.locations")}</span></span><span className="st-value">{draft.locations.length}</span><span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span></button>
-      <CardField label={t("timeZone")}>{(id) => <NativeSelect id={id} value={zone} onChange={(event) => { setZone(event.target.value); zoneSave.schedule(event.target.value); zoneSave.flush(); }}>
+    <SettingsList groups={[{ id: "regional", label: t("regional"), rows: [
+      { id: "locations", kind: "open", icon: MapPin, label: t("screens.locations"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") },
+      { id: "general", kind: "open", icon: Globe, label: t("screens.general"), value: ministry.timeZone ?? "UTC", onSelect: () => onOpen("ministry/general") },
+    ] }]} />
+    <SavedStatus state={saving} />
+    <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />
+  </div>;
+}
+
+/**
+ * Ministry profile → General preferences, as in the Settings reference: only the backed setting is shown today (Ministry time zone,
+ * which report periods and labels follow). Currency, default language, date format, week start and ministry defaults have no server backing yet.
+ */
+export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell }) {
+  const t = useTranslations("SettingsScreens.ministry"), router = useRouter();
+  const [zone, setZone] = useState(ministry.timeZone ?? "UTC");
+  const zoneSave = useSettingsAutosave<string>(async (value) => {
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/time-zone`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone: value }) });
+    if (response.status === 401) { router.replace("/sign-in"); return true; }
+    if (response.ok) router.refresh();
+    return response.ok;
+  });
+  return <div className="max-w-xl" data-settings-screen="ministry/general">
+    <FieldCard title={t("general.regionalPreferences")}>
+      <CardField label={t("general.timeZone")}>{(id) => <NativeSelect id={id} value={zone} onChange={(event) => { setZone(event.target.value); zoneSave.schedule(event.target.value); zoneSave.flush(); }}>
         {timeZoneChoices(zone).map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
       </NativeSelect>}</CardField>
     </FieldCard>
-    <SavedStatus state={saving} />
-    <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />
+    <p className="st-note">{t("general.note")}</p>
+    <SavedStatus state={zoneSave.state} />
   </div>;
 }
 

@@ -6,6 +6,7 @@ import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { PrayerScreen } from "@/components/prayer/prayer-screen";
@@ -17,7 +18,7 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function MyPrayers() {
   const session = await pageSession("personal");
   const [prayers, create] = await Promise.all([listPrayers(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "library", page: "prayer", signedIn: true, name: session.user.name, returnTo: "/account/prayer", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "prayer", signedIn: true, name: session.user.name, returnTo: "/account/prayer", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   const rows = prayers.map((prayer) => ({ ...prayer, answeredAt: prayer.answeredAt ? new Date(prayer.answeredAt).toISOString() : null, createdAt: new Date(prayer.createdAt).toISOString() }));
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}

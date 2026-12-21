@@ -118,7 +118,7 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await viewer.context.close();
 });
 
-test("personal dock: Home, Discover, Connect, the grid with tools that have no screen disabled", async ({ page }) => {
+test("personal dock: Home, Discover, Connect, the grid with the tool that has no screen disabled", async ({ page }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -128,10 +128,10 @@ test("personal dock: Home, Discover, Connect, the grid with tools that have no s
   await expect(dock(page)).toBeVisible();
   await expect(dock(page).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   await expect(dock(page).getByRole("link", { name: "Discover" })).toBeVisible();
-  await expect(dock(page).getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/account/communities"); // the person's communities
+  await expect(dock(page).getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/account/connect"); // the person's chats
   await dock(page).getByRole("button", { name: "Open applications" }).click();
-  expect((await page.locator("[data-app-grid] li").allInnerTexts()).map((n) => n.trim())).toEqual(expect.arrayContaining(["Bible", "Library", "Learning", "Notes", "Events", "Saved", "Serving", "Prayer", "Churches", "Calendar", "Settings"]));
-  await expect(page.locator("[data-app-grid]").getByRole("button", { name: "Prayer, coming soon" })).toBeDisabled();
+  expect((await page.locator("[data-app-grid] li").allInnerTexts()).map((n) => n.trim())).toEqual(expect.arrayContaining(["Bible", "Library", "Learning", "Notes", "Events", "Saved", "Serving", "Prayer", "Churches", "My communities", "Calendar", "Settings"]));
+  await expect(page.locator("[data-app-grid]").getByRole("button", { name: "Serving, coming soon" })).toBeDisabled();
   await expect(page.locator("[data-app-grid]").getByRole("link", { name: "Bible" })).toHaveAttribute("href", "/bible");
   await checks(page, "personal-grid");
   // Edit pins to the person's own profile: the choice survives a reload.
