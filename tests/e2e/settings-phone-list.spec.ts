@@ -76,7 +76,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   await expect(settings(page).getByRole("button", { name: /photo/i })).toHaveCount(0);
   const labels = async (id: string) => (await group(page, id).locator("[data-slot=item-title]").allInnerTexts());
   // Profile is listed when the shell offers community profiles; Account and Appearance always.
-  expect((await labels("you")).filter((name) => name !== "Profile")).toEqual(["Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security"]);
+  expect((await labels("you")).filter((name) => name !== "Profile")).toEqual(["Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices"]);
   expect(await labels("ministry")).toEqual(["Ministry profile", "Plan and usage", "Members and access", "Church network", "Referrals", "Connections", "Module setup", "Data and migration"]);
   expect(await labels("support")).toEqual(["Help and support"]);
   // The Ministry view hides Your activity; the Personal tab (underline tabs, no pill switch) shows it and hides the Ministry group.
@@ -129,8 +129,10 @@ test("phone settings list: groups and values, a section full screen with back, a
   await audit(page, "security", true);
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await row(page, "privacy").click();
+  await row(page, "personal-data").click();
   await expect(row(page, "delete-account")).toHaveAttribute("href", "/account/delete");
   await expect(row(page, "delete-account").locator("[data-slot=item-title]")).toHaveClass(/text-destructive/);
+  await settings(page).getByRole("button", { name: "Privacy and permissions", exact: true }).click();
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   // ---- The Personal view: Your activity and Support, no Ministry group; a search finds any setting ------------------------------------------
   await settings(page).getByRole("tab", { name: "Personal" }).click();
