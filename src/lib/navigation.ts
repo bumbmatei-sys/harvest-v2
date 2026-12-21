@@ -404,7 +404,6 @@ export const phoneCreateKinds: readonly PhoneCreateKind[] = [
 export const phoneOnlyCreateKinds: readonly PhoneCreateKind[] = [
   { id: "gift", group: "giving", label: "createGift", icon: Coins, entryId: "gifts", path: "/giving/gifts", permission: "giving:record", quick: "gift" },
   { id: "note", group: "office", label: "createNote", icon: NotebookPen, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write", quick: "note" },
-  { id: "message", group: "publish", label: "createMessage", icon: MessageSquareText, entryId: "inbox", path: "/social/inbox", permission: "social:inbox" },
   { id: "followUp", group: "people", label: "createFollowUp", icon: HeartHandshake, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "followUp" },
   { id: "reminder", group: "office", label: "createReminder", icon: AlarmClock, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "reminder" },
   { id: "invite", group: "people", label: "createInvite", icon: UserPlus, entryId: "people", path: "/crm/people", permission: "members:write", quick: "invite" },
@@ -418,6 +417,18 @@ export function resolvePhoneOnlyCreate({ tenantId, role, visible }: { tenantId: 
     items: phoneOnlyCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
       ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId, ...(kind.quick === "note" ? { canLinkPerson: canCreate(role, "notes:write") } : {}) } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
   })).filter((group) => group.items.length > 0);
+}
+/**
+ * New message (navigation reference): a private message to a member of one of the viewer's communities, through the communities' own direct messages. The row exists only
+ * when the viewer has such a community (chat on, direct messages open); otherwise there is nothing to start and the row is left out. Added to the phone-only rows.
+ */
+export function withMessageCreate(groups: readonly PhoneCreateGroup[], tenantId: string, communities: readonly { slug: string; name: string }[]): PhoneCreateGroup[] {
+  if (!communities.length) return [...groups];
+  const item: PhoneCreateItem = { id: "message", label: "createMessage", icon: MessageSquareText, href: `/workspaces/${tenantId}/communities`, active: false, quick: { kind: "message", tenantId, communities }, tone: 0 };
+  const publish = groups.find((group) => group.id === "publish");
+  if (publish) return groups.map((group) => group === publish ? { ...group, items: [...group.items, item] } : group);
+  const base = phoneCreateGroups.find((group) => group.id === "publish")!;
+  return [...groups, { id: base.id, label: base.label, items: [item] }];
 }
 /** Icon tint, cycling through the theme's series colours like the prototype (sage, blue, violet, sand) by the kind's place in the full list. */
 export type PhoneCreateTone = 0 | 1 | 2 | 3;

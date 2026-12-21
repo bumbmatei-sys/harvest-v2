@@ -51,9 +51,9 @@ describe("private message screens never probe eligibility", () => {
     return out;
   };
   const sources = files(join(root, "src")).filter(file => !file.includes("/api/") && !file.includes("/server/"));
-  it("calls the people search only from the new message dialog", () => {
+  it("calls the people search only from the new message surfaces (the dialog and the phone Create sheet's New message)", () => {
     const users = sources.filter(file => /chat\/dms\/people/.test(readFileSync(file, "utf8"))).map(file => file.slice(root.length + 1));
-    expect(users).toEqual(["src/components/communities/chat/dm-new-message-dialog.tsx"]);
+    expect(users).toEqual(["src/components/communities/chat/dm-new-message-dialog.tsx", "src/components/quick-create/quick-message.tsx"]);
   });
   it("never reads the server outcome text into the screen", () => {
     for (const file of ["dm-api.ts", "dm-pane.tsx", "dm-new-message-dialog.tsx", "dm-compose-dialog.tsx"]) {

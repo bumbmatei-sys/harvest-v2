@@ -13,6 +13,7 @@ import { phoneMenuEnabled } from "@/server/phone-menu";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { shellSettings } from "@/server/shell-settings";
 import { assistantPanelCookie, assistantPanelEnabled } from "@/server/assistant-panel";
+import { messageCommunities } from "@/server/message-communities";
 import { RememberMinistry } from "@/components/remember-ministry";
 export default async function WorkspaceLayout({ children, params }: { children: React.ReactNode; params: Promise<{ tenantId: string }> }) {
   const session = await pageSession(), { tenantId } = await params;
@@ -27,10 +28,11 @@ export default async function WorkspaceLayout({ children, params }: { children: 
   if (!workspace) return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={plain}>{children}</AppShell>;
   // Phone-only reads start together, each failing to its default rather than the page: the dock's Home favorites (null: the ministry type's defaults) and the header mark's
   // logo (the profile image Settings → Branding manages, read as this member; none leaves the pixel wheat). The Inbox dot is a client fetch after hydration.
-  const [homeFavorites, ministryLogoUrl] = phoneMenu ? await Promise.all([
+  const [homeFavorites, ministryLogoUrl, messageTo] = phoneMenu ? await Promise.all([
     getHomeLayout(getDb(), session.user.id, tenantId).then((layout) => layout.favorites, () => null),
     ministryLogo(getDb(), session.user.id, tenantId).catch(() => null),
-  ]) : [null, null];
+    messageCommunities(getDb(), session.user.id, tenantId).catch(() => []),
+  ]) : [null, null, []];
   const settings = can(workspace.role, "social:connect") ? await shellSettings(getDb(), session.user.id, { socialStaff: true }) : plain;
-  return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={enabledNavFeatures()} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} ministryLogo={ministryLogoUrl} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}</AppShell>;
+  return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={enabledNavFeatures()} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} messageCommunities={messageTo} ministryLogo={ministryLogoUrl} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}</AppShell>;
 }
