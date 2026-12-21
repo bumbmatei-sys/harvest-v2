@@ -92,17 +92,24 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await expect(pills.getByRole("link")).toHaveText(["Upcoming", "Going", "Past"]);
   await expect(pills.getByRole("link", { name: "Upcoming" })).toHaveAttribute("aria-current", "page");
   await closePageMenu(member);
-  // The community Events card (date box, time line, RSVP inside the card), one per event across the joined communities.
-  const cards = member.locator("[data-personal-events=upcoming] [data-phone-event]");
+  // The reference's list: a search field, then one row per event across the joined communities (tile, title, date and time, chevron); a row opens the event sheet.
+  const cards = member.locator("[data-personal-events=upcoming] [data-personal-row]");
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText("Sunday gathering");
-  await expect(cards.first().getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(cards.nth(1)).toContainText("Prayer evening");
-  // RSVP inside the card: Sunday is already going; answer Prayer evening from the list.
-  await cards.nth(1).getByRole("button", { name: "RSVP", exact: true }).click();
-  await expect(cards.nth(1).getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
-  // The card opens the event sheet, which links to the event page in its community.
-  await cards.first().getByRole("button", { name: /Sunday gathering/ }).click();
+  const search = member.getByRole("searchbox", { name: "Search events" });
+  await search.fill("prayer");
+  await expect(cards).toHaveCount(1);
+  await search.fill("zzzz");
+  await expect(member.getByRole("status")).toContainText("Nothing matches");
+  await search.fill("");
+  // The sheet carries the RSVP: Sunday is already going; answer Prayer evening there.
+  await cards.nth(1).click();
+  await member.getByRole("dialog").getByRole("button", { name: "RSVP", exact: true }).click();
+  await expect(member.getByRole("dialog").getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await member.keyboard.press("Escape");
+  // The sheet links to the event page in its community.
+  await cards.first().click();
   await expect(member.getByRole("dialog").getByRole("link", { name: "Open event page" })).toHaveAttribute("href", `/communities/${slug}/events/${ids.sunday}`);
   await member.keyboard.press("Escape");
   await member.reload();
@@ -111,13 +118,13 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await openPageMenu(member);
   await pills.getByRole("link", { name: "Going" }).click();
   await expect(member).toHaveURL(/\/account\/events\?view=going$/);
-  await expect(member.locator("[data-personal-events=going] [data-phone-event]")).toHaveCount(2);
-  await expect(member.locator("[data-personal-events=going] [data-phone-event]").first()).toContainText("Sunday gathering");
+  await expect(member.locator("[data-personal-events=going] [data-personal-row]")).toHaveCount(2);
+  await expect(member.locator("[data-personal-events=going] [data-personal-row]").first()).toContainText("Sunday gathering");
   await audit(member, "events-going");
 
   await member.goto("/account/events?view=past");
-  await expect(member.locator("[data-personal-events=past] [data-phone-event]")).toHaveCount(1);
-  await expect(member.locator("[data-personal-events=past] [data-phone-event]")).toContainText("Harvest picnic");
+  await expect(member.locator("[data-personal-events=past] [data-personal-row]")).toHaveCount(1);
+  await expect(member.locator("[data-personal-events=past] [data-personal-row]")).toContainText("Harvest picnic");
   await audit(member, "events-past");
 
   // The Events tab of the bottom bar opens this screen; the event opens in its community.

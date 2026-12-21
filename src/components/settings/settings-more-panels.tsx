@@ -1,7 +1,7 @@
 /** Reuse only: the shared SettingsList rows (list-block2 and list-block3, approved 2026-12-05), the shared ConfirmDialog behind Sign out everywhere and the existing screens each row opens. Settings layout restructure (founder reference docs/design/settings/settings-reference.html, 18 Dec 2026); no kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { BellRing, Bookmark, CalendarSync, CircleHelp, Database, Download, FileDown, FileUp, LogOut, Mail, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
+import { BellRing, Bookmark, CircleHelp, Database, Download, FileDown, FileUp, LogOut, Mail, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Users, Workflow } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -21,12 +21,6 @@ export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
     {shell.tenantId && <NotificationSwitches tenantId={shell.tenantId} role={shell.role} features={shell.features} label={shell.ministryName} note={t("ministryOnly")} plain />}
     <SettingsList groups={[rows("notices", [{ id: "notices", kind: "link", icon: BellRing, label: t("communityNotices"), href: "/account/notifications" }], t("overrides"))]} />
   </div>;
-}
-
-/** Calendar: the private calendar link page (the same page the free app uses). */
-export function CalendarPanel() {
-  const t = useTranslations("SettingsDialog.panels");
-  return <div className="max-w-xl"><SettingsList groups={[rows("calendar", [{ id: "calendar-sync", kind: "link", icon: CalendarSync, label: t("calendarSync"), href: "/account/preferences/calendar" }])]} /></div>;
 }
 
 /** Privacy and permissions, as in the Settings reference: Permissions (Response preferences, where responses are on) and Your information, whose Personal data row opens its screen. */

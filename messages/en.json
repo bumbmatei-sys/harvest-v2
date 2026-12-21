@@ -282,6 +282,7 @@
     "createSearchPlaceholder": "Search actions…",
     "createNoMatch": "Nothing matches",
     "phoneSuggested": "Suggested",
+    "phoneNotificationsUnread": "Notifications, {count} unread",
     "createDescriptions": {
       "gift": "Record financial support",
       "note": "Capture a thought or conversation",
@@ -6419,6 +6420,14 @@
       "city": "City",
       "country": "Country"
     },
+    "calendar": {
+      "intro": "Subscribe to Harvest events from your personal calendar.",
+      "subscription": "Calendar subscription",
+      "sync": "Calendar sync",
+      "syncDetail": "Use a private calendar link.",
+      "resetLink": "Reset private link",
+      "note": "Anyone with your private subscription link could see the events it contains."
+    },
     "ministries": {
       "intro": "Your personal account belongs to you, even when you serve in several ministries.",
       "yours": "Your ministries",
@@ -6667,7 +6676,7 @@
       "account": "Account",
       "appearance": "Appearance",
       "notifications": "Notifications",
-      "calendar": "Calendar",
+      "calendar": "Calendar sync",
       "ministries": "My ministries",
       "privacy": "Privacy and permissions",
       "security": "Security and devices",
@@ -14236,6 +14245,7 @@
     "privacy": "Privacy and data"
   },
   "PersonalHome": {
+    "communityNew": "{count} new",
     "join": "Join",
     "forYourDay": "For your day",
     "readChapter": "Read chapter",
@@ -15743,6 +15753,9 @@
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
       "noneBody": "New gatherings will appear here.",
+      "searchPlaceholder": "Search events…",
+      "search": "Search events",
+      "noMatch": "Nothing matches",
       "details": "Event details",
       "about": "About this gathering",
       "fullPage": "Open event page",
