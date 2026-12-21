@@ -5889,6 +5889,25 @@ export const personalReminders = pgTable("personal_reminders", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [primaryKey({ columns: [t.userId, t.id] }), index("personal_reminders_user_due_idx").on(t.userId, t.dueOn),
   check("personal_reminders_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_reminders_time", sql`${t.dueTime} is null or ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`)]);
+// Saved personal items. Exactly one generated key links each pin to its owner's source row.
+export const personalPins = pgTable("personal_pins", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").defaultRandom().notNull(),
+  itemType: text("item_type", { enum: ["note", "prayer", "reminder"] }).notNull(),
+  itemId: uuid("item_id").notNull(),
+  noteId: uuid("note_id").generatedAlwaysAs(sql`case when item_type = 'note' then item_id end`),
+  prayerId: uuid("prayer_id").generatedAlwaysAs(sql`case when item_type = 'prayer' then item_id end`),
+  reminderId: uuid("reminder_id").generatedAlwaysAs(sql`case when item_type = 'reminder' then item_id end`),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.userId, t.id] }),
+  check("personal_pins_type", sql`${t.itemType} in ('note', 'prayer', 'reminder')`),
+  uniqueIndex("personal_pins_user_item_idx").on(t.userId, t.itemType, t.itemId),
+  index("personal_pins_user_created_idx").on(t.userId, t.createdAt.desc(), t.id),
+  foreignKey({ name: "personal_pins_note_fk", columns: [t.userId, t.noteId], foreignColumns: [personalNotes.userId, personalNotes.id] }).onDelete("cascade"),
+  foreignKey({ name: "personal_pins_prayer_fk", columns: [t.userId, t.prayerId], foreignColumns: [personalPrayers.userId, personalPrayers.id] }).onDelete("cascade"),
+  foreignKey({ name: "personal_pins_reminder_fk", columns: [t.userId, t.reminderId], foreignColumns: [personalReminders.userId, personalReminders.id] }).onDelete("cascade"),
+]);
 // Ministry plan (migration 0244, docs/prd/freemium-pricing-business-model.md). A ministry with no row is on the Free plan. Owners change the plan; the
 // staff override is set by operators only (no application route writes it). Read by src/server/plans.ts.
 export const ministryPlans = pgTable("ministry_plans", {
