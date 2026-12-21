@@ -74,7 +74,7 @@ test("Social posts list on unified phone: search, chips, flat rows, actions behi
   await page.goto(`/workspaces/${tenant}/social/planner?view=queue`);
   const main = page.locator("main");
   await expect(main.getByTestId("phone-queue")).toBeVisible();
-  await expect(main.locator("[data-phone-rows] [role='listitem']")).toHaveCount(2);
+  await expect(main.locator("[data-phone-rows] > li")).toHaveCount(2);
   await expect(main.locator("[data-phone-count]")).toHaveText("2 posts");
 
   const chips = main.getByRole("navigation", { name: "Show posts" });
@@ -83,15 +83,15 @@ test("Social posts list on unified phone: search, chips, flat rows, actions behi
   await audit(page, "social");
 
   await chips.getByRole("button", { name: "Scheduled" }).click();
-  await expect(main.locator("[data-phone-rows] [role='listitem']")).toHaveCount(1);
+  await expect(main.locator("[data-phone-rows] > li")).toHaveCount(1);
   await expect(main.getByText("Sunday welcome invitation at 10 AM.")).toBeVisible();
 
   await chips.getByRole("button", { name: "Drafts" }).click();
-  await expect(main.locator("[data-phone-rows] [role='listitem']")).toHaveCount(1);
+  await expect(main.locator("[data-phone-rows] > li")).toHaveCount(1);
   await expect(main.getByText("Prayer night reminder, still a draft.")).toBeVisible();
 
   await chips.getByRole("button", { name: "Sent" }).click();
-  await expect(main.locator("[data-phone-rows] [role='listitem']")).toHaveCount(0);
+  await expect(main.locator("[data-phone-rows] > li")).toHaveCount(0);
 
   await chips.getByRole("button", { name: "All" }).click();
   const search = main.getByRole("searchbox", { name: "Search posts" });

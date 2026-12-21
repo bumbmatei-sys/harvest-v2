@@ -365,7 +365,7 @@ export function PhoneQueueUnified({
                 data-testid={row.kind === "draft" ? "draft-item" : row.bucket === "sent" ? "sent-item" : "queue-item"}
                 data-queue-kind={row.bucket === "upcoming" ? "scheduled" : row.bucket === "drafts" ? "draft" : row.bucket}
               >
-                <Item asChild size="sm" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-3 py-2.5 hover:bg-accent/40">
+                <Item asChild size="sm" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 hover:bg-accent/40">
                   {row.kind === "draft" ? (
                     <Link
                       href={`/workspaces/${tenantId}/social/compose?draft=${row.draft.id}`}
