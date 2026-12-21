@@ -8068,7 +8068,10 @@
       "calendarsDescription": "Choose which calendars to show.",
       "allCalendars": "All calendars",
       "calendarCount": "{count, plural, one {# calendar} other {# calendars}}",
-      "calendarsPicker": "Calendars: {name}"
+      "calendarsPicker": "Calendars: {name}",
+      "search": "Search events",
+      "noMatch": "No matching events",
+      "count": "{count, plural, one {# event} other {# events}}"
     }
   },
   "OfficeBrowser": {
@@ -14117,8 +14120,18 @@
       "title": "Calendar",
       "schedule": "Schedule",
       "addEvent": "+ Event",
+      "addEventLabel": "Add event",
       "connect": "Connect calendar",
-      "empty": "Nothing scheduled today"
+      "empty": "Nothing scheduled today",
+      "search": "Search schedule",
+      "filterLabel": "Show schedule",
+      "all": "All",
+      "events": "Events",
+      "tasks": "Tasks",
+      "overdue": "Overdue",
+      "noMatch": "No matching items",
+      "noneInView": "Nothing in this view",
+      "count": "{count, plural, one {# item} other {# items}}"
     },
     "todaysSchedule": "Today’s schedule",
     "noScheduleToday": "Nothing scheduled today",
