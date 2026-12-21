@@ -6200,7 +6200,7 @@
     },
     "search": {
       "label": "Search inbox notes",
-      "placeholder": "Search inbox notes",
+      "placeholder": "Search inbox…",
       "clear": "Clear search",
       "results": "Matches in your notes",
       "openToRead": "Open to read the conversation"
@@ -6400,7 +6400,11 @@
       "sep": "to",
       "accountOption": "{platform} · {name}"
     },
-    "sidebarLabel": "Inbox sidebar"
+    "sidebarLabel": "Inbox sidebar",
+    "phone": {
+      "markSome": "Some conversations could not be marked as read.",
+      "markFailed": "Could not mark the conversations as read."
+    }
   },
   "MyCalendar": {
     "event": "Event",
@@ -14037,7 +14041,16 @@
       "usual": "{multiple}× usual"
     },
     "inbox": {
-      "title": "Social inbox"
+      "title": "Social inbox",
+      "primary": "Primary",
+      "markAllRead": "Mark all read",
+      "harvest": "Harvest",
+      "settings": "Inbox settings",
+      "formerMember": "Former member",
+      "harvestRowLabel": "Harvest, {community}",
+      "channelUnread": "{count, plural, one {# new message} other {# new messages}} in {community}",
+      "harvestEmptyTitle": "You are all caught up",
+      "harvestEmpty": "Private messages and chat channels with new messages show up here."
     },
     "dashboard": {
       "title": "Social dashboard",

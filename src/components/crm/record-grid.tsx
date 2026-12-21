@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
+import { avatarTone } from "@/lib/avatar-tone";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,7 +19,6 @@ import { StatusBadge } from "@/components/status-badge";
 import { initials } from "./format";
 
 /** One of the four gradient avatar tones (`--hv-avatar-1..4`, the founder navigation mockup), stable per person: a row keeps its colour on every page and sort. */
-const avatarTone = (id: string) => 1 + ([...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4);
 import { RowSummary, type RowSummaryData } from "./list-row-summary";
 import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { useCrmRequest } from "./request";
