@@ -24,7 +24,7 @@ async function sectionReady(page: Page, name: string) {
   await expect(panel.getByRole("heading", { name, level: 2, exact: true })).toBeVisible();
   const control: Record<string, Locator> = {
     Profile: panel.getByLabel("Display name"), Account: panel.getByRole("button", { name: /^Email address/ }),
-    "Ministry profile": panel.getByLabel("Ministry name"), Connections: panel.getByText("No accounts connected"),
+    "Ministry profile": panel.getByLabel("Ministry name"), Connections: panel.getByText("Social media", { exact: true }),
     "Module setup": panel.getByRole("link", { name: "CRM fields", exact: true }), Appearance: panel.getByRole("radiogroup", { name: "Themes" }),
   };
   await expect(control[name]).toBeVisible();
