@@ -38,7 +38,7 @@ Merge rule: both reviewers' MERGE-OK at the exact head, and all 15 Actions check
 | #663 Quick create A (Record gift, Follow-up, Reminder) | aa402eed | Senior OK at this head. Needs the UI reviewer's re-OK and 15 green. Then retarget #665 to ui-rework and merge it forward, then #666 the same way. Both need CI and re-OKs |
 | #667 Settings: Connections | 508dada8 | Senior OK at this head. Needs the UI re-OK and 15 green |
 | #669 Settings: Data and security | d9441133 | Senior OK at this head. Needs the UI re-OK and 15 green |
-| #679 Library | 4a4ff509 | Senior OK and 15 green. Needs only the UI reviewer's verdict |
+| #679 Library | 4a4ff509 | MERGED 21 Dec 05:36 (6a8c3c33) |
 | #675 Personal calendar (0266) | b75dd48f | UI-OK'd at e9222cde, before the merge-forward. A Neon run was dispatched on main at b75dd48f. Needs Neon verified, 15 green and both re-OKs |
 | #647 R4 Inbox | f7a521fa | Merged forward with the flake fixes. Needs 15 green and both re-OKs. Then retarget the stack one at a time: #648 Tasks, #650 Finance, #651 Projects, #654 Tools A. The senior OK'd #651's content. #654 has an ads-manager contrast flake that doesn't reproduce |
 | #676 R5-4 Connect | f2cece77 | Stacked on #647. Retarget after #647 merges |
