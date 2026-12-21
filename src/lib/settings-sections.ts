@@ -35,7 +35,7 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   { id: "members", group: "ministry", icon: UsersRound, visible: ({ staff, role }) => staff && can(role ?? "", "members:write") },
   // Connections (Church network and Referrals live under it, founder 11 Dec 2026): the social accounts for those who can connect them, the church network for owners and the referral liaisons for owners and admins while referrals are on.
   { id: "connections", group: "ministry", icon: Cable, visible: ({ staff, role, features }) => staff && connectionsVisible(role, features) },
-  // Module setup: the setup pages each module already has (CRM fields and pipelines, Social inbox hours, Newsletter sender, Giving receipts, Connect).
+  // Applications (module setup): the setup pages each module already has (CRM fields and pipelines, Social inbox hours, Newsletter sender, Giving receipts, Connect).
   { id: "modules", group: "ministry", icon: LayoutGrid, visible: ({ staff }) => staff },
   // Data and migration: the CRM export and import that exist today (other exports, Recently deleted and the retention setting have no backing).
   { id: "data", group: "ministry", icon: Database, visible: ({ staff, role }) => staff && can(role ?? "", "crm:export") },
@@ -78,6 +78,7 @@ export const settingsScreens = {
   account: ["email", "language", "purchases"],
   ministry: ["public", "branding", "locations"],
   privacy: ["data"],
+  modules: ["crm", "social", "newsletter", "giving"],
   members: ["member", "invitations", "ownership"],
   ministries: ["membership"],
   connections: ["social", "network", "referrals"],

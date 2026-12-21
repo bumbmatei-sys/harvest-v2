@@ -316,7 +316,13 @@
     "phoneSearchHarvest": "Search Harvest…",
     "phoneSearchRecords": "Results",
     "phoneSearchApps": "Applications",
-    "phoneSearchKinds": { "person": "Person", "organization": "Organization", "task": "Task", "doc": "Doc", "file": "File" },
+    "phoneSearchKinds": {
+      "person": "Person",
+      "organization": "Organization",
+      "task": "Task",
+      "doc": "Doc",
+      "file": "File"
+    },
     "phoneMenu": "Main menu",
     "phoneSections": "Sections",
     "loadingSection": "Loading section",
@@ -6438,12 +6444,12 @@
       "gone": "You are no longer a member of this ministry."
     },
     "members": {
-      "team": "Team \u00b7 {count}",
+      "team": "Team · {count}",
       "invite": "Invite member",
       "manageInvitations": "Manage invitations",
       "ministryRole": "Ministry role",
       "chooseRole": "Choose a role",
-      "separator": " \u00b7 ",
+      "separator": " · ",
       "pending": "Pending",
       "notFound": "This member is no longer in the ministry.",
       "ownerNote": "The owner has full access. Transfer ownership from the Ownership screen.",
@@ -6515,7 +6521,7 @@
       "descriptionPlaceholder": "Describe your ministry",
       "denomination": "Denomination",
       "denominationNone": "Not set",
-            "website": "Website",
+      "website": "Website",
       "urlPlaceholder": "https://example.org",
       "email": "Contact email",
       "phone": "Phone number",
@@ -6534,7 +6540,15 @@
         "add": "Add location",
         "notFound": "This location is no longer here.",
         "details": "Location details",
-        "fields": { "name": "Location name", "country": "Country", "address1": "Street address", "address2": "Address line 2", "city": "City", "region": "State / County / Region", "postalCode": "Postal code" },
+        "fields": {
+          "name": "Location name",
+          "country": "Country",
+          "address1": "Street address",
+          "address2": "Address line 2",
+          "city": "City",
+          "region": "State / County / Region",
+          "postalCode": "Postal code"
+        },
         "gatherings": "Gatherings",
         "serviceTimes": "Service times",
         "serviceTimePlaceholder": "Sunday 10:00",
@@ -6550,8 +6564,15 @@
         "removeDescription": "This location will be removed from your ministry page.",
         "cancel": "Cancel"
       },
-      "screens": { "public": "Public identity", "branding": "Branding", "locations": "Locations and service times" },
-      "fields": { "logo": "Logo", "cover": "Cover image" },
+      "screens": {
+        "public": "Public identity",
+        "branding": "Branding",
+        "locations": "Locations and service times"
+      },
+      "fields": {
+        "logo": "Logo",
+        "cover": "Cover image"
+      },
       "noImage": "No image yet",
       "handleGroup": "Ministry handle",
       "handle": "Handle",
@@ -6563,7 +6584,12 @@
       "publicationStatus": "Publication status",
       "editSections": "Edit public page sections",
       "publicInformation": "Public information",
-      "show": { "description": "Show ministry description", "website": "Show website", "email": "Show contact email", "phone": "Show phone number" },
+      "show": {
+        "description": "Show ministry description",
+        "website": "Show website",
+        "email": "Show contact email",
+        "phone": "Show phone number"
+      },
       "handleNote": "Publishing locks your handle permanently. Unpublishing does not release it.",
       "visibilityNote": "Contact details are private by default. Only an owner can make an email or phone public."
     },
@@ -6645,7 +6671,11 @@
       "connections/social": "Social media",
       "connections/network": "Church network",
       "connections/referrals": "Referrals",
-      "connections/churches": "Churches"
+      "connections/churches": "Churches",
+      "modules/crm": "People",
+      "modules/social": "Inbox",
+      "modules/newsletter": "Newsletter",
+      "modules/giving": "Giving"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6660,7 +6690,7 @@
       "plan": "Plan and usage",
       "members": "Members and access",
       "connections": "Connections",
-      "modules": "Module setup",
+      "modules": "Applications",
       "data": "Data and migration",
       "purchases": "Purchases and receipts",
       "saved": "Saved items",
@@ -6795,6 +6825,10 @@
         "members/member": "member person role access collaborator remove leave",
         "ministries/membership": "membership role leave ministry church",
         "privacy/data": "personal data download export delete account response preferences",
+        "modules/crm": "people crm fields pipelines custom fields stages",
+        "modules/social": "inbox settings social messages",
+        "modules/newsletter": "newsletter sender name address",
+        "modules/giving": "giving receipts donations",
         "members/invitations": "invite pending invitation email link revoke",
         "members/ownership": "owner transfer ownership admin accept decline",
         "account/email": "sign in email change address verification code",
@@ -6840,13 +6874,16 @@
       "connectedValue": "Connected",
       "connectValue": "Connect",
       "notConnected": "Not connected",
-      "moduleCrm": "CRM",
-      "moduleSocial": "Social",
+      "moduleCrm": "People",
+      "moduleSocial": "Inbox",
+      "ministryTools": "Ministry tools",
+      "moduleOptions": "{count, plural, one {# option} other {# options}}",
       "moduleNewsletter": "Newsletter",
       "moduleGiving": "Giving",
       "exportPeople": "Export people (CSV)",
       "exportOrganizations": "Export organizations (CSV)",
       "importRecords": "Import records",
+      "applicationsIntro": "Configure the tools your ministry uses. Each module has one place for its defaults.",
       "open": {
         "purchases": "Purchases and receipts",
         "saved": "Saved items",
@@ -14126,7 +14163,7 @@
         "events": "Upcoming"
       },
       "overdueCount": "{count, plural, one {# overdue} other {# overdue}}",
-        "toDo": "To do",
+      "toDo": "To do",
       "dueToday": "Due today",
       "unreadLabel": "Unread",
       "eventsLabel": "Events",
@@ -16526,5 +16563,43 @@
         }
       }
     }
+  },
+  "MyPrayers": {
+    "title": "Prayer",
+    "listTitle": "Prayer list",
+    "newPrayer": "New prayer",
+    "newPrayerTitle": "New prayer",
+    "editPrayer": "Edit prayer",
+    "todayTitle": "Today’s prayers",
+    "progress": "{done} of {total}",
+    "private": "Private · Only you",
+    "prayNext": "Pray next",
+    "caughtUp": "All caught up",
+    "chipsLabel": "Prayer filters",
+    "chips": {
+      "all": "All",
+      "active": "Active",
+      "answered": "Answered"
+    },
+    "answered": "Answered",
+    "prayedToday": "I prayed today",
+    "undoPrayed": "Undo prayed today",
+    "markAnswered": "Mark answered",
+    "returnToActive": "Return to active",
+    "prayerFor": "Prayer for",
+    "details": "Details",
+    "optional": "Optional",
+    "onlyYou": "Only you can see this prayer.",
+    "savePrayer": "Save prayer",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "deletePrayer": "Delete prayer",
+    "deleteTitle": "Delete this prayer?",
+    "deleteDescription": "It is removed for good. This cannot be undone.",
+    "deleteFailed": "The prayer could not be deleted. Try again.",
+    "empty": "No prayers yet",
+    "emptyDescription": "Add what you are praying for. Only you can see it.",
+    "emptyFiltered": "Nothing here",
+    "noDetails": "Personal prayer"
   }
 }
