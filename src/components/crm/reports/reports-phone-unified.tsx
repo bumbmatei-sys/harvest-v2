@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Briefcase,
   ChartColumn,
@@ -20,7 +20,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { ReportBarsCard } from "@/components/charts/lazy-charts";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
@@ -248,13 +248,10 @@ export function ReportsPhoneUnified({
             }))}
           />
         </div>
-        <p data-phone-count {...phoneListSlot("count")} className="sr-only">
-          {t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")}
-        </p>
       </div>
 
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <span data-testid="report-scope-phone"><StatusBadge tone="neutral" label={t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")} /></span>
+        <span data-testid="report-scope-phone" data-phone-count=""><StatusBadge tone="neutral" label={t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")} /></span>
       </div>
 
       {failed && (
@@ -277,22 +274,19 @@ export function ReportsPhoneUnified({
             {visibleStats.length > 0 && (
               <section aria-label={t("phone.summary")} className="min-w-0 space-y-2">
                 <h2 className="px-0.5 text-xs font-medium text-muted-foreground">{t("phone.summary")}</h2>
-                <ItemGroup
+                <ul
                   aria-label={t("phone.summary")}
-                  className="overflow-hidden rounded-[15px] border bg-card"
+                  data-phone-rows=""
+                  className="divide-y"
                   data-testid="report-stats"
                 >
-                  {visibleStats.map((stat, index) => {
+                  {visibleStats.map((stat) => {
                     const visual = statVisuals[stat.id] ?? { icon: ChartColumn, tone: "slate" as PhoneTone };
                     return (
-                      <Fragment key={stat.id}>
-                        {index > 0 && <ItemSeparator />}
+                      <li key={stat.id} data-testid="report-stat" data-metric={stat.id}>
                         <Item
-                          role="listitem"
                           size="sm"
-                          className="min-h-14 flex-nowrap rounded-none border-0 px-3.5 py-2.5"
-                          data-testid="report-stat"
-                          data-metric={stat.id}
+                          className="min-h-14 flex-nowrap rounded-none border-0 px-0 py-2.5"
                         >
                           <ItemMedia>
                             <AppTile app={{ icon: visual.icon, tone: visual.tone }} className="size-9 rounded-[10px]" />
@@ -311,10 +305,10 @@ export function ReportsPhoneUnified({
                             )}
                           </ItemActions>
                         </Item>
-                      </Fragment>
+                      </li>
                     );
                   })}
-                </ItemGroup>
+                </ul>
               </section>
             )}
 
@@ -324,48 +318,46 @@ export function ReportsPhoneUnified({
               visibleBreakdowns.length > 0 && (
                 <section aria-label={t("phone.breakdowns")} className="min-w-0 space-y-2">
                   <h2 className="px-0.5 text-xs font-medium text-muted-foreground">{t("phone.breakdowns")}</h2>
-                  <ItemGroup
+                  <ul
                     aria-label={t("phone.breakdowns")}
-                    className="overflow-hidden rounded-[15px] border bg-card"
+                    data-phone-rows=""
+                    className="divide-y"
                     data-testid="reports-phone-breakdowns"
                   >
-                    {visibleBreakdowns.map((item, index) => {
+                    {visibleBreakdowns.map((item) => {
                       const isOpen = Boolean(expanded[item.id]);
                       return (
-                        <Fragment key={item.id}>
-                          {index > 0 && <ItemSeparator />}
-                          <div role="listitem" className="min-w-0" data-report-breakdown={item.id}>
-                            <Item
-                              size="sm"
-                              className="relative min-h-14 flex-nowrap rounded-none border-0 px-3.5 py-2.5 hover:bg-accent/40"
-                            >
-                              <ItemMedia>
-                                <AppTile app={{ icon: item.icon, tone: item.tone }} className="size-9 rounded-[10px]" />
-                              </ItemMedia>
-                              <ItemContent className="min-w-0 gap-0.5">
-                                <ItemTitle className="w-full min-w-0">
-                                  <button
-                                    type="button"
-                                    aria-expanded={isOpen}
-                                    aria-label={t(isOpen ? "phone.collapse" : "phone.expand", { title: item.title })}
-                                    onClick={() => toggleBreakdown(item.id)}
-                                    className="min-w-0 truncate text-start text-sm font-medium outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-none focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
-                                  >
-                                    {item.title}
-                                  </button>
-                                </ItemTitle>
-                                <ItemDescription className="text-xs line-clamp-1">{item.description}</ItemDescription>
-                              </ItemContent>
-                              <ItemActions className="pointer-events-none shrink-0 text-muted-foreground">
-                                <ChevronDown className={cn("size-4 transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
-                              </ItemActions>
-                            </Item>
-                            {isOpen && <div className="border-t bg-background px-3 py-3">{item.render()}</div>}
-                          </div>
-                        </Fragment>
+                        <li key={item.id} className="min-w-0" data-report-breakdown={item.id}>
+                          <Item
+                            size="sm"
+                            className="relative min-h-14 flex-nowrap rounded-none border-0 px-0 py-2.5 hover:bg-accent/40"
+                          >
+                            <ItemMedia>
+                              <AppTile app={{ icon: item.icon, tone: item.tone }} className="size-9 rounded-[10px]" />
+                            </ItemMedia>
+                            <ItemContent className="min-w-0 gap-0.5">
+                              <ItemTitle className="w-full min-w-0">
+                                <button
+                                  type="button"
+                                  aria-expanded={isOpen}
+                                  aria-label={t(isOpen ? "phone.collapse" : "phone.expand", { title: item.title })}
+                                  onClick={() => toggleBreakdown(item.id)}
+                                  className="min-w-0 truncate text-start text-sm font-medium outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-none focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+                                >
+                                  {item.title}
+                                </button>
+                              </ItemTitle>
+                              <ItemDescription className="text-xs line-clamp-1">{item.description}</ItemDescription>
+                            </ItemContent>
+                            <ItemActions className="pointer-events-none shrink-0 text-muted-foreground">
+                              <ChevronDown className={cn("size-4 transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
+                            </ItemActions>
+                          </Item>
+                          {isOpen && <div className="border-t bg-background py-3">{item.render()}</div>}
+                        </li>
                       );
                     })}
-                  </ItemGroup>
+                  </ul>
                 </section>
               )
             )}

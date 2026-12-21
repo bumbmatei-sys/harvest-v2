@@ -6,7 +6,7 @@ import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
-// UI rework R4, Ministry Reports (unified phone): title · search · period chips · flat ItemGroup rows (Summary + expandable Breakdowns) · CSV exports behind •••.
+// UI rework R4, Ministry Reports (unified phone): title · search · period chips · flat data-phone-rows lists (Summary + expandable Breakdowns) · CSV exports behind •••.
 // Synthetic data only. Screenshots go to R4_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -69,9 +69,9 @@ test("Reports on unified phone: flat summary and breakdown rows, search, period 
   await expect(root).toHaveAttribute("data-period", "last30");
   await expect(root.getByTestId("report-scope-phone")).toHaveText("Ministry totals");
 
-  // Summary ItemGroup and Breakdowns ItemGroup render cleanly.
-  await expect(root.getByTestId("report-stat")).toHaveCount(6);
-  await expect(root.locator("[data-report-breakdown]")).toHaveCount(4);
+  // Summary and Breakdowns lists use data-phone-rows with direct <li> children.
+  await expect(root.locator('[data-testid="report-stats"][data-phone-rows] > li')).toHaveCount(6);
+  await expect(root.locator('[data-testid="reports-phone-breakdowns"][data-phone-rows] > li[data-report-breakdown]')).toHaveCount(4);
 
   // Period chips switch reporting period.
   const chips = root.getByRole("navigation", { name: "Reporting period" });
