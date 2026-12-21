@@ -67,11 +67,15 @@ export function listCampaigns(db: Database, userId: string, workspace: string, p
   });
 }
 
+/**
+ * One campaign for anyone who may read campaigns here, archived ones included, so a project opened from the Completed list shows instead of a 404.
+ * `archivedAt` tells the caller it is archived. Reading only: every write path keeps its own live-campaign check (wizard, cover, team, boards, budget, money).
+ */
 export function getCampaign(db: Database, userId: string, workspace: string, campaign: string) {
   const id = uuidInput.parse(campaign);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId) => {
-    const [row] = await tx.select({ ...columns, ownerName: users.name }).from(campaigns).innerJoin(users, eq(users.id, campaigns.ownerUserId))
-      .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id), isNull(campaigns.archivedAt)));
+    const [row] = await tx.select({ ...columns, archivedAt: campaigns.archivedAt, ownerName: users.name }).from(campaigns).innerJoin(users, eq(users.id, campaigns.ownerUserId))
+      .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id)));
     if (!row) throw new AccessError(404, message("Campaigns.notFound"));
     return row;
   });
