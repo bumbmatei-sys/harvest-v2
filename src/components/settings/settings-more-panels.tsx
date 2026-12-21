@@ -1,7 +1,7 @@
 /** Reuse only: the shared SettingsList rows (list-block2 and list-block3, approved 2026-12-05), the shared ConfirmDialog behind Sign out everywhere and the existing screens each row opens. Settings layout restructure (founder reference docs/design/settings/settings-reference.html, 18 Dec 2026); no kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { BellRing, Bookmark, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Upload, User, Users, Workflow } from "lucide-react";
+import { BellRing, Bookmark, Building2, CircleHelp, Database, Download, Inbox, KeyRound, LogOut, Mail, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Upload, User, Users, Workflow } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -66,22 +66,31 @@ export function SecurityPanel({ shell, onOpen }: { shell: SettingsShell; onOpen:
   </div>;
 }
 
-/** Module setup: the setup page each module already has, shown where the viewer's role, ministry type and features reach it. */
-export function ModulesPanel({ shell }: { shell: SettingsShell }) {
-  const t = useTranslations("SettingsDialog"), nav = useTranslations("ComponentsAppShell");
+/** The modules that have real setup, each with its setup links (only those the viewer's role, ministry type and features reach). */
+function moduleSetups(shell: SettingsShell, t: ReturnType<typeof useTranslations>, nav: ReturnType<typeof useTranslations>) {
   const tenant = shell.tenantId;
-  if (!tenant) return null;
   const pick = (id: string, icon: typeof Users): SettingsListRow[] => {
     const entry = navEntries.find((item) => item.id === id);
     return entry && visibleTo(entry, shell.role, shell.audience, shell.features) ? [{ id, kind: "link", icon, label: nav(entry.label), href: `/workspaces/${tenant}${entry.path}` }] : [];
   };
-  const groups = [
-    rows("crm", [...pick("crmFields", SlidersHorizontal), ...pick("pipelineSettings", Workflow)], t("panels.moduleCrm")),
-    rows("social", can(shell.role ?? "", "social:inbox") && shell.features.includes("social") ? [{ id: "inbox-settings", kind: "link" as const, icon: Settings2, label: t("inboxSettings"), href: `/workspaces/${tenant}/social/inbox?view=settings` }] : [], t("panels.moduleSocial")),
-    rows("newsletter", pick("newsletterSender", Mail), t("panels.moduleNewsletter")),
-    rows("giving", pick("receiptSettings", Receipt), t("panels.moduleGiving")),
-  ];
-  return <div className="max-w-xl"><SettingsList groups={groups} /></div>;
+  const inbox: SettingsListRow[] = can(shell.role ?? "", "social:inbox") && shell.features.includes("social") ? [{ id: "inbox-settings", kind: "link", icon: Settings2, label: t("inboxSettings"), href: `/workspaces/${tenant}/social/inbox?view=settings` }] : [];
+  return [
+    { id: "crm", icon: Users, label: t("panels.moduleCrm"), links: [...pick("crmFields", SlidersHorizontal), ...pick("pipelineSettings", Workflow)] },
+    { id: "social", icon: Inbox, label: t("panels.moduleSocial"), links: inbox },
+    { id: "newsletter", icon: Mail, label: t("panels.moduleNewsletter"), links: pick("newsletterSender", Mail) },
+    { id: "giving", icon: Receipt, label: t("panels.moduleGiving"), links: pick("receiptSettings", Receipt) },
+  ].filter((module) => module.links.length > 0);
+}
+
+/** Applications (module setup): one Ministry tools group, a row per module with setup ("N options"), each opening that module's existing setup links. */
+export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; screen: string | null; onOpen: (key: string) => void }) {
+  const t = useTranslations("SettingsDialog"), nav = useTranslations("ComponentsAppShell");
+  if (!shell.tenantId) return null;
+  const modules = moduleSetups(shell, t, nav);
+  const open = modules.find((module) => module.id === screen);
+  if (open) return <div className="max-w-xl" data-settings-screen={`modules/${open.id}`}><SettingsList groups={[rows("links", open.links)]} /></div>;
+  const list: SettingsListRow[] = modules.map((module) => ({ id: module.id, kind: "open", icon: module.icon, label: module.label, value: t("panels.moduleOptions", { count: module.links.length }), chevron: true, onSelect: () => onOpen(`modules/${module.id}`) }));
+  return <div className="max-w-xl" data-settings-screen="applications"><p className="st-intro">{t("panels.applicationsIntro")}</p><SettingsList groups={[rows("tools", list, t("panels.ministryTools"))]} /></div>;
 }
 
 /**
