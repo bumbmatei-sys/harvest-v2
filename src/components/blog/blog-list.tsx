@@ -20,10 +20,12 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
+import { BlogPhoneRows } from "@/components/blog/blog-phone-rows";
 import { BlogSettingsDialog } from "@/components/blog/blog-settings-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { blogPath, type BlogStatus } from "@/lib/blog";
 import { formatScheduled } from "@/lib/newsletter-schedule";
 import type { StatusTone } from "@/lib/status-tone";
@@ -41,7 +43,7 @@ type Pending = { kind: "delete" | "unpublish"; row: BlogListRow } | null;
  * the same menu). The whole row opens the phone article editor.
  */
 export function BlogList({ origin, tenantId, initial }: { origin: string; tenantId: string; initial: { settings: BlogOwnerSettings; posts: BlogListRow[] } }) {
-  const t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), router = useRouter(), phone = useIsMobile();
+  const t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), router = useRouter(), phone = useIsMobile(), unified = useUnifiedPhone();
   const [settings, setSettings] = useState(initial.settings), [rows, setRows] = useState(initial.posts);
   const [tab, setTab] = useState<Tab>("all"), [query, setQuery] = useState(""), [creating, setCreating] = useState(false), [error, setError] = useState("");
   const [pending, setPending] = useState<Pending>(null), [settingsOpen, setSettingsOpen] = useState(false);
@@ -146,7 +148,10 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {rows.length === 0
       ? <EmptyState illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} action={newButton} solid />
-      : <>{phone && <div className="hidden phone-list:block">{phoneItems.length ? <PhoneItemList label={t("listLabel")} items={phoneItems} /> : <EmptyState icon={Search} title={t("noMatches")} size="compact" />}</div>}
+      : <>{phone && <div className="hidden phone-list:block">{shown.length ? (unified
+          ? <BlogPhoneRows rows={shown} root={root} label={t("listLabel")} untitled={t("untitled")} statusLabel={(status) => t(`status.${status}`)} when={when} actions={menuFor} />
+          : <PhoneItemList label={t("listLabel")} items={phoneItems} />)
+        : <EmptyState icon={Search} title={t("noMatches")} size="compact" />}</div>}
       <div className="phone-list:hidden"><DataTable label={t("listLabel")} columns={columns} rows={tableRows}
         toolbar={{ search: <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 ps-9 lg:min-h-9" /></div> }}

@@ -1929,3 +1929,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 ### R5-8 Calendar (20 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Calendar). `src/components/calendar/personal-calendar.tsx` is composed from existing parts only: shared `PhoneListHead` (month heading, round previous, Today, next and add buttons, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for a reminder and the form, shadcn `Button`, `Field`, `Input`, `Alert`, `Skeleton`, `EmptyState` and `ConfirmDialog`. The week strip is shadcn-token buttons (no new component). The page (`src/app/account/calendar/page.tsx`) uses the free app's frame like `/account/prayer`.
+
+### R4 Website / Blog articles (21 Dec 2026)
+
+No new kit item. Reuses the unified-phone flat row pattern from `list-block7` (already approved 2026-12-05 for ministry administration screens and used by `LedgerPhoneRows`). `src/components/blog/blog-phone-rows.tsx` is composed from existing shared parts only: shadcn `ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile` (Website teal tone), and `StatusBadge`. `src/components/blog/blog-list.tsx` renders `BlogPhoneRows` only when `useUnifiedPhone()` is true, keeping the legacy phone `PhoneItemList` and desktop `DataTable` unchanged, and reuses the existing `PhoneListHead`, `InputGroup`, `ChipRow`, `PhoneMoreSheet`, `PhoneRoundButton`, and `EmptyState`.
