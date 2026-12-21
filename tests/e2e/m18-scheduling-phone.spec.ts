@@ -25,7 +25,14 @@ async function tapTargets(scope: Locator, name: string) {
     const box = await item.boundingBox();
     // A switch's hit area is its label row (44px); the thumb itself is the kit's size.
     if ((await item.getAttribute("role")) === "switch") { const row = await item.locator("xpath=..").boundingBox(); if (row) expect(row.height, `${name}: switch row`).toBeGreaterThanOrEqual(43.5); continue; }
-    if (box) expect(box.height, `${name}: ${await item.getAttribute("aria-label") ?? await item.innerText().catch(() => "")}`).toBeGreaterThanOrEqual(43.5);
+    // A unified-phone chip is 31px tall with an absolutely placed ::after that extends its hit area (globals.css); count that extension.
+    const height = box && await item.evaluate((element, own) => {
+      const style = getComputedStyle(element, "::after");
+      if (style.position !== "absolute" || style.content === "none" || style.content === "normal" || style.pointerEvents === "none" || getComputedStyle(element).position === "static") return own;
+      const top = parseFloat(style.top), bottom = parseFloat(style.bottom);
+      return Number.isNaN(top) || Number.isNaN(bottom) ? own : Math.max(own, own - Math.min(top, 0) - Math.min(bottom, 0));
+    }, box.height);
+    if (box) expect(height, `${name}: ${await item.getAttribute("aria-label") ?? await item.innerText().catch(() => "")}`).toBeGreaterThanOrEqual(43.5);
   }
 }
 async function check(page: Page, name: string, width: number, scheme: string, scope: Locator) {
