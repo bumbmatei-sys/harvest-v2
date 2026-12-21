@@ -1,4 +1,4 @@
-import { AlarmClock, BookOpen, Bookmark, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, ClipboardCheck, Clock, Cloud, Compass, DollarSign, FileText, FolderKanban, Globe, GraduationCap, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessageSquare, MessagesSquare, NotebookPen, QrCode, Search, Send, Settings, ShoppingBag, TextCursorInput, UserPlus, UsersRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, BookOpen, Bookmark, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, ClipboardCheck, Clock, Cloud, DollarSign, FileText, FolderKanban, Globe, GraduationCap, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessageSquare, MessagesSquare, NotebookPen, QrCode, Search, Send, Settings, ShoppingBag, TextCursorInput, UserPlus, UsersRound, type LucideIcon } from "lucide-react";
 import type { CompactGroup } from "./compact-phone-navigation";
 
 /**
