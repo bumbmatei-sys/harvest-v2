@@ -13,6 +13,8 @@ const ministryOwners = ["owner", "other ministry"];
 const ownsMinistry = (actor: Actor) => ministryOwners.includes(actor.label);
 
 export const accountCases: MatrixCase<Ministries>[] = [
+  { path: "/api/account/activity", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ activity: [] }) },
   { path: "/api/account/serving", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/calendar", method: "GET", ...account,
