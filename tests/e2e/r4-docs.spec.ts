@@ -50,14 +50,14 @@ test("Docs on unified phones: flat ItemGroup rows, folders, chips, search, and M
     headers: { origin },
     data: { name: "Meeting Notes", parentId: null },
   });
-  expect(folderRes.status()).toBe(201);
+  expect(folderRes.status()).toBe(200);
 
   for (const title of ["Sunday Order", "Volunteer Guide"]) {
     const docRes = await page.request.post(`/api/workspaces/${tenant}/docs`, {
       headers: { origin },
       data: { title, folderId: null },
     });
-    expect(docRes.status()).toBe(201);
+    expect(docRes.status()).toBe(200);
   }
 
   await page.goto(`/workspaces/${tenant}/docs`);

@@ -159,7 +159,7 @@ export function DocsUnifiedDocList({
                   <StatusBadge tone="neutral" label={t("statusArchived")} dot className="shrink-0" />
                 ) : null}
                 <span className="min-w-0 truncate">
-                  {where ? <><span data-testid="doc-path">{where}</span>{" · "}</> : null}
+                  {where ? <><span data-testid="doc-path">{where}</span><span className="mx-1.5 inline-block size-1 rounded-full bg-muted-foreground align-middle" aria-hidden="true" /></> : null}
                   <time dateTime={doc.updatedAt}>{updated}</time>
                 </span>
               </ItemDescription>
