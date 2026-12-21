@@ -14,6 +14,7 @@ import { ProgressStatisticsCard } from "@/components/catalog/learning/progress-s
 import { MyLearningPhone } from "@/components/catalog/learning/my-learning-phone";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
@@ -29,7 +30,7 @@ export default async function MyLearning() {
   const session = await pageSession("personal"), t = await getTranslations("MyLearning");
   const courses = await listMyLearning(getDb(), session.user.id);
   // The free app's shell: the rail on desktop (Library current), the top bar and dock on phones (Library tab, Learning page).
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: "/account/learning" };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: "/account/learning" };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
