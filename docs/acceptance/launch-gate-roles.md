@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 812 |
-| Role matrix | 717 |
+| Explicit API methods | 814 |
+| Role matrix | 719 |
 | Not covered by ministry roles | 95 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -101,6 +101,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 
 | Route | Exported methods | Role matrix methods |
 | --- | --- | --- |
+| `/api/account/activity` | GET | GET |
 | `/api/account/calendar` | GET | GET |
 | `/api/account/churches` | GET, POST | GET, POST |
 | `/api/account/community-appeals` | POST | POST |
@@ -123,6 +124,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/profile` | GET, PUT | GET, PUT |
 | `/api/account/reminders` | POST | POST |
 | `/api/account/resources` | GET | GET |
+| `/api/account/serving` | GET | GET |
 | `/api/auth/[...all]` | GET, POST | — |
 | `/api/bible/books` | GET | — |
 | `/api/bible/chapter` | GET | — |

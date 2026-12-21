@@ -5,6 +5,7 @@ import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { PersonalCalendar } from "@/components/calendar/personal-calendar";
@@ -16,7 +17,7 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function MyCalendar() {
   const session = await pageSession("personal");
   const create = await freeCreateOptions(getDb(), session.user.id);
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "library", page: "calendar", signedIn: true, name: session.user.name, returnTo: "/account/calendar", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "calendar", signedIn: true, name: session.user.name, returnTo: "/account/calendar", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}

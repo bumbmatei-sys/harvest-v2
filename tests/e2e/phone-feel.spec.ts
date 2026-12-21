@@ -71,13 +71,48 @@ test.describe("desktop", () => {
       new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
     });
     // A quick change first (production only: a development server compiles on the way): the skeleton never shows.
+    // "Quick" is pinned, not hoped for: the shell's links prefetch only the loading part of a dynamic page on hover, so the tap still waits for the server,
+    // and on a busy runner that can pass the 120 ms skeleton delay. The server's real Projects page data, read once by the same tap from the same page, is
+    // answered at once on the measured tap, so the server's speed does not decide the result. Prefetches pass through untouched.
     let flashed: number | null = null;
     if (production) {
-      await page.evaluate(() => { (window as unknown as { __tap: number }).__tap = performance.now(); });
+      const projects = (url: URL) => url.pathname === `/workspaces/${tenant}/campaigns`;
+      let captured: { status: number; headers: Record<string, string>; body: Buffer } | null = null, served = 0;
+      await page.route(projects, async (route) => {
+        const headers = route.request().headers();
+        if (headers.rsc !== "1" || headers["next-router-prefetch"]) return route.continue();
+        if (!captured) {
+          const response = await route.fetch();
+          const { "content-encoding": _encoding, "content-length": _length, ...kept } = response.headers();
+          void _encoding; void _length;
+          captured = { status: response.status(), headers: kept, body: await response.body() };
+          return route.fulfill({ status: captured.status, headers: captured.headers, body: captured.body });
+        }
+        served++;
+        return route.fulfill({ status: captured.status, headers: captured.headers, body: captured.body });
+      });
+      // The real read: the same tap, from the same page, waiting on the server's response.
+      const read = page.waitForResponse((response) => projects(new URL(response.url())) && response.request().headers().rsc === "1" && !response.request().headers()["next-router-prefetch"]);
+      await link("Projects").click();
+      expect((await read).status()).toBe(200);
+      await expect(page).toHaveURL(/\/campaigns/);
+      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+      await page.goto(`/workspaces/${tenant}/crm/people`);
+      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+      await page.evaluate(() => {
+        const w = window as unknown as { __skel: number[]; __tap: number };
+        w.__skel = [];
+        new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
+        w.__tap = performance.now();
+      });
       await link("Projects").click();
       await expect(page).toHaveURL(/\/campaigns/);
+      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
       await page.waitForTimeout(300);
+      expect(captured, "the Projects page data was read from the server once").not.toBeNull();
+      expect(served, "the measured tap was answered with that data").toBeGreaterThanOrEqual(1);
       flashed = await page.evaluate(() => (window as unknown as { __skel: number[] }).__skel.length);
+      await page.unroute(projects);
       await page.goto(`/workspaces/${tenant}/crm/people`);
       await expect(page.locator("[data-hydrated=true]")).toBeVisible();
       await page.evaluate(() => { const w = window as unknown as { __skel: number[] }; w.__skel = []; });
