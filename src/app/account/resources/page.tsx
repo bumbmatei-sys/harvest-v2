@@ -21,7 +21,7 @@ export default async function MyResources({ searchParams }: { searchParams: Prom
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), t = await getTranslations("Library");
   const resources = await listMyResources(getDb(), session.user.id), show = (await searchParams).show === "downloads" ? "downloads" : "all";
-  const create = await freeCreateOptions(getDb(), session.user.id);
+  const create = unifiedNavEnabled() ? await freeCreateOptions(getDb(), session.user.id) : undefined;
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "resources", signedIn: true, name: session.user.name, returnTo: "/account/resources", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}

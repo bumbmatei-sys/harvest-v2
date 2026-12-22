@@ -17,8 +17,8 @@ import { forgetCommunityReturns } from "@/components/communities/community-retur
  * The free (personal) app's phone menu (Harvest Mobile M2): the M1 pieces configured with the free menu definition (`freeTabs`), not copies.
  * Header: profile button, the open tab's section pill (tabs7, PhoneSectionPills) and the app search (sheet6, PhoneSearch). Dock: the open tab's page
  * pills (scroll-shadow11) above the bottom tabs (the app dock). Phones only; desktop keeps the page's own header.
- * `create` (FA-3) is what this person can create, read by the page; the + (sheet6, PhoneCreateMenu) shows on the main screens that pass it
- * (`freeCreateEligible`) and only when there is something to create.
+ * `create` (FA-3) is what this person can create in their communities, read by the page. With the unified menu the + (PhoneCreateMenu) is on every signed-in
+ * screen and `create` adds the community rows; the earlier menu shows it only where `freeCreateEligible` allows and there is something to create.
  */
 export type FreePhoneProps = { /** The unified menu (default); false is the earlier menu (HARVEST_UNIFIED_NAV=disabled), read by the page on the server. */ unified?: boolean;
   /** Which gated personal screens open here (`personalAppGates`, read by the page on the server); a closed or missing gate hides its tile. */ apps?: PersonalAppGates; tab: FreeTabId; page?: string; signedIn: boolean; name?: string; returnTo: string;

@@ -74,9 +74,50 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await page.goto("/account/calendar");
   await openCreate(page);
   await expect(rows.first()).toHaveAttribute("data-create-kind", "personalReminder");
+  await page.keyboard.press("Escape");
+  // The form starts on the day that is open in Calendar.
+  await page.locator("[data-calendar-week] [data-day]").last().click();
+  const openDay = await page.locator('[data-calendar-week] [aria-pressed="true"]').getAttribute("data-day");
+  await openCreate(page);
   await rows.first().click();
+  await expect(sheet(page).getByLabel("Date")).toHaveValue(openDay!);
   await sheet(page).getByLabel("Remind me to").fill("Call the welcome team");
   await audit(page, "personal-create-reminder");
   await sheet(page).getByRole("button", { name: "Save reminder" }).click();
   await expect(page.getByTestId("calendar-row").filter({ hasText: "Call the welcome team" })).toBeVisible();
+});
+
+test("personal Create with a community: New message (people load) and Post in the community", async ({ page, browser }) => {
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `create-host-${randomUUID()}@example.invalid`);
+  expect((await page.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Ruth Lane", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const slug = `pc-${randomUUID().slice(0, 8)}`, api = `/api/workspaces/${tenant}`;
+  const community = await (await page.request.post(`${api}/communities`, { headers, data: { name: "Discipleship", slug } })).json();
+  const settings = await (await page.request.patch(`${api}/communities/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json();
+  expect((await page.request.post(`${api}/communities/${community.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
+  expect((await page.request.put(`/api/communities/${slug}/chat/settings`, { headers, data: { chatEnabled: true, dmPolicy: "members" } })).ok()).toBe(true);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  try {
+    const member = await context.newPage();
+    await signIn(member, `create-member-${randomUUID()}@example.invalid`);
+    expect((await member.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+    expect((await member.request.post(`/api/communities/${slug}/join`, { headers, data: { rulesVersion: 0, adult: true } })).ok()).toBe(true);
+    await member.goto("/account/welcome");
+    await openCreate(member);
+    const rows = sheet(member).locator("[data-create-kind]");
+    await expect(rows).toHaveText(["Note", "New message", "Prayer", "Reminder", "Post in Discipleship"]);
+    await audit(member, "personal-create-community");
+    await rows.filter({ hasText: "New message" }).click();
+    await expect(sheet(member)).toContainText("Personal · Direct message");
+    await expect(sheet(member).getByRole("button", { name: "Ruth Lane" })).toBeVisible();
+    await audit(member, "personal-create-message");
+    // A host may post: the community row says what it does.
+    await page.goto("/account/welcome");
+    await openCreate(page);
+    await expect(sheet(page).locator("[data-create-group='communityPost']")).toContainText("Post in Discipleship");
+    await audit(page, "personal-create-post-row");
+  } finally { await context.close(); }
 });

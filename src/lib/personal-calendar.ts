@@ -17,5 +17,5 @@ export type CalendarItem = { key: string; kind: "event" | "reminder" | "prayer";
 /** One day's items in time order, items without a time last. */
 export const sortItems = (items: readonly CalendarItem[]) => [...items].sort((a, b) => (a.day + (a.time ?? "99:99")).localeCompare(b.day + (b.time ?? "99:99")) || a.title.localeCompare(b.title));
 
-/** Fired on `window` after the + sheet saves a personal reminder, so an open calendar reads it. */
+/** Fired on `window` after the + sheet saves a personal reminder (the detail is its day), so an open calendar reads it and opens that day. */
 export const reminderSavedEvent = "harvest:reminder-saved";
