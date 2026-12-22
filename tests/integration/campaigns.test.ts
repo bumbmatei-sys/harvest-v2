@@ -41,7 +41,7 @@ function serviceQueries() {
   } };
 }
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(["owner-a", "owner-b", "member-a", "admin-a", "viewer-a", "outsider"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Campaign A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Campaign B")).tenantId;
@@ -235,7 +235,7 @@ describe("CW-01 campaign tenancy and creation", () => {
 
 it("upgrades the 0020 baseline without changing existing workspaces or contacts", async () => {
   const tenant = randomUUID(), contact = randomUUID();
-  const upgraded = await testDatabase({ beforeCampaignMigration: async (admin) => {
+  const upgraded = await testDatabase({ migrationOwner: false, beforeCampaignMigration: async (admin) => {
     await admin.query("insert into users (id,name,email) values ('upgrade-owner','Synthetic owner','upgrade@example.invalid')");
     await admin.query("insert into workspaces (tenant_id,name,created_by) values ($1,'Existing workspace','upgrade-owner')", [tenant]);
     await admin.query("insert into workspace_members (tenant_id,user_id,role_id) values ($1,'upgrade-owner','owner')", [tenant]);

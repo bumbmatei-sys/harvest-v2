@@ -9,6 +9,7 @@ import {
   taskStatuses, taskUpdateInput, versionInput, type BoardKey, type TaskStatus,
 } from "../lib/campaign-boards";
 import { message, type MessageKey } from "../i18n/messages";
+import { lockBoards } from "./board-lock";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -181,6 +182,8 @@ export function updateCampaignTask(db: Database, userId: string, workspace: stri
     const board = input.board ? await boardId(tx, tenantId, id, userId, allowed, input.board) : current.projectId!;
     const status = input.status ?? (current.status === "open" ? "todo" : current.status);
     const moved = board !== current.projectId || sharedStatus(status) !== current.status;
+    // Before the task row is written (lockBoards); the version check below refuses a task someone else has moved meanwhile.
+    if (moved || input.position !== undefined) await lockBoards(tx, current.projectId!, board);
     const completion = sharedStatus(status) === current.status ? {} : status === "done" ? { completedAt: new Date() } : { completedAt: null };
     const [row] = await tx.update(crmTasks).set({
       projectId: board, status: sharedStatus(status), ...completion,
