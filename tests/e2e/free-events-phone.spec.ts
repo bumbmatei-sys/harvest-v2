@@ -161,6 +161,21 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await expect(owner).toHaveURL(/\/workspaces\/[^/]+\/communities\/[^/]+\/edit/);
   expect((await member.request.get(`/account/communities/manage/${slug}`)).status()).toBe(404);
 
+  // The community menu offers "Manage community" by the ministry role, not the role inside the community.
+  const manage = member.getByRole("button", { name: "Manage community" }), menu = member.getByRole("button", { name: "Community menu", exact: true });
+  await member.goto(`/communities/${slug}/home`);
+  await menu.click();
+  await expect(member.getByRole("button", { name: "Members" })).toBeVisible();
+  await expect(manage).toHaveCount(0);
+  const roles = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await roles.connect();
+  try { await roles.query("insert into workspace_members (tenant_id, user_id, role_id) select $1, user_id, 'admin' from community_memberships where community_id = $2 and role = 'member'", [tenant, community.id]); }
+  finally { await roles.end(); }
+  await member.reload();
+  await menu.click();
+  await manage.click();
+  await expect(member).toHaveURL(/\/workspaces\/[^/]+\/communities\/[^/]+\/edit/);
+
   // The Events tab of the bottom bar opens this screen; the event opens in its community.
   await member.goto("/account/welcome");
   await openDockApp(member, "Events");
