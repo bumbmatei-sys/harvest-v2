@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, HeartHandshake, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addDays, dayOf, isDay, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
+import { addDays, dayOf, isDay, reminderSavedEvent, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import type { PersonalCalendar as Loaded } from "@/server/personal-calendar";
 import { ChatListRow } from "@/components/chat/chat-list-row";
@@ -35,6 +35,12 @@ export function PersonalCalendar() {
   const [openKey, setOpenKey] = useState<string | null>(null), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day is known only in the browser.
   useEffect(() => { const start = () => { const now = dayOf(new Date()); setToday(now); setDay((current) => current ?? now); }; start(); }, []);
+  // The + sheet saves a reminder outside this screen: read the window again.
+  useEffect(() => {
+    const stale = () => setLoaded((current) => current && current !== "error" ? { ...current, stale: true } : current);
+    window.addEventListener(reminderSavedEvent, stale);
+    return () => window.removeEventListener(reminderSavedEvent, stale);
+  }, []);
   // A window of days around the open day is read once and again when the day nears its edge, after a change (stale) or on Try again (loaded cleared).
   const need = day !== null && (loaded === null || (loaded !== "error" && (loaded.stale || !withinWindow(day, loaded.range))));
   useEffect(() => {

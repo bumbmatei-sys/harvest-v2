@@ -4,6 +4,8 @@ import { QuickGift } from "./quick-gift";
 import { QuickInvite } from "./quick-invite";
 import { QuickMessage } from "./quick-message";
 import { QuickNote } from "./quick-note";
+import { QuickPrayer } from "./quick-prayer";
+import { QuickReminder } from "./quick-reminder";
 import { QuickQr } from "./quick-qr";
 import { QuickTask } from "./quick-task";
 
@@ -17,5 +19,7 @@ export function QuickCreateHost({ create, onClose }: { create: QuickCreate | nul
   if (kind === "note") return <QuickNote key={kind} tenantId={tenantId} canLinkPerson={create.canLinkPerson ?? false} onClose={onClose} />;
   if (kind === "qr") return <QuickQr key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "message") return <QuickMessage key={kind} communities={create.communities ?? []} onClose={onClose} />;
+  if (kind === "prayer") return <QuickPrayer key={kind} onClose={onClose} />;
+  if (kind === "myReminder") return <QuickReminder key={kind} onClose={onClose} />;
   return null;
 }

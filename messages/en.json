@@ -285,6 +285,8 @@
     "phoneNotificationsUnread": "Notifications, {count} unread",
     "createDescriptions": {
       "gift": "Record financial support",
+      "prayer": "Add a personal prayer",
+      "personalReminder": "Set a personal reminder",
       "note": "Capture a thought or conversation",
       "message": "Start a conversation",
       "followUp": "Remember to reconnect",
@@ -456,6 +458,8 @@
     "navNewsletterDashboard": "Newsletter dashboard",
     "navNewsletterAnalytics": "Newsletter analytics",
     "createReminder": "Reminder",
+    "createPrayer": "Prayer",
+    "createPersonal": "Personal",
     "createInvite": "Invite someone",
     "createQr": "QR code"
   },
@@ -16734,6 +16738,13 @@
     "emptyFiltered": "Nothing here"
   },
   "QuickCreate": {
+    "prayerTitle": "New prayer",
+    "prayerFor": "Prayer for",
+    "details": "Details",
+    "prayerOnlyYou": "Only you can see this prayer.",
+    "savePrayer": "Save prayer",
+    "prayerSaved": "Prayer saved",
+    "personalReminderTitle": "New reminder",
     "giftSaved": "Gift recorded",
     "followUpTitle": "Follow-up",
     "reminderTitle": "Reminder",

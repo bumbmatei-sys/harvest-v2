@@ -27,9 +27,11 @@ const toneClass: Record<PhoneCreateTone, string> = { 0: "text-accent-sage", 1: "
  * The + button and its bottom sheet: everything this viewer can create, from any tab, grouped like the founder's prototype (the current tab's
  * group first). The search field filters by group and label; each pill opens the existing create page or the list page's own create dialog.
  */
-export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }: {
+export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, suggestedFirst = false }: {
   /** Kinds the open screen suggests (phone sheet only): they carry a "Suggested" tag. */
   suggested?: ReadonlySet<string>;
+  /** The personal sheet lists the suggested rows first (navigation reference, `create()`). */
+  suggestedFirst?: boolean;
   groups: PhoneCreateGroup[];
   /** The control that opens the menu (default: the phone dock's round + button). The desktop sidebar passes its Create button. */
   trigger?: React.ReactElement;
@@ -47,8 +49,9 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
     const order = (id: string) => { const at = (phoneCreateOrder as readonly string[]).indexOf(id); return at < 0 ? phoneCreateOrder.length : at; };
     return groups.flatMap((group) => group.items.map((item) => ({ group, item, name: item.text ?? t((phoneCreateRows[item.id]?.label ?? item.label) as never) })))
       .filter(({ group, name }) => !wanted || `${t(group.label)} ${name}`.toLocaleLowerCase().includes(wanted))
-      .map((row, index) => ({ row, index })).sort((a, b) => order(a.row.item.id) - order(b.row.item.id) || a.index - b.index).map(({ row }) => row);
-  }, [groups, query, t]);
+      .map((row, index) => ({ row, index })).sort((a, b) => (suggestedFirst ? Number(suggested?.has(b.row.item.id) ?? false) - Number(suggested?.has(a.row.item.id) ?? false) : 0)
+        || order(a.row.item.id) - order(b.row.item.id) || a.index - b.index).map(({ row }) => row);
+  }, [groups, query, t, suggested, suggestedFirst]);
   if (!groups.length) return null;
   const close = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setKeyboard(false); } };
   // The unified phone opens the same shared bottom sheet as every other menu (founder, 19 Dec 2026): decided when the menu opens, so nothing differs between server and client.
@@ -63,7 +66,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
     <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="h-[92dvh] max-h-[92dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       {/* shadcn Command (cmdk) draws the search and the list; the filtering is ours (group and label, `filterPhoneCreate`). */}
       <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
-        <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery}
+        <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery} className="h-11"
           wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />
         <CommandList className="max-h-none flex-1 overflow-y-auto">
           {rows.map(({ group, item, name }) => { const kind = item.id, own = phoneCreateRows[kind]; return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
