@@ -305,6 +305,9 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Saved verses" })).toBeVisible();
   const rows = page.locator("[data-saved-verses] [data-verse-row]");
   await expect(rows).toHaveCount(4);
+  // Nothing sits beside the search here, so it reaches the right edge.
+  const field = (await page.locator("[data-saved-verses] [data-slot=input-group]:visible").boundingBox())!;
+  expect(390 - (field.x + field.width), "search fills the row").toBeLessThanOrEqual(18);
   await openPageMenu(page);
   await expect(phonePicker(page).locator("[aria-current=page]").filter({ hasText: "Bookmarks" })).toBeVisible();
   await closePageMenu(page);

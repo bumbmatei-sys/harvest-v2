@@ -17,6 +17,7 @@ import { BibleLoadError } from "./load-error";
 import { VerseList, VerseListEmpty, VerseSearch } from "./verse-list";
 
 const kinds = ["bookmark", "highlight", "reflection"] as const satisfies readonly BibleSavedKind[];
+const tiles = { bookmark: { icon: Bookmark, tone: "violet" }, highlight: { icon: Highlighter, tone: "gold" }, reflection: { icon: NotebookPen, tone: "blue" } } as const;
 const textOf = (verses: readonly BibleVerse[]) => verses.map((verse) => verse.segments.map((segment) => segment.text).join("")).join(" ");
 
 /**
@@ -56,8 +57,8 @@ export function SavedVerses() {
       : <>
         <div className="max-lg:hidden"><VerseSearch label={t("searchSaved")} value={query} onChange={setQuery} /></div>
         <ChipRow label={t("filterSaved")} labelHidden chips={chips} />
-        {items && (items.length ? <VerseList label={t("savedVerses")} items={items.map(({ item, text }) => ({
-          id: item.id, href: readerHref(item.version, item.range, item.range.verse), icon: icon(item), title: formatReference(item.range), text,
+        {items && (items.length ? <VerseList flat label={t("savedVerses")} items={items.map(({ item, text }) => ({
+          tile: item.kind === "highlight" ? { ...tiles.highlight, dot: highlightSwatch[item.color] } : tiles[item.kind], id: item.id, href: readerHref(item.version, item.range, item.range.verse), icon: icon(item), title: formatReference(item.range), text,
           date: format.dateTime(new Date(item.kind === "reflection" ? item.updatedAt : item.createdAt), { day: "numeric", month: "short", year: "numeric" }),
           badges: [item.version, t(`kind.${item.kind}`)],
         }))} /> : <VerseListEmpty title={t("noSavedMatch")} />)}
