@@ -1980,27 +1980,15 @@ No new kit item. Layout follows the unified phone tool list pattern (`title · s
 
 No new kit item. Layout source: the R4 unified phone tool pattern (`title · search · chips · flat list · •••`). `src/components/home/home-calendar-phone.tsx`, `src/components/office/calendar/agenda-view.tsx` (behind `unifiedPhone`), and `src/components/office/calendar/calendar-workspace.tsx` (behind `useUnifiedPhone()`) compose existing shadcn and shared phone-nav components only: `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `Input`, and `EmptyState`. Desktop and legacy phone layouts remain unchanged.
 
-### Shared ministry tool rows (22 Dec 2026)
-
-No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`.line` rows of the tool screens). `src/components/phone-nav/tool-rows.tsx` is composed from the shadcn `Item` primitive (`ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`) and the shared `AppTile`. The Social, Newsletter, Forms, Website (screen and articles), Communities, Courses, Store, Docs and Files phone lists use it. A two-line row is 56px with its divider and a 24px tile; it ends in one chevron (or an `end` slot), and its other actions open on a long press in the shared `PhoneSheet` (on a tap where the row opens nothing). `tool-chips.ts` holds the All / Recent / Favorites chips and the ••• filters. It replaces `forms-phone-rows.tsx`, `blog-phone-rows.tsx` and the inline copies in the other lists.
-
 ### Area 4 match: People and Inbox on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
-
-### Website screen (22 Dec 2026)
-
-No new kit item. Layout source: `nav-reference.html` (the Website tool screen). `src/components/website/website-hub.tsx` composes `PhoneListHead`, the shadcn `Input`, `ChipRow`, `ToolRows`, `PhoneMoreSheet` and `EmptyState`.
-
-### Publish Content list (22 Dec 2026)
-
-No new kit item and no new visual piece. `src/components/content/content-list.tsx` composes `PhoneListHead`, `ToolRows` with `AppTile`, `ChipRow`, `PhoneMoreSheet` and `PhoneSheet` on phones, and the shared `DataTable` (its status tabs), `StatusBadge` and `DropdownMenu` from 1024px.
 
 ### U06 church map pin (22 Dec 2026)
 
 Kit item `map-view1` (premium, `@shadcnuikit`, preview https://shadcnuikit.com/blocks/application-ui/map-view#map-view-1): its `components/ui/map.tsx` became `src/components/ui/map.tsx`, trimmed; no block code, sample data or basemap URL is used. Approved by the founder, 22 Dec 2026 (together with `map-view7` for the church map's layout). `src/components/map/pin-picker.tsx` composes that map with the existing `ui/dialog` (full screen on a phone through `phoneFormDialog`), the Settings screen parts (`st-header` back button and title, `FieldCard`/`CardField`, `st-button`) and `ui/spinner`; the Settings row uses the shared `SettingsList`. `src/components/ui/map.css` colours the attribution from theme tokens.
 
-Map data: no outside map service or key. The outline comes from the `world-atlas` package (ISC; Natural Earth data, public domain) converted with `topojson-client` (ISC); the library is `maplibre-gl` (BSD-3-Clause). All three load only when a map opens.
+Map data: no outside map service or key (founder, 22 Dec 2026, replacing the first world outline: "you have to use a real map"). OpenStreetMap vector tiles in one PMTiles file on our own address (`docs/plans/street-map-tiles.md`), layer definitions from `@protomaps/basemaps` recoloured from theme tokens (`src/components/ui/map.css`, `src/lib/map-style.ts`), our own font files, no sprite, shops or clutter. The libraries (`maplibre-gl`, `pmtiles`) load only when a map opens. Local changes to the kit's `map.tsx` also include: the `pmtiles://` reader and the credit folding into its (i) button after five seconds.
 
 ### U06 minister profile (22 Dec 2026)
 
