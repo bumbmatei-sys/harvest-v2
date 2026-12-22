@@ -1,5 +1,5 @@
 "use client";
-import { Globe, Mail, MessageCircle, MessageSquare, Network, Waypoints } from "lucide-react";
+import { Bell, Globe, Inbox, Mail, MessageCircle, MessageSquare, Network, Waypoints } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ChurchNetworkPanel } from "@/components/settings/church-network/church-network-panel";
 import { ReferralLiaisonsPanel } from "@/components/settings/referral-liaisons-panel";
@@ -18,7 +18,8 @@ export function ConnectionsScreens({ shell, screen, item, onOpen }: { shell: Set
   const list = useTranslations("SettingsDialog.screens"), intro = useTranslations("SettingsScreens.connections"), soon = useSoonRows(), parts = connectionParts(shell.role, shell.features);
   if (screen === "social" && item && parts.social) return <SocialNetworks tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={false} platform={item ?? null} onOpen={onOpen} />;
   if (screen === "network" && parts.network) return <div className="max-w-xl" data-settings-screen="connections/network"><ChurchNetworkPanel tenantId={shell.tenantId} /></div>;
-  if (screen === "referrals" && parts.referrals) return <div className="max-w-xl" data-settings-screen="connections/referrals"><ReferralLiaisonsPanel tenantId={shell.tenantId} /></div>;
+  if (screen === "referrals" && parts.referrals) return <div className="max-w-xl" data-settings-screen="connections/referrals"><ReferralLiaisonsPanel tenantId={shell.tenantId} />
+    <SettingsList groups={[{ id: "preferences", rows: [...soon(Bell, ["referralNotifications"]), ...soon(Inbox, ["acceptReferrals"])] }]} /></div>;
   const churches = [
     ...(parts.network ? [{ id: "network", kind: "open" as const, icon: Network, label: list("connections/network"), onSelect: () => onOpen("connections/network") }] : []),
     ...(parts.referrals ? [{ id: "referrals", kind: "open" as const, icon: Waypoints, label: list("connections/referrals"), onSelect: () => onOpen("connections/referrals") }] : []),

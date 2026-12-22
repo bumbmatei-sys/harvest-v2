@@ -6687,7 +6687,9 @@
         "httpsOnly": "The address must start with https://."
       },
       "publicBranding": "Public branding",
-      "visibleSections": "Visible sections"
+      "visibleSections": "Visible sections",
+      "ministryId": "Ministry ID",
+      "discovery": "Discovery"
     },
     "appearance": {
       "mode": "Mode",
@@ -6703,7 +6705,8 @@
       "information": "Account information",
       "accountType": "Account type",
       "personal": "Personal",
-      "note": "Your email is used to sign in to both your personal account and your ministries."
+      "note": "Your email is used to sign in to both your personal account and your ministries.",
+      "accountId": "Account ID"
     },
     "email": {
       "current": "Email address",
@@ -7020,7 +7023,8 @@
       "activeSessions": "Active sessions",
       "retention": "Retention",
       "auditHistory": "Activity and audit history",
-      "dangerZone": "Danger zone"
+      "dangerZone": "Danger zone",
+      "emailFrequency": "Email frequency"
     },
     "rootRows": {
       "ministry": "Ministry details",
@@ -7138,7 +7142,6 @@
       "exportMinistry": "Export ministry data",
       "recentlyDeleted": "Recently deleted",
       "flagInactive": "Flag inactive CRM records",
-      "accountId": "Account ID",
       "servingProfile": "Serving profile",
       "mailAccount": "Email and calendar",
       "whatsapp": "WhatsApp",
@@ -7157,9 +7160,20 @@
       "brandColor": "Brand color",
       "pageStyle": "Page style",
       "contactSupport": "Contact support",
-      "reportProblem": "Report a problem"
+      "reportProblem": "Report a problem",
+      "emailFrequency": "Email frequency",
+      "timeFormat": "Time format",
+      "requestCorrection": "Request a correction",
+      "churchDirectory": "List in church directory",
+      "referralNotifications": "Referral notifications",
+      "acceptReferrals": "Accept referrals"
     },
-    "openSettings": "Open settings"
+    "openSettings": "Open settings",
+    "copyValue": {
+      "copy": "Copy {name}",
+      "copied": "Copied",
+      "failed": "Could not copy"
+    }
   },
   "MembersSettings": {
     "listLabel": "Members",

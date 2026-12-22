@@ -87,7 +87,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {!phone && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
           <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{soon ? t(`rootRows.${soon}`) : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
           {section === "profile" && !screen && <ProfilePage communities={shell.settings.communities?.length ?? null} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "account" && !screen && <AccountPage onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "account" && !screen && <AccountPage accountId={shell.settings.accountId} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "profile" && screen === "communities" && <ProfilePanel communities={shell.settings.communities ?? []} userId={shell.settings.userId} guard={guard} onDirtyChange={setDirty} />}
           {section === "account" && screen === "email" && <EmailChangeScreen />}
           {section === "account" && screen === "language" && <LanguageRegionScreen />}
@@ -118,7 +118,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
 
 function MinistryScreens({ ministry, screen, item, onOpen }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void }) {
   if (screen === "social") return <MinistrySocialScreen ministry={ministry} />;
-  if (screen === "public") return <MinistryPublicScreen ministry={ministry} />;
+  if (screen === "public") return <MinistryPublicScreen ministry={ministry} onOpen={onOpen} />;
   if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
   if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} />;
   if (screen === "general") return <MinistryGeneralScreen ministry={ministry} />;

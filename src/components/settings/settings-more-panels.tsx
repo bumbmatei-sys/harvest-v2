@@ -1,7 +1,7 @@
 /** Reuse only: the shared SettingsList rows (list-block2 and list-block3, approved 2026-12-05), the shared ConfirmDialog behind Sign out everywhere and the existing screens each row opens. Settings layout restructure (founder reference docs/design/settings/settings-reference.html, 18 Dec 2026); no kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { Ban, BellRing, Bookmark, CalendarDays, Clock, DollarSign, FileText, Flag, Folder, GraduationCap, Globe, Handshake, HeartHandshake, History, Link2, MessageCircle, MessagesSquare, Network, RotateCcw, Send, ShoppingBag, Smartphone, Building2, CircleHelp, Database, Download, Inbox, KeyRound, LogOut, Mail, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Upload, User, Users, Workflow } from "lucide-react";
+import { Ban, BellRing, Bookmark, CalendarDays, Clock, DollarSign, FileText, Flag, Folder, GraduationCap, Globe, Handshake, HeartHandshake, History, Link2, MessageCircle, MessagesSquare, Network, PenLine, RotateCcw, Send, ShoppingBag, Smartphone, Building2, CircleHelp, Database, Download, Inbox, KeyRound, LogOut, Mail, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Upload, User, Users, Workflow } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -18,8 +18,13 @@ const rows = (id: string, list: SettingsListRow[], label?: string): SettingsList
 /** Notifications: the switches of the open ministry (task reminders and one per area), then the community notices page. */
 export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
   const t = useTranslations("SettingsDialog.panels"), soon = useSoonRows();
+  // Email frequency is chosen per community, on the person's own member page there; without a community there is nothing to choose yet.
+  const { communities = [], userId } = shell.settings;
+  const frequency: SettingsListRow[] = userId && communities.length
+    ? communities.map((community) => ({ id: `email-frequency-${community.slug}`, kind: "link", icon: Mail, label: t("emailFrequency"), detail: community.name, href: `/communities/${encodeURIComponent(community.slug)}/members/${encodeURIComponent(userId)}` }))
+    : soon(Mail, ["emailFrequency"]);
   return <div className="flex max-w-xl flex-col gap-5">
-    <SettingsList groups={[rows("delivery", soon(Send, ["inApp", "emailNotices"]), t("delivery")), rows("activity", soon(MessageCircle, ["privateMessages", "communityActivity", "mentions", "eventReminders", "learningReminders", "invitationNotices"]), t("personalActivity"))]} />
+    <SettingsList groups={[rows("delivery", [...soon(Send, ["inApp", "emailNotices"]), ...frequency], t("delivery")), rows("activity", soon(MessageCircle, ["privateMessages", "communityActivity", "mentions", "eventReminders", "learningReminders", "invitationNotices"]), t("personalActivity"))]} />
     {shell.tenantId && <NotificationSwitches tenantId={shell.tenantId} role={shell.role} features={shell.features} label={shell.ministryName} note={t("ministryOnly")} plain />}
     <SettingsList groups={[
       rows("quiet", soon(Clock, ["quietHours"]), t("quietHours")),
@@ -46,10 +51,11 @@ export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: 
 
 /** Personal data (privacy/data): Download my data (JSON), Response preferences where on, and Account actions with Delete account (which refuses while they are the only owner of a ministry). */
 export function PersonalDataScreen({ shell }: { shell: SettingsShell }) {
-  const t = useTranslations("SettingsDialog.panels"), data = useTranslations("YourData");
+  const t = useTranslations("SettingsDialog.panels"), data = useTranslations("YourData"), soon = useSoonRows();
   const download = useDownloadMyData();
   const mine: SettingsListRow[] = [
     { id: "download", kind: "open", icon: Download, label: download.busy ? data("preparing") : data("download"), value: t("json"), disabled: !download.hydrated || download.busy, onSelect: () => void download.download() },
+    ...soon(PenLine, ["requestCorrection"]),
     ...(shell.settings.rights ? [{ id: "rights", kind: "link", icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" } as const] : []),
   ];
   return <div className="flex max-w-xl flex-col gap-3" data-settings-screen="privacy/data">

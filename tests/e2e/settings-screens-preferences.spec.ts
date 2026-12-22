@@ -68,3 +68,27 @@ test("General preferences saves Ministry time zone and reflects it on Ministry p
   await expect(page).toHaveURL(/settings=ministry$/);
   await expect(content(page).getByRole("button", { name: /^General preferences/ })).toContainText("Europe/Bucharest");
 });
+
+test("the reference's other rows: IDs that copy, Coming soon formats and referral choices, and the church's discovery group", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const rowOf = (id: string) => content(page).locator(`[data-settings-row="${id}"]`);
+  const go = async (screen: string) => { await page.goto(`/workspaces/${tenant}/crm/people?settings=${screen}`); await expect(page.locator("[data-hydrated=true]")).toBeVisible(); await expect(dialog(page)).toBeVisible(); };
+  const soon = async (ids: string[]) => { for (const id of ids) await expect(rowOf(`soon-${id}`)).toContainText("Coming soon"); };
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+
+  await go("ministry");
+  await rowOf("ministry-id").getByRole("button", { name: "Copy Ministry ID" }).click();
+  expect(await copied()).toBe(tenant);
+  await go("account");
+  await rowOf("account-id").getByRole("button", { name: "Copy Account ID" }).click();
+  expect(await copied()).toMatch(/^[\w-]{8,}$/);
+  await go("account/language"); await soon(["dateFormat", "timeFormat", "weekStart"]);
+  await go("notifications"); await soon(["emailFrequency"]);
+  await go("privacy/data"); await soon(["requestCorrection"]);
+  await go("connections/referrals"); await soon(["referralNotifications", "acceptReferrals"]);
+  await go("ministry/public"); await soon(["churchDirectory"]);
+  await rowOf("locations").click();
+  await expect(page).toHaveURL(/settings=ministry(%2F|\/)locations/);
+});

@@ -1,9 +1,12 @@
 "use client";
+import { CalendarDays, Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CardField, FieldCard } from "@/components/settings/field-card";
+import { SettingsList } from "@/components/settings/settings-list";
+import { useSoonRows } from "@/components/settings/soon-rows";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAccountProfile } from "@/hooks/use-account-profile";
@@ -12,7 +15,7 @@ import { timeZoneChoices } from "@/lib/time-zone";
 
 /** Account → Language and region: the interface language and the person's time zone (empty keeps the browser's). Saves by itself. */
 export function LanguageRegionScreen() {
-  const t = useTranslations("SettingsScreens.language"), languages = useTranslations("Profile"), { state, change, saving, retry } = useAccountProfile();
+  const t = useTranslations("SettingsScreens.language"), languages = useTranslations("Profile"), { state, change, saving, retry } = useAccountProfile(), soon = useSoonRows();
   if (state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-11 w-full" /><Skeleton className="h-11 w-full" /></div>;
   if (state.status === "error") return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert>;
   const { profile } = state;
@@ -29,6 +32,7 @@ export function LanguageRegionScreen() {
         {timeZoneChoices(profile.timeZone ?? undefined).map((zone) => <NativeSelectOption key={zone} value={zone}>{zone}</NativeSelectOption>)}
       </NativeSelect>}</CardField>
     </FieldCard>
+    <SettingsList groups={[{ id: "formats", rows: [...soon(CalendarDays, ["dateFormat"]), ...soon(Clock, ["timeFormat"]), ...soon(CalendarDays, ["weekStart"])] }]} />
     <SavedStatus state={saving} />
   </div>;
 }

@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound } from "lucide-react";
+import { CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound, Hash, Search } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -126,10 +126,11 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
       { id: "locations", kind: "open", icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") },
       { id: "general", kind: "open", icon: Globe, label: t("screens.general"), value: ministry.timeZone ?? "UTC", onSelect: () => onOpen("ministry/general") },
     ] }]} />
-    {(admin.owner || created) && <SettingsList groups={[{ id: "administration", label: t("administration"), rows: [
+    <SettingsList groups={[{ id: "administration", label: t("administration"), rows: [
+      { id: "ministry-id", kind: "copy" as const, icon: Hash, label: t("ministryId"), value: ministry.tenantId },
       ...(admin.owner ? [{ id: "owner", kind: "value" as const, icon: UserRound, label: t("owner"), value: admin.owner }] : []),
       ...(created ? [{ id: "created", kind: "value" as const, icon: CalendarDays, label: t("created"), value: created }] : []),
-    ] }]} />}
+    ] }]} />
     <SavedStatus state={saving} />
     <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />
   </div>;
@@ -253,7 +254,7 @@ type Bio = { publicOrigin: string; handle: string; handleLocked: boolean; status
  * Ministry profile → Public identity: the handle (permanent once published, with the copyable /@handle address), the page's status, which fields appear on the public
  * page (each switch is that field's visibility; contact email and phone only an owner can make public) and a row to the public page editor for its sections.
  */
-export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) {
+export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryShell; onOpen: (key: string) => void }) {
   const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
   const [preview, setPreview] = useState(false), [bio, setBio] = useState<Bio | "error" | null>(ministry.linkInBio ? null : "error"), [handle, setHandle] = useState(""), [check, setCheck] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean } | null>(null);
@@ -313,6 +314,9 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
         ...(bio !== "error" ? [{ id: "editor", kind: "link" as const, icon: PenLine, label: t("editSections"), href: `/workspaces/${ministry.tenantId}/link-in-bio` }] : []),
       ] },
       { id: "visible", label: t("visibleSections"), rows: soon(Eye, ["upcomingEvents", "giveButton", "coursesResources"]) },
+      // Churches only, as in the reference: listing in a directory is not built; the locations are.
+      ...(ministry.audience === "church" ? [{ id: "discovery", label: t("discovery"), rows: [...soon(Search, ["churchDirectory"]),
+        { id: "locations", kind: "open" as const, icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") }] }] : []),
       { id: "information", label: t("publicInformation"), rows: (["description", "website", ...(owner ? ["email", "phone"] as const : [])] as const).map(flag) },
     ]} />
     <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{bio !== "error" ? t("handleNote") : t("visibilityNote")}</p>
