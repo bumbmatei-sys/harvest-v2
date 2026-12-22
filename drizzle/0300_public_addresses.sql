@@ -26,7 +26,25 @@ DO $$ BEGIN
   ALTER TABLE public.public_addresses FORCE ROW LEVEL SECURITY;
   REVOKE ALL ON public.public_addresses FROM PUBLIC, harvest_app;
   IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_worker') THEN REVOKE ALL ON public.public_addresses FROM harvest_worker; END IF;
-  EXECUTE format('CREATE POLICY address_owner ON public.public_addresses TO %I USING (true) WITH CHECK (true)', current_user);
+  -- Open only inside the functions below (their SET clause, undone on return), and to a person for their own row (export and deletion).
+  EXECUTE format($p$CREATE POLICY address_owner ON public.public_addresses TO %I
+    USING (current_setting('app.address_registry', true) = 'on' OR user_id = nullif(current_setting('app.user_id', true), ''))
+    WITH CHECK (current_setting('app.address_registry', true) = 'on' OR user_id = nullif(current_setting('app.user_id', true), ''))$p$, current_user);
+END $$;
+--> statement-breakpoint
+-- The registry's flag is cleared with the other definer flags, so it never survives into another function.
+DO $$
+DECLARE item record; original text; patched text; anchor text := '''app.community_stats_write''';
+  replacement text := anchor || ',''app.address_registry''';
+BEGIN
+  FOR item IN SELECT unnest(ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()']) AS signature LOOP
+    original := pg_catalog.pg_get_functiondef(item.signature::regprocedure);
+    patched := pg_catalog.replace(original, anchor, replacement);
+    IF pg_catalog.length(patched) - pg_catalog.length(original) <> pg_catalog.length(replacement) - pg_catalog.length(anchor) THEN
+      RAISE EXCEPTION 'Expected one reset insertion point in %', item.signature;
+    END IF;
+    EXECUTE patched;
+  END LOOP;
 END $$;
 --> statement-breakpoint
 -- Characters that read alike are folded: two owners may not hold addresses that differ only in them.
@@ -79,13 +97,14 @@ REVOKE ALL ON FUNCTION public.public_address_problem(text, uuid, text), public.p
 CREATE FUNCTION public.address_of_bio_page() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+  PERFORM set_config('app.address_registry', 'on', true);
   IF TG_OP = 'DELETE' THEN
     IF NOT OLD.handle_locked THEN PERFORM public.public_address_release(OLD.handle, true, false); END IF;
-    RETURN OLD;
+    PERFORM set_config('app.address_registry', '', true); RETURN OLD;
   END IF;
   IF TG_OP = 'UPDATE' THEN PERFORM public.public_address_release(OLD.handle, true, false); END IF;
   PERFORM public.public_address_claim(NEW.handle, NEW.tenant_id, NULL, true, false);
-  RETURN NEW;
+  PERFORM set_config('app.address_registry', '', true); RETURN NEW;
 END $$;
 CREATE TRIGGER public_address_insert_delete AFTER INSERT OR DELETE ON public.bio_pages FOR EACH ROW EXECUTE FUNCTION public.address_of_bio_page();
 CREATE TRIGGER public_address_change AFTER UPDATE OF handle ON public.bio_pages FOR EACH ROW
@@ -94,13 +113,14 @@ CREATE TRIGGER public_address_change AFTER UPDATE OF handle ON public.bio_pages 
 CREATE FUNCTION public.address_of_blog() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+  PERFORM set_config('app.address_registry', 'on', true);
   IF TG_OP = 'DELETE' THEN
     IF OLD.first_published_at IS NULL THEN PERFORM public.public_address_release(OLD.handle, false, true); END IF;
-    RETURN OLD;
+    PERFORM set_config('app.address_registry', '', true); RETURN OLD;
   END IF;
   IF TG_OP = 'UPDATE' THEN PERFORM public.public_address_release(OLD.handle, false, true); END IF;
   PERFORM public.public_address_claim(NEW.handle, NEW.tenant_id, NULL, false, true);
-  RETURN NEW;
+  PERFORM set_config('app.address_registry', '', true); RETURN NEW;
 END $$;
 CREATE TRIGGER public_address_insert_delete AFTER INSERT OR DELETE ON public.blog_settings FOR EACH ROW EXECUTE FUNCTION public.address_of_blog();
 CREATE TRIGGER public_address_change AFTER UPDATE OF handle ON public.blog_settings FOR EACH ROW
@@ -112,10 +132,11 @@ REVOKE ALL ON FUNCTION public.address_of_bio_page(), public.address_of_blog() FR
 CREATE OR REPLACE FUNCTION public.bio_handle_taken_scoped(p_handle text, p_tenant uuid) RETURNS boolean
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  IF public.valid_bio_handle(p_handle) IS NOT TRUE THEN RETURN false; END IF;
-  IF public.public_address_problem(p_handle, p_tenant, NULL) IS NOT NULL THEN RETURN true; END IF;
+  PERFORM set_config('app.address_registry', 'on', true);
+  IF public.valid_bio_handle(p_handle) IS NOT TRUE THEN PERFORM set_config('app.address_registry', '', true); RETURN false; END IF;
+  IF public.public_address_problem(p_handle, p_tenant, NULL) IS NOT NULL THEN PERFORM set_config('app.address_registry', '', true); RETURN true; END IF;
   PERFORM set_config('app.bio_handle', p_handle, true);
-  RETURN EXISTS (SELECT FROM public.bio_pages WHERE handle = p_handle AND tenant_id IS DISTINCT FROM p_tenant);
+  PERFORM set_config('app.address_registry', '', true); RETURN EXISTS (SELECT FROM public.bio_pages WHERE handle = p_handle AND tenant_id IS DISTINCT FROM p_tenant);
 END $$;
 --> statement-breakpoint
 CREATE FUNCTION public.bio_public_visibility(p_handle text) RETURNS text
@@ -163,28 +184,30 @@ CREATE FUNCTION public.person_address_get() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE result jsonb;
 BEGIN
+  PERFORM set_config('app.address_registry', 'on', true);
   SELECT jsonb_build_object('handle', handle, 'locked', locked, 'webPage', web_confirmed_at IS NOT NULL) INTO result
     FROM public.public_addresses WHERE user_id = nullif(current_setting('app.user_id', true), '');
-  RETURN coalesce(result, jsonb_build_object('handle', NULL, 'locked', false, 'webPage', false));
+  PERFORM set_config('app.address_registry', '', true); RETURN coalesce(result, jsonb_build_object('handle', NULL, 'locked', false, 'webPage', false));
 END $$;
 --> statement-breakpoint
 CREATE FUNCTION public.person_address_set(p_handle text) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); current_row public.public_addresses; problem text;
 BEGIN
-  IF actor IS NULL OR NOT public.account_lock_present(actor) THEN RETURN 'no_profile'; END IF;
+  PERFORM set_config('app.address_registry', 'on', true);
+  IF actor IS NULL OR NOT public.account_lock_present(actor) THEN PERFORM set_config('app.address_registry', '', true); RETURN 'no_profile'; END IF;
   PERFORM 1 FROM public.minister_profiles
     WHERE user_id = actor AND adult_confirmed_at IS NOT NULL AND suspended_at IS NULL FOR UPDATE;
-  IF NOT FOUND THEN RETURN 'no_profile'; END IF;
+  IF NOT FOUND THEN PERFORM set_config('app.address_registry', '', true); RETURN 'no_profile'; END IF;
   SELECT * INTO current_row FROM public.public_addresses WHERE user_id = actor FOR UPDATE;
-  IF current_row.handle = p_handle THEN RETURN 'ok'; END IF;
-  IF current_row.locked THEN RETURN 'locked'; END IF;
+  IF current_row.handle = p_handle THEN PERFORM set_config('app.address_registry', '', true); RETURN 'ok'; END IF;
+  IF current_row.locked THEN PERFORM set_config('app.address_registry', '', true); RETURN 'locked'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('public_address:' || public.public_address_skeleton(p_handle), 0));
   DELETE FROM public.public_addresses WHERE user_id = actor;
   problem := public.public_address_problem(p_handle, NULL, actor);
   IF problem IS NOT NULL THEN RAISE EXCEPTION 'public address is not available' USING ERRCODE = '23505', CONSTRAINT = 'public_address_taken'; END IF;
   INSERT INTO public.public_addresses (handle, skeleton, user_id) VALUES (p_handle, public.public_address_skeleton(p_handle), actor);
-  RETURN 'ok';
+  PERFORM set_config('app.address_registry', '', true); RETURN 'ok';
 END $$;
 --> statement-breakpoint
 -- The signed-in ministers directory promised "public" means signed-in people. A page on the open web is more, so it has its own switch, off until
@@ -193,25 +216,27 @@ CREATE FUNCTION public.person_web_page_set(p_on boolean) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), '');
 BEGIN
-  IF actor IS NULL OR p_on IS NULL OR NOT public.account_lock_present(actor) THEN RETURN 'no_profile'; END IF;
+  PERFORM set_config('app.address_registry', 'on', true);
+  IF actor IS NULL OR p_on IS NULL OR NOT public.account_lock_present(actor) THEN PERFORM set_config('app.address_registry', '', true); RETURN 'no_profile'; END IF;
   IF p_on THEN
     PERFORM 1 FROM public.minister_profiles
       WHERE user_id = actor AND visibility = 'public' AND adult_confirmed_at IS NOT NULL AND suspended_at IS NULL FOR UPDATE;
-    IF NOT FOUND THEN RETURN 'no_profile'; END IF;
+    IF NOT FOUND THEN PERFORM set_config('app.address_registry', '', true); RETURN 'no_profile'; END IF;
     UPDATE public.public_addresses SET web_confirmed_at = coalesce(web_confirmed_at, now()), locked = true WHERE user_id = actor;
-    IF NOT FOUND THEN RETURN 'no_address'; END IF;
+    IF NOT FOUND THEN PERFORM set_config('app.address_registry', '', true); RETURN 'no_address'; END IF;
   ELSE
     UPDATE public.public_addresses SET web_confirmed_at = NULL WHERE user_id = actor;
   END IF;
-  RETURN 'ok';
+  PERFORM set_config('app.address_registry', '', true); RETURN 'ok';
 END $$;
 --> statement-breakpoint
 -- A profile that stops being public takes the web page down with it: coming back needs the person's confirmation again.
 CREATE FUNCTION public.person_web_page_off() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+  PERFORM set_config('app.address_registry', 'on', true);
   UPDATE public.public_addresses SET web_confirmed_at = NULL WHERE user_id = NEW.user_id AND web_confirmed_at IS NOT NULL;
-  RETURN NULL;
+  PERFORM set_config('app.address_registry', '', true); RETURN NULL;
 END $$;
 CREATE TRIGGER person_web_page_off AFTER UPDATE OF visibility ON public.minister_profiles FOR EACH ROW
   WHEN (NEW.visibility <> 'public') EXECUTE FUNCTION public.person_web_page_off();
@@ -224,8 +249,9 @@ CREATE FUNCTION public.public_person(p_handle text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE prior text := current_setting('app.user_id', true); person text; result jsonb;
 BEGIN
+  PERFORM set_config('app.address_registry', 'on', true);
   SELECT user_id INTO person FROM public.public_addresses WHERE handle = p_handle AND user_id IS NOT NULL AND web_confirmed_at IS NOT NULL;
-  IF person IS NULL THEN RETURN NULL; END IF;
+  IF person IS NULL THEN PERFORM set_config('app.address_registry', '', true); RETURN NULL; END IF;
   PERFORM set_config('app.user_id', person, true);
   SELECT jsonb_build_object('displayName', display_name, 'roles', to_jsonb(roles), 'skills', to_jsonb(skills), 'languages', to_jsonb(languages),
       'about', about, 'experience', experience, 'country', country, 'region', region, 'travel', travel, 'online', online, 'terms', to_jsonb(terms),
@@ -234,12 +260,13 @@ BEGIN
     FROM public.minister_profiles
     WHERE user_id = person AND visibility = 'public' AND NOT paused AND adult_confirmed_at IS NOT NULL AND suspended_at IS NULL;
   PERFORM set_config('app.user_id', coalesce(prior, ''), true);
-  RETURN result;
+  PERFORM set_config('app.address_registry', '', true); RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION public.person_address_get(), public.person_address_set(text), public.person_web_page_set(boolean), public.public_person(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.person_address_get(), public.person_address_set(text), public.person_web_page_set(boolean), public.public_person(text) TO harvest_app;
 --> statement-breakpoint
 -- Addresses already in use. Where a blog holds the same address as another ministry's link in bio, the link in bio keeps it.
+SELECT set_config('app.address_registry', 'on', true);
 CREATE POLICY address_backfill ON public.bio_pages FOR SELECT TO CURRENT_USER USING (true);
 CREATE POLICY address_backfill ON public.blog_settings FOR SELECT TO CURRENT_USER USING (true);
 INSERT INTO public.public_addresses (handle, skeleton, tenant_id, bio)
@@ -249,6 +276,7 @@ INSERT INTO public.public_addresses AS a (handle, skeleton, tenant_id, blog)
   ON CONFLICT (handle) DO UPDATE SET blog = true WHERE a.tenant_id = excluded.tenant_id;
 DROP POLICY address_backfill ON public.bio_pages;
 DROP POLICY address_backfill ON public.blog_settings;
+SELECT set_config('app.address_registry', '', true);
 --> statement-breakpoint
 -- A person's address is in their data export and goes with their account.
 DO $$ DECLARE definition text; patched text; BEGIN
