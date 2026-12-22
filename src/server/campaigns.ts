@@ -1,6 +1,7 @@
-import { and, count, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, campaigns, users } from "../db/schema";
+import { auditLogs, campaigns, users, workspaces } from "../db/schema";
+import { DEFAULT_TIME_ZONE, zonedIsoDate } from "../lib/time-zone";
 import { uuidInput } from "../lib/contact-input";
 import { CAMPAIGN_PAGE_SIZE, campaignIdempotencyKey, campaignInput, campaignPage } from "../lib/campaigns";
 import { checklistItemKeys } from "../lib/campaign-wizard";
@@ -43,12 +44,17 @@ export function createCampaign(db: Database, userId: string, workspace: string, 
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", (tx, tenantId) => insertCampaign(tx, userId, tenantId, data, key));
 }
 
-/** `completed` lists the campaigns that are archived or whose end date has passed (the phone Completed chip); the others list as before. */
-export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1, { completed = false }: { completed?: boolean } = {}) {
+/**
+ * `completed` lists the campaigns that are archived or whose end date has passed (the phone Completed chip); `ongoing` leaves those out (the phone All,
+ * matching it); neither lists as before. "Passed" is judged by today in the ministry's time zone.
+ */
+export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1, { completed = false, ongoing = false }: { completed?: boolean; ongoing?: boolean } = {}) {
   const page = campaignPage.parse(pageInput);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const where = completed ? and(eq(campaigns.tenantId, tenantId), or(isNotNull(campaigns.archivedAt), lt(campaigns.endDate, today))) : and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt));
+    const [ministry] = await tx.select({ timeZone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
+    const today = zonedIsoDate(new Date(), ministry?.timeZone ?? DEFAULT_TIME_ZONE);
+    const where = completed ? and(eq(campaigns.tenantId, tenantId), or(isNotNull(campaigns.archivedAt), lt(campaigns.endDate, today)))
+      : and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt), ongoing ? or(isNull(campaigns.endDate), gte(campaigns.endDate, today)) : undefined);
     const [{ total }] = await tx.select({ total: count() }).from(campaigns).where(where);
     const rows = await tx.select(columns).from(campaigns).where(where)
       .orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(CAMPAIGN_PAGE_SIZE).offset((page - 1) * CAMPAIGN_PAGE_SIZE);

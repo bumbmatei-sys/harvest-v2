@@ -9,7 +9,7 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
 // UI rework R4, Projects (the founder's navigation reference, the Projects page; the Projects app opens Campaigns): a card per campaign with the app tile, the name,
-// its type and status, and the checklist progress bar with "NN% complete"; chips All, Active, Planning (Completed = archived or ended campaigns); Drafts behind •••. Synthetic campaigns only. Screenshots go to R4_SHOTS (default audit-shots/), never committed.
+// its type and status, and the checklist progress bar with "NN% complete"; chips All, Active, Completed (archived or ended campaigns, left out of All); Drafts behind •••. Synthetic campaigns only. Screenshots go to R4_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
 test.skip(!unifiedNavOn, "the navigation reference pattern ships with the unified menu");
@@ -48,13 +48,18 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
     await expect(main.locator(`[data-campaign-card="${name}"] [data-slot="progress"]`)).toBeVisible();
   }
   const chips = main.getByRole("navigation", { name: "Show campaigns" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Active", "Planning"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Active"]);
   await expect(chips.getByRole("link", { name: "Completed" })).toBeVisible();
   await expect(main.locator("[data-phone-count]")).toHaveText("2 campaigns");
   await audit(page, "projects");
+  await cards.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]+$/);
+  await expect(main.getByText("Project details")).toBeVisible();
+  await page.screenshot({ path: `${dir}/campaign-page-390-light.png` });
+  await page.goBack();
   await chips.getByRole("button", { name: "Active" }).click();
   await expect(cards).toHaveCount(0);
-  await chips.getByRole("button", { name: "Planning" }).click();
+  await chips.getByRole("button", { name: "All" }).click();
   await expect(cards).toHaveCount(2);
   await main.locator("[data-phone-more]").click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "Drafts" })).toBeVisible();
@@ -71,4 +76,12 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(cards).toHaveCount(1);
   await expect(main.locator('[data-campaign-card="City outreach"]')).toBeVisible();
   await audit(page, "projects-completed");
+  // An ended campaign (its last day before today in the ministry's time zone) leaves All and joins the archived one under Completed.
+  const again = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await again.connect();
+  try { await again.query("update campaigns set start_date = '2020-01-01', end_date = '2020-01-02' where tenant_id = $1 and name = 'Autumn Welcome'", [tenant]); } finally { await again.end(); }
+  await page.goto(`/workspaces/${tenant}/campaigns`);
+  await expect(cards).toHaveCount(0);
+  await chips.getByRole("link", { name: "Completed" }).click();
+  await expect(cards).toHaveCount(2);
 });

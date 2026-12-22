@@ -8,6 +8,7 @@ import { instantToZoned, taskPriorities, type TaskPriority } from "@/lib/crm-tas
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useCreateIntent } from "@/hooks/use-create-intent";
+import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -20,21 +21,25 @@ export type Relation = { id: string; label: string } | null;
 export type EditableTask = { id: string; version: number; title: string; body: string; priority: TaskPriority; dueAt: Date | string | null; assigneeUserId: string | null;
   contact: Relation; company: Relation; deal: Relation };
 
+/** What the phone row's task sheet shows and does (navigation reference, `taskDetail()`). */
+export type TaskSheetInfo = { done: boolean; busy: boolean; line: string; onToggle: () => void };
+
 /**
  * Create or edit a task. From a record page the record is pre-linked (and kept);
  * from the Tasks page a person and/or company can be picked, or none for a personal task.
  */
-export function TaskDialog({ tenantId, members, currentUserId, task = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false }: {
+export function TaskDialog({ tenantId, members, currentUserId, task = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false, sheet }: {
   tenantId: string; members: { id: string; name: string }[]; currentUserId: string; task?: EditableTask | null;
   contact?: Relation; company?: Relation; deal?: Relation; variant?: "default" | "outline" | "ghost"; compact?: boolean; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean;
   /** On the phone list, an edit task's row opens it (prototype) instead of the pencil button; the row's `li` must be `relative`. */ rowCover?: boolean;
+  /** With `rowCover`: the row opens the task sheet (complete, edit, close) before the edit form. */ sheet?: TaskSheetInfo;
 }) {
   const t = useTranslations("Tasks");
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
-  const [stale, setStale] = useState(false);
+  const [stale, setStale] = useState(false), [peek, setPeek] = useState(false);
   // Only the plain "Add task" of the Tasks page answers the phone create menu (`?create=task`), never an edit or a record's own tasks panel.
   useCreateIntent("task", () => change(true), !task && !contact && !company && !deal);
   function change(value: boolean) { if (busy) return; setOpen(value); if (value) { setError(""); setStale(false); setLinks(initial()); } }
@@ -72,7 +77,19 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
     <DialogTrigger asChild>{task
       ? <Button type="button" size="icon-sm" variant="ghost" aria-label={t("editTaskNamed", { task: task.title })} className={rowCover ? "phone-list:hidden" : undefined}><Pencil aria-hidden="true" /></Button>
       : <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
-    {rowCover && task && <DialogTrigger asChild><button type="button" data-task-row-open aria-label={t("editTaskNamed", { task: task.title })} className="absolute inset-0 hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring phone-list:block" /></DialogTrigger>}
+    {rowCover && task && sheet && <PhoneSheet open={peek} onOpenChange={setPeek}>
+      <PhoneSheetTrigger asChild><button type="button" data-task-row-open aria-label={t("openTaskNamed", { task: task.title })} className="absolute inset-0 hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring phone-list:block" /></PhoneSheetTrigger>
+      <PhoneSheetContent title={t("task")} closeLabel={t("close")} data-task-sheet="">
+        <p className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{task.title}</p>
+        {sheet.line && <p className="mt-2 text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{sheet.line}</p>}
+        {task.body && <p className="mt-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{task.body}</p>}
+        <div className="mt-5 flex flex-col gap-3">
+          <PhoneSheetClose asChild><Button type="button" size="lg" disabled={sheet.busy} onClick={sheet.onToggle} className="h-12 rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90">{sheet.done ? t("markIncomplete") : t("completeAction")}</Button></PhoneSheetClose>
+          <Button type="button" size="lg" variant="outline" className="h-12 rounded-[13px] text-sm font-semibold" onClick={() => { setPeek(false); change(true); }}>{t("editTask")}</Button>
+          <PhoneSheetClose asChild><Button type="button" size="lg" variant="secondary" className="h-12 rounded-[13px] text-sm font-semibold">{t("close")}</Button></PhoneSheetClose>
+        </div>
+      </PhoneSheetContent>
+    </PhoneSheet>}
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription")}</DialogDescription></DialogHeader>
