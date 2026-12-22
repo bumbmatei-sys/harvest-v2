@@ -14,7 +14,8 @@ try {
   if (command === "grant") {
     const [user, role] = rest;
     if (!user || !by || (role !== "reviewer" && role !== "admin")) throw new Error("usage: grant <userId> <reviewer|admin> --by <name>");
-    await pool.query("select public.platform_staff_grant($1, $2, $3)", [user, role, by]);
+    const { rows } = await pool.query("select public.platform_staff_grant($1, $2, $3) as done", [user, role, by]);
+    if (!rows[0].done) throw new Error(`no such account: ${user}`);
     console.info(`granted ${role} to ${user}`);
   } else if (command === "revoke") {
     const [user] = rest;
