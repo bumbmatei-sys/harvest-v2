@@ -89,7 +89,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
       {/* Phones: the reference's plain rows. A member count shows from 5 members, as in Discover; below that a community that is not listed says it is private. */}
       {(show === "all" || show === "joined") && joined.length > 0 && <MyCommunitiesRows label={t("joined")} rows={await Promise.all(joined.map(async (c) => {
         const members = (await communityPhoneCached(getDb(), session.user.id, c.slug).catch(() => null))?.memberCount ?? 0;
-        return { slug: c.slug, name: c.name, line: members >= 5 ? p("members", { count: members }) : p(c.visibility === "listed" ? "community" : "privateCommunity") };
+        return { slug: c.slug, name: c.name, line: members >= 5 ? p("members", { count: members }) : p(c.visibility === "hidden" ? "privateCommunity" : c.visibility === "unlisted" ? "unlisted" : "community") };
       }))} />}
       <div className="grid gap-6 lg:grid-cols-2">
         {section(t("joined"), t("joinedEmpty"), joined.map((c) => row(c.slug, c.name, null,

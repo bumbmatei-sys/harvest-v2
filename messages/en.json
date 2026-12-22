@@ -3820,7 +3820,8 @@
       "chat": "Chat",
       "messages": "Messages",
       "chatUnread": "{count, plural, one {Chat, # unread message} other {Chat, # unread messages}}",
-      "messagesUnread": "{count, plural, one {Messages, # conversation with unread messages} other {Messages, # conversations with unread messages}}"
+      "messagesUnread": "{count, plural, one {Messages, # conversation with unread messages} other {Messages, # conversations with unread messages}}",
+      "unlisted": "Unlisted"
     }
   },
   "CommunityInvites": {

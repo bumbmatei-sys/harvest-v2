@@ -23,29 +23,31 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
   const t = useTranslations("CommunityPhone.events"), router = useRouter();
   const [filter, setFilter] = React.useState<"upcoming" | "going">("upcoming"), [open, setOpen] = React.useState<string | null>(null), [busy, setBusy] = React.useState<string | null>(null);
   const [state, setState] = React.useState(() => Object.fromEntries(events.map((event) => [event.id, { rsvp: event.rsvp, version: event.rsvpVersion, going: event.going }])));
-  const going = events.filter((event) => state[event.id]?.rsvp === "going"), shown = filter === "going" ? going : events;
+  // The screen stays mounted when the view changes and on refresh, so a newly listed event has no entry yet: its own values stand.
+  const own = (event: PhoneEvent) => state[event.id] ?? { rsvp: event.rsvp, version: event.rsvpVersion, going: event.going };
+  const going = events.filter((event) => own(event).rsvp === "going"), shown = filter === "going" ? going : events;
   const current = events.find((event) => event.id === open) ?? null;
 
   async function respond(event: PhoneEvent, next: EventState) {
     setBusy(event.id);
-    const response = await fetch(`/api/workspaces/${event.tenantId ?? tenantId}/events/${event.id}/rsvp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: next, expectedVersion: state[event.id].version }) }).catch(() => null);
+    const response = await fetch(`/api/workspaces/${event.tenantId ?? tenantId}/events/${event.id}/rsvp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: next, expectedVersion: own(event).version }) }).catch(() => null);
     setBusy(null);
     if (!response?.ok) { notify.error(t("failed")); router.refresh(); return; }
     const data = await response.json().catch(() => null) as { outcome?: string; event?: { rsvp: EventState | null; rsvpVersion: number; capacity: number | null; available: number | null } } | null;
     if (data?.outcome === "full" || !data?.event) { notify.error(t("full")); router.refresh(); return; }
     const updated = data.event;
-    setState((all) => ({ ...all, [event.id]: { rsvp: updated.rsvp, version: updated.rsvpVersion, going: updated.capacity !== null && updated.available !== null ? updated.capacity - updated.available : all[event.id].going } }));
+    setState((all) => ({ ...all, [event.id]: { rsvp: updated.rsvp, version: updated.rsvpVersion, going: updated.capacity !== null && updated.available !== null ? updated.capacity - updated.available : (all[event.id] ?? own(event)).going } }));
     notify.success(t(next === "going" ? "youGoing" : next === "waitlisted" ? "waitlisted" : "cancelled"));
     router.refresh();
   }
   const action = (event: PhoneEvent, className?: string) => {
     if (!event.open) return null;
-    const mine = state[event.id].rsvp, isGoing = mine === "going", waiting = mine === "waitlisted";
+    const mine = own(event).rsvp, isGoing = mine === "going", waiting = mine === "waitlisted";
     const next: EventState = isGoing || waiting ? "not_going" : event.full ? "waitlisted" : "going";
     return <button type="button" className={cn("cp-btn", isGoing || waiting ? "cp-secondary" : "cp-primary", className)} disabled={busy === event.id} aria-pressed={isGoing}
       onClick={() => void respond(event, next)}>{isGoing ? <><Ic name="check" />{t("goingButton")}</> : waiting ? t("waitlistedButton") : event.full ? t("joinWaitlist") : t("rsvp")}</button>;
   };
-  const count = (event: PhoneEvent) => state[event.id].going;
+  const count = (event: PhoneEvent) => own(event).going;
 
   return <>
     {!bare && <div className="cp-between"><div><h1 className="cp-h1">{t("title")}</h1><p className="cp-sub">{t("subtitle")}</p></div>{menu}</div>}
