@@ -165,7 +165,7 @@ it("lets a removal that already holds the membership finish while that person re
   await exact(community.id);
 });
 
-// 0282. An owner grants access to someone at the moment of that person's first join through a link: both create the same membership.
+// 0271. An owner grants access to someone at the moment of that person's first join through a link: both create the same membership.
 it("takes an owner's grant and the person's first link join at once", async () => {
   const community = await newCommunity();
   const tenant = (await f.admin.query("select tenant_id from communities where id = $1", [community.id])).rows[0].tenant_id as string;

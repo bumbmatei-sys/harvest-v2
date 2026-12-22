@@ -12,7 +12,7 @@ import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 
 vi.mock("server-only", () => ({}));
-// U01-01 lock audit (0282). A direct message is allowed partly on the recipient's ministry role, so the send locks both people's rows. Under the
+// U01-01 lock audit (0271). A direct message is allowed partly on the recipient's ministry role, so the send locks both people's rows. Under the
 // restricted owner only the sender's was locked. Separate connections, synthetic data only.
 let f: Awaited<ReturnType<typeof testDatabase>>, pool: Pool, many: Awaited<ReturnType<typeof testDatabase>>["db"], tenant: string, club: string;
 // A new sender per message: one person may only start a few conversations a day.
