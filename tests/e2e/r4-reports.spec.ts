@@ -120,6 +120,18 @@ test("Reports on unified phone: list of reports, the overview with summary and b
   for (const table of ["deals", "tasks", "sources", "stages"]) await expect(menu.getByTestId(`phone-report-export-${table}`)).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // The open report is in the address: a reload keeps it and the browser's Back closes it.
+  await expect(page).toHaveURL(/report=overview/);
+  await page.reload();
+  await expect(root).toBeVisible();
+  await page.getByTestId("phone-detail-back").click();
+  await expect(page).not.toHaveURL(/report=overview/);
+  await main.locator('[data-report-row="overview"] button').click();
+  await page.goBack();
+  await expect(root).toHaveCount(0);
+  await expect(list).toHaveCount(3);
+  await main.locator('[data-report-row="overview"] button').click();
+
   // Back returns to the list.
   await page.getByTestId("phone-detail-back").click();
   await expect(list).toHaveCount(3);

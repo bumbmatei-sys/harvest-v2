@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import { communities, crmTasks, users } from "../../src/db/schema";
 import { changeMemberAccess } from "../../src/server/access";
+import { saveEvent, transitionEvent } from "../../src/server/events";
 import { ministryHomeOverview } from "../../src/server/home-overview";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -79,6 +80,19 @@ it("adds the later dated tasks for the phone Calendar, still only the member's o
   expect(mine.focus?.map((row) => [row.title, row.overdue])).toEqual([["Overdue task", true], ["Due a moment ago", true], ["Later task", false]]);
   const theirs = await ministryHomeOverview(f.db, viewer, tenant, now, { schedule: true });
   expect(theirs.focus?.map((row) => row.title)).toEqual(["Viewer's own task"]);
+});
+
+it("gives the phone Calendar every coming published event, not the chart's five, and no drafts", async () => {
+  vi.stubEnv("HARVEST_EVENTS", "1");
+  const hour = 3_600_000;
+  for (let n = 1; n <= 7; n++) {
+    const id = randomUUID(), starts = now.getTime() + n * 24 * hour;
+    await saveEvent(f.db, owner, tenant, id, { version: 0, title: `Coming ${n}`, description: "", timeZone: "UTC", capacity: null, reminderMinutes: null, joinUrl: null,
+      startsAt: new Date(starts).toISOString(), endsAt: new Date(starts + hour).toISOString() });
+    if (n < 7) await transitionEvent(f.db, owner, tenant, id, { action: "publish", version: 1 });
+  }
+  const mine = await ministryHomeOverview(f.db, owner, tenant, now, { schedule: true });
+  expect(mine.focus?.filter((row) => row.kind === "event").map((row) => row.title)).toEqual(["Coming 1", "Coming 2", "Coming 3", "Coming 4", "Coming 5", "Coming 6"]);
 });
 
 it("shows a viewer no Contacts figure and no giving, only their own tasks", async () => {

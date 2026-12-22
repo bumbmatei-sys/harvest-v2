@@ -194,7 +194,10 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
               </button>; }) : <div className="p-[15px]">{t("noTransactions")}</div>}
           </div>
         </> : <p className="my-3 text-xs text-[var(--money-muted)]">{t("restricted")}</p>}
-      </> : <p className="py-6 text-[var(--money-muted)]">{t("noProjects")}</p>}
+      </> : <div className="space-y-3 py-6">
+        <p className="text-[var(--money-muted)]">{t("noProjects")}</p>
+        <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>
+      </div>}
         </TabsContent>)}
       </Tabs>
     </main>
