@@ -153,6 +153,12 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
 
     // The dock's Discover is a compass, and the app Search lists no churches or serving.
     await page.goto("/account/welcome");
+    // Home carries the way to a church, above Favorites.
+    const church = page.locator("[data-home-church] a:visible");
+    await expect(church).toHaveText("Find a church");
+    await expect(church).toHaveAttribute("href", "/account/churches");
+    expect((await church.boundingBox())!.y).toBeLessThan((await page.locator('[data-home-group="favorites"]:visible').boundingBox())!.y);
+    await page.screenshot({ path: `${dir}/home-church-390-light.png` });
     await page.locator("[data-phone-search]:visible").first().click();
     const search = page.locator("[data-phone-search-menu]");
     await expect(search).toBeVisible();

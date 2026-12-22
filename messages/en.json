@@ -14495,7 +14495,8 @@
         "community": "Community",
         "course": "Course",
         "product": "Product"
-      }
+      },
+      "findChurch": "Find a church"
     },
     "apps": {
       "bible": "Bible",
