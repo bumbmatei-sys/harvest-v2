@@ -88,6 +88,9 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member).toHaveURL(new RegExp(`/communities/${slug}/forum$`), { timeout: 90_000 });
   expect((await member.request.post(`/api/catalog/${courseSlug}/enrolment`, { headers: { origin } })).status()).toBe(200);
   expect((await member.request.post("/api/discover/saves", { headers: { origin }, data: { type: "course", id: created.id } })).ok()).toBe(true);
+  // One finished lesson makes the course "in progress", so Saved offers to continue it.
+  const lessons = ((await (await member.request.get(`/api/catalog/${courseSlug}/content`)).json()) as { lessons: { id: string }[] }).lessons;
+  expect((await member.request.put(`/api/catalog/${courseSlug}/lessons/${lessons[0].id}/progress`, { headers: { origin }, data: { completed: true } })).status()).toBe(200);
   for (const title of ["Camp registration is open", "Bring a friend on Sunday"]) await send("post", `/api/communities/${slug}/posts`, { categoryId: news.id, title, body: doc(title),
     videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false });
 
@@ -168,7 +171,15 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await saved.locator("[data-phone-more]").click();
   await expect(member.getByRole("dialog").getByRole("link", { name: "Your notes" })).toHaveAttribute("href", "/account/notes");
   await member.keyboard.press("Escape");
+  // The course to continue keeps its own bookmark row, so it can still be removed and is counted.
+  await expect(saved.locator("[data-saved-resume]")).toContainText("Walking with God");
+  await expect(saved.getByRole("button", { name: "Bookmarks · 1" })).toBeVisible();
   await audit(member, "saved");
+  for (const value of ["light", "dark"] as const) {
+    await scheme(member, value);
+    await member.screenshot({ path: `audit-shots/saved-resume-390-${value}.png` });
+  }
+  await scheme(member, "light");
   await courseRow.click();
   const sheet = member.locator("[data-saved-detail]");
   await expect(sheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", new RegExp(courseSlug));
@@ -176,6 +187,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(courseRow).toHaveCount(0);
   await member.reload();
   await expect(saved.getByText("Nothing saved yet")).toBeVisible();
+  await expect(courseRow).toHaveCount(0);
   await audit(member, "saved-empty");
 
   // Help: expandable answers, no message form.

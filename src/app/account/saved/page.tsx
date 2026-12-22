@@ -35,7 +35,7 @@ export default async function Saved() {
     discoverOpen
       ? searchDiscover(db, new URLSearchParams({ saved: "1" }), discoverRouteDeps(), session.user.id)
       : Promise.resolve({ items: [], next: null }),
-    freeCatalogEnabled() ? listMyLearning(db, session.user.id) : Promise.resolve([]),
+    freeCatalogEnabled() ? listMyLearning(db, session.user.id).catch(() => []) : Promise.resolve([]),
     freeCreateOptions(db, session.user.id),
   ]);
   const serializedPins = pins.map((pin) => ({
@@ -43,6 +43,7 @@ export default async function Saved() {
     itemType: pin.itemType,
     itemId: pin.itemId,
     title: pin.title,
+    text: pin.text,
     createdAt: new Date(pin.createdAt).toISOString(),
   }));
   const next = courses.find((course) => courseState(course) === "inProgress");

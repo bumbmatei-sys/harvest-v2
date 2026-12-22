@@ -7,6 +7,7 @@ import { BookOpen, Bookmark, ChevronRight, Compass, NotebookPen } from "lucide-r
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Landscape } from "@/components/brand/landscape";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { useListingHref } from "@/components/discover/item-href";
 import type { DiscoverRowItem } from "@/components/discover/discover-rows";
@@ -23,7 +24,7 @@ const kinds = ["course", "community", "product", "note", "prayer", "reminder"] a
 type Kind = (typeof kinds)[number];
 const tiles: Record<Kind, string> = { course: "learning", community: "communities", product: "docs", note: "notes", prayer: "prayer", reminder: "calendar" };
 const pinHref = { note: "/account/notes", prayer: "/account/prayer", reminder: "/account/calendar" } as const;
-type Entry = { key: string; kind: Kind; title: string; detail: string; text?: string; href: string; slug?: string; url: string; body: Record<string, string> };
+type Entry = { key: string; kind: Kind; title: string; detail: string; text?: string; href: string; url: string; body: Record<string, string> };
 
 /**
  * Saved on phones: the search, a chip per kind the person has saved, the lesson to continue, then every bookmark in one list. A row opens a sheet
@@ -35,16 +36,15 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
   const [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(false);
   const entries: Entry[] = [
     ...items.map((item): Entry => ({ key: `${item.type}:${item.id}`, kind: item.type, title: item.name, detail: item.hostName ?? t(`kind.${item.type}`), text: item.summary ?? undefined,
-      href: hrefOf(item), slug: item.slug, url: "/api/discover/saves", body: { type: item.type, id: item.id } })),
-    ...pins.map((pin): Entry => ({ key: `${pin.itemType}:${pin.itemId}`, kind: pin.itemType, title: pin.title.trim() || t("pins.untitled"), detail: t(`kind.${pin.itemType}`),
+      href: hrefOf(item), url: "/api/discover/saves", body: { type: item.type, id: item.id } })),
+    ...pins.map((pin): Entry => ({ key: `${pin.itemType}:${pin.itemId}`, kind: pin.itemType, title: pin.title.trim() || t("pins.untitled"), detail: t(`kind.${pin.itemType}`), text: pin.text?.trim() || undefined,
       href: pinHref[pin.itemType], url: "/api/account/pins", body: { itemType: pin.itemType, itemId: pin.itemId } })),
   ].filter((entry) => !removed.has(entry.key));
   const present = kinds.filter((kind) => entries.some((entry) => entry.kind === kind) || (kind === "course" && !!resume));
   const active = filter !== "all" && present.includes(filter) ? filter : "all";
   const wanted = query.trim().toLocaleLowerCase();
   const featured = resume && !wanted && (active === "all" || active === "course") ? resume : null;
-  const shown = entries.filter((entry) => (active === "all" || entry.kind === active) && (!wanted || `${entry.title} ${entry.detail}`.toLocaleLowerCase().includes(wanted))
-    && !(featured && entry.kind === "course" && entry.slug === featured.slug));
+  const shown = entries.filter((entry) => (active === "all" || entry.kind === active) && (!wanted || `${entry.title} ${entry.detail}`.toLocaleLowerCase().includes(wanted)));
   const current = entries.find((entry) => entry.key === open) ?? null;
 
   async function remove(entry: Entry) {
@@ -69,14 +69,16 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
           action={discoverOpen ? <Button asChild className="min-h-11"><Link href="/discover" prefetch={false}>{t("explore")}</Link></Button> : undefined} />
         : <>
           <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />
-          {featured && <Card className="relative min-h-[172px] justify-between gap-6 overflow-hidden rounded-[18px] bg-linear-to-br from-primary/25 via-primary/10 to-card p-[17px]" data-saved-resume="">
+          {featured && <Card className="relative isolate min-h-[172px] justify-between gap-6 overflow-hidden rounded-[18px] border-0 p-[17px] text-[var(--ob-cover-fg)]" data-saved-resume="">
+            <Landscape kind={0} className="absolute inset-0 -z-20 size-full" />
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[var(--ob-cover-shade)]" />
             <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[1.6px]"><BookOpen aria-hidden="true" className="size-4" />{t("continueLesson")}</p>
             <div><p className="font-serif text-[26px] leading-[1.1] break-words">{featured.title}</p>
-              <p className="mt-2 text-xs text-muted-foreground">{t("lessons", { done: featured.completed, total: featured.lessons })}</p></div>
-            <Link href={`/courses/${encodeURIComponent(featured.slug)}/learn`} prefetch={false} className="flex min-h-11 items-center gap-1 self-start text-[13px] font-semibold outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50">{t("resume")}<ChevronRight aria-hidden="true" className="size-4" /></Link>
+              <p className="mt-2 text-xs">{t("lessons", { done: featured.completed, total: featured.lessons })}</p></div>
+            <Link href={`/courses/${encodeURIComponent(featured.slug)}/learn`} prefetch={false} className="flex min-h-11 items-center gap-1 self-start text-[13px] font-semibold outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-[3px] focus-visible:after:ring-inset focus-visible:after:ring-ring/50">{t("resume")}<ChevronRight aria-hidden="true" className="size-4" /></Link>
           </Card>}
           <ToolGroup title={t("bookmarks", { count: shown.length })}>
-            {shown.length === 0 ? <div role="status"><EmptyState icon={Bookmark} size="compact" headingLevel={3} title={t("noMatch")} /></div>
+            {shown.length === 0 ? <div role="status"><EmptyState icon={Bookmark} size="compact" headingLevel={3} title={t(entries.length === 0 ? "empty" : "noMatch")} description={entries.length === 0 ? undefined : t("noMatchHint")} /></div>
               : <ToolRows label={t("listLabel")}>{shown.map((entry) => <ToolRow key={entry.key} app={phoneAppPresentation(tiles[entry.kind])} title={entry.title} subtitle={entry.detail}
                 onOpen={() => { setError(false); setOpen(entry.key); }} data={{ "data-saved-row": entry.kind }} end={<Bookmark aria-hidden="true" className="size-4" />} />)}</ToolRows>}
             {more && <Button asChild variant="outline" className="mt-3 min-h-11 w-full rounded-full"><Link href="/discover?saved=1" prefetch={false}>{t("seeAll")}</Link></Button>}
@@ -88,7 +90,7 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
         <div className="flex flex-col gap-3 pb-2">
           <SheetPanel>
             <h2 className="text-[17px] font-semibold break-words">{current.title}</h2>
-            <p className="text-xs text-muted-foreground">{current.detail}</p>
+            {current.detail !== t(`kind.${current.kind}`) && <p className="text-xs text-muted-foreground">{current.detail}</p>}
             {current.text && <p className="whitespace-pre-line break-words text-sm leading-relaxed">{current.text}</p>}
           </SheetPanel>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{t("saveFailed")}</AlertDescription></Alert>}

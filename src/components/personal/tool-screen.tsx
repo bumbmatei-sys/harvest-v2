@@ -1,10 +1,10 @@
-/** Harvest-owned composition of shadcn parts (InputGroup, Collapsible, Button) with the shared PhoneListHead, PhoneMoreSheet and AppTile; no new kit code. Layout source: docs/design/reference/navigation/missing-screens-reference.html (Personal tool screens). Notes: docs/ui-sources.md. */
+/** Harvest-owned composition of shadcn parts (InputGroup, Button) with the shared HomeGroup, PhoneListHead, PhoneMoreSheet and AppTile; no new kit code. Layout source: docs/design/reference/navigation/missing-screens-reference.html (Personal tool screens). Notes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Plus, Search } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronRight, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { HomeGroup } from "@/components/home/home-group";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -42,22 +42,12 @@ export function ToolScreen({ search, more, moreTitle, add, children, ...props }:
   </div>;
 }
 
-/** A titled block of a tool screen: a full-width rule, the title that folds it (with its chevron), an optional round add, then the content. */
+/** A tool screen's foldable block: the Home's group with a full-width rule. Phones only draw its heading and +; desktop shows the content alone. */
 export function ToolGroup({ title, add, children }: { title: string; add?: { label: string; onClick: () => void }; children: ReactNode }) {
-  const [open, setOpen] = useState(true);
-  return <Collapsible asChild open={open} onOpenChange={setOpen}>
-    <section className="-mx-4 border-t border-[var(--hv-row-line,var(--border))] px-4 pt-2 lg:mx-0 lg:px-0" data-tool-group="">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="min-w-0 flex-1">
-          <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-1.5 rounded-[10px] text-left text-[13px] font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <span className="truncate">{title}</span>{open ? <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />}
-          </CollapsibleTrigger>
-        </h2>
-        {add && <Button type="button" variant="ghost" size="icon" className="-me-2 size-11 rounded-full text-muted-foreground" aria-label={add.label} onClick={add.onClick} data-tool-add=""><Plus aria-hidden="true" className="size-[18px]" /></Button>}
-      </div>
-      <CollapsibleContent>{children}</CollapsibleContent>
-    </section>
-  </Collapsible>;
+  const [open, setOpen] = useState(true), id = useId();
+  return <div className="-mx-4 [&>section]:px-4 lg:mx-0 lg:[&>section]:border-0 lg:[&>section]:p-0 lg:[&>section>div:first-child]:hidden" data-tool-group="">
+    <HomeGroup id={id} title={title} open={open} onOpenChange={setOpen} action={add}>{children}</HomeGroup>
+  </div>;
 }
 
 const rowClass = "flex min-h-[65px] w-full items-center gap-[11px] py-2 text-left outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
