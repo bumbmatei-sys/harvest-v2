@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatabase } from "../database";
 
 // 0114: the runtime logins have a per-database statement_timeout so an aborted request cannot keep an origin connection busy.
-// Each testDatabase({ migrationOwner: false }) re-passwords the shared harvest_app login, so the two databases are used one after the other: each
+// Each testDatabase() re-passwords the shared harvest_app login, so the two databases are used one after the other: each
 // describe sets up its database when it starts and closes it before the next one begins.
 describe("with a migrating role that can alter the logins", () => {
   let fixture: Awaited<ReturnType<typeof testDatabase>>;
