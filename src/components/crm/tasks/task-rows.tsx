@@ -84,7 +84,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
       const context = [task.projectName, ...links.map((link) => link.label), task.assigneeUserId && task.assigneeUserId !== currentUserId ? task.assigneeName : null, task.priority === "high" ? t("priorities.high") : null]
         .filter(Boolean).join(" · ");
       const end = dueEnd(task.dueAt, overdue);
-      const line = [dueFull(task.dueAt, overdue), task.projectName, task.priority === "high" ? t("phoneHighPriority") : null, task.assigneeUserId && task.assigneeUserId !== currentUserId ? task.assigneeName : null]
+      const line = [dueFull(task.dueAt, overdue), task.projectName, task.priority === "none" ? null : t(`phonePriority.${task.priority}`), task.assigneeUserId && task.assigneeUserId !== currentUserId ? task.assigneeName : null]
         .filter(Boolean).join(" · ");
       const sheetLinks = [
         task.contactId && task.contactName ? { href: `${base}/people/${task.contactId}`, label: task.contactName, kind: "person" as const } : null,

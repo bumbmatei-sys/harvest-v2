@@ -2005,7 +2005,11 @@
     "searchTasksPhone": "Search tasks…",
     "phoneTomorrow": "Tomorrow",
     "phoneToday": "Today",
-    "phoneHighPriority": "High priority",
+    "phonePriority": {
+      "low": "Low priority",
+      "medium": "Medium priority",
+      "high": "High priority"
+    },
     "task": "Task",
     "openTaskNamed": "Open task {task}",
     "completeAction": "Complete task",
