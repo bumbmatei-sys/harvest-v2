@@ -113,6 +113,9 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   page.on("console", (message) => { if (/hydrat/i.test(message.text())) mismatches.push(message.text().slice(0, 300)); });
   await page.setViewportSize({ width: 390, height: 844 });
   const browser = await page.context().newCDPSession(page), desktopAgent = await page.evaluate(() => navigator.userAgent);
+  // A production build has a service worker, which would fetch the page with the browser's own name and not the phone's.
+  await browser.send("Network.enable");
+  await browser.send("Network.setBypassServiceWorker", { bypass: true });
   await browser.send("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Mobile Safari/537.36" });
   const inboxReads: string[] = [];
   page.on("request", (request) => { if (request.url().endsWith("/social/inbox") && request.method() === "POST") inboxReads.push(request.url()); });

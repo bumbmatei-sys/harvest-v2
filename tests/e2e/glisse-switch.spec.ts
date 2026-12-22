@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect as baseExpect, test, type Page } from "./helpers/test";
+import { expect as baseExpect, test, type APIResponse, type Page, type Route } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { BRAND_THEMES } from "../../src/lib/theme-registry";
@@ -8,7 +8,14 @@ import { BRAND_THEMES } from "../../src/lib/theme-registry";
 // then, keeps working, and stays if the chunk cannot load.
 const expect = baseExpect.configure({ timeout: 30_000 });
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-const chunk = /glisse|components_ui_glass|ui\/glass/i;
+// The chunk is found by what is in it, not by its name: a production build names chunks by hash.
+async function onSwitchChunk(page: Page, act: (route: Route, response: APIResponse) => Promise<void>) {
+  await page.route("**/_next/**/*.js*", async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("lg-switch")) await act(route, response);
+    else await route.fulfill({ response });
+  });
+}
 
 async function notifications(page: Page) {
   await signIn(page);
@@ -23,7 +30,7 @@ test("the switch is swapped in without moving, and a tap works before and after"
   const url = await notifications(page);
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
-  await page.route(chunk, async (route) => { await held; await route.continue(); });
+  await onSwitchChunk(page, async (route, response) => { await held; await route.fulfill({ response }); });
   await page.goto(url);
   const one = first(page);
   await expect(one).toBeEnabled();
@@ -47,7 +54,7 @@ test("if the chunk cannot load, the plain switch stays and works", async ({ page
   test.setTimeout(180_000);
   const url = await notifications(page);
   let blocked = 0;
-  await page.route(chunk, (route) => { blocked += 1; return route.abort(); });
+  await onSwitchChunk(page, (route) => { blocked += 1; return route.abort(); });
   await page.goto(url);
   const one = first(page);
   await expect(one).toBeEnabled();
