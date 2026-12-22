@@ -24,7 +24,7 @@ async function staff<T>(db: Database, user: string, run: (tx: Parameters<Paramet
 
 export type StaffMinisterReport = {
   id: string; ministerId: string; reason: string; note: string; createdAt: string;
-  displayName: string; about: string; experience: string; skills: string[]; suspended: boolean;
+  displayName: string; about: string; experience: string; denominationOther: string | null; skills: string[]; suspended: boolean;
 };
 
 export async function staffMinisterReports(db: Database, user: string) {

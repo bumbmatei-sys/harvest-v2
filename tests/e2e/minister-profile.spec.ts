@@ -44,6 +44,7 @@ for (const scheme of ["light", "dark"] as const) {
     await form.getByLabel("Skills").fill("Youth work, Teaching");
     await form.getByLabel("Languages").selectOption("ro");
     await form.getByLabel("Country").selectOption("RO");
+    await form.getByLabel("Denomination").selectOption("Baptist");
     await form.getByLabel("About").fill("Write to me@example.invalid");
     await form.getByRole("button", { name: "Save" }).click();
     await expect(form.getByRole("alert")).toHaveText("Leave out email addresses, phone numbers and links");
@@ -61,6 +62,7 @@ for (const scheme of ["light", "dark"] as const) {
     const preview = page.locator("[data-minister-preview]");
     await expect(preview.getByText("Synthetic Teacher")).toBeVisible();
     await expect(preview.getByText("Youth work")).toBeVisible();
+    await expect(preview.getByText("Baptist")).toBeVisible();
     await expect(preview).not.toContainText("@");
     await audit(page, "minister-preview", scheme);
     await page.keyboard.press("Escape");

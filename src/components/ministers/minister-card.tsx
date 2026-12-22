@@ -9,7 +9,7 @@ import { memberInitials } from "@/lib/community-members";
 import type { MinisterProfileInput } from "@/lib/minister-profile";
 import { regionName } from "@/lib/region-name";
 
-export type MinisterCardData = Pick<MinisterProfileInput, "displayName" | "roles" | "skills" | "languages" | "about" | "experience" | "country" | "region" | "travel" | "online" | "availableUntil" | "terms"> & {
+export type MinisterCardData = Pick<MinisterProfileInput, "displayName" | "roles" | "skills" | "languages" | "about" | "experience" | "country" | "region" | "denomination" | "denominationOther" | "travel" | "online" | "availableUntil" | "terms"> & {
   availability: MinisterProfileInput["availability"] | null; photo: string | null;
 };
 
@@ -23,6 +23,7 @@ export function MinisterCard({ minister }: { minister: MinisterCardData }) {
     [t("availability"), minister.availability === "not_accepting" ? t("availabilities.not_accepting")
       : minister.availability && until && minister.availableUntil! >= new Date().toISOString().slice(0, 10) ? t("until", { state: t(`availabilities.${minister.availability}`), date: until }) : ""],
     [t("serves"), [minister.travel && t("travel"), minister.online && t("online")].filter(Boolean).join(", ")],
+    [t("denomination"), minister.denomination === "Other" ? minister.denominationOther || minister.denomination : minister.denomination ?? ""],
     [t("languages"), minister.languages.map((code) => languageName(code, locale)).join(", ")],
     [t("terms"), minister.terms.map((term) => t(`termNames.${term}`)).join(", ")],
   ].filter(([, value]) => value);

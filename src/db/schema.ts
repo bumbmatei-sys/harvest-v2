@@ -5952,6 +5952,8 @@ export const ministerProfiles = pgTable("minister_profiles", {
   experience: text("experience").notNull().default(""),
   country: text("country"),
   region: text("region"),
+  denomination: text("denomination"),
+  denominationOther: text("denomination_other"),
   travel: boolean("travel").notNull().default(false),
   online: boolean("online").notNull().default(false),
   availability: text("availability", { enum: ["available", "limited", "not_accepting"] }).notNull().default("not_accepting"),
@@ -5969,6 +5971,7 @@ export const ministerProfiles = pgTable("minister_profiles", {
   check("minister_profile_adult", sql`${t.visibility} = 'hidden' or ${t.paused} or ${t.adultConfirmedAt} is not null`),
   check("minister_profile_lengths", sql`char_length(${t.displayName}) <= 80 and (${t.visibility} = 'hidden' or ${t.paused} or char_length(${t.displayName}) >= 1) and char_length(${t.about}) <= 1000 and char_length(${t.experience}) <= 1500 and coalesce(char_length(${t.region}) <= 60, true)
     and cardinality(${t.roles}) <= 9 and cardinality(${t.skills}) <= 12 and cardinality(${t.languages}) <= 10 and cardinality(${t.terms}) <= 3`),
+  check("minister_profile_denomination", sql`coalesce(${t.denomination} in ('Non-denominational','Baptist','Pentecostal','Charismatic','Evangelical','Methodist','Presbyterian','Lutheran','Anglican','Reformed','Adventist','Orthodox','Catholic','Other'), true) and (${t.denominationOther} is null or (coalesce(${t.denomination}, '') = 'Other' and char_length(${t.denominationOther}) <= 60))`),
   check("minister_profile_roles", sql`${t.roles} <@ array['pastor','evangelist','missionary','teacher','worship_leader','musician','speaker','worker','volunteer']::text[] and ${t.terms} <@ array['volunteer','honorarium','paid']::text[]`),
   index("minister_profiles_listed").on(t.visibility, t.country).where(sql`${t.visibility} <> 'hidden' and not ${t.paused}`),
 ]);

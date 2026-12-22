@@ -25,6 +25,11 @@ ALTER TABLE "minister_shortlists" ADD CONSTRAINT "minister_shortlists_added_by_u
 CREATE UNIQUE INDEX "minister_reports_one_open" ON "minister_reports" USING btree ("reporter_id","minister_id") WHERE "minister_reports"."resolved_at" is null;--> statement-breakpoint
 CREATE INDEX "minister_shortlists_minister" ON "minister_shortlists" USING btree ("minister_id");
 --> statement-breakpoint
+ALTER TABLE "minister_profiles" ADD COLUMN "denomination" text;--> statement-breakpoint
+ALTER TABLE "minister_profiles" ADD COLUMN "denomination_other" text;--> statement-breakpoint
+ALTER TABLE "minister_profiles" ADD CONSTRAINT "minister_profile_denomination" CHECK (coalesce("minister_profiles"."denomination" in ('Non-denominational','Baptist','Pentecostal','Charismatic','Evangelical','Methodist','Presbyterian','Lutheran','Anglican','Reformed','Adventist','Orthodox','Catholic','Other'), true) and ("minister_profiles"."denomination_other" is null or (coalesce("minister_profiles"."denomination", '') = 'Other' and char_length("minister_profiles"."denomination_other") <= 60)));--> statement-breakpoint
+GRANT INSERT (denomination, denomination_other), UPDATE (denomination, denomination_other) ON public.minister_profiles TO harvest_app;
+--> statement-breakpoint
 -- The ministers directory (U06). Profiles stay owner-only for the app role; every read here goes through a definer that decides who is
 -- looking: anyone sees public profiles; "churches only" profiles are seen only by a member with People access of a church that Harvest
 -- staff verified in the church directory. Hidden, paused and taken-down profiles never appear. Nothing returns a user id or contact detail.
@@ -109,7 +114,7 @@ CREATE POLICY keep_takedown ON public.minister_profiles AS RESTRICTIVE FOR DELET
 CREATE FUNCTION public.minister_card(p_id uuid, p_church boolean) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
   SELECT jsonb_build_object('id', m.id, 'displayName', m.display_name, 'roles', to_jsonb(m.roles), 'skills', to_jsonb(m.skills), 'languages', to_jsonb(m.languages),
-    'about', m.about, 'experience', m.experience, 'country', m.country, 'region', m.region, 'travel', m.travel, 'online', m.online, 'terms', to_jsonb(m.terms),
+    'about', m.about, 'experience', m.experience, 'country', m.country, 'region', m.region, 'denomination', m.denomination, 'denominationOther', m.denomination_other, 'travel', m.travel, 'online', m.online, 'terms', to_jsonb(m.terms),
     -- A date that has passed is no longer a claim about today.
     'availability', CASE WHEN m.availability = 'not_accepting' THEN 'not_accepting' WHEN m.available_until >= current_date THEN m.availability END,
     'availableUntil', CASE WHEN m.availability <> 'not_accepting' AND m.available_until >= current_date THEN m.available_until END,
@@ -166,6 +171,7 @@ BEGIN
       AND (p_filters->>'language' IS NULL OR p_filters->>'language' = ANY (m.languages))
       AND (p_filters->>'country' IS NULL OR m.country = p_filters->>'country')
       AND (p_filters->>'region' IS NULL OR strpos(lower(coalesce(m.region, '')), lower(p_filters->>'region')) > 0)
+      AND (p_filters->>'denomination' IS NULL OR m.denomination = p_filters->>'denomination')
       AND (p_filters->'travel' IS DISTINCT FROM 'true'::jsonb OR m.travel)
       AND (p_filters->'online' IS DISTINCT FROM 'true'::jsonb OR m.online)
       AND (p_filters->'available' IS DISTINCT FROM 'true'::jsonb OR (m.availability <> 'not_accepting' AND m.available_until >= current_date))
@@ -258,7 +264,7 @@ BEGIN
   IF public.platform_staff_role(actor) IS DISTINCT FROM 'admin' THEN RAISE EXCEPTION 'not staff' USING ERRCODE = 'P0001'; END IF;
   PERFORM set_config('app.minister_directory_staff', 'on', true);
   SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'ministerId', r.minister_id, 'reason', r.reason, 'note', r.note, 'createdAt', r.created_at,
-    'displayName', m.display_name, 'about', m.about, 'experience', m.experience, 'skills', to_jsonb(m.skills), 'suspended', m.suspended_at IS NOT NULL)
+    'displayName', m.display_name, 'about', m.about, 'experience', m.experience, 'skills', to_jsonb(m.skills), 'denominationOther', m.denomination_other, 'suspended', m.suspended_at IS NOT NULL)
     ORDER BY r.created_at, r.id), '[]')
   INTO result FROM (SELECT * FROM public.minister_reports WHERE resolved_at IS NULL ORDER BY created_at, id LIMIT 100) r
     JOIN public.minister_profiles m ON m.id = r.minister_id;

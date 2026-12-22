@@ -7,7 +7,7 @@ const ministry = {
   home: ["homeOverview", "homeActivity"],
   inbox: ["mail", "inbox"],
   people: ["people", "companies", "pipelines", "volunteers", "volunteersTeams", "volunteersRequests",
-    "volunteersAvailability", "imports", "newsletterAudience", "connectLinks", "responses", "followUp", "referrals"],
+    "volunteersAvailability", "ministers", "imports", "newsletterAudience", "connectLinks", "responses", "followUp", "referrals"],
   projects: ["campaigns"], tasks: ["tasks"], calendar: ["calendar"],
   finance: ["ledger", "ledgerBudget"],
   giving: ["fundraising", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"],
