@@ -1,14 +1,11 @@
 "use client";
 import { createContext, createElement, useContext, useState } from "react";
-import { createFixtureBibleClient } from "./fixture-client";
+import { createServerBibleClient } from "./server-client";
 import type { BibleClient } from "./types";
 
-/**
- * The one place the Bible screens get their data from. Today: the fixture adapter (sample text, personal data on this device). When the server's
- * Bible routes are merged, this returns the server adapter instead and nothing else changes.
- */
+/** The one place the Bible screens get their data from. */
 export function createBibleClient(owner: string | null): BibleClient {
-  return createFixtureBibleClient(undefined, undefined, owner);
+  return createServerBibleClient({ owner });
 }
 const BibleClientContext = createContext<BibleClient | null>(null);
 /** Provides one client to a Bible screen (tests pass their own). */

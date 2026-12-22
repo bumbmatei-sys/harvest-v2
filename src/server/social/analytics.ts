@@ -258,7 +258,8 @@ async function readAnalytics(db:Database,user:string,workspace:string,search:URL
   deps:SocialDeps=defaultSocialDeps(), requestedPostId?:string, statementMs?:number) {
   return withInbox(db,user,workspace,deps,async (tx,tenant) => {
     // A caller that cannot wait has Postgres stop a slow statement: an abandoned promise would keep the request's database work pending.
-    if (statementMs) await tx.execute(sql`SELECT set_config('statement_timeout',${String(statementMs)},true)`);
+    // SET takes no parameters; the value is our own whole number.
+    if (statementMs) await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${Math.trunc(statementMs)}`));
     const {input:range,days}=readRange(search);
     const postId=requestedPostId===undefined ? undefined : recordId(requestedPostId);
     const load = async <T extends Record<string,unknown>>(query:SQL) => (await tx.execute<T>(query)).rows;
