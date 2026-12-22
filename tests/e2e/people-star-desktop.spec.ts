@@ -35,6 +35,12 @@ test("a person is starred from the desktop table and record", async ({ page }) =
   await expect(page.locator("[data-side-pane]")).toContainText("Caleb Vasile");
   await expect(page).toHaveURL(/\/crm\/people\?/);
   await page.locator("[data-side-pane-close]").click();
+  // The arrows still move the grid from the star: down goes to the next row and the page stays on the list.
+  const next = table.getByRole("row").nth(2).getByRole("gridcell").first();
+  await table.getByRole("row").nth(1).locator("[data-person-star]").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(next).toBeFocused();
+  await expect(page).toHaveURL(/\/crm\/people(\?.*)?$/);
   await page.screenshot({ path: `${dir}/desktop-star-list.png` });
   await page.getByRole("radio", { name: "Starred" }).click();
   await expect(page).toHaveURL(/starred/);
@@ -42,7 +48,8 @@ test("a person is starred from the desktop table and record", async ({ page }) =
   await expect(table).not.toContainText("Caleb Vasile");
   await table.getByRole("link", { name: /Ana Dumitru/ }).first().click();
   const record = page.locator("main [data-person-star]").filter({ visible: true });
-  await expect(page).toHaveURL(/\/people\/[0-9a-f-]+$/);
+  // The record page compiles on its first open on a dev server.
+  await expect(page).toHaveURL(/\/people\/[0-9a-f-]+$/, { timeout: 60_000 });
   await expect(record).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: `${dir}/desktop-star-record.png` });
   await record.click();

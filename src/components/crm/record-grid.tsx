@@ -121,8 +121,11 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
     focusCell(position.row, position.col); then?.();
   }
   function onGridKeyDown(event: React.KeyboardEvent) {
-    // A control inside a cell (the star, the side pane, a link, an editor) keeps its own keys: Enter presses it instead of opening the record.
-    if (editing || (event.target as Element).closest("a[href], button, input, select, textarea")) return;
+    // An editor keeps every key. A button or link in a cell (the star, the side pane) keeps Enter and F2, which press it instead of opening
+    // the record; the arrows, Home and End still move the grid.
+    const target = event.target as Element;
+    if (editing || target.closest("input, select, textarea")) return;
+    if ((event.key === "Enter" || event.key === "F2") && target.closest("a[href], button")) return;
     const keys: Record<string, () => void> = {
       ArrowUp: () => move(-1, 0), ArrowDown: () => move(1, 0), ArrowLeft: () => move(0, -1), ArrowRight: () => move(0, 1),
       Home: () => focusCell(active.row, 0), End: () => { const shown = shownColumns(); focusCell(active.row, shown[shown.length - 1]); },
