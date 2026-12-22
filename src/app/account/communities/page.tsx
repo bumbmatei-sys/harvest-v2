@@ -84,13 +84,16 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
       <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}><PhoneMoreSheet title={t("title")} actions={[{ id: "discover", label: t("discover"), href: "/discover?type=community" }]} /></div>
       <div className="lg:hidden" {...phoneListSlot("chips")}><ChipRow label={p("chipsLabel")} labelHidden className="mx-0 px-0"
         chips={shows.filter((value) => value !== "removed" || bans.length > 0).map((value) => ({ id: value, label: p(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
-      <p data-phone-count className="text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>
+      <p data-phone-count className="pb-3 text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>
       {count === 0 && <MyCommunitiesPhoneEmpty searched={!!q} />}
       {/* Phones: the reference's plain rows. A member count shows from 5 members, as in Discover; below that a community that is not listed says it is private. */}
       {(show === "all" || show === "joined") && joined.length > 0 && <MyCommunitiesRows label={t("joined")} rows={await Promise.all(joined.map(async (c) => {
         const members = (await communityPhoneCached(getDb(), session.user.id, c.slug).catch(() => null))?.memberCount ?? 0;
         return { slug: c.slug, name: c.name, line: members >= 5 ? p("members", { count: members }) : p(c.visibility === "hidden" ? "privateCommunity" : c.visibility === "unlisted" ? "unlisted" : "community") };
       }))} />}
+      {/* Hosted communities are rows like the rest; one that is not published has no page yet, so it opens its setup. */}
+      {(show === "all" || show === "hosted") && hosted.length > 0 && <MyCommunitiesRows label={t("hosted")} rows={hosted.map((c) => ({ slug: c.slug, name: c.name, line: t(`status.${c.status}`),
+        href: c.status === "published" ? undefined : `/workspaces/${c.tenantId}/communities/${c.id}/edit` }))} />}
       <div className="grid gap-6 lg:grid-cols-2">
         {section(t("joined"), t("joinedEmpty"), joined.map((c) => row(c.slug, c.name, null,
           <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false}>{t("open")}</Link></Button>)), "max-lg:hidden")}
@@ -115,7 +118,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
           {c.appeal?.reply && <p className="text-sm break-words"><span className="font-medium">{t("hostReply")} </span>{c.appeal.reply}</p>}
         </li>), phoneHidden("removed"))}
         {section(t("hosted"), t("hostedEmpty"), hosted.map((c) => row(c.id, c.name, <StatusBadge tone={hostedTone(c.status)} label={t(`status.${c.status}`)} />,
-          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/workspaces/${c.tenantId}/communities/${c.id}/edit`} prefetch={false}>{t("manage")}</Link></Button>)), phoneHidden("hosted"))}
+          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/workspaces/${c.tenantId}/communities/${c.id}/edit`} prefetch={false}>{t("manage")}</Link></Button>)), "max-lg:hidden")}
       </div>
     </PhoneListHead></div>
   </DiscoverFrame>;

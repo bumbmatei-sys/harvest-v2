@@ -140,7 +140,7 @@ export async function myCommunities(db: Database, userId: string) {
       .filter((m) => can(m.role, "communities:manage")).map((m) => m.tenantId),
   }));
   const hosted = (await Promise.all(managed.map((tenantId) => listCommunities(db, userId, tenantId))))
-    .flat().map((c) => ({ tenantId: c.tenantId, id: c.id, name: c.name, status: c.status }));
+    .flat().map((c) => ({ tenantId: c.tenantId, id: c.id, slug: c.slug, name: c.name, status: c.status }));
   return { joined, invited, applications, hosted };
 }
 

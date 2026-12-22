@@ -16190,7 +16190,8 @@
       "noneTitle": "No conversations found",
       "noneFound": "Try another name.",
       "none": "Start one with the New button."
-    }
+    },
+    "manageCommunity": "Manage community"
   },
   "PublicMinistry": {
     "harvest": "Harvest",

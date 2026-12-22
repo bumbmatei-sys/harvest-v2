@@ -184,6 +184,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
       {prefs && <Row icon="bell" title={t("sheet.notifications")} desc={notificationsOn ? t("notifyOn") : t("notifyOff")} onClick={() => setSheet("notifications")} />}
       <Row icon="forum" title={x("answers")} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/answers`)} />
       {phone.canManage && <Row icon="edit" title={t("manageProducts")} desc={t("hostControls")} onClick={() => setSheet("manage")} />}
+      {phone.canManage && <Row icon="edit" title={t("manageCommunity")} onClick={() => go(`/account/communities/manage/${encodeURIComponent(phone.slug)}`)} />}
       {phone.canLeave && <Row icon="close" title={x("leave")} onClick={() => { close(); setLeaving(true); }} trailing={<span />} />}
       <Row icon="back" title={phone.back.label} onClick={() => go(phone.back.href)} />
     </PhoneSheet>

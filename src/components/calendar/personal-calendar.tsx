@@ -106,7 +106,7 @@ export function PersonalCalendar() {
         <h1 className="text-[17px] font-semibold lg:text-page-title lg:tracking-tight" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</h1>
         <div className="flex items-center gap-1.5">
           <Button type="button" variant="ghost" className={round} aria-label={t("previous")} onClick={() => move(-7)}><ChevronLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <Button type="button" variant="outline" className="h-11 rounded-full bg-transparent px-3.5 text-xs shadow-none" onClick={() => move(0)}>{t("today")}</Button>
+          <Button type="button" variant="outline" className="relative h-[34px] rounded-full bg-transparent px-3.5 text-xs shadow-none after:absolute after:inset-x-0 after:-inset-y-[5px] lg:h-11" onClick={() => move(0)}>{t("today")}</Button>
           <Button type="button" variant="ghost" className={round} aria-label={t("next")} onClick={() => move(7)}><ChevronRight aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
           <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
         </div>

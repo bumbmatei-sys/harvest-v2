@@ -153,6 +153,14 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await expect(member.getByRole("dialog").getByRole("link", { name: "Open event page" })).toBeVisible();
   await member.keyboard.press("Escape");
 
+  // Hosted communities are flat rows on phones; "Manage community" is for the host only.
+  await owner.setViewportSize({ width: 390, height: 844 });
+  await owner.goto("/account/communities?show=hosted");
+  await expect(owner.locator("[data-joined-cards] a").filter({ hasText: "Youth Group" })).toHaveAttribute("href", `/communities/${slug}/home`);
+  await owner.goto(`/account/communities/manage/${slug}`);
+  await expect(owner).toHaveURL(/\/workspaces\/[^/]+\/communities\/[^/]+\/edit/);
+  expect((await member.request.get(`/account/communities/manage/${slug}`)).status()).toBe(404);
+
   // The Events tab of the bottom bar opens this screen; the event opens in its community.
   await member.goto("/account/welcome");
   await openDockApp(member, "Events");
