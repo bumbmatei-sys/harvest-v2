@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { HomeRowSheet, type RowAction } from "./home-row-sheet";
 
-export type FocusRow = { time?: string; id: string; kind: "task" | "campaignTask" | "event"; title: string; meta: string; overdue: boolean; href: string };
+export type FocusRow = { context?: string; at?: string | null; allDay?: boolean; time?: string; /** The phone Calendar's Recent order. */ updatedAt?: string; id: string; kind: "task" | "campaignTask" | "event"; title: string; meta: string; overdue: boolean; href: string };
 const icons = { task: ListChecks, campaignTask: Flag, event: CalendarDays } as const;
 
 /**
