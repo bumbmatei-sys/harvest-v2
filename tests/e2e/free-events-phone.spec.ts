@@ -166,6 +166,10 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
     await expect(saved).toBeVisible();
     expect((await saved.boundingBox())!.width, `saved ${width} fills the sheet`).toBeGreaterThan(width - 200);
     await member.screenshot({ path: `audit-shots/saved-desktop-${width}.png` });
+    await member.goto("/account/resources");
+    const resources = member.locator('[data-account-screen="resources"]');
+    await expect(resources).toBeVisible();
+    expect((await resources.boundingBox())!.width, `resources ${width} fills the sheet`).toBeGreaterThan(width - 200);
   }
   await member.setViewportSize({ width: 390, height: 844 });
   await member.goto("/account/events?view=past");
