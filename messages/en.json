@@ -462,7 +462,8 @@
     "createPostIn": "Post in {community}",
     "createPersonal": "Personal",
     "createInvite": "Invite someone",
-    "createQr": "QR code"
+    "createQr": "QR code",
+    "applicationSettings": "Application settings"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -15555,6 +15556,36 @@
       "noUnread": "Nothing unread"
     },
     "saved": {
+      "heading": "Saved",
+      "chipsLabel": "Saved filters",
+      "searchLabel": "Search saved",
+      "searchPlaceholder": "Search saved…",
+      "chips": {
+        "all": "All",
+        "course": "Courses",
+        "community": "Communities",
+        "product": "Resources",
+        "note": "Notes",
+        "prayer": "Prayers",
+        "reminder": "Reminders"
+      },
+      "kind": {
+        "course": "Course",
+        "community": "Community",
+        "product": "Resource",
+        "note": "Note",
+        "prayer": "Prayer",
+        "reminder": "Reminder"
+      },
+      "continueLesson": "Continue lesson",
+      "lessons": "{done} of {total} lessons",
+      "resume": "Resume",
+      "bookmarks": "Bookmarks · {count}",
+      "noMatchHint": "Try another filter or explore Discover.",
+      "noMatch": "Nothing here yet",
+      "listLabel": "Bookmarks",
+      "openItem": "Open",
+      "remove": "Remove from Saved",
       "title": "Saved items",
       "communities": "Communities",
       "growth": "Courses and products",
@@ -15602,7 +15633,8 @@
         "notifications": "Each community has its own notification settings, in that community's bell. Your notices from every community are in Notifications.",
         "data": "Open Preferences. Download my data saves a copy of your data; Delete account removes your account."
       }
-    }
+    },
+    "applicationSettingsSoon": "Coming soon"
   },
   "CatalogPhone": {
     "title": "Discover",
@@ -16874,6 +16906,8 @@
   },
   "MyPrayers": {
     "title": "Prayer",
+    "search": "Search prayers",
+    "searchPlaceholder": "Search prayer…",
     "listTitle": "Prayer list",
     "newPrayer": "New prayer",
     "newPrayerTitle": "New prayer",
@@ -16912,8 +16946,16 @@
   },
   "MyChurches": {
     "title": "Churches",
+    "listTitle": "All churches",
+    "planVisit": "Plan a visit",
+    "visitDate": "Date",
+    "visitTime": "Time (optional)",
+    "visitSave": "Add to calendar",
+    "visitSheetTitle": "Personal event",
+    "visitName": "Event name",
+    "visitAdded": "Added to your calendar",
     "search": "Search churches",
-    "searchPlaceholder": "Search by name or city",
+    "searchPlaceholder": "Search churches…",
     "clearSearch": "Clear search",
     "chipsLabel": "Church filters",
     "chips": {

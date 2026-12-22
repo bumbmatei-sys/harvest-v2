@@ -781,3 +781,9 @@ export const iconProvenance = {
   packages: [{ name: "@hugeicons/core-free-icons", version: "4.5.1", license: "MIT" }, { name: "@hugeicons/react", version: "1.1.11", license: "MIT" }],
   attribution: 'Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.',
 } as const;
+
+/** Personal tool screens matched to the founder's navigation reference (22 Dec 2026): existing shadcn primitives and shared pieces only, no new kit item. */
+export const personalToolScreenShadcnSources = {
+  files: ["src/components/personal/tool-screen.tsx", "src/components/account/saved-phone.tsx", "src/components/prayer/prayer-screen.tsx", "src/components/churches/churches-screen.tsx"],
+  pieces: { search: "ui/input-group", more: "PhoneMoreSheet", group: "ui/collapsible", rows: "AppTile over a plain list", sheet: "PhoneSheet over ui/sheet", resume: "ui/card", visit: "ui/field + ui/input", chips: "ChipRow" },
+} as const;

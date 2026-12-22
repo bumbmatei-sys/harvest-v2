@@ -62,6 +62,16 @@ test("Churches: list the verified directory, follow and unfollow, search", async
     await chips.getByRole("button", { name: "All" }).click();
     await audit(page, "churches-list");
 
+    // ••• has the tool's place in Settings.
+    await page.locator("main [data-phone-more]:visible").click();
+    await page.getByRole("dialog").getByRole("link", { name: "Application settings" }).click();
+    await expect(page).toHaveURL(/\/account\/preferences\/apps\/churches$/);
+    await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
+    await audit(page, "churches-settings");
+    // Only the personal tools have a place here.
+    expect((await page.request.get("/account/preferences/apps/nope")).status()).toBe(404);
+    await page.goto("/account/churches");
+
     // Detail sheet, then follow.
     await rows.filter({ hasText: names.hope }).click();
     const detail = page.locator("[data-church-detail]");
@@ -71,7 +81,7 @@ test("Churches: list the verified directory, follow and unfollow, search", async
     await detail.getByRole("button", { name: "Follow church" }).click();
     await expect(detail.getByRole("button", { name: "Unfollow" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(rows.filter({ hasText: names.hope })).toContainText("Following");
+    await expect(rows.filter({ hasText: names.hope }).getByRole("img", { name: "Following" })).toBeVisible();
     await chips.getByRole("button", { name: "Following" }).click();
     await expect(rows).toHaveCount(1);
     await audit(page, "churches-following");
@@ -84,10 +94,30 @@ test("Churches: list the verified directory, follow and unfollow, search", async
     await page.getByRole("searchbox", { name: "Search churches" }).fill("orlando");
     await expect(rows.filter({ hasText: names.grace })).toBeVisible();
     await expect(rows.filter({ hasText: names.hope })).toHaveCount(0);
-    await page.getByRole("button", { name: "Clear search" }).click();
+    await page.getByRole("searchbox", { name: "Search churches" }).fill("");
     await chips.getByRole("button", { name: "Following" }).click();
     await rows.filter({ hasText: names.hope }).click();
     await page.locator("[data-church-detail]").getByRole("button", { name: "Unfollow" }).click();
+    await expect(page.locator("[data-church-detail]").getByRole("button", { name: "Follow church" })).toBeVisible();
+
+    // Plan a visit opens its own sheet, filled in with the church, the person's next Sunday and the Sunday service time.
+    await page.locator("[data-church-detail]").getByRole("button", { name: "Plan a visit" }).click();
+    const visit = page.locator("[data-church-visit]");
+    const [today, sunday] = await page.evaluate(() => {
+      const now = new Date(), iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return [iso(now), iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - now.getDay()) % 7))];
+    });
+    await expect(page.getByRole("dialog", { name: "Personal event" })).toBeVisible();
+    await expect(visit.getByLabel("Event name")).toHaveValue(names.hope);
+    await expect(visit.getByLabel("Date")).toHaveValue(sunday);
+    await expect(visit.getByLabel("Date")).toHaveAttribute("min", today);
+    await expect(visit.getByLabel("Time (optional)")).toHaveValue("11:00");
+    await visit.getByLabel("Time (optional)").fill("10:00");
+    await audit(page, "churches-visit", "[role=dialog]");
+    await visit.getByRole("button", { name: "Add to calendar" }).click();
+    await expect(page.getByText("Added to your calendar")).toBeVisible();
+    const calendar = await (await page.request.get(`/api/account/calendar?from=${sunday}&to=${sunday}`)).json() as { reminders: { title: string; dueOn: string; dueTime: string | null }[] };
+    expect(calendar.reminders.map(({ title, dueOn, dueTime }) => ({ title, dueOn, time: dueTime?.slice(0, 5) }))).toEqual([{ title: names.hope, dueOn: sunday, time: "10:00" }]);
     await page.keyboard.press("Escape");
     await expect(page.getByText("You are not following any church")).toBeVisible();
   } finally { await admin.end(); }
