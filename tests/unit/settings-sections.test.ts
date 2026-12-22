@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sectionsForContext, openSection, resolveSettingsSections, settingsHome, showsTaskReminders, notificationAreasFor, settingsGroups, settingsSectionIds, settingsViewer, screensOf, splitSettingsKey, connectionParts, type SettingsViewer } from "../../src/lib/settings-sections";
+import { sectionsForContext, openSection, resolveSettingsSections, settingsHome, showsTaskReminders, notificationAreasFor, settingsGroups, settingsSectionIds, settingsViewer, screenAllowed, screensOf, splitSettingsKey, connectionParts, type SettingsViewer } from "../../src/lib/settings-sections";
 
 const viewer = (role: string | undefined, over: { hasMinistry?: boolean; features?: SettingsViewer["features"]; communities?: boolean } = {}) =>
   settingsViewer({ role, hasMinistry: over.hasMinistry ?? true, features: over.features ?? ["social"], settings: { communities: over.communities === false ? undefined : [] } });
@@ -137,4 +137,9 @@ describe("settings screens", () => {
     expect(screensOf("profile")).toEqual(["communities"]);
     expect(screensOf("appearance")).toEqual([]);
   });
+});
+
+it("the church profile screen is a church's only, by link and in search", () => {
+  expect(screenAllowed("ministry/church", "owner", [], "church")).toBe(true);
+  for (const audience of ["ministry_nonprofit", null, undefined]) expect(screenAllowed("ministry/church", "owner", [], audience)).toBe(false);
 });

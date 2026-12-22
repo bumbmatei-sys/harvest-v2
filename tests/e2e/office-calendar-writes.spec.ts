@@ -83,7 +83,7 @@ test("office calendar writes: grant, create once, edit, delete with a confirm, v
   const pinned = new Date(); pinned.setUTCHours(12, 0, 0, 0);
   await page.clock.setFixedTime(pinned);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   await page.getByTestId("connect-google").click();
   await expect(page.getByTestId("calendar")).toBeVisible();
   const read = async () => ((await (await page.request.get(`${api}/office`)).json()) as { connections: { id: string; grants: number; capabilities: Record<string, string> }[] }).connections[0];

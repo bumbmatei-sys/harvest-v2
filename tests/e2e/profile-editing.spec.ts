@@ -13,8 +13,8 @@ const headers = { origin };
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
 const panel = (page: Page) => dialog(page).locator("[data-settings-content]");
-const bar = (page: Page) => page.locator('[data-slot="sticky-save-bar"]');
-const saveButton = (page: Page) => bar(page).getByRole("button", { name: "Save profile", exact: true });
+// It saves by itself: what the server holds is the proof.
+const saved = async (page: Page, slug: string, want: Record<string, unknown>) => { await expect.poll(() => stored(page, slug)).toMatchObject(want); };
 const toast = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const stored = async (page: Page, slug: string) => (await page.request.get(`/api/communities/${slug}/profile`)).json();
 const asking = (page: Page, name: string) => page.getByRole("alertdialog", { name, exact: true });
@@ -43,7 +43,7 @@ async function fillLink(page: Page, n: number, label: string, url: string) {
   await panel(page).getByLabel(`Link ${n} label`).fill(label);
   await panel(page).getByLabel(`Link ${n} address`).fill(url);
 }
-/** Adds rows until there are `count`. A click can land while the sticky bar scrolls a covered control, so it is retried against the row count instead of assumed. */
+/** Adds rows until there are `count`, retried against the row count. */
 async function addLink(page: Page, count: number) {
   const rows = panel(page).locator('input[aria-label$=" label"]');
   await expect(async () => {
@@ -93,17 +93,16 @@ test("profile editing in Settings: every field, links, visibility on the profile
     await person(ruth, "Ruth Adams"); await person(sam, "Samuel Cole");
     await join(ruth, slug); await join(sam, slug);
 
-    // ---- Empty profile: nothing to save, no bar, Hide and Clear present ------------------------------------------------------------------------
+    // ---- Empty profile: no Save button, Hide and Clear present ------------------------------------------------------------------------
     await openProfile(ruth);
-    await expect(bar(ruth)).toHaveCount(0);
+    await expect(panel(ruth).getByRole("button", { name: /^Save/ })).toHaveCount(0);
     await expect(panel(ruth).getByRole("radio", { name: /^Members/ })).toBeChecked();
     await expect(panel(ruth).getByRole("button", { name: "Hide profile", exact: true })).toBeVisible();
     await expect(panel(ruth).getByRole("button", { name: "Clear profile", exact: true })).toBeVisible();
     await expect(panel(ruth).getByText(/helper|we use this/i)).toHaveCount(0);
 
-    // ---- Edit and save every field; the bar appears only while there are changes; reorder, remove, the limit of three ----------------------------
+    // ---- Edit every field and watch it save; reorder, remove, the limit of three ----------------------------
     await panel(ruth).getByLabel("Display name").fill("Ruth A.");
-    await expect(bar(ruth)).toContainText("Unsaved changes");
     await panel(ruth).getByLabel("Bio").fill("Leads the Thursday Bible study.");
     await panel(ruth).getByLabel("Language").fill("Romanian");
     await addLink(ruth, 1);
@@ -121,52 +120,83 @@ test("profile editing in Settings: every field, links, visibility on the profile
     await expect(panel(ruth).getByLabel("Link 3 label")).toHaveValue("Podcast");
     await panel(ruth).getByRole("button", { name: "Remove link 3" }).click();       // Blog, Church
     await expect(panel(ruth).getByRole("button", { name: "Add link", exact: true })).toBeVisible();
-    await scenes(ruth, "edited");
-    await saveButton(ruth).click();
-    await expect(toast(ruth, "Profile saved.")).toBeVisible();
-    await expect(bar(ruth)).toHaveCount(0);
-    expect(await stored(ruth, slug)).toMatchObject({ displayName: "Ruth A.", bio: "Leads the Thursday Bible study.", language: "Romanian", visibility: "members", version: 1,
+    await saved(ruth, slug, { displayName: "Ruth A.", bio: "Leads the Thursday Bible study.", language: "Romanian", visibility: "members",
       links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org" }] });
+    await expect(panel(ruth).getByText("Changes saved")).toBeVisible();
+    await scenes(ruth, "edited");
     await openProfile(ruth);
     await expect(panel(ruth).getByLabel("Display name")).toHaveValue("Ruth A.");
     await expect(panel(ruth).getByLabel("Link 2 address")).toHaveValue("https://example.org");
 
     // ---- Link validation: nothing is sent; the field is flagged, described and focused; fixing it saves --------------------------------------------
-    let puts = 0;
-    await ruth.route("**/api/communities/*/profile", async (route) => { if (route.request().method() === "PUT") puts += 1; await route.continue(); });
-    await fillLink(ruth, 2, "Church", "http://example.org");
-    await saveButton(ruth).click();
+    const sent: string[] = [];
+    await ruth.route("**/api/communities/*/profile", async (route) => { if (route.request().method() === "PUT") sent.push(route.request().postData() ?? ""); await route.continue(); });
+    await panel(ruth).getByLabel("Link 2 address").fill("http://example.org");
+    await panel(ruth).getByLabel("Link 2 address").press("Enter");
     const urlField = panel(ruth).getByLabel("Link 2 address");
     await expect(panel(ruth).getByRole("alert").filter({ hasText: "https://" })).toBeVisible();
     await expect(urlField).toHaveAttribute("aria-invalid", "true");
     await expect(urlField).toBeFocused();
-    await fillLink(ruth, 1, "", "https://example.org/blog");
+    await panel(ruth).getByLabel("Link 1 label").fill("");
     await addLink(ruth, 3);
     await fillLink(ruth, 3, "Cred", "https://user:secret@example.org");
-    await saveButton(ruth).click();
+    await panel(ruth).getByLabel("Link 3 address").press("Enter");
     await expect(panel(ruth).getByRole("alert").filter({ hasText: "Add a label." })).toBeVisible();
     await expect(panel(ruth).getByRole("alert").filter({ hasText: "sign-in details" })).toBeVisible();
-    expect(puts, "invalid links are never sent").toBe(0);
+    expect(sent.filter((body) => body.includes("http://") || body.includes("secret")), "invalid links are never sent").toEqual([]);
+    await expect(panel(ruth).getByText("Not saved yet")).toBeVisible();
+    // Another change still saves while a link is unfinished: the stored links stay.
+    await radio(ruth, /^Private/).check();
+    await saved(ruth, slug, { visibility: "private", links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org" }] });
+    await expect(panel(ruth).getByText("Not saved yet")).toBeVisible();
+    await radio(ruth, /^Members/).check();
+    await saved(ruth, slug, { visibility: "members" });
     await scenes(ruth, "link-errors");
     await panel(ruth).getByRole("button", { name: "Remove link 3" }).click();
-    await fillLink(ruth, 1, "Blog", "https://example.org/blog"); await fillLink(ruth, 2, "Church", "https://example.org");
-    await expect(bar(ruth)).toHaveCount(0);   // back to what is stored: no longer dirty
+    await fillLink(ruth, 1, "Blog", "https://example.org/blog"); await panel(ruth).getByLabel("Link 2 address").fill("https://example.org");
+    await saved(ruth, slug, { links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org" }] });
     await ruth.unroute("**/api/communities/*/profile");
 
-    // ---- Keyboard: Enter in a field saves; Tab reaches the reorder buttons; the bar's Discard restores the stored profile -----------------------
+    // ---- A save the server fails: the footer says so, closing asks, Enter tries again ------------------------------------------------------------
+    let fail = true;
+    await ruth.route("**/api/communities/*/profile", async (route) => { if (route.request().method() === "PUT" && fail) { fail = false; await route.fulfill({ status: 500, json: { error: "unavailable" } }); return; } await route.continue(); });
+    await panel(ruth).getByLabel("Bio").fill("Kept after a failed save.");
+    await expect(panel(ruth).getByText("Changes not saved")).toBeVisible();
+    await ruth.keyboard.press("Escape");
+    await asking(ruth, "Discard your changes?").getByRole("button", { name: "Keep editing", exact: true }).click();
+    await panel(ruth).getByLabel("Display name").press("Enter");
+    await saved(ruth, slug, { bio: "Kept after a failed save." });
+    await ruth.unroute("**/api/communities/*/profile");
+
+    // ---- A half-typed link added while an edit is still being saved does not put the older links back ---------------------------------------------
+    let release = () => {}, held = false;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await ruth.route("**/api/communities/*/profile", async (route) => { if (route.request().method() === "PUT" && !held) { held = true; await gate; } await route.continue(); });
+    await panel(ruth).getByLabel("Link 2 address").fill("https://example.org/new");
+    await expect.poll(() => held).toBe(true);
+    await addLink(ruth, 3);
+    await panel(ruth).getByLabel("Link 3 label").fill("Half");
+    await panel(ruth).getByLabel("Link 3 label").blur();   // the second save is now waiting behind the first
+    release();
+    await expect(panel(ruth).getByText("Not saved yet")).toBeVisible();
+    await saved(ruth, slug, { links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org/new" }] });
+    await ruth.unroute("**/api/communities/*/profile");
+    await panel(ruth).getByRole("button", { name: "Remove link 3" }).click();
+    await panel(ruth).getByLabel("Link 2 address").fill("https://example.org");
+    await saved(ruth, slug, { links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org" }] });
+
+    // ---- Keyboard: Enter in a field saves at once; Tab reaches the reorder buttons -------------------------------------------------------------
     await panel(ruth).getByLabel("Display name").fill("Ruth Adams-Cole");
     await panel(ruth).getByLabel("Display name").press("Enter");
-    await expect(toast(ruth, "Profile saved.")).toBeVisible();
-    expect((await stored(ruth, slug)).displayName).toBe("Ruth Adams-Cole");
+    await saved(ruth, slug, { displayName: "Ruth Adams-Cole" });
     await panel(ruth).getByLabel("Link 1 address").focus();
     await ruth.keyboard.press("Tab");   // Move up is disabled on the first row, so Tab lands on Move down
     await expect(panel(ruth).getByRole("button", { name: "Move link 1 down" })).toBeFocused();
     await ruth.keyboard.press("Enter");
     await expect(panel(ruth).getByLabel("Link 1 label")).toHaveValue("Church");
-    await expect(bar(ruth)).toBeVisible();
-    await bar(ruth).getByRole("button", { name: "Discard", exact: true }).click();
-    await expect(panel(ruth).getByLabel("Link 1 label")).toHaveValue("Blog");
-    await expect(bar(ruth)).toHaveCount(0);
+    await saved(ruth, slug, { links: [{ label: "Church", url: "https://example.org" }, { label: "Blog", url: "https://example.org/blog" }] });
+    await panel(ruth).getByRole("button", { name: "Move link 1 down" }).click();
+    await saved(ruth, slug, { links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org" }] });
 
     // ---- Visibility: reflected on the profile page and the members list for another member; the owner can still open a private profile -----------
     const profileLink = panel(ruth).getByRole("link", { name: /^View profile page/ });
@@ -176,9 +206,7 @@ test("profile editing in Settings: every field, links, visibility on the profile
     const listed = async (page: Page) => { await page.goto(`/communities/${slug}/members`); await expect(page.getByRole("link", { name: "View profile of Pastor Daniel Brooks" })).toBeVisible(); return page.getByRole("link", { name: "View profile of Ruth Adams-Cole" }).count(); };
     for (const [visibility, samOpens, inList] of [["unlisted", 200, 0], ["private", 404, 0], ["members", 200, 1]] as const) {
       await radio(ruth, new RegExp(`^${visibility}`, "i")).check();
-      await saveButton(ruth).click();
       await expect.poll(async () => (await stored(ruth, slug)).visibility).toBe(visibility);
-      await expect(bar(ruth)).toHaveCount(0);
       expect((await sam.goto(href))?.status(), `${visibility}: another member opens the page`).toBe(samOpens);
       if (samOpens === 200) await expect(sam.getByText("Ruth Adams-Cole", { exact: true }).first()).toBeVisible();
       expect(await listed(sam), `${visibility}: members list`).toBe(inList);
@@ -195,7 +223,6 @@ test("profile editing in Settings: every field, links, visibility on the profile
     const latest = await stored(ruth, slug);
     expect((await ruth.request.put(`/api/communities/${slug}/profile`, { headers, data: { version: latest.version, displayName: "Changed elsewhere", bio: null, language: null, links: [], visibility: "members" } })).ok()).toBe(true);
     await panel(ruth).getByLabel("Display name").fill("Mine");
-    await saveButton(ruth).click();
     const conflict = panel(ruth).getByRole("alert").filter({ hasText: "changed somewhere else" });
     await expect(conflict).toBeVisible();
     expect((await stored(ruth, slug)).displayName).toBe("Changed elsewhere");
@@ -203,57 +230,44 @@ test("profile editing in Settings: every field, links, visibility on the profile
     await conflict.getByRole("button", { name: "Load the latest version" }).click();
     await expect(panel(ruth).getByLabel("Display name")).toHaveValue("Changed elsewhere");
     await expect(conflict).toHaveCount(0);
-    await expect(bar(ruth)).toHaveCount(0);
     await panel(ruth).getByLabel("Display name").fill("Ruth A.");
     await panel(ruth).getByLabel("Bio").fill("Leads the Thursday Bible study.");
     await addLink(ruth, 1);
     await fillLink(ruth, 1, "Church", "https://example.org");
-    await saveButton(ruth).click();
-    await expect.poll(async () => (await stored(ruth, slug)).displayName).toBe("Ruth A.");
+    await saved(ruth, slug, { displayName: "Ruth A.", links: [{ label: "Church", url: "https://example.org" }] });
 
-    // ---- Unsaved-changes guard: Escape, Close and another section ask first; Keep editing keeps the draft; Discard closes ----------------------------
+    // ---- Guard: only an edit that cannot be saved (an unfinished link) asks; Keep editing keeps it; Discard drops it ----------------------------
     const sections = dialog(ruth).getByRole("navigation", { name: "Settings sections" });
-    await panel(ruth).getByLabel("Display name").fill("Unsaved name");
+    await panel(ruth).getByLabel("Link 1 address").fill("http://example.org");
     await ruth.keyboard.press("Escape");
     await expect(asking(ruth, "Discard your changes?")).toBeVisible();
     await asking(ruth, "Discard your changes?").getByRole("button", { name: "Keep editing", exact: true }).click();
-    await expect(dialog(ruth)).toBeVisible();
-    await expect(panel(ruth).getByLabel("Display name")).toHaveValue("Unsaved name");
+    await expect(panel(ruth).getByLabel("Link 1 address")).toHaveValue("http://example.org");
     await dialog(ruth).getByRole("button", { name: "Close" }).click();
-    await expect(asking(ruth, "Discard your changes?")).toBeVisible();
     await asking(ruth, "Discard your changes?").getByRole("button", { name: "Keep editing", exact: true }).click();
-    await sections.getByRole("button", { name: "Account", exact: true }).click();
-    await expect(asking(ruth, "Discard your changes?")).toBeVisible();
-    await asking(ruth, "Discard your changes?").getByRole("button", { name: "Keep editing", exact: true }).click();
-    await expect(sections.getByRole("button", { name: "Profile", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(panel(ruth).getByLabel("Display name")).toHaveValue("Unsaved name");
     await sections.getByRole("button", { name: "Account", exact: true }).click();
     await asking(ruth, "Discard your changes?").getByRole("button", { name: "Discard", exact: true }).click();
     await expect(sections.getByRole("button", { name: "Account", exact: true })).toHaveAttribute("aria-current", "page");
-    await sections.getByRole("button", { name: "Profile", exact: true }).click();
-    await panel(ruth).getByRole("button", { name: /^Community profiles/ }).click();
-    await expect(panel(ruth).getByLabel("Display name")).toHaveValue("Ruth A.");     // the draft was dropped, the stored profile is shown
-    await panel(ruth).getByLabel("Display name").fill("Unsaved again");
-    await dialog(ruth).getByRole("button", { name: "Close" }).click();
-    await asking(ruth, "Discard your changes?").getByRole("button", { name: "Discard", exact: true }).click();
-    await expect(dialog(ruth)).toHaveCount(0);
-    expect((await stored(ruth, slug)).displayName).toBe("Ruth A.");
-    // A clean pop-up closes without asking.
+    expect((await stored(ruth, slug)).links).toEqual([{ label: "Church", url: "https://example.org" }]);
+    // A change that can be saved is not lost by closing at once, and nothing is asked.
     await openProfile(ruth);
-    await ruth.keyboard.press("Escape");
+    await panel(ruth).getByLabel("Display name").fill("Closed at once");
+    await dialog(ruth).getByRole("button", { name: "Close" }).click();
     await expect(dialog(ruth)).toHaveCount(0);
-    // Closing the tab with unsaved changes asks the browser first.
+    await saved(ruth, slug, { displayName: "Closed at once" });
+    // Closing the tab with something unsaved asks the browser first.
     const tab = await ruthContext.newPage();
     await openProfile(tab);
-    await panel(tab).getByLabel("Display name").click();
-    await tab.keyboard.type(" and more");   // real keystrokes: the browser asks only after a user gesture
-    await expect(bar(tab)).toBeVisible();
+    await panel(tab).getByLabel("Link 1 address").click();
+    await tab.keyboard.press("End"); await tab.keyboard.type(" x");   // real keystrokes: the browser asks only after a user gesture
     const prompt = tab.waitForEvent("dialog");
     void tab.close({ runBeforeUnload: true });
     const asked = await prompt;
     expect(asked.type()).toBe("beforeunload");
     await asked.accept();
     await openProfile(ruth);
+    await panel(ruth).getByLabel("Display name").fill("Ruth A.");
+    await saved(ruth, slug, { displayName: "Ruth A." });
 
     // ---- Hide: Cancel keeps everything; Hide sets Private and keeps the details ------------------------------------------------------------------------
     await panel(ruth).getByRole("button", { name: "Hide profile", exact: true }).click();
@@ -271,7 +285,7 @@ test("profile editing in Settings: every field, links, visibility on the profile
     expect((await sam.goto(href))?.status()).toBe(404);
 
     // ---- Clear: says what goes and what stays; empties the stored profile, sets Members and leaves the account name -------------------------------
-    await panel(ruth).getByLabel("Display name").fill("Edits that will be dropped");
+    await panel(ruth).getByLabel("Link 1 address").fill("http://example.org");
     await panel(ruth).getByRole("button", { name: "Clear profile", exact: true }).click();
     await expect(asking(ruth, "Clear your profile?")).toContainText("Your posts and your account are not affected.");
     await expect(asking(ruth, "Clear your profile?")).toContainText("Your unsaved edits are discarded.");
@@ -282,7 +296,6 @@ test("profile editing in Settings: every field, links, visibility on the profile
     await expect(panel(ruth).getByLabel("Bio")).toHaveValue("");
     await expect(panel(ruth).getByLabel("Link 1 label")).toHaveCount(0);
     await expect(radio(ruth, /^Members/)).toBeChecked();
-    await expect(bar(ruth)).toHaveCount(0);
     expect(await stored(ruth, slug)).toMatchObject({ displayName: null, bio: null, language: null, links: [], visibility: "members" });
     expect((await (await ruth.request.get("/api/account/profile")).json()).name).toBe("Ruth Adams");
 
@@ -296,11 +309,8 @@ test("profile editing in Settings: every field, links, visibility on the profile
       panel(ruth).getByRole("button", { name: "Move link 1 down" }), panel(ruth).getByRole("button", { name: "Remove link 1" }), panel(ruth).getByRole("button", { name: "Add link", exact: true }),
       panel(ruth).getByRole("button", { name: "Clear profile", exact: true }), panel(ruth).getByRole("link", { name: /^View profile page/ }),
       ...[/^Members/, /^Unlisted/, /^Private/].map((name) => radio(ruth, name).locator("xpath=ancestor::label[1]")),   // the label row is the tap target
-      bar(ruth).getByRole("button", { name: "Discard", exact: true }), saveButton(ruth),
     ], "profile form");
-    await scenes(ruth, "dirty");
-    await saveButton(ruth).click();
-    await expect(bar(ruth)).toHaveCount(0);
+    await saved(ruth, slug, { displayName: "Ruth Adams" });
     await scenes(ruth, "saved");
 
     expect(errors).toEqual([]);

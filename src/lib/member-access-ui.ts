@@ -7,7 +7,7 @@ export type Invitation = { id: string; email: string; role: string; canManageAdm
 /** Roles the screen offers. Owner is never chosen here (ownership transfer has its own flow); guest is a shared-items role, not offered for a new choice. */
 export const assignableRoles = ["admin", "member", "viewer", "collaborator"] as const;
 export type AssignableRole = typeof assignableRoles[number];
-export const roleFilters = ["all", "owner", "admin", "member", "viewer", "collaborator"] as const;
+export const roleFilters = ["all", "owner", "admin", "member", "collaborator", "viewer"] as const;
 export type RoleFilter = typeof roleFilters[number];
 export type GrantChoice = AccessLevel | "none";
 

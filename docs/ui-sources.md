@@ -1791,6 +1791,8 @@ Structure, grouping, order and screens follow `docs/design/settings/settings-ref
 
 **Phone root lists (22 Dec 2026).** Section by section and row by row as `docs/design/reference/settings/settings-reference.html` (the heading Workspace reads General). No new kit item: `settings-home.tsx` draws the card (the open ministry with `OrgTile`, or the person with `UserAvatar`, `profile-block11`), the underline tabs at the start (`settings-view-tabs.tsx`) and the sections on the shared `SettingsList` (`list-block2`). A row with nothing behind it says Coming soon and does nothing. Row values come from reads that create nothing (`use-root-hints.ts`). Settings search finds every row. Desktop is unchanged.
 
+**Remaining mockup rows (22 Dec 2026).** Same reference, no new kit item: the shared `SettingsList` gains a `copy` row (a read-only value with the round copy button the public address already uses) for Account ID and Ministry ID; email frequency links to the person's member page in each community, where it is chosen; time and date formats, correction requests, the church directory and referral choices are Coming soon rows.
+
 ## Finance and Project budget screen (founder decision, 18 Dec 2026)
 
 Source: the founder's HTML mockup `docs/design/money/money-reference.html` (founder-authored, Harvest-owned). The founder ruled on 18 Dec 2026 that his HTML mockups count as approved sources, so the kit-item approval gate and kit provenance do not apply to this screen; no kit code is used. Files: `src/components/money/money-screen.tsx`, `money-sheets.tsx`, `money-styles.ts`, `src/lib/money-screen.ts`. Built on shared parts: `PhoneDrawer` and `Dialog` for the sheets, `Button`, the phone shell header and `useCreateIntent`. Colours: every `--money-*` value is an alias of a shared semantic token (`money-styles.ts`), so each theme and mode recolours the screen; Original is the default look. Gifts and income use `--success`; expenses and overspending use `--destructive`. The link colour mixes `--primary` with `--text-strong` to reach WCAG AA on the page surface in both modes.
@@ -1993,6 +1995,10 @@ Map data: no outside map service or key (founder, 22 Dec 2026, replacing the fir
 ### U06 minister profile (22 Dec 2026)
 
 No new kit item. `/account/minister` follows the personal profile page (`PublicFrame`, `AccountPhoneHeader`). `src/components/ministers/minister-profile-form.tsx` composes `ui/card`, `radio-group`, `switch`, `checkbox`, `field`, `input`, `textarea`, `native-select`, `toggle-group` (filled), `dialog` (full screen on a phone), `alert`, `button` and the shared `ConfirmDialog`. `minister-card.tsx` (the preview, later the directory detail) composes `ui/avatar` and `ui/badge`.
+
+### U06 church page (22 Dec 2026)
+
+No new kit item. `/account/churches/[tenantId]` follows the founder's profile brief (cover, round logo, name, denomination; Directions first, then the home church choice) and composes `BioCover` and `NetworkMark` from link in bio (the calm cover when a church has none, and the network icons), `ui/avatar`, `ui/button`, `ui/item` rows, `ui/dropdown-menu` for the ••• menu, the shared `PhoneSheet` (map choice on iPhone) and `ConfirmDialog`.
 ## Phone shell and list pattern match (22 Dec 2026)
 
 No new kit or registry code. Existing shadcn-derived pieces were restyled to the founder's navigation reference. The one new drawing is the dock's Home mark: `createLucideIcon` with the two paths of the mockup's own `home` icon (`src/lib/phone-apps.ts`).

@@ -1,13 +1,14 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImageUp, Lock, Trash2, UsersRound } from "lucide-react";
+import { HeartHandshake, ImageUp, Lock, Trash2, UsersRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SavedStatus } from "@/components/settings/saved-status";
 import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CardField, FieldCard } from "@/components/settings/field-card";
 import { SettingsList } from "@/components/settings/settings-list";
+import { useSoonRows } from "@/components/settings/soon-rows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,7 +23,7 @@ const failureKey = { [photoFailure.unsupported]: "photoUnsupported", [photoFailu
  * itself) and Other profiles, which holds Community profiles while the person has a community profile to edit.
  */
 export function ProfilePage({ communities, onOpen }: { communities: number | null; onOpen: (key: string) => void }) {
-  const t = useTranslations("SettingsScreens.personal"), list = useTranslations("SettingsDialog.screens"), router = useRouter(), input = useRef<HTMLInputElement>(null);
+  const soon = useSoonRows(), t = useTranslations("SettingsScreens.personal"), list = useTranslations("SettingsDialog.screens"), router = useRouter(), input = useRef<HTMLInputElement>(null);
   const { state, change, flush, saving, retry } = useAccountProfile();
   const [uploaded, setUploaded] = useState<string | null | undefined>(undefined), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null);
   if (state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-24 w-24 rounded-full" /><Skeleton className="h-11 w-full" /><Skeleton className="h-11 w-full" /></div>;
@@ -51,7 +52,7 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
   }
   return <div className="max-w-xl" data-settings-screen="profile">
     <div className="st-upload">
-      <UserAvatar name={profile.name} image={image} className="size-[82px] text-[26px]" />
+      <UserAvatar name={profile.name} image={image} className="size-[82px] text-[26px] ring-1 ring-[var(--st-line)] [&_[data-slot=avatar-fallback]]:bg-[var(--st-tile)]" />
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
       <div className="flex flex-wrap justify-center">
         <button type="button" className="st-textbtn" disabled={busy} onClick={() => input.current?.click()}><ImageUp aria-hidden="true" className="size-4" />{image ? t("changePhoto") : t("uploadPhoto")}</button>
@@ -66,7 +67,10 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
       <CardField label={t("country")}>{(id) => <Input id={id} value={profile.country ?? ""} maxLength={100} autoComplete="country-name" onChange={(event) => change({ country: event.target.value })} onBlur={flush} />}</CardField>
     </FieldCard>
     <SavedStatus state={saving} />
-    {communities !== null && communities > 0 && <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [{ id: "communities", kind: "open", icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] }]} />}
+    <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [
+      ...(communities !== null && communities > 0 ? [{ id: "communities", kind: "open" as const, icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] : []),
+      ...soon(HeartHandshake, ["servingProfile"]),
+    ] }]} />
     <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{t("separate")}</p>
   </div>;
 }

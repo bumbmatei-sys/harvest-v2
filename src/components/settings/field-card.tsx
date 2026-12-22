@@ -1,5 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+// The rows' own styles come with them, so a screen outside the Settings pop-up can use these cards.
+import "./settings.css";
 
 /**
  * The Settings reference's form group (docs/design/reference/settings/settings-reference.html): a small muted heading over one rounded card whose fields are

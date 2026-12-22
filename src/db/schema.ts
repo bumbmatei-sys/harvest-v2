@@ -5381,7 +5381,7 @@ export const ministryProfileFields = pgTable("ministry_profile_fields", {
   visibility: text("visibility", { enum: ["public", "members", "staff"] }).notNull().default("staff"),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.field] }),
-  check("ministry_profile_field_name", sql`${t.field} in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes')`),
+  check("ministry_profile_field_name", sql`${t.field} in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes','pastor')`),
   check("ministry_profile_field_visibility", sql`${t.visibility} in ('public','members','staff')`),
 ]);
 
@@ -5396,6 +5396,8 @@ export const ministryLocations = pgTable("ministry_locations", {
   postalCode: text("postal_code"),
   country: text("country").notNull(),
   serviceTimes: jsonb("service_times").$type<string[]>().notNull().default([]),
+  // Services with a day (1 Monday to 7 Sunday), a local time and a name (0293). The free lines above stay readable.
+  services: jsonb("services").$type<{ day: number; time: string; name: string }[]>().notNull().default([]),
   primary: boolean("is_primary").notNull().default(false),
   visibility: text("visibility", { enum: ["public", "members", "staff"] }).notNull().default("staff"),
   // The pin the ministry owner placed on a map (0274). Both or neither; never derived from the address.
@@ -5408,6 +5410,7 @@ export const ministryLocations = pgTable("ministry_locations", {
   primaryKey({ columns: [t.tenantId, t.id] }),
   uniqueIndex("ministry_locations_one_primary").on(t.tenantId).where(sql`${t.primary}`),
   check("ministry_location_visibility", sql`${t.visibility} in ('public','members','staff')`),
+  check("ministry_location_services", sql`jsonb_typeof(${t.services}) = 'array' and jsonb_array_length(${t.services}) <= 20`),
   check("ministry_location_pin", sql`(${t.latitude} is null) = (${t.longitude} is null) and coalesce(${t.latitude} between -90 and 90, true) and coalesce(${t.longitude} between -180 and 180, true) and (not ${t.pinCheck} or ${t.latitude} is not null)`),
   index("ministry_locations_public_pin").on(t.latitude, t.longitude).where(sql`${t.latitude} is not null and ${t.visibility} = 'public'`),
 ]);
@@ -5972,3 +5975,10 @@ export const ministerProfiles = pgTable("minister_profiles", {
   check("minister_profile_roles", sql`${t.roles} <@ array['pastor','evangelist','missionary','teacher','worship_leader','musician','speaker','worker','volunteer']::text[] and ${t.terms} <@ array['volunteer','honorarium','paid']::text[]`),
   index("minister_profiles_listed").on(t.visibility, t.country).where(sql`${t.visibility} <> 'hidden' and not ${t.paused}`),
 ]);
+
+/** A person's one home church (0277): private to them. Rows are written only by `home_church_set()`, which checks they may choose that church. */
+export const homeChurches = pgTable("home_churches", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("home_churches_tenant_idx").on(t.tenantId)]);

@@ -26,6 +26,8 @@ async function scheme(page: Page, mode: "light" | "dark") {
   await settleForAxe(page);
 }
 async function audit(page: Page, name: string, phone: boolean, scope = "main") {
+  // The server draws the lists as tables; a phone turns them into cards once the page is live. Audit what the person ends up with.
+  if (phone) await expect(page.locator('[data-slot="data-table-results"][data-layout="table"]')).toHaveCount(0);
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
@@ -95,13 +97,12 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     // ---- B (1440): Settings > Referrals: choose the owner as the referral contact --------------------------------------------------------------------
     await bPage.goto(`${baseB}/crm/people?settings=referrals`);
     const settingsB = bPage.getByRole("dialog", { name: "Settings", exact: true });
-    await expect(settingsB.getByRole("button", { name: "Connections", exact: true }).first()).toHaveAttribute("aria-current", "page");
+    await expect(settingsB.getByRole("button", { name: "Referrals", exact: true }).first()).toHaveAttribute("aria-current", "page");
     const liaisons = bPage.locator("[data-referral-liaisons-panel]");
     await expect(liaisons.locator("[data-liaison-summary]")).toContainText("No contacts");
     await audit(bPage, "liaisons-1440-empty", false, "[data-settings-dialog]");
     await liaisons.locator("[data-liaison-candidate]").first().click();
-    await liaisons.locator("[data-liaisons-save]").click();
-    await toast(bPage, "Referral contacts saved");
+    await expect(liaisons.getByText("Changes saved")).toBeVisible();
     await expect(liaisons.locator("[data-liaison-summary]")).toContainText("1 contact: Hope Chapel Owner");
     await audit(bPage, "liaisons-1440-chosen", false, "[data-settings-dialog]");
 
@@ -225,6 +226,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     await page.setViewportSize({ width: 390, height: 844 });
     await bPage.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${baseA}/connect/referrals`);
+    await expect(page.locator('[data-layout="cards"]').first()).toBeVisible();
     await audit(page, "referrals-390-sent", true);
     await page.locator("[data-refer-church-open]").click();
     await refer.locator(`[data-referral-church="${hope}"]`).click();
@@ -240,6 +242,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     await page.keyboard.press("Escape");
     await expect(refer).toHaveCount(0);
     await bPage.goto(`${baseB}/connect/referrals`);
+    await expect(bPage.locator('[data-layout="cards"]').first()).toBeVisible();
     await audit(bPage, "inbox-390", true);
     await bPage.goto(`${baseB}/connect/referrals/${acceptId}`);
     await expect(bPage.locator(`[data-referral-detail="${acceptId}"]`)).toBeVisible();

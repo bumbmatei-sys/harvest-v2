@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
+import type { Service } from "../lib/ministry-profile";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
@@ -23,7 +24,7 @@ type Entry = {
   ministryId: string;
   name: string;
   fields: Record<string, unknown>;
-  locations: Array<{ name: string; city: string; region: string | null; country: string; serviceTimes: string[] }>;
+  locations: Array<{ name: string; city: string; region: string | null; country: string; serviceTimes: string[]; services?: Service[] }>;
 };
 
 export async function searchChurchDirectory(db: Database, input: unknown) {
