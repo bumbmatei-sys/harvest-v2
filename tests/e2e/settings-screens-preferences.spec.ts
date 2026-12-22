@@ -59,7 +59,7 @@ test("General preferences saves Ministry time zone and reflects it on Ministry p
   await page.reload();
   await expect(content(page).getByLabel("Ministry time zone")).toHaveValue("Europe/Bucharest");
 
-  await page.getByTestId("settings-back-bar").getByRole("button", { name: "Ministry profile" }).click();
+  await page.getByTestId("settings-back-bar").getByRole("button", { name: "Ministry details" }).click();
   await expect(page).toHaveURL(/settings=ministry$/);
   await expect(content(page).getByRole("button", { name: /^General preferences/ })).toContainText("Europe/Bucharest");
 });

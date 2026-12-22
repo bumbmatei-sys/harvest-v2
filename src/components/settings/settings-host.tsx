@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import type { Audience } from "@/lib/audience";
 import type { NavFeature } from "@/lib/navigation";
 import type { BrandTheme } from "@/lib/theme-registry";
-import { openSection, phoneSettingsQuery, resolveSettingsSections, settingsHome, settingsParam, settingsViewer, splitSettingsKey, type ShellSettings } from "@/lib/settings-sections";
+import { openSection, phoneSettingsQuery, resolveSettingsSections, screenAllowed, settingsHome, settingsParam, settingsViewer, splitSettingsKey, type ShellSettings } from "@/lib/settings-sections";
 import { SettingsContext, type SettingsOpener } from "@/components/settings/settings-context";
 import { useIdlePreload } from "@/hooks/use-idle-preload";
 // Static on purpose: the pop-up's own chunk is fetched lazily, and a stylesheet chunk requested while the device is offline rejects with an Event.
@@ -56,7 +56,7 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
       writeSection(shown);
     }
   });
-  const { section: named, screen: namedScreen, detail: namedDetail } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named ? namedScreen : null, detail = screen !== null ? namedDetail : null;
+  const { section: named, screen: namedScreen, detail: namedDetail } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named && namedScreen !== null && screenAllowed(`${section}/${namedScreen}`, shell.role, shell.features) ? namedScreen : null, detail = screen !== null ? namedDetail : null;
   // Mounted from the first opening on (closing then animates as before); until then nothing of the pop-up is drawn or downloaded on the critical path.
   const [opened, setOpened] = useState(false);
   if (section !== null && !opened) setOpened(true);

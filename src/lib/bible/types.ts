@@ -1,9 +1,8 @@
 /**
- * The Bible screens' client contract (free personal app, founder decisions 12 Dec 2026). The screens only talk to a `BibleClient`; today it is the
- * fixture in ./fixture-client.ts (a tiny public-domain KJV sample and personal data kept on this device), and when the server work lands only the
- * adapter changes (./client.ts). Text is public; personal data (bookmarks, highlights, reflections, reading settings, last position) is private to
- * the signed-in person.
+ * The Bible screens' client contract (free personal app, founder decisions 12 Dec 2026). The screens only talk to a `BibleClient` (./server-client.ts).
+ * Text is public; personal data (bookmarks, highlights, reflections, reading settings, last position) is private to the signed-in person.
  */
+
 
 /** A chapter in a book (USFM code such as `JHN`). */
 export type ChapterRef = { book: string; chapter: number };
@@ -66,8 +65,7 @@ export type LastPosition = ChapterRef & { version: string; verse?: number };
 export type SavedFilter = { kinds?: readonly BibleSavedKind[]; query?: string };
 
 export interface BibleClient {
-  /** Where the data comes from: `fixture` until the server routes exist. */
-  readonly source: "fixture" | "server";
+  readonly source: "server";
   listVersions(): Promise<readonly BibleLanguageGroup[]>;
   listBooks(version: string): Promise<readonly BibleBook[]>;
   /** null when the version does not hold that chapter. */

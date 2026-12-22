@@ -8,6 +8,7 @@ import { createCompany } from "../../src/server/companies";
 import { createDeal, createPipeline, createStage, getDeal, listDeals, listPipelines, listRelatedDeals, moveDeal, reorderStages, updateDeal, updatePipeline, updateStage } from "../../src/server/crm-deals";
 import { withTenant } from "../../src/server/tenancy";
 import { crmToday, dealQuery, type Pipeline } from "../../src/lib/crm-deals";
+import { amountIn } from "../amount-pattern";
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let tenantA: string, tenantB: string, personA: string, companyA: string, companyB: string, pipelineA: Pipeline, pipelineB: Pipeline;
@@ -105,7 +106,7 @@ describe("deals", () => {
     await expect(updateDeal(fixture.db, "member-a", tenantA, dealId, { companyId: null, contactId: null, version })).rejects.toMatchObject({ status: 400 });
     const [log] = await fixture.admin.query("select metadata from audit_logs where target_id=$1 and action='opportunity.update'", [dealId]).then((result) => result.rows);
     expect(log.metadata).toEqual({ fields: "name,amount" });
-    expect(JSON.stringify(log)).not.toContain("2500");
+    expect(JSON.stringify(log)).not.toMatch(amountIn("2500"));
   });
   it("moves once per drop: same-stage moves write nothing, stale and cross-pipeline moves are refused", async () => {
     const contacted = stage(pipelineA, "contacted");

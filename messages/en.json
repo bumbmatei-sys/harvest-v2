@@ -1120,6 +1120,7 @@
     "aDealCanOnlyMoveWithinItsPipeline": "A deal can only move between stages of its own pipeline.",
     "restoreTheDealsStageFirst": "This deal's stage is archived. Restore the stage in pipeline settings first.",
     "restoreTheDealsPipelineFirst": "This deal's pipeline is archived. Restore the pipeline first.",
+    "theNextTaskHasChanged": "The next task in this series has changed, so this was not undone.",
     "thisTaskIsNotAvailable": "This task is not available in this ministry.",
     "thisNoteIsNotAvailable": "This note is not available.",
     "theAssigneeMustBeAWorkspaceMember": "The assignee must be a member of this ministry.",
@@ -6544,7 +6545,9 @@
       "sync": "Calendar sync",
       "syncDetail": "Use a private calendar link.",
       "resetLink": "Reset private link",
-      "note": "Anyone with your private subscription link could see the events it contains."
+      "note": "Anyone with your private subscription link could see the events it contains.",
+      "on": "On",
+      "off": "Off"
     },
     "ministries": {
       "intro": "Your personal account belongs to you, even when you serve in several ministries.",
@@ -6729,7 +6732,7 @@
       "authentication": "Authentication",
       "emailCode": "Email code",
       "preferences": "Account preferences",
-      "automatic": "Browser language",
+      "automatic": "Automatic",
       "information": "Account information",
       "accountType": "Account type",
       "personal": "Personal",
@@ -6804,7 +6807,9 @@
       "modules/crm": "People",
       "modules/social": "Inbox",
       "modules/newsletter": "Newsletter",
-      "modules/giving": "Giving"
+      "modules/giving": "Giving",
+      "data/danger": "Danger zone",
+      "help/soon": "Coming soon"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6982,7 +6987,9 @@
         "data": "export import csv records migration",
         "purchases": "receipts orders courses payments",
         "saved": "bookmarks saved posts",
-        "help": "support questions faq contact"
+        "help": "support questions faq contact",
+        "data/danger": "danger zone transfer ownership export delete",
+        "help/soon": "coming soon"
       }
     },
     "panels": {
@@ -7025,7 +7032,93 @@
         "purchases": "Purchases and receipts",
         "saved": "Saved items",
         "help": "Help and support"
-      }
+      },
+      "dangerIntro": "These actions affect the entire ministry. Review their consequences carefully.",
+      "ownershipGroup": "Ownership",
+      "beforeDeleting": "Before you go",
+      "exportData": "Export ministry data"
+    },
+    "rootGroups": {
+      "ministry": "Ministry",
+      "team": "Team",
+      "general": "General",
+      "finance": "Finance",
+      "organization": "Organization",
+      "subscription": "Subscription",
+      "administration": "Administration",
+      "identity": "Identity",
+      "preferences": "Preferences",
+      "privacy": "Privacy",
+      "memberships": "Memberships",
+      "activity": "Activity",
+      "support": "Support",
+      "actions": "Account actions"
+    },
+    "rootRows": {
+      "ministry": "Ministry details",
+      "public": "Public identity",
+      "branding": "Branding",
+      "locations": "Locations and service times",
+      "members": "Members and access",
+      "invitations": "Invitations",
+      "ownership": "Ownership",
+      "general": "General preferences",
+      "modules": "Module setup",
+      "connections": "Connections",
+      "finance": "Financial preferences",
+      "payments": "Payment connections",
+      "network": "Church network",
+      "referrals": "Referrals",
+      "plan": "Plan and usage",
+      "billing": "Billing",
+      "data": "Data management",
+      "audit": "Activity and audit history",
+      "danger": "Danger zone",
+      "profile": "Profile",
+      "account": "Account",
+      "communities": "Community profiles",
+      "appearance": "Appearance",
+      "notifications": "Notifications",
+      "language": "Language and region",
+      "calendar": "Calendar sync",
+      "privacy": "Privacy and permissions",
+      "security": "Security and devices",
+      "personal-data": "Personal data",
+      "ministries": "My ministries",
+      "apps": "Connected applications",
+      "purchases": "Purchases and receipts",
+      "help": "Help and support",
+      "legal": "Terms and privacy",
+      "about": "About Harvest"
+    },
+    "phoneNames": {
+      "ministry": "Ministry details",
+      "data": "Data management",
+      "modules": "Module setup"
+    },
+    "linked": "{count} linked",
+    "comingSoon": "Coming soon",
+    "soon": {
+      "title": {
+        "payments": "Payment connections are coming soon",
+        "billing": "Billing is coming soon",
+        "audit": "Activity and audit history is coming soon",
+        "apps": "Connected applications are coming soon",
+        "legal": "Terms and privacy is coming soon",
+        "about": "About Harvest is coming soon",
+        "purchases": "Purchases and receipts are coming soon",
+        "referrals": "Referrals are coming soon",
+        "calendar": "Calendar sync is coming soon",
+        "finance": "Financial preferences is coming soon"
+      },
+      "line": "We are still building this.",
+      "billingLine": "You are using Harvest Free. There is no payment method or subscription to manage.",
+      "billingInformation": "Billing information",
+      "currentPlan": "Current plan",
+      "paymentMethod": "Payment method",
+      "invoices": "Invoices",
+      "none": "None",
+      "viewPlan": "View plan and usage"
     }
   },
   "MembersSettings": {
@@ -15858,7 +15951,9 @@
     "pillRead": "Read",
     "pillPlans": "Plans",
     "pillSaved": "Saved",
-    "biblePages": "Bible pages"
+    "biblePages": "Bible pages",
+    "loadFailed": "Couldn't load the Bible",
+    "tryAgain": "Try again"
   },
   "AccountMenu": {
     "harvestAccount": "Harvest account",
@@ -16625,11 +16720,6 @@
       "lesson3of8": "Lesson 3 of 8",
       "myCommunities": "My communities",
       "youngAdults": "Young Adults",
-      "matthew5": "Matthew 5",
-      "v14": "14",
-      "verse14": "Ye are the light of the world. A city that is set on an hill cannot be hid.",
-      "v16": "16",
-      "verse16Mark": "Let your light so shine before men",
       "ellipsis": "…",
       "kjv": "King James Version",
       "highlight": "Highlight",
