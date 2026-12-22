@@ -188,6 +188,14 @@
         radial-gradient(circle at 0 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) right top / 20px 20px no-repeat; }
     /* A header that ends at its title row keeps the same room above the curve as one that ends in a search; a list screen's search supplies it itself. */
     .phone-header-curve:has([data-phone-header-row]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-list-head] [data-phone-slot="lead"])) { padding-bottom: 12px !important; }
+    /* A list's search belongs to the header: the title row then has no curve of its own and the search band follows it with no gap, one piece with one curve (founder, 22 Dec 2026). */
+    /* Only where the band is drawn: the ministry shell marks itself, the free app's list marks its own wrapper. */
+    [data-phone-shell="list"][data-unified-phone] > .phone-header-curve:has(~ main [data-phone-list-head] [data-phone-slot="lead"])::after,
+    .phone-header-curve:has(~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"])::after { content: none; }
+    /* On the free app's pages the header is pinned over a scrolling document: the band pins right under it, and main keeps only the band's own 16px above the search. */
+    div:has(> header.phone-header-curve [data-free-phone-header]) > main:has([data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]) { padding-top: 16px !important; --phone-list-top: calc(env(safe-area-inset-top) + 57px); }
+    /* A tool screen's own space under the band (pt-7) would be 44px; the ministry lists keep 16px. */
+    [data-phone-shell="list"][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"]) > .max-lg\:pt-7 { padding-top: 0; }
     /* Under a pinned header or list search, keyboard focus still scrolls into view. */
     :root:has(.phone-header-curve) { scroll-padding-top: 80px; }
     :root:has(header.phone-header-curve ~ main [data-phone-list-head]) { scroll-padding-top: 160px; }
@@ -195,7 +203,7 @@
   }
   /* On a list screen the search stays in the header area: the band behind it carries the same curve (cut out of its last 20px by the mask, where only the opacity of a colour counts) and stays while the list scrolls under it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px -4px; background: var(--hv-header); position: sticky; top: var(--phone-list-top, 0px); z-index: 5; pointer-events: none;
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"])::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px -4px; background: var(--hv-header); position: sticky; top: var(--phone-list-top, 0px); z-index: 5; pointer-events: none;
     mask: linear-gradient(var(--foreground) 0 0) top / 100% calc(100% - 20px) no-repeat, radial-gradient(circle at 100% 100%, transparent 19.5px, var(--foreground) 20px) left bottom / 20px 20px no-repeat,
       radial-gradient(circle at 0 100%, transparent 19.5px, var(--foreground) 20px) right bottom / 20px 20px no-repeat; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { margin-bottom: 32px; }

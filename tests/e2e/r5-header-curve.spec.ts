@@ -24,10 +24,13 @@ const header = (page: Page) => page.evaluate(() => {
   const found = [...document.querySelectorAll<HTMLElement>(".phone-header-curve")].find((el) => el.getClientRects().length > 0);
   if (!found) return null;
   const after = getComputedStyle(found, "::after");
+  // On a list the curve is the search band's, not the title header's.
+  const head = [...document.querySelectorAll<HTMLElement>("[data-phone-list-head]")].find((el) => el.getClientRects().length > 0);
+  const band = head !== undefined && getComputedStyle(head, "::before").maskImage.includes("radial-gradient") && after.content === "none";
   // Room above the curve: from the lowest control of the header (or of the list's search band) to where the curve starts.
   const lowest = Math.max(...[...found.querySelectorAll<HTMLElement>("button, a, input")].filter((el) => el.getClientRects().length > 0).map((el) => el.getBoundingClientRect().bottom));
   const listed = document.querySelector('[data-phone-list-head] [data-phone-slot="lead"]') !== null;
-  return { room: listed ? 99 : Math.round(found.getBoundingClientRect().bottom - lowest), line: getComputedStyle(found).borderBottomWidth, strip: after.content !== "none" && after.height === "20px" && after.backgroundImage.includes("radial-gradient"),
+  return { room: listed ? 99 : Math.round(found.getBoundingClientRect().bottom - lowest), line: getComputedStyle(found).borderBottomWidth, strip: band || (after.content !== "none" && after.height === "20px" && after.backgroundImage.includes("radial-gradient")),
     sideways: document.documentElement.scrollWidth > window.innerWidth };
 });
 
