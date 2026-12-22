@@ -83,7 +83,7 @@ export function ToolRows({ app, label, rows, className, ...props }: { app: strin
           {row.actions ? <ItemActions className="relative z-10 shrink-0 gap-0.5">{row.actions}</ItemActions>
             : (row.end || opens) && <ItemActions className="shrink-0 gap-2 text-xs text-muted-foreground">{row.end ?? <ChevronRight aria-hidden="true" className="size-[15px] rtl:rotate-180" />}</ItemActions>}
         </>;
-        const shape = "relative min-h-[65px] w-full flex-nowrap gap-[11px] rounded-none border-0 px-0 py-2 text-start hover:bg-accent/40";
+        const shape = "relative min-h-[55px] w-full flex-nowrap gap-[11px] rounded-none border-0 px-0 py-2 text-start hover:bg-accent/40";
         return (
           <div key={row.id} role="listitem" className={cn("relative border-b border-[var(--hv-row-line)] last:border-b-0", row.options?.length && "select-none [-webkit-touch-callout:none]")} {...row.data} {...gestures(row)}>
             {!whole ? <Item size="sm" className={shape}>{body}</Item>
