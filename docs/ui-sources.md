@@ -2029,3 +2029,7 @@ No new kit item. Layout source: the personal `create()` sheet in `docs/design/re
 ### Area 4: delete and undo on tasks, sort on phones (22 Dec 2026)
 
 No new kit item. Delete sits in the existing task sheet and edit dialog (shadcn `Button`), Undo uses the shared toast (`src/lib/toast.ts`), and the phone sort rows are `PhoneMoreSheet` actions.
+
+### Area 4: organization People rows on phones (22 Dec 2026)
+
+No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.
