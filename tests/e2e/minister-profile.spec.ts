@@ -33,6 +33,8 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(form.getByRole("radio", { name: "Not listed" })).toBeChecked();
     await expect(form.getByRole("button", { name: "Save" })).toBeEnabled();
 
+    // Pausing means nothing while the profile is not listed.
+    await expect(form.getByRole("switch", { name: "Paused" })).toHaveCount(0);
     await form.getByRole("radio", { name: "Churches only" }).check();
     await form.getByRole("button", { name: "Save" }).click();
     await expect(form.getByRole("alert")).toHaveText("Only adults can be listed");
@@ -50,7 +52,11 @@ for (const scheme of ["light", "dark"] as const) {
     await expect.poll(async () => (await saved(page))?.visibility).toBe("churches");
     await audit(page, "minister-form", scheme);
 
-    await expect(page.getByText("Profile saved")).toBeHidden();
+    // Saved is said beside the buttons, which stay on screen; the age question, once saved, is not asked again.
+    const actions = form.locator("[data-minister-actions]");
+    await expect(actions.getByRole("status")).toHaveText("Profile saved");
+    await expect(actions.getByRole("button", { name: "Save" })).toBeInViewport();
+    await expect(form.getByRole("checkbox", { name: "I am 18 or older" })).toHaveCount(0);
     await form.getByRole("button", { name: "Preview" }).click();
     const preview = page.locator("[data-minister-preview]");
     await expect(preview.getByText("Synthetic Teacher")).toBeVisible();
