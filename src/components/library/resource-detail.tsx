@@ -23,7 +23,7 @@ import { ResourceIcon, useOfflineSupported, useResourceAddress, useSizeText } fr
 /** The phone top bar of the resource screen: back to Resources and the screen's name. */
 export function ResourceDetailHeader() {
   const t = useTranslations("Library"), router = useRouter();
-  return <div className="w-full lg:hidden"><PhoneDetailHeader title={t("resource")} backLabel={t("back")} onBack={() => router.push("/account/resources")} testId="resource-detail-header" /></div>;
+  return <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("resource")} backLabel={t("back")} onBack={() => router.push("/account/resources")} testId="resource-detail-header" /></div>;
 }
 
 type Preview = { kind: "image"; url: string } | { kind: "text"; text: string } | { kind: "none" } | { kind: "failed" };

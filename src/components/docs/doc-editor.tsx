@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowLeft, BadgeCheck, CheckSquare, Columns2, Download, Files, FileText, Link2, ListChecks, Maximize2, MessageSquare, PanelLeftClose, PanelLeftOpen, Paperclip, Star, Table2, Type, UserRound, Wand2, X } from "lucide-react";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
+import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -357,11 +358,11 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       <div className="flex min-w-0 flex-1 items-center gap-1 lg:hidden" data-docs-phone-bar>
         <Link href={docsHref(tenantId, { folder: doc.folderId })} aria-label={t("backToDocs")} className="flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-accent [[data-phone-shell]_&]:hidden" onClick={(e) => { e.preventDefault(); void leaveTo(docsHref(tenantId, { folder: doc.folderId })); }}><ArrowLeft className="size-[18px]" aria-hidden="true" /></Link>
         <span className="min-w-0 flex-1 truncate text-sm font-medium [[data-phone-shell]_&]:hidden">{title || t("untitled")}</span>
-        <div className="ms-auto flex shrink-0 items-center gap-1">
+        <PhoneHeaderActions className="ms-auto">
           <Button type="button" variant="ghost" className="min-h-11 shrink-0 gap-1 rounded-full px-2.5" aria-label={t("pagesCount", { count: pageCount })} onClick={() => setPagesOpen(true)} data-docs-pages-button><Files className="size-[18px]" aria-hidden="true" /><span className="text-sm tabular-nums">{pageCount}</span></Button>
           <PhoneRoundButton label={t("comments")} onClick={() => setCommentsOpen(true)} data-docs-comments-button=""><MessageSquare className="size-[18px]" aria-hidden="true" /></PhoneRoundButton>
-          {menu("drawer")}
-        </div>
+          <div className="flex">{menu("drawer")}</div>
+        </PhoneHeaderActions>
       </div></ShellHeaderPortal>}
     <h1 className="sr-only">{title || t("untitled")}</h1>
     {!focusPage && !treeCollapsed && <aside id="docs-pages-sidebar" className="hidden w-60 shrink-0 overflow-y-auto border-e p-3 lg:block" aria-label={t("pages")}>{treeEl}</aside>}
