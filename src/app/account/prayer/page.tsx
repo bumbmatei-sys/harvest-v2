@@ -18,7 +18,7 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function MyPrayers({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   const session = await pageSession("personal"), { open } = await searchParams;
   const [prayers, create] = await Promise.all([listPrayers(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "prayer", signedIn: true, name: session.user.name, returnTo: "/account/prayer", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "prayer", signedIn: true, name: session.user.name, returnTo: "/account/prayer", create, title: (await getTranslations("ComponentsAppShell"))("phoneApps.prayer") };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   const rows = prayers.map((prayer) => ({ ...prayer, answeredAt: prayer.answeredAt ? new Date(prayer.answeredAt).toISOString() : null, createdAt: new Date(prayer.createdAt).toISOString() }));
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}

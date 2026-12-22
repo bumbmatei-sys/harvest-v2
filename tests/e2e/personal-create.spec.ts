@@ -62,6 +62,7 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
 
   // Prayer, added from the + on the Prayer screen: listed first, saved, and listed without a reload.
   await page.goto("/account/prayer");
+  await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Prayer");
   await openCreate(page);
   await expect(rows.first()).toHaveAttribute("data-create-kind", "prayer");
   await rows.first().click();
@@ -72,6 +73,7 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
 
   // Reminder from the + on Calendar: today's list shows it without a reload.
   await page.goto("/account/calendar");
+  await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Calendar");
   await openCreate(page);
   await expect(rows.first()).toHaveAttribute("data-create-kind", "personalReminder");
   await page.keyboard.press("Escape");
@@ -97,6 +99,7 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
 
   // Activity rows open the prayer or the reminder itself.
   await page.goto("/account/activity");
+  await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Personal");
   await page.locator('[data-activity-row="prayer"] a').click();
   await expect(page.locator("[data-prayer-detail]")).toContainText("Synthetic outreach");
   await page.goto("/account/activity");

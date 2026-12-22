@@ -62,7 +62,7 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
   return <div className="space-y-4">
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
+        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         <PhoneRoundButton label={t("newPrayer")} data-list-add {...phoneListSlot("actions")} onClick={() => { setError(""); setForm("new"); }}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
       <section aria-label={t("todayTitle")} className="rounded-[17px] border border-[var(--hv-line)] bg-card p-4 shadow-soft" data-prayer-today>

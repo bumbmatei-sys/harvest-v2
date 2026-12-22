@@ -76,6 +76,7 @@ test("personal Home body: verse save, favorites, learning, communities with unre
   await member.goto("/account/welcome");
   const body = member.locator("[data-personal-home-body]");
   await expect(body).toBeVisible();
+  await expect(member.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Personal");
   await expect(body.getByRole("heading", { level: 2 })).toHaveText(["Favorites", "Continue learning", "My communities", "Upcoming events", "Recently saved"]);
   // The verse: today's verse from the reader's content, a link to the reader, and a save that is the Bible's own bookmark.
   await expect(body.locator("[data-home-verse]")).toContainText("Verse of the day");

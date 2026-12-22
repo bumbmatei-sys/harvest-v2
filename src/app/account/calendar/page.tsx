@@ -17,7 +17,7 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function MyCalendar({ searchParams }: { searchParams: Promise<{ open?: string; day?: string }> }) {
   const session = await pageSession("personal"), { open, day } = await searchParams;
   const create = await freeCreateOptions(getDb(), session.user.id);
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "calendar", signedIn: true, name: session.user.name, returnTo: "/account/calendar", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "calendar", signedIn: true, name: session.user.name, returnTo: "/account/calendar", create, title: (await getTranslations("ComponentsAppShell"))("phoneApps.calendar") };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
