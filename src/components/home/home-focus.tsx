@@ -78,11 +78,12 @@ function body(row: FocusRow, Icon: (typeof icons)[FocusRow["kind"]], sheet?: Hom
  * An empty Home section on the phone (founder rule, 4 Dec 2026: show the section, never hide it for having no data): the same rounded card as
  * the focus list holding one short muted line, so an empty section keeps the page's rhythm.
  */
-export function HomeEmptyCard({ id, text }: { id: string; text: string }) {
+export function HomeEmptyCard({ id, text, link }: { id: string; text: string; /** Desktop only: the one useful way out of the empty state. */ link?: { href: string; label: string } }) {
   return (
     <Card data-home-empty={id} className="gap-0 rounded-2xl py-0">
-      <CardContent className="flex min-h-[54px] items-center px-3.5 py-2.5">
+      <CardContent className="flex min-h-[54px] flex-wrap items-center gap-x-3 px-3.5 py-2.5">
         <p className="text-muted-foreground text-sm">{text}</p>
+        {link && <Link href={link.href} prefetch={false} className="text-primary hidden min-h-11 items-center text-sm font-medium outline-none focus-visible:underline lg:inline-flex">{link.label}</Link>}
       </CardContent>
     </Card>
   );

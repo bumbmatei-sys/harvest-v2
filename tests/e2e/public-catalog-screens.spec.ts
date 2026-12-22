@@ -231,7 +231,8 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
     const rail = page.getByRole("navigation", { name: "Harvest" });
     await expect(rail.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
     await expect(rail.getByRole("link", { name: "Home" })).toBeVisible();
-    await expect(rail.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/account/learning");
+    await expect(rail.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/account/resources");
+    await expect(rail.getByRole("link", { name: "Learning" })).toHaveAttribute("href", "/account/learning");
     await expect(rail.getByRole("link", { name: "Communities" })).toHaveAttribute("href", "/account/communities");
     // Bible is a live page since the Bible reader screens (12 Dec 2026) and Events since the free app layout (18 Dec 2026): no rail item is disabled any more.
     await expect(rail.getByRole("link", { name: "Bible" })).toHaveAttribute("href", "/bible");

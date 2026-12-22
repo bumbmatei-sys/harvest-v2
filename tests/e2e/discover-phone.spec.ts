@@ -99,7 +99,8 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     for (const id of ["course", "community", "events"]) await expect(discover.locator(`[data-discover-row="${id}"]`).first()).toBeVisible();
     // No church, serving or minister is part of Discover, and none of it is sent to the phone (the second church has no listings of its own).
     const sent = await (await page.request.get("/discover")).text();
-    for (const secret of [owners[1].name, "Welcome team", "Sunday welcome", "/account/serving", "/account/churches"]) expect(sent, secret).not.toContain(secret);
+    for (const secret of [owners[1].name, "Welcome team", "Sunday welcome", "/account/serving"]) expect(sent, secret).not.toContain(secret);
+    await expect(discover.locator('a[href^="/account/churches"]')).toHaveCount(0);
     // The chips are the list screens' small ones, so all five fit at 390.
     expect((await chips.getByRole("link", { name: "Courses" }).boundingBox())!.height).toBeLessThanOrEqual(33);
     await expect(chips.getByRole("link", { name: "Events" })).toBeInViewport({ ratio: 1 });

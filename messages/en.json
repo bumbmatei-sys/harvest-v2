@@ -4304,7 +4304,8 @@
     "navigation": "Harvest",
     "account": "Account",
     "comingSoon": "Coming soon",
-    "soon": "{name}: coming soon"
+    "soon": "{name}: coming soon",
+    "apps": "Apps"
   },
   "CommunityShelf": {
     "classroomTitle": "Classroom",
@@ -14688,7 +14689,8 @@
       "yourServing": "Your serving",
       "yourServingNext": "Your serving: {line}",
       "servingLine": "{team} · {day} · {time}",
-      "servingNow": "{team} · Now"
+      "servingNow": "{team} · Now",
+      "progressShort": "{done} of {total}"
     },
     "apps": {
       "bible": "Bible",
@@ -14741,7 +14743,11 @@
       "member": "A community you belong to",
       "untitled": "Untitled lesson",
       "empty": "Nothing here yet"
-    }
+    },
+    "discoverCourses": "Discover courses",
+    "findCommunity": "Find a community",
+    "discoverEvents": "Discover events",
+    "openBible": "Open the Bible"
   },
   "ComponentsPhoneDrawer": {
     "back": "Back",

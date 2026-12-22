@@ -18,6 +18,19 @@ export type PersonalApp = { id: string; label: string; href: string };
 export type HomeChurch = { name: string; href: string; logoUrl?: string | null };
 export type PersonalGroup = { id: Exclude<PersonalGroupId, "favorites">; title: string; action?: { label: string; href: string }; node: React.ReactNode };
 
+/**
+ * From 1024px the phone's list becomes cards: the verse beside the church and serving rows (stacked, the same height), then Favorites across and the
+ * groups two by two. Cards inside a card stay flat (founder's elevation rule), and an empty group says so in a quiet line.
+ */
+const card = "lg:mx-0 lg:rounded-[17px] lg:border lg:bg-card lg:px-4 lg:shadow-soft";
+const columns = [
+  "lg:grid lg:grid-cols-6 lg:gap-4",
+  "lg:[&>[data-home-verse]]:col-span-4 lg:[&>[data-home-verse]]:mb-0 lg:[&:not(:has(>[data-home-side=stacked]))>[data-home-verse]]:col-span-6",
+  "lg:[&>section]:col-span-3 lg:[&>section]:mx-0 lg:[&>section]:rounded-[17px] lg:[&>section]:border lg:[&>section]:bg-card lg:[&>section]:px-4 lg:[&>section]:shadow-soft",
+  "lg:[&>section[data-home-group=favorites]]:col-span-6 lg:[&>section:last-of-type:nth-of-type(even)]:col-span-6 lg:[&_[data-home-group=favorites]_ul]:flex-wrap",
+  "lg:[&>section_[data-slot=card]]:border-0 lg:[&>section_[data-slot=card]]:bg-transparent lg:[&>section_[data-slot=card]]:shadow-none",
+  "lg:[&_[data-home-empty]_[data-slot=card-content]]:px-0",
+].join(" ");
 /** The verse of the day: the reference's gradient card, the verse in a serif, the reference as a link and a save that uses the Bible's own bookmarks. */
 function VerseCard({ verse }: { verse: VerseOfTheDay }) {
   const t = useTranslations("PersonalHome.body"), client = useBibleClient();
@@ -76,21 +89,25 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
     const next = favorites.includes(id as PersonalAppId) ? favorites.filter((item) => item !== id) : [...favorites, id as PersonalAppId];
     setFavorites(next); save({ favorites: next });
   };
+  // Beside the verse only when there are two rows to stack; one alone is a normal row under it.
+  const stacked = Boolean(verse && serving && church !== undefined);
   const shown = favorites.flatMap((id) => apps.filter((app) => app.id === id));
   return (
     <BibleClientProvider owner={owner}>
-      <div data-personal-home-body className="flex flex-col gap-1.5">
+      <div data-personal-home-body className={cn("flex flex-col gap-1.5", columns)}>
         {verse && <VerseCard verse={verse} />}
         {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
-        {church !== undefined && <div data-home-church="" className="-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5">
+        {(church !== undefined || serving) && <div data-home-side={stacked ? "stacked" : "rows"} className={stacked ? "contents lg:col-span-2 lg:flex lg:flex-col lg:gap-4" : "contents lg:col-span-6 lg:flex lg:flex-col lg:gap-4"}>
+        {church !== undefined && <div data-home-church="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:flex lg:flex-1 lg:items-center lg:py-3", card)}>
           <HomeLine href={church?.href ?? "/account/churches"} title={church?.name ?? t("findChurch")}
             left={church?.logoUrl
               // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
               ? <img src={church.logoUrl} alt="" className="size-8 shrink-0 rounded-[9px] object-cover" />
               : <HomeTile app="churches" />} />
         </div>}
-        {serving && <div data-home-serving="" className="-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5">
+        {serving && <div data-home-serving="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:flex lg:flex-1 lg:items-center lg:py-3", card)}>
           <HomeLine href="/account/serving" title={t("yourServing")} subtitle={serving.line} left={<HomeTile app="serving" />} />
+        </div>}
         </div>}
         <HomeGroup id="favorites" title={t("favorites")} open={open("favorites")} onOpenChange={(show) => toggle("favorites", show)} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
           {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1">{shown.map((app) => <li key={app.id}>
@@ -100,9 +117,9 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
         </HomeGroup>
         {groups.map((group) => <HomeGroup key={group.id} id={group.id} title={group.title} open={open(group.id)} onOpenChange={(show) => toggle(group.id, show)} action={group.action ? { label: group.action.label, href: group.action.href } : undefined}>{group.node}</HomeGroup>)}
         <PhoneSheet open={customizing} onOpenChange={(value) => { setCustomizing(value); if (!value) setAskClosed(true); }}>
-          <PhoneSheetTrigger asChild><button type="button" className="bg-muted text-foreground mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <PhoneSheetTrigger asChild><button type="button" className="bg-muted text-foreground mt-3 flex min-h-12 w-full lg:hidden items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <Settings2 aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
-          <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")}>
+          <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")} className="lg:mx-auto lg:max-w-lg">
             <p className="text-muted-foreground mb-3 text-sm">{t("chooseFavorites")}</p>
             <ul>{apps.map((app) => {
               const chosen = favorites.includes(app.id as PersonalAppId);
