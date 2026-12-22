@@ -82,10 +82,15 @@ it("refuses a negative count", async () => {
   await expect(f.admin.query("update communities set member_count = -1 where id = $1", [open])).rejects.toMatchObject({ constraint: "community_member_count" });
 });
 
-it("gives the count on the ministry's list and detail reads and the owner's counts, from the row", async () => {
+// A count of 1 to 4 can point at one person, so no owner-side read carries the column: only activeMemberCounts gives a count, with small ones withheld.
+it("leaves the count out of the ministry's reads and writes, and withholds small counts from the owner", async () => {
   const listed = await listCommunities(f.db, owner, tenant);
-  expect(Object.fromEntries(listed.map((c) => [c.id, c.memberCount]))).toEqual({ [open]: 5, [hidden]: 1 });
-  expect((await getCommunity(f.db, owner, tenant, open)).memberCount).toBe(5);
+  expect(listed.map((c) => c.id).sort()).toEqual([open, hidden].sort());
+  const detail = await getCommunity(f.db, owner, tenant, hidden);
+  const saved = await updateCommunity(f.db, owner, tenant, hidden, { version: detail.version, tagline: "Small group" });
+  const published = await publishCommunity(f.db, owner, tenant, open, { version: (await getCommunity(f.db, owner, tenant, open)).version, published: true });
+  const created = await createCommunity(f.db, owner, tenant, { name: "Circle new", slug: "count-new" });
+  for (const row of [...listed, detail, saved, published, created]) expect(row).not.toHaveProperty("memberCount");
   expect(await activeMemberCounts(f.db, owner, tenant, [open, hidden])).toEqual({ [open]: 5, [hidden]: null });
 });
 
