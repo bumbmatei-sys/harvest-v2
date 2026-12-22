@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { docToNote, noteSnippet, noteToDoc } from "@/lib/note-markdown";
+import { docToNote, notePasteHtml, noteSnippet, noteToDoc } from "@/lib/note-markdown";
 import type { DocNode } from "@/lib/docs";
 
 const text = (value: string) => ({ type: "text", text: value });
@@ -46,5 +46,39 @@ describe("personal note Markdown", () => {
   it("is empty for an empty note, and gives a list line without marks", () => {
     expect(docToNote(noteToDoc(""))).toBe("");
     expect(noteSnippet("## Sunday\n\n- [ ] **Read** [John](https://example.test)")).toBe("Sunday Read John");
+  });
+  it("keeps pasted text as text: tags, handlers and script links stay harmless", () => {
+    const html = notePasteHtml('<p>Dear &lt;name&gt;, welcome</p><p>&lt;img src=x onerror=alert(1)&gt;</p><p>[x](javascript:alert(1))</p><ul data-type="taskList"><li data-checked="false">pray</li></ul>');
+    expect(html).toContain("Dear &lt;name&gt;, welcome");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain('href="javascript');
+    expect(html).not.toContain("☐");
+  });
+  const run = (value: string, ...marks: string[]) => ({ type: "text", text: value, ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}) });
+  const typedBlocks: [string, DocNode][] = [
+    ["a bold with a space at its edge", { type: "paragraph", content: [run("Heard "), run("today ", "bold"), run("at church")] }],
+    ["italic against punctuation", { type: "paragraph", content: [run("see"), run("(John)", "italic"), run("now")] }],
+    ["bold that Markdown can hold beside one it cannot", { type: "paragraph", content: [run("a "), run("fine", "bold"), run(" and x"), run("(y)", "bold"), run("z")] }],
+    ["an address with underscores", { type: "paragraph", content: [run("See http://example.test/a_b_c, www.example.test/x_y or first_last@example.test (today)")] }],
+    ["a list starting at five", { type: "orderedList", attrs: { start: 5 }, content: [{ type: "listItem", content: [paragraph("five")] }, { type: "listItem", content: [paragraph("six")] }] }],
+    ["a trailing space", { type: "paragraph", content: [run("Hi (there) ")] }],
+  ];
+  it.each(typedBlocks)("writes, reads and writes %s the same", (_name, block) => {
+    const first = docToNote({ type: "doc", content: [block] }), again = docToNote(noteToDoc(first));
+    expect(again).toBe(first);
+    expect(noteToDoc(again)).toEqual(noteToDoc(first));
+    expect(first).not.toMatch(/\\[_().]/);
+    expect(noteToDoc(first).content!.map(read).join("").replace(/\s+$/, "")).toBe(block.type === "orderedList" ? "fivesix" : read(block).replace(/\s+$/, ""));
+  });
+  it("keeps what Markdown can hold and the numbering", () => {
+    expect(docToNote({ type: "doc", content: [typedBlocks[0][1]] })).toBe("Heard **today** at church");
+    expect(docToNote({ type: "doc", content: [typedBlocks[2][1]] })).toContain("**fine**");
+    expect(docToNote({ type: "doc", content: [typedBlocks[4][1]] })).toBe("5. five\n6. six");
+  });
+  it("never cuts a very long block", () => {
+    const body = "word ".repeat(6000).trim();
+    expect(noteToDoc(body).content!.map(read).join("")).toBe(body);
+    expect(docToNote({ type: "doc", content: [...noteToDoc(body).content!, paragraph("Added")] }, body).startsWith(body)).toBe(true);
   });
 });

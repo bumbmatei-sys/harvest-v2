@@ -110,7 +110,59 @@ test("Notes: a quick note keeps its exact text, and a conflict keeps both texts"
   await expect(editor.locator("[data-note-conflict]")).toBeVisible();
   await audit(page, "note-conflict", "[data-note-editor]");
   await expect(body).toContainText("milk");
+  // A key pressed just before choosing is kept too.
+  await body.press("End");
+  await body.pressSequentially("!");
   await editor.getByRole("button", { name: "Keep both" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Keep both" }).click();
-  await expect.poll(async () => (await notes(page)).notes.map((note) => note.body).sort()).toEqual(["Changed on the other device", typed].sort());
+  await expect.poll(async () => (await notes(page)).notes.map((note) => note.body).sort()).toHaveLength(2);
+  expect((await notes(page)).notes.map((note) => note.body)).toContain("Changed on the other device");
+  expect((await notes(page)).notes.map((note) => note.body).find((text) => text.includes("!"))).toContain("-- signed, me");
+});
+
+test("Notes: saving survives non-stop typing, a cut answer and leaving offline", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  // Opened from the list, so Back is a step inside the app.
+  await page.goto("/account/notes");
+  await page.locator("[data-notes-list]").getByRole("button", { name: "New note" }).click();
+  const editor = page.locator("[data-note-editor]"), body = editor.getByRole("textbox", { name: "Note text" }), status = editor.locator("[data-note-status]");
+  await expect(body).toBeVisible();
+
+  // The first answer is lost after the server saved: typing goes on and there is still one note.
+  let cut = 1;
+  await page.route("**/api/account/notes", async (route) => {
+    if (route.request().method() !== "POST" || cut === 0) return route.continue();
+    cut -= 1;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await body.pressSequentially("First");
+  await expect(status).toHaveAttribute("data-note-status", "failed");
+  await body.pressSequentially(" second");
+  await expect(status).toHaveAttribute("data-note-status", "saved");
+  expect((await notes(page)).notes.map((note) => note.body)).toEqual(["First second"]);
+
+  // Typing without a pause is saved before it stops.
+  await body.press("Enter");
+  const typing = body.pressSequentially("steady ".repeat(14), { delay: 100 });
+  await expect(status).not.toHaveAttribute("data-note-status", "saved");
+  await expect.poll(async () => (await notes(page)).notes[0].body, { timeout: 8_000 }).toContain("steady");
+  await typing;
+  await expect(status).toHaveAttribute("data-note-status", "saved");
+
+  // Offline, Back asks before anything is lost.
+  await page.unrouteAll({ behavior: "wait" });
+  await page.context().setOffline(true);
+  await body.pressSequentially(" unsent");
+  await expect(status).toHaveAttribute("data-note-status", "failed");
+  await page.evaluate(() => window.history.back());
+  const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  await expect(leave).toBeVisible();
+  await leave.getByRole("button", { name: "Stay" }).click();
+  await expect(body).toContainText("unsent");
+  await page.context().setOffline(false);
+  await editor.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(async () => (await notes(page)).notes[0].body).toContain("unsent");
 });

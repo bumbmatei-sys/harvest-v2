@@ -13721,14 +13721,19 @@
         "failed": "Not saved",
         "stale": "Not saved",
         "tooLong": "Too long to save. Shorten it",
-        "noFiles": "Pictures and files can't be added"
+        "noFiles": "Pictures and files can't be added",
+        "unsaved": "Not saved yet"
       },
       "conflict": "This note was changed somewhere else.",
       "keepBoth": "Keep both",
       "keepBothTitle": "Keep both?",
       "keepBothDescription": "Your text is saved as a new note. The other one stays as it is.",
       "useOther": "Use the other one",
-      "copyFailed": "Couldn't save the copy. Try again."
+      "copyFailed": "Couldn't save the copy. Try again.",
+      "leaveTitle": "Leave without saving?",
+      "leaveBody": "Your latest changes aren't saved.",
+      "stay": "Stay",
+      "leave": "Leave"
     },
     "title": "My notes",
     "empty": "No notes yet",

@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DocEditorSurface, type SurfaceHandle } from "@/components/docs/doc-editor-surface";
 import { slashItems } from "@/components/docs/editor/slash-items";
 import { PinButton } from "@/components/personal/pin-button";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { noteDraftKey } from "@/lib/note-draft";
 import { docToNote, noteBodyLimit, notePasteHtml, noteToDoc } from "@/lib/note-markdown";
@@ -19,7 +20,11 @@ const offered = new Set(["paragraph", "h1", "h2", "h3", "h4", "bulleted", "numbe
 const excluded = slashItems.map((item) => item.id).filter((id) => !offered.has(id));
 
 export type EditableNote = { id: string; title: string; body: string; pinned: boolean; folderId: string | null; version: number };
-type Status = "idle" | "saving" | "saved" | "failed" | "stale" | "tooLong" | "noFiles";
+/** A request with no answer by then counts as failed, so autosave never waits for ever. */
+const answerWithin = 20_000;
+type Status = "idle" | "unsaved" | "saving" | "saved" | "failed" | "stale" | "tooLong";
+type Fields = { title: string; body: string; pinned: boolean; folderId: string | null };
+const matches = (row: Fields, sent: Fields) => row.title === sent.title && row.body === sent.body && row.pinned === sent.pinned && row.folderId === sent.folderId;
 
 export function NoteEditor({ note, folders }: { note: EditableNote | null; folders: { id: string; name: string }[] }) {
   const t = useTranslations("MyNotes.editor"), shell = useTranslations("ComponentsAppShell"), router = useRouter();
@@ -27,74 +32,115 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   const [status, setStatus] = useState<Status>("idle"), [more, setMore] = useState(false), [savedId, setSavedId] = useState(note?.id ?? null);
   // Text handed over by another screen ("Open full editor") is read once, from this tab only.
   const [content, setContent] = useState<DocContent | null>(() => (note ? noteToDoc(note.body) : null));
+  const [unsaved, setUnsaved] = useState(false), [noFiles, setNoFiles] = useState(false);
   const surface = useRef<SurfaceHandle | null>(null);
   const data = useRef({ id: note?.id ?? null, version: note?.version ?? 0, title: note?.title ?? "", body: note?.body ?? "", pinned: note?.pinned ?? false, folderId: note?.folderId ?? null });
-  const dirty = useRef(false), timer = useRef<number | undefined>(undefined), running = useRef<Promise<boolean> | null>(null), removed = useRef(false);
+  const dirty = useRef(false), timer = useRef<number | undefined>(undefined), longest = useRef<number | undefined>(undefined), running = useRef<Promise<boolean> | null>(null), removed = useRef(false), conflicted = useRef(false);
   const read = useRef<(() => DocContent) | null>(null);
+  // A new note's ID is chosen here, so a lost answer cannot make a second note; a lost save is recognised by what was sent.
+  const chosen = useRef<string | null>(null), unconfirmed = useRef<Fields | null>(null);
 
-  const write = useCallback(async (body: Record<string, unknown>) => fetch("/api/account/notes", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), keepalive: JSON.stringify(body).length < 60_000 }).catch(() => null), []);
-  /** Saves what changed, one request at a time; true when nothing is left unsaved. */
-  const flush = useCallback(async (): Promise<boolean> => {
-    window.clearTimeout(timer.current);
-    if (running.current) await running.current;
-    // The last saved text is the original, so blocks nobody touched keep it exactly.
-    if (read.current) { data.current.body = docToNote(read.current(), data.current.body); read.current = null; }
+  const write = useCallback(async (body: Record<string, unknown>) => fetch("/api/account/notes", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), keepalive: JSON.stringify(body).length < 60_000, signal: AbortSignal.timeout(answerWithin) }).catch(() => null), []);
+  const take = useCallback(() => { if (read.current) { data.current.body = docToNote(read.current(), data.current.body); read.current = null; } }, []);
+  /** One request; "stale" only when the note really holds something else. Throws when the answer never arrives. */
+  const save = useCallback(async (fields: Fields): Promise<"saved" | "failed" | "stale"> => {
     const now = data.current;
-    if (!dirty.current || removed.current || (!now.id && !now.title.trim() && !now.body)) return true;
+    chosen.current ??= crypto.randomUUID();
+    const response = await write(now.id ? { action: "save", id: now.id, version: now.version, ...fields } : { action: "note", id: chosen.current, ...fields });
+    let row: (Fields & { id: string; version: number }) | undefined;
+    if (response?.ok) row = await response.json();
+    else if (response?.status === 409 && now.id) {
+      const list = await fetch("/api/account/notes", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(answerWithin) });
+      if (!list.ok) return "failed";
+      row = ((await list.json()) as { notes: (Fields & { id: string; version: number })[] }).notes.find((item) => item.id === now.id);
+      if (!row || !(matches(row, fields) || (unconfirmed.current && matches(row, unconfirmed.current)))) return "stale";
+    } else return "failed";
+    if (!row) return "failed";
+    if (!data.current.id) { data.current.id = row.id; setSavedId(row.id); window.history.replaceState(window.history.state, "", `/account/notes/${row.id}`); }
+    data.current.version = row.version;
+    // An earlier send got there first: what changed since still has to go.
+    if (!matches(row, fields)) dirty.current = true;
+    return "saved";
+  }, [write]);
+  /** Saves what changed, one request at a time; true when nothing is left unsaved. */
+  const flush = useCallback(async function run(): Promise<boolean> {
+    window.clearTimeout(timer.current); window.clearTimeout(longest.current); longest.current = undefined;
+    if (running.current) await running.current;
+    take();
+    const now = data.current;
+    if (removed.current || conflicted.current) return !dirty.current;
+    if (!dirty.current || (!now.id && !now.title.trim() && !now.body)) { setUnsaved(false); return true; }
     if (now.body.length > noteBodyLimit) { setStatus("tooLong"); return false; }
     dirty.current = false; setStatus("saving");
+    const fields = { title: now.title, body: now.body, pinned: now.pinned, folderId: now.folderId };
     const send = (async () => {
-      const fields = { title: now.title, body: now.body, pinned: now.pinned, folderId: now.folderId };
-      const response = await write(now.id ? { action: "save", id: now.id, version: now.version, ...fields } : { action: "note", ...fields });
-      if (!response?.ok) { dirty.current = true; setStatus(response?.status === 409 ? "stale" : "failed"); return false; }
-      const row = (await response.json()) as { id: string; version: number };
-      if (!data.current.id) { data.current.id = row.id; setSavedId(row.id); window.history.replaceState(null, "", `/account/notes/${row.id}`); }
-      data.current.version = row.version; setStatus(dirty.current ? "saving" : "saved");
-      return true;
+      let result: "saved" | "failed" | "stale" = "failed";
+      try { result = await save(fields); } catch { /* the connection went while reading the answer */ }
+      if (result === "saved") { unconfirmed.current = null; return true; }
+      dirty.current = true; unconfirmed.current = fields;
+      conflicted.current = result === "stale"; setStatus(result);
+      return false;
     })();
     running.current = send;
-    const ok = await send;
-    running.current = null;
-    return ok;
-  }, [write]);
+    let ok = false;
+    try { ok = await send; } finally { running.current = null; }
+    if (!ok) return false;
+    if (dirty.current) return run();
+    setStatus("saved"); setUnsaved(false);
+    return true;
+  }, [save, take]);
   const changed = useCallback(() => {
-    dirty.current = true;
+    dirty.current = true; setUnsaved(true); setNoFiles(false);
+    if (conflicted.current) return;
+    setStatus((current) => (current === "saving" ? current : "unsaved"));
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void flush(), 800);
+    // Typing without a pause is still saved every few seconds.
+    longest.current ??= window.setTimeout(() => void flush(), 4000);
   }, [flush]);
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(unsaved);
+  // Leaving within the app: save first, and ask only when that is not possible. Once for each destination (`leave` is new on every render).
+  const goOn = useRef(leave);
+  useEffect(() => { goOn.current = leave; });
+  useEffect(() => { if (destination) void flush().then((ok) => { if (ok) goOn.current(); }); }, [destination, flush]);
 
   useEffect(() => {
     if (note) return;
-    const text = window.sessionStorage.getItem(noteDraftKey) ?? "";
-    window.sessionStorage.removeItem(noteDraftKey);
-    const start = window.setTimeout(() => { setContent(noteToDoc(text)); if (text.trim()) { data.current.body = text; changed(); } }, 0);
+    const start = window.setTimeout(() => {
+      const text = window.sessionStorage.getItem(noteDraftKey) ?? "";
+      setContent(noteToDoc(text));
+      if (text.trim()) { data.current.body = text; changed(); }
+      window.sessionStorage.removeItem(noteDraftKey);
+    }, 0);
     return () => window.clearTimeout(start);
   }, [note, changed]);
   // Leaving the tab or the page saves first.
   useEffect(() => {
-    const leave = () => { if (document.visibilityState === "hidden") void flush(); };
-    document.addEventListener("visibilitychange", leave);
-    return () => { document.removeEventListener("visibilitychange", leave); void flush(); };
+    const hide = () => { if (document.visibilityState === "hidden") void flush(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => { document.removeEventListener("visibilitychange", hide); void flush(); };
   }, [flush]);
 
   /** After a conflict nothing is thrown away: this text becomes a second note and the other one stays as it is. */
   async function keepBoth() {
+    take();
     const now = data.current;
     const response = await write({ action: "note", title: now.title, body: now.body, pinned: now.pinned, folderId: now.folderId });
     if (!response?.ok) return t("copyFailed");
     const row = (await response.json()) as { id: string };
-    dirty.current = false; removed.current = true;
+    dirty.current = false; removed.current = true; setUnsaved(false);
     router.push(`/account/notes/${row.id}`); router.refresh();
   }
   async function back() { if (await flush()) { router.push("/account/notes"); router.refresh(); } }
   async function remove() {
-    window.clearTimeout(timer.current); removed.current = true;
+    window.clearTimeout(timer.current); window.clearTimeout(longest.current); removed.current = true;
     if (running.current) await running.current;
     const now = data.current;
     if (now.id) {
       const response = await write({ action: "delete", id: now.id, version: now.version });
       if (!response?.ok) { removed.current = false; return t("deleteFailed"); }
     }
+    dirty.current = false; setUnsaved(false);
     router.push("/account/notes"); router.refresh();
   }
   const set = (change: { pinned?: boolean; folderId?: string | null }) => { Object.assign(data.current, change); if (change.pinned !== undefined) setPinned(change.pinned); if (change.folderId !== undefined) setFolderId(change.folderId); changed(); setMore(false); };
@@ -102,7 +148,7 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   return <div className="flex h-[calc(100dvh-env(safe-area-inset-bottom))] min-h-0 flex-col max-lg:-mx-4 lg:h-[calc(100dvh-8rem)]" data-note-editor="">
     <div className="flex items-center gap-2 px-3 pt-2">
       <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-      <p role="status" className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground" data-note-status={status}>{status === "idle" ? "" : t(`status.${status}`)}</p>
+      <p role="status" className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground" data-note-status={status}>{noFiles ? t("status.noFiles") : status === "idle" ? "" : t(`status.${status}`)}</p>
       {status === "failed" && <Button type="button" variant="outline" className="h-11" onClick={() => { dirty.current = true; void flush(); }}>{t("retry")}</Button>}
             <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("more")} onClick={() => setMore(true)}><Ellipsis aria-hidden="true" className="size-5" /></Button>
     </div>
@@ -110,10 +156,10 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
       <p className="text-sm">{t("conflict")}</p>
       <div className="flex flex-wrap gap-2">
         <ConfirmDialog trigger={<Button type="button" className="h-11">{t("keepBoth")}</Button>} title={t("keepBothTitle")} description={t("keepBothDescription")} confirmLabel={t("keepBoth")} cancelLabel={t("cancel")} onConfirm={keepBoth} />
-        <Button type="button" variant="outline" className="h-11" onClick={() => { dirty.current = false; removed.current = true; window.location.reload(); }}>{t("useOther")}</Button>
+        <Button type="button" variant="outline" className="h-11" onClick={() => { removed.current = true; setUnsaved(false); window.setTimeout(() => window.location.reload()); }}>{t("useOther")}</Button>
       </div>
     </div>}
-    {content && <DocEditorSurface content={content} readOnly={false} showToolbar basic pasteHtml={notePasteHtml} onPasteFiles={() => setStatus("noFiles")} handleRef={surface} label={t("body")} mentions={false} slashExclude={excluded}
+    {content && <DocEditorSurface content={content} readOnly={false} showToolbar basic pasteHtml={notePasteHtml} onPasteFiles={() => setNoFiles(true)} handleRef={surface} label={t("body")} mentions={false} slashExclude={excluded}
       mentionSource={async () => []} onNewPage={() => {}} onInsert={() => {}} onOutline={() => {}} onStats={() => {}}
       onChange={(reader) => { read.current = reader; changed(); }} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-24"
       header={<input aria-label={t("title")} placeholder={t("titlePlaceholder")} maxLength={300} value={title} autoComplete="off"
@@ -135,5 +181,6 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
         </div>
       </PhoneSheetContent>}
     </PhoneSheet>
+    <ConfirmDialog tone="neutral" open={destination !== null && status !== "saving"} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </div>;
 }

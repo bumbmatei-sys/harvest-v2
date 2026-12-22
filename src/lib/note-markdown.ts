@@ -2,7 +2,7 @@
 // Two promises: a block the person did not change keeps its original text exactly, and nothing typed is lost to Markdown.
 import { marked, Marked } from "marked";
 import { docText, type DocContent, type DocNode } from "./docs";
-import { docToMarkdown, htmlToBlocks } from "./docs-convert";
+import { docToHtml, docToMarkdown, htmlToBlocks } from "./docs-convert";
 
 export const noteBodyLimit = 100_000;
 
@@ -17,7 +17,10 @@ const plain = (node: DocNode): string => [node.text ?? "", ...(node.marks ?? [])
 function keepsAll(source: string, blocks: DocNode[]) {
   const left = blocks.map(plain).join(" ");
   let from = 0;
-  return words(source.replace(/^\s*(\d+[.)]|[-*+])\s+(\[[ xX]\]\s+)?/gm, "")).every((word) => {
+  const typed = words(source.replace(/^\s*(\d+[.)]|[-*+])\s+(\[[ xX]\]\s+)?/gm, ""));
+  // A block longer than the editor's own limit would come back cut.
+  if (words(left).join("").length < typed.join("").length) return false;
+  return typed.every((word) => {
     const at = left.indexOf(word, from);
     if (at >= 0) from = at + word.length;
     return at >= 0 || left.includes(word);
@@ -45,23 +48,70 @@ export function noteToDoc(body: string): DocContent {
   return { type: "doc", content: content.length ? content : [empty] };
 }
 
+const inlineTypes = new Set(["text", "hardBreak"]);
+const marksOf = (node: DocNode, text: string) => (node.marks ?? [])
+  // An address the editor or the parser turned into a link on its own is the same as the typed address.
+  .filter((mark) => !(mark.type === "link" && [text, `http://${text}`, `mailto:${text}`].includes(String(mark.attrs?.href))))
+  .map((mark) => [mark.type, mark.type === "link" ? mark.attrs?.href : ""]).sort();
+/** Text runs with the same marks are one run; space at the edges of a block says nothing. */
+function runs(nodes: DocNode[]) {
+  const out: [string, string, unknown[]][] = [];
+  for (const node of nodes) {
+    const next: [string, string, unknown[]] = [node.type, node.text ?? "", marksOf(node, node.text ?? "")], last = out[out.length - 1];
+    if (last && next[0] === "text" && last[0] === "text" && JSON.stringify(last[2]) === JSON.stringify(next[2])) last[1] += next[1];
+    else out.push(next);
+  }
+  const edge = (at: number, trim: RegExp) => { const run = out.at(at); if (run?.[0] === "text") run[1] = run[1].replace(trim, ""); };
+  edge(0, /^\s+/); edge(-1, /\s+$/);
+  return out.filter((run) => run[0] !== "text" || run[1]);
+}
 /** The editor adds empty attributes and its own order; this compares what a block says. */
-const shape = (node: DocNode): string => JSON.stringify([node.type, node.text ?? "",
-  Object.entries(node.attrs ?? {}).filter(([key, value]) => value !== null && value !== undefined && ["level", "checked", "start", "href"].includes(key) && !(key === "start" && value === 1)),
-  (node.marks ?? []).map((mark) => [mark.type, mark.type === "link" ? mark.attrs?.href : ""]).sort(),
-  (node.content ?? []).map(shape)]);
+const shape = (node: DocNode): string => JSON.stringify([node.type,
+  Object.entries(node.attrs ?? {}).filter(([key, value]) => value !== null && value !== undefined && ["level", "checked", "start"].includes(key) && !(key === "start" && value === 1)),
+  node.content?.some((child) => inlineTypes.has(child.type)) ? runs(node.content) : (node.content ?? []).map(shape)]);
 const same = (a: DocNode[], b: DocNode[]) => a.length === b.length && a.every((node, i) => shape(node) === shape(b[i]));
 
-/** One block as Markdown: the plainest text that reads back as the same block. */
-function write(block: DocNode): string {
-  const escaped = docToMarkdown({ type: "doc", content: [block] }).replace(/\n+$/, "");
-  if (!escaped) return docText({ type: "doc", content: [block] } as DocContent).trim();
-  const bare = escaped.replace(/\\([\\`*_{}[\]()#+!|~<>])/g, "$1");
+const emphasis = new Set(["bold", "italic", "strike", "underline"]);
+/** Markdown cannot open or close emphasis next to a space, so edge spaces move outside the marks. */
+function tidy(node: DocNode): DocNode {
+  if (!node.content) return node;
+  return { ...node, content: node.content.flatMap((child) => {
+    if (child.type !== "text" || !child.marks?.some((mark) => emphasis.has(mark.type))) return [tidy(child)];
+    const [, before, inside, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(child.text ?? "")!;
+    return [before && { type: "text", text: before }, inside && { ...child, text: inside }, after && { type: "text", text: after }].filter(Boolean) as DocNode[];
+  }) };
+}
+const address = /((?:https?:\\?\/\\?\/|www\\?\.)\S+|[^\s@]+@[^\s@]+\.[^\s@]+)/g;
+const clean = (text: string) => text.replace(address, (found) => found.replace(/\\/g, ""));
+const unescape = (text: string) => text.replace(/\\([\\`*_{}[\]()#+!|~<>])/g, "$1");
+
+/** One block as the plainest Markdown that reads back as the same block, or null when none does. */
+function exact(block: DocNode): { text: string; reads: boolean } {
+  const escaped = clean(docToMarkdown({ type: "doc", content: [block] }).replace(/\n+$/, ""));
+  if (!escaped) return { text: docText({ type: "doc", content: [block] } as DocContent).trim(), reads: true };
   const reads = (text: string) => same(noteToDoc(text).content!, [block]);
-  if (reads(bare)) return bare;
-  if (reads(escaped)) return escaped;
+  const bare = unescape(escaped);
+  if (reads(bare)) return { text: bare, reads: true };
+  if (reads(escaped)) return { text: escaped, reads: true };
   // A line that would start a list, a quote or a rule keeps its first sign literal.
-  return escaped.replace(/^(\s*)([-=>])/gm, "$1\\$2").replace(/^(\s*\d+)([.)])(\s)/gm, "$1\\$2$3");
+  const started = escaped.replace(/^(\s*)([-=>])/gm, "$1\\$2").replace(/^(\s*\d+)([.)])(\s)/gm, "$1\\$2$3");
+  return { text: started, reads: reads(started) };
+}
+/** Where Markdown cannot hold a bold or italic (next to some punctuation), the words stay and that mark goes, rather than stars appearing. */
+function write(block: DocNode): string {
+  // Space after the last word of a block says nothing and would not be read back.
+  const tidied = tidy(block), first = exact(tidied);
+  if (first.reads) return first.text.trimEnd();
+  let marked = 0;
+  const keep = (node: DocNode, allowed: Set<number>): DocNode => node.content ? { ...node, content: node.content.map((child) => keep(child, allowed)) }
+    : { ...node, ...(node.marks ? { marks: node.marks.filter((mark) => !emphasis.has(mark.type) || allowed.has(marked++)) } : {}) };
+  const allowed = new Set<number>(), total = () => { marked = 0; keep(tidied, new Set()); return marked; };
+  for (let i = 0, count = total(); i < count; i += 1) {
+    allowed.add(i); marked = 0;
+    if (!exact(keep(tidied, allowed)).reads) allowed.delete(i);
+  }
+  marked = 0;
+  return exact(keep(tidied, allowed)).text.trimEnd();
 }
 const lists = new Set(["bulletList", "orderedList", "taskList"]);
 /** `original` is the text the note was opened with: its untouched blocks are written back exactly as they were. */
@@ -83,7 +133,9 @@ export function docToNote(doc: DocContent, original = "") {
 /** Pasted HTML cut down to what a note can hold; a picture leaves its description behind as text. */
 export function notePasteHtml(html: string) {
   const described = html.replace(/<img\b[^>]*?\balt\s*=\s*("([^"]*)"|'([^']*)')[^>]*>/gi, (_all, _quoted, a?: string, b?: string) => ` ${a ?? b ?? ""} `);
-  return marked.parse(docToNote({ type: "doc", content: htmlToBlocks(described) }), options) as string;
+  // Written and read once as a note, then turned into HTML that escapes every text.
+  const kept = noteToDoc(docToNote({ type: "doc", content: htmlToBlocks(described) }));
+  return docToHtml(kept).replace(/(<li data-type="taskItem" data-checked="(?:true|false)">)[☑☐] /g, "$1");
 }
 /** The words of a note without its Markdown marks, for a list line and search. */
 export function noteSnippet(body: string, length = 120): string {
