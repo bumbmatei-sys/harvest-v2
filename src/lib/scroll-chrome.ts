@@ -5,7 +5,7 @@
  */
 export type ChromeState = { hidden: boolean; /** Scroll position of the last change (or reset); deltas are measured from here. */ anchor: number;
   /** Where the last scroll left the page, to tell a page that changed size (a chapter loading, the browser bar) from a person scrolling. */ last?: number; max?: number; view?: number;
-  /** Just reset (a new page, back to one, a sheet) and nobody has touched it since: a scroll only says where the page was put. */ fresh?: boolean };
+  /** Just reset (a new page, back to one, a sheet) and nobody has touched it since: every scroll only says where the page was put. */ fresh?: boolean };
 export type ChromeInput = {
   /** The scroller's scrollTop (may be negative or past `max` during an overscroll bounce). */ y: number;
   /** The scroller's largest scrollTop (scrollHeight - clientHeight). */ max: number;
@@ -29,7 +29,7 @@ export const initialChrome: ChromeState = { hidden: false, anchor: 0 };
  */
 export function nextChrome(state: ChromeState, { y: raw, max, view, blocked = false }: ChromeInput, threshold = chromeThreshold): ChromeState {
   const y = Math.min(Math.max(raw, 0), Math.max(max, 0));
-  const to = (hidden: boolean, anchor: number): ChromeState => ({ hidden, anchor, last: y, max, view });
+  const to = (hidden: boolean, anchor: number): ChromeState => ({ hidden, anchor, last: y, max, view, ...(state.fresh ? { fresh: true } : {}) });
   // Movement the page made by itself when it changed size: pulled back because it got shorter, or pushed down by content added above.
   const grew = state.max === undefined ? 0 : max - state.max, moved = y - (state.last ?? y);
   const byThePage = (state.view !== view || grew !== 0) && ((grew < 0 && y >= max - 1) || (grew > 0 && Math.abs(moved - grew) <= 2));

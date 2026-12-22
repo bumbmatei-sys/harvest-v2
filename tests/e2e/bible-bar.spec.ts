@@ -41,6 +41,11 @@ for (const width of [390, 320]) {
     expect(Math.round(await gap(page))).toBeGreaterThanOrEqual(8);
     const pill = (await page.locator("[data-reader-bar=phone]").boundingBox())!;
     expect(Math.round(page.viewportSize()!.height - pill.y - pill.height)).toBe(12);
+    const clear = async () => {
+      const verse = (await page.locator("[data-reader-text] [data-verse]").last().boundingBox())!, control = (await page.locator("[data-reader-bar=phone]").boundingBox())!;
+      expect(verse.y + verse.height).toBeLessThanOrEqual(control.y);
+    };
+    await clear();
     // Pushing past the end bounces; that is not scrolling up.
     await drag(cdp, -300);
     await still(page);
@@ -54,6 +59,16 @@ for (const width of [390, 320]) {
     await still(page);
     expect(Math.round(await gap(page))).toBe(8);
     await page.screenshot({ path: `audit-shots/bible-bar-${width}-light.png` });
+    // Back at the end with the bar shown (a sheet opened and closed there): still nothing is covered.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    // A verse runs over several lines, so a tap at the middle of its box can land on a neighbour.
+    await page.locator("[data-reader-text] [data-verse]").last().dispatchEvent("click");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(html).not.toHaveAttribute("data-chrome-hidden");
+    await still(page);
+    await clear();
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(html).not.toHaveAttribute("data-chrome-hidden");
   });
@@ -93,7 +108,8 @@ test("coming back to a scrolled chapter, or opening a verse, shows the bar until
   await page.goBack();
   await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeAttached();
   await still(page);
-  // The browser only puts the position back when the chapter is there in time; otherwise make the same jump it would, with nobody touching.
+  // This proves the rule (a jump nobody made keeps the bar), not a real Back: the browser only puts the position back when the chapter is there in
+  // time, so otherwise make the same jump it would.
   await page.evaluate(() => { if (scrollY === 0) scrollTo(0, 650); });
   await shownThenHides();
 
@@ -137,4 +153,38 @@ test("a short chapter keeps the bar while the next one loads below it", async ({
     await drag(cdp, 200);
     await expect(html).not.toHaveAttribute("data-chrome-hidden");
   }
+});
+
+test("a verse near a chapter's end keeps the bar, and reading on is never thrown back to it", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const html = page.locator("html"), cdp = await page.context().newCDPSession(page);
+  const top = () => page.evaluate(() => Math.round(scrollY));
+  for (const [ref, verse, next] of [["JHN.1", 51, "JHN.2"], ["PSA.23", 6, "PSA.24"]] as const) {
+    await page.goto(`/bible?ref=${ref}&verse=${verse}`);
+    await expect(page.locator(`[data-chapter="${next}"]`)).toBeAttached();
+    await page.waitForTimeout(1500);
+    await expect(html).not.toHaveAttribute("data-chrome-hidden");
+  }
+  await page.goto("/bible?ref=JHN.1&verse=14");
+  await expect(page.locator('[data-chapter="JHN.1"]')).toBeAttached();
+  await still(page);
+  const chapters = () => page.locator("[data-chapter]").count();
+  const before = await chapters();
+  await page.evaluate(() => {
+    const seen: string[] = []; (window as unknown as { chrome: string[] }).chrome = seen;
+    new MutationObserver(() => seen.push(document.documentElement.hasAttribute("data-chrome-hidden") ? "hide" : "show")).observe(document.documentElement, { attributes: true, attributeFilter: ["data-chrome-hidden"] });
+  });
+  let last = await top();
+  for (let fling = 0; fling < 20 && (await chapters()) < before + 2; fling++) {
+    await drag(cdp, -420);
+    await still(page);
+    expect(await top(), `fling ${fling}`).toBeGreaterThan(last);
+    last = await top();
+  }
+  expect(await chapters()).toBeGreaterThanOrEqual(before + 2);
+  await page.waitForTimeout(1500);
+  expect(await top()).toBeGreaterThanOrEqual(last);
+  // Chapters loading under a fast reader make no flicker.
+  expect(await page.evaluate(() => (window as unknown as { chrome: string[] }).chrome)).toEqual(["hide"]);
 });

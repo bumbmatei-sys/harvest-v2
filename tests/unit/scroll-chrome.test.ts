@@ -46,7 +46,11 @@ describe("phone scroll chrome", () => {
   it("after a reset, where the page is put is only the starting point; scrolling counts from there", () => {
     const back = nextChrome({ hidden: false, anchor: 0, fresh: true }, { y: 652, max: 2000 });
     expect(back).toMatchObject({ hidden: false, anchor: 652 });
-    expect(nextChrome(back, { y: 700, max: 2000 }).hidden).toBe(true);
+    // A second jump (a chapter loads, the page moves to the verse again) is still not a person.
+    const again = nextChrome(back, { y: 900, max: 2400 });
+    expect(again).toMatchObject({ hidden: false, anchor: 900, fresh: true });
+    // A finger, the wheel or a key clears it (the controller does that); scrolling then counts.
+    expect(nextChrome({ ...again, fresh: false }, { y: 960, max: 2400 }).hidden).toBe(true);
   });
   it("a page too short to scroll past the edges never hides", () => {
     expect(run([0, 3, 6], 6).hidden).toBe(false);
