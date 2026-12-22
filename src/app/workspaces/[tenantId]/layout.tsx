@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { enabledNavFeatures } from "@/server/nav-features";
+import { ministryNavFeatures } from "@/lib/ministry-features";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace, listWorkspaces } from "@/server/workspaces";
@@ -14,6 +15,8 @@ import { unifiedNavEnabled } from "@/server/unified-nav";
 import { shellSettings } from "@/server/shell-settings";
 import { assistantPanelCookie, assistantPanelEnabled } from "@/server/assistant-panel";
 import { messageCommunities } from "@/server/message-communities";
+import { clockLocale } from "@/server/clock-locale";
+import { PeopleFeaturesProvider } from "@/components/crm/people-features";
 import { MinistryTimeZoneProvider } from "@/components/crm/ministry-time-zone";
 import { timeZoneOrDefault } from "@/lib/time-zone";
 import { RememberMinistry } from "@/components/remember-ministry";
@@ -36,5 +39,5 @@ export default async function WorkspaceLayout({ children, params }: { children: 
     messageCommunities(getDb(), session.user.id, tenantId).catch(() => []),
   ]) : [null, null, []];
   const settings = can(workspace.role, "social:connect") ? await shellSettings(getDb(), session.user.id, { socialStaff: true }) : plain;
-  return <MinistryTimeZoneProvider timeZone={timeZoneOrDefault(workspace.timeZone)}><AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={enabledNavFeatures()} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} messageCommunities={messageTo} ministryLogo={ministryLogoUrl} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}</AppShell></MinistryTimeZoneProvider>;
+  return <MinistryTimeZoneProvider timeZone={timeZoneOrDefault(workspace.timeZone)} clockLocale={await clockLocale(session.user.id).catch(() => "en-US")}><PeopleFeaturesProvider organizations={workspace.peopleOrganizations} pipelines={workspace.peoplePipelines}><AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={[...enabledNavFeatures(), ...ministryNavFeatures(workspace)]} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} messageCommunities={messageTo} ministryLogo={ministryLogoUrl} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}</AppShell></PeopleFeaturesProvider></MinistryTimeZoneProvider>;
 }

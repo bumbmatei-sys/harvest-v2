@@ -83,5 +83,5 @@ export default async function AudiencePage({ params, searchParams }: { params: P
     create={null} viewOnly={manage ? null : t("viewOnly")} notice={notice} state={list.state} viewId={viewId} query={query}
     parts={{ ...parts, gridColumns }} related={list.related} views={parts.summaries} current={parts.summaries.find((view) => view.id === current.id)!} modified={modified} writable={manage || writable} rows={rows}
     sourceAccess={false}
-    copy={{ searchLabel: crm("searchPeople"), searchPlaceholder: crm("searchPeoplePlaceholder"), noMatch: crm("noMatchingPeople"), pageEmpty: crm("noPeopleOnThisPage"), emptyTitle: t("emptyTitle"), emptyDescription: t("emptyDescription"), pages: crm("peoplePages"), privacy: t("privacy") }} />;
+    copy={{ searchLabel: crm("searchPeople"), searchPlaceholder: crm("searchPeoplePlaceholder", { organizations: workspace.peopleOrganizations ? "on" : "off" }), noMatch: crm("noMatchingPeople"), pageEmpty: crm("noPeopleOnThisPage"), emptyTitle: t("emptyTitle"), emptyDescription: t("emptyDescription"), pages: crm("peoplePages"), privacy: t("privacy") }} />;
 }

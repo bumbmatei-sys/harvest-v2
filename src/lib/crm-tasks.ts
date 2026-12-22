@@ -143,6 +143,9 @@ export const taskPatch = taskPatchIn("UTC");
 /** Board drag and keyboard move: the target column and, for a project task, the index inside it (the end when omitted). */
 export const taskMove = z.object({ status: z.enum(taskStatuses), index: z.number().int().min(0).max(100_000).optional(), version: z.number().int().min(1) }).strict();
 export type TaskMove = z.input<typeof taskMove>;
+/** Undo of a completion: the completed task's version, the status it had, and the next occurrence the completion made (repeating tasks). */
+export const taskUndoCompletion = z.object({ status: z.enum(["open", "in_progress"]), version: z.number().int().min(1), nextTaskId: z.uuid().optional() }).strict();
+export type TaskUndoCompletion = z.input<typeof taskUndoCompletion>;
 
 const projectName = z.string().trim().min(1).max(TASK_PROJECT_NAME_MAX).refine((value) => value.isWellFormed() && !value.includes("\0"));
 export const taskProjectInput = z.object({ name: projectName, color: z.enum(taskProjectColors).default(taskProjectColors[0]) }).strict();
