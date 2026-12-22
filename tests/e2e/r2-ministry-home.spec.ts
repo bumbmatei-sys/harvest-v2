@@ -117,6 +117,22 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${mode} axe`).toEqual([]);
     await page.screenshot({ path: `${dir}/ministry-home-390-${mode}.png` });
+    // The shell over the Home: the app grid, the account switcher, the account sheet and Customize Home.
+    for (const [name, open] of [
+      ["app-grid", () => page.locator("[data-app-dock]").getByRole("button", { name: "Open applications" }).click()],
+      ["switch-account", () => page.locator("[data-phone-identity]").click()],
+      ["your-account", () => page.locator("[data-phone-account]").click()],
+      ["customize-home", () => body.getByRole("button", { name: "Customize Home" }).last().click()],
+    ] as const) {
+      await open();
+      if (name === "app-grid") await expect(page.locator("[data-app-grid]")).toBeVisible(); else await expect(page.getByRole("dialog")).toBeVisible();
+      await settleForAxe(page);
+      const sheetResult = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      expect(sheetResult.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${mode} ${name} axe`).toEqual([]);
+      await page.screenshot({ path: `${dir}/${name}-390-${mode}.png` });
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
   }
   expect(errors).toEqual([]);
 });

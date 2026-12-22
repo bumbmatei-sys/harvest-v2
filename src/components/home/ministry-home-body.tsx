@@ -3,13 +3,13 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, CalendarDays, HeartHandshake, ListChecks, MessageSquareText, Plus, Settings2 } from "lucide-react";
+import { Check, CalendarDays, ClipboardCheck, MessageSquareText, Plus, Settings2, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCustomizeHomeRequest } from "./customize-home-event";
 import { maxFavorites, type HomeGroupId } from "@/lib/home-layout";
 import type { MinistryAppId, PhoneTone } from "@/lib/phone-apps";
 import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
-import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { completeTask } from "./home-focus";
 import { HomeGroup, HomeLine, HomeTile } from "./home-group";
 import { saveMinistryHomePrefs, type MinistryPrefs } from "./home-prefs";
@@ -20,7 +20,7 @@ export type WorkRow = { id: string; title: string; subtitle: string; end: string
 export type ProjectRow = { id: string; name: string; subtitle: string; percent: number; href: string };
 export type LinkRow = { id: string; title: string; subtitle: string; href: string; kind?: string };
 
-const quickIcons = { tasks: ListChecks, followUps: HeartHandshake, messages: MessageSquareText, events: CalendarDays } as const;
+const quickIcons = { tasks: ClipboardCheck, followUps: UsersRound, messages: MessageSquareText, events: CalendarDays } as const;
 const quickTone: Record<QuickCard["id"], PhoneTone> = { tasks: "violet", followUps: "blue", messages: "green", events: "orange" };
 
 /**
@@ -74,11 +74,11 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
           const finished = done.includes(row.id);
           return <li key={row.id} data-home-work-row className="flex items-center">
             <button type="button" role="checkbox" aria-checked={finished} aria-label={t("markComplete", { title: row.title })} disabled={finished} onClick={() => void complete(row.id)}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              className="-ms-3 flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
               <span className={cn("flex size-[19px] items-center justify-center rounded-full border-[1.6px]", finished ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-primary-foreground" : "border-muted-foreground/70")}>
                 {finished && <Check aria-hidden="true" className="size-3" />}</span>
             </button>
-            <div className="min-w-0 flex-1"><HomeLine href={row.href} title={row.title} subtitle={row.subtitle} strike={finished} chevron={false}
+            <div className="-ms-0.5 min-w-0 flex-1"><HomeLine href={row.href} title={row.title} subtitle={row.subtitle} strike={finished} chevron={false}
               end={<span className={cn(row.overdue && "text-destructive font-medium")}>{row.end}</span>} /></div>
           </li>;
         })}</ul> : empty(t("noWork"))}
@@ -107,11 +107,11 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
           <ul>{apps.map((app) => {
             const chosen = favorites.includes(app.id as MinistryAppId), full = !chosen && favorites.length >= maxFavorites;
             return <li key={app.id}><button type="button" role="checkbox" aria-checked={chosen} disabled={full} onClick={() => toggleApp(app.id)} data-home-customize-app={app.id}
-              className={cn(phoneSheetOption, "min-h-12 disabled:opacity-50")}>
+              className={cn(phoneSheetOption, "min-h-14 disabled:opacity-50")}>
               <HomeTile app={app.id} /><span className="flex-1 text-start">{app.label}</span>
-              {chosen ? <PhoneSheetCheck show /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
+              {chosen ? <Check aria-hidden="true" className="text-muted-foreground ms-auto size-[19px]" /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
           })}</ul>
-          <PhoneSheetClose asChild><button type="button" className="bg-[var(--hv-blue)] text-primary-foreground mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-[600]">{t("done")}</button></PhoneSheetClose>
+          <PhoneSheetClose asChild><button type="button" className="bg-foreground text-background mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-[600]">{t("done")}</button></PhoneSheetClose>
         </PhoneSheetContent>
       </PhoneSheet>
     </div>

@@ -79,10 +79,10 @@ export function PersonalCalendar() {
     const meta = [view === "week" ? fmt(item.day, { weekday: "short", day: "numeric" }) : null, item.time, item.place].filter(Boolean).join(" · ");
     const body = { avatar: <AppTile app={item.kind === "event" ? { icon: CalendarDays, tone: "rose" } : item.kind === "prayer" ? { icon: HeartHandshake, tone: "violet" } : { icon: Bell, tone: "violet" }} />, name: <span className={cn(item.done && "line-through opacity-60")}>{item.title}</span>,
       preview: <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{[t(item.kind), meta].filter(Boolean).join(" · ")}</span> };
-    if (item.kind !== "reminder") return <ChatListRow key={item.key} active={null} onSelect={() => router.push(item.href as string)} className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium"
-      buttonProps={{ "data-testid": "calendar-row", "data-kind": item.kind }} trailing={item.kind === "prayer" ? <Check className="text-muted-foreground size-4" aria-label={t("done")} role="img" /> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} {...body} />;
-    return <ChatListRow key={item.key} active={null} onSelect={() => { setError(""); setOpenKey(item.key); }} className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium"
-      buttonProps={{ "data-testid": "calendar-row", "data-kind": "reminder" }} trailing={item.done ? <Check className="text-muted-foreground size-4" aria-label={t("done")} role="img" /> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} {...body} />;
+    if (item.kind !== "reminder") return <ChatListRow key={item.key} active={null} onSelect={() => router.push(item.href as string)} className="pe-0" buttonClassName="min-h-[65px] items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium"
+      buttonProps={{ "data-testid": "calendar-row", "data-kind": item.kind }} end={item.kind === "prayer" ? <Check className="text-muted-foreground size-4" aria-label={t("done")} role="img" /> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} {...body} />;
+    return <ChatListRow key={item.key} active={null} onSelect={() => { setError(""); setOpenKey(item.key); }} className="pe-0" buttonClassName="min-h-[65px] items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium"
+      buttonProps={{ "data-testid": "calendar-row", "data-kind": "reminder" }} end={item.done ? <Check className="text-muted-foreground size-4" aria-label={t("done")} role="img" /> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} {...body} />;
   };
 
   return <div className="space-y-4">
