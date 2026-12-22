@@ -15,8 +15,8 @@ import { phoneAppPresentation } from "@/lib/phone-apps";
 import { completeTask, type FocusRow, type HomeSheetConfig } from "./home-focus";
 import { HomeRowSheet, type RowAction } from "./home-row-sheet";
 
-const chips = ["all", "events", "tasks"] as const;
-type ChipId = (typeof chips)[number];
+const kinds = ["events", "tasks"] as const;
+type Kind = (typeof kinds)[number];
 
 function focusActions(row: FocusRow, sheet: HomeSheetConfig): RowAction[] {
   const open: RowAction = { id: "open", label: sheet.open, href: row.href };
@@ -25,20 +25,23 @@ function focusActions(row: FocusRow, sheet: HomeSheetConfig): RowAction[] {
 }
 
 /**
- * The Ministry Calendar on the unified phone (the reference's tool screen: search and ••• · chips · flat list): search, All / Events / Tasks chips, then what is
- * coming as record rows opening the existing row sheet. Add event and "Connect calendar" are rows of •••. The Office calendar is mounted once: inline from
+ * The Ministry Calendar on the unified phone (the reference's tool screen: search and ••• · chips · flat list): search, All / Recent chips, then what is
+ * coming as record rows opening the existing row sheet. Events or Tasks only, Add event and "Connect calendar" are rows of •••. The Office calendar is mounted once: inline from
  * 1024px, and on a phone behind "Connect calendar" in the ••• sheet.
  */
 export function HomeCalendarPhone({ rows, sheet, addEventHref, calendar }: { rows: readonly FocusRow[]; sheet: HomeSheetConfig; addEventHref: string | null; calendar: React.ReactNode }) {
   const t = useTranslations("MinistryHome.calendarTab"), shell = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), panel = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
+  const [query, setQuery] = useState(""), [view, setView] = useState<Kind | null>(null), [recent, setRecent] = useState(false);
   const needle = query.trim().toLowerCase();
-  const visible = useMemo(() => rows.filter((row) => {
-    if (view === "events" && row.kind !== "event") return false;
-    if (view === "tasks" && row.kind === "event") return false;
-    return !needle || row.title.toLowerCase().includes(needle);
-  }), [rows, view, needle]);
+  const visible = useMemo(() => {
+    const listed = rows.filter((row) => {
+      if (view === "events" && row.kind !== "event") return false;
+      if (view === "tasks" && row.kind === "event") return false;
+      return !needle || row.title.toLowerCase().includes(needle);
+    });
+    return recent ? listed.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")) : listed;
+  }, [rows, view, needle, recent]);
 
   useEffect(() => {
     if (!open) return;
@@ -61,13 +64,19 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, calendar }: { row
         </div>
         <div {...phoneListSlot("actions")} className="flex items-center gap-1.5">
             <PhoneMoreSheet title={t("title")} actions={[
+              ...kinds.map((kind) => ({ id: kind, label: t(kind), checked: view === kind, onSelect: () => setView(view === kind ? null : kind) })),
               { id: "add", label: t("addEventLabel"), icon: CalendarPlus, href: addEventHref ?? undefined, hidden: !addEventHref },
               { id: "connect", label: t("connect"), icon: CalendarSync, onSelect: () => setOpen(true) },
             ]} />
         </div>
         <div {...phoneListSlot("chips")}>
           <ChipRow label={t("filterLabel")} labelHidden className="mx-0 px-0"
-            chips={chips.map((key) => ({ id: key, label: t(key), active: view === key, onSelect: () => setView(key) }))} />
+            chips={[
+              { id: "all", label: t("all"), active: view === null && !recent, onSelect: () => { setView(null); setRecent(false); } },
+              { id: "recent", label: t("recent"), active: recent, onSelect: () => setRecent(true) },
+              // The kind picked from •••, so it is visible; tapping it clears it.
+              ...(view ? [{ id: view, label: t(view), active: true, onSelect: () => setView(null) }] : []),
+            ]} />
         </div>
         <p data-phone-count {...phoneListSlot("count")} className="sr-only">{t("count", { count: visible.length })}</p>
       </PhoneListHead>
