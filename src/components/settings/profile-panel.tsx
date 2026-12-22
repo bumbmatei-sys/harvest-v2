@@ -67,9 +67,14 @@ function CommunityProfileForm({ slug, communityName, userId, onDirtyChange }: { 
     })();
     return () => { cancelled = true; };
   }, [endpoint, attempt, request, apply]);
+  /** What may be sent, worked out as the request leaves (an earlier save may have changed what is stored): empty rows left out, and while a link is unfinished the stored links, so every other change (visibility above all) still saves. */
+  const sendable = (value: ProfileDraft): ProfileDraft => {
+    const links = value.links.filter((link) => link.label.trim() || link.url.trim());
+    return { ...value, links: hasLinkIssues(linkIssues(links)) ? stored.current.links : links };
+  };
   // The answer updates what is stored, never the fields: the person may have typed more meanwhile.
   const { state: saving, schedule, flush, settle } = useSettingsAutosave<ProfileDraft>(async (value) => {
-    const result = await request<Profile>(endpoint, { method: "PUT", body: { version: version.current, ...normalizeDraft(value) } });
+    const result = await request<Profile>(endpoint, { method: "PUT", body: { version: version.current, ...normalizeDraft(sendable(value)) } });
     if (result.ok) { version.current = result.data.version; stored.current = toDraft(result.data); setSaved(stored.current); return true; }
     if (result.status === 409) setConflict(true); else notify.error(result.error);
     return false;
@@ -96,16 +101,11 @@ function CommunityProfileForm({ slug, communityName, userId, onDirtyChange }: { 
     return () => clearTimeout(timer);
   }, [unfinished, draft.links]);
   const shown = tried ? issues : [];
-  /** What may be sent: empty rows left out, and while a link is unfinished the stored links, so every other change (visibility above all) still saves. */
-  const sendable = (value: ProfileDraft): ProfileDraft => {
-    const links = value.links.filter((link) => link.label.trim() || link.url.trim());
-    return { ...value, links: hasLinkIssues(linkIssues(links)) ? stored.current.links : links };
-  };
   const patch = (next: Partial<ProfileDraft>, now = false) => {
     const value = { ...latest.current, ...next };
     latest.current = value; setDraft(value);
     if (conflict) return;
-    schedule(sendable(value));
+    schedule(value);
     if (now) flush();
   };
   const setLink = (index: number, next: Partial<ProfileDraft["links"][number]>) => patch({ links: latest.current.links.map((link, at) => at === index ? { ...link, ...next } : link) });
@@ -120,7 +120,7 @@ function CommunityProfileForm({ slug, communityName, userId, onDirtyChange }: { 
       return;
     }
     // Enter also tries again after a save that failed.
-    if (!conflict && isDirty(stored.current, latest.current)) schedule(sendable(latest.current));
+    if (!conflict && isDirty(stored.current, latest.current)) schedule(latest.current);
     flush();
   }
   /** Hide (withdraw) and Clear (erase) act on the stored profile; the form then shows what the server kept. */

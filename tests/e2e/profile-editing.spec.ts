@@ -168,6 +168,23 @@ test("profile editing in Settings: every field, links, visibility on the profile
     await saved(ruth, slug, { bio: "Kept after a failed save." });
     await ruth.unroute("**/api/communities/*/profile");
 
+    // ---- A half-typed link added while an edit is still being saved does not put the older links back ---------------------------------------------
+    let release = () => {}, held = false;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await ruth.route("**/api/communities/*/profile", async (route) => { if (route.request().method() === "PUT" && !held) { held = true; await gate; } await route.continue(); });
+    await panel(ruth).getByLabel("Link 2 address").fill("https://example.org/new");
+    await expect.poll(() => held).toBe(true);
+    await addLink(ruth, 3);
+    await panel(ruth).getByLabel("Link 3 label").fill("Half");
+    await panel(ruth).getByLabel("Link 3 label").blur();   // the second save is now waiting behind the first
+    release();
+    await expect(panel(ruth).getByText("Not saved yet")).toBeVisible();
+    await saved(ruth, slug, { links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org/new" }] });
+    await ruth.unroute("**/api/communities/*/profile");
+    await panel(ruth).getByRole("button", { name: "Remove link 3" }).click();
+    await panel(ruth).getByLabel("Link 2 address").fill("https://example.org");
+    await saved(ruth, slug, { links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org" }] });
+
     // ---- Keyboard: Enter in a field saves at once; Tab reaches the reorder buttons -------------------------------------------------------------
     await panel(ruth).getByLabel("Display name").fill("Ruth Adams-Cole");
     await panel(ruth).getByLabel("Display name").press("Enter");
