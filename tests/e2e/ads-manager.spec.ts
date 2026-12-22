@@ -156,6 +156,9 @@ test("ads manager on a phone: campaign cards instead of a table, 44px targets", 
     const account = (await page.locator("[data-ads-phone-account]").boundingBox())!, range = (await page.getByTestId("range-trigger").filter({ visible: true }).boundingBox())!;
     const overlaps = account.x < range.x + range.width && range.x < account.x + account.width && account.y < range.y + range.height && range.y < account.y + account.height;
     expect(overlaps, `overlap at ${width}`).toBe(false);
+    // Nor does the count lie on the last level chip.
+    const chip = await page.getByRole("button", { name: /^Ads( \d+)?$/ }).filter({ visible: true }).first().boundingBox(), total = await page.locator("[data-phone-count]").filter({ visible: true }).boundingBox();
+    if (chip && total) expect(chip.x < total.x + total.width && total.x < chip.x + chip.width && chip.y < total.y + total.height && total.y < chip.y + chip.height, `count over a chip at ${width}`).toBe(false);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `sideways scroll at ${width}`).toBe(true);
     await page.screenshot({ path: `audit-shots/ads-${width}.png` });
   }

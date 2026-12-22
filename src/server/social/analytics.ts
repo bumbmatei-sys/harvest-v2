@@ -251,12 +251,14 @@ function buildReport(rows: { posts:PostPoint[]; account:AccountPoint[]; publicat
 /** Whether the ministry ever connected a social account, under the same gate as the report. The phone dashboard says so in its first paint. */
 export async function hasSocialAccounts(db:Database,user:string,workspace:string,deps:SocialDeps) {
   return withInbox(db,user,workspace,deps,async (tx,tenant) =>
-    (await tx.execute(sql`SELECT 1 FROM social_connections WHERE tenant_id=${tenant} LIMIT 1`)).rows.length>0);
+    (await tx.execute(sql`SELECT 1 FROM social_connections WHERE tenant_id=${tenant} LIMIT 1`)).rows.length>0,"social:analytics");
 }
 
 async function readAnalytics(db:Database,user:string,workspace:string,search:URLSearchParams,
-  deps:SocialDeps=defaultSocialDeps(), requestedPostId?:string) {
+  deps:SocialDeps=defaultSocialDeps(), requestedPostId?:string, statementMs?:number) {
   return withInbox(db,user,workspace,deps,async (tx,tenant) => {
+    // A caller that cannot wait has Postgres stop a slow statement: an abandoned promise would keep the request's database work pending.
+    if (statementMs) await tx.execute(sql`SELECT set_config('statement_timeout',${String(statementMs)},true)`);
     const {input:range,days}=readRange(search);
     const postId=requestedPostId===undefined ? undefined : recordId(requestedPostId);
     const load = async <T extends Record<string,unknown>>(query:SQL) => (await tx.execute<T>(query)).rows;
@@ -339,8 +341,8 @@ async function readAnalytics(db:Database,user:string,workspace:string,search:URL
 }
 
 export async function readSocialAnalytics(db:Database,user:string,workspace:string,search:URLSearchParams,
-  deps:SocialDeps=defaultSocialDeps()) {
-  const report=await readAnalytics(db,user,workspace,search,deps);
+  deps:SocialDeps=defaultSocialDeps(), statementMs?:number) {
+  const report=await readAnalytics(db,user,workspace,search,deps,undefined,statementMs);
   if (!("summary" in report) || !report.summary) throw new Error("ANALYTICS_REPORT_UNAVAILABLE");
   return report;
 }
