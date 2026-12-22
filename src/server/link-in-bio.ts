@@ -72,6 +72,22 @@ async function project(tx: Transaction, row: typeof bioPages.$inferSelect): Prom
 }
 
 type IdentityFacts = { name: string | null; bio: string | null; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null };
+// What a header takes from Settings. The facts are the public ones only; the caller decides what "nothing stored" means.
+const factText = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null;
+/** The page's short text is one line: the same folding 0256 used when it first carried the description over. */
+const factLine = (value: unknown) => factText(value)?.replace(/\s+/g, " ").slice(0, bioLimits.bio).trim() ?? null;
+/** Settings keeps a label and an address; the page knows a fixed list of networks, so other labels are not inherited. */
+const factSocials = (links: unknown): BioDefinition["socials"] => (Array.isArray(links) ? links as { label: string; url: string }[] : [])
+  .flatMap((link) => {
+    const network = bioNetworks.find((known) => known === link.label.toLowerCase()), url = safeHttpsUrl(link.url);
+    return network && url ? [{ network, url }] : [];
+  }).filter((social, at, all) => all.findIndex((other) => other.network === social.network) === at).slice(0, bioLimits.socials);
+async function publicFacts(tx: Transaction, tenantId: string) {
+  const { rows } = await tx.execute<{ field: string; value: unknown }>(sql`select field, value from ministry_profile_fields
+    where tenant_id = ${tenantId} and visibility = 'public' and field in ('name','description','logo','cover','socialLinks')`);
+  return new Map(rows.map((item) => [item.field, item.value]));
+}
+
 export type MinistryIdentity = {
   handle: string; status: "draft" | "published"; visibility: "public" | "unlisted";
   name: string; bio: string; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null;
@@ -90,20 +106,10 @@ export async function ministryIdentity(db: Database, user: string, workspace: st
     const [row] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
     if (!row) return null;
     const parsed = bioDefinitionSchema.safeParse(row.draft), header = parsed.success ? parsed.data : row.draft;
-    const { rows } = await tx.execute<{ field: string; value: unknown }>(sql`select field, value from ministry_profile_fields
-      where tenant_id = ${tenantId} and visibility = 'public' and field in ('name','description','logo','cover','socialLinks')`);
-    const facts = new Map(rows.map((item) => [item.field, item.value]));
-    const text = (field: string) => { const value = facts.get(field); return typeof value === "string" && value.trim() ? value.trim() : null; };
-    const links = facts.get("socialLinks");
+    const facts = await publicFacts(tx, tenantId);
     const settings: IdentityFacts = {
-      // The page's short text is one line: the same folding 0256 used when it first carried the description over.
-      bio: text("description")?.replace(/\s+/g, " ").slice(0, bioLimits.bio).trim() ?? null,
-      name: text("name"), logoFileId: text("logo"), coverFileId: text("cover"),
-      // Settings keeps a label and an address; the page knows a fixed list of networks, so other labels are not inherited.
-      socials: (Array.isArray(links) ? links as { label: string; url: string }[] : []).flatMap((link) => {
-        const network = bioNetworks.find((known) => known === link.label.toLowerCase()), url = safeHttpsUrl(link.url);
-        return network && url ? [{ network, url }] : [];
-      }).filter((social, at, all) => all.findIndex((other) => other.network === social.network) === at).slice(0, bioLimits.socials),
+      name: factText(facts.get("name")), bio: factLine(facts.get("description")), socials: factSocials(facts.get("socialLinks")),
+      logoFileId: factText(facts.get("logo")), coverFileId: factText(facts.get("cover")),
     };
     // A value of the page's own is one a person set on purpose: empty, or the same as Settings, is inherited.
     const same = (list: BioDefinition["socials"]) => list.map((social) => `${social.network} ${social.url}`).sort().join("\n");
@@ -139,10 +145,12 @@ export async function getBioPage(db: Database, user: string, workspace: string):
     if (existing) return project(tx, existing);
     const { rows: [ministry] } = await tx.execute<{ name: string }>(sql`select name from workspaces where tenant_id = ${tenantId}`);
     const name = ministry?.name ?? "";
+    // A new page stores no name while Settings has a public one to follow.
+    const followed = factText((await publicFacts(tx, tenantId)).get("name"));
     const handle = await freeHandle(tx, tenantId, name);
     try {
       await tx.execute(sql`savepoint bio_create`);
-      const [row] = await tx.insert(bioPages).values({ tenantId, handle, draft: emptyBioDefinition(name), createdBy: user }).returning();
+      const [row] = await tx.insert(bioPages).values({ tenantId, handle, draft: emptyBioDefinition(followed ? "" : name), createdBy: user }).returning();
       await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "bio.create", targetId: row.id });
       return project(tx, row);
     } catch (error) {
@@ -225,9 +233,10 @@ export async function transitionBioPage(db: Database, user: string, workspace: s
     if (input.action === "publish") {
       if (current.version !== input.version) throw stale();
       const definition = bioDefinitionSchema.safeParse(current.draft);
-      // The picture may be the page's own or the ministry's public logo from Settings, which the page follows.
-      const logo = await tx.execute(sql`select 1 from ministry_profile_fields where tenant_id = ${tenantId} and field = 'logo' and visibility = 'public'`);
-      const missing = definition.success ? publishIssues(definition.data, { hasPhoto: current.photoFileId !== null || current.profileLogoId !== null || logo.rows.length > 0 }) : [];
+      const facts = await publicFacts(tx, tenantId);
+      // The page is published if what it will show is complete: its own name and picture, or the ones it follows from Settings.
+      const missing = definition.success ? publishIssues({ ...definition.data, name: definition.data.name || factText(facts.get("name")) || "" },
+        { hasPhoto: current.photoFileId !== null || factText(facts.get("logo")) !== null }) : [];
       if (missing.includes("photo")) throw new AccessError(400, message("Errors.linkInBioPhotoMissing"));
       if (!definition.success || missing.length || Object.keys(fieldIssues(definition.data)).length) throw new AccessError(400, message("Errors.linkInBioNotReady"));
       await checkReferences(tx, tenantId, definition.data);
@@ -369,10 +378,12 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
   };
   // A hidden tab, and a tab with nothing to show, never reach the visitor.
   const tabs = shownTabs(definition, definition.blocks).map((t) => ({ ...t, blocks: t.blocks.flatMap(project) })).filter((t) => t.blocks.length > 0);
-  const { tradition, ...fields } = facts.data?.fields ?? {};
-  return { details: { ...fields, denomination: tradition, locations: facts.data?.locations ?? [] }, handle: row.result.handle, ministryName: row.result.ministryName, name: definition.name, bio: definition.bio, tabs, layout: definition.layout, showCover: definition.cover,
+  // Name, links and short text follow Settings while the page stores nothing of its own; read live, so a rename or a hidden fact shows at once.
+  const { tradition, name: factName, socialLinks, ...fields } = facts.data?.fields ?? {};
+  return { details: { ...fields, denomination: tradition, locations: facts.data?.locations ?? [] }, handle: row.result.handle, ministryName: row.result.ministryName, name: definition.name || factText(factName) || `@${row.result.handle}`,
+    bio: definition.bio || (definition.subtitle ? "" : factLine(fields.description) ?? ""), tabs, layout: definition.layout, showCover: definition.cover,
     photoAlign: definition.photoAlign, iconStyle: definition.iconStyle, hasPhoto: row.result.hasPhoto || !!facts.data?.logo, hasCover: definition.cover && (row.result.hasCover || !!facts.data?.cover),
-    scheme: definition.scheme, buttons: definition.buttons, brandTheme: isBrandTheme(row.result.brandTheme) ? row.result.brandTheme : null, socials: definition.socials };
+    scheme: definition.scheme, buttons: definition.buttons, brandTheme: isBrandTheme(row.result.brandTheme) ? row.result.brandTheme : null, socials: definition.socials.length ? definition.socials : factSocials(socialLinks) };
 }
 
 /**

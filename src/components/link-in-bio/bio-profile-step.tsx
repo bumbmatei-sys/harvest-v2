@@ -25,7 +25,16 @@ function ProfileRow({ title, htmlFor, children }: { title: string; htmlFor?: str
 }
 
 /** What Settings holds for the header, public facts only. A page follows it until it sets its own. */
-export type BioSettingsIdentity = { name: string | null; logo: string | null; cover: string | null };
+export type BioSettingsIdentity = { name: string | null; bio: string | null; socials: BioDefinition["socials"]; logo: string | null; cover: string | null };
+
+const socialKey = (list: BioDefinition["socials"]) => list.map((social) => `${social.network} ${social.url}`).sort().join("\n");
+/** A value equal to the public one in Settings counts as following it, and is kept empty so a change there shows on the page. */
+export function followSettings(definition: BioDefinition, settings: BioSettingsIdentity): BioDefinition {
+  return { ...definition,
+    name: definition.name.trim() === settings.name ? "" : definition.name,
+    bio: definition.bio.trim() === settings.bio ? "" : definition.bio,
+    socials: definition.socials.length && socialKey(definition.socials) === socialKey(settings.socials) ? [] : definition.socials };
+}
 
 /** "From your ministry profile": what the page follows, with the way to replace it for this page. */
 function FromProfile({ children, onUseAnother }: { children: ReactNode; onUseAnother: () => void }) {
@@ -49,9 +58,9 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
 }) {
   const t = useTranslations("LinkInBio");
   const [own, setOwn] = useState({ name: false, photo: false, cover: false });
-  const followsName = !own.name && settings.name !== null && definition.name.trim() === settings.name;
+  const followsName = !own.name && settings.name !== null && definition.name === "";
   const followsPhoto = !own.photo && !photo.fileId && settings.logo !== null, followsCover = !own.cover && !cover.fileId && settings.cover !== null;
-  const nameMissing = touched && !definition.name.trim(), photoMissing = touched && !photo.fileId && settings.logo === null;
+  const nameMissing = touched && !definition.name.trim() && settings.name === null, photoMissing = touched && !photo.fileId && settings.logo === null;
   const taken = definition.socials.map((s) => s.network);
   const updateSocial = (index: number, patch: Partial<BioDefinition["socials"][number]>) => setDefinition({ socials: definition.socials.map((s, i) => i === index ? { ...s, ...patch } : s) });
   return <>
@@ -78,12 +87,13 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
         <ProfileRow title={t("profile.name")} htmlFor={followsName ? undefined : "bio-name"}>
           {followsName ? <FromProfile onUseAnother={() => setOwn({ ...own, name: true })}><span id="bio-name" className="break-words text-sm font-medium">{settings.name}</span></FromProfile>
             : <><Field data-invalid={nameMissing || undefined}>
-              <Input id="bio-name" className="min-h-11" maxLength={bioLimits.name} value={definition.name} aria-invalid={nameMissing || undefined} onChange={(e) => setDefinition({ name: e.target.value })} />
+              <Input id="bio-name" className="min-h-11" maxLength={bioLimits.name} placeholder={settings.name ?? undefined} value={definition.name} aria-invalid={nameMissing || undefined} onChange={(e) => setDefinition({ name: e.target.value })} />
               {nameMissing && <FieldError>{t("publishing.checkName")}</FieldError>}</Field>
-              {settings.name !== null && definition.name.trim() !== settings.name && <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => { setOwn({ ...own, name: false }); setDefinition({ name: settings.name! }); }}>{t("profile.useProfile")}</Button>}</>}
+              {settings.name !== null && <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => { setOwn({ ...own, name: false }); setDefinition({ name: "" }); }}>{t("profile.useProfile")}</Button>}</>}
         </ProfileRow>
         <ProfileRow title={t("profile.bio")} htmlFor="bio-bio">
           <Input id="bio-bio" className="min-h-11" maxLength={bioLimits.bioLine} value={definition.bio} onChange={(e) => setDefinition({ bio: e.target.value.replace(/[\r\n]+/g, " ") })} />
+          {!definition.bio && settings.bio && <p className="break-words text-sm text-muted-foreground" data-bio-followed-bio>{t("profile.fromProfileValue", { value: settings.bio })}</p>}
           <p className="text-xs text-muted-foreground" aria-live="polite">{t("profile.bioCount", { count: definition.bio.length, max: bioLimits.bioLine })}</p>
         </ProfileRow>
       </div>
@@ -93,6 +103,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
         {bioIconStyles.map((value) => <Label key={value} htmlFor={`bio-icons-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
           <RadioGroupItem id={`bio-icons-${value}`} value={value} className={tapArea.box} /><NetworkMark network="instagram" colored={value === "color"} />{t(`profile.iconStyles.${value}`)}</Label>)}
       </RadioGroup>
+      {!definition.socials.length && settings.socials.length > 0 && <p className="text-sm text-muted-foreground" data-bio-followed-socials>{t("profile.fromProfileValue", { value: settings.socials.map((social) => t(`networks.${social.network}`)).join(", ") })}</p>}
       <ul className="space-y-3">{definition.socials.map((social, index) => { const bad = touched && issues[`social:${social.network}`]; return <li key={social.network} className="grid items-end gap-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto]" data-bio-social={social.network}>
         <Field><FieldLabel htmlFor={`sn-${index}`}>{t("links.network")}</FieldLabel>
           <NativeSelect id={`sn-${index}`} className="min-h-11 w-full" value={social.network} onChange={(e) => updateSocial(index, { network: e.target.value as typeof social.network })}>

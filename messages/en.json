@@ -10491,7 +10491,8 @@
       },
       "fromProfile": "From your ministry profile",
       "useAnother": "Use another",
-      "useProfile": "Use ministry profile"
+      "useProfile": "Use ministry profile",
+      "fromProfileValue": "From your ministry profile: {value}"
     },
     "links": {
       "heading": "Links",

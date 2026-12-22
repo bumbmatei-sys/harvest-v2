@@ -39,7 +39,7 @@ import { BioTabsEditor } from "@/components/link-in-bio/bio-tabs-editor";
 import { BioBlockRow } from "@/components/link-in-bio/blocks/bio-block-row";
 import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields";
 import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
-import { BioProfileStep, type BioSettingsIdentity } from "@/components/link-in-bio/bio-profile-step";
+import { BioProfileStep, followSettings, type BioSettingsIdentity } from "@/components/link-in-bio/bio-profile-step";
 import { bioHandleLocked, bioIcons, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
   factBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
@@ -119,7 +119,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
 }) {
   const t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
   const endpoint = `/api/workspaces/${tenantId}/link-in-bio`;
-  const initialFields: Fields = { handle: initial.handle, definition: initial.draft };
+  const initialFields: Fields = { handle: initial.handle, definition: followSettings(initial.draft, settings) };
   const [data, setData] = useState(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
@@ -137,7 +137,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   // The page's own picture, else the one Settings holds.
   const photoSrc = data.photoFileId ? photo.url : settings.logo, coverSrc = data.coverFileId ? banner.url : settings.cover;
   const hasPhoto = data.photoFileId !== null || settings.logo !== null;
-  const { definition } = fields, issues = fieldIssues(definition), checklist = publishIssues(definition, { hasPhoto });
+  const { definition } = fields, issues = fieldIssues(definition), checklist = publishIssues({ ...definition, name: definition.name.trim() || settings.name || "" }, { hasPhoto });
   const tabName = (x: BioDefinition["tabs"][number]) => x.label.trim() || (isLegacyTabId(x.id) ? t(`tabs.${x.id}`) : "");
   const tabOptions = definition.layout === "tabs" ? definition.tabs.map((x, i) => ({ id: x.id, name: tabName(x) || t("tabsEditor.untitled", { position: i + 1 }) })) : null;
   // New blocks land on the first tab; Message me, giving and sign-up blocks on Partnership while it exists (as before the rework), else the second tab.
@@ -168,10 +168,11 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   async function save(): Promise<BioOwnerView | null> {
     setTouched(true);
     if (Object.keys(issues).length || handleProblemNow) { setError(t("publishing.checkFields")); return null; }
-    if (!dirty) return data;
+    // A stored copy of a Settings value is saved empty even when nothing else changed, so that it follows.
+    if (!dirty && JSON.stringify(followSettings(data.draft, settings)) === JSON.stringify(data.draft)) return data;
     const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: data.version, handle: fields.handle, definition } });
     if (!result.ok) { fail(result); return null; }
-    setData(result.data); const next = { handle: result.data.handle, definition: result.data.draft }; setSaved(next); setFields(next);
+    setData(result.data); const next = { handle: result.data.handle, definition: followSettings(result.data.draft, settings) }; setSaved(next); setFields(next);
     return result.data;
   }
   async function run(action: "save" | "publish" | "unpublish") {
@@ -237,7 +238,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     });
   }
   const contentIssue = Object.keys(issues).some((key) => !key.startsWith("social:"));
-  const done = { profile: Boolean(definition.name.trim()) && hasPhoto, // About and Service times count only once they have something public to show.
+  const done = { profile: Boolean(definition.name.trim() || settings.name) && hasPhoto, // About and Service times count only once they have something public to show.
     content: definition.blocks.some((b) => !b.hidden && (b.type !== "about" && b.type !== "services" || factBlock(b, facts).length > 0)) && !contentIssue, details: Object.values(facts ?? {}).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)), design: true, publish: published && !data.unpublishedChanges };
   const profileIssue = !done.profile || Object.keys(issues).some((key) => key.startsWith("social:"));
   const stepList = steps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && ((id === "profile" && profileIssue) || (id === "content" && contentIssue) || (id === "publish" && Boolean(handleProblemNow))) }));
@@ -258,7 +259,10 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: published ? "live" as const : "draft" as const, label: t(`status.${phase}`) }, back: { href: `/workspaces/${tenantId}/home`, label: t("back") }, dirty,
     openPage: published ? { href: path, label: t("openPage") } : undefined };
 
-  const view = useMemo(() => draftView(definition, choices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), facts), [definition, choices, ministryName, brandTheme, photoSrc, coverSrc, facts]);
+  // The preview shows what the page will: its own value, else the Settings one.
+  const shown = useMemo(() => ({ ...definition, name: definition.name || settings.name || "", bio: definition.bio || (definition.subtitle ? "" : settings.bio ?? ""),
+    socials: definition.socials.length ? definition.socials : settings.socials }), [definition, settings]);
+  const view = useMemo(() => draftView(shown, choices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), facts), [shown, choices, ministryName, brandTheme, photoSrc, coverSrc, facts]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
     <div className="overflow-hidden rounded-[2rem] border-[6px] border-foreground/80 shadow-sm">

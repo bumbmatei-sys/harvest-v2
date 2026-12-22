@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { bioReservedHandles, emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { blankMinisterProfile } from "../../src/lib/minister-profile";
 import { saveBlogSettings, getBlog } from "../../src/server/blog";
 import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
-import { checkBioHandle, getBioPage, lookupPublicBio, ministryIdentity, transitionBioPage, peekBioHandle, saveBioDraft, setBioVisibility } from "../../src/server/link-in-bio";
+import { checkBioHandle, getBioPage, getPublicBio, lookupPublicBio, ministryIdentity, peekBioHandle, saveBioDraft, setBioVisibility, transitionBioPage } from "../../src/server/link-in-bio";
 import { removeMinisterProfile, saveMinisterProfile } from "../../src/server/minister-profile";
 import { bioIsUnlisted, getPersonAddress, publicPerson, setPersonAddress, setPersonWebPage } from "../../src/server/public-address";
 import { testDatabase } from "../database";
@@ -53,7 +54,7 @@ describe("one namespace of public addresses", () => {
     const variants = ["har-vest", "h-arvest", "supp0rt", "sup-port", "he-lp", "adm-in", "harvest-admin", "harvest-help", "l0gin",
       ...bioReservedHandles.filter((word) => word.length >= 4 && !word.includes("-")).map((word) => `${word.slice(0, 2)}-${word.slice(2)}`)];
     // Harvest's own names are refused inside a longer handle too.
-    variants.push("my-harvestos", "harvestapp-ro", "the-harvest-support", "harvest-team-2", "harvest0s-news");
+    variants.push("harvests", "the-harvest", "theharvest", "theharvests", "my-harvestos", "harvestapp-ro", "the-harvest-support", "harvest-team-2", "harvest0s-news");
     for (const handle of variants) expect([handle, (await checkBioHandle(db(), people.outsider, people.other, handle)).available]).toEqual([handle, false]);
   });
 
@@ -129,6 +130,60 @@ describe("a ministry's identity", () => {
     expect(await ministryIdentity(db(), people.owner, people.tenant)).toMatchObject({ name: "", socials: [], settings: { name: null } });
     expect((await failed(ministryIdentity(db(), people.member, people.tenant)))?.status).toBe(403);
     await header("Synthetic Ministry");
+  });
+});
+
+describe("a published page follows Settings where it stores nothing", () => {
+  const fact = (field: string, value: unknown, visibility = "public") => fixture.admin.query(
+    `insert into ministry_profile_fields (tenant_id, field, value, visibility) values ($1, $2, $3, $4)
+     on conflict (tenant_id, field) do update set value = excluded.value, visibility = excluded.visibility`, [people.other, field, JSON.stringify(value), visibility]);
+  const links = [{ label: "Instagram", url: "https://instagram.com/synthetic" }];
+  const page = () => getPublicBio(db(), otherHandle);
+  let otherHandle = "";
+
+  it("publishes with no name of its own, shows the Settings name, and shows a rename without republishing", async () => {
+    const current = await getBioPage(db(), people.outsider, people.other);
+    otherHandle = current.handle;
+    await fixture.admin.query("insert into ministry_profiles (tenant_id, published) values ($1, true) on conflict (tenant_id) do update set published = true", [people.other]);
+    const file = randomUUID();
+    await fixture.admin.query("insert into bio_files (id, tenant_id, page_id, key, kind, name, mime, size, checksum, status) values ($1, $2, $3, $4, 'photo', 'p.png', 'image/png', 10, $5, 'ready')",
+      [file, people.other, current.id, `workspaces/${people.other}/bio/${current.id}/files/${file}`, "c".repeat(64)]);
+    await fixture.admin.query("update bio_pages set photo_file_id = $1 where id = $2", [file, current.id]);
+    const definition = { ...emptyBioDefinition(), blocks: [{ type: "share" as const, id: "share001", hidden: false, tab: "home" as const, title: "Share" }] };
+    await saveBioDraft(db(), people.outsider, people.other, { version: await version(people.outsider, people.other), definition });
+    // Nothing to follow yet: there is no name to show.
+    await expect(transitionBioPage(db(), people.outsider, people.other, { action: "publish", version: await version(people.outsider, people.other) })).rejects.toMatchObject({ status: 400 });
+    await fact("name", "Settings Name");
+    await fact("description", "Synthetic   description.");
+    await fact("socialLinks", links);
+    await transitionBioPage(db(), people.outsider, people.other, { action: "publish", version: await version(people.outsider, people.other) });
+    expect(await page()).toMatchObject({ name: "Settings Name", bio: "Synthetic description.", socials: [{ network: "instagram", url: links[0].url }] });
+    await fact("name", "Renamed Later");
+    expect((await page())?.name).toBe("Renamed Later");
+  });
+
+  it("drops a fact the moment it is made hidden", async () => {
+    for (const [field, value] of [["name", "Renamed Later"], ["description", "Synthetic description."], ["socialLinks", links]] as const) await fact(field, value, "staff");
+    const view = (await page())!;
+    expect(view).toMatchObject({ name: `@${otherHandle}`, bio: "", socials: [] });
+    expect(JSON.stringify(view)).not.toMatch(/Renamed Later|Synthetic description|instagram/);
+  });
+
+  it("follows the Settings logo while the page has no picture of its own, and drops it when hidden", async () => {
+    await fixture.admin.query("update bio_pages set published_photo_file_id = null where tenant_id = $1", [people.other]);
+    expect((await page())?.hasPhoto).toBe(false);
+    await fact("logo", randomUUID());
+    expect((await page())?.hasPhoto).toBe(true);
+    await fact("logo", randomUUID(), "members");
+    expect((await page())?.hasPhoto).toBe(false);
+  });
+
+  it("keeps a value the page set for itself", async () => {
+    await fact("name", "Settings Name");
+    const definition = { ...emptyBioDefinition("Own Name"), blocks: [{ type: "share" as const, id: "share001", hidden: false, tab: "home" as const, title: "Share" }] };
+    await saveBioDraft(db(), people.outsider, people.other, { version: await version(people.outsider, people.other), definition });
+    await transitionBioPage(db(), people.outsider, people.other, { action: "publish", version: await version(people.outsider, people.other) });
+    expect((await page())?.name).toBe("Own Name");
   });
 });
 
