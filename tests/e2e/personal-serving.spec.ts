@@ -108,4 +108,9 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(rows).toHaveCount(4);
   await expect(page.getByText("Parking help")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sign up" })).toHaveCount(0);
+  // Desktop keeps the same rules: only the person's own shifts.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByText("Parking help")).toHaveCount(0);
+  await expect(rows).toHaveCount(4);
+  await page.screenshot({ path: `${dir}/serving-desktop-1440.png` });
 });
