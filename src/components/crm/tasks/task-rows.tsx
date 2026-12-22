@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CRM_TIME_ZONE } from "@/lib/crm-deals";
+import { useTaskUndo } from "@/components/crm/tasks/use-task-undo";
 import { isOverdue, zonedDay, type TaskPriority, type TaskStatus } from "@/lib/crm-tasks";
 import { Button } from "@/components/ui/button";
 import { defineStatusTones } from "@/lib/status-tone";
@@ -36,6 +37,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
   const format = useFormatter();
   const router = useRouter();
   const crmRequest = useCrmRequest();
+  const { completed } = useTaskUndo(tenantId);
   const [pending, setPending] = useState<Record<string, TaskStatus>>({}), [error, setError] = useState(""), [stale, setStale] = useState(false);
   async function toggle(task: TaskRowData, done: boolean) {
     const status: TaskStatus = done ? "done" : "open";
@@ -46,6 +48,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
       setError(result.error); setStale(result.details?.reason === "stale");
       return;
     }
+    if (done) completed({ id: task.id, status: task.status }, result.data as { version: number; nextTaskId?: string });
     router.refresh();
   }
   const base = `/workspaces/${tenantId}/crm`;

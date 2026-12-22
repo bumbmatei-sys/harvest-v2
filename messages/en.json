@@ -1943,6 +1943,10 @@
     "recordSections": "Deal sections"
   },
   "Tasks": {
+    "undo": "Undo",
+    "deleteTask": "Delete task",
+    "deletedToast": "Task deleted",
+    "completedToast": "Task completed",
     "crm": "Office",
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",

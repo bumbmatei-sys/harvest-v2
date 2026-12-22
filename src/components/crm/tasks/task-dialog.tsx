@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { RecordPicker } from "../record-picker";
+import { useTaskUndo } from "@/components/crm/tasks/use-task-undo";
 import { useCrmRequest } from "../request";
 
 export type Relation = { id: string; label: string } | null;
@@ -41,6 +42,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   const t = useTranslations("Tasks");
   const router = useRouter();
   const crmRequest = useCrmRequest();
+  const { remove } = useTaskUndo(tenantId);
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
   const [stale, setStale] = useState(false), [peek, setPeek] = useState(false);
@@ -62,6 +64,14 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
     setBusy(false);
     if (!result.ok) { setError(result.error); setStale(result.details?.reason === "stale"); return; }
     setOpen(false); router.refresh();
+  }
+  async function destroy() {
+    if (!task) return;
+    setBusy(true); setError("");
+    const refused = await remove(task);
+    setBusy(false);
+    if (!refused) { setOpen(false); setPeek(false); return; }
+    setError(refused.error); setStale(refused.details?.reason === "stale"); setPeek(false); setOpen(true);
   }
   const picker = (kind: "contact" | "company", value: Relation) => {
     const label = kind === "contact" ? t("person") : t("company");
@@ -93,6 +103,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
           {!readOnly && <PhoneSheetClose asChild><Button type="button" size="lg" disabled={sheet.busy} onClick={sheet.onToggle} className={`${sheetButton} bg-foreground text-background hover:bg-foreground/90`}>{sheet.done ? t("markIncomplete") : t("completeAction")}</Button></PhoneSheetClose>}
           {!readOnly && <Button type="button" size="lg" variant="secondary" className={`${sheetButton} border`} onClick={() => { setPeek(false); change(true); }}>{t("editTask")}</Button>}
           <PhoneSheetClose asChild><Button type="button" size="lg" variant="secondary" className={`${sheetButton} border`}>{t("close")}</Button></PhoneSheetClose>
+          {!readOnly && <Button type="button" size="lg" variant="ghost" disabled={busy} onClick={() => void destroy()} className={`${sheetButton} text-destructive hover:text-destructive`}>{t("deleteTask")}</Button>}
         </div>
       </PhoneSheetContent>
     </PhoneSheet> : null;
@@ -130,7 +141,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
           {picker("contact", links.contact)}{picker("company", links.company)}
           <p className="text-xs text-muted-foreground">{t("linkedToHelp")}</p>
         </fieldset>
-        <DialogFooter><DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : task ? t("saveTask") : t("createTask")}</Button></DialogFooter>
+        <DialogFooter>{task && <Button type="button" variant="ghost" disabled={busy} onClick={() => void destroy()} className="text-destructive hover:text-destructive sm:me-auto">{t("deleteTask")}</Button>}<DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : task ? t("saveTask") : t("createTask")}</Button></DialogFooter>
       </form>
     </DialogContent>
   </Dialog>;
