@@ -6668,7 +6668,12 @@
       "general": {
         "regionalPreferences": "Regional preferences",
         "timeZone": "Ministry time zone",
-        "note": "Ministry time zone is used for report periods and labels."
+        "note": "Ministry time zone is used for report periods and labels.",
+        "peopleFeatures": "People features",
+        "organizations": "Organizations",
+        "pipelines": "Pipelines",
+        "peopleFeaturesNote": "Turning one off hides it from menus and search. Nothing is deleted.",
+        "peopleFeaturesFailed": "The change wasn't saved. Try again."
       },
       "fields": {
         "logo": "Logo",

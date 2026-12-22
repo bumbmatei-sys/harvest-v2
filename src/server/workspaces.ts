@@ -68,6 +68,18 @@ export async function updateWorkspaceTimeZone(db: Database, userId: string, work
   });
 }
 
+/** Owners and admins show or hide Organizations and Pipelines. Only menus change: records and their links stay as they are. */
+export async function updateWorkspacePeopleFeatures(db: Database, userId: string, workspace: string, data: unknown) {
+  const change = z.object({ organizations: z.boolean().optional(), pipelines: z.boolean().optional() }).strict()
+    .refine((value) => value.organizations !== undefined || value.pipelines !== undefined, message("Errors.checkTheSuppliedDetails")).parse(data);
+  return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
+    const [row] = await tx.update(workspaces).set({ ...(change.organizations === undefined ? {} : { peopleOrganizations: change.organizations }), ...(change.pipelines === undefined ? {} : { peoplePipelines: change.pipelines }) })
+      .where(eq(workspaces.tenantId, tenantId)).returning();
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.people_features_update", targetId: tenantId, metadata: Object.fromEntries(Object.entries(change).filter(([, on]) => on !== undefined).map(([name, on]) => [name, on ? "on" : "off"])) });
+    return { organizations: row.peopleOrganizations, pipelines: row.peoplePipelines };
+  });
+}
+
 /**
  * One owned ministry per account (founder decision, 17 Dec 2026). Refuses when the person already owns one, except `exceptTenant`.
  * A transaction-scoped advisory lock on the person serializes two requests that would each pass the check. Only the person's own memberships
@@ -89,7 +101,9 @@ export async function createWorkspace(db: Database, userId: string, name: string
     await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount"));
     const tenantId = randomUUID();
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
-    const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId }).returning();
+    const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId,
+      // Staging and test ministries start with every People feature on; elsewhere they start off.
+      ...(process.env.HARVEST_PEOPLE_FEATURES === "all" ? { peopleOrganizations: true, peoplePipelines: true } : {}) }).returning();
     await tx.execute(sql`insert into workspace_members (tenant_id, user_id, role_id) values (${tenantId}::uuid, ${userId}, 'owner')`);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.create", targetId: tenantId });
     return workspace;

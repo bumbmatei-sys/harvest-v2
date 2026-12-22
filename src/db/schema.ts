@@ -127,6 +127,9 @@ export const workspaces = pgTable("workspaces", {
   audience: text("audience").$type<Audience>(),
   // IANA time zone name (validated by the app): CRM report periods and labels are computed in it. Existing ministries read UTC.
   timeZone: text("time_zone").notNull().default("UTC"),
+  // People features (founder decision, 13 Dec 2026): Organizations and Pipelines are off until an owner or admin turns them on. They hide menus only.
+  peopleOrganizations: boolean("people_organizations").notNull().default(false),
+  peoplePipelines: boolean("people_pipelines").notNull().default(false),
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in (${sql.raw(BRAND_THEMES.map((id) => `'${id}'`).join(", "))})`),
