@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronRight, HeartHandshake, Plus } from "lucide-react";
+import { Check, ChevronRight, HeartHandshake, Plus, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -70,7 +71,10 @@ export function PrayerScreen({ initial }: { initial: Row[] }) {
         <PhoneRoundButton label={t("newPrayer")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
       {/* Desktop: the search the phone header offers. */}
-      <Input type="search" className="h-11 max-lg:hidden" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} data-desktop-search="" />
+      <InputGroup className="h-11 max-lg:hidden" data-desktop-search="">
+        <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      </InputGroup>
       <section aria-label={t("todayTitle")} className="rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px] shadow-soft" data-prayer-today>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[17px] font-semibold">{t("todayTitle")}</h2>
