@@ -5396,7 +5396,7 @@ export const ministryLocations = pgTable("ministry_locations", {
   postalCode: text("postal_code"),
   country: text("country").notNull(),
   serviceTimes: jsonb("service_times").$type<string[]>().notNull().default([]),
-  // Services with a day (1 Monday to 7 Sunday), a local time and a name (0293). The free lines above stay readable.
+  // Services with a day (1 Monday to 7 Sunday), a local time and a name (0284). The free lines above stay readable.
   services: jsonb("services").$type<{ day: number; time: string; name: string }[]>().notNull().default([]),
   primary: boolean("is_primary").notNull().default(false),
   visibility: text("visibility", { enum: ["public", "members", "staff"] }).notNull().default("staff"),

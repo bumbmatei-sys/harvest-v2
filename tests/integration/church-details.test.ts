@@ -8,7 +8,7 @@ import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 
-// Pastor's name and services with a day, time and name (0293): shown only when public, kept when a save leaves them out.
+// Pastor's name and services with a day, time and name (0284): shown only when public, kept when a save leaves them out.
 const staff = "cd-staff", owner = "cd-owner", person = "cd-person";
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, version = 0;
 const services = [{ day: 7, time: "10:00", name: "Morning service" }, { day: 3, time: "19:30", name: "Prayer evening" }];
