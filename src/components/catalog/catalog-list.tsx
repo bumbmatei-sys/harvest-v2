@@ -66,7 +66,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     ? row.paid ? [t("offer.course"), row.priceLabel] : [t("offer.freeCourse")]
     : row.paid ? [t("offer.resource"), row.priceLabel] : [t("offer.freeResource")];
   const actions = <div {...phoneListSlot("actions")} className="hidden shrink-0 items-center gap-1 phone-list:flex">
-    <PhoneMoreSheet title={t(kind === "course" ? "coursesTitle" : "productsTitle")} actions={tool.actions} />
+    <PhoneMoreSheet pin={kind === "course" ? "courses" : "store"} title={t(kind === "course" ? "coursesTitle" : "productsTitle")} actions={tool.actions} />
     {add}
   </div>;
 

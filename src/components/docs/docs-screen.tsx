@@ -195,7 +195,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           <InputGroupInput type="search" className="min-h-11" aria-label={t("search")} placeholder={unifiedPhone ? t("phoneSearch") : t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup></div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
           <NotificationsBell tenantId={tenantId} quiet={unifiedPhone} />
-          <PhoneMoreSheet title={t("pageTitle")} label={t("moreActions")} actions={[
+          <PhoneMoreSheet pin="docs" title={t("pageTitle")} label={t("moreActions")} actions={[
             ...tool.actions,
             { id: "import", label: t("import"), icon: Upload, onSelect: () => picker.current?.click(), hidden: !canWrite },
             { id: "drive", label: t("driveImport.button"), icon: CloudDownload, onSelect: () => setDriveOpen(true), hidden: !(canWrite && driveImport) },

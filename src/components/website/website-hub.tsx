@@ -28,9 +28,9 @@ export function WebsiteHub({ rows, publicPage }: { rows: readonly WebsiteRow[]; 
       <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[13px] ps-10" />
     </div>
-    {publicPage && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-      <PhoneMoreSheet title={t("title")} actions={[{ id: "view", label: t("viewPage"), icon: ExternalLink, href: publicPage, external: true }]} />
-    </div>}
+    <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+      <PhoneMoreSheet pin="website" title={t("title")} actions={publicPage ? [{ id: "view", label: t("viewPage"), icon: ExternalLink, href: publicPage, external: true }] : []} />
+    </div>
     <div {...phoneListSlot("chips")}><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={tool.chips} /></div>
     {shown.length
       ? <ToolRows app="website" label={t("title")} rows={shown.map((row) => ({ id: row.id, title: row.title, subtitle: [row.detail], href: row.href, data: { "data-website-row": row.id } }))} />

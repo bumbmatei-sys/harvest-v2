@@ -52,7 +52,7 @@ function CommunitiesPhoneHead({ views, query, onQuery, count, add, unified, view
         <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => onQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
     )}
     {(add || unified) && <div data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1">
-      <PhoneMoreSheet title={t("title")} actions={[...viewActions]} />
+      <PhoneMoreSheet pin="communities" title={t("title")} actions={[...viewActions]} />
       {add && <PhoneRoundButton asChild label={t("newCommunity")} data-list-add><Link href={add} scroll={false}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}</div>}
     <div {...phoneListSlot("chips")}><ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0" chips={unified ? unifiedChips : (["created", "joined"] as const).map((id) => ({ id, label: v(id), href: views[id], active: views.active === id }))} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p>

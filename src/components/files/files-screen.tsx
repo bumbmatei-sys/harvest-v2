@@ -194,7 +194,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
       <div data-list-actions {...phoneListSlot("actions")} className="flex flex-wrap items-center gap-2 phone-list:flex-nowrap phone-list:gap-1">
         {officeEnabled && overview && <SourcesDialog api={api} connections={connections} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} onChanged={() => void refreshOverview()} open={sourcesOpen} onOpenChange={setSourcesOpen} hideTrigger={flatPhone} />}
         <UploadDialog tenantId={tenantId} canUpload={canUpload} open={uploadOpen} onOpenChange={setUploadOpen} />
-        <PhoneMoreSheet title={t("title")} actions={[
+        <PhoneMoreSheet pin="files" title={t("title")} actions={[
           { id: "sources", label: t("sources.open"), icon: Cable, hidden: !(flatPhone && officeEnabled && overview), onSelect: () => setSourcesOpen(true) },
           { id: "list", label: t("detail.list"), icon: List, checked: phoneView === "list", hidden: !flatPhone, onSelect: () => setPhoneView("list") },
           { id: "grid", label: t("detail.grid"), icon: LayoutGrid, checked: phoneView === "grid", hidden: !flatPhone, onSelect: () => setPhoneView("grid") }]} />

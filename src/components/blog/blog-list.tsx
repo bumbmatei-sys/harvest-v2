@@ -141,7 +141,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
           <DropdownMenuItem className="min-h-11" onSelect={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" />{t("settings")}</DropdownMenuItem>
           {counts.published > 0 && <DropdownMenuItem asChild className="min-h-11"><Link href={blogPath(settings.handle)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("viewBlog")}</Link></DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
-      <PhoneMoreSheet title={t("title")} actions={[...tool.actions, { id: "settings", label: t("settings"), icon: Settings2, onSelect: () => setSettingsOpen(true) }, { id: "view", label: t("viewBlog"), icon: ExternalLink, href: blogPath(settings.handle), external: true, hidden: counts.published === 0 }]} />
+      <PhoneMoreSheet pin="website" title={t("title")} actions={[...tool.actions, { id: "settings", label: t("settings"), icon: Settings2, onSelect: () => setSettingsOpen(true) }, { id: "view", label: t("viewBlog"), icon: ExternalLink, href: blogPath(settings.handle), external: true, hidden: counts.published === 0 }]} />
       {rows.length > 0 && <PhoneRoundButton label={t("newArticle")} data-list-add="" disabled={creating} onClick={() => void create()}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     </div>
     {rows.length > 0 && <div {...phoneListSlot("chips")}><ChipRow label={t("tabsLabel")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "published", "draft", "scheduled"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
