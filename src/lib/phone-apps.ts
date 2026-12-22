@@ -1,5 +1,8 @@
-import { AlarmClock, BookOpen, Bookmark, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, ClipboardCheck, Clock, Cloud, DollarSign, FileText, FolderKanban, Globe, GraduationCap, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessageSquare, MessagesSquare, NotebookPen, QrCode, Search, Send, Settings, ShoppingBag, TextCursorInput, UserPlus, UsersRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, BookOpen, Bookmark, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, ClipboardCheck, Clock, Cloud, DollarSign, FileText, FolderKanban, Globe, GraduationCap, HandHeart, Heart, HeartHandshake, Inbox, LayoutGrid, Library, ListChecks, Mail, MessageSquare, MessagesSquare, NotebookPen, QrCode, Search, Send, Settings, ShoppingBag, TextCursorInput, UserPlus, UsersRound, createLucideIcon, type LucideIcon } from "lucide-react";
 import type { CompactGroup } from "./compact-phone-navigation";
+
+/** The dock's Home mark, the path of the founder's navigation reference (a house with a smile). */
+const HomeMark = createLucideIcon("HomeMark", [["path", { d: "M3 10l9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", key: "house" }], ["path", { d: "M8 15q4 4 8 0", key: "smile" }]]);
 
 /**
  * The phone app grid's apps (founder's navigation reference, 19 Dec 2026). The ids are what a person's Home favorites store (home_layouts.favorites, 0263),
@@ -32,7 +35,7 @@ export type PhoneApp = { id: string; /** Key under ComponentsAppShell.phoneApps.
  */
 const presentation: Record<string, { icon: LucideIcon; tone: PhoneTone }> = {
   // One app-colour map for the grid, the Create sheet and Search (founder, 20 Dec 2026): each app its own hue, no two neighbours alike.
-  home: { icon: House, tone: "blue" }, inbox: { icon: Inbox, tone: "teal" }, people: { icon: UsersRound, tone: "blue" },
+  home: { icon: HomeMark, tone: "blue" }, inbox: { icon: Inbox, tone: "teal" }, people: { icon: UsersRound, tone: "blue" },
   projects: { icon: FolderKanban, tone: "gold" }, tasks: { icon: ListChecks, tone: "violet" }, calendar: { icon: Calendar, tone: "orange" },
   finance: { icon: ChartColumn, tone: "green" }, giving: { icon: Heart, tone: "rose" }, social: { icon: Send, tone: "fuchsia" },
   newsletter: { icon: Mail, tone: "sky" }, forms: { icon: TextCursorInput, tone: "indigo" }, communities: { icon: MessagesSquare, tone: "lime" },

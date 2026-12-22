@@ -1989,3 +1989,7 @@ No new kit item. `src/components/calendar/personal-calendar.tsx` uses the person
 Review changes (22 Dec): the founder mockup landscape moved from the onboarding scenes to `src/components/brand/landscape.tsx` (also used by the Continue lesson card); `ToolGroup` now wraps the Home's `HomeGroup`; the Answered tag is `StatusBadge`; Plan a visit is its own sheet (shadcn `Field`, `Input`, `Button`).
 
 Calendar review changes (22 Dec): + and ••• open the Personal event sheet (name, date, time), saved as a private reminder. A location needs a column that reminders do not have yet.
+
+## Phone shell and list pattern match (22 Dec 2026)
+
+No new kit or registry code. Existing shadcn-derived pieces were restyled to the founder's navigation reference. The one new drawing is the dock's Home mark: `createLucideIcon` with the two paths of the mockup's own `home` icon (`src/lib/phone-apps.ts`).

@@ -58,7 +58,7 @@ test("phone header: Home identity, search and customize; a tool's title and page
   const switcher = page.locator("[data-phone-switcher]");
   await expect(switcher.getByRole("heading", { name: "Switch account" })).toBeVisible();
   await dimmed(page);
-  await expect(switcher.getByRole("link", { name: /Personal app/ })).toHaveAttribute("href", "/account/welcome");
+  await expect(switcher.getByRole("link", { name: /Personal · Free/ })).toHaveAttribute("href", "/account/welcome");
   await expect(switcher.getByRole("link", { name: /Grace Community Church/ })).toHaveAttribute("aria-current", "true");
   await expect(switcher.getByRole("link", { name: /Start|Create/ })).toHaveCount(0);
   await expect(switcher.getByText("One account · Two experiences")).toBeVisible();
@@ -158,7 +158,7 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await checks(page, "personal-header-home");
   await row.locator("[data-phone-identity]").click();
   const switcher = page.locator("[data-phone-switcher]");
-  await expect(switcher.getByRole("link", { name: /Personal app/ })).toHaveAttribute("aria-current", "true");
+  await expect(switcher.getByRole("link", { name: /Personal · Free/ })).toHaveAttribute("aria-current", "true");
   // A user with no ministry is offered "Start a ministry", and its Plus is white on the navy tile in both themes (the tile's own foreground token).
   const start = switcher.getByRole("link", { name: /Start a ministry/ });
   await expect(start).toBeVisible();

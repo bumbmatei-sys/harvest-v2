@@ -36,8 +36,7 @@ export function ToolScreen({ search, more, moreTitle, add, children, ...props }:
         {add && <Button type="button" data-list-add="" aria-label={add.label} onClick={add.onClick} className="hidden"><Plus aria-hidden="true" /></Button>}
         <PhoneMoreSheet title={moreTitle} actions={actions} />
       </div>}
-      {/* The phone grid drops children's margins, so the space under the header band is this box's padding. */}
-      <div className="flex min-w-0 flex-col gap-4 max-lg:pt-7">{children}</div>
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
     </PhoneListHead>
   </div>;
 }
@@ -45,7 +44,7 @@ export function ToolScreen({ search, more, moreTitle, add, children, ...props }:
 /** A tool screen's foldable block: the Home's group with a full-width rule. Phones only draw its heading and +; desktop shows the content alone. */
 export function ToolGroup({ title, add, children }: { title: string; add?: { label: string; onClick: () => void }; children: ReactNode }) {
   const [open, setOpen] = useState(true), id = useId();
-  return <div className="-mx-4 [&>section]:px-4 lg:mx-0 lg:[&>section]:border-0 lg:[&>section]:p-0 lg:[&>section>div:first-child]:hidden" data-tool-group="">
+  return <div className="lg:[&>section]:mx-0 lg:[&>section]:border-0 lg:[&>section]:p-0 lg:[&>section>div:first-child]:hidden" data-tool-group="">
     <HomeGroup id={id} title={title} open={open} onOpenChange={setOpen} action={add}>{children}</HomeGroup>
   </div>;
 }

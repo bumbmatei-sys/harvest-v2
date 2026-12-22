@@ -24,7 +24,10 @@ async function shots(page: Page, name: string) {
   await scheme(page, "light");
 }
 async function openGrid(page: Page) {
-  await dock(page).getByRole("button", { name: "Open applications" }).click();
+  const tools = dock(page).getByRole("button", { name: "Open applications" });
+  // The dock is drawn by the server: a tap before React has attached it does nothing, and the dev server is slow to send the script.
+  await expect.poll(() => tools.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  await tools.click();
   await expect(grid(page)).toBeVisible();
 }
 
@@ -45,7 +48,9 @@ test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calend
   await expect(grid(page).getByRole("button", { name: "Serving, coming soon" })).toBeDisabled();
   // Phone rules: 44px tap targets and at least 12px text in the grid.
   for (const box of await grid(page).locator("a, button").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
-  for (const size of await grid(page).locator("li span.truncate").evaluateAll((nodes) => nodes.map((n) => parseFloat(getComputedStyle(n).fontSize)))) expect(size).toBeGreaterThanOrEqual(12);
+  const sizes = await grid(page).locator("[data-app-label]").evaluateAll((nodes) => nodes.map((n) => parseFloat(getComputedStyle(n).fontSize)));
+  expect(sizes.length).toBe(12);
+  for (const size of sizes) expect(size).toBeGreaterThanOrEqual(12);
   await shots(page, "personal-grid-390");
   await page.keyboard.press("Escape");
 

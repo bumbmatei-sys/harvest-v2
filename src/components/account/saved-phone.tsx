@@ -13,6 +13,7 @@ import { useListingHref } from "@/components/discover/item-href";
 import type { DiscoverRowItem } from "@/components/discover/discover-rows";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { useApplicationSettings } from "@/components/personal/application-settings";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import type { SavedPin } from "@/components/account/saved-pins";
@@ -58,9 +59,11 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
   }
 
   const chips = (["all", ...present] as const).map((id) => ({ id, label: t(`chips.${id}`), active: active === id, onSelect: () => setFilter(id) }));
+  const settings = useApplicationSettings("saved");
   const moreActions = [
     { id: "discover", label: t("explore"), icon: Compass, href: "/discover", hidden: !discoverOpen },
     { id: "notes", label: t("notes"), icon: NotebookPen, href: "/account/notes" },
+    settings,
   ];
   return <div data-saved-phone="">
     <ToolScreen search={{ value: query, onChange: setQuery, label: t("searchLabel"), placeholder: t("searchPlaceholder") }} more={moreActions} moreTitle={t("heading")}>
@@ -74,7 +77,7 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
             <Landscape kind={2} className="absolute inset-0 -z-20 size-full" />
             <div aria-hidden="true" data-resume-shade="" className="absolute inset-0 -z-10 bg-linear-to-r from-[var(--ob-cover-shade)] from-0% via-[var(--ob-cover-shade)] via-40% to-transparent to-80%" />
             <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[1.6px]"><BookOpen aria-hidden="true" className="size-4" />{t("continueLesson")}</p>
-            <div className="max-w-[72%]"><p className="font-serif text-[26px] leading-[1.1] break-words">{featured.title}</p>
+            <div className="max-w-[60%]"><p className="font-serif text-[26px] leading-[1.1] break-words">{featured.title}</p>
               <p className="mt-2 text-xs">{t("lessons", { done: featured.completed, total: featured.lessons })}</p></div>
             <Link href={`/courses/${encodeURIComponent(featured.slug)}/learn`} prefetch={false} className="flex min-h-11 items-center gap-1 self-start text-[13px] font-semibold outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-[3px] focus-visible:after:ring-inset focus-visible:after:ring-ring/50">{t("resume")}<ChevronRight aria-hidden="true" className="size-4" /></Link>
           </Card>}

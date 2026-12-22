@@ -2646,7 +2646,7 @@ export const phoneChrome = {
     "--hv-nav": "#fffffffa", "--hv-nav-line": "#e0e3e5", "--hv-nav-icon": "#565c61", "--hv-nav-active-bg": "#e3e6e7", "--hv-nav-active": "#181b1e", "--hv-menu": "#ffffff",
     "--hv-menu-line": "#e6e8eb", "--hv-menu-chosen": "#f1f4f7", "--hv-menu-icon": "#666c73", "--hv-blue": "#1672eb", "--hv-link": "#1165d8", "--hv-search-line": "#e1e4e6", "--hv-search": "#ffffff",
     "--hv-search-ph": "#868b91", "--hv-search-focus": "#9bbce9", "--hv-search-ring": "#1874ed0d", "--hv-search-shadow": "0 1px 2px #00000003", "--hv-filter-on": "#e8f1ff",
-    "--hv-chip": "#62676e", "--hv-chip-active": "#e5e8ea", "--hv-count": "#656a71", "--hv-row-line": "#f0f1f2", "--hv-initial-bg": "#e9f1ff", "--hv-initial": "#3c659e",
+    "--hv-chip": "#62676e", "--hv-chip-active": "#e5e8ea", "--hv-chip-line": "#dfe2e6", "--hv-count": "#656a71", "--hv-row-line": "#f0f1f2", "--hv-initial-bg": "#e9f1ff", "--hv-initial": "#3c659e",
     "--hv-avatar-grad": "linear-gradient(140deg, #8a5f50, #5c4650)", "--hv-avatar-fg": "#ffffff", "--hv-logo-fg": "#ffffff", "--hv-online": "#2fa56d", "--hv-logo-grad": "linear-gradient(145deg, #3a4260, #232b40)", "--hv-logo-line": "#4a5270", "--hv-shade": "#0009", "--hv-handle": "#d9dcdf", "--hv-sheet": "#ffffff", "--hv-field": "#f0f1f3", "--hv-sheet-line": "#e6e8eb", "--hv-close": "#f0f1f3", "--hv-avatar-1": "linear-gradient(145deg, #906e59, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #5a7895, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #7c6d9a, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #4e7e70, #2e554a)", "--hv-fab-shadow": "0 5px 16px #1672eb35",
     "--hv-nav-shadow": "0 4px 20px #0000000a, 0 1px 3px #00000006", "--hv-menu-shadow": "0 12px 40px #17203319, 0 2px 7px #00000008",
     // The app dock and grid (founder's navigation reference, 19 Dec 2026): the mockup is the Original dark theme; these are its light twin on the same structure.
@@ -2660,7 +2660,7 @@ export const phoneChrome = {
     "--hv-nav-active-bg": "var(--accent)", "--hv-nav-active": "var(--foreground)", "--hv-menu": "var(--popover)", "--hv-menu-line": "var(--border)", "--hv-menu-chosen": "var(--accent)",
     "--hv-menu-icon": "var(--muted-foreground)", "--hv-blue": "#3b8bf0", "--hv-link": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-search-line": "var(--border)", "--hv-search": "var(--card)", "--hv-search-ph": "var(--muted-foreground)",
     "--hv-search-focus": "var(--ring)", "--hv-search-ring": "color-mix(in srgb, var(--ring) 30%, transparent)", "--hv-search-shadow": "none", "--hv-filter-on": "color-mix(in srgb, var(--primary) 22%, transparent)",
-    "--hv-chip": "var(--muted-foreground)", "--hv-chip-active": "var(--accent)", "--hv-count": "var(--muted-foreground)", "--hv-row-line": "var(--border)",
+    "--hv-chip": "var(--muted-foreground)", "--hv-chip-active": "var(--accent)", "--hv-chip-line": "var(--border)", "--hv-count": "var(--muted-foreground)", "--hv-row-line": "var(--border)",
     "--hv-initial-bg": "color-mix(in srgb, var(--primary) 18%, transparent)", "--hv-initial": "var(--foreground)", "--hv-avatar-grad": "linear-gradient(140deg, #a57666, #503f48)", "--hv-avatar-fg": "#f6e8df", "--hv-logo-fg": "#ffffff", "--hv-online": "#74c397", "--hv-logo-grad": "linear-gradient(145deg, #39415b, #20283b)", "--hv-logo-line": "#454c62", "--hv-shade": "#0009", "--hv-handle": "#424248", "--hv-sheet": "#19191c", "--hv-field": "#2a2a2e", "--hv-sheet-line": "#303036", "--hv-close": "#29292e", "--hv-avatar-1": "linear-gradient(145deg, #816250, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #506b84, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #70628b, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #467063, #2e554a)",
     "--hv-fab-shadow": "0 5px 16px #3b8bf035", "--hv-nav-shadow": "0 4px 20px #00000040, 0 1px 3px #00000030", "--hv-menu-shadow": "0 12px 40px #00000066, 0 2px 7px #00000030",
     // The dock and grid of the navigation reference (Original dark): the surfaces follow the theme's own tokens, the tile colours are the reference's.
@@ -2683,10 +2683,15 @@ const phoneChromeThemed = { ...phoneChrome.dark,
   "--hv-handle": "var(--border)", "--hv-sheet": "var(--popover)", "--hv-field": "var(--muted)", "--hv-sheet-line": "var(--border)", "--hv-close": "var(--accent)",
   "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)" } as const;
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
+/** The reference's `--bg`, `--card`, `--line`, search fill and header; muted text is a step lighter than its `#99999f` so it keeps 4.5:1 on a card even at 80% opacity. */
+const originalPhoneDark = { "--surface": "#111113", "--surface-card": "#202023", "--surface-raised": "#19191c", "--surface-sunken": "#29292d", "--surface-tint": "#2c2d31",
+  "--border-default": "#2b2b2f", "--text-muted": "#a1a1a7", "--hv-header": "#1b1b1e", "--hv-search-fill": "#29292d", "--hv-chip-active": "#303136", "--hv-chip-line": "#343438" };
 /** Original light carries the mockup's exact values (the default); Original dark and every other palette map onto their semantic tokens. */
 const phoneChromeCss = [
   `:root{${cssVars({ ...phoneChrome.light, ...homeHeroVars(true) })}}`,
   `:root[data-theme="dark"]{${cssVars({ ...phoneChrome.dark, ...homeHeroVars(false) })}}`,
+  // Original dark on the phone shell only: the reference's neutral near-black surfaces (founder's navigation reference). Desktop and the other palettes are unchanged.
+  `@media (max-width: 1023.98px){:root[data-theme="dark"]:not([data-brand-theme]):has([data-unified-phone]),:root[data-theme="dark"][data-brand-theme="${DEFAULT_BRAND_THEME}"]:has([data-unified-phone]){${cssVars(originalPhoneDark)}}}`,
   ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => {
     const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"], "--hv-dock-shadow": phoneChrome.light["--hv-dock-shadow"] } : {};
     return `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars({ ...phoneChromeThemed, ...light })}}`;
