@@ -153,8 +153,6 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-search { display: flex; gap: 8px; align-items: center; background: var(--cp-card); border: 1px solid var(--cp-search-line); border-radius: 13px; padding: 0 13px; margin: 15px 0; color: var(--cp-search-fg); }
 .cp-search .cp-field { min-height: 44px; outline: none !important; border: 0; padding: 12px 0; color: var(--cp-ink); box-shadow: none; background: transparent; }
 .cp-search .cp-svg { width: 18px; }
-.cp-switch { width: 43px; height: 25px; border-radius: 18px; background: var(--cp-switch); padding: 3px; justify-content: flex-start; flex-shrink: 0; }
-.cp-switch.cp-on { background: var(--cp-blue); justify-content: flex-end; }
 .cp-toast { position: fixed; bottom: 95px; left: 50%; transform: translateX(-50%); border-radius: 14px; background: var(--cp-toast); color: var(--cp-toast-fg); padding: 13px 17px; font-size: 13px; z-index: 70; width: max-content; max-width: 90%; text-align: center; }
 .cp-empty { text-align: center; padding: 32px 16px; color: var(--cp-muted); }
 .cp-empty .cp-svg { width: 31px; height: 31px; margin-bottom: 12px; }
@@ -200,8 +198,6 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-link { min-height: 44px; margin-block: -12px; }
 .cp-tap { min-height: 44px; margin-block: -8px; }
 .cp-postfoot .cp-tap { margin-block: -13px; }
-.cp-switch { position: relative; }
-.cp-switch::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }
 @media (min-width: 1024px) { .cp-nav { display: none; } }
 
 /* Chat rooms (channels and private messages): the existing panes take the mockup's look on phones through data attributes. */

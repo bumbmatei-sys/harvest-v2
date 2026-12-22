@@ -53,7 +53,7 @@ test("phone create sheet and global search", async ({ page }) => {
   await expect(create.getByRole("heading", { name: "Create" })).toBeVisible();
   await dimmed(page);
   const height = (await create.boundingBox())!.height;
-  expect(height).toBeGreaterThan(844 * 0.85);
+  expect(Math.round(height)).toBe(Math.round(844 * 0.8)); // founder, 22 Dec: bottom sheets open at 80%
   const rows = create.locator("[data-create-kind]");
   expect(await rows.count()).toBeGreaterThan(3);
   expect(await rows.evaluateAll((nodes) => nodes.every((node) => (node as HTMLAnchorElement).getAttribute("href")?.startsWith("/workspaces/")))).toBe(true);

@@ -128,7 +128,7 @@ function MemberScreen({ ministry, loaded, userId, reload, onOpen }: { ministry: 
             {options.map((value) => <NativeSelectOption key={value} value={value} disabled={value === "guest"}>{roleLabel(m, value)}</NativeSelectOption>)}</NativeSelect>}</CardField>
         </FieldCard>}
       <PhoneSheet open={picking} onOpenChange={setPicking}>
-        <PhoneSheetContent title={t("chooseRole")} closeLabel={m("cancel")}>
+        <PhoneSheetContent fit title={t("chooseRole")} closeLabel={m("cancel")}>
           {options.filter((value) => value !== "guest").map((value) => <PhoneSheetClose key={value} asChild>
             <button type="button" className={phoneSheetOption} aria-pressed={role === value} onClick={() => setRole(value)}><UserRound aria-hidden="true" />{roleLabel(m, value)}<PhoneSheetCheck show={role === value} /></button></PhoneSheetClose>)}
         </PhoneSheetContent>

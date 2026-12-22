@@ -236,7 +236,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
       </>;
     };
     const optionsSheet = <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
-      <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]" data-testid="phone-calendar-options">
+      <SheetContent fit side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]" data-testid="phone-calendar-options">
         <SheetHeader className="flex-row items-center justify-between gap-2"><SheetTitle className="text-[17px]">{t("phone.calendars")}</SheetTitle><SheetDescription className="sr-only">{t("phone.calendarsDescription")}</SheetDescription>
           <Button type="button" variant="ghost" size="responsive" className="me-8" onClick={() => { setVersion((value) => value + 1); setOptionsOpen(false); }} data-testid="refresh"><RotateCw aria-hidden="true" />{t("refresh")}</Button></SheetHeader>
         <div className="space-y-4 px-4 pb-4">{sourceChips}{socialSwitch}<div className="border-t pt-3">{accountChip}</div></div>

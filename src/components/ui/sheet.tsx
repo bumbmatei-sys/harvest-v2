@@ -2,6 +2,8 @@
 import { useTranslations } from "next-intl";
 
 import * as React from "react"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { useSheetSwipe } from "@/components/ui/sheet-swipe"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
@@ -63,6 +65,13 @@ function SheetContent({
   showCloseButton = true,
   showHandle = true,
   overlayClassName,
+  fit = false,
+  busy = false,
+  dirty,
+  ref,
+  onEscapeKeyDown,
+  onInteractOutside,
+  onClickCapture,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -71,8 +80,39 @@ function SheetContent({
   showHandle?: boolean
   /** Restyles the backdrop (the phone sheets dim the page more and blur it). */
   overlayClassName?: string
+  /** Bottom sheets only: as tall as its content (a short menu of a few rows). Otherwise a bottom sheet opens at 80% of the screen. */
+  fit?: boolean
+  /** Bottom sheets only: something is being saved, so the sheet cannot be dismissed. */
+  busy?: boolean
+  /** Bottom sheets only: whether closing would lose work. Left out, the sheet works it out from what was typed into its forms. */
+  dirty?: boolean
 }) {
   const t = useTranslations("ComponentsUiSheet");
+  const bottom = side === "bottom"
+  const [asking, setAsking] = React.useState(false)
+  const closer = React.useRef<HTMLButtonElement>(null)
+  const node = React.useRef<HTMLDivElement | null>(null), back = React.useRef<HTMLElement | null>(null)
+  const { ref: swipeRef, changed, swipe } = useSheetSwipe(bottom, () => {
+    if (mayLeave()) swipe.current?.slideOut(() => closer.current?.click())
+    else swipe.current?.back()
+  })
+  /** Every way of dismissing a bottom sheet asks this first: the X, the backdrop, Escape and the swipe. */
+  function mayLeave() {
+    if (!bottom) return true
+    if (busy) return false
+    if (!(dirty ?? changed())) return true
+    // "Keep editing" returns to where the person was in the sheet.
+    const sheet = node.current, active = document.activeElement
+    back.current = sheet && active instanceof HTMLElement && sheet.contains(active) ? active : sheet
+    setAsking(true)
+    return false
+  }
+  const content = React.useCallback((element: HTMLDivElement | null) => {
+    node.current = element
+    swipeRef(element)
+    if (typeof ref === "function") ref(element)
+    else if (ref) ref.current = element
+  }, [swipeRef, ref])
   return (
     <SheetPortal>
       <SheetOverlay className={overlayClassName} />
@@ -81,16 +121,31 @@ function SheetContent({
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-popover shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
           sheetSideClasses[side],
+          // Phones and tablets only: a bottom sheet on a desktop keeps its own size.
+          bottom && (fit ? "max-lg:max-h-[80dvh]" : "max-lg:h-[80dvh] max-lg:max-h-[80dvh]"),
+          bottom && "overscroll-contain",
           className
         )}
         {...props}
+        ref={content}
+        onEscapeKeyDown={(event) => {
+          // The sheet hears Escape even while the question is open over it: there it means "keep editing".
+          if (asking) { event.preventDefault(); setAsking(false); return }
+          onEscapeKeyDown?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault()
+        }}
+        onInteractOutside={(event) => { onInteractOutside?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
+        onClickCapture={(event) => {
+          onClickCapture?.(event)
+          // React bubbles clicks out of portals too: only ones inside this sheet count.
+          if (event.currentTarget.contains(event.target as Node) && (event.target as Element).closest("[data-sheet-dismiss]") && !mayLeave()) { event.preventDefault(); event.stopPropagation() }
+        }}
       >
         {side === "bottom" && showHandle && (
           <div data-slot="sheet-handle" aria-hidden="true" className="mx-auto -mb-2 mt-2 h-1.5 w-12 shrink-0 rounded-full bg-border" />
         )}
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close className={cn(
+          <SheetPrimitive.Close data-sheet-dismiss="" className={cn(
             "absolute top-[calc(1rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary",
             // Bottom sheets are phone-first: 44px target below 1024px.
             side === "bottom" && "top-2 right-[calc(0.5rem+env(safe-area-inset-right))] flex size-11 items-center justify-center rounded-md lg:size-8"
@@ -98,6 +153,13 @@ function SheetContent({
             <XIcon className="size-4" />
             <span className="sr-only">{t("close")}</span>
           </SheetPrimitive.Close>
+        )}
+        {bottom && (
+          <>
+            <SheetPrimitive.Close ref={closer} data-sheet-closer="" tabIndex={-1} aria-hidden="true" className="hidden" />
+            <ConfirmDialog open={asking} onOpenChange={setAsking} title={t("discardTitle")} description={t("discardBody")} confirmLabel={t("discard")} cancelLabel={t("keepEditing")}
+              returnFocusRef={back} onConfirm={() => { back.current = null; closer.current?.click() }} />
+          </>
         )}
       </SheetPrimitive.Content>
     </SheetPortal>
