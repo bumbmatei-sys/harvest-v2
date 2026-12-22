@@ -8,7 +8,6 @@ import * as schema from "../../src/db/schema";
 import { testDatabase } from "../database";
 import { storageMock } from "../storage-mock";
 import { S3Storage } from "../../src/server/storage/s3";
-import { createContact } from "../../src/server/contacts";
 import { mayContact } from "../../src/server/consent-gate";
 import { runRetentionRules } from "../../src/server/retention-jobs";
 import { runRetention } from "../../src/server/connect-retention";
@@ -67,6 +66,7 @@ const routes = async () => ({
   member: await import("@/app/api/workspaces/[tenantId]/members/[userId]/route"),
   accountDelete: await import("@/app/api/account/delete/route"),
   rights: await import("@/app/api/workspaces/[tenantId]/rights-requests/route"),
+  rightsExport: await import("@/app/api/workspaces/[tenantId]/rights-requests/[requestId]/export/route"),
 });
 let r: Awaited<ReturnType<typeof routes>>;
 
@@ -134,36 +134,52 @@ describe("ministry switching and cross-ministry isolation", () => {
     }
   });
 
-  it("row-level security returns no other-ministry row in any tenant table, and writes reach none", async () => {
+  it("forces row-level security on every table with a ministry column", async () => {
+    const { rows } = await f.admin.query(`select c.relname t from pg_class c join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+      join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+      where c.relkind = 'r' and not (c.relrowsecurity and c.relforcerowsecurity) order by 1`);
+    expect(rows.map((row) => row.t)).toEqual([]);
+  });
+
+  it("returns no other-ministry row, in either direction, in any table where the other ministry has rows", async () => {
     const { rows: tables } = await f.admin.query(`select c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
       join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped where c.relkind = 'r' order by 1`);
-    expect(tables.length).toBeGreaterThan(50);
     const client = await appPool.connect();
-    const leaks: string[] = [];
-    let readable = 0;
+    const leaks: string[] = [], tested = new Set<string>(), testedBothWays = new Set<string>();
+    const directions = [
+      { actor: people.owner, own: world.a.tenantId, other: world.b.tenantId, label: "A reading B" },
+      { actor: people.otherOwner, own: world.b.tenantId, other: world.a.tenantId, label: "B reading A" },
+    ];
     try {
       for (const { t } of tables as { t: string }[]) {
-        await client.query("begin");
-        try {
-          await client.query("select set_config('app.user_id', $1, true), set_config('app.tenant_id', $2, true)", [people.owner, world.a.tenantId]);
-          try {
-            const { rows: [row] } = await client.query(`select count(*)::int as n from public.${t} where tenant_id = $1`, [world.b.tenantId]);
-            readable++;
-            if (row.n > 0) leaks.push(`read ${t} (${row.n})`);
-          } catch (error) { if ((error as { code?: string }).code !== "42501") throw error; }
-        } finally { await client.query("rollback"); }
-        for (const statement of [`update public.${t} set tenant_id = tenant_id where tenant_id = $1`, `delete from public.${t} where tenant_id = $1`]) {
-          await client.query("begin");
-          try {
-            await client.query("select set_config('app.user_id', $1, true), set_config('app.tenant_id', $2, true)", [people.owner, world.a.tenantId]);
-            const result = await client.query(statement, [world.b.tenantId]);
-            if (result.rowCount) leaks.push(`write ${t} (${result.rowCount})`);
-          } catch { /* refused: no grant or a guard */ } finally { await client.query("rollback"); }
+        let ways = 0;
+        for (const { actor, own, other, label } of directions) {
+          // A direction proves something only where the other ministry actually has rows to leak.
+          if (await count(`select count(*) n from public.${t} where tenant_id = $1`, [other]) === 0) continue;
+          ways++;
+          for (const statement of [`select count(*)::int as n from public.${t} where tenant_id = $1`,
+            `update public.${t} set tenant_id = tenant_id where tenant_id = $1`, `delete from public.${t} where tenant_id = $1`]) {
+            await client.query("begin");
+            try {
+              await client.query("select set_config('app.user_id', $1, true), set_config('app.tenant_id', $2, true)", [actor, own]);
+              const result = await client.query(statement, [other]);
+              const reached = statement.startsWith("select") ? result.rows[0].n as number : result.rowCount ?? 0;
+              if (reached > 0) leaks.push(`${label}: ${statement.split(" ")[0]} ${t} (${reached})`);
+            } catch (error) {
+              // Refused outright (no grant, or a guard trigger). A read may only be refused for want of a grant.
+              if (statement.startsWith("select") && (error as { code?: string }).code !== "42501") throw error;
+            } finally { await client.query("rollback"); }
+          }
         }
+        if (ways > 0) tested.add(t);
+        if (ways === 2) testedBothWays.add(t);
       }
     } finally { client.release(); }
-    console.info(`u01 rls: ${tables.length} tenant tables, ${readable} readable by the app role, ${leaks.length} leaks`);
+    const untested = (tables as { t: string }[]).map((row) => row.t).filter((t) => !tested.has(t));
+    console.info(`u01 rls: ${tables.length} tables with a ministry column; ${tested.size} tested with real rows (${testedBothWays.size} both ways); ${untested.length} untested`);
+    console.info(`u01 rls untested: ${untested.join(" ")}`);
     expect(leaks).toEqual([]);
+    expect(tested.size).toBeGreaterThanOrEqual(30);
   });
 });
 
@@ -234,8 +250,10 @@ describe("last-owner protection", () => {
           : [pair.cx, pair.cy].map((cookie) => call(r.accountDelete.POST, "POST", "/api/account/delete", cookie, {}, { confirm: "DELETE" }));
       const statuses = (await Promise.all(requests)).map((response) => response.status);
       outcomes.push(`${kind}:${statuses.sort().join("/")}`);
-      expect(await owners(pair.tenant), `${kind} ${statuses}`).toBeGreaterThanOrEqual(1);
-      expect(statuses.filter((status) => status === 200).length, `${kind} ${statuses}`).toBeLessThanOrEqual(1);
+      // Exactly one goes through; the other is refused (403: no longer a member or an owner; 409: last owner), never a server error.
+      expect(statuses[0], `${kind} ${statuses}`).toBe(200);
+      expect([403, 404, 409], `${kind} ${statuses}`).toContain(statuses[1]);
+      expect(await owners(pair.tenant), `${kind} ${statuses}`).toBe(1);
     }
     console.info(`u01 concurrent owners: ${outcomes.join(", ")}`);
     expect(await count("select count(*) n from workspaces w where not exists (select 1 from workspace_members m where m.tenant_id = w.tenant_id and m.role_id = 'owner')")).toBe(0);
@@ -265,6 +283,16 @@ describe("rights request and erasure", () => {
     const owner = await signIn(people.owner);
     const list = await (await call(r.rights.GET, "GET", `/api/workspaces/${world.a.tenantId}/rights-requests`, owner, { tenantId: world.a.tenantId })).json();
     expect(JSON.stringify(list)).toContain(world.rightsRequest);
+    const update = (body: object) => call(r.rights.PATCH, "PATCH", `/api/workspaces/${world.a.tenantId}/rights-requests`, owner, { tenantId: world.a.tenantId }, body);
+    // Fulfilment is refused until the person's identity is verified; then the one-person export is produced and the request closed.
+    expect((await update({ id: world.rightsRequest, version: 1, verification: "pending", outcome: "fulfilled" })).status).toBe(400);
+    expect((await update({ id: world.rightsRequest, version: 1, verification: "verified", outcome: null })).status).toBe(200);
+    const exported = await call(r.rightsExport.POST, "POST", `/api/workspaces/${world.a.tenantId}/rights-requests/${world.rightsRequest}/export`, owner,
+      { tenantId: world.a.tenantId, requestId: world.rightsRequest });
+    expect(exported.status).toBe(200);
+    expect(await exported.text()).toContain(sentinel.email);
+    expect((await update({ id: world.rightsRequest, version: 2, verification: "verified", outcome: "fulfilled" })).status).toBe(200);
+    expect(await count("select count(*) n from crm_rights_requests where id = $1 and outcome = 'fulfilled' and verification = 'verified'", [world.rightsRequest])).toBe(1);
     const erase = () => call(r.erase.POST, "POST", `/api/workspaces/${world.a.tenantId}/contacts/${world.sentinelContact}/erase`, owner,
       { tenantId: world.a.tenantId, contactId: world.sentinelContact }, { confirm: "erase" });
     const before = await snapshot(f.admin);
@@ -320,8 +348,8 @@ const runLogs = /(_runs|_status)$/;
 describe("retention", () => {
   it("purges what is due once, and a second run changes nothing", async () => {
     await f.admin.query("insert into audit_logs(actor_id,action,created_at) values ($1,'u01.old',now()-interval '13 months'), ($1,'u01.recent',now()-interval '11 months')", [people.owner]);
-    await createContact(state.db as typeof f.db, people.owner, world.a.tenantId, { name: "Synthetic dormant person" });
-    await f.admin.query("update contacts set created_at = now() - interval '30 months', updated_at = now() - interval '30 months' where name = 'Synthetic dormant person'");
+    // Inserted with old dates and no source event, so nothing counts as activity in the last 24 months.
+    await f.admin.query("insert into contacts(tenant_id, name, created_at, updated_at) values ($1, 'Synthetic dormant person', now() - interval '30 months', now() - interval '30 months')", [world.a.tenantId]);
     const worker = new Pool({ connectionString: f.workerURL, max: 1 });
     try {
       const first = await runRetentionRules(worker);
@@ -329,6 +357,8 @@ describe("retention", () => {
       expect(first.filter((run) => run.errorCode)).toEqual([]);
       expect(await count("select count(*) n from audit_logs where action = 'u01.old'")).toBe(0);
       expect(await count("select count(*) n from audit_logs where action = 'u01.recent'")).toBe(1);
+      // The dormant person is flagged for review, never deleted.
+      expect(await count("select count(*) n from retention_contact_reviews v join contacts c on c.tenant_id = v.tenant_id and c.id = v.contact_id where c.name = 'Synthetic dormant person' and v.review_due")).toBe(1);
       const settled = await snapshot(f.admin);
       const second = await runRetentionRules(worker);
       expect((await runRetention(worker))).toMatchObject({ erased: 0, deleted: 0, failed: 0 });
