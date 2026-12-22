@@ -34,7 +34,7 @@ const onAll = 2;
  */
 const order = ["course", "community", "product", "events"] as const;
 /** Rows without lines inside a group, 60px apart (the title keeps a 44px tap band), starting at the heading's edge. */
-const rows = "divide-y-0 [&_[data-slot=item]]:min-h-[60px] [&_[data-slot=item]]:px-0! [&_[data-slot=item]]:py-1.5 [&_[data-slot=item-media]]:size-8";
+const rows = "divide-y-0 [&_[data-slot=item-title]_a]:leading-6 [&_[data-slot=item]]:min-h-[60px] [&_[data-slot=item]]:px-0! [&_[data-slot=item]]:py-1.5 [&_[data-slot=item-media]]:size-8";
 /** A bookmark is a 44px target around an 18px mark: pull it out so the mark ends where the other rows' arrows end. */
 const saveEdge = "[&_[data-slot=item-actions]]:-me-[13px]";
 const viewAll = "my-2 h-12 w-full rounded-[13px] border border-border bg-muted text-sm font-semibold";

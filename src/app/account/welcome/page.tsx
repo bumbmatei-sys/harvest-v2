@@ -7,6 +7,7 @@ import { getAccountProfile } from "@/server/account-profile";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { joinedCommunities } from "@/server/community-joining";
 import { servingShifts } from "@/server/serving-shifts";
+import { homeChurch } from "@/server/home-church";
 import { personalNoticeSummary } from "@/server/personal-notices";
 import { nextPersonalEvent, personalEventList } from "@/server/personal-events";
 import { listPersonalPins } from "@/server/personal-pins";
@@ -94,6 +95,12 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  return <PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame>;
 }
 
+/** The home church row: its name and logo, or null ("Find a church"), also when the read fails. It opens the churches screen until a church has its own page. */
+async function myChurch(db:ReturnType<typeof getDb>,userId:string){
+ const church=await homeChurch(db,userId).catch(()=>null);
+ return church&&{name:church.name,href:"/account/churches",logoUrl:church.logo};
+}
+
 /**
  * The person's next shift in one line, for Home's way to /account/serving; null when they have none, so nobody else sees serving on Home. A failed
  * read leaves the row out. Pending invitations join this once their read exists (Builder 12, `servingMine`).
@@ -177,7 +184,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const model=resolveCompactPhone({mode:"personal",nav,search});
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
-  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?null:undefined} serving={serving}/>;
+  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving}/>;
   if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:body},...blocks.filter((block)=>block.id==="extras")]}/></div>;
   // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
   const hello=await getTranslations("PersonalHome");
