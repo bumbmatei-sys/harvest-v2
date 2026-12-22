@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ChapterText } from "./chapter-text";
+import { ReaderPhoneReference, ReaderPhoneTop } from "./reader-phone-top";
 import { onPage, ReaderToolbar } from "./reader-toolbar";
 import { ReaderSettingsSheet } from "./reader-settings";
 import { VerseActions } from "./verse-actions";
@@ -154,6 +155,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const here = shown ? readerHref(version, shown) : "/bible";
   const pick = (ref: ChapterRef) => `/bible/books?${new URLSearchParams({ v: version, ref: chapterKey(ref) })}`;
   const label = shown ? formatReference(shown) : "";
+  const searchHref = `/bible/search?v=${encodeURIComponent(version)}`, versionsHref = `/bible/versions?${new URLSearchParams({ v: version, ...(shown ? { ref: chapterKey(shown) } : {}) })}`;
   const swipe = {
     onTouchStart: (event: React.TouchEvent) => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; },
     onTouchEnd: (event: React.TouchEvent) => {
@@ -180,12 +182,13 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   return <div className={cn(readingFontVariables, "text-[var(--reading-fg,var(--foreground))] [&_[data-phone-dock]>*:not([data-phone-tabs-slot])]:hidden")} data-bible-reader="" data-reading-font={settings?.font}>
     {/* Phones: the top row is fixed at the top and slides away when scrolling down (immersive reading); desktop keeps it in the column. */}
     <div data-reader-top="" data-scroll-chrome="top" inert={immersive || undefined}
-      className="fixed inset-x-0 top-0 z-30 bg-[var(--reading-bg,var(--background))] pt-[env(safe-area-inset-top)] pr-[calc(1rem+env(safe-area-inset-right))] pl-[calc(1rem+env(safe-area-inset-left))] lg:static lg:bg-transparent lg:p-0">
-      <ReaderToolbar version={version} signedIn={phone.signedIn} onSettings={() => setSettingsOpen(true)}
-        searchHref={`/bible/search?v=${encodeURIComponent(version)}`} versionsHref={`/bible/versions?${new URLSearchParams({ v: version, ...(shown ? { ref: chapterKey(shown) } : {}) })}`} />
+      className="fixed inset-x-0 top-0 z-30 bg-[var(--hv-header)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:static lg:bg-transparent lg:p-0">
+      <ReaderPhoneTop phone={{ ...phone, returnTo: here }} searchHref={searchHref} onSettings={() => setSettingsOpen(true)} />
+      <div className="max-lg:hidden"><ReaderToolbar version={version} signedIn={phone.signedIn} onSettings={() => setSettingsOpen(true)} searchHref={searchHref} versionsHref={versionsHref} /></div>
     </div>
-    <div aria-hidden="true" className="h-16 lg:hidden" />
+    <div aria-hidden="true" className="h-[124px] lg:hidden" />
     <h1 className="sr-only">{label || t("title")}</h1>
+    <div className="mx-auto max-w-[40rem]"><ReaderPhoneReference label={label} chooseLabel={t("chooseChapter", { reference: label })} chapterHref={shown ? pick(shown) : "/bible/books"} version={version} versionsHref={versionsHref} /></div>
     <article className="mx-auto max-w-[40rem] pb-6 break-words" style={style} {...swipe} data-reader-text="">
       {!loaded.length ? <div className="space-y-4" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
         : loaded.map((item) => item.chapter

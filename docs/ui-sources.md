@@ -1989,3 +1989,7 @@ No new kit item. `src/components/calendar/personal-calendar.tsx` uses the person
 Review changes (22 Dec): the founder mockup landscape moved from the onboarding scenes to `src/components/brand/landscape.tsx` (also used by the Continue lesson card); `ToolGroup` now wraps the Home's `HomeGroup`; the Answered tag is `StatusBadge`; Plan a visit is its own sheet (shadcn `Field`, `Input`, `Button`).
 
 Calendar review changes (22 Dec): + and ••• open the Personal event sheet (name, date, time), saved as a private reminder. A location needs a column that reminders do not have yet.
+
+### Match: Bible reader top (22 Dec 2026)
+
+No new kit item. `src/components/bible/reader-phone-top.tsx` composes the shared free phone header (`FreePhoneHeader`), shadcn `Button` and the `PhoneMoreSheet`, as the navigation reference draws every tool screen; the desktop keeps `ReaderToolbar`.
