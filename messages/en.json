@@ -110,7 +110,12 @@
     "yourChangesMayNotHaveBeenSavedTry": "Your changes may not have been saved. Try again.",
     "tryAgain": "Try again",
     "couldNotLoadWorkspaces": "Could not load ministries",
-    "pleaseTryAgainInAMoment": "Please try again in a moment."
+    "pleaseTryAgainInAMoment": "Please try again in a moment.",
+    "goHome": "Go to Home"
+  },
+  "AppNotFound": {
+    "title": "Page not found",
+    "body": "It may have moved, or you may not have access."
   },
   "AppWorkspacesFilesPage": {
     "pageTitle": "Storage"
