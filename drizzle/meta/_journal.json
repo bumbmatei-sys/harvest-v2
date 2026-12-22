@@ -1816,6 +1816,13 @@
       "breakpoints": true
     },
     {
+      "idx": 270,
+      "version": "7",
+      "when": 1797925886051,
+      "tag": "0270_community_join_lock",
+      "breakpoints": true
+    },
+    {
       "idx": 288,
       "version": "7",
       "when": 1797936728199,
