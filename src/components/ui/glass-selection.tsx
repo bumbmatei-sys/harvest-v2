@@ -25,12 +25,14 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
       // An item whose fill is on an inner pill marks that pill `data-glass-target`.
       const part = item ? item.querySelector<HTMLElement>(target ?? "[data-glass-target]") ?? item : item
       if (!part || !part.offsetWidth) { row.removeAttribute("data-glass-on"); setBox(null); return }
-      const at = part.getBoundingClientRect(), from = row.getBoundingClientRect()
+      // Layout offsets, not screen rectangles: a dialog zooming in or a drawer sliding up must not shrink or shift the glass.
+      let left = 0, top = 0
+      for (let node: HTMLElement | null = part; node && node !== row; node = node.offsetParent as HTMLElement | null) { left += node.offsetLeft; top += node.offsetTop }
       // Compact chips and toggle items draw their pill on ::before, smaller than the 44px target.
       const pill = getComputedStyle(part, "::before"), drawn = pill.content !== "none" && pill.display !== "none" && pill.position === "absolute" && pill.borderRadius !== "0px"
       const inset = (side: string) => (drawn ? parseFloat(side) || 0 : 0)
-      const next = { x: at.left - from.left + row.scrollLeft - row.clientLeft + inset(pill.left), y: at.top - from.top + row.scrollTop - row.clientTop + inset(pill.top),
-        width: at.width - inset(pill.left) - inset(pill.right), height: at.height - inset(pill.top) - inset(pill.bottom), radius: drawn ? pill.borderRadius : getComputedStyle(part).borderRadius }
+      const next = { x: left + inset(pill.left), y: top + inset(pill.top), width: part.offsetWidth - inset(pill.left) - inset(pill.right),
+        height: part.offsetHeight - inset(pill.top) - inset(pill.bottom), radius: drawn ? pill.borderRadius : getComputedStyle(part).borderRadius }
       row.setAttribute("data-glass-on", "")
       setBox((was) => (was && was.x === next.x && was.y === next.y && was.width === next.width && was.height === next.height ? was : { ...next, moved: Boolean(was) }))
     }

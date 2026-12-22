@@ -83,3 +83,25 @@ test("desktop switchers: the glass lies under the chosen chip and follows it, li
     await page.screenshot({ path: `${dir}/glass-${theme}-${mode}-1440.png` });
   }
 });
+
+test("inside a shrunken ancestor, as a dialog zooming in, and on the public Discover page, the glass still fits its chip", async ({ page }) => {
+  test.setTimeout(240_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/discover");
+  const row = 'ul:has(> li > [data-chip])', on = '[aria-current="page"], [aria-pressed="true"]';
+  const fit = () => page.locator(row).filter({ visible: true }).first().evaluate((node, selector) => {
+    const glass = node.querySelector<HTMLElement>(":scope > [data-glass-selection]"), chosen = node.querySelector<HTMLElement>(selector as string);
+    if (!glass || glass.hidden || !chosen) return 999;
+    return Math.abs(parseFloat(glass.style.width) - chosen.offsetWidth);
+  }, on);
+  await expect.poll(fit, { timeout: 60_000 }).toBeLessThan(13);
+  const before = await fit();
+  // The page is scaled down and another chip chosen while it is: the glass takes the chip's own size, not its size on screen.
+  await page.addStyleTag({ content: "body { transform: scale(0.8); transform-origin: top left; }" });
+  await page.locator(row).filter({ visible: true }).first().locator("[data-chip]").nth(1).click();
+  await expect(page.locator(row).filter({ visible: true }).first().locator(on)).toHaveCount(1);
+  await expect.poll(fit).toBeLessThan(before + 1.5);
+  await page.addStyleTag({ content: "body { transform: none; }" });
+  await page.screenshot({ path: `${dir}/glass-discover-1440.png` });
+});
