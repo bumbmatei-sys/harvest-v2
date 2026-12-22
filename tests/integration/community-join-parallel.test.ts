@@ -6,7 +6,7 @@ import { users } from "@/db/schema";
 import { enterCommunity, leaveCommunity } from "@/server/community-joining";
 import { moderateMember } from "@/server/community-moderation";
 import { memberInvitation } from "@/server/community-member-invites";
-import { createCommunity } from "@/server/communities";
+import { createCommunity, grantCommunityAccess } from "@/server/communities";
 import { createWorkspace } from "@/server/workspaces";
 import { deleteMyAccount } from "@/server/account-deletion";
 import { testDatabase } from "../database";
@@ -163,4 +163,17 @@ it("lets a removal that already holds the membership finish while that person re
   expect(await joining).toMatchObject({ status: 409 });
   expect((await f.admin.query("select status from community_memberships where community_id = $1 and user_id = $2", [community.id, person])).rows[0].status).toBe("banned");
   await exact(community.id);
+});
+
+// 0282. An owner grants access to someone at the moment of that person's first join through a link: both create the same membership.
+it("takes an owner's grant and the person's first link join at once", async () => {
+  const community = await newCommunity();
+  const tenant = (await f.admin.query("select tenant_id from communities where id = $1", [community.id])).rows[0].tenant_id as string;
+  for (let round = 0; round < 16; round++) {
+    const [person] = await newUsers(1);
+    const results = await Promise.allSettled([community.join(person, true), grantCommunityAccess(many, community.host, tenant, community.id, { userId: person })]);
+    expect(reasons(results), `round ${round}`).toEqual([]);
+    expect((await f.admin.query("select status from community_memberships where community_id = $1 and user_id = $2", [community.id, person])).rows).toEqual([{ status: "active" }]);
+    await exact(community.id);
+  }
 });

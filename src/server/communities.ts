@@ -149,6 +149,8 @@ export async function grantCommunityAccess(db: Database, userId: string, workspa
   const id = z.uuid().parse(communityId);
   return withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId) => {
     await ownCommunity(tx, tenantId, id);
+    // The same lock public.community_enter takes (0282): the person joining at this moment would create the same membership.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('community-person:' || ${id}::uuid::text || ':' || ${input.userId}, 0))`);
     const where = and(eq(communityMemberships.tenantId, tenantId), eq(communityMemberships.communityId, id), eq(communityMemberships.userId, input.userId));
     const [membership] = await tx.select().from(communityMemberships).where(where).for("update");
     if (membership?.status === "banned") throw new AccessError(409, message("Errors.communityMemberBanned"));

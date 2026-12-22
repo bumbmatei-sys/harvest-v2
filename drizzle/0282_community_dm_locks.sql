@@ -18,3 +18,19 @@ BEGIN
     ORDER BY user_id FOR UPDATE;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.community_dm_lock_members(uuid,uuid,text[]) FROM PUBLIC;
+--> statement-breakpoint
+-- An owner granting access while the same person first joins through a link both created the membership: deadlock, or a duplicate key on the
+-- grant. Both now take one lock per community and person before any row lock (the grant in src/server/communities.ts).
+DO $lock$
+DECLARE signature constant text := 'public.community_enter(text,integer,integer,jsonb,boolean,text,uuid)'; definition text;
+  anchor constant text := 'PERFORM set_config(''app.community_definer_tenant'', c.tenant_id::text, true);';
+  added constant text := '
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(''community-person:'' || c.id::text || '':'' || actor, 0));';
+BEGIN
+  definition := pg_catalog.pg_get_functiondef(signature::regprocedure);
+  IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, anchor, '')) <> pg_catalog.length(anchor) THEN
+    RAISE EXCEPTION 'expected one scope line in %', signature;
+  END IF;
+  EXECUTE pg_catalog.replace(definition, anchor, anchor || added);
+END
+$lock$;
