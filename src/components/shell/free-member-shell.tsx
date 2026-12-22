@@ -13,33 +13,6 @@ import { freeRail, type FreeRailId, type FreeRailItem } from "@/lib/navigation";
 /** Which switched-off screens stay out of the rail (`personalAppGates`, read on the server). */
 export type FreeRailGates = Readonly<Record<"connect" | "saved" | "churches" | "communities" | "tools", boolean>>;
 
-/** The answer of this visit, so moving between pages does not ask again. */
-let servesThisVisit: boolean | null = null;
-/**
- * Serving is listed only for a person with a shift now or ahead. Asked after hydration, only where the rail is drawn (from 1024px; phones reach serving
- * from Home) and where the screen is open; a failed read lists nothing and is asked again on the next page.
- */
-function useServes(open: boolean) {
-  const [serves, setServes] = React.useState(false);
-  React.useEffect(() => {
-    if (!open) return;
-    const wide = window.matchMedia("(min-width: 1024px)"), controller = new AbortController();
-    let asked = false;
-    // A window widened to the rail's size asks then.
-    const ask = () => {
-      if (!wide.matches || asked) return;
-      asked = true;
-      if (servesThisVisit !== null) { setServes(servesThisVisit); return; }
-      void fetch("/api/account/serving", { cache: "no-store", signal: controller.signal }).then((response) => (response.ok ? response.json() : null))
-        .then((shifts: { status: string }[] | null) => { if (!shifts) return; servesThisVisit = shifts.some((shift) => shift.status !== "recent"); setServes(servesThisVisit); }).catch(() => undefined);
-    };
-    queueMicrotask(ask);
-    wide.addEventListener("change", ask);
-    return () => { wide.removeEventListener("change", ask); controller.abort(); };
-  }, [open]);
-  return serves;
-}
-
 /**
  * The signed-in member shell on desktop: the community shell's icon rail with everything the phone's dock and app grid reach (`freeRail` in the
  * navigation registry); each name is its tooltip. An item with no built page is shown disabled, as coming soon. Below 1024px the rail is hidden and the
@@ -63,9 +36,9 @@ function RailSignOut() {
   </SidebarMenuItem></SidebarMenu>;
 }
 
-export function FreeMemberShell({ tab, gates, children }: { tab: FreeRailId; gates: FreeRailGates; children: React.ReactNode }) {
+export function FreeMemberShell({ tab, gates, serves, children }: { tab: FreeRailId; gates: FreeRailGates; /** Has a shift now or ahead (read on the server). */ serves: boolean; children: React.ReactNode }) {
   const t = useTranslations("FreeShell"), nav = useTranslations("ComponentsAppShell");
-  const pathname = usePathname(), serves = useServes(gates.tools);
+  const pathname = usePathname();
   const shown = freeRail.filter((def: FreeRailItem) => !def.gate || (def.gate === "serving" ? serves : gates[def.gate]));
   // The page's own address decides what is open; a page outside the list (a course, a creator) marks the tab it was opened under.
   const active = shown.find((def) => def.href && (pathname === def.href || pathname.startsWith(`${def.href}/`)))?.id ?? tab;

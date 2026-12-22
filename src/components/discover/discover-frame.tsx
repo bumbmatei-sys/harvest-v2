@@ -3,6 +3,9 @@ import { FreeMemberShell } from "@/components/shell/free-member-shell";
 import type { FreeRailId } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
+import { freeCatalogEnabled } from "@/server/free-catalog-mode";
+import { optionalSession } from "@/server/page-session";
+import { servingShifts } from "@/server/serving-shifts";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 /**
@@ -11,7 +14,7 @@ import { HarvestLogo } from "@/components/brand/harvest-logo";
  * with no top bar; signed out, a clean logo header with no sidebar. Phones keep the top pill and the bottom dock the caller passes (`phoneHeader`, `after`).
  * A page with its own top bar (a course landing's ministry bar) passes it as `pageHeader`: it stays on desktop beside the rail, and phones show the top pill.
  */
-export function DiscoverFrame({ signedIn, tab, brand, phoneHeader, pageHeader, headerClassName, mainClassName, after, footer, footerClassName, notice = false, titleAligned = false, surfaceClassName, children }: {
+export async function DiscoverFrame({ signedIn, tab, brand, phoneHeader, pageHeader, headerClassName, mainClassName, after, footer, footerClassName, notice = false, titleAligned = false, surfaceClassName, children }: {
   /** Replaces the page's background and text colour (PublicFrame), for the Bible reader's reading themes. */ surfaceClassName?: string;
   signedIn: boolean; /** The page title sits level with the rail logo (signed-in desktop). */ titleAligned?: boolean; tab: FreeRailId; brand: string; phoneHeader?: React.ReactNode;
   /** The page's own top bar, kept on desktop (signed in or not); hidden on phones when there is a phone header. */ pageHeader?: React.ReactNode;
@@ -25,5 +28,8 @@ export function DiscoverFrame({ signedIn, tab, brand, phoneHeader, pageHeader, h
     </>;
   const frame = <PublicFrame personal surfaceClassName={surfaceClassName} notice={notice} footer={footer} footerClassName={footerClassName} wide={signedIn} header={header} headerClassName={cn(headerClassName, signedIn && !pageHeader && "lg:hidden")}
     mainClassName={signedIn && titleAligned ? mainClassName?.replace("lg:py-16", "lg:pt-[1.875rem] lg:pb-16") : mainClassName} after={after}>{children}</PublicFrame>;
-  return signedIn ? <FreeMemberShell tab={tab} gates={personalAppGates()}>{frame}</FreeMemberShell> : frame;
+  // Serving is in the sidebar only for a person with a shift now or ahead, read here with the page so Home and the sidebar share one answer.
+  const session = signedIn && freeCatalogEnabled() ? await optionalSession() : null;
+  const serves = session ? (await servingShifts(session.user.id)).some((shift) => shift.status !== "recent") : false;
+  return signedIn ? <FreeMemberShell tab={tab} gates={personalAppGates()} serves={serves}>{frame}</FreeMemberShell> : frame;
 }

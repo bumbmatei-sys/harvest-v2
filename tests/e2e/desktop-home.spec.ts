@@ -113,6 +113,10 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   await expect(home.locator('[data-home-group="upcomingEvents"] li:visible')).toHaveCount(3);
   await expect(home.locator('[data-home-group="recentlySaved"] li:visible')).toHaveCount(3);
   await expect(home.locator("[data-home-see-all]:visible")).toHaveCount(4);
+  // Compact course rows: the two cards of that row end at about the same height.
+  const learning = (await home.locator('[data-home-group="continueLearning"] ul, [data-home-group="continueLearning"] [data-home-see-all]').last().boundingBox())!,
+    mine = (await home.locator('[data-home-group="myCommunities"] [data-home-see-all]').boundingBox())!;
+  expect(Math.abs(learning.y - mine.y)).toBeLessThanOrEqual(24);
   const verse = (await home.locator("[data-home-verse]").boundingBox())!, side = (await home.locator('[data-home-side="stacked"]').boundingBox())!;
   expect(side.x).toBeGreaterThan(verse.x + verse.width);
   expect(Math.abs(verse.height - side.height)).toBeLessThanOrEqual(2);

@@ -14689,7 +14689,8 @@
       "yourServing": "Your serving",
       "yourServingNext": "Your serving: {line}",
       "servingLine": "{team} · {day} · {time}",
-      "servingNow": "{team} · Now"
+      "servingNow": "{team} · Now",
+      "progressShort": "{done} of {total}"
     },
     "apps": {
       "bible": "Bible",

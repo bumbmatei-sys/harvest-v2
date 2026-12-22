@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { joinedCommunities } from "@/server/community-joining";
-import { listPersonalServing } from "@/server/personal-serving";
+import { servingShifts } from "@/server/serving-shifts";
 import { personalNoticeSummary } from "@/server/personal-notices";
 import { nextPersonalEvent, personalEventList } from "@/server/personal-events";
 import { listPersonalPins } from "@/server/personal-pins";
@@ -71,7 +71,7 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  // A person who owns no ministry can start one here (one owned ministry per account, 17 Dec 2026); the free account menu offers it too on phones.
  const {owns}=await landingFor(db,session.user.id,undefined);
  // Home offers serving only where the Serving page itself is open.
- const serving=communitiesEnabled()&&freeCatalogEnabled()?await nextServing(db,session.user.id):null;
+ const serving=communitiesEnabled()&&freeCatalogEnabled()?await nextServing(session.user.id):null;
  // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
  // FA-3: the + on Home offers what this person can create today (a post in a joined community that lets them post).
  const phone:FreePhoneProps|null=communitiesEnabled()?{unified:unifiedNavEnabled(),apps:personalAppGates(),tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
@@ -98,8 +98,8 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  * The person's next shift in one line, for Home's way to /account/serving; null when they have none, so nobody else sees serving on Home. A failed
  * read leaves the row out. Pending invitations join this once their read exists (Builder 12, `servingMine`).
  */
-async function nextServing(db:ReturnType<typeof getDb>,userId:string){
- const shift=(await listPersonalServing(db,userId).catch(()=>[])).find((item)=>item.status!=="recent");
+async function nextServing(userId:string){
+ const shift=(await servingShifts(userId)).find((item)=>item.status!=="recent");
  if(!shift)return null;
  const t=await getTranslations("PersonalHome.body"),format=await getFormatter(),timeZone=shift.timeZone;
  if(shift.status==="ongoing")return{line:t("servingNow",{team:shift.roleName})};
@@ -162,7 +162,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   // Desktop cards hold up to three rows and then lead to the whole list; the phone Home keeps its own counts.
   const seeAll=(href:string)=><Link href={href} prefetch={false} data-home-see-all="" className="text-muted-foreground hover:text-foreground hidden min-h-11 items-center justify-end text-xs outline-none focus-visible:underline lg:flex">{t("seeAll")}</Link>;
   const groups:PersonalGroup[]=[];
-  if(courses)groups.push({id:"continueLearning",title:b("continueLearning"),node:path?<>{courses.filter((course)=>course.lessons>0&&course.completed<course.lessons).slice(0,3).map((course,index)=><div key={course.slug} className={index?"max-lg:hidden lg:border-t":undefined}><HomeLearningCard course={course}/></div>)}{seeAll("/account/learning")}</>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")} link={{href:"/discover?type=course",label:t("discoverCourses")}}/>});
+  if(courses)groups.push({id:"continueLearning",title:b("continueLearning"),node:path?<>{courses.filter((course)=>course.lessons>0&&course.completed<course.lessons).slice(0,3).map((course,index)=><div key={course.slug} className={index?"max-lg:hidden":undefined}><HomeLearningCard course={course}/></div>)}{seeAll("/account/learning")}</>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")} link={{href:"/discover?type=course",label:t("discoverCourses")}}/>});
   groups.push({id:"myCommunities",title:b("myCommunities"),node:joined.length?<><ul>{joined.slice(0,5).map((community,index)=><li key={community.slug} className={index>2?"lg:hidden":undefined}><HomeLine href={`/communities/${community.slug}/forum`} title={community.name}
    left={<span aria-hidden="true" className="text-[var(--hv-avatar-fg)] flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold" style={{background:`var(--hv-avatar-${avatarTone(community.slug)})`}}>{initials(community.name)}</span>}
    // A count of 1 to 4 stays hidden.
