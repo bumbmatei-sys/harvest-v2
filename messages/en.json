@@ -6636,7 +6636,7 @@
         "public": "Public identity",
         "branding": "Branding",
         "locations": "Locations and service times",
-        "general": "Preferences",
+        "general": "General preferences",
         "social": "Social media links"
       },
       "general": {
@@ -6756,7 +6756,7 @@
       "ministry/public": "Public identity",
       "ministry/branding": "Branding",
       "ministry/locations": "Locations and service times",
-      "ministry/general": "Preferences",
+      "ministry/general": "General preferences",
       "members/member": "Member",
       "members/invitations": "Invitations",
       "members/ownership": "Ownership",
@@ -6772,7 +6772,8 @@
       "modules/social": "Inbox",
       "modules/newsletter": "Newsletter",
       "modules/giving": "Giving",
-      "ministry/social": "Social media links"
+      "ministry/social": "Social media links",
+      "data/danger": "Danger zone"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6916,7 +6917,7 @@
         "ministry/public": "handle address link public page publish description website email phone visibility",
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
-        "ministry/general": "preferences general time zone regional defaults ministry",
+        "ministry/general": "general preferences time zone regional defaults ministry",
         "connections/social": "social media networks instagram facebook accounts connect connected",
         "connections/network": "church network linked churches link unlink request directory",
         "connections/referrals": "referral liaison contact staff linked churches",
@@ -6938,9 +6939,9 @@
         "account": "email language city sign in",
         "appearance": "theme colour color mode dark light night day",
         "notifications": "alerts reminders tasks email push",
-        "calendar": "events subscribe link sync integrations",
+        "calendar": "events subscribe link sync",
         "ministries": "churches organisations switch start new",
-        "privacy": "data download delete account response permissions security",
+        "privacy": "data download delete account response permissions",
         "security": "sign out sessions devices password",
         "ministry": "name rename time zone type church denomination description contact website email phone",
         "plan": "billing usage seats limits subscription",
@@ -6951,7 +6952,8 @@
         "purchases": "receipts orders courses payments",
         "saved": "bookmarks saved posts",
         "help": "support questions faq contact",
-        "ministry/social": "social media links instagram facebook youtube tiktok threads website"
+        "ministry/social": "social media links instagram facebook youtube tiktok threads website",
+        "data/danger": "danger zone transfer ownership export delete"
       }
     },
     "panels": {
@@ -6994,31 +6996,72 @@
         "purchases": "Purchases and receipts",
         "saved": "Saved items",
         "help": "Help and support"
-      }
+      },
+      "dangerIntro": "These actions affect the entire ministry. Review their consequences carefully.",
+      "ownershipGroup": "Ownership",
+      "beforeDeleting": "Before you go",
+      "exportData": "Export ministry data"
     },
     "rootRows": {
-      "ministry": "Ministry profile",
+      "ministry": "Ministry details",
       "members": "Members and access",
-      "preferences": "Preferences",
-      "modules": "Applications",
+      "modules": "Module setup",
       "connections": "Connections",
       "plan": "Plan and usage",
-      "data": "Data and security",
+      "data": "Data management",
       "profile": "Profile",
       "account": "Account",
       "appearance": "Appearance",
       "notifications": "Notifications",
-      "privacy": "Privacy and security",
+      "privacy": "Privacy and permissions",
       "ministries": "My ministries",
-      "integrations": "Integrations",
-      "help": "Help and support"
+      "help": "Help and support",
+      "public": "Public identity",
+      "branding": "Branding",
+      "locations": "Locations and service times",
+      "invitations": "Invitations",
+      "ownership": "Ownership",
+      "general": "General preferences",
+      "finance": "Financial preferences",
+      "payments": "Payment connections",
+      "network": "Church network",
+      "referrals": "Referrals",
+      "billing": "Billing",
+      "audit": "Activity and audit history",
+      "danger": "Danger zone",
+      "communities": "Community profiles",
+      "language": "Language and region",
+      "calendar": "Calendar sync",
+      "security": "Security and devices",
+      "personal-data": "Personal data",
+      "apps": "Connected applications",
+      "purchases": "Purchases and receipts",
+      "legal": "Terms and privacy",
+      "about": "About Harvest"
     },
     "phoneNames": {
-      "privacy": "Privacy and security",
-      "security": "Privacy and security",
-      "calendar": "Integrations"
+      "ministry": "Ministry details",
+      "data": "Data management",
+      "modules": "Module setup"
     },
-    "linked": "{count} linked"
+    "linked": "{count} linked",
+    "rootGroups": {
+      "ministry": "Ministry",
+      "team": "Team",
+      "general": "General",
+      "finance": "Finance",
+      "organization": "Organization",
+      "subscription": "Subscription",
+      "administration": "Administration",
+      "identity": "Identity",
+      "preferences": "Preferences",
+      "privacy": "Privacy",
+      "memberships": "Memberships",
+      "activity": "Activity",
+      "support": "Support",
+      "actions": "Account actions"
+    },
+    "comingSoon": "Coming soon"
   },
   "MembersSettings": {
     "listLabel": "Members",

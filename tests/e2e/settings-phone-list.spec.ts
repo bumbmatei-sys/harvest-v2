@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { Client } from "pg";
+import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -30,7 +31,11 @@ async function audit(page: Page, name: string, phone: boolean) {
     if (phone) expect.soft(await smallTouchTargets(page, { scope: "[data-settings-dialog]", heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
     const result = await new AxeBuilder({ page }).withTags(axeTags).analyze();
     expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    // The two root lists are shot at their full length.
+    const size = page.viewportSize()!;
+    if (name === "list" || name === "personal") await page.setViewportSize({ width: size.width, height: await home(page).evaluate((node) => Math.ceil(node.parentElement!.scrollHeight + node.parentElement!.getBoundingClientRect().top)) });
     await page.screenshot({ path: `${dir}/settings-${name}${phone ? "-390" : ""}-${mode}.png` });
+    await page.setViewportSize(size);
   }
   await scheme(page, "light");
 }
@@ -71,18 +76,42 @@ test("phone settings list: groups and values, a section full screen with back, a
   const box = await settings(page).boundingBox();
   expect([Math.round(box!.width), Math.round(box!.height)]).toEqual([390, 844]);
   await expect(settings(page).getByRole("navigation", { name: "Settings sections" })).toHaveCount(0);
+  await expect(home(page).getByText("Grace Owner", { exact: true })).toBeVisible();
   await expect(home(page).getByText("Grace Community Church", { exact: true }).first()).toBeVisible(); // the Ministry view's profile card shows the ministry; the email shows in the Personal view
   await expect(settings(page).getByRole("button", { name: /photo/i })).toHaveCount(0);
   const labels = async (id: string) => (await group(page, id).locator("[data-slot=item-title]").allInnerTexts());
-  // The founder's seven ministry rows (19 Dec 2026), one list: everything else is inside them.
-  expect(await labels("ministry")).toEqual(["Ministry profile", "Members and access", "Preferences", "Applications", "Connections", "Plan and usage", "Data and security"]);
+  // The reference's sections and rows, in its order.
+  expect(await labels("ministry")).toEqual(["Ministry details", "Public identity", "Branding", "Locations and service times"]);
+  expect(await labels("team")).toEqual(["Members and access", "Invitations", "Ownership"]);
+  expect(await labels("general")).toEqual(["General preferences", "Module setup", "Connections"]);
+  expect(await labels("finance")).toEqual(["Financial preferences", "Payment connections"]);
+  expect(await labels("organization")).toEqual(["Church network", "Referrals"]);
+  expect(await labels("subscription")).toEqual(["Plan and usage", "Billing"]);
+  expect(await labels("administration")).toEqual(["Data management", "Activity and audit history", "Danger zone"]);
+  // A row with nothing behind it yet says so and is not a button or a link.
+  for (const id of ["payments", "billing", "audit"]) {
+    await expect(row(page, id).locator("[data-settings-value]"), id).toHaveText("Coming soon");
+    expect(await row(page, id).evaluate((node) => node.tagName), id).toBe("DIV");
+  }
+  await expect(group(page, "identity")).toHaveCount(0);
   await expect(settings(page).getByRole("tablist", { name: "Settings view" }).getByRole("tab")).toHaveText(["Ministry", "Personal"]);
   await expect(home(page).locator("[data-settings-role]")).toHaveText("Owner");
   await expect(row(page, "ministry").locator("[data-settings-value]")).toHaveText("Church");
   await expect(row(page, "members").locator("[data-settings-value]")).toHaveText("1");
-  for (const id of ["ministry", "members", "preferences", "data"]) expect((await row(page, id).boundingBox())!.height, `${id} row`).toBeGreaterThanOrEqual(44);
+  for (const id of ["ministry", "members", "connections", "data"]) expect((await row(page, id).boundingBox())!.height, `${id} row`).toBeGreaterThanOrEqual(44);
   expect((await settings(page).getByRole("button", { name: "Close", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await audit(page, "list", true);
+
+  // ---- Opening Settings creates nothing: no public page, reserved handle or audit entry ----------------------------------------------------
+  await expect(row(page, "locations").locator("[data-settings-value]")).toHaveText("0");
+  const bio = await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json();
+  expect(bio).toEqual({ handle: null });
+  const admin = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8")).trim() });
+  await admin.connect();
+  try {
+    const counts = await admin.query("select (select count(*)::int from bio_pages where tenant_id=$1) as pages, (select count(*)::int from audit_logs where tenant_id=$1 and action='bio.create') as entries", [tenant]);
+    expect(counts.rows[0]).toEqual({ pages: 0, entries: 0 });
+  } finally { await admin.end(); }
 
   // ---- A section full screen: Members, with the round back button; back returns to the list --------------------------------------------------
   await row(page, "members").click();
@@ -103,13 +132,6 @@ test("phone settings list: groups and values, a section full screen with back, a
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await expect(home(page)).toBeVisible();
 
-  // ---- Preferences is the ministry's general preferences screen, opened from the list, so back returns to the list -------------------------
-  await row(page, "preferences").click();
-  await expect(page).toHaveURL(/[?&]settings=ministry(\/|%2F)general/);
-  await expect(settings(page).getByLabel("Ministry time zone")).toBeVisible();
-  await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
-  await expect(home(page)).toBeVisible();
-
   // ---- Notifications: the task reminder switches, stored by the route the CRM bell uses -------------------------------------------------------
   await settings(page).getByRole("tab", { name: "Personal" }).click();
   await expect(row(page, "appearance").locator("[data-settings-value]")).toHaveText("System");
@@ -126,31 +148,36 @@ test("phone settings list: groups and values, a section full screen with back, a
   await expect(due).toBeChecked();
   await expect.poll(async () => (await preferences(page, tenant)).due).toBe(true);
   expect((await preferences(page, tenant)).overdue).toBe(true);
-  // ---- Privacy and security is one screen: the permissions and personal data, then the account access --------------------------------------
+  // ---- Security and Privacy and data hold what the old Account group did ------------------------------------------------------------------
+  await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
+  await settings(page).getByRole("tab", { name: "Personal" }).click();
+  await row(page, "security").click();
+  expect(await settings(page).locator("[data-settings-row]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-settings-row")))).toEqual(["email", "sign-out", "sign-out-everywhere"]);
+  await audit(page, "security", true);
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await settings(page).getByRole("tab", { name: "Personal" }).click();
   await row(page, "privacy").click();
-  await expect(settings(page).getByTestId("settings-back-bar")).toContainText("Privacy and security");
-  await expect(row(page, "sign-out-everywhere")).toBeVisible();
-  await audit(page, "security", true);
   await row(page, "personal-data").click();
   await expect(row(page, "delete-account")).toHaveAttribute("href", "/account/delete");
   await expect(row(page, "delete-account").locator("[data-slot=item-title]")).toHaveClass(/text-destructive/);
-  await settings(page).getByRole("button", { name: "Privacy and security", exact: true }).click();
+  await settings(page).getByRole("button", { name: "Privacy and permissions", exact: true }).click();
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
-  // Old links to the Security section open the same screen.
-  await page.goto(`${root}/crm/people?settings=security`); await ready(page);
-  await expect(row(page, "personal-data")).toBeVisible();
-  await expect(row(page, "sign-out-everywhere")).toBeVisible();
-  await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
-  // ---- The Personal view: the founder's eight rows with Sign out as a plain action under them; search finds a nested screen -----------------
+  // ---- The Personal view: the reference's sections and rows, no ministry ones; a search finds any row ---------------------------------------
   await settings(page).getByRole("tab", { name: "Personal" }).click();
-  expect(await labels("personal")).toEqual(["Profile", "Account", "Appearance", "Notifications", "Privacy and security", "My ministries", "Integrations", "Help and support"]);
-  await expect(home(page).locator("[data-settings-signout]")).toHaveText("Sign out");
+  expect(await labels("identity")).toEqual(["Profile", "Account", "Community profiles"]);
+  expect(await labels("preferences")).toEqual(["Appearance", "Notifications", "Language and region", "Calendar sync"]);
+  expect(await labels("privacy")).toEqual(["Privacy and permissions", "Security and devices", "Personal data"]);
+  expect(await labels("memberships")).toEqual(["My ministries", "Connected applications"]);
+  expect(await labels("activity")).toEqual(["Purchases and receipts"]);
+  expect(await labels("support")).toEqual(["Help and support", "Terms and privacy", "About Harvest"]);
+  expect(await labels("actions")).toEqual(["Sign out", "Delete account"]);
+  await expect(row(page, "delete-account")).toHaveAttribute("href", "/account/delete");
   await expect(home(page).getByText(email, { exact: true }).first()).toBeVisible();
   await expect(group(page, "ministry")).toHaveCount(0);
   await audit(page, "personal", true);
   await settings(page).getByRole("button", { name: "Search settings", exact: true }).click();
+  await page.getByPlaceholder("Find a setting").fill("terms");
+  await expect(page.locator('[data-settings-row="result-row-legal"]')).toContainText("Coming soon");
   await page.getByPlaceholder("Find a setting").fill("billing");
   await page.getByRole("button", { name: "Plan and usage", exact: true }).click();
   await expect(page).toHaveURL(/[?&]settings=plan/);
@@ -180,7 +207,8 @@ test("phone settings list: groups and values, a section full screen with back, a
   await ruth.page.goto(`${root}/crm/people?settings=home`); await ready(ruth.page);
   await expect(home(ruth.page)).toBeVisible();
   await expect(group(ruth.page, "ministry")).toHaveCount(0);
-  await expect(group(ruth.page, "personal")).toBeVisible();
+  await expect(group(ruth.page, "identity")).toBeVisible();
+  await expect(group(ruth.page, "support")).toBeVisible();
   await expect(ruth.page.locator("[data-settings-views]")).toHaveCount(0);
   await ruth.context.close();
   expect(errors).toEqual([]);

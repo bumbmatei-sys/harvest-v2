@@ -46,10 +46,9 @@ type Props = {
 export function SettingsDialog({ open, section, screen, item, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
   const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery);
   const list = phone && home, detail = phone && !home;
-  // On a phone Privacy and Security are one screen and calendar sync is Integrations (the founder's eight personal rows); desktop keeps its own sections.
-  const combined = phone && (section === "security" || (section === "privacy" && !screen));
-  const phoneName = (id: SettingsSectionId) => id === "privacy" || id === "security" || id === "calendar" ? t(`phoneNames.${id}`) : t(`sectionNames.${id}`);
-  // A screen opened from the root list (Preferences) goes back to the list; opened from inside its section it goes back there.
+  // Full-screen headers say what the root row says.
+  const phoneName = (id: SettingsSectionId) => phone && (id === "ministry" || id === "data" || id === "modules") ? t(`phoneNames.${id}`) : t(`sectionNames.${id}`);
+  // A screen opened from the root list goes back to the list; opened from inside its section it goes back there.
   const [rootKey, setRootKey] = useState<string | null>(null), fromRoot = screen !== null && item === null && rootKey === `${section}/${screen}`;
   // The view (Ministry or Personal) the list shows: a ministry's, while one is open; a section of the other view opens that view, so a deep link or a search result lands where it belongs.
   const [itemTitle, setItemTitle] = useState<string | null>(null), hasMinistry = sections.some((item) => item.group === "ministry"), [chosen, setChosen] = useState<SettingsContext>(hasMinistry ? "ministry" : "personal"), [searching, setSearching] = useState(false);
@@ -97,17 +96,16 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "notifications" && <NotificationsPanel shell={shell} />}
           {section === "calendar" && <CalendarScreen />}
           {section === "ministries" && <MinistriesScreens currentTenantId={shell.tenantId} item={item} onTitle={setItemTitle} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "privacy" && screen === "data" && <PersonalDataScreen shell={shell} />}
-          {((section === "privacy" && !screen) || (combined && section === "security")) && <PrivacyPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
-          {(section === "security" || (combined && section === "privacy")) && <div className={cn(combined && "mt-5")}><SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} /></div>}
+          {section === "privacy" && (screen === "data" ? <PersonalDataScreen shell={shell} /> : <PrivacyPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
+          {section === "security" && <SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "data" && shell.tenantId && <DataPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "saved" && <PersonalLinksPanel kind="saved" />}
           {section === "help" && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
     </DialogContent>
-    <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} onSelect={(next) => guard(() => onSection(next))} />
+    <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} phoneShell={phone ? shell : null} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
   </Dialog></ReferenceChrome.Provider>;
