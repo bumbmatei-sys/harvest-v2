@@ -197,7 +197,7 @@
     /* A tool screen's own space under the band (pt-7) would be 44px; the ministry lists keep 16px. */
     [data-phone-shell="list"][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"]) > .max-lg\:pt-7 { padding-top: 0; }
     /* Under a pinned header or list search, keyboard focus still scrolls into view. */
-    :root:has(.phone-header-curve) { scroll-padding-top: 80px; }
+    :root:has(.phone-header-curve):not(:has([data-bible-reader])) { scroll-padding-top: 80px; }
     :root:has(header.phone-header-curve ~ main [data-phone-list-head]) { scroll-padding-top: 160px; }
     [data-unified-phone] > main:has([data-phone-list-head]) { scroll-padding-top: 104px; }
   }
