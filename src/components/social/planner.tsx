@@ -86,10 +86,10 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
 
   // Range: the visible grid for Calendar; two months back and ten ahead for Queue (the server allows a year).
   const range = useMemo(() => {
-    if (view === "queue") return { from: addDays(new Date(), -60), to: addDays(new Date(), 300) };
+    if (view === "queue") return { from: addDays(now, -60), to: addDays(now, 300) };
     if (mode === "week") return { from: weekStart, to: addDays(weekStart, 7) };
     return { from: startOfWeek(startOfMonth(month), { weekStartsOn: 0 }), to: addDays(endOfWeek(endOfMonth(month), { weekStartsOn: 0 }), 1) };
-  }, [view, mode, weekStart, month]);
+  }, [view, mode, weekStart, month, now]);
   const rangeKey = `${range.from.toISOString()}|${range.to.toISOString()}`;
   useEffect(() => {
     if (data.state !== "ready" || view === "publish") return;
