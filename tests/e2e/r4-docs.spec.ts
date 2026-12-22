@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -72,6 +73,7 @@ test("Docs on unified phones: flat ItemGroup rows, folders, chips, search, and M
   await expect(chips.getByRole("button")).toHaveText(["All", "Recent", "Favorites"]);
 
   await audit(page, "docs");
+  await expectToolScreen(page, "Docs");
 
   // Rows end in a chevron; the star is in the row's actions (a long press, or this keyboard button). Archived and Trash are ••• filters.
   await main.getByRole("button", { name: "Actions for Sunday Order" }).press("Enter");
