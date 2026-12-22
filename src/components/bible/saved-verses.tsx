@@ -29,7 +29,7 @@ export function SavedVerses() {
     let live = true;
     const timer = window.setTimeout(async () => {
       const [found, all] = await Promise.all([client.personal.listSaved({ kinds: filter === "all" ? undefined : [filter], query }), client.personal.listSaved()]);
-      const withText = await Promise.all(found.map(async (item) => ({ item, text: item.kind === "reflection" ? item.text : textOf(await client.getVerses(item.version, item.range)) })));
+      const withText = await Promise.all(found.map(async (item) => ({ item, text: item.kind === "reflection" ? item.text : textOf(await client.getVerses(item.version, item.range).catch(() => [])) })));
       if (live) { setItems(withText); setAny(all.length > 0); }
     }, 150);
     return () => { live = false; window.clearTimeout(timer); };
