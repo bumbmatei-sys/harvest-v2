@@ -63,13 +63,14 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
       dueAt: String(form.get("due") ?? ""), assigneeUserId: String(form.get("assignee") ?? ""),
       contactId: links.contact?.id ?? null, companyId: links.company?.id ?? null, opportunityId: links.deal?.id ?? null,
       ...(picked ? { repeat: picked } : {}),
+      // The checklist and repeat came from their own read: save under the older of the two versions, so a change in between is refused, not overwritten.
       // A new task takes the titles; an edit sends the whole list, only when it was changed.
-      ...(edited ? { subtasks: task ? edited.filter((item) => item.title.trim()).map((item) => ({ ...(item.id ? { id: item.id } : {}), title: item.title.trim(), done: item.done }))
+      ...(edited && (!task || detail) ? { subtasks: task ? edited.filter((item) => item.title.trim()).map((item) => ({ ...(item.id ? { id: item.id } : {}), title: item.title.trim(), done: item.done }))
         : edited.map((item) => item.title.trim()).filter(Boolean) } : {}),
     };
     setBusy(true);
     const result = task
-      ? await crmRequest(`/api/workspaces/${tenantId}/crm/tasks/${task.id}`, { method: "PATCH", body: { ...body, version: task.version } })
+      ? await crmRequest(`/api/workspaces/${tenantId}/crm/tasks/${task.id}`, { method: "PATCH", body: { ...body, version: (picked || edited) && detail ? Math.min(task.version, detail.version) : task.version } })
       : await crmRequest(`/api/workspaces/${tenantId}/crm/tasks`, { method: "POST", body });
     setBusy(false);
     if (!result.ok) { setError(result.error); setStale(result.details?.reason === "stale"); return; }
@@ -128,23 +129,24 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
       : <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
     {peekSheet}
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
-    <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
+    <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-xl sm:max-w-[520px]">
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription")}</DialogDescription></DialogHeader>
       {/* Phones: every field and button is a 44px target (the dialog sits outside the compact content region). */}
       <form onSubmit={submit} className="space-y-4 max-lg:[&_input]:h-11 max-lg:[&_select]:h-11 max-lg:[&_button]:min-h-11">
         {error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">{error}{stale && <Button type="button" size="sm" variant="outline" onClick={() => { setOpen(false); router.refresh(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="task-title">{t("title")}</FieldLabel><Input id="task-title" name="title" required maxLength={200} defaultValue={task?.title ?? ""} autoFocus /></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           <Field className="gap-2"><FieldLabel htmlFor="task-due">{t("due")}</FieldLabel><Input id="task-due" name="due" type="datetime-local" defaultValue={due} required={!!repeat && repeat !== "none"} aria-describedby="task-due-help" />
             <FieldDescription id="task-due-help" className="text-xs">{t("dueHelp")}</FieldDescription></Field>
           <Field className="gap-2"><FieldLabel htmlFor="task-priority">{t("priority")}</FieldLabel>
             <NativeSelect id="task-priority" name="priority" defaultValue={task?.priority ?? "none"} className="w-full">
               {taskPriorities.map((value) => <NativeSelectOption key={value} value={value}>{t(`priorities.${value}`)}</NativeSelectOption>)}
             </NativeSelect></Field>
-          <Field className="gap-2 sm:col-span-2"><FieldLabel htmlFor="task-repeat">{t("repeat")}</FieldLabel>
+          {/* A finished task has no next time. */}
+          {detail?.status !== "done" && <Field className="gap-2 sm:col-span-2"><FieldLabel htmlFor="task-repeat">{t("repeat")}</FieldLabel>
             <NativeSelect id="task-repeat" value={repeat ?? "none"} disabled={repeat === null} onChange={(event) => setPicked(event.target.value as TaskRepeat)} className="w-full">
               {taskRepeats.map((value) => <NativeSelectOption key={value} value={value}>{t(`repeats.${value}`)}</NativeSelectOption>)}
-            </NativeSelect></Field>
+            </NativeSelect></Field>}
           <Field className="gap-2 sm:col-span-2"><FieldLabel htmlFor="task-assignee">{t("assignee")}</FieldLabel>
             <NativeSelect id="task-assignee" name="assignee" defaultValue={task ? task.assigneeUserId ?? "" : currentUserId} className="w-full">
               <NativeSelectOption value="">{t("unassigned")}</NativeSelectOption>

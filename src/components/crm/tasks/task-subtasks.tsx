@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, X } from "lucide-react";
@@ -12,18 +12,30 @@ import { useCrmRequest } from "../request";
 
 export type Subtask = { id?: string; title: string; done: boolean };
 /** What a task holds beyond its list row: the checklist and how it repeats. */
-export type TaskDetail = { version: number; repeat: TaskRepeat; subtasks: (Subtask & { id: string })[] };
+export type TaskDetail = { version: number; status: string; repeat: TaskRepeat; subtasks: (Subtask & { id: string })[] };
 
-/** Reads them when `open`; null while loading or after a refusal (so nothing is ever saved over a checklist that was not read). */
+/**
+ * Reads them when `open`. Null while loading, after a refusal and once closed, so an earlier read is never edited or saved: a new read clears
+ * the old one first, and only the latest answer counts.
+ */
 export function useTaskDetail(tenantId: string, taskId: string | null, open: boolean) {
   const crmRequest = useCrmRequest();
   const [detail, setDetail] = useState<(TaskDetail & { taskId: string }) | null>(null), [failed, setFailed] = useState("");
+  const latest = useRef(0);
   const read = useCallback(async () => {
     if (!taskId) return;
+    const ticket = ++latest.current;
+    setDetail(null); setFailed("");
     const result = await crmRequest<TaskDetail>(`/api/workspaces/${tenantId}/crm/tasks/${taskId}`, { method: "GET" });
-    if (result.ok) { setDetail({ ...result.data, taskId }); setFailed(""); } else setFailed(result.error);
+    if (ticket !== latest.current) return;
+    if (result.ok) setDetail({ ...result.data, taskId }); else setFailed(result.error);
   }, [crmRequest, tenantId, taskId]);
-  useEffect(() => { if (open) void Promise.resolve().then(read); }, [open, read]);
+  useEffect(() => {
+    if (!open) return;
+    const reads = latest;
+    void Promise.resolve().then(read);
+    return () => { reads.current++; setDetail(null); };
+  }, [open, read]);
   return { detail: detail && detail.taskId === taskId ? detail : null, failed, reload: read, setDetail };
 }
 
@@ -33,12 +45,12 @@ export function SubtaskFields({ value, onChange }: { value: Subtask[]; onChange:
   return <Field className="gap-2"><FieldLabel>{t("subtasks")}</FieldLabel>
     {value.map((item, index) => <div key={item.id ?? `new-${index}`} className="flex items-center gap-2">
       {/* 44px hit area around the small box. */}
-      <label className="flex size-11 shrink-0 items-center justify-center lg:size-9"><Checkbox className="size-5 rounded-full" aria-label={t("subtaskDone", { number: index + 1 })} checked={item.done} onCheckedChange={(checked) => onChange(value.map((other, at) => at === index ? { ...other, done: checked === true } : other))} /></label>
+      <label className="-mx-1.5 flex size-11 shrink-0 items-center justify-start ps-1.5 lg:mx-0 lg:size-9 lg:ps-0"><Checkbox className="size-5 rounded-full border-muted-foreground max-lg:!min-h-0" aria-label={t("subtaskDone", { number: index + 1 })} checked={item.done} onCheckedChange={(checked) => onChange(value.map((other, at) => at === index ? { ...other, done: checked === true } : other))} /></label>
       <Input className="min-w-0" aria-label={t("subtaskNumber", { number: index + 1 })} value={item.title} maxLength={200} onChange={(event) => onChange(value.map((other, at) => at === index ? { ...other, title: event.target.value } : other))}
         // Enter adds the next line instead of saving the whole task.
         onKeyDown={(event) => { if (event.key !== "Enter") return; event.preventDefault(); if (item.title.trim() && value.length < TASK_SUBTASK_MAX) onChange([...value, { title: "", done: false }]); }}
         autoFocus={!item.id && !item.title} />
-      <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 lg:size-9" aria-label={t("removeSubtask", { number: index + 1 })} onClick={() => onChange(value.filter((_, at) => at !== index))}><X aria-hidden="true" /></Button>
+      <Button type="button" variant="ghost" size="icon" className="-ms-1.5 -me-3 size-11 shrink-0 lg:mx-0 lg:size-9" aria-label={t("removeSubtask", { number: index + 1 })} onClick={() => onChange(value.filter((_, at) => at !== index))}><X aria-hidden="true" /></Button>
     </div>)}
     {value.length < TASK_SUBTASK_MAX && <Button type="button" variant="outline" className="min-h-11 self-start lg:min-h-9" onClick={() => onChange([...value, { title: "", done: false }])}><Plus aria-hidden="true" />{t("addSubtask")}</Button>}
   </Field>;
@@ -60,7 +72,7 @@ export function SubtaskTicks({ tenantId, taskId, detail, writable, onSaved, onRe
   return <ul aria-label={t("subtasks")} className="mt-3 divide-y" data-task-subtasks="">
     {detail.subtasks.map((item) => <li key={item.id}>
       <label className="flex min-h-11 items-center gap-3 py-1">
-        <Checkbox className="size-5 rounded-full" checked={item.done} disabled={!writable || busy} onCheckedChange={(value) => void tick(item.id, value === true)} />
+        <Checkbox className="size-5 rounded-full border-muted-foreground" checked={item.done} disabled={!writable || busy} onCheckedChange={(value) => void tick(item.id, value === true)} />
         <span className={item.done ? "min-w-0 text-sm text-muted-foreground line-through [overflow-wrap:anywhere]" : "min-w-0 text-sm [overflow-wrap:anywhere]"}>{item.title}</span>
       </label>
     </li>)}
