@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item dashboard-dropdown2 (premium), registry retrieved 2026-12-04, approved 2026-12-03 (Harvest Mobile M3). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { churchListingHref } from "@/lib/church-listing-href";
 import * as React from "react";
 import Link from "next/link";
 import { AlarmClock, CheckCheck, ChevronRight, Clock, ListChecks, type LucideIcon, Church } from "lucide-react";
@@ -38,7 +39,7 @@ export function HomeNotifications({ tenantId, initial, sheets, listing }: { tena
   return (
     <Card data-home-notifications className="gap-0 overflow-hidden rounded-2xl py-0 [[data-unified-phone]_&]:max-lg:rounded-[17px]">
       {listing && <ul className={cn(items.length > 0 && "border-b")} data-home-listing={listing.hidden ? "hidden" : "due"}>
-        <NoticeRow href={`/workspaces/${tenantId}/church-profile`} icon={Church} title={t(listing.hidden ? "listing.hidden" : "listing.due")} type={t("listing.type")} createdAt={listing.since} unread={false} />
+        <NoticeRow href={churchListingHref(`/workspaces/${tenantId}`)} icon={Church} title={t(listing.hidden ? "listing.hidden" : "listing.due")} type={t("listing.type")} createdAt={listing.since} unread={false} />
       </ul>}
       <NotificationRows tenantId={tenantId} items={items} sheets={sheets} />
       {error && <p role="alert" className="text-destructive border-t px-3.5 py-2 text-xs">{error}</p>}

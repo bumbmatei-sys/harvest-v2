@@ -13475,7 +13475,6 @@
   },
   "Requests": {
     "title": "Requests",
-    "waiting": "Requests ({count})",
     "empty": "No requests yet",
     "aChurch": "A church",
     "aPerson": "A person",

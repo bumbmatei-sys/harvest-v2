@@ -99,7 +99,7 @@ for (const scheme of ["light", "dark"] as const) {
       await dialog.getByRole("button", { name: "Send report" }).click();
       await expect(dialog).toHaveCount(0);
 
-      await staff.getByRole("tab", { name: "Reported" }).click();
+      await staff.getByRole("button", { name: "Reported", exact: true }).click();
       await expect(row).toContainText("The hall has closed.");
       await row.getByRole("button", { name: "Suspend" }).click();
       await staff.getByRole("dialog").getByRole("textbox").fill("The church has closed.");

@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChipRow } from "@/components/discover/discover-chips";
 import { StaffHideDialog } from "@/components/platform/staff-hide-dialog";
 import { useRequest } from "@/hooks/use-request";
 import type { StaffChurchListing } from "@/server/platform/church-directory";
@@ -35,13 +35,11 @@ export function StaffChurchReview() {
   }
 
   return <div className="space-y-4">
-    <Tabs value={state} onValueChange={(value) => { setItems(null); setError(""); setState(value as typeof state); }}>
-      <TabsList className="h-auto flex-wrap">{states.map((value) => <TabsTrigger key={value} value={value} className="min-h-11 lg:min-h-8">{t(`states.${value}`)}</TabsTrigger>)}</TabsList>
-      {/* One panel per tab so each tab's aria-controls points at something; only the open one has content. */}
-      {states.map((value) => <TabsContent key={value} value={value} className="space-y-4">
+    <ChipRow label={t("title")} labelHidden className="mx-0 px-0" chips={states.map((value) => ({ id: value, label: t(`states.${value}`), active: state === value, onSelect: () => { setItems(null); setError(""); setState(value); } }))} />
+    <div className="space-y-4">
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         {items?.length === 0 && <p className="text-sm text-muted-foreground">{t("empty")}</p>}
-        <ul className="grid gap-4 lg:grid-cols-2">{items?.map((item) => <li key={item.ministryId}><Card className="h-full py-4" data-staff-church={item.ministryId}><CardContent className="space-y-3 px-4">
+        <ul className="grid gap-4 lg:grid-cols-[repeat(auto-fit,minmax(28rem,1fr))]">{items?.map((item) => <li key={item.ministryId}><Card className="h-full py-4" data-staff-church={item.ministryId}><CardContent className="space-y-3 px-4">
           <div className="flex flex-wrap items-center gap-2"><h2 className="min-w-0 flex-1 text-base font-semibold break-words">{item.name}</h2>
             {item.changed && <Badge data-staff-church-changed="">{t("changed")}</Badge>}
         {item.expired && <Badge variant="outline">{t("expired")}</Badge>}
@@ -62,8 +60,7 @@ export function StaffChurchReview() {
             {item.reports.length > 0 && <Button type="button" size="responsive" variant="ghost" disabled={busy} onClick={() => void act(item, "decision", "POST", { action: "dismiss" })}>{t("dismiss")}</Button>}
           </div>
         </CardContent></Card></li>)}</ul>
-      </TabsContent>)}
-    </Tabs>
+    </div>
     {deciding && <StaffHideDialog id="church-decision-reason" title={deciding.item.name} reasonLabel={t("reason")} cancelLabel={t("cancel")} hideLabel={t(deciding.action)}
       onClose={() => setDeciding(null)} onHide={async (reason) => {
         const problem = await act(deciding.item, "decision", "POST", { action: deciding.action, reason });

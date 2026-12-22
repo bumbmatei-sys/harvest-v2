@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { ResponsivePanel } from "@/components/responsive-panel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,9 +25,11 @@ export function ChurchReportDialog({ tenantId, open, onOpenChange }: { tenantId:
     if (!result.ok) { setError(result.error); return; }
     setDetail(""); onOpenChange(false); notify.success(t("sent"));
   }
-  return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
-      <DialogHeader><DialogTitle>{t("title")}</DialogTitle></DialogHeader>
+  return <ResponsivePanel open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }} title={t("title")} name="data-church-report" footer={<div className="grid grid-cols-2 gap-3">
+    <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
+    <Button type="button" className="min-h-11" disabled={busy} onClick={() => void submit()}>{t("send")}</Button>
+  </div>}>
+    <div className="flex flex-col gap-4">
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <Field><FieldLabel htmlFor="church-report-kind">{t("kind")}</FieldLabel>
         <Select value={kind} onValueChange={(value) => setKind(value as typeof kind)}>
@@ -36,8 +38,6 @@ export function ChurchReportDialog({ tenantId, open, onOpenChange }: { tenantId:
         </Select></Field>
       <Field><FieldLabel htmlFor="church-report-detail">{t("detail")}</FieldLabel>
         <Textarea id="church-report-detail" rows={3} maxLength={500} value={detail} onChange={(event) => setDetail(event.target.value)} /></Field>
-      <DialogFooter><Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
-        <Button type="button" size="responsive" disabled={busy} onClick={() => void submit()}>{t("send")}</Button></DialogFooter>
-    </DialogContent>
-  </Dialog>;
+    </div>
+  </ResponsivePanel>;
 }
