@@ -112,6 +112,10 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     });
     expect(Math.abs(edges.tile - edges.heading), JSON.stringify(edges)).toBeLessThanOrEqual(1);
     expect(Math.abs(edges.bookmark - edges.arrow), JSON.stringify(edges)).toBeLessThanOrEqual(3);
+    // 14 to 16px between the chips and the first group's line.
+    const gap = await discover.evaluate((root) => root.querySelector("[data-home-group]")!.getBoundingClientRect().top - root.querySelector("[data-phone-slot=chips] a")!.getBoundingClientRect().bottom);
+    expect(gap).toBeGreaterThanOrEqual(13);
+    expect(gap).toBeLessThanOrEqual(17);
     await audit(page, "discover-all");
 
     // A chip shows its group alone.

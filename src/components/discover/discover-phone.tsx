@@ -97,7 +97,7 @@ export function DiscoverPhone({ filters, section, pages, events, signedIn, saved
         </InputGroup>
       </form>
       <div {...phoneListSlot("actions")} className="flex"><PhoneMoreSheet title={t("phone.options")} actions={actions} /></div>
-      <div {...phoneListSlot("chips")} className="min-w-0"><ChipRow label={t("typesLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
+      <div {...phoneListSlot("chips")} className="mb-0! min-w-0"><ChipRow label={t("typesLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
     {summary.length > 0 && <div className="flex min-h-11 items-center justify-between gap-3 text-xs text-muted-foreground" data-discover-summary="">
       <p className="min-w-0 truncate" aria-label={t("activeFilters")}>{summary.join(" · ")}</p>
