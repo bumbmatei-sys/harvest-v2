@@ -5000,6 +5000,8 @@
     }
   },
   "Events": {
+    "duplicate": "Duplicate",
+    "loadOlder": "Load older",
     "title": "Events",
     "upcoming": "Upcoming events",
     "calendar": "Calendar",

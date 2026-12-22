@@ -52,7 +52,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
   const [query, setQuery] = useState(""), [currency, setCurrency] = useState<string | null>(null);
   const [open, setOpen] = useState<LedgerEntry | null>(null), [editing, setEditing] = useState<LedgerEntry | null>(null), [voiding, setVoiding] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [unfolded, setUnfolded] = useState(true);
-  const seq = useRef(0);
+  const seq = useRef(0), search = useRef("");
   useCreateIntent("expense", () => setCreating(true));
 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
@@ -65,7 +65,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
   const load = useCallback(async (next: LedgerFilters, offset = 0) => {
     const mine = ++seq.current;
     if (offset) setMore(true); else setState("loading");
-    const result = await request<LedgerPage>(`${api}${ledgerQuery(next, { offset })}`, { method: "GET" });
+    const result = await request<LedgerPage>(`${api}${ledgerQuery(next, { offset }, search.current)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
     if (!result.ok) { setState("error"); return; }
@@ -81,12 +81,14 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
   }, [tenantId, load]);
   const reload = () => { setOpen(null); void load(filters); };
 
-  const shown = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return page.entries;
-    return page.entries.filter((entry) => [title(entry), entry.note ?? "", campaignName(entry) ?? "", entry.currency].some((text) => text.toLowerCase().includes(needle)));
-  }, [page.entries, query, title, campaignName]);
-  const count = query.trim() ? shown.length : page.count;
+  // Search runs on the server over the whole ledger, a moment after typing stops.
+  const needle = query.trim();
+  useEffect(() => {
+    if (needle === search.current) return;
+    const timer = window.setTimeout(() => { search.current = needle; void load(filters); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [needle, filters, load]);
+  const shown = page.entries, count = page.count;
   const tab: Tab = filters.type ?? "all";
   const filtered = Boolean(filters.type || filters.from || filters.category || filters.campaignId || query.trim());
 
@@ -147,7 +149,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     : <EmptyState icon={Wallet} title={t("empty")} size="compact" action={addButton} />;
   const failed = <Alert variant="destructive" role="alert"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-2">{t("loadFailed")}
     <Button type="button" variant="outline" size="sm" onClick={() => void load(filters)}>{t("retry")}</Button></AlertDescription></Alert>;
-  const loadMore = page.entries.length < page.count && !query.trim()
+  const loadMore = page.entries.length < page.count
     ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={more} onClick={() => void load(filters, page.entries.length)}>{more && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
   const filterButton = <LedgerFilterButton filters={filters} categories={categories} campaigns={campaigns} onChange={(draft) => apply({ type: filters.type, ...draft })} />;
   const chips = <LedgerFilterChips filters={filters} campaigns={campaigns} onRemove={(keys) => { const next = { ...filters }; for (const key of keys) delete next[key]; apply(next); }} />;
