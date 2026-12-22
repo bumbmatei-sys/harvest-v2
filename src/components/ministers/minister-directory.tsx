@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Bookmark, ChevronRight, Flag, Search, SlidersHorizontal, UserRound } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { InvitePanel } from "@/components/ministers/invitations";
 import { MinisterCard } from "@/components/ministers/minister-card";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
@@ -104,6 +105,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
         <Bookmark aria-hidden="true" className={cn(current.shortlisted && "fill-current")} />{t(current.shortlisted ? "shortlisted" : "shortlist")}</Button>}
       <Button type="button" variant="ghost" className="min-h-11 text-muted-foreground" onClick={() => setReporting(true)}><Flag aria-hidden="true" />{t("report")}</Button>
     </div>
+    {canShortlist && <InvitePanel key={current.id} base={base} ministerId={current.id} ministerName={current.displayName} />}
   </div>;
 
   const reportForm = (

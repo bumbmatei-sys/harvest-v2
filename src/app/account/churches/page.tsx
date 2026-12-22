@@ -11,6 +11,8 @@ import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { DirectorySwitch } from "@/components/directory-switch";
+import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { ChurchesScreen } from "@/components/churches/churches-screen";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +28,7 @@ export default async function Churches() {
   return <DiscoverFrame signedIn tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    {ministerDirectoryEnabled() && <div className="mx-auto mb-4 w-full max-w-5xl"><DirectorySwitch current="churches" /></div>}
     <ChurchesScreen initial={list.items} />
   </DiscoverFrame>;
 }

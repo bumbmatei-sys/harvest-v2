@@ -13341,6 +13341,46 @@
       "invalid": "Check the details"
     }
   },
+  "Directories": {
+    "label": "Directory",
+    "churches": "Churches",
+    "ministers": "Ministers",
+    "findChurch": "Find a church",
+    "findMinisters": "Find ministers"
+  },
+  "Inquiries": {
+    "invite": "Invite to serve",
+    "invitation": "Invitation",
+    "invitations": "Invitations",
+    "role": "Role or service",
+    "message": "Message",
+    "from": "From",
+    "to": "To",
+    "place": "Place",
+    "online": "Online",
+    "continue": "Continue",
+    "check": "Check before sending",
+    "edit": "Edit",
+    "send": "Send",
+    "sent": "Invitation sent",
+    "withdraw": "Withdraw",
+    "reply": "Reply (optional)",
+    "accept": "Accept",
+    "decline": "Decline",
+    "block": "Block this ministry",
+    "report": "Report",
+    "reportedAlready": "Reported",
+    "actions": "More for {name}",
+    "unavailable": "Not accepting invitations",
+    "limited": "Too many invitations today. Try again tomorrow.",
+    "failed": "Something went wrong. Try again.",
+    "statuses": {
+      "sent": "Waiting",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn"
+    }
+  },
   "Ministers": {
     "title": "Ministers",
     "search": "Search by name",

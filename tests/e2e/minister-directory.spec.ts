@@ -83,8 +83,23 @@ for (const scheme of ["light", "dark"] as const) {
     const [open, closed] = [people[0].name, people[1].name];
     const hide = await ministers(browser);
 
-    await signIn(page, `md-${randomUUID()}@example.invalid`);
-    await page.goto("/account/ministers");
+    const visitor = `md-${randomUUID()}@example.invalid`;
+    await signIn(page, visitor);
+    // From Home: "Find a church", then the switch to Ministers.
+    const onboarded = await discoverAdmin();
+    try { await onboarded.q("insert into user_profiles (user_id, onboarding_skipped_at) select id, now() from users where email = $1 on conflict (user_id) do update set onboarding_skipped_at = now()", [visitor]);
+    } finally { await onboarded.end(); }
+    await page.goto("/account/welcome");
+    const find = page.locator("[data-home-church]");
+    await expect(find).toContainText("Find a church");
+    await audit(page, "home-find-church", scheme);
+    await find.click();
+    await expect(page).toHaveURL(/\/account\/churches/);
+    const switcher = page.getByRole("navigation", { name: "Directory" });
+    await audit(page, "churches-switch", scheme);
+    await switcher.getByRole("link", { name: "Ministers" }).click();
+    await expect(page).toHaveURL(/\/account\/ministers/);
+    await expect(switcher.getByRole("link", { name: "Ministers" })).toHaveAttribute("aria-current", "page");
     const directory = page.locator("[data-minister-directory]"), search = directory.getByRole("searchbox", { name: /Search/ });
     await expect(search).toBeVisible();
     await expect(directory.getByRole("button", { name: new RegExp(open) })).toBeVisible();

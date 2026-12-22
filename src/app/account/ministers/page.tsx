@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AccountPhoneHeader } from "@/components/account/account-phone-header";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { DirectorySwitch } from "@/components/directory-switch";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
 import { MinisterDirectory } from "@/components/ministers/minister-directory";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { pageSession } from "@/server/page-session";
@@ -19,6 +21,7 @@ export default async function Ministers() {
     <div className="mx-auto w-full max-w-5xl space-y-4" data-account-screen="ministers">
       <AccountPhoneHeader title={t("title")} backHref="/account/welcome" backLabel={screens("back")} />
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+      {churchDirectoryListingEnabled() && <DirectorySwitch current="ministers" />}
       <MinisterDirectory base="/api/account/ministers" signInHref="/sign-in?personal=1" fill="lg:-mb-8 lg:min-h-[calc(100dvh-6.75rem)]" />
     </div>
   </DiscoverFrame>;
