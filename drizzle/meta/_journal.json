@@ -1809,6 +1809,13 @@
       "breakpoints": true
     },
     {
+      "idx": 269,
+      "version": "7",
+      "when": 1797921180519,
+      "tag": "0269_restricted_owner_row_locks",
+      "breakpoints": true
+    },
+    {
       "idx": 274,
       "version": "7",
       "when": 1797931010867,

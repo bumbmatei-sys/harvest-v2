@@ -138,13 +138,19 @@ it("publishes a preview edition only with its own recorded approval, and never i
   const pending = (previewPublicationApproved?: boolean) => ({ ...metadata("PREVIEW"), licenseReview: { reference: "Synthetic preview review", globalPublicationApproved: false, previewPublicationApproved } });
   await expect(importBible(importer, pending(), source, "preview")).rejects.toThrow("licence review");
   await expect(importBible(importer, pending(true), source, true)).rejects.toThrow("licence review");
+  vi.stubEnv("HARVEST_ENV", "");
+  await expect(importBible(importer, pending(true), source, "preview")).rejects.toThrow("HARVEST_ENV");
   vi.stubEnv("HARVEST_ENV", "production");
+  await expect(importBible(importer, pending(true), source, "preview")).rejects.toThrow("HARVEST_ENV");
+  vi.stubEnv("HARVEST_ENV", "staging");
+  vi.stubEnv("VERCEL_ENV", "production");
   await expect(importBible(importer, pending(true), source, "preview")).rejects.toThrow("production");
   vi.unstubAllEnvs();
-  expect((await versions(request("versions"))).status).toBe(200);
   expect((await books(request("books?version=PREVIEW"))).status).toBe(404);
+  vi.stubEnv("HARVEST_ENV", "test");
   await expect(importBible(importer, pending(true), source, "preview")).resolves.toEqual({ code: "PREVIEW", status: "published" });
   expect((await books(request("books?version=PREVIEW"))).status).toBe(200);
+  vi.unstubAllEnvs();
 });
 
 it("reads a gzipped file against the digest of its text", async () => {

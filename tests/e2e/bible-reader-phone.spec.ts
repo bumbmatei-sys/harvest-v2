@@ -233,7 +233,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(picker.locator("[data-chapter-grid] a")).toHaveCount(150);
   await check(page, "chapters", 390, "light");
   await shot(page, "chapters-390-light");
-  await picker.getByRole("link", { name: "Psalms 23", exact: true }).click();
+  await picker.getByRole("link", { name: "Psalm 23", exact: true }).click();
   await expect(page).toHaveURL(/ref=PSA\.23/);
   await expect(verse(page, 6)).toContainText("goodness and mercy");
   await expect(page.locator("[data-section-heading]").first()).toHaveText("A Psalm of David.");
@@ -384,4 +384,29 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await desktop.close();
 
   expect(errors).toEqual([]);
+});
+
+test("a short chapter stays the one being read while the next is loaded below it", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const page = await phone(browser, 390);
+  const pill = page.locator("[data-reader-bar=phone] [data-reader-chapter]:visible");
+  const loaded = (ref: string) => page.locator(`[data-chapter="${ref}"]`);
+  for (const [short, next] of [[117, 118], [134, 135]]) {
+    await page.goto(`/bible?v=KJV&ref=PSA.${short}`);
+    await expect(loaded(`PSA.${next}`)).toBeAttached();
+    await page.waitForTimeout(1500);
+    await expect(pill).toHaveText(`Psalm ${short}`);
+    // Leaving and coming back opens the same chapter: nothing moved the saved place.
+    await page.goto("/bible");
+    await expect(loaded(`PSA.${next}`)).toBeAttached();
+    await page.waitForTimeout(1500);
+    await expect(pill).toHaveText(`Psalm ${short}`);
+    // Scrolling on to the next chapter does move the place.
+    await loaded(`PSA.${next}`).evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 20));
+    await expect(pill).toHaveText(`Psalm ${next}`);
+    await page.goto("/bible");
+    await expect(pill).toHaveText(`Psalm ${next}`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+  await page.context().close();
 });

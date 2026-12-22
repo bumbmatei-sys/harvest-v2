@@ -5,6 +5,9 @@ import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
 import { getEventPublicPage, publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { saveEvent, transitionEvent } from "../../src/server/events";
+import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "../../src/db/schema";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
@@ -118,6 +121,25 @@ describe("public ministry events", () => {
     // An online event never shows a place, even with the switch on.
     await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: true, showLocation: true });
     expect((await publicMinistryEvent(db(), handle, hidden.slug!))?.location).toBeNull();
+  });
+
+  // U01-01 lock audit: a row lock under FORCE row security silently locks nothing without an UPDATE policy. Holding the event row proves this one waits.
+  it("takes the event row lock before counting the seats", async () => {
+    const id = await event("Locked lunch", { capacity: 1 });
+    const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    const separate = new Pool({ connectionString: fixture.appURL, max: 1 });
+    try {
+      await fixture.admin.query("begin");
+      await fixture.admin.query("select 1 from events where id = $1 for update", [id]);
+      const waiting = rsvpPublicEvent(drizzle(separate, { schema }), people.viewer, handle, page.slug!, { state: "going" });
+      const early = await Promise.race([waiting.then(() => "finished"), new Promise<string>((resolve) => setTimeout(() => resolve("waiting"), 1_500))]);
+      expect(early).toBe("waiting");
+      await fixture.admin.query("commit");
+      expect(await waiting).toEqual({ outcome: "ok", rsvp: "going" });
+    } finally {
+      await fixture.admin.query("rollback").catch(() => undefined);
+      await separate.end();
+    }
   });
 
   it("lets a signed-in visitor RSVP to a listed public event only: own row, capacity under lock, cancel, nothing else created", async () => {

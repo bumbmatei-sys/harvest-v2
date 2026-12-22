@@ -13,6 +13,7 @@ if (productionBuild && (process.env.VERCEL_ENV !== undefined || process.env.VERC
 }
 const database = await testDatabase();
 // The reader and the Home verse read the committed King James text, as a preview does.
+process.env.HARVEST_ENV ??= "test";
 await importBible(drizzle(database.admin, { schema }), JSON.parse(await readFile("data/bible/kjv.manifest.json", "utf8")), await readBibleSource("data/bible/kjv.json.gz"), "preview");
 const storage = await storageMock();
 // Browser tests may simulate a slow database (for loading states) on this disposable DB only.

@@ -26,9 +26,11 @@ beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
   expect(await verseOfTheDay(f.db, 0)).toBeNull();
   await f.admin.query(`SET ROLE ${f.migrationOwner}`);
+  vi.stubEnv("HARVEST_ENV", "test");
   await importBible(drizzle(f.admin, { schema }), JSON.parse(await readFile("data/bible/kjv.manifest.json", "utf8")),
     await readBibleSource("data/bible/kjv.json.gz"), "preview");
   await f.admin.query("RESET ROLE");
+  vi.unstubAllEnvs();
 }, 240_000);
 afterAll(async () => { await f?.close(); });
 
@@ -52,4 +54,22 @@ it("has a verse for every day in the list, and each day keeps the same one", asy
     expect(found!.text.length).toBeGreaterThan(10);
   }
   expect(await verseOfTheDay(f.db, 5 * 86_400_000 + 3_600_000)).toEqual(await verseOfTheDay(f.db, 5 * 86_400_000));
+});
+
+it("can be checked and removed with the documented statements", async () => {
+  const blocks = [...(await readFile("docs/decisions/bible-translations.md", "utf8")).matchAll(/```sql\n([\s\S]*?)```/g)].map((match) => match[1]);
+  expect(blocks).toHaveLength(2);
+  const owner = await f.admin.connect();
+  try {
+    await owner.query(`SET ROLE ${f.migrationOwner}`);
+    const run = async (block: string) => (await owner.query(block)) as unknown as { rows: Record<string, unknown>[] }[];
+    const [, , check] = await run(blocks[0]);
+    expect(Object.values(check.rows[0])).toEqual(["66", "1189", "31102", "published"]);
+    await run(blocks[1]);
+    const [, , after] = await run(blocks[0]);
+    expect(Object.values(after.rows[0])).toEqual(["0", "0", "0", null]);
+  } finally {
+    await owner.query("RESET ROLE");
+    owner.release();
+  }
 });

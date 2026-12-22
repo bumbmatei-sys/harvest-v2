@@ -41,7 +41,9 @@ describe("Bible references", () => {
   it("formats references with an en dash range", () => {
     expect(formatReference({ book: "JHN", chapter: 1 })).toBe("John 1");
     expect(formatReference({ book: "JHN", chapter: 1, verse: 1, endVerse: 14 })).toBe("John 1:1–14");
-    expect(formatReference({ book: "PSA", chapter: 23, verse: 4 })).toBe("Psalms 23:4");
+    expect(formatReference({ book: "PSA", chapter: 23, verse: 4 })).toBe("Psalm 23:4");
+    expect(formatReference({ book: "PSA", chapter: 117 })).toBe("Psalm 117");
+    expect(findBook("Psalms")?.name).toBe("Psalms");
     expect(findBook("Jn")?.code).toBe("JHN");
   });
   it("round-trips chapter keys and builds reader links", () => {
