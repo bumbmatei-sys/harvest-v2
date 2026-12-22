@@ -149,10 +149,23 @@ test("social media links save by themselves, keep other labels, and the details 
   await expect(content(page).getByText("The address must start with https://.")).toBeVisible();
   await content(page).getByLabel("Facebook").fill("");
   await content(page).getByLabel("Instagram").fill("https://instagram.com/grace");
-  await content(page).getByRole("switch", { name: "Show social links on public page" }).click();
+  await content(page).getByRole("switch", { name: "Show social links publicly" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Podcast", url: "https://example.org/podcast" }, { label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" });
   await open(page, tenant, "ministry");
   await expect(content(page).locator('[data-settings-row="social"] [data-settings-value]')).toHaveText("2");
   await expect(content(page).locator('[data-settings-row="owner"]')).toBeVisible();
   await expect(content(page).locator('[data-settings-row="created"] [data-settings-value]')).toHaveText(/\b20\d\d$/);
+});
+
+test("social links: a cleared extra keeps its field and label, and two links with one label edit separately", async ({ page }) => {
+  const tenant = await ministry(page);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
+    fields: { socialLinks: { value: [{ label: "Podcast", url: "https://example.org/one" }, { label: "Podcast", url: "https://example.org/two" }], visibility: "staff" } } } })).status()).toBe(200);
+  await open(page, tenant, "ministry/social");
+  const fields = content(page).getByLabel("Podcast");
+  await expect(fields).toHaveCount(2);
+  await fields.first().fill("");
+  await expect(fields).toHaveCount(2);
+  await fields.first().fill("https://example.org/new");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks?.value).toEqual([{ label: "Podcast", url: "https://example.org/new" }, { label: "Podcast", url: "https://example.org/two" }]);
 });

@@ -135,7 +135,7 @@ export function SettingsHome({ sections, shell, view, onView, onSection }: { sec
   const { groups, hints } = useRootRows({ sections, view: ministry ? "ministry" : "personal", shell, hints: true });
   const list: SettingsListGroup[] = groups.map((group) => ({ id: group.id, label: group.label, rows: group.rows.map((row): SettingsListRow => {
     const base = { id: row.id, icon: row.icon, label: row.label, destructive: destructive.has(row.id), chevron: true };
-    if ("soon" in row) return { ...base, kind: "open", value: t("comingSoon"), onSelect: () => onSection(`help/soon/${row.id}`) };
+    if ("soon" in row) return { ...base, kind: "open", tight: true, value: t("comingSoon"), onSelect: () => onSection(`help/soon/${row.id}`) };
     if ("href" in row) return { ...base, kind: "link", href: row.href };
     if ("run" in row) return { ...base, kind: "open", disabled: shell.signingOut, onSelect: row.run };
     return { ...base, kind: "open", value: row.value, onSelect: () => onSection(row.open) };

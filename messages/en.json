@@ -6482,7 +6482,10 @@
       "profile": "Complete your profile",
       "preferences": "Set your preferences",
       "notifications": "Manage notifications",
-      "ministry": "Explore ministry settings"
+      "ministry": "Explore ministry settings",
+      "information": "Information",
+      "legal": "Terms and privacy",
+      "about": "About Harvest"
     },
     "calendar": {
       "intro": "Subscribe to Harvest events from your personal calendar.",
@@ -6642,7 +6645,8 @@
       "general": {
         "regionalPreferences": "Regional preferences",
         "timeZone": "Ministry time zone",
-        "note": "Ministry time zone is used for report periods and labels."
+        "note": "Ministry time zone is used for report periods and labels.",
+        "defaults": "Ministry defaults"
       },
       "fields": {
         "logo": "Logo",
@@ -6657,7 +6661,7 @@
       "copyFailed": "Could not copy the address",
       "publicPage": "Public page",
       "publicationStatus": "Publication status",
-      "editSections": "Edit public page sections",
+      "editSections": "Edit public page",
       "publicInformation": "Public information",
       "show": {
         "description": "Show ministry description",
@@ -6679,9 +6683,11 @@
         "profiles": "Social profiles",
         "other": "Other website",
         "visibility": "Visibility",
-        "show": "Show social links on public page",
+        "show": "Show social links publicly",
         "httpsOnly": "The address must start with https://."
-      }
+      },
+      "publicBranding": "Public branding",
+      "visibleSections": "Visible sections"
     },
     "appearance": {
       "mode": "Mode",
@@ -6727,7 +6733,10 @@
       "deviceTimeZone": "Use this device's time zone"
     },
     "connections": {
-      "intro": "Connect the services your ministry uses."
+      "intro": "Connect the services your ministry uses.",
+      "productivity": "Email and productivity",
+      "communication": "Communication",
+      "website": "Website"
     }
   },
   "SettingsDialog": {
@@ -7002,7 +7011,15 @@
       "dangerIntro": "These actions affect the entire ministry. Review their consequences carefully.",
       "ownershipGroup": "Ownership",
       "beforeDeleting": "Before you go",
-      "exportData": "Export ministry data"
+      "exportData": "Export ministry data",
+      "delivery": "Delivery methods",
+      "personalActivity": "Personal activity",
+      "quietHours": "Quiet hours",
+      "visibility": "Your visibility",
+      "activeSessions": "Active sessions",
+      "retention": "Retention",
+      "auditHistory": "Activity and audit history",
+      "dangerZone": "Danger zone"
     },
     "rootRows": {
       "ministry": "Ministry details",
@@ -7085,6 +7102,61 @@
       "invoices": "Invoices",
       "none": "None",
       "viewPlan": "View plan and usage"
+    },
+    "soonRows": {
+      "inApp": "In-app notifications",
+      "emailNotices": "Email notifications",
+      "privateMessages": "Private messages",
+      "communityActivity": "Community activity",
+      "mentions": "Mentions and replies",
+      "eventReminders": "Event reminders",
+      "learningReminders": "Learning reminders",
+      "invitationNotices": "Invitations",
+      "quietHours": "Quiet hours",
+      "ministryNotices": "Ministry notifications",
+      "resetNotices": "Reset notification preferences",
+      "responsePreferences": "Response preferences",
+      "servingDirectory": "Serving directory",
+      "blocked": "Blocked people",
+      "connectedApps": "Connected applications",
+      "profileVisibility": "Personal profile visibility",
+      "whoMessages": "Who can message you",
+      "sessions": "Active sessions",
+      "projects": "Projects",
+      "finance": "Finance",
+      "events": "Events",
+      "communities": "Communities",
+      "courses": "Courses",
+      "store": "Store",
+      "social": "Social",
+      "connect": "Connect",
+      "chat": "Community chat",
+      "volunteers": "Volunteers",
+      "files": "Files",
+      "website": "Website",
+      "exportMinistry": "Export ministry data",
+      "recentlyDeleted": "Recently deleted",
+      "flagInactive": "Flag inactive CRM records",
+      "accountId": "Account ID",
+      "servingProfile": "Serving profile",
+      "mailAccount": "Email and calendar",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "customDomain": "Custom domain",
+      "externalWebsite": "External website",
+      "upcomingEvents": "Upcoming events",
+      "giveButton": "Give button",
+      "coursesResources": "Courses and resources",
+      "currency": "Default currency",
+      "defaultLanguage": "Default language",
+      "dateFormat": "Date format",
+      "weekStart": "First day of the week",
+      "landingPage": "Default landing page",
+      "suggestions": "Getting started suggestions",
+      "brandColor": "Brand color",
+      "pageStyle": "Page style",
+      "contactSupport": "Contact support",
+      "reportProblem": "Report a problem"
     }
   },
   "MembersSettings": {

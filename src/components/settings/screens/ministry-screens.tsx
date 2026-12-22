@@ -17,12 +17,13 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { useSoonRows } from "@/components/settings/soon-rows";
 import { useMinistryPage } from "@/hooks/use-ministry-page";
 import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
-import { blankLocation, draftKey, ministryPageLimits, pageIssues, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { blankLocation, draftKey, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -117,8 +118,9 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
       <CardField label={t("email")}>{(id) => <Input id={id} type="email" dir="ltr" value={text("email")} maxLength={ministryPageLimits.email} placeholder={t("emailPlaceholder")} readOnly={!owner} onChange={(event) => page.setText("email", { value: event.target.value })} onBlur={page.flush} />}</CardField>
       <CardField label={t("phone")}>{(id) => <Input id={id} type="tel" dir="ltr" value={text("phone")} maxLength={ministryPageLimits.phone} readOnly={!owner} onChange={(event) => page.setText("phone", { value: event.target.value })} onBlur={page.flush} />}</CardField>
       <CardField label={t("website")}>{(id) => <Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+      <button type="button" className="st-item" data-settings-row="social" onClick={() => onOpen("ministry/social")}><span className="st-tile"><Link2 aria-hidden="true" className="size-[18px]" /></span><span className="st-grow"><span className="st-title">{t("screens.social")}</span></span>
+        {draft.socialLinks.items.length > 0 && <span className="st-value" data-settings-value="">{draft.socialLinks.items.length}</span>}<span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span></button>
     </FieldCard>
-    <SettingsList groups={[{ id: "social", rows: [{ id: "social", kind: "open", icon: Link2, label: t("screens.social"), value: draft.socialLinks.items.length ? String(draft.socialLinks.items.length) : undefined, onSelect: () => onOpen("ministry/social") }] }]} />
     <p className="st-note" style={{ marginTop: -12 }}>{t(owner ? "contactNote" : "contactOwnerOnly")}</p>
     <SettingsList groups={[{ id: "regional", label: t("regional"), rows: [
       { id: "locations", kind: "open", icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") },
@@ -138,7 +140,7 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
  * which report periods and labels follow). Currency, default language, date format, week start and ministry defaults have no server backing yet.
  */
 export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell }) {
-  const t = useTranslations("SettingsScreens.ministry"), router = useRouter();
+  const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), router = useRouter();
   const [zone, setZone] = useState(ministry.timeZone ?? "UTC");
   const zoneSave = useSettingsAutosave<string>(async (value) => {
     const response = await fetch(`/api/workspaces/${ministry.tenantId}/time-zone`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone: value }) });
@@ -153,6 +155,7 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
       </NativeSelect>}</CardField>
     </FieldCard>
     <p className="st-note">{t("general.note")}</p>
+    <SettingsList groups={[{ id: "regional", rows: soon(Globe, ["currency", "defaultLanguage", "dateFormat", "weekStart"]) }, { id: "defaults", label: t("general.defaults"), rows: soon(Palette, ["landingPage", "suggestions"]) }]} />
     <SavedStatus state={zoneSave.state} />
   </div>;
 }
@@ -162,7 +165,7 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
  * footnote about the personal theme. Logo and cover are chosen from the ministry's Files.
  */
 export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }) {
-  const t = useTranslations("SettingsScreens.ministry"), images = useTranslations("MinistryPage.images"), request = useRequest(), owner = ministry.role === "owner";
+  const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), images = useTranslations("MinistryPage.images"), request = useRequest(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name), [picking, setPicking] = useState<"logo" | "cover" | null>(null), [preview, setPreview] = useState(false);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
@@ -188,6 +191,7 @@ export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }
         {draft.images.cover.value && <button type="button" className="st-button" onClick={() => page.setImage("cover", { value: null }, null)}>{t("removeCover")}</button>}
       </div>
     </section>
+    <SettingsList groups={[{ id: "public-branding", label: t("publicBranding"), rows: soon(Palette, ["brandColor", "pageStyle"]) }]} />
     <div className="st-stack"><button type="button" className="st-button" onClick={() => setPreview(true)}><Eye aria-hidden="true" className="size-4" />{t("previewPage")}</button></div>
     <p className="st-note"><Palette aria-hidden="true" className="size-[15px]" />{t("brandingNote")}</p>
     <SavedStatus state={page.saving} />
@@ -250,7 +254,7 @@ type Bio = { publicOrigin: string; handle: string; handleLocked: boolean; status
  * page (each switch is that field's visibility; contact email and phone only an owner can make public) and a row to the public page editor for its sections.
  */
 export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) {
-  const t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
+  const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
   const [preview, setPreview] = useState(false), [bio, setBio] = useState<Bio | "error" | null>(ministry.linkInBio ? null : "error"), [handle, setHandle] = useState(""), [check, setCheck] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean } | null>(null);
   const endpoint = `/api/workspaces/${ministry.tenantId}/link-in-bio`, bioRef = useRef<Bio | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -308,6 +312,7 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
         { id: "preview", kind: "open" as const, icon: Eye, label: t("previewPage"), onSelect: () => setPreview(true) },
         ...(bio !== "error" ? [{ id: "editor", kind: "link" as const, icon: PenLine, label: t("editSections"), href: `/workspaces/${ministry.tenantId}/link-in-bio` }] : []),
       ] },
+      { id: "visible", label: t("visibleSections"), rows: soon(Eye, ["upcomingEvents", "giveButton", "coursesResources"]) },
       { id: "information", label: t("publicInformation"), rows: (["description", "website", ...(owner ? ["email", "phone"] as const : [])] as const).map(flag) },
     ]} />
     <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{bio !== "error" ? t("handleNote") : t("visibilityNote")}</p>
@@ -318,31 +323,44 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
 
 /** The networks the reference lists as their own fields; a link saved under any other label keeps its own field, so nothing is dropped. */
 const socialNetworks = ["Instagram", "Facebook", "YouTube", "TikTok", "Threads", "Website"] as const;
+const socialExamples = { Instagram: "https://instagram.com/", Facebook: "https://facebook.com/", YouTube: "https://youtube.com/", TikTok: "https://tiktok.com/", Threads: "https://threads.net/" } as const;
 
-/** Ministry details → Social media links: the public profile addresses (the ministry page's own links) and whether the public page shows them. Saves by itself. */
+/**
+ * Ministry details → Social media links: the public profile addresses (the ministry page's own links) and whether the public page shows them. Saves by itself.
+ * Every stored link has its own field, found by its key, so links with the same label never edit each other; an emptied field stays until the screen is left.
+ */
 export function MinistrySocialScreen({ ministry }: { ministry: MinistryShell }) {
-  const t = useTranslations("SettingsScreens.ministry"), page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
+  const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
-  const { draft, conflict } = page.state, links = draft.socialLinks.items;
-  const extras = links.filter((link) => !(socialNetworks as readonly string[]).includes(link.label)).map((link) => link.label);
-  const set = (label: string, url: string) => page.edit((d: MinistryPageDraft) => {
-    const items = d.socialLinks.items, at = items.findIndex((link) => link.label === label);
-    const next = !url ? items.filter((_, index) => index !== at) : at < 0 ? [...items, { key: draftKey(), label, url }] : items.map((link, index) => index === at ? { ...link, url } : link);
-    return { ...d, socialLinks: { ...d.socialLinks, items: next } };
-  });
-  const full = links.length >= ministryPageLimits.socialLinks, issues = pageIssues(draft, 0);
+  return <SocialLinks page={page} draft={page.state.draft} conflict={page.state.conflict} />;
+}
+
+type LinkRow = { key: string; label: string; url: string };
+function SocialLinks({ page, draft, conflict }: { page: ReturnType<typeof useMinistryPage>; draft: MinistryPageDraft; conflict: boolean }) {
+  const t = useTranslations("SettingsScreens.ministry");
+  // The stored links in their order, then an empty field for each network that has none. Only filled fields are saved.
+  const [rows, setRows] = useState<LinkRow[]>(() => [...draft.socialLinks.items, ...socialNetworks.filter((network) => !draft.socialLinks.items.some((link) => link.label === network)).map((label) => ({ key: draftKey(), label, url: "" }))]);
+  const set = (key: string, url: string) => {
+    const next = rows.map((row) => row.key === key ? { ...row, url } : row);
+    setRows(next);
+    page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, items: next.filter((row) => row.url.trim()) } }));
+  };
+  // Each network's first field in the reference's order, then every other link.
+  const first = socialNetworks.map((network) => rows.find((row) => row.label === network)).filter((row): row is LinkRow => row !== undefined);
+  const shown = [...first, ...rows.filter((row) => !first.includes(row))];
+  const filled = rows.filter((row) => row.url.trim()).length, full = filled >= ministryPageLimits.socialLinks;
   return <div className="max-w-xl" data-settings-screen="ministry/social">
     {conflict && <Problem reload={page.reload} conflict />}
     <p className="st-intro">{t("social.intro")}</p>
     <FieldCard title={t("social.profiles")}>
-      {[...socialNetworks, ...extras].map((label) => <CardField key={label} label={label === "Website" ? t("social.other") : label}>{(id) => {
-        const link = links.find((item) => item.label === label), at = link ? links.indexOf(link) : -1, invalid = issues.some((issue) => issue.at === `socialLinks.${at}.url`);
-        return <><Input id={id} type="url" dir="ltr" value={link?.url ?? ""} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} disabled={!link && full} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-problem` : undefined} onChange={(event) => set(label, event.target.value)} onBlur={page.flush} />
+      {shown.map((row) => <CardField key={row.key} label={row.label === "Website" ? t("social.other") : row.label}>{(id) => {
+        const invalid = row.url.trim() !== "" && !/^https:\/\/\S+\.\S+/.test(row.url.trim());
+        return <><Input id={id} type="url" dir="ltr" value={row.url} maxLength={ministryPageLimits.website} placeholder={socialExamples[row.label as keyof typeof socialExamples] ?? t("urlPlaceholder")} disabled={!row.url && full} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-problem` : undefined} onChange={(event) => set(row.key, event.target.value)} onBlur={page.flush} />
           {invalid && <p id={`${id}-problem`} role="status" className="text-xs text-destructive">{t("social.httpsOnly")}</p>}</>;
       }}</CardField>)}
     </FieldCard>
-    <SettingsList groups={[{ id: "visibility", label: t("social.visibility"), rows: [{ id: "show", kind: "switch", plain: true, icon: Eye, label: t("social.show"), disabled: links.length === 0, checked: draft.socialLinks.visibility === "public",
+    <SettingsList groups={[{ id: "visibility", label: t("social.visibility"), rows: [{ id: "show", kind: "switch", plain: true, icon: Eye, label: t("social.show"), disabled: filled === 0, checked: draft.socialLinks.visibility === "public",
       onCheckedChange: (on) => { page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, visibility: on ? "public" : "staff" } }), true); } }] }]} />
     <SavedStatus state={page.saving} />
   </div>;

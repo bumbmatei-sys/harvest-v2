@@ -1,5 +1,5 @@
 "use client";
-import { CreditCard, FileText, History, Info, Link2, ReceiptText, Send, CalendarDays, DollarSign, type LucideIcon } from "lucide-react";
+import { ChartColumn, CreditCard, FileText, History, Info, Link2, ReceiptText, Send, CalendarDays, DollarSign, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SettingsList } from "@/components/settings/settings-list";
 import { useRootHints } from "@/components/settings/use-root-hints";
@@ -26,7 +26,7 @@ export function ComingSoonScreen({ id, owner, tenantId, email, onOpen }: { id: C
     </div></div>
     {billing && <>
       <SettingsList groups={[{ id: "billing", label: t("soon.billingInformation"), rows: [
-        { id: "current-plan", kind: "value", icon: ReceiptText, label: t("soon.currentPlan"), value: plan ? plans(`names.${plan}`) : undefined },
+        { id: "current-plan", kind: "value", icon: ChartColumn, label: t("soon.currentPlan"), value: plan ? plans(`names.${plan}`) : undefined },
         { id: "payment-method", kind: "value", icon: CreditCard, label: t("soon.paymentMethod"), value: t("soon.none") },
         { id: "invoices", kind: "value", icon: FileText, label: t("soon.invoices"), value: t("soon.none") },
       ] }]} />

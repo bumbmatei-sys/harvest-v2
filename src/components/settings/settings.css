@@ -109,3 +109,6 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-footer .st-linkbox { margin: 0; }
 /* The role chips on the Members list: the reference's filled active chip (text colour on, inverse text). */
 .st-root [data-chip][aria-pressed="true"], .st-root [data-chip][aria-pressed="true"]:hover { border-color: var(--st-text); background: var(--st-text); color: var(--st-bg); }
+.st-item.st-tight { gap: 8px; padding-inline: 10px; }
+.st-item.st-tight .st-value { font-size: 12px; letter-spacing: -0.2px; }
+.st-field [data-slot="native-select-wrapper"] { width: 100%; }
