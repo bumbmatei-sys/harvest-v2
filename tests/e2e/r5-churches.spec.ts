@@ -45,10 +45,10 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
   await mkdir(dir, { recursive: true });
   const admin = await discoverAdmin();
   const suffix = randomUUID().slice(0, 6);
-  const names = { grace: `Grace Church ${suffix}`, hope: `Hope Fellowship ${suffix}` };
+  const names = { grace: `Harbour Church ${suffix}`, hope: `Hilltop Fellowship ${suffix}` };
   const ids: Record<string, string> = {};
   try {
-    for (const [name, city, times, latitude, longitude] of [[names.grace, "Orlando", ["Sunday 10:00"], 35.8989, 14.5137], [names.hope, "Winter Park", ["Sunday 11:00"], 35.882, 14.482]] as const) {
+    for (const [name, city, times, latitude, longitude] of [[names.grace, "Orlando", ["Sunday 10:00"], 35.9601, 14.3601], [names.hope, "Winter Park", ["Sunday 11:00"], 35.943, 14.328]] as const) {
       // One ministry per person: each church has its own signed-in owner.
       const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
       const owner = await context.newPage();
@@ -74,7 +74,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await page.addInitScript(() => {
       const state = window as unknown as { asked: number };
       state.asked = 0;
-      navigator.geolocation.getCurrentPosition = (ok) => { state.asked += 1; ok({ coords: { latitude: 35.89912345, longitude: 14.51398765 } } as GeolocationPosition); };
+      navigator.geolocation.getCurrentPosition = (ok) => { state.asked += 1; ok({ coords: { latitude: 35.96012345, longitude: 14.36098765 } } as GeolocationPosition); };
     });
     await page.goto("/account/churches");
     await expect(page.getByRole("heading", { name: "Churches", level: 1 })).toBeVisible();
@@ -100,12 +100,13 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(drawer.getByText("You are not following any church")).toBeVisible();
     await chips.getByRole("button", { name: "All" }).click();
     await drawer.getByRole("button", { name: "Use my location" }).click();
-    await expect(rows.first()).toContainText("Grace Church");
+    // This spec's churches and position are its own (other specs list theirs elsewhere in the same database).
+    await expect(rows.first()).toContainText(names.grace);
     await expect(rows.first().locator("[data-church-distance]")).toHaveText(/km|mi/);
     // The position leaves the device only to about 100 m: no number asked about has more than three decimals.
     const bodies = sent.filter((body) => body.includes('"point"'));
     expect(bodies.length).toBeGreaterThan(0);
-    for (const body of bodies) expect(body).toContain('"point":{"latitude":35.899,"longitude":14.514}');
+    for (const body of bodies) expect(body).toContain('"point":{"latitude":35.96,"longitude":14.361}');
     await audit(page, "churches-drawer", "[data-church-drawer]");
     await page.keyboard.press("Escape");
 
