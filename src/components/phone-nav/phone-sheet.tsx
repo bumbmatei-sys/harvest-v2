@@ -16,9 +16,9 @@ export const PhoneSheetClose = SheetClose;
 export function PhoneSheetContent({ title, closeLabel, className, children, ...props }: Omit<React.ComponentProps<typeof SheetContent>, "title" | "side"> & { title: string; closeLabel: string }) {
   return <SheetContent side="bottom" showCloseButton={false} showHandle={false} aria-describedby={undefined} data-slot="phone-sheet"
     overlayClassName="bg-[var(--hv-shade)] backdrop-blur-[3px]"
-    className={cn("max-h-[88dvh] gap-0 rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground shadow-none outline-none data-[state=closed]:duration-200 data-[state=open]:duration-200", className)} {...props}>
+    className={cn("max-h-[88dvh] gap-0 rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-0 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground shadow-none outline-none data-[state=closed]:duration-200 data-[state=open]:duration-200", className)} {...props}>
     {/* The grip and title stay while long content scrolls under them, so the sheet can always be pulled down or closed. */}
-    <div data-sheet-grip="" className="sticky top-0 z-10 -mt-2.5 shrink-0 bg-[var(--hv-sheet)] pt-2.5">
+    <div data-sheet-grip="" className="sticky top-0 z-10 shrink-0 bg-[var(--hv-sheet)] pt-2.5">
       <div aria-hidden="true" className="mx-auto mb-[13px] h-1 w-[34px] rounded-[5px] bg-[var(--hv-handle)]" />
       <div className="mb-3.5 grid grid-cols-[44px_1fr_44px] items-center gap-2">
         <span aria-hidden="true" />
