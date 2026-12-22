@@ -8761,7 +8761,12 @@
     },
     "moreActions": "More actions",
     "phoneCount": "{count, plural, one {# doc} other {# docs}}",
-    "phoneSearch": "Search docs…"
+    "phoneSearch": "Search docs…",
+    "scope": {
+      "mine": "Created by me",
+      "shared": "Shared with me",
+      "private": "Private"
+    }
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -10569,7 +10574,6 @@
   "WebsiteHub": {
     "title": "Website",
     "search": "Search website…",
-    "show": "Show",
     "publicPage": "Public ministry page",
     "linkInBio": "Link in Bio",
     "journal": "Journal",

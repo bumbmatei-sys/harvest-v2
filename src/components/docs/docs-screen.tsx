@@ -32,8 +32,8 @@ import { DocsUnifiedDocList, DocsUnifiedFolderList } from "@/components/docs/pho
 import { NotificationsBell } from "@/components/docs/panels/notifications-bell";
 import { useRequest } from "@/hooks/use-request";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
-import { toolView, useToolChips } from "@/components/phone-nav/tool-chips";
-import { docHref, docsHref, folderPath, folderSubtree, type ListView } from "@/lib/docs-list";
+import { useToolChips } from "@/components/phone-nav/tool-chips";
+import { docHref, docsHref, folderPath, folderSubtree, type DocScope, type ListView } from "@/lib/docs-list";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { DocRow, DocsList, FolderRow } from "@/server/docs";
@@ -79,11 +79,10 @@ function CrumbDrop({ id, children }: { id: string; children: React.ReactNode }) 
  * their folder path. On a phone the shared PhoneListHead orders the search with the docs bell, More (import, new folder, sort) and the round add button
  * (the New menu), the All, Starred, Archived and Trash pills, then the count; the folder path shows only inside a folder or a search.
  */
-export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorites, driveImport = false }: { tenantId: string; list: DocsList; folderId: string | null; q: string; status: Status; sort: "updated" | "title"; favorites: boolean;
+export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorites, scope = null, driveImport = false }: { tenantId: string; list: DocsList; folderId: string | null; q: string; status: Status; sort: "updated" | "title"; favorites: boolean; /** The phone's Created by me, Shared with me and Private chips. */ scope?: DocScope | null;
   /** The person has their own connected drive (and the Office gate is open): offer Import from drive. */
   driveImport?: boolean }) {
   const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone();
-  const [recentView, setRecentView] = useState(false);
   const [search, setSearch] = useState(q), [dialog, setDialog] = useState<DialogState>(null), [error, setError] = useState(""), [dragging, setDragging] = useState<DocRow | null>(null);
   const canWrite = list.role === "owner" || list.role === "admin" || list.role === "member", manager = list.role === "owner" || list.role === "admin";
   // The phone create menu (`?create=document`) opens the New menu; picking a blank doc or wiki stays the person's own step.
@@ -91,15 +90,18 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
   // On a phone the New menu hangs from the list header's round add button.
   useCreateIntent("document", () => (window.matchMedia("(max-width: 1023.98px)").matches ? setPhoneNew : setNewMenu)(true), canWrite);
   const api = `/api/workspaces/${tenantId}/docs`;
-  const view: ListView = { folder: folderId, q, status, sort, favorites };
+  const view: ListView = { folder: folderId, q, status, sort, favorites, scope };
   const go = (next: ListView, replace = false) => { const href = docsHref(tenantId, next); if (replace) router.replace(href); else router.push(href); };
-  const searching = q.length > 0 || favorites || status !== "active";
-  // The unified phone (founder's navigation reference): All, Recent and Favorites chips; Archived and Trash are a ••• filter.
-  const tool = useToolChips<"archived" | "trash">({ view: favorites ? "favorites" : recentView ? "recent" : "all", favorites: true,
-    onView: (next) => { setRecentView(next === "recent"); if (next === "favorites" || favorites || status !== "active") go({ ...view, favorites: next === "favorites", status: "active" }); },
-    filters: [{ id: "archived", label: t("statusArchived") }, { id: "trash", label: t("statusTrash") }], filter: status === "active" ? null : status,
-    onFilter: (value) => go({ ...view, favorites: false, status: value ?? "active" }) });
-  const phoneDocs = unifiedPhone && recentView ? toolView(list.docs, "recent", (doc) => doc.updatedAt) : list.docs;
+  const searching = q.length > 0 || favorites || status !== "active" || scope !== null;
+  // The unified phone (founder's navigation reference): All, Created by me, Shared with me and Private chips; Favorites, Archived and Trash are ••• filters
+  // (the newest first order, ••• Last updated, is the reference's Recent).
+  const filter = favorites ? "favorites" : status === "active" ? null : status;
+  const tool = useToolChips<"favorites" | "archived" | "trash">({ view: "all", onView: () => {}, recent: false, filter,
+    filters: [{ id: "favorites", label: t("starred") }, { id: "archived", label: t("statusArchived") }, { id: "trash", label: t("statusTrash") }],
+    onFilter: (value) => go({ ...view, scope: null, favorites: value === "favorites", status: value === "archived" || value === "trash" ? value : "active" }) });
+  const scopeChips = ([null, "mine", "shared", "private"] as const).map((value) => ({ id: value ?? "all", label: value === null ? t("all") : t(`scope.${value}`),
+    active: filter === null && scope === value, onSelect: () => go({ ...view, scope: value, favorites: false, status: "active" }) }));
+  const phoneChips = [...scopeChips, ...tool.chips.filter((chip) => chip.id === "filter")];
   const path = folderPath(list.folders, folderId), folder = path[path.length - 1];
   const children = list.folders.filter((f) => f.parentId === folderId).sort((a, b) => a.name.localeCompare(b.name));
   const folderName = (id: string | null) => { const p = folderPath(list.folders, id); return p.length ? p.map((f) => f.name).join(" / ") : t("title"); };
@@ -170,7 +172,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
 
   const subfoldersOf = (id: string) => list.folders.filter((f) => f.parentId === id).length;
   const noDocs = list.docs.length === 0;
-  const emptyTitle = q ? t("noMatch") : favorites ? t("noFavorites") : status === "archived" ? t("noArchived") : status === "trash" ? t("trashEmpty") : folder ? t("folderEmpty") : t("emptyTitle");
+  const emptyTitle = q || scope ? t("noMatch") : favorites ? t("noFavorites") : status === "archived" ? t("noArchived") : status === "trash" ? t("trashEmpty") : folder ? t("folderEmpty") : t("emptyTitle");
   const deleteFolder = dialog?.kind === "deleteFolder" ? dialog.folder : null;
   const hasItems = deleteFolder ? deleteFolder.docTotal > 0 || subfoldersOf(deleteFolder.id) > 0 : false;
 
@@ -221,10 +223,10 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
             {driveImport && <button type="button" className={phoneSheetOption} onClick={() => { setNewSheet(false); setDriveOpen(true); }}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</button>}
           </PhoneSheetContent></PhoneSheet>
         </div>
-        <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? tool.chips : ([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
+        <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? phoneChips : ([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
           id, label, active: id === "all" ? status === "active" && !favorites : id === "starred" ? favorites : status === id,
           onSelect: () => go({ ...view, favorites: id === "starred", status: id === "archived" || id === "trash" ? id : "active" }) }))} /></div>
-        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: phoneDocs.length })}</span></p>
+        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: list.docs.length })}</span></p>
       </div>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
@@ -241,12 +243,12 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           : <BreadcrumbItem><CrumbDrop id="crumb:root"><BreadcrumbLink asChild><Link href={docsHref(tenantId)} className="inline-flex min-h-11 items-center px-1 lg:min-h-8">{t("title")}</Link></BreadcrumbLink></CrumbDrop></BreadcrumbItem>}
         {!searching && path.map((f, i) => <Fragment key={f.id}><BreadcrumbSeparator />
           <BreadcrumbItem>{i === path.length - 1 ? <BreadcrumbPage>{f.name}</BreadcrumbPage> : <CrumbDrop id={`folder:${f.id}`}><BreadcrumbLink asChild><Link href={docsHref(tenantId, { folder: f.id })} className="inline-flex min-h-11 items-center px-1 lg:min-h-8">{f.name}</Link></BreadcrumbLink></CrumbDrop>}</BreadcrumbItem></Fragment>)}
-        {searching && <><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{q ? t("searchResults") : favorites ? t("starred") : status === "archived" ? t("statusArchived") : t("statusTrash")}</BreadcrumbPage></BreadcrumbItem></>}
+        {searching && <><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{q ? t("searchResults") : scope ? t(`scope.${scope}`) : favorites ? t("starred") : status === "archived" ? t("statusArchived") : t("statusTrash")}</BreadcrumbPage></BreadcrumbItem></>}
       </BreadcrumbList></Breadcrumb>
       {!searching && list.pinned.length > 0 && <section aria-label={t("favoritesRow")} data-docs-pinned><h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("favoritesRow")}</h2>
         <ul className="flex flex-wrap gap-2">{list.pinned.map((f) => <li key={f.id}><Link href={docHref(tenantId, f.id)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-card px-3 text-sm hover:bg-accent"><Star className="size-4 fill-current text-warning" aria-hidden="true" /><span className="max-w-48 truncate">{f.title || t("untitled")}</span></Link></li>)}</ul></section>}
       <div className={unifiedPhone ? undefined : "space-y-6"} data-docs-content="">
-      {!searching && !(unifiedPhone && recentView) && children.length > 0 && (unifiedPhone
+      {!searching && children.length > 0 && (unifiedPhone
         ? <DocsUnifiedFolderList tenantId={tenantId} folders={children} subfoldersOf={subfoldersOf}
             canChangeFolder={(f) => manager || (canWrite && f.ownerId === list.userId)}
             onOpenFolder={(id) => go({ folder: id })}
@@ -261,7 +263,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           onImport={() => (driveImport ? setDriveOpen(true) : picker.current?.click())} />
         : <EmptyState icon={searching ? Search : FileText} size={searching ? "compact" : "standard"} title={emptyTitle} />)
         : unifiedPhone
-          ? <DocsUnifiedDocList tenantId={tenantId} docs={phoneDocs} canWrite={canWrite} showPath={Boolean(q || favorites || status !== "active")} folderName={folderName}
+          ? <DocsUnifiedDocList tenantId={tenantId} docs={list.docs} canWrite={canWrite} showPath={Boolean(q || favorites || scope || status !== "active")} folderName={folderName}
               onOpen={(doc) => router.push(docHref(tenantId, doc.id))}
               onToggleFavorite={(doc) => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}
               onRename={(doc) => setDialog({ kind: "renameDoc", doc })}

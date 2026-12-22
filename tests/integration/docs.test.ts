@@ -135,6 +135,22 @@ describe("docs", () => {
     expect((await listDocs(db(), owner, tenant, { q: "quokka" })).docs.map((d) => d.id)).toEqual([atTop.id]);
   });
 
+  it("narrows by whose docs they are, across folders, without showing anything the person could not already read", async () => {
+    const folder = await createFolder(db(), member, tenant, { name: "Scope folder" });
+    const mine = await createDoc(db(), member, tenant, { title: "Scope mine", folderId: folder.id });
+    const shared = await createDoc(db(), owner, tenant, { title: "Scope shared" });
+    await setAccess(db(), owner, tenant, shared.id, { visibility: "ministry", ministryAccess: "view" });
+    const hidden = await createDoc(db(), owner, tenant, { title: "Scope hidden" });
+    const ids = async (scope: "mine" | "shared" | "private") => (await listDocs(db(), member, tenant, { scope })).docs.map((doc) => doc.id);
+    expect(await ids("mine")).toContain(mine.id);
+    expect(await ids("mine")).not.toContain(shared.id);
+    expect(await ids("shared")).toContain(shared.id);
+    expect(await ids("shared")).not.toContain(mine.id);
+    expect(await ids("private")).toContain(mine.id);
+    expect(await ids("private")).not.toContain(shared.id);
+    for (const scope of ["mine", "shared", "private"] as const) expect(await ids(scope)).not.toContain(hidden.id);
+  });
+
   it("archives, trashes and restores; favourites are private to each person", async () => {
     const d = await createDoc(db(), member, tenant, { title: "Lifecycle" });
     await setAccess(db(), member, tenant, d.id, { visibility: "ministry", ministryAccess: "view" });

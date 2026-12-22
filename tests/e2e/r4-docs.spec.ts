@@ -70,7 +70,7 @@ test("Docs on unified phones: flat ItemGroup rows, folders, chips, search, and M
   await expect(main.locator("[data-phone-count]")).toContainText("2");
 
   const chips = main.locator("[data-phone-slot='chips']");
-  await expect(chips.getByRole("button")).toHaveText(["All", "Recent", "Favorites"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Created by me", "Shared with me", "Private"]);
 
   await audit(page, "docs");
   await expectToolScreen(page, "Docs");
@@ -78,10 +78,20 @@ test("Docs on unified phones: flat ItemGroup rows, folders, chips, search, and M
   // Rows end in a chevron; the star is in the row's actions (a long press, or this keyboard button). Archived and Trash are ••• filters.
   await main.getByRole("button", { name: "Actions for Sunday Order" }).press("Enter");
   await page.locator("[data-row-options-sheet]").getByRole("button", { name: "Star Sunday Order" }).click();
-  await chips.getByRole("button", { name: "Favorites" }).click();
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Filter: Starred" }).click();
   await expect(page).toHaveURL(/favorites=1/);
   await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(1);
   await expect(main.locator("[data-docs-unified-rows]")).toContainText("Sunday Order");
+  await chips.getByTestId("tool-filter").click();
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
+  // Whose docs: both are this person's, private until shared with the ministry, and none is someone else's.
+  await chips.getByRole("button", { name: "Created by me" }).click();
+  await expect(page).toHaveURL(/scope=mine/);
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
+  await chips.getByRole("button", { name: "Shared with me" }).click();
+  await expect(page).toHaveURL(/scope=shared/);
+  await expect(main.locator("[data-docs-unified-rows]")).toHaveCount(0);
   await chips.getByRole("button", { name: "All" }).click();
   await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
   await main.locator("[data-phone-more]").click();

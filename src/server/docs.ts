@@ -134,6 +134,8 @@ export async function deleteFolder(db: Database, user: string, workspace: string
 const listQuery = z.object({
   folderId: z.uuid().optional(), q: z.string().trim().max(100).optional(), status: z.enum(["active", "archived", "trash"]).default("active"),
   sort: z.enum(["updated", "title"]).default("updated"), favorites: z.enum(["1"]).optional(),
+  // Whose docs: mine, other people's I can read, or the private ones among those I can read. It only narrows the list, across folders.
+  scope: z.enum(["mine", "shared", "private"]).optional(),
 }).strict();
 export type DocsList = { folders: FolderRow[]; docs: DocRow[]; role: string; userId: string; pinned: FavoriteLink[] };
 export type FavoriteLink = { id: string; title: string };
@@ -158,7 +160,8 @@ export async function listDocs(db: Database, user: string, workspace: string, ra
     if (query.q) {
       const like = `%${likeEscape(query.q)}%`;
       where.push(or(ilike(docs.title, like), sql`exists(select 1 from ${docPages} p where p.doc_id=${docs.id} and p.tenant_id=${docs.tenantId} and p.title ilike ${like})`)!);
-    } else if (status === "active" && !query.favorites) where.push(query.folderId ? eq(docs.folderId, query.folderId) : isNull(docs.folderId));
+    } else if (status === "active" && !query.favorites && !query.scope) where.push(query.folderId ? eq(docs.folderId, query.folderId) : isNull(docs.folderId));
+    if (query.scope) where.push(query.scope === "mine" ? eq(docs.ownerId, user) : query.scope === "shared" ? ne(docs.ownerId, user) : eq(docs.visibility, "private"));
     if (query.favorites) where.push(sql`exists(select 1 from ${docFavorites} f where f.doc_id=${docs.id} and f.user_id=${user})`);
     const rows = await tx.select({ doc: docs, ownerName: ownerName, favorite: sql<boolean>`exists(select 1 from ${docFavorites} f where f.doc_id=${docs.id} and f.user_id=${user})`, favoritePlacement: sql<"top" | "sidebar" | null>`(select f.placement from ${docFavorites} f where f.doc_id=${docs.id} and f.user_id=${user})` })
       .from(docs).innerJoin(users, eq(users.id, docs.ownerId)).where(and(...where))
