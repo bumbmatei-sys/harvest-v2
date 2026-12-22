@@ -1,6 +1,6 @@
 {
   "id": "0c9fcb7f-62db-4439-8f15-cbfa4382adf4",
-  "prevId": "0453da5e-8acd-4ab4-b7d6-dffc22d9ebfc",
+  "prevId": "cc0a0f4d-1070-40eb-87b2-cc53e9fd269d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -50028,6 +50028,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -50066,9 +50072,31 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
+        },
+        "social_inbox_item_campaign_idx": {
+          "name": "social_inbox_item_campaign_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"social_inbox_items\".\"campaign_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "social_inbox_item_activity_idx": {
           "name": "social_inbox_item_activity_idx",
@@ -50093,9 +50121,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "social_inbox_item_contact_idx": {
           "name": "social_inbox_item_contact_idx",
@@ -50114,57 +50142,72 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"social_inbox_items\".\"contact_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "social_inbox_item_connection_fk": {
           "name": "social_inbox_item_connection_fk",
           "tableFrom": "social_inbox_items",
+          "tableTo": "social_connections",
           "columnsFrom": [
             "tenant_id",
             "connection_id"
           ],
-          "tableTo": "social_connections",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "social_inbox_item_assignee_fk": {
           "name": "social_inbox_item_assignee_fk",
           "tableFrom": "social_inbox_items",
+          "tableTo": "workspace_members",
           "columnsFrom": [
             "tenant_id",
             "assignee_id"
           ],
-          "tableTo": "workspace_members",
           "columnsTo": [
             "tenant_id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "social_inbox_item_contact_fk": {
           "name": "social_inbox_item_contact_fk",
           "tableFrom": "social_inbox_items",
+          "tableTo": "contacts",
           "columnsFrom": [
             "tenant_id",
             "contact_id"
           ],
-          "tableTo": "contacts",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "social_inbox_item_campaign_fk": {
+          "name": "social_inbox_item_campaign_fk",
+          "tableFrom": "social_inbox_items",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -54015,6 +54058,20 @@
           "notNull": true,
           "default": "'UTC'"
         },
+        "people_organizations": {
+          "name": "people_organizations",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "people_pipelines": {
+          "name": "people_pipelines",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -54034,15 +54091,15 @@
         "workspaces_created_by_users_id_fk": {
           "name": "workspaces_created_by_users_id_fk",
           "tableFrom": "workspaces",
+          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},

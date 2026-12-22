@@ -3,6 +3,7 @@
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
@@ -29,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { LedgerFilterButton, LedgerFilterChips } from "./ledger-filters";
+import { useCategoryName } from "./use-category-name";
 import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
 import { LedgerCharts, LedgerPhoneStats } from "./ledger-charts";
@@ -44,7 +46,7 @@ const tabs: readonly Tab[] = ["all", "income", "expense"];
  * PhoneListHead orders the search with More and add, the type pills with the filter button, the filter chips and the count, then the totals and the
  * rows by day.
  */
-export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[] }) {
+export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = false }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; /** campaigns:write: "New project" is offered while there is none. */ canCreateProject?: boolean }) {
   const t = useTranslations("Ledger"), g = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale(), request = useRequest();
   const api = `/api/workspaces/${tenantId}/giving/ledger`;
   const [filters, setFilters] = useState<LedgerFilters>({});
@@ -57,7 +59,8 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
   const campaignName = useCallback((entry: LedgerEntry) => (entry.campaignId && campaignNames.get(entry.campaignId)) || null, [campaignNames]);
-  const title = useCallback((entry: LedgerEntry) => entry.kind === "expense" ? entry.category : t(`kinds.${entry.kind}`), [t]);
+  const categoryName = useCategoryName();
+  const title = useCallback((entry: LedgerEntry) => entry.kind === "expense" ? categoryName(entry.category) : t(`kinds.${entry.kind}`), [t, categoryName]);
   const caption = useCallback((entry: LedgerEntry) => [campaignName(entry), entry.note].filter(Boolean).join(" · ") || t(`types.${entry.type}`), [campaignName, t]);
   // Categories offered by the filter: those seen in the loaded rows, plus the one filtered on.
   const categories = useMemo(() => [...new Set([...page.entries.map((entry) => entry.category), ...(filters.category ? [filters.category] : [])])].sort(), [page.entries, filters.category]);
@@ -161,8 +164,13 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
-        <div className="hidden lg:contents">{exportButton}{addButton}</div>
-        <PhoneMoreSheet title={t("title")} label={t("moreActions")} actions={[
+        <div className="hidden lg:contents">
+          {campaigns.length > 0 && <Button variant="ghost" asChild><Link href={`/workspaces/${tenantId}/giving/ledger?view=projects`} data-ledger-projects=""><FolderKanban aria-hidden="true" />{t("byProject")}</Link></Button>}
+          {exportButton}
+          {campaigns.length === 0 && canCreateProject && <Button variant="ghost" asChild><Link href={`/workspaces/${tenantId}/campaigns/new`}><FolderKanban aria-hidden="true" />{t("newProject")}</Link></Button>}
+          <Button variant="outline" asChild><Link href={`/workspaces/${tenantId}/giving/gifts?create=gift`}><Heart aria-hidden="true" />{t("recordGift")}</Link></Button>
+          {addButton}</div>
+        <PhoneMoreSheet title={t("title")} label={t("moreActions")} className="[[data-unified-phone]_&]:lg:hidden" actions={[
           // The existing Record gift form, on the Gifts screen; first, beside the Add expense the sheet puts on top.
           { id: "gift", label: t("recordGift"), icon: Heart, href: `/workspaces/${tenantId}/giving/gifts?create=gift` },
           { id: "filters", label: t("filters"), icon: SlidersHorizontal, checked: Boolean(filters.from || filters.to || filters.category || filters.campaignId) || undefined, onSelect: () => document.querySelector<HTMLElement>("main [data-ledger-filters]")?.click() },

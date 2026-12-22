@@ -6,9 +6,10 @@ import { createWorkspace, updateWorkspaceTimeZone } from "../../src/server/works
 import { createCampaign } from "../../src/server/campaigns";
 import { createCampaignMilestone, createCampaignTask, getCampaignBoards } from "../../src/server/campaign-boards";
 import { getCampaignOverview } from "../../src/server/campaign-overview";
+import { ministryHomeOverview } from "../../src/server/home-overview";
 import { zonedIsoDate } from "../../src/lib/time-zone";
-import { createTask, getTask, listTasks } from "../../src/server/crm-tasks";
-import { taskQuery, instantToZoned } from "../../src/lib/crm-tasks";
+import { createTask, getTask, listTaskCalendar, listTasks } from "../../src/server/crm-tasks";
+import { taskCalendarQuery, taskQuery, instantToZoned } from "../../src/lib/crm-tasks";
 
 // Tasks are saved, filtered and read in the ministry's own time zone (the one Home uses). Synthetic data only.
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
@@ -40,6 +41,11 @@ describe("tasks in the ministry's time zone", () => {
     expect(await titles("today")).toEqual(["Late"]);
     expect(await titles("overdue")).toEqual(["Early"]);
     expect(await titles("upcoming")).toEqual([]);
+    // Home and the Calendar file the same two tasks under the same day.
+    const home = await ministryHomeOverview(fixture.db, me, tenant);
+    expect(home.focus?.filter((row) => row.kind === "task").map((row) => [row.title, row.overdue])).toEqual([["Early", true], ["Late", false]]);
+    const calendar = await listTaskCalendar(fixture.db, me, tenant, taskCalendarQuery.parse({ from: today, to: today }));
+    expect(calendar.tasks.map((task) => task.title)).toEqual(["Early", "Late"]);
   });
 });
 

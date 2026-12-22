@@ -85,6 +85,7 @@ function updateBudget(kind: "line" | "expense", body: object) {
 }
 
 export const campaignCases = areaCases<Records>("/campaigns", [
+  { path: "/picker", method: "GET", ...read, verify: (text) => { expect(text).toContain("rows"); expect(text).not.toContain(foreignTitle); } },
   { path: campaignPath + "/summary", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign, verify: campaignIsVisible },
   { path: campaignPath + "/overview", method: "GET", ...write, prepare: ownCampaign, foreign: foreignCampaign, verify: campaignIsVisible },
   {
