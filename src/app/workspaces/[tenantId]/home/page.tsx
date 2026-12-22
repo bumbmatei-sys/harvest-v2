@@ -79,7 +79,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   else if (home.giving === null) figures.push({ id: "giving", label: t("giving"), icon: HandCoins, value: "", note: "", empty: t("noGifts") });
   const when = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? format.dateTime(new Date(`${row.at}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" })
     : format.dateTime(new Date(row.at), row.overdue ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: home.timeZone } : { hour: "numeric", minute: "2-digit", timeZone: home.timeZone });
-  const focus: FocusRow[] = (home.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,
+  const focus: FocusRow[] = (home.focus ?? []).map((row) => ({ context: row.context, at: row.at, allDay: row.allDay, id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,
     time: row.kind === "event" && row.at ? when(row) : undefined, meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
   const notices = home.notifications && home.notifications.items.length > 0 ? home.notifications : null;
   const communities = home.communities?.length ? home.communities : null;
@@ -144,8 +144,10 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     if (body.followUps !== null) quickCards.push({ id: "followUps", count: body.followUps, sub: b("toDo"), href: `${root}/connect/follow-up` });
     if (body.messages !== null) quickCards.push({ id: "messages", count: body.messages.count, sub: b("unreadLabel"), href: body.messages.source === "social" ? `${root}/social/inbox` : `${root}/communities` });
     if (body.upcomingEvents !== null) quickCards.push({ id: "events", count: body.upcomingEvents, sub: b("eventsLabel"), href: `${root}/events` });
-    const work = home.focus === undefined ? null : focus.filter((row) => row.kind === "task").map((row) => ({ id: row.id, title: row.title, subtitle: row.overdue ? b("workOverdue") : b("workToday"),
-      end: row.meta.split(" · ").at(-1) ?? "", overdue: row.overdue, href: row.href }));
+    const work = home.focus === undefined ? null : focus.filter((row) => row.kind === "task").map((row) => ({ id: row.id, title: row.title, subtitle: row.context ?? "",
+      // The reference's end column: the time of day, or "Overdue" in red.
+      end: row.overdue ? b("workOverdue") : row.at && !row.allDay ? format.dateTime(new Date(row.at), { hour: "numeric", minute: "2-digit", timeZone: home.timeZone }) : b("workToday"),
+      overdue: row.overdue, href: row.href }));
     const projects = body.projects?.map((project) => { const total = project.open + project.done;
       return { id: project.id, name: project.name, percent: total === 0 ? 0 : Math.round((project.done / total) * 100), href: `${root}/crm/tasks?project=${project.id}&assignee=all`,
         subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;

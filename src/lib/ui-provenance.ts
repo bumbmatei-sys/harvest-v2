@@ -772,3 +772,12 @@ export const settingsMembersShadcnSources = {
   file: "src/components/settings/screens/members-screens.tsx",
   pieces: { rows: "SettingsList over ui/item", chips: "ChipRow", roleSelect: "ui/native-select", access: "ui/toggle-group via GrantRows", switch: "ui/switch", invite: "ui/dialog via InviteDialog", manageInvitation: "ui/dialog", confirmations: "ui/alert-dialog via ConfirmDialog", loading: "ui/skeleton" },
 } as const;
+
+/** The phone shell's icons (docs/ui-sources.md, "Rounded phone shell icons"): packages and the one attributed drawing. */
+export const iconProvenance = {
+  file: "src/lib/phone-icons.tsx",
+  approvedBy: "founder",
+  approvedOn: "2026-12-22",
+  packages: [{ name: "@hugeicons/core-free-icons", version: "4.5.1", license: "MIT" }, { name: "@hugeicons/react", version: "1.1.11", license: "MIT" }],
+  attribution: 'Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.',
+} as const;
