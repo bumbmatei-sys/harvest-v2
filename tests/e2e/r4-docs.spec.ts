@@ -85,7 +85,12 @@ test("Docs on unified phones: flat ItemGroup rows, folders, chips, search, and M
   await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
   await main.locator("[data-phone-more]").click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  // No bell in the header: notifications are a row in ••• (with a count only when something is unread).
+  await expect(main.locator("[data-list-actions] svg.lucide-bell")).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Notifications", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Notifications" })).toContainText("No notifications");
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Search narrows the list.
   const search = main.locator("[data-phone-slot='lead'] input[type='search']");
