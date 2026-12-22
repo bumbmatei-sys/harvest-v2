@@ -69,7 +69,7 @@ export function PhoneHeaderRow({ home, title, pages = [], ministryName, ministri
 export function PagesSheet({ open, onClose, title, pages }: { open: boolean; onClose: () => void; title: string; pages: readonly PhonePage[] }) {
   const t = useTranslations("ComponentsAppShell");
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} data-phone-page-sheet="">
+    <PhoneSheetContent fit title={title} closeLabel={t("phoneBack")} data-phone-page-sheet="">
       {pages.map((page) => { const Icon = page.icon; return <Link key={page.id} href={page.href} onClick={onClose} aria-current={page.active ? "page" : undefined} className={optionClass}>
         <Row icon={Icon ? <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" /> : null} title={page.label} end={page.active ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} /></Link>; })}
     </PhoneSheetContent>
@@ -87,7 +87,7 @@ export function SwitcherSheet({ open, onClose, name, ministries, selected }: { o
   const roleDetail = (item: SwitcherMinistry) => { const key = switcherRoleKey(item.role); const role = key ? t(`roles.${key}`) : item.role; return item.memberCount === undefined ? role : t("roleAndMembers", { role, members: t("memberCount", { count: item.memberCount }) }); };
   const inMinistry = ministries.some((item) => item.tenantId === selected);
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-    <PhoneSheetContent title={t("phoneSwitchAccountTitle")} closeLabel={t("phoneBack")} data-phone-switcher="">
+    <PhoneSheetContent fit title={t("phoneSwitchAccountTitle")} closeLabel={t("phoneBack")} data-phone-switcher="">
       <p className="mt-4 mb-1 text-xs font-medium text-[var(--hv-count)]">{t("phoneSwitcherPersonal")}</p>
       <Link href={personalHomePath} onClick={onClose} aria-current={!inMinistry ? "true" : undefined} className={optionClass}>
         <Row icon={<ProfileAvatar name={name} size="header" />} title={name} detail={menu("personalApp")} end={!inMinistry ? <Check aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /> : undefined} />
@@ -116,7 +116,7 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
   const icon = (Icon: typeof Settings) => <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" />;
   const chevron = <ChevronRight aria-hidden="true" className="size-4 text-[var(--hv-count)]" />;
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-    <PhoneSheetContent title={t("phoneYourAccount")} closeLabel={t("phoneBack")} data-phone-account-sheet="">
+    <PhoneSheetContent fit title={t("phoneYourAccount")} closeLabel={t("phoneBack")} data-phone-account-sheet="">
       <div data-account-identity="" className="mb-2 flex items-center gap-3 rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px]">
         <ProfileAvatar name={name} size="large" />
         <span className="min-w-0"><b className="block truncate text-[17px] tracking-tight">{name}</b><span className="block truncate text-xs text-[var(--hv-count)]" title={email}>{detail}</span></span>

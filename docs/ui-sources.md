@@ -1977,3 +1977,7 @@ No new kit item. Layout follows the unified phone tool list pattern (`title · s
 ### R4 Ministry Calendar (21 Dec 2026)
 
 No new kit item. Layout source: the R4 unified phone tool pattern (`title · search · chips · flat list · •••`). `src/components/home/home-calendar-phone.tsx`, `src/components/office/calendar/agenda-view.tsx` (behind `unifiedPhone`), and `src/components/office/calendar/calendar-workspace.tsx` (behind `useUnifiedPhone()`) compose existing shadcn and shared phone-nav components only: `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `Input`, and `EmptyState`. Desktop and legacy phone layouts remain unchanged.
+
+## Bottom sheet gestures (22 Dec 2026, founder request)
+
+Harvest-owned code on the installed shadcn Sheet, no new kit item and no drawer library: `src/components/ui/sheet-swipe.ts` (swipe down to close with the installed `motion` package, typed-form memory, keyboard inset) used by `src/components/ui/sheet.tsx`, which asks before discarding with the existing `ConfirmDialog` (alert-dialog1). Bottom sheets open at 80% of the screen; `fit` keeps a short menu as tall as its rows.

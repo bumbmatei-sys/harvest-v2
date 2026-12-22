@@ -52,7 +52,7 @@ export function VerseActions({ open, onOpenChange, version, chapterRef, verse, s
   const row = "h-auto min-h-12 w-full justify-start gap-3 rounded-none px-1 text-[15px] font-normal [&_svg]:size-5";
 
   return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="bottom" showCloseButton={false} data-verse-actions="" className="max-h-[85dvh] gap-0 rounded-t-[25px] p-0 lg:mx-auto lg:max-w-xl">
+    <SheetContent fit side="bottom" showCloseButton={false} data-verse-actions="" className="max-h-[85dvh] gap-0 rounded-t-[25px] p-0 lg:mx-auto lg:max-w-xl">
       <SheetHeader className="flex-row items-center justify-between gap-3 px-5 pt-3 pb-2">
         <div className="min-w-0">
           <SheetTitle className="truncate text-lg">{reference}</SheetTitle>

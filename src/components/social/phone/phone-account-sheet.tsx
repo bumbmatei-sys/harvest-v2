@@ -30,7 +30,7 @@ export function PhoneAccountSheet({ open, onOpenChange, tenantId, connections, s
   const t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer");
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="rounded-t-[25px]" data-testid="phone-account-sheet">
+      <SheetContent fit side="bottom" className="rounded-t-[25px]" data-testid="phone-account-sheet">
         <SheetHeader>
           <SheetTitle className="text-[17px]">{t("accountSheet")}</SheetTitle>
           <SheetDescription>{t("accountSheetNote")}</SheetDescription>

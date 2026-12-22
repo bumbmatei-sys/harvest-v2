@@ -60,7 +60,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested }:
   return <>
   <QuickCreateHost create={quick} onClose={() => setQuick(null)} />
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
-    <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="h-[92dvh] max-h-[92dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
+    <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       {/* shadcn Command (cmdk) draws the search and the list; the filtering is ours (group and label, `filterPhoneCreate`). */}
       <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
         <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery}
