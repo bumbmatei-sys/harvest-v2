@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item tables16 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the range calendar of its date popover. The round trigger and the bottom sheet follow sheet6 (free, approved 2026-12-03) as in the Discover FilterPopover. Local changes: docs/ui-sources.md. */
 "use client";
+import { useCategoryName } from "./use-category-name";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ListFilter, SlidersHorizontal, X } from "lucide-react";
@@ -59,7 +60,7 @@ export function LedgerFilterButton({ filters, categories, campaigns, onChange }:
 }
 
 function FilterFields({ draft, setDraft, categories, campaigns }: { draft: Draft; setDraft: (next: Draft) => void; categories: readonly string[]; campaigns: readonly { id: string; name: string }[] }) {
-  const t = useTranslations("Ledger"), f = useTranslations("Fundraising");
+  const t = useTranslations("Ledger"), f = useTranslations("Fundraising"), categoryName = useCategoryName();
   const range: DateRange | undefined = draft.from ? { from: dayDate(draft.from), to: draft.to ? dayDate(draft.to) : undefined } : undefined;
   const select = "min-h-11 w-full rounded-xl lg:min-h-9";
   return <div className="space-y-4 [&_[data-slot=native-select-wrapper]]:w-full">
@@ -73,7 +74,7 @@ function FilterFields({ draft, setDraft, categories, campaigns }: { draft: Draft
     <Field><FieldLabel htmlFor="ledger-filter-category">{t("fields.category")}</FieldLabel>
       <NativeSelect id="ledger-filter-category" className={select} value={draft.category ?? ""} onChange={(e) => setDraft({ ...draft, category: e.target.value || undefined })}>
         <NativeSelectOption value="">{t("allCategories")}</NativeSelectOption>
-        {categories.map((value) => <NativeSelectOption key={value} value={value}>{value === "gift" ? t("kinds.gift") : value}</NativeSelectOption>)}
+        {categories.map((value) => <NativeSelectOption key={value} value={value}>{value === "gift" ? t("kinds.gift") : categoryName(value)}</NativeSelectOption>)}
       </NativeSelect></Field>
     {campaigns.length > 0 && <Field><FieldLabel htmlFor="ledger-filter-campaign">{f("fields.campaign")}</FieldLabel>
       <NativeSelect id="ledger-filter-campaign" className={select} value={draft.campaignId ?? ""} onChange={(e) => setDraft({ ...draft, campaignId: e.target.value || undefined })}>
@@ -85,11 +86,11 @@ function FilterFields({ draft, setDraft, categories, campaigns }: { draft: Draft
 
 /** The set filters as removable chips under the search (phone `filters` place, desktop toolbar line). */
 export function LedgerFilterChips({ filters, campaigns, onRemove }: { filters: LedgerFilters; campaigns: readonly { id: string; name: string }[]; onRemove: (keys: (keyof LedgerFilters)[]) => void }) {
-  const t = useTranslations("Ledger"), format = useFormatter();
+  const t = useTranslations("Ledger"), format = useFormatter(), categoryName = useCategoryName();
   const day = (value: string) => format.dateTime(dayDate(value), { dateStyle: "medium" });
   const chips = [
     filters.from && { id: "period", keys: ["from", "to"] as (keyof LedgerFilters)[], label: filters.to && filters.to !== filters.from ? t("periodRange", { from: day(filters.from), to: day(filters.to) }) : day(filters.from) },
-    filters.category && { id: "category", keys: ["category"] as (keyof LedgerFilters)[], label: filters.category === "gift" ? t("kinds.gift") : filters.category },
+    filters.category && { id: "category", keys: ["category"] as (keyof LedgerFilters)[], label: filters.category === "gift" ? t("kinds.gift") : categoryName(filters.category) },
     filters.campaignId && { id: "campaign", keys: ["campaignId"] as (keyof LedgerFilters)[], label: campaigns.find((campaign) => campaign.id === filters.campaignId)?.name ?? t("campaign") },
   ].filter((chip): chip is { id: string; keys: (keyof LedgerFilters)[]; label: string } => Boolean(chip));
   if (!chips.length) return null;

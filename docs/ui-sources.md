@@ -2100,3 +2100,7 @@ No new kit item. `/account/churches/[tenantId]` follows the founder's profile br
 ### U06 church list and map (22 Dec 2026)
 
 No new kit item. `/account/churches` keeps the Personal Churches screen and adds the `map-view1` map (layout as approved with `map-view7`: list beside the map). The list reuses `ToolRows` (a row now takes the church's own picture through `ui/avatar`), `ChipRow`, `InputGroup`, `EmptyState` and the shared `PhoneSheet` as the phone drawer. Follow and Plan a visit moved from the old detail sheet to the church page's ••• menu (`visit-sheet.tsx` is the same visit form).
+
+### Area 4: Follow-up and Imports headers on phones (22 Dec 2026)
+
+No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up it makes "Open cases" reachable with the unified menu, where the round button is hidden.

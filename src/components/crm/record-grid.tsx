@@ -121,7 +121,11 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
     focusCell(position.row, position.col); then?.();
   }
   function onGridKeyDown(event: React.KeyboardEvent) {
-    if (editing) return;
+    // An editor keeps every key. A button or link in a cell (the star, the side pane) keeps Enter and F2, which press it instead of opening
+    // the record; the arrows, Home and End still move the grid.
+    const target = event.target as Element;
+    if (editing || target.closest("input, select, textarea")) return;
+    if ((event.key === "Enter" || event.key === "F2") && target.closest("a[href], button")) return;
     const keys: Record<string, () => void> = {
       ArrowUp: () => move(-1, 0), ArrowDown: () => move(1, 0), ArrowLeft: () => move(0, -1), ArrowRight: () => move(0, 1),
       Home: () => focusCell(active.row, 0), End: () => { const shown = shownColumns(); focusCell(active.row, shown[shown.length - 1]); },
@@ -129,7 +133,7 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
       F2: () => startEdit(active.row, active.col),
     };
     const action = keys[event.key];
-    if (action && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) { event.preventDefault(); action(); }
+    if (action) { event.preventDefault(); action(); }
   }
   function onEditorKeyDown(event: React.KeyboardEvent) {
     if (!editing) return;
@@ -139,7 +143,7 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
   }
   const rowHeight = density === "compact" ? "h-9" : "h-12";
   // Phone list pages (prototype, founder 3 Dec 2026): plain rows with an avatar or icon, the name, a caption line and a chevron; the grid card is hidden.
-  // People rows (founder, 4 Dec 2026) end with the viewer's star toggle beside the link instead of the chevron.
+  // People rows (founder, 4 Dec 2026) end with the viewer's star toggle beside the link instead of the chevron; the desktop table has it by the name.
   const phoneRows = <ul aria-label={label} data-phone-rows className="hidden phone-list:block">
     {rows.map((row) => <li key={row.id} className="flex items-center gap-1 border-b last:border-b-0">
       <Link href={row.href} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 outline-none [[data-unified-phone]_&]:min-h-14 [[data-unified-phone]_&]:py-2 focus-visible:ring-2 focus-visible:ring-ring">
@@ -169,6 +173,7 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
             <span className="min-w-0"><span className="block truncate">{row.name}</span>{row.secondary && <span className="block truncate text-xs font-normal text-muted-foreground @xl:hidden">{row.secondary}</span>}</span>
           </Link>
           {/* Phase 0 S5: a person opens in the shared side pane beside the list (the record page stays one click on the name). */}
+          {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} className="relative z-10 -my-2 lg:size-7" />}
           {objectType === "person" && <SidePaneButton target={{ view: "person", id: row.id }} name={row.name} className="relative z-10 -my-2 lg:size-7" />}</div>
           {row.summary && <RowSummary data={row.summary} indent={density === "compact" ? "pl-9" : "pl-10 lg:pl-11"} />}
         </TableCell>
