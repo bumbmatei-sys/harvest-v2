@@ -30,7 +30,7 @@ async function audit(page: Page, name: string) {
       expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${value}`).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);
       expect(await smallTouchTargets(page, { heightOnly: true }), `${name} ${width} ${value} small targets`).toEqual([]);
-      await page.screenshot({ path: `${shots}/${name}-${width}-${value}.png` });
+      await page.screenshot({ caret: "initial", path: `${shots}/${name}-${width}-${value}.png` });
     }
   }
   await scheme(page, "light");
@@ -171,14 +171,17 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(saved.getByText("Nothing saved yet")).toBeVisible();
   await audit(member, "saved-empty");
 
-  // Help: expandable answers, no message form.
+  // Help: expandable answers, the support address as an email link, no message form.
   await member.goto("/account/help");
   await nativeScreen(member, "Help");
   await expect(member.locator("[data-help-question]")).toHaveCount(5);
   await member.getByRole("button", { name: "Can I join more than one community?" }).click();
   await expect(member.getByText(/Join as many as you like/)).toBeVisible();
   await expect(member.locator("form")).toHaveCount(0);
+  await expect(member.getByRole("link", { name: "support@example.test" })).toHaveAttribute("href", "mailto:support@example.test");
   await audit(member, "help");
+  for (const value of ["light", "dark"] as const) { await scheme(member, value); await member.screenshot({ caret: "initial", path: `audit-shots/help-390-${value}.png` }); }
+  await scheme(member, "light");
 
   // Purchases: the enrolled course as a phone row that continues the course.
   await member.goto("/account/purchases");
@@ -203,14 +206,14 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member.getByRole("heading", { name: "Your data" })).toBeVisible();
   await expect(member.getByRole("link", { name: "Back to your account" })).toBeVisible();
   await expect(member.getByRole("button", { name: "Save profile", exact: true })).toHaveCount(0);
-  await member.screenshot({ path: `${shots}/desktop-1440-profile.png`, fullPage: true });
+  await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-profile.png`, fullPage: true });
   await member.goto("/account/purchases");
   await expect(member.locator("[data-slot=my-purchases]").getByRole("heading", { name: "Walking with God" })).toBeVisible();
   await expect(member.getByRole("heading", { name: "Purchases", level: 1 })).toBeVisible();
-  await member.screenshot({ path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
+  await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
   await member.goto("/account/preferences");
   await expect(member.getByRole("heading", { name: "Preferences", level: 1 })).toBeVisible();
-  await member.screenshot({ path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
+  await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);
 });

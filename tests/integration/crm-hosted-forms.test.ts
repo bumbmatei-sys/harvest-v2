@@ -221,6 +221,26 @@ async function campaign(tenantId: string, ownerId: string, title: string) {
   return { id, link };
 }
 
+// U01-01 lock audit: under FORCE row security a FOR SHARE that no UPDATE policy covers silently locks nothing, so a submit could pass a retire or
+// archive that is committing. Holding each row in another session proves the submit waits for it. (Retiring a form goes through its address row.)
+it("makes a public submit wait for locks held on the form address, campaign and QR link rows", async () => {
+  const form = await draft();
+  await publish(form.id, "locked-form", form.revision);
+  const local = await campaign(people.tenant, people.owner, "Locked campaign");
+  for (const [table, column, id] of [["crm_form_addresses", "form_id", form.id], ["campaigns", "id", local.id], ["campaign_response_links", "id", local.link.id]]) {
+    const request = await body("locked-form", answers(`${table}@example.test`));
+    await fixture.admin.query("begin");
+    let waiting: Promise<Response>;
+    try {
+      await fixture.admin.query(`select 1 from ${table} where ${column} = $1 for update`, [id]);
+      waiting = post("locked-form", JSON.stringify({ ...request, campaign: local.id, qr: local.link.publicCode }));
+      const early = await Promise.race([waiting.then(() => "finished"), new Promise<string>((resolve) => setTimeout(() => resolve("waiting"), 1_500))]);
+      expect(early, table).toBe("waiting");
+    } finally { await fixture.admin.query("commit"); }
+    expect((await waiting).status, table).toBe(200);
+  }
+});
+
 it("accepts an account-less response once, scopes provenance, and exposes a paginated manager count", async () => {
   const form = await draft(definition => { definition.destination = { type: "organizations" }; });
   const publication = await publish(form.id, "organization-form", form.revision);
