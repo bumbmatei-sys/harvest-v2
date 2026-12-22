@@ -1,6 +1,7 @@
 -- A join that waited for the same person's account deletion put the deleted account back as an active member, and a join, ban or appeal
 -- decision could deadlock with the deletion. Each now locks the person's account row first, the row account deletion holds, in this order:
--- account row, community-person lock, membership, community. The grant and the approval do the same in the application.
+-- account row, community-person lock, membership, community. The grant and the approval do the same in the application. Leaving a community
+-- takes it too: it held the membership while the exit record needed the account row.
 -- A deleted account keeps a tombstone row whose address is 'deleted-...@deleted.invalid', written in the deletion's own transaction; it is
 -- read from users because account_deletions is closed to everything but the deletion itself.
 -- The lock is one function of the migration owner: a row lock needs UPDATE on users, which no other definer owner gets for this.
@@ -22,6 +23,10 @@ BEGIN
     ('public.community_dm_member_moderate_core(text,text,text,integer,boolean)',
       'SELECT * INTO target FROM public.community_memberships',
       'PERFORM public.account_lock_present(p_user_id);
+  '),
+    ('public.community_leave(text,text,text)',
+      'SELECT * INTO m FROM public.community_memberships',
+      'PERFORM public.account_lock_present(actor);
   '),
     ('public.community_appeal_decide(text,uuid,text,text)',
       'SELECT * INTO a FROM public.community_appeals',

@@ -125,7 +125,7 @@ const race = (deletion: () => Promise<unknown>, other: () => Promise<unknown>, r
   return Promise.allSettled(round < offsets.length ? [deletion(), after(offset, other)] : [after(offset, deletion), other()]);
 };
 
-it.each(["grant", "rejoin", "link rejoin", "ban", "approval", "appeal approval"] as const)("survives an account deletion at the same time as a %s", async (kind) => {
+it.each(["grant", "rejoin", "link rejoin", "ban", "leave", "approval", "appeal approval"] as const)("survives an account deletion at the same time as a %s", async (kind) => {
   const community = await newCommunity(kind === "approval" ? "apply" : "open");
   const token = kind === "link rejoin" ? await link(community) : undefined;
   for (let round = 0; round < offsets.length * 2; round++) {
@@ -134,6 +134,7 @@ it.each(["grant", "rejoin", "link rejoin", "ban", "approval", "appeal approval"]
     if (kind === "rejoin" || kind === "link rejoin") await leaveCommunity(many, person, community.slug, {});
     let other: () => Promise<unknown> = () => community.join(person, token);
     if (kind === "grant") other = () => grant(community, person);
+    if (kind === "leave") other = () => leaveCommunity(many, person, community.slug, {});
     if (kind === "ban") other = () => moderateMember(many, community.host, community.slug, { userId: person, action: "ban" });
     if (kind === "approval") { const application = await applicationOf(community, person); other = () => approve(community, application); }
     if (kind === "appeal approval") {
