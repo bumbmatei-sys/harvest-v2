@@ -32,7 +32,7 @@ export default async function MinistryPage({ params }: { params: Promise<{ tenan
   if (requests === false || requests === null) return editor;
   const t = await getTranslations("Requests");
   return <>
-    <div className="mb-4 flex justify-end"><Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/church-profile/requests`} prefetch={false} data-requests-link=""><Inbox aria-hidden="true" />{requests > 0 ? t("waiting", { count: requests }) : t("title")}</Link></Button></div>
+    <div className="mb-4 flex justify-end"><Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/requests`} prefetch={false} data-requests-link=""><Inbox aria-hidden="true" />{requests > 0 ? t("waiting", { count: requests }) : t("title")}</Link></Button></div>
     {editor}
   </>;
 }

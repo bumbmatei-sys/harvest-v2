@@ -38,6 +38,14 @@ for (const scheme of ["light", "dark"] as const) {
     const admin = await discoverAdmin();
     const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     try {
+      // Not verified yet: the ministry receives nothing, so Inbox has no Requests row.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const answered = page.waitForResponse((response) => response.url().endsWith("/inquiries"));
+      await page.goto(`/workspaces/${tenant}/church-profile`);
+      expect((await answered).status()).toBe(404);
+      await page.getByRole("button", { name: "Show Inbox sections" }).click();
+      await expect(page.getByRole("link", { name: /^Requests/ })).toHaveCount(0);
+      await page.setViewportSize({ width: 390, height: 844 });
       await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [tenant]);
       const person = await context.newPage();
       await person.emulateMedia({ colorScheme: scheme });
@@ -59,10 +67,14 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(profile.getByRole("button", { name: "Contact", exact: true })).toHaveCount(0);
       await audit(person, "church-asked", scheme);
 
+      // The Inbox shows Requests with the number waiting.
+      await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(`/workspaces/${tenant}/church-profile`);
-      await page.locator("[data-requests-link]").click();
+      await page.getByRole("button", { name: "Show Inbox sections" }).click();
+      await page.getByRole("link", { name: "Requests (1)" }).click();
+      await page.setViewportSize({ width: 390, height: 844 });
       const request = page.locator("[data-church-requests] [data-request]");
-      await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/church-profile/requests$`));
+      await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/requests$`));
       await expect(request).toContainText("May I visit on Sunday?");
       await audit(page, "church-requests", scheme);
       await request.getByLabel("Reply (optional)").fill("Yes, at ten.");

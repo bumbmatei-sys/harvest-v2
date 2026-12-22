@@ -47,6 +47,7 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "email", label: "navEmail", pages: ["mail"] },
     { id: "social", label: "phoneSocial", pages: ["inbox"] },
     { id: "team", label: "navTeam", planned: true, pages: [] },
+    { id: "requests", label: "navRequests", pages: ["churchRequests"] },
   ] },
   { id: "publish", label: "phonePublish", icon: Megaphone, sections: [
     // Ads and Discover stay reachable here as contextual publishing tools (desktop's Discover is also the pinned shortcut).

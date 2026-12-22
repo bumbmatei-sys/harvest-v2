@@ -109,7 +109,7 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   await expectScreen(page);
   const title = pageMenuTrigger(page);
   await expect(title).toHaveText("People");
-  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience"]);
+  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Ministers", "Imports", "Audience"]);
   await expect(await tabItem(page, "People")).toHaveAttribute("aria-current", "page");
   await closePageMenu(page);
   await openTab(page, "Organizations");

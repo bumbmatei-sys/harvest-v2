@@ -5,7 +5,7 @@ export type CompactScope = { mode: "personal"; userId: string } | { mode: "minis
 // Ordered registry IDs only. The caller supplies already filtered pages, including signed-out return URLs.
 const ministry = {
   home: ["homeOverview", "homeActivity"],
-  inbox: ["mail", "inbox"],
+  inbox: ["mail", "inbox", "churchRequests"],
   people: ["people", "companies", "pipelines", "volunteers", "volunteersTeams", "volunteersRequests",
     "volunteersAvailability", "ministers", "imports", "newsletterAudience", "connectLinks", "responses", "followUp", "referrals"],
   projects: ["campaigns"], tasks: ["tasks"], calendar: ["calendar"],

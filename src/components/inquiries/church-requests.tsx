@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { requestDay } from "@/components/inquiries/request-card";
+import { requestsChanged } from "@/components/inquiries/use-request-count";
 import type { ChurchInquiry } from "@/lib/inquiries";
 import { notify } from "@/lib/toast";
 
@@ -29,6 +30,7 @@ export function ChurchRequests({ base }: { base: string }) {
     const response = await fetch(`${base}/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, reply: action === "block" ? "" : replies[id]?.trim() ?? "" }) }).catch(() => null);
     if (!response?.ok) notify.error(shared("failed"));
     await load();
+    window.dispatchEvent(new Event(requestsChanged));
   }
   if (items === "loading") return <div aria-busy="true" className="space-y-3">{[0, 1].map((row) => <Skeleton key={row} className="h-32 w-full" />)}</div>;
   if (items === "failed") return <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{shared("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load()}>{t("retry")}</Button></AlertDescription></Alert>;
