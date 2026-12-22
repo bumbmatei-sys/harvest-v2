@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, ChartColumn, CircleHelp, CreditCard, DollarSign, FileText, Heart, History, Info, LayoutGrid, Link2, Mail, ReceiptText, Send, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartColumn, CircleHelp, CreditCard, DollarSign, FileText, Folder, Heart, History, Info, LayoutGrid, Link2, Mail, ReceiptText, Send, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
 import { useSoonRows } from "@/components/settings/soon-rows";
@@ -20,6 +20,7 @@ export function ComingSoonScreen({ id, owner, tenantId, email, receiptsHref, onO
   const open = (key: string, icon: LucideIcon, label: string, to: string): SettingsListRow => ({ id: key, kind: "open", icon, label, onSelect: () => onOpen(to) });
   // What the reference lists on these pages, with what exists today opening and the rest coming soon.
   const pages: Partial<Record<ComingSoonId, SettingsListGroup[]>> = {
+    apps: [{ id: "connections", label: t("soon.personalConnections"), rows: [...soon(Mail, ["emailCalendar"]), ...soon(Folder, ["cloudFiles"])] }],
     finance: [
       { id: "preferences", label: t("rootRows.finance"), rows: soon(DollarSign, ["defaultCurrency", "fiscalYear", "defaultFund"]) },
       { id: "receipts", label: t("soon.receipts"), rows: [...(receiptsHref ? [{ id: "receipt-footer", kind: "link" as const, icon: ReceiptText, label: t("moduleRows.receiptFooter"), href: receiptsHref }] : soon(ReceiptText, ["receiptFooter"])), ...soon(Mail, ["emailReceipts"])] },

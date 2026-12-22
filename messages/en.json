@@ -6846,12 +6846,12 @@
       "ministries": "My ministries",
       "privacy": "Privacy and permissions",
       "security": "Security and devices",
-      "ministry": "Ministry profile",
+      "ministry": "Ministry details",
       "plan": "Plan and usage",
       "members": "Members and access",
       "connections": "Connections",
-      "modules": "Applications",
-      "data": "Data and security",
+      "modules": "Module setup",
+      "data": "Data management",
       "purchases": "Purchases and receipts",
       "saved": "Saved items",
       "help": "Help and support"
@@ -7113,11 +7113,6 @@
       "legal": "Terms and privacy",
       "about": "About Harvest"
     },
-    "phoneNames": {
-      "ministry": "Ministry details",
-      "data": "Data management",
-      "modules": "Module setup"
-    },
     "linked": "{count} linked",
     "rootGroups": {
       "ministry": "Ministry",
@@ -7163,7 +7158,8 @@
       "givingPreferences": "Giving preferences",
       "waysToGive": "Ways to give",
       "policies": "Policies",
-      "application": "Application"
+      "application": "Application",
+      "personalConnections": "Personal connections"
     },
     "soonRows": {
       "inApp": "In-app notifications",
@@ -7226,7 +7222,9 @@
       "termsOfService": "Terms of service",
       "privacyPolicy": "Privacy policy",
       "guidelines": "Community guidelines",
-      "version": "Version"
+      "version": "Version",
+      "emailCalendar": "Email and calendar",
+      "cloudFiles": "Cloud files"
     },
     "openSettings": "Open settings",
     "copyValue": {
@@ -7301,7 +7299,6 @@
       "attachments": "Allow attachments",
       "chatModeration": "Moderation alerts",
       "newChannels": "New channels",
-      "selfRegistration": "Allow self-registration",
       "volunteerApproval": "Require approval",
       "availabilityReminders": "Availability reminders",
       "assignmentReminders": "Assignment reminders",

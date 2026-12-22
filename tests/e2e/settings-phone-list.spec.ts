@@ -203,7 +203,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   await expect(page).toHaveURL(/[?&]settings=profile/);
   await expect(settings(page).getByRole("heading", { name: "Profile", level: 2, exact: true })).toBeVisible();
   const nav = settings(page).getByRole("navigation", { name: "Settings sections" });
-  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Account", "Appearance", "Ministry profile", "Members and access", "Connections", "Applications"]));
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Account", "Appearance", "Ministry details", "Members and access", "Connections", "Module setup"]));
   await expect(home(page)).toHaveCount(0);
   await expect(settings(page).getByTestId("settings-back-bar")).toHaveCount(0);
   await page.goto(`${root}/crm/people?settings=home`); await ready(page);

@@ -38,6 +38,7 @@ for (const scheme of ["light", "dark"] as const) {
     ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
     ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
     ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
+    ["ministry/social", "ministry-social", (p: Page) => content(p).getByLabel("Instagram")],
   ] as const) {
     test(`Ministry profile screens pass axe, ${scheme}: ${name}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });

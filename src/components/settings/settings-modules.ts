@@ -17,7 +17,7 @@ export const settingsModules: readonly SettingsModule[] = [
   { id: "newsletter", icon: Mail, rows: [["senderName", "nav:newsletterSender"], ["senderAddress", "nav:newsletterSender"], ["sendingDomain", "nav:newsletterSender"], ["mailingAddress", "nav:newsletterSender"], ["trackClicks"], ["trackOpens"]] },
   { id: "connect", icon: Network, rows: [["connectionRequests"], ["welcome"], ["welcomeMessage"], ["assignFollowups"]] },
   { id: "chat", icon: MessageCircle, rows: [["membersSend"], ["attachments"], ["chatModeration"], ["newChannels"]] },
-  { id: "volunteers", icon: Handshake, rows: [["selfRegistration"], ["volunteerApproval"], ["availabilityReminders"], ["assignmentReminders"]] },
+  { id: "volunteers", icon: Handshake, rows: [["volunteerApproval"], ["availabilityReminders"], ["assignmentReminders"]] },
   { id: "files", icon: FileText, rows: [["defaultSharing"], ["downloads"], ["storageAlerts"], ["alertThreshold"]] },
   { id: "website", icon: Globe, rows: [["siteTitle"], ["searchDescription"], ["searchIndexing"], ["customDomain"], ["harvestBranding"]], more: ["identity", [["publicIdentity", "open:ministry/public"], ["branding", "open:ministry/branding"]]] },
 ];

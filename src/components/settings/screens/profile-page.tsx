@@ -52,7 +52,7 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
   }
   return <div className="max-w-xl" data-settings-screen="profile">
     <div className="st-upload">
-      <UserAvatar name={profile.name} image={image} className="size-[82px] text-[26px]" />
+      <UserAvatar name={profile.name} image={image} className="size-[82px] text-[26px] ring-1 ring-[var(--st-line)] [&_[data-slot=avatar-fallback]]:bg-[var(--st-tile)]" />
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
       <div className="flex flex-wrap justify-center">
         <button type="button" className="st-textbtn" disabled={busy} onClick={() => input.current?.click()}><ImageUp aria-hidden="true" className="size-4" />{image ? t("changePhoto") : t("uploadPhoto")}</button>
