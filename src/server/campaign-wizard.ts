@@ -1,12 +1,12 @@
 import { provisionDepartments } from "./campaign-boards";
 import { randomUUID } from "node:crypto";
 import { checkCapacity } from "./plans";
-import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
+import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignDraftAssignments, campaignDrafts, campaigns, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
-  campaignArchiveInput, campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft,
+  campaignArchiveInput, campaignArchiveLock, campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft,
   versionInput, wizardSteps, type DataStep, type DraftSnapshot, type Issue,
 } from "../lib/campaign-wizard";
 import { message } from "../i18n/messages";
@@ -226,6 +226,8 @@ export async function setCampaignArchived(db: Database, userId: string, workspac
   const id = uuidInput.parse(campaign), { archived } = campaignArchiveInput.parse(raw);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:activate", async (tx, tenantId) => {
     const own = and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id));
+    // Waits for task writes already in flight on this project, and holds new ones until the archive is committed.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${campaignArchiveLock(id)}, 0))`);
     const [current] = await tx.select({ status: campaigns.status, archivedAt: campaigns.archivedAt }).from(campaigns).where(own).for("update");
     if (!current) throw new AccessError(404, message("Campaigns.notFound"));
     if ((current.archivedAt !== null) === archived) return { id, archived };

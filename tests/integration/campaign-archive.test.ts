@@ -4,7 +4,8 @@ import { users } from "../../src/db/schema";
 import { getCampaign, createCampaign, listCampaigns } from "../../src/server/campaigns";
 import { setCampaignArchived } from "../../src/server/campaign-wizard";
 import { createCampaignTask } from "../../src/server/campaign-boards";
-import { getTaskBoard, listTaskCalendar, listTasks, taskBucketCounts, unreadNotificationCount } from "../../src/server/crm-tasks";
+import { createTask, getTask, getTaskBoard, listTaskCalendar, listTasks, moveTask, taskBucketCounts, unreadNotificationCount, updateTask } from "../../src/server/crm-tasks";
+import { listTaskProjects } from "../../src/server/task-projects";
 import { workspaceHome } from "../../src/server/dashboard-data";
 import { taskBoardQuery, taskCalendarQuery, taskQuery } from "../../src/lib/crm-tasks";
 import { setChecklistItem } from "../../src/server/campaign-checklist";
@@ -73,6 +74,29 @@ describe("archive and restore a project", () => {
     expect(await seen()).toEqual({ list: 0, overdue: 0, board: 0, calendar: 0, reminders: 0, home: 0 });
     await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: false });
     expect(await seen()).toEqual(all);
+  });
+  it("is read only through the shared task editor until it is restored", async () => {
+    const [task] = (await listTasks(fixture.db, "owner-a", tenantA, taskQuery.parse({}))).tasks;
+    const version = async () => (await getTask(fixture.db, "owner-a", tenantA, task.id)).version;
+    const departments = async () => (await listTaskProjects(fixture.db, "owner-a", tenantA)).projects.filter((item) => item.campaignId === campaignA).map((item) => item.id);
+    const before = await departments();
+    expect(before).toContain(task.projectId);
+    const own = await createTask(fixture.db, "member-a", tenantA, { title: "A task of no project" });
+    await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: true });
+    const refused = { status: 409, message: expect.stringContaining("archived") };
+    for (const user of ["owner-a", "member-a"]) {
+      await expect(createTask(fixture.db, user, tenantA, { title: "New", projectId: task.projectId! })).rejects.toMatchObject(refused);
+      await expect(updateTask(fixture.db, user, tenantA, own.id, { version: own.version, projectId: task.projectId! })).rejects.toMatchObject(refused);
+      await expect(updateTask(fixture.db, user, tenantA, task.id, { version: await version(), title: "Renamed" })).rejects.toMatchObject(refused);
+      await expect(updateTask(fixture.db, user, tenantA, task.id, { version: await version(), status: "done" })).rejects.toMatchObject(refused);
+      await expect(moveTask(fixture.db, user, tenantA, task.id, { version: await version(), status: "in_progress", index: 0 })).rejects.toMatchObject(refused);
+    }
+    expect(await departments()).toEqual([]);
+    expect(await getTask(fixture.db, "owner-a", tenantA, task.id)).toMatchObject({ title: "Book the hall", status: "open", version: task.version });
+    await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: false });
+    expect(await departments()).toEqual(before);
+    await updateTask(fixture.db, "member-a", tenantA, task.id, { version: await version(), title: "Book the big hall", status: "done" });
+    expect(await getTask(fixture.db, "owner-a", tenantA, task.id)).toMatchObject({ title: "Book the big hall", status: "done" });
   });
   it("freezes the status of an archived project and still grants no other column", async () => {
     await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: true });
