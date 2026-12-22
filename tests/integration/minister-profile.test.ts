@@ -38,7 +38,7 @@ it("lists only adults with a role and a current availability date, and never pub
     { about: "See https://example.invalid/me" }, { experience: "www.example.invalid" }, { about: "Follow me on example.church" }, { skills: ["t.me/synthetic"] }]) {
     expect(await reason({ ...listed, ...bad }), JSON.stringify(bad)).toBe("contact");
   }
-  expect(await reason({ ...listed, about: "Served from 2005 to 2015, then 2016 to 2020. Preaching, e.g. at camps.Then youth. D.Min. and M.Div. 9 a.m. to 5 p.m." })).toBeNull();
+  expect(await reason({ ...listed, about: "Served from 2005 to 2015, then 2016 to 2020. Preaching, e.g. at camps.Then youth. D.Min. and M.Div. 9 a.m. to 5 p.m.\n2008-2012\n2012-2018" })).toBeNull();
   expect(await reason({ ...listed, displayName: "" })).toBe("name");
   for (const extra of [{ phone: "1" }, { email: "a@b.cd" }, { latitude: 1 }]) expect(await reason({ ...listed, ...extra })).toBe("ZodError");
   const saved = (await save(listed)).profile;
@@ -55,6 +55,8 @@ it("can always be hidden or paused, even with a passed date, and is checked agai
   expect(await reason({ ...stale, visibility: "hidden" })).toBeNull();
   await save(listed);
   expect(await reason({ ...stale, paused: true })).toBeNull();
+  // Pausing works with the name emptied too.
+  expect(await reason({ ...listed, paused: true, displayName: "" })).toBeNull();
   expect(await reason(stale)).toBe("adult");
   expect(await reason({ ...listed, availableUntil: "2026-12-01" })).toBe("until");
   await save(listed);

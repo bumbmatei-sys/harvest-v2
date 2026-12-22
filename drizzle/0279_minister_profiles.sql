@@ -24,7 +24,7 @@ CREATE TABLE "minister_profiles" (
 	CONSTRAINT "minister_profiles_id_unique" UNIQUE("id"),
 	CONSTRAINT "minister_profile_visibility" CHECK ("minister_profiles"."visibility" in ('hidden','churches','public') and "minister_profiles"."availability" in ('available','limited','not_accepting')),
 	CONSTRAINT "minister_profile_adult" CHECK ("minister_profiles"."visibility" = 'hidden' or "minister_profiles"."paused" or "minister_profiles"."adult_confirmed_at" is not null),
-	CONSTRAINT "minister_profile_lengths" CHECK (char_length("minister_profiles"."display_name") <= 80 and ("minister_profiles"."visibility" = 'hidden' or char_length("minister_profiles"."display_name") >= 1) and char_length("minister_profiles"."about") <= 1000 and char_length("minister_profiles"."experience") <= 1500 and coalesce(char_length("minister_profiles"."region") <= 60, true)
+	CONSTRAINT "minister_profile_lengths" CHECK (char_length("minister_profiles"."display_name") <= 80 and ("minister_profiles"."visibility" = 'hidden' or "minister_profiles"."paused" or char_length("minister_profiles"."display_name") >= 1) and char_length("minister_profiles"."about") <= 1000 and char_length("minister_profiles"."experience") <= 1500 and coalesce(char_length("minister_profiles"."region") <= 60, true)
     and cardinality("minister_profiles"."roles") <= 9 and cardinality("minister_profiles"."skills") <= 12 and cardinality("minister_profiles"."languages") <= 10 and cardinality("minister_profiles"."terms") <= 3),
 	CONSTRAINT "minister_profile_roles" CHECK ("minister_profiles"."roles" <@ array['pastor','evangelist','missionary','teacher','worship_leader','musician','speaker','worker','volunteer']::text[] and "minister_profiles"."terms" <@ array['volunteer','honorarium','paid']::text[])
 );

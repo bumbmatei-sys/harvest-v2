@@ -24,7 +24,7 @@ const link = new RegExp(`(https?:|www\\.|[\\p{L}\\p{N}-]+\\.(${webEndings})(?![\
  */
 export function hasContact(text: string) {
   const plain = text.normalize("NFKC").replace(/\p{Cf}/gu, "");
-  return /[^\s@]+@[^\s@]+\.[^\s@]{2,}/u.test(plain) || /(\p{Nd}[\s().+·/\p{Pd}]{0,2}){9,}/u.test(plain) || link.test(plain);
+  return /[^\s@]+@[^\s@]+\.[^\s@]{2,}/u.test(plain) || /(\p{Nd}[ \t\u00a0().+·/\p{Pd}]{0,2}){9,}/u.test(plain) || link.test(plain);
 }
 const line = (max: number) => z.string().trim().min(1).max(max).refine(text => !/[\p{Cc}]/u.test(text));
 const prose = (max: number) => z.string().trim().max(max);
