@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { PinButton } from "@/components/personal/pin-button";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -131,6 +132,7 @@ export function PersonalCalendar() {
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="button" disabled={busy} className={sheetPrimary}
             onClick={async () => { if (await write({ action: "done", id: open.id, version: open.version, done: !open.done })) setOpenKey(null); }}>{open.done ? t("markNotDone") : t("markDone")}</Button>
+          {open.id && <PinButton key={open.id} itemType="reminder" itemId={open.id} />}
           <ConfirmDialog trigger={<Button type="button" variant="secondary" className={sheetSecondary}>{t("remove")}</Button>}
             title={t("removeTitle")} description={t("removeDescription")} confirmLabel={t("remove")} cancelLabel={t("cancel")}
             onConfirm={async () => { if (!(await write({ action: "delete", id: open.id, version: open.version }))) return error || t("deleteFailed"); setOpenKey(null); }} />

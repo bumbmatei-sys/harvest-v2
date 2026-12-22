@@ -89,6 +89,9 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await rows.first().click();
   const detail = page.locator("[data-calendar-detail]");
   await audit(page, "calendar-detail", "[data-calendar-detail]");
+  await detail.getByRole("button", { name: "Save bookmark" }).click();
+  await expect(detail.getByRole("button", { name: "Remove from Saved" })).toBeVisible();
+  expect(((await (await page.request.get("/api/account/pins")).json()) as { pins: { itemType: string }[] }).pins.map((row) => row.itemType)).toEqual(["reminder"]);
   await detail.getByRole("button", { name: "Mark done" }).click();
   await expect(detail).toBeHidden();
   await expect(rows.first().getByRole("img", { name: "Done" })).toBeVisible();

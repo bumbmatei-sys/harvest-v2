@@ -89,6 +89,18 @@ test("Prayer: add, pray, mark answered, edit and delete a private prayer", async
   await expect(page.getByRole("dialog").getByRole("button", { name: "New prayer" })).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // Save bookmark puts the prayer on Saved; Remove from Saved takes it off.
+  await rows.first().click();
+  const pin = page.locator("[data-prayer-detail] [data-pin]");
+  await expect(pin).toHaveText("Save bookmark");
+  await pin.click();
+  await expect(pin).toHaveText("Remove from Saved");
+  expect(((await (await page.request.get("/api/account/pins")).json()) as { pins: { itemType: string }[] }).pins.map((row) => row.itemType)).toEqual(["prayer"]);
+  await pin.click();
+  await expect(pin).toHaveText("Save bookmark");
+  expect(((await (await page.request.get("/api/account/pins")).json()) as { pins: unknown[] }).pins).toEqual([]);
+  await page.keyboard.press("Escape");
+
   // The data survives a reload; edit and delete.
   await page.reload();
   await expect(page.getByTestId("prayer-row")).toHaveCount(2);
