@@ -65,13 +65,13 @@ export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boo
 export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false };
 const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...personalExtraPresentation[id], href, active, pinnable });
 /**
- * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings) and Serving,
- * which has no screen yet and is shown disabled. Nothing is invented: each has a real route or none, and a gated screen is left out while its gate is closed.
+ * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Serving, Prayer, Churches, Calendar, Settings).
+ * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
  */
 export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
   return [
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
-    extra("serving", null, false, false),
+    extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
     extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
     gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches"), true),
     extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
@@ -103,7 +103,7 @@ export function personalApps(model: { fixed: readonly CompactGroup[]; tools: rea
 
 /** The app whose tile colour a create kind wears in the Create sheet (the compact model's group it belongs to). */
 export const createKindApp: Record<string, string> = {
-  task: "tasks", gift: "finance", note: "docs", message: "inbox", followUp: "tasks", reminder: "tasks", invite: "people", qr: "forms", document: "docs", upload: "files", event: "calendar", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
+  task: "tasks", personalNote: "notes", newMessage: "inbox", prayer: "prayer", personalReminder: "tasks", gift: "finance", note: "docs", message: "inbox", followUp: "tasks", reminder: "tasks", invite: "people", qr: "forms", document: "docs", upload: "files", event: "calendar", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
   fundraiser: "giving", expense: "finance", socialPost: "social", adCampaign: "social", autoDm: "social", newsletter: "newsletter", automation: "newsletter",
   article: "website", linkInBio: "website", course: "courses", digitalProduct: "store", community: "communities",
 };
@@ -115,7 +115,7 @@ export const recordKindApp: Record<string, string> = { person: "people", organiz
  */
 export const phoneCreateRows: Record<string, { icon: LucideIcon; label?: string }> = {
   person: { icon: UsersRound }, task: { icon: ClipboardCheck }, gift: { icon: ChartColumn }, expense: { icon: DollarSign, label: "createExpenseOnly" }, note: { icon: NotebookPen },
-  message: { icon: Inbox }, followUp: { icon: Clock }, reminder: { icon: AlarmClock }, invite: { icon: UserPlus }, qr: { icon: QrCode }, campaign: { icon: FolderKanban, label: "createProject" }, event: { icon: Calendar }, fundraiser: { icon: Heart },
+  message: { icon: Inbox }, followUp: { icon: Clock }, reminder: { icon: AlarmClock }, personalNote: { icon: NotebookPen }, newMessage: { icon: Inbox }, prayer: { icon: HeartHandshake }, personalReminder: { icon: AlarmClock }, invite: { icon: UserPlus }, qr: { icon: QrCode }, campaign: { icon: FolderKanban, label: "createProject" }, event: { icon: Calendar }, fundraiser: { icon: Heart },
 };
 /** The sheet's order: the reference's rows first, then the real actions it does not show; anything else follows in the menu's own order. */
-export const phoneCreateOrder = ["person", "task", "gift", "expense", "note", "message", "followUp", "reminder", "invite", "qr", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;
+export const phoneCreateOrder = ["personalNote", "newMessage", "person", "task", "gift", "expense", "note", "message", "followUp", "reminder", "prayer", "personalReminder", "invite", "qr", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;
