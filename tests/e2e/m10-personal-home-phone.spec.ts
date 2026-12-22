@@ -223,12 +223,17 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
     await scheme(member, "light");
   }
 
-  // Desktop 1440 is unchanged: the welcome page with its buttons; no phone Home.
+  // Desktop 1440 (founder, 22 Dec 2026): the same Home inside the member shell, with the sidebar; no page of buttons.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/welcome");
-  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toBeVisible();
-  await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
-  await expect(member.locator("[data-personal-home]")).toBeHidden();
+  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
+  if (unifiedNavOn) {
+    await expect(member.locator("[data-personal-home-body]")).toBeVisible();
+    await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Your profile", exact: true })).toBeVisible();
+  } else {
+    await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
+    await expect(member.locator("[data-personal-home]")).toBeHidden();
+  }
   await member.screenshot({ path: `${shots}/desktop-1440.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);

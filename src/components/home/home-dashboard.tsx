@@ -8,7 +8,7 @@ export type HomeBlock = { id: string; label?: string; labelledBy?: string; on: "
 
 /** Desktop order of each block (the kit's KPI row, then wide charts beside narrow lists); phone order is the order given. */
 const desktopOrder: Record<string, string> = {
-  communities: "lg:order-1", kpis: "lg:order-2", people: "lg:order-3", tasks: "lg:order-4", giving: "lg:order-5", events: "lg:order-6",
+  personalGreeting: "lg:-order-1", communities: "lg:order-1", kpis: "lg:order-2", people: "lg:order-3", tasks: "lg:order-4", giving: "lg:order-5", events: "lg:order-6",
   community: "lg:order-7", notifications: "lg:order-8", recent: "lg:order-9", empty: "lg:order-10",
 };
 const spans = { 1: "lg:col-span-1", 2: "lg:col-span-2", 3: "lg:col-span-3" } as const;
@@ -19,11 +19,11 @@ const spans = { 1: "lg:col-span-1", 2: "lg:col-span-2", 3: "lg:col-span-3" } as 
  * Desktop-only blocks come after the phone ones in the page so the phone spacing rules see the same first block; CSS order places them on desktop.
  * No description line, date range picker or export button (the figures carry their own periods).
  */
-export function HomeDashboard({ title, blocks }: { title: string; blocks: readonly HomeBlock[] }) {
+export function HomeDashboard({ title, blocks, titleHidden = false }: { /** The page names itself for screen readers only (the free app's Home, whose greeting is the heading seen). */ titleHidden?: boolean; title: string; blocks: readonly HomeBlock[] }) {
   const ordered = [...blocks.filter((block) => block.on !== "desktop"), ...blocks.filter((block) => block.on === "desktop")];
   return (
     <div data-ministry-home className="flex flex-col [&>section]:mt-[18px] [&>section:first-of-type]:mt-0.5 lg:grid lg:grid-flow-dense lg:grid-cols-3 lg:gap-4 lg:[&>section]:mt-0">
-      <h1 className="text-page-title mb-4 font-semibold tracking-tight max-lg:sr-only lg:col-span-3 lg:mb-0">{title}</h1>
+      <h1 className={cn("text-page-title mb-4 font-semibold tracking-tight max-lg:sr-only lg:col-span-3 lg:mb-0", titleHidden && "lg:sr-only")}>{title}</h1>
       {ordered.map((block) => (
         <section
           key={block.id}

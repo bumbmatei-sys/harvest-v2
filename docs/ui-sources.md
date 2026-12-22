@@ -2038,3 +2038,7 @@ No new kit item. Layout source: the personal Discover in `docs/design/reference/
 ### Home church row (22 Dec 2026)
 
 No new kit item. The personal Home draws the existing `HomeLine` with the churches `HomeTile` above Favorites: "Find a church", or the home church's logo and name once that read exists (founder, 22 Dec 2026).
+
+### Free app desktop Home and sidebar (22 Dec 2026)
+
+No new kit item. `src/components/shell/free-member-shell.tsx` no longer draws the kit icon rail: it composes the installed shadcn `Sidebar` (floating, collapsible to icons), as the ministry shell does, listing what the phone's dock and app grid reach (`freeRail`). The community shell keeps the icon rail. The desktop Home is the phone Home's own blocks (`PersonalHomeBody`, `HomeGreeting`) laid out in two or three columns.

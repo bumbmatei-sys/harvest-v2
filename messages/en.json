@@ -4304,7 +4304,8 @@
     "navigation": "Harvest",
     "account": "Account",
     "comingSoon": "Coming soon",
-    "soon": "{name}: coming soon"
+    "soon": "{name}: coming soon",
+    "apps": "Apps"
   },
   "CommunityShelf": {
     "classroomTitle": "Classroom",
