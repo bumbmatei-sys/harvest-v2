@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
@@ -42,6 +42,16 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: text => expect(JSON.parse(text)).toMatchObject({ profile: { displayName: "Synthetic minister", visibility: "hidden" } }) },
   { path: "/api/account/minister-profile", method: "DELETE", ...account, tables: [ministerProfiles],
     verify: text => expect(JSON.parse(text)).toEqual({ profile: null }) },
+  { path: "/api/account/home-church", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ homeChurch: null }) },
+  // The fixture's ministry is not a listed church: a team member may choose it, anyone else is told it does not exist.
+  { path: "/api/account/home-church", method: "PUT", ...account, tables: [homeChurches],
+    prepare: () => ({ body: { tenantId: "00000000-0000-4000-8000-000000000001" } }), status: 404 },
+  { path: "/api/account/home-church", method: "DELETE", ...account, tables: [homeChurches],
+    verify: text => expect(JSON.parse(text)).toEqual({ homeChurch: null }) },
+  { path: "/api/account/churches/[tenantId]", method: "GET", ...account, status: 404,
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" } }) },
+
   { path: "/api/account/ministers", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ items: [], next: null }) },
   { path: "/api/account/ministers/[ministerId]", method: "GET", ...account,

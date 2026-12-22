@@ -1865,9 +1865,23 @@
       "breakpoints": true
     },
     {
-      "idx": 277,
+      "idx": 282,
       "version": "7",
-      "when": 1797959219809,
+      "when": 1797950385719,
+      "tag": "0282_deletion_write_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1797952800000,
+      "tag": "0283_home_church",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1797970000000,
       "tag": "0285_minister_directory",
       "breakpoints": true
     }

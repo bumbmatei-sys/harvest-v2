@@ -317,3 +317,7 @@ BEGIN
   INSERT INTO public.retention_rule_status(rule, interval_hours) VALUES ('minister_reports', 24);
   PERFORM set_config('app.retention_jobs', coalesce(prior, ''), true);
 END $$;
+--> statement-breakpoint
+-- A write that overlapped the writer's account deletion is not kept (the guard of 0282).
+SELECT public.account_guard_table('public.minister_reports', 'reporter_id');--> statement-breakpoint
+SELECT public.account_guard_table('public.minister_shortlists', 'added_by');
