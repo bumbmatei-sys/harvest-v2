@@ -55,12 +55,12 @@ export function ToolRows({ label, children }: { label: string; children: ReactNo
   return <ul aria-label={label} className="flex min-w-0 flex-col divide-y divide-[var(--hv-row-line,var(--border))]">{children}</ul>;
 }
 
-export function ToolRow({ app, title, titleClassName, subtitle, end, href, onOpen, data, compact = false }: {
-  app: Pick<PhoneApp, "icon" | "tone">; title: string; titleClassName?: string; subtitle: string; /** Default: a chevron. */ end?: ReactNode;
+export function ToolRow({ app, media, title, titleClassName, subtitle, end, href, onOpen, data, compact = false }: {
+  app: Pick<PhoneApp, "icon" | "tone">; /** A picture drawn in place of the app tile. */ media?: ReactNode; title: string; titleClassName?: string; subtitle: string; /** Default: a chevron. */ end?: ReactNode;
   href?: string; onOpen?: () => void; /** The reference's small list line: a 24px tile in a 56px row. */ compact?: boolean; /** Test hooks and state the screen keeps on the row. */ data?: Record<string, string | boolean>;
 }) {
   const body = <>
-    <AppTile app={app} className={compact ? "size-6 rounded-[7px] [&_svg]:size-3.5" : "size-8 rounded-[9px]"} />
+    {media ?? <AppTile app={app} className={compact ? "size-6 rounded-[7px] [&_svg]:size-3.5" : "size-8 rounded-[9px]"} />}
     <span className="min-w-0 flex-1">
       <span className={cn("block truncate text-sm font-[550] leading-[1.4]", titleClassName)}>{title}</span>
       <span className="mt-1 block truncate text-xs text-muted-foreground">{subtitle}</span>

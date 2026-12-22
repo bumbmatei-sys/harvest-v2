@@ -31,6 +31,6 @@ export default async function Churches() {
   return <DiscoverFrame signedIn tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <ChurchesScreen initial={list.items} others={others} />
+    <ChurchesScreen initial={list.items} others={others} handles={Object.fromEntries(followed.flatMap((ministry) => ministry.handle && ministry.name !== null ? [[ministry.tenantId, ministry.handle]] : []))} />
   </DiscoverFrame>;
 }

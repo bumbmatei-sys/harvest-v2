@@ -190,8 +190,8 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(pub.getByRole("button", { name: "Copy link" })).toBeVisible();
   await pub.keyboard.press("Escape");
   await audit(pub, "ministry");
-  // A visitor who is not signed in has no Follow button.
-  await expect(pub.getByRole("button", { name: "Follow", exact: true })).toHaveCount(0);
+  // A visitor who is not signed in gets a link to sign in and come back; nothing is followed for them.
+  await expect(pub.getByRole("link", { name: "Follow", exact: true })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/@${handle}/ministry`)}`);
   await visitor.close();
 
   // A signed-in person follows the ministry, finds it under Churches > Following, sees its events on Activity, marks them read and unfollows.
@@ -232,7 +232,10 @@ test("public ministry page", async ({ page, browser }) => {
   const dialog = me.getByRole("dialog", { name: "Ministry" });
   await expect(dialog).toBeVisible();
   expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(520);
-  await me.screenshot({ path: `${evidence}/churches-ministry-dialog-1440-light.png` });
+  for (const scheme of ["light", "dark"] as const) {
+    await me.evaluate((mode) => { const d = document.documentElement; d.dataset.theme = mode; d.classList.toggle("dark", mode === "dark"); }, scheme);
+    await me.screenshot({ path: `${evidence}/churches-ministry-dialog-1440-${scheme}.png` });
+  }
   await me.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await me.setViewportSize({ width: 390, height: 844 });
@@ -240,6 +243,7 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(me.locator("[data-ministry-detail]").getByRole("link", { name: "View page" })).toHaveAttribute("href", `/@${handle}/ministry`);
   await me.locator("[data-ministry-detail]").getByRole("button", { name: "Unfollow" }).click();
   await expect(row).toHaveCount(0);
+  await expect(me.getByText("You are not following any church")).toBeVisible();
   await me.goto("/account/activity?kind=ministries");
   await expect(me.locator("[data-activity-row]")).toHaveCount(0);
   await follower.close();

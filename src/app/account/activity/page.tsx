@@ -65,7 +65,7 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
         {feed.items.some((item) => item.unread) && <MarkActivityRead />}
       </div>
-      <ChipRow label={t("filters")} labelHidden className="mx-0 px-0" chips={personalActivityKinds.map((id) => ({
+      <ChipRow label={t("filters")} labelHidden className="compact-chips mx-0 px-0" chips={personalActivityKinds.map((id) => ({
         id, label: t(id), active: kind === id, href: id === "all" ? "/account/activity" : `/account/activity?kind=${id}` }))} />
       {rows.length ? <PhoneItemList label={t("title")} items={rows.map((row) => {
         const Icon = icons[row.kind];

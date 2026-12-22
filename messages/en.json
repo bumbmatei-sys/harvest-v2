@@ -14863,7 +14863,7 @@
       "feedCourse": "Course · {from} · {date}",
       "feedReply": "Reply in {from} · {date}",
       "followedNamed": "Followed {name}",
-      "followedGone": "No longer available"
+      "followedGone": "Followed ministry · No longer available"
     }
   },
   "ComponentsPhoneDrawer": {
