@@ -116,9 +116,9 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
             </dl>;
           })()}
           {counted && <section aria-label={t("teams.volunteers")} className="space-y-1 px-4 pb-6">
-            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 max-lg:pt-3">
               <h3 className="text-sm font-semibold">{t("teams.volunteers")}</h3>
-              <div className="flex flex-wrap items-center justify-end gap-1 max-lg:w-full max-lg:justify-start">
+              <div className="flex flex-wrap items-center justify-end gap-1 max-lg:grid max-lg:w-full max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:gap-2">
               {editable && !role.archived && <AddPeople context={context}
                 exclude={serving(role.id)} onAdd={async (person) => add(role.id, person)} />}
               {manage && !role.campaignId && !role.archived && <InviteButton onClick={() => setInviting(true)} />}

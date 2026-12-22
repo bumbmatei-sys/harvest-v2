@@ -25,15 +25,15 @@ import { RoleDialog } from "./role-dialog";
 
 const tabIcon = { rota: CalendarDays, teams: UsersRound, requests: ArrowLeftRight, availability: CalendarX2 } as const;
 export type RosterAct = (body: Record<string, unknown>) => Promise<boolean>;
-export type RosterContext = { roster: Roster; names: RosterNames; me: string; manage: boolean; people: boolean; projects: boolean; timeZone: string; today: string; tenantId: string; act: RosterAct };
+export type RosterContext = { roster: Roster; names: RosterNames; me: string; manage: boolean; people: boolean; projects: boolean; timeZone: string; today: string; tenantId: string; servingUrl: string; act: RosterAct };
 
 /**
  * Ministry > Volunteers: the rota (a list by day, or a week grid from 1024px), teams, requests (staff) and availability, as page pills. Every change goes
  * to the roster API and the page reloads its data; the API decides who may do what, the screen only hides what a viewer cannot use.
  */
-export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roster, names, me, manage, people, projects, timeZone }: {
+export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roster, names, me, manage, people, projects, timeZone, servingUrl }: {
   tenantId: string; tab: RosterTab; tabs: RosterTab[]; day: string; today: string; range: RosterRange; roster: Roster; names: RosterNames; me: string;
-  manage: boolean; people: boolean; projects: boolean; timeZone: string;
+  manage: boolean; people: boolean; projects: boolean; timeZone: string; servingUrl: string;
 }) {
   const t = useTranslations("Volunteers"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), request = useRequest(), router = useRouter();
   const base = `/workspaces/${tenantId}/volunteers`, api = `/api/workspaces/${tenantId}/volunteers`;
@@ -48,7 +48,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
     router.refresh();
     return true;
   };
-  const context: RosterContext = { roster, names, me, manage, people, projects, timeZone, today, tenantId, act };
+  const context: RosterContext = { roster, names, me, manage, people, projects, timeZone, today, tenantId, servingUrl, act };
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -103,7 +103,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
     <div {...phoneListSlot("chips")} className="min-w-0 [[data-unified-phone]_&]:max-lg:hidden" data-volunteers-tabs=""><PillRow id="volunteers" label={t("tabsLabel")} items={pills} className="w-fit max-w-full" /></div>
 
     {/* Unified phone: the header band reaches 12px below the search, so what follows starts 16px below the band. */}
-    <div className="flex flex-wrap items-center justify-between gap-2 [[data-unified-phone]_&]:max-lg:pt-7">
+    <div className={`flex flex-wrap items-center justify-between gap-2 [[data-unified-phone]_&]:max-lg:pt-7 ${stepper ? "[[data-unified-phone]_&]:max-lg:pb-4" : ""}`}>
       {stepper}
       {searchable && <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
         <InputGroup className="w-56"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>

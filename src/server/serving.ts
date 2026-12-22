@@ -6,6 +6,7 @@ import type { Database, Transaction } from "../db/client";
 import { users, volunteerInvitations, volunteerRoles, volunteerSlots, workspaceMembers } from "../db/schema";
 import { message } from "../i18n/messages";
 import { runtimeEnv } from "../lib/env";
+import { SERVING_INVITATION_LIVE_DELIVERY } from "../lib/serving-delivery";
 import { servingLink } from "../lib/site-address";
 import { audit } from "./audit";
 import { AccessError } from "./permissions";
@@ -16,7 +17,6 @@ import { workerSettings } from "./worker-settings";
 // Invite to serve (0289). Leaders (volunteers:manage) invite an address or a member to a team; the person sees it in the app under their own
 // verified address and accepts there. Accepting opens only their own serving. Nothing is looked up when an invitation is made, so a leader's answer,
 // timing and list are the same whether or not an account exists.
-export const SERVING_INVITATION_LIVE_DELIVERY = false;
 export type ServingMail = { to: string; url: string };
 export type ServingSender = (mail: ServingMail) => Promise<void>;
 /** Writes the link to a local file only when a test mailbox is configured and never in production. Nothing is sent anywhere. */

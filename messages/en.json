@@ -13134,7 +13134,9 @@
       "noVolunteers": "No volunteers in this team yet",
       "actions": "Actions for {name}",
       "since": "Since {date}",
-      "stopName": "Stop serving: {name}"
+      "stopName": "Stop serving: {name}",
+      "addContactShort": "People",
+      "addPersonShort": "Member"
     },
     "roleForm": {
       "newTitle": "New team",
@@ -13216,7 +13218,14 @@
       "notAccepted": "Not accepted",
       "resend": "Send again",
       "withdraw": "Withdraw",
-      "actions": "Actions for {name}"
+      "actions": "Actions for {name}",
+      "invited": "Invited. They see it when they sign in with this email.",
+      "shareNote": "No email is sent. You share the link yourself.",
+      "link": "Invitation link",
+      "copyLink": "Copy link",
+      "copied": "Copied",
+      "copyFailed": "Could not copy",
+      "done": "Done"
     }
   },
   "MinistryPage": {
@@ -16991,6 +17000,7 @@
     "away": "Away dates",
     "awayDate": "Date you are away",
     "addDate": "Add",
-    "removeDate": "Remove {day}"
+    "removeDate": "Remove {day}",
+    "blockTitle": "Stop invitations from {ministry}?"
   }
 }

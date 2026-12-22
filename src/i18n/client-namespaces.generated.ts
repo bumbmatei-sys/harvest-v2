@@ -55,7 +55,7 @@ export const scopeNamespaces = {
   "workspaces/[tenantId]/settings": ["ComponentsMinistrySettingsForm","ComponentsTimeZoneCombobox"],
   "workspaces/[tenantId]/social": ["Ads","Blog.external","Blog.planner","Blog.status","ComponentsDataTable","CrmForms","CrmReports","Events","OfficeCalendar.month","SocialAnalytics","SocialAutoDm","SocialInbox","SocialPhone.analytics","SocialPhone.dashboard","SocialPhone.inbox","SocialPhone.publish","SocialPhone.queue","SocialPhone.slots","SocialPublish.composer","SocialPublish.destination","SocialPublish.drafts","SocialPublish.media","SocialPublish.nav","SocialPublish.options","SocialPublish.phone","SocialPublish.planner","SocialPublish.preview","SocialPublish.results","SocialPublish.review","SocialPublish.schedule","SocialPublish.schedules","SocialPublish.status","Volunteers.availability"],
   "workspaces/[tenantId]/store": ["CatalogPublic","CrmReports","DiscoverScreens","SocialAnalytics.cards","SocialAnalytics.detail","SocialAnalytics.postMetrics","SocialAnalytics.series","StoreAnalytics"],
-  "workspaces/[tenantId]/volunteers": ["CampaignWizard.departments","ComponentsDataTable","Events","OfficeCalendar.month","SocialPublish.planner","Volunteers"],
+  "workspaces/[tenantId]/volunteers": ["CampaignWizard.departments","ComponentsCopyButton","ComponentsDataTable","Events","OfficeCalendar.month","SocialPublish.planner","Volunteers"],
   "workspaces/new": ["ComponentsStartMinistryWizard"],
 } as const satisfies Record<string, readonly string[]>;
 

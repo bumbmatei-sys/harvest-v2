@@ -56,8 +56,9 @@ export function RequestsView({ context }: { context: RosterContext }) {
     };
   });
 
-  return <div className="space-y-3" data-requests="">
-    {phone ? <ChipRow label={t("requests.tabsLabel")} labelHidden className="mx-0 px-0" chips={(["pending", "all"] as const).map((value) => ({ id: value, label: t(`requests.tabs.${value}`), active: filter === value, onSelect: () => setFilter(value) }))} />
+  // On a phone the wrapper keeps the chip row's touch-area margins inside it, so the cards start 16px below the chips.
+  return <div className="space-y-3 max-lg:space-y-4" data-requests="">
+    {phone ? <div className="flex flex-col"><ChipRow label={t("requests.tabsLabel")} labelHidden className="mx-0 px-0" chips={(["pending", "all"] as const).map((value) => ({ id: value, label: t(`requests.tabs.${value}`), active: filter === value, onSelect: () => setFilter(value) }))} /></div>
     : <ToggleGroup type="single" variant="outline" size="sm" value={filter} onValueChange={(value) => value && setFilter(value as "pending" | "all")} aria-label={t("requests.tabsLabel")}>
       <ToggleGroupItem value="pending" className="max-lg:min-h-11">{t("requests.tabs.pending")}</ToggleGroupItem>
       <ToggleGroupItem value="all" className="max-lg:min-h-11">{t("requests.tabs.all")}</ToggleGroupItem>

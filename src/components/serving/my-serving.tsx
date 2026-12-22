@@ -44,7 +44,8 @@ export function MyServing({ ministryId, invitationsOnly = false }: { ministryId?
     return result.ok;
   }
 
-  if (failed) return <p className="text-sm text-muted-foreground" role="alert">{t("loadFailed")}</p>;
+  // On Home and in the bell a read that fails shows nothing.
+  if (failed) return invitationsOnly ? null : <p className="text-sm text-muted-foreground" role="alert">{t("loadFailed")}</p>;
   if (!data) return null;
   const invitations = data.invitations.filter((item) => !ministryId || item.ministryId === ministryId);
   const ministries = invitationsOnly ? [] : data.ministries.filter((item) => !ministryId || item.ministryId === ministryId);
@@ -66,7 +67,7 @@ function useShiftTime() {
 
 function InvitationCard({ invitation, busy, change }: { invitation: Invitation; busy: boolean; change: Change }) {
   const t = useTranslations("MyServing"), when = useShiftTime();
-  const [adult, setAdult] = useState(false);
+  const [adult, setAdult] = useState(false), [blocking, setBlocking] = useState(false);
   const answer = (action: "accept" | "decline" | "block") => change("POST", { id: invitation.id, action, adult }, t(action === "accept" ? "accepted" : "declined"));
   return <Card className="gap-4 p-4" data-serving-invitation={invitation.team}>
     <div className="flex items-start gap-3">
@@ -77,7 +78,7 @@ function InvitationCard({ invitation, busy, change }: { invitation: Invitation; 
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("actions", { name: invitation.team })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56"><DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void answer("block")}><X aria-hidden="true" />{t("block")}</DropdownMenuItem></DropdownMenuContent>
+        <DropdownMenuContent align="end" className="w-56"><DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => setBlocking(true)}><X aria-hidden="true" />{t("block")}</DropdownMenuItem></DropdownMenuContent>
       </DropdownMenu>
     </div>
     {invitation.shifts.length > 0 && <ul className="divide-y rounded-xl border text-sm">{invitation.shifts.map((shift) => <li key={shift.slotId} className="px-3 py-2">
@@ -85,12 +86,22 @@ function InvitationCard({ invitation, busy, change }: { invitation: Invitation; 
     {/* What the ministry sees, said before the person agrees. */}
     <p className="text-xs text-muted-foreground" data-serving-disclosure="">{t("leadersSee")}</p>
     <Label htmlFor={`adult-${invitation.id}`} className="flex min-h-11 cursor-pointer items-center gap-3 font-normal">
-      <Checkbox id={`adult-${invitation.id}`} checked={adult} onCheckedChange={(checked) => setAdult(checked === true)} />{t("adult")}
+      <Checkbox className="relative after:absolute after:-inset-3.5" id={`adult-${invitation.id}`} checked={adult} onCheckedChange={(checked) => setAdult(checked === true)} />{t("adult")}
     </Label>
     <div className="flex gap-2">
       <Button className="min-h-11 flex-1 lg:min-h-9 lg:flex-none" disabled={!adult || busy} onClick={() => void answer("accept")}>{t("accept")}</Button>
       <Button variant="outline" className="min-h-11 flex-1 lg:min-h-9 lg:flex-none" disabled={busy} onClick={() => void answer("decline")}>{t("decline")}</Button>
     </div>
+    {/* It cannot be taken back from here, so it asks first. */}
+    <AlertDialog open={blocking} onOpenChange={setBlocking}>
+      <AlertDialogContent>
+        <AlertDialogHeader><AlertDialogTitle>{t("blockTitle", { ministry: invitation.ministryName })}</AlertDialogTitle></AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="min-h-11 lg:min-h-9">{t("cancel")}</AlertDialogCancel>
+          <AlertDialogAction className="min-h-11 lg:min-h-9" onClick={() => void answer("block")}>{t("block")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </Card>;
 }
 

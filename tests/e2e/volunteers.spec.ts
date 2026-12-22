@@ -25,6 +25,11 @@ const belowSearch = async (page: Page, selector: string) => {
   return next.y - (field.y + field.height);
 };
 
+const between = async (page: Page, above: string, below: string) => {
+  const a = (await page.locator(above).boundingBox())!, b = (await page.locator(below).boundingBox())!;
+  return b.y - (a.y + a.height);
+};
+
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
   await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
@@ -190,6 +195,11 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await page.goto(`${base}?tab=requests`);
   await hydrated(page);
   await audit(page, "vol-1280-requests", false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("[data-requests] [data-slot=data-table-cards]")).toBeVisible();
+  await expect(page.locator("[data-requests] nav")).toBeVisible();
+  expect(await between(page, "[data-requests] > *:first-child", "[data-requests] [data-slot=data-table-results]"), "request chips above the cards").toBeGreaterThanOrEqual(15);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator("main").getByRole("button", { name: "Approve" }).click();
   await expect(page.locator("main").getByText("No pending requests").first()).toBeVisible();
 
@@ -247,6 +257,7 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await phone.setViewportSize({ width: 390, height: 844 });
   await phone.goto(`${base}?tab=rota&day=${day}`);
   await hydrated(phone);
+  if (unifiedNavOn) expect(await between(phone, "[data-volunteers-period]", "[data-rota-list]"), "week row above the shifts").toBeGreaterThanOrEqual(15);
   await phone.locator('[data-shift-row="Sunday welcome"] button').click();
   const phoneSheet = phone.locator("[data-shift-sheet]");
   await expect(phoneSheet).toBeVisible();
@@ -262,6 +273,7 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
     await phone.goto(`${base}?tab=${tab}&day=${day}`);
     await hydrated(phone);
     await audit(phone, `vol-390-${tab}`, true);
+    if (unifiedNavOn && tab === "availability") expect(await between(phone, "[data-volunteers-period]", "[data-availability]"), "month row above the calendar").toBeGreaterThanOrEqual(15);
     if (unifiedNavOn && tab === "teams") expect(await belowSearch(phone, "[data-teams]"), "teams list below the search band").toBeGreaterThanOrEqual(27);
     if (tab === "teams") for (const mode of ["light", "dark"] as const) { await scheme(phone, mode); await phone.screenshot({ path: `audit-shots/volunteers-teams-390-${mode}.png` }); }
   }
@@ -273,14 +285,26 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await expect(anaPhone.getByRole("heading", { level: 1 })).toHaveText(/access/i);
   await anaPhone.context().close();
 
+  // A coming shift of the Welcome team, to offer with the invitation.
+  const teams = await (await page.request.get(`${api}?from=${day}&to=${day}`)).json() as { roles: { id: string; name: string }[] };
+  expect((await page.request.post(api, { headers: { origin }, data: { action: "slot", roleId: teams.roles.find((role) => role.name === "Welcome team")!.id, title: "Welcome doors", needed: 2, startsAt: `${day}T14:00:00Z`, endsAt: `${day}T15:00:00Z` } })).ok()).toBe(true);
   // Invite to serve: from the team page, by address. It waits as "Invited", and a withdrawn one reads "Not accepted".
   await page.goto(`${base}?tab=teams`);
   await hydrated(page);
   await page.locator('[data-team-row="Welcome team"]').click();
   await teamSheet.locator("[data-team-invite]").click();
   const invite = page.getByRole("dialog", { name: "Invite" });
-  await invite.getByRole("button", { name: "Send invitation" }).click();
+  await invite.getByRole("button", { name: "Invite", exact: true }).click();
   await expect(invite.getByText("Enter an email address")).toBeVisible();
+  // A member and a coming shift picked (the shift is next week, not the week the page shows).
+  await invite.getByLabel("Or choose a member").selectOption({ label: "Ben Stone" });
+  await invite.getByRole("checkbox").first().check();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `audit-shots/serving-invite-member-390-${mode}.png` }); }
+  await scheme(page, "light");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await invite.getByRole("checkbox").first().uncheck();
+  await invite.getByLabel("Or choose a member").selectOption("");
   await invite.getByLabel("Email").fill("new.helper@example.invalid");
   const views = async (name: string) => {
     for (const width of [1440, 390]) {
@@ -292,7 +316,14 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await views("invite-dialog");
   expect(await smallTouchTargets(page, { scope: "[data-invite-dialog]", heightOnly: true })).toEqual([]);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await invite.getByRole("button", { name: "Send invitation" }).click();
+  await invite.getByRole("button", { name: "Invite", exact: true }).click();
+  // No mail leaves while delivery is off, so nothing says "sent" and the leader passes the link on.
+  await expect(invite.getByText("No email is sent. You share the link yourself.")).toBeVisible();
+  await expect(invite.getByLabel("Invitation link")).toHaveValue(`${origin}/account/serving`);
+  await expect(page.getByText(/invitation sent/i)).toHaveCount(0);
+  await views("invite-shared");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await invite.getByRole("button", { name: "Done" }).click();
   await expect(invite).toBeHidden();
   const invitations = teamSheet.locator("[data-team-invitations]");
   await expect(invitations.getByText("new.helper@example.invalid")).toBeVisible();
