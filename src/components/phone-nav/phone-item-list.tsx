@@ -31,7 +31,7 @@ export function PhoneItemList({ label, items, flat = false, className }: { label
           <ItemContent className="min-w-0 gap-0.5">
             <ItemTitle className="w-full min-w-0 flex-nowrap gap-2 font-medium">{title}</ItemTitle>
             {/* The status sits on the muted line, so a long name keeps the full row width (prototype: name, then status and counts). */}
-            {(item.badge || item.meta) && <ItemDescription className="flex min-w-0 items-center gap-2 text-xs line-clamp-none">
+            {(item.badge || item.meta) && <ItemDescription className="line-clamp-none flex! min-w-0 items-center gap-2 text-xs">
               {item.badge && <span className="shrink-0">{item.badge}</span>}{item.meta && <span className="min-w-0 truncate">{item.meta}</span>}</ItemDescription>}
           </ItemContent>
           {item.actions && <ItemActions className="relative z-10 gap-0.5">{item.actions}</ItemActions>}
