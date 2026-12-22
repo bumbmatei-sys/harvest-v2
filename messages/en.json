@@ -458,6 +458,7 @@
     "createReminder": "Reminder",
     "createPrayer": "Prayer",
     "createNewMessage": "New message",
+    "createPostIn": "Post in {community}",
     "createPersonal": "Personal",
     "createInvite": "Invite someone",
     "createQr": "QR code"
@@ -16737,6 +16738,7 @@
     "emptyFiltered": "Nothing here"
   },
   "QuickCreate": {
+    "personalMessage": "Personal · Direct message",
     "personalNoteOnlyYou": "Personal · Only you",
     "personalNoteSaved": "Note saved",
     "prayerTitle": "New prayer",
@@ -16745,7 +16747,7 @@
     "prayerOnlyYou": "Only you can see this prayer.",
     "savePrayer": "Save prayer",
     "prayerSaved": "Prayer saved",
-    "personalReminderTitle": "New reminder",
+    "personalReminderTitle": "Reminder",
     "giftSaved": "Gift recorded",
     "followUpTitle": "Follow-up",
     "reminderTitle": "Reminder",
