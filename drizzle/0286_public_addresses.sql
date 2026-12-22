@@ -89,7 +89,7 @@ BEGIN
   -- The reserved words of valid_bio_handle are refused exactly there; here their look-alikes are too, with the names of Harvest's staff.
   IF EXISTS (SELECT FROM unnest(ARRAY['abuse','billing','donate','giving','harvest-admin','harvest-help','harvest-official','harvest-staff',
       'harvest-support','harvest-team','harvestapp','harvestos','legal','moderator','official','payments','privacy','root','security','staff','system',
-      'team','theharvest','theharvestos','verified','verify',
+      'team','theharvest','theharvestos','harvests','theharvests','verified','verify',
       'account','admin','api','app','assets','auth','bio','click','communities','connect','discover','edit','harvest','health','help','link','links',
       'login','message','messages','new','newsletter','photo','preview','profile','resources','settings','sign-in','subscribe','support','workspace',
       'workspaces','www']) AS protected(name) WHERE public.public_address_skeleton(protected.name) = folded) THEN RETURN 'reserved'; END IF;
@@ -370,4 +370,43 @@ BEGIN
   PERFORM set_config('app.retention_jobs', 'on', true);
   INSERT INTO public.retention_rule_status(rule, interval_hours) VALUES ('public_address_holds', 24);
   PERFORM set_config('app.retention_jobs', coalesce(prior, ''), true);
+END $$;
+--> statement-breakpoint
+-- The link-in-bio header follows Settings wherever it stores nothing (founder, 22 Dec 2026). The public reader therefore gets the public name and
+-- links too, and the Settings logo and cover whenever the page has no picture of its own. Only public facts of a published profile, read live.
+CREATE OR REPLACE FUNCTION public.ministry_bio_facts(p_handle text, p_image text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE prior jsonb := public.bio_scope_clear(false); b public.bio_pages; result jsonb; logo boolean; cover boolean;
+BEGIN
+  PERFORM set_config('app.bio_handle',p_handle,true);
+  SELECT * INTO b FROM public.bio_pages WHERE handle=p_handle AND status='published';
+  IF FOUND THEN
+    PERFORM set_config('app.bio_tenant',b.tenant_id::text,true);
+    logo := b.published_photo_file_id IS NULL AND EXISTS (SELECT FROM public.ministry_profile_fields
+      WHERE tenant_id=b.tenant_id AND field='logo' AND visibility='public');
+    cover := b.published_cover_file_id IS NULL AND EXISTS (SELECT FROM public.ministry_profile_fields
+      WHERE tenant_id=b.tenant_id AND field='cover' AND visibility='public');
+    IF p_image IS NULL THEN
+      result := public.ministry_public_profile(b.tenant_id,NULL);
+      IF result IS NOT NULL THEN
+        result := jsonb_build_object('fields',(result->'fields') - ARRAY['logo','cover']::text[],
+          'locations',result->'locations','logo',logo,'cover',cover);
+      END IF;
+    ELSIF (p_image='logo' AND logo) OR (p_image='cover' AND cover) THEN
+      result := public.ministry_public_profile(b.tenant_id,p_image);
+    END IF;
+  END IF;
+  PERFORM public.bio_scope_restore(prior);
+  RETURN result;
+END $$;
+--> statement-breakpoint
+-- A page with no name of its own publishes: the server checks the name it will show (its own or the Settings one) before calling this.
+DO $$
+DECLARE definition text := pg_get_functiondef('public.bio_transition_scoped(uuid,text,integer)'::regprocedure);
+  condition constant text := $c$btrim(coalesce(page.draft->>'name', '')) = '' OR $c$;
+BEGIN
+  IF length(definition) - length(replace(definition, condition, '')) <> length(condition) THEN
+    RAISE EXCEPTION 'expected one name condition in bio_transition_scoped';
+  END IF;
+  EXECUTE replace(definition, condition, '');
 END $$;
