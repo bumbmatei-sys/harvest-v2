@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, CalendarPlus, CalendarSync, ChevronRight, ListChecks, Search, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, CalendarSync, ChevronRight, ListChecks, ListPlus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,7 @@ import { ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from 
 import { EmptyState } from "@/components/empty-state";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { AppTile } from "@/components/phone-nav/app-dock";
-import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneListHead, phoneListBody, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { recordChevron, recordDetail, recordList, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
 import { phoneAppPresentation } from "@/lib/phone-apps";
@@ -26,10 +26,10 @@ function focusActions(row: FocusRow, sheet: HomeSheetConfig): RowAction[] {
 
 /**
  * The Ministry Calendar on the unified phone (the reference's tool screen: search and ••• · chips · flat list): search, All / Recent chips, then what is
- * coming as record rows opening the existing row sheet. Events or Tasks only, Add event and "Connect calendar" are rows of •••. The Office calendar is mounted once: inline from
+ * coming as record rows opening the existing row sheet. Events or Tasks only, Add event, Add task and "Connect calendar" are rows of •••. The Office calendar is mounted once: inline from
  * 1024px, and on a phone behind "Connect calendar" in the ••• sheet.
  */
-export function HomeCalendarPhone({ rows, sheet, addEventHref, calendar }: { rows: readonly FocusRow[]; sheet: HomeSheetConfig; addEventHref: string | null; calendar: React.ReactNode }) {
+export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, calendar }: { rows: readonly FocusRow[]; sheet: HomeSheetConfig; addEventHref: string | null; addTaskHref: string | null; calendar: React.ReactNode }) {
   const t = useTranslations("MinistryHome.calendarTab"), shell = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), panel = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState(""), [view, setView] = useState<Kind | null>(null), [recent, setRecent] = useState(false);
@@ -67,6 +67,7 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, calendar }: { row
             <PhoneMoreSheet title={t("title")} actions={[
               ...kinds.map((kind) => ({ id: kind, label: t(kind), icon: kind === "events" ? CalendarDays : ListChecks, checked: view === kind, onSelect: () => setView(view === kind ? null : kind) })),
               { id: "add", label: t("addEventLabel"), icon: CalendarPlus, href: addEventHref ?? undefined, hidden: !addEventHref },
+              { id: "add-task", label: t("addTaskLabel"), icon: ListPlus, href: addTaskHref ?? undefined, hidden: !addTaskHref },
               { id: "connect", label: t("connect"), icon: CalendarSync, onSelect: () => setOpen(true) },
             ]} />
         </div>
@@ -80,8 +81,7 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, calendar }: { row
             ]} />
         </div>
         <p data-phone-count {...phoneListSlot("count")} className="sr-only">{t("count", { count: visible.length })}</p>
-      </PhoneListHead>
-
+      <div {...phoneListBody}>
       {visible.length > 0 ? (
         <ul data-calendar-list="" className={recordList}>
           {visible.map((row) => (
@@ -100,6 +100,8 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, calendar }: { row
       ) : (
         <EmptyState icon={CalendarDays} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("empty")} />
       )}
+      </div>
+      </PhoneListHead>
     </div>
     {open && <div aria-hidden="true" className="fixed inset-0 z-50 bg-[var(--hv-shade)] lg:hidden" onClick={() => setOpen(false)} />}
     <div ref={panel} tabIndex={open ? -1 : undefined} role={open ? "dialog" : undefined} aria-modal={open ? true : undefined} aria-label={open ? t("connect") : undefined}

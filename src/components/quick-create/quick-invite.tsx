@@ -15,7 +15,7 @@ const roles = ["member", "viewer", "admin"] as const;
  * Invite someone (navigation reference `form()`): the existing invitation service (`POST .../invitations`, members:write). The invitation is recorded and never
  * delivered while delivery is off, so the sheet then shows the link to share by hand and says plainly that no email was sent.
  */
-export function QuickInvite({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
+export function QuickInvite({ tenantId, ministryName, onClose }: { tenantId: string; ministryName?: string; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState<{ email: string; link: string; delivered: boolean } | null>(null), [copied, setCopied] = useState(false);
   async function submit(form: FormData) {
@@ -37,7 +37,7 @@ export function QuickInvite({ tenantId, onClose }: { tenantId: string; onClose: 
       </div>}
     </div>
   </QuickSheet>;
-  return <QuickSheet formId="invite" title={t("inviteTitle")} submitLabel={t("createInvitation")} busyLabel={tasks("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+  return <QuickSheet formId="invite" context={ministryName && t("inviteContext", { name: ministryName })} title={t("inviteTitle")} submitLabel={t("createInvitation")} busyLabel={tasks("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     <QuickField id="qi-email" label={t("email")}><Input id="qi-email" name="email" type="email" required maxLength={200} autoComplete="off" inputMode="email" /></QuickField>
     <QuickField id="qi-role" label={t("role")}>
       <NativeSelect id="qi-role" name="role" defaultValue="member" className="w-full">{roles.map((value) => <NativeSelectOption key={value} value={value}>{t(`roles.${value}`)}</NativeSelectOption>)}</NativeSelect>
