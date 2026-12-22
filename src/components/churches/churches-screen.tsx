@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { AppTile } from "@/components/phone-nav/app-dock";
+import { ResponsivePanel } from "@/components/responsive-panel";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { useApplicationSettings } from "@/components/personal/application-settings";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
@@ -115,19 +116,17 @@ export function ChurchesScreen({ initial, others = [] }: { initial: PersonalChur
         </div>
       </PhoneSheetContent>}
     </PhoneSheet>
-    <PhoneSheet open={!!ministry} onOpenChange={(open) => { if (!open) { setOpenMinistry(null); setError(""); } }}>
-      {ministry && <PhoneSheetContent title={t("ministryTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-ministry-detail>
-        <div className="flex flex-col gap-3 pb-2">
-          <SheetPanel>
-            <AppTile app={tile} className="size-10 rounded-[12px] [&_svg]:size-6" />
-            <h2 className="pt-1.5 text-[17px] font-semibold break-words">{ministry.name ?? t("noLongerPublic")}</h2>
-          </SheetPanel>
-          {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          {ministry.handle && ministry.name !== null && <Button asChild className={sheetPrimary}><a href={`/@${encodeURIComponent(ministry.handle)}/ministry`}>{t("viewPage")}</a></Button>}
-          <Button type="button" variant="secondary" className={sheetSecondary} disabled={busy} onClick={() => void unfollow(ministry.tenantId)}>{t("unfollow")}</Button>
-        </div>
-      </PhoneSheetContent>}
-    </PhoneSheet>
+    <ResponsivePanel open={!!ministry} onOpenChange={(open) => { if (!open) { setOpenMinistry(null); setError(""); } }} title={t("ministryTitle")} name="data-ministry-detail">
+      {ministry && <div className="flex flex-col gap-3 pb-2">
+        <SheetPanel>
+          <AppTile app={tile} className="size-10 rounded-[12px] [&_svg]:size-6" />
+          <h2 className="pt-1.5 text-[17px] font-semibold break-words">{ministry.name ?? t("noLongerPublic")}</h2>
+        </SheetPanel>
+        {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        {ministry.handle && ministry.name !== null && <Button asChild className={sheetPrimary}><a href={`/@${encodeURIComponent(ministry.handle)}/ministry`}>{t("viewPage")}</a></Button>}
+        <Button type="button" variant="secondary" className={sheetSecondary} disabled={busy} onClick={() => void unfollow(ministry.tenantId)}>{t("unfollow")}</Button>
+      </div>}
+    </ResponsivePanel>
     <PhoneSheet open={!!current && visit} onOpenChange={(open) => { if (!open && !busy) { setVisit(false); setError(""); } }}>
       {current && visit && <PhoneSheetContent title={t("visitSheetTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]">
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" data-church-visit="" onSubmit={(event) => { event.preventDefault(); void planVisit(current, new FormData(event.currentTarget)); }}>

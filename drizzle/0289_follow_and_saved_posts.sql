@@ -22,7 +22,7 @@ ALTER TABLE "church_follows" ADD CONSTRAINT "church_follows_tenant_id_workspaces
 -- Own rows only. The sweep flag lets the database remove saves of a post that was deleted, whoever saved it.
 DO $$
 DECLARE item record; original text; patched text; anchor text := '''app.community_stats_write''';
-  replacement text := anchor || ',''app.post_saves_sweep''';
+  replacement text := anchor || ',''app.post_saves_sweep'',''app.follower_total''';
 BEGIN
   FOR item IN SELECT unnest(ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()']) AS signature LOOP
     original := pg_catalog.pg_get_functiondef(item.signature::regprocedure);
@@ -127,7 +127,8 @@ BEGIN
       WHERE f.tenant_id = follow.tenant_id AND f.field = 'name' AND f.visibility = 'public';
     -- An unlisted page shows like one that is offline: the follow stays and can be removed.
     IF unlisted IS TRUE THEN address := NULL; header := NULL; shown := NULL; END IF;
-    result := result || jsonb_build_object('tenantId', follow.tenant_id, 'name', coalesce(header, shown), 'handle', address, 'since', follow.created_at);
+    -- A published page with no name of its own or in Settings goes by its address.
+    result := result || jsonb_build_object('tenantId', follow.tenant_id, 'name', coalesce(header, shown, '@' || address), 'handle', address, 'since', follow.created_at);
   END LOOP;
   PERFORM set_config('app.church_directory_read', '', true);
   PERFORM set_config('app.bio_tenant', '', true);
@@ -170,4 +171,31 @@ BEGIN
   RETURN EXISTS (SELECT FROM public.church_follows WHERE user_id = actor AND tenant_id = target);
 END $$;
 REVOKE ALL ON FUNCTION public.ministry_follow_by_handle(text, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.ministry_follow_by_handle(text, boolean) TO harvest_app;
+GRANT EXECUTE ON FUNCTION public.ministry_follow_by_handle(text, boolean) TO harvest_app;--> statement-breakpoint
+-- How many people follow a ministry: for its owners and admins, a number and never who. Below five nothing is said (NULL), so one person cannot be told apart.
+DO $$
+BEGIN
+  EXECUTE format($p$CREATE POLICY follower_total ON public.church_follows FOR SELECT TO %I
+    USING (current_setting('app.follower_total', true) = 'on' AND tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)$p$, current_user);
+END $$;
+--> statement-breakpoint
+CREATE FUNCTION public.ministry_follower_total(p_tenant uuid) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  actor text := nullif(current_setting('app.user_id', true), '');
+  prior jsonb := public.bio_scope_clear(true);
+  total integer;
+BEGIN
+  IF actor IS NULL OR p_tenant IS NULL THEN RAISE insufficient_privilege; END IF;
+  PERFORM set_config('app.bio_tenant', p_tenant::text, true);
+  PERFORM set_config('app.tenant_id', p_tenant::text, true);
+  PERFORM 1 FROM public.workspace_members WHERE tenant_id = p_tenant AND user_id = actor AND role_id IN ('owner', 'admin');
+  IF NOT FOUND THEN RAISE insufficient_privilege; END IF;
+  PERFORM set_config('app.follower_total', 'on', true);
+  SELECT count(*) INTO total FROM public.church_follows WHERE tenant_id = p_tenant;
+  PERFORM set_config('app.follower_total', '', true);
+  PERFORM public.bio_scope_restore(prior);
+  RETURN CASE WHEN total >= 5 THEN total END;
+END $$;
+REVOKE ALL ON FUNCTION public.ministry_follower_total(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ministry_follower_total(uuid) TO harvest_app;

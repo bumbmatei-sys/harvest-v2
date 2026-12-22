@@ -19,12 +19,13 @@ type Entry = Omit<FeedItem, "unread">;
 
 /** The most followed ministries one feed reads, newest follows first. */
 export const feedMinistries = 20;
-const perSource = 5, feedSize = 50;
+const perSource = 5, feedSize = 50, atOnce = 4;
 
 async function fromMinistries(db: Database, userId: string): Promise<Entry[]> {
   if (!churchDirectoryListingEnabled()) return [];
   const followed = (await followedMinistries(db, userId)).filter((ministry) => ministry.name !== null).slice(0, feedMinistries);
-  const lists = await Promise.all(followed.map(async (ministry) => {
+  // A few ministries at a time: each takes up to three reads.
+  const read = async (ministry: (typeof followed)[number]): Promise<Entry[]> => {
     const from = ministry.name!, since = Date.parse(ministry.since);
     const [posts, events, courses] = await Promise.all([
       latestBlogPosts(db, ministry.tenantId, { limit: perSource }),
@@ -41,8 +42,10 @@ async function fromMinistries(db: Database, userId: string): Promise<Entry[]> {
         href: `/@${encodeURIComponent(ministry.handle!)}/events/${encodeURIComponent(event.slug)}`, at: event.listedAt })),
       ...courses.map((course): Entry => ({ key: `course-${course.id}`, type: "course", title: course.name, from, href: `/courses/${encodeURIComponent(course.slug)}`, at: course.updatedAt })),
     ].filter((entry) => Date.parse(entry.at) >= since);
-  }));
-  return lists.flat();
+  };
+  const entries: Entry[] = [];
+  for (let from = 0; from < followed.length; from += atOnce) entries.push(...(await Promise.all(followed.slice(from, from + atOnce).map(read))).flat());
+  return entries;
 }
 
 /** Replies to the person's own posts and in threads they are in, as their notifications already record them, only where they can still read. */
@@ -53,6 +56,7 @@ async function repliesToMe(db: Database, userId: string): Promise<Entry[]> {
     from community_notifications n
     join communities c on c.id = n.community_id
     join community_posts p on p.id = n.post_id and p.removed_at is null and p.held_at is null
+    join community_comments r on n.target_type = 'comment' and r.id::text = n.target_id and r.removed_at is null and r.held_at is null and not public.community_harvest_hidden(r.id)
     where n.recipient_id = ${userId} and n.in_app and n.kind in ('reply', 'thread_reply') and public.community_can_read(n.tenant_id, n.community_id)
     order by n.created_at desc, n.id limit ${feedSize}`));
   return rows.map((row) => ({ key: `reply-${row.id}`, type: "reply", title: row.title, from: row.community, href: `/communities/${encodeURIComponent(row.slug)}/posts/${row.postId}`, at: row.at }));

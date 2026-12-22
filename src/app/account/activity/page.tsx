@@ -5,6 +5,8 @@ import { communitiesEnabled } from "@/server/communities-mode";
 import { joinedCommunities } from "@/server/community-joining";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listMyLearning, listMyNotes } from "@/server/free-catalog";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
+import { followedMinistries } from "@/server/follows";
 import { followedActivity } from "@/server/followed-feed";
 import { freeCreateOptions } from "@/server/free-create";
 import { pageSession } from "@/server/page-session";
@@ -39,15 +41,22 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
   const session = await pageSession("personal"), db = getDb(), kind = parseActivityKind((await searchParams).kind);
   const t = await getTranslations("PersonalHome.activity"), brand = (await getTranslations("Invitations"))("personalBrand");
   const catalog = freeCatalogEnabled();
-  const [own, notes, courses, communities, create, feed] = await Promise.all([catalog ? listPersonalActivity(db, session.user.id) : [], catalog ? listMyNotes(db, session.user.id) : [], catalog ? listMyLearning(db, session.user.id) : [],
-    communitiesEnabled() ? joinedCommunities(db, session.user.id) : [], freeCreateOptions(db, session.user.id), followedActivity(db, session.user.id, kind)]);
+  const [own, notes, courses, communities, create, feed, followed] = await Promise.all([catalog ? listPersonalActivity(db, session.user.id) : [], catalog ? listMyNotes(db, session.user.id) : [], catalog ? listMyLearning(db, session.user.id) : [],
+    communitiesEnabled() ? joinedCommunities(db, session.user.id) : [], freeCreateOptions(db, session.user.id), followedActivity(db, session.user.id, kind), churchDirectoryListingEnabled() ? followedMinistries(db, session.user.id) : []]);
+  // A follow row names the ministry; one whose page is gone says so.
+  const ministryName = new Map(followed.map((ministry) => [`church-${ministry.tenantId}`, ministry.name]));
   const rows = personalActivity({ notes, courses, communities, own, feed: feed.items }, kind), format = await getFormatter();
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "activity", signedIn: true, name: session.user.name, returnTo: "/account/activity", create };
   const on = (at: string) => format.dateTime(new Date(at), { day: "numeric", month: "short" });
   const meta = (row: PersonalActivityRow) => row.kind === "note" ? (row.course ? t("noteIn", { course: row.course }) : t("note"))
     : row.kind === "course" ? t("lessons", { count: row.completed }) : row.kind === "community" ? t("member")
     : "from" in row ? t(row.kind, { from: row.from, date: on(row.at) }) : on(row.at);
-  const title = (row: PersonalActivityRow) => "title" in row ? row.title || t("untitled") : t(`own.${row.kind}`);
+  const title = (row: PersonalActivityRow) => {
+    if ("title" in row) return row.title || t("untitled");
+    if (row.kind !== "church") return t(`own.${row.kind}`);
+    const name = ministryName.get(row.key);
+    return name ? t("followedNamed", { name }) : t("followedGone");
+  };
   return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>

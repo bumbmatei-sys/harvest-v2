@@ -5,7 +5,7 @@ import { users } from "../../src/db/schema";
 import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
 import { createCommunity } from "../../src/server/communities";
-import { followByHandle, followedMinistries } from "../../src/server/follows";
+import { followByHandle, followedMinistries, ministryFollowerTotal } from "../../src/server/follows";
 import { followedActivity, markActivityRead } from "../../src/server/followed-feed";
 import { listSavedPosts, setSavedPost } from "../../src/server/saved-posts";
 import { setChurchFollow } from "../../src/server/personal-churches";
@@ -60,7 +60,7 @@ it("shows a saved post only while the person can read it, and drops it when it i
   await expect(setSavedPost(f.db, ann, { community: "saved-club", postId: post, saved: true })).resolves.toEqual({ saved: true });
   await expect(setSavedPost(f.db, ann, { community: "saved-club", postId: post, saved: true })).resolves.toEqual({ saved: true });
   expect((await listSavedPosts(f.db, ann)).items).toMatchObject([{ postId: post, available: true, title: "Saved title", href: `/communities/saved-club/posts/${post}` }]);
-  expect(await listSavedPosts(f.db, bob)).toEqual({ items: [] });
+  expect(await listSavedPosts(f.db, bob)).toEqual({ items: [], next: null });
   const exported = (await withUser(f.db, ann, (tx) => tx.execute<{ v: { data: Record<string, unknown[]> } }>(sql`select public.account_export() as v`))).rows[0].v.data;
   expect(exported.savedPosts).toHaveLength(1);
   // A reply to the person's post is in the feed, and only while they can still read it.
@@ -71,13 +71,16 @@ it("shows a saved post only while the person can read it, and drops it when it i
   expect((await followedActivity(f.db, ann, "ministries")).items.filter((item) => item.type === "reply")).toEqual([]);
   await markActivityRead(f.db, ann);
   expect((await followedActivity(f.db, ann, "communities")).items[0].unread).toBe(false);
+  // A removed reply leaves the feed.
+  await f.admin.query("update community_comments set removed_at = now() where post_id = $1", [post]);
+  expect(await followedActivity(f.db, ann, "communities")).toEqual({ items: [] });
   await f.admin.query("delete from activity_reads");
   await f.admin.query("update community_memberships set status = 'banned' where community_id = $1 and user_id = $2", [club, ann]);
   const [hidden] = (await listSavedPosts(f.db, ann)).items;
   expect(Object.keys(hidden).sort()).toEqual(["available", "postId", "savedAt"]);
   await f.admin.query("update community_memberships set status = 'active' where community_id = $1 and user_id = $2", [club, ann]);
   await withUser(f.db, ann, (tx) => tx.execute(sql`select public.community_post_delete('saved-club', ${post}::uuid)`));
-  expect(await listSavedPosts(f.db, ann)).toEqual({ items: [] });
+  expect(await listSavedPosts(f.db, ann)).toEqual({ items: [], next: null });
   expect((await f.admin.query("select 1 from community_post_saves")).rows).toEqual([]);
 });
 
@@ -90,6 +93,13 @@ it("shows a followed ministry's new public course, and nothing after unfollowing
     values ('course',$1,$2,'first-steps','First steps','Feed Ministry','free','{}','first steps',true,$3,'church',now())`, [id, tenant, id]);
   await f.admin.query("insert into discover_controls(tenant_id,resource_type,resource_id,review_state,reviewed_by,reviewed_hash,current_hash,owner_opt_in) values ($1,'course',$2,'approved','x',$3,$3,true)", [tenant, id, id]);
   expect((await followedActivity(f.db, ann, "ministries")).items).toMatchObject([{ type: "course", title: "First steps", from: "Feed Ministry", href: "/courses/first-steps" }]);
+  // Listed a day before the follow: not news, beside the one above that is.
+  const old = crypto.randomUUID();
+  await f.admin.query("insert into catalog_items (tenant_id,id,kind,slug,title,state,visibility) values ($1,$2,'course','older','Older course','published','listed')", [tenant, old]);
+  await f.admin.query(`insert into discover_listings(resource_type,resource_id,tenant_id,slug,name,host_name,pricing,admission,search_text,is_free,content_hash,audience,updated_at)
+    values ('course',$1,$2,'older','Older course','Feed Ministry','free','{}','older',true,$3,'church',now() - interval '1 day')`, [old, tenant, old]);
+  await f.admin.query("insert into discover_controls(tenant_id,resource_type,resource_id,review_state,reviewed_by,reviewed_hash,current_hash,owner_opt_in) values ($1,'course',$2,'approved','x',$3,$3,true)", [tenant, old, old]);
+  expect((await followedActivity(f.db, ann, "ministries")).items.map((entry) => entry.title)).toEqual(["First steps"]);
   // Something from before the follow is not news.
   await f.admin.query("update church_follows set created_at = now() + interval '1 minute' where user_id = $1", [ann]);
   expect(await followedActivity(f.db, ann, "ministries")).toEqual({ items: [] });
@@ -105,6 +115,10 @@ it("shows a follow of an unlisted or offline page as unavailable, and lets the p
   expect(await followedMinistries(f.db, ann)).toMatchObject([{ tenantId: tenant, name: null, handle: null }]);
   await expect(followByHandle(f.db, bob, { handle: "feed-fixture", follow: true })).rejects.toMatchObject({ status: 404 });
   await f.admin.query("update bio_pages set visibility = 'public' where tenant_id = $1", [tenant]);
+  // A published page with no name of its own or in Settings goes by its address.
+  await f.admin.query("update bio_pages set published = published || '{\"name\":\"\"}'::jsonb where tenant_id = $1", [tenant]);
+  await f.admin.query("delete from ministry_profile_fields where tenant_id = $1 and field = 'name'", [tenant]);
+  expect(await followedMinistries(f.db, ann)).toMatchObject([{ name: "@feed-fixture", handle: "feed-fixture" }]);
   await transitionBioPage(f.db, owner, tenant, { action: "unpublish", version: (await getBioPage(f.db, owner, tenant)).version });
   expect(await followedMinistries(f.db, ann)).toMatchObject([{ tenantId: tenant, name: null, handle: null }]);
   await setChurchFollow(f.db, ann, { tenantId: tenant, follow: false });
@@ -117,4 +131,16 @@ it("marks the feed read up to now, for this person only", async () => {
   await expect(markActivityRead(f.db, ann)).resolves.toMatchObject({ readUntil: expect.any(String) });
   const { rows } = await f.admin.query("select user_id from activity_reads");
   expect(rows).toEqual([{ user_id: ann }]);
+});
+
+it("tells owners and admins how many follow, never who, and nothing below five", async () => {
+  await expect(ministryFollowerTotal(f.db, ann, tenant)).rejects.toThrow();
+  expect(await ministryFollowerTotal(f.db, owner, tenant)).toEqual({ total: null });
+  const followers = Array.from({ length: 5 }, (_, n) => `fsf-follower-${n}`);
+  await f.db.insert(users).values(followers.map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  for (const id of followers.slice(0, 4)) await f.admin.query("insert into church_follows (user_id, tenant_id) values ($1, $2)", [id, tenant]);
+  expect(await ministryFollowerTotal(f.db, owner, tenant)).toEqual({ total: null });
+  await f.admin.query("insert into church_follows (user_id, tenant_id) values ($1, $2)", [followers[4], tenant]);
+  expect(await ministryFollowerTotal(f.db, owner, tenant)).toEqual({ total: 5 });
+  expect((await withUser(f.db, owner, (tx) => tx.execute(sql`select 1 from church_follows`))).rows).toEqual([]);
 });

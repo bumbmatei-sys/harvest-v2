@@ -40,7 +40,7 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/following", method: "POST", ...account, tables: [churchFollows],
     prepare: () => ({ body: { handle: "synthetic-nobody", follow: null } }), status: 404 },
   { path: "/api/account/saved-posts", method: "GET", ...account,
-    verify: text => expect(JSON.parse(text)).toEqual({ items: [] }) },
+    verify: text => expect(JSON.parse(text)).toEqual({ items: [], next: null }) },
   { path: "/api/account/saved-posts", method: "PUT", ...account, tables: [communityPostSaves],
     prepare: () => ({ body: { community: "synthetic", postId: "00000000-0000-4000-8000-000000000001", saved: false } }),
     verify: text => expect(JSON.parse(text)).toEqual({ saved: false }) },

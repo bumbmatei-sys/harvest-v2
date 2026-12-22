@@ -13,7 +13,7 @@ import { withUser } from "./tenancy";
 
 // A person's saved community posts. Only the reference is kept: the words are read live under the community's own access rules, so someone who
 // leaves or loses access sees that a post was there and never what it says. A deleted post leaves the list (0289).
-export const maxSavedPosts = 500;
+export const maxSavedPosts = 500, savedPostsPage = 20;
 const missing = () => new AccessError(404, message("Errors.communityNotFound"));
 const open = () => { if (!communitiesEnabled()) throw missing(); };
 
@@ -46,16 +46,19 @@ export async function savedPostIds(db: Database, userId: string): Promise<string
   return withUser(db, userId, async (tx) => (await tx.select({ id: communityPostSaves.postId }).from(communityPostSaves).where(eq(communityPostSaves.userId, userId))).map((row) => row.id));
 }
 
-export async function listSavedPosts(db: Database, userId: string, limit = 50): Promise<{ items: SavedPost[] }> {
+/** Newest saves first, a page at a time: each row is read under its community's own rules. `next` is the offset of the next page, or null. */
+export async function listSavedPosts(db: Database, userId: string, offset = 0): Promise<{ items: SavedPost[]; next: number | null }> {
   open();
+  const from = Number.isInteger(offset) && offset > 0 ? Math.min(offset, maxSavedPosts) : 0;
   return withUser(db, userId, async (tx) => {
-    const saves = await tx.select().from(communityPostSaves).where(eq(communityPostSaves.userId, userId)).orderBy(desc(communityPostSaves.createdAt), desc(communityPostSaves.postId)).limit(limit);
+    const saves = await tx.select().from(communityPostSaves).where(eq(communityPostSaves.userId, userId)).orderBy(desc(communityPostSaves.createdAt), desc(communityPostSaves.postId))
+      .limit(savedPostsPage + 1).offset(from);
     const items: SavedPost[] = [];
-    for (const save of saves) {
+    for (const save of saves.slice(0, savedPostsPage)) {
       const base = { postId: save.postId, savedAt: save.createdAt.toISOString() };
       const post = await readablePost(tx, userId, save.communitySlug, save.postId);
       items.push(post ? { ...base, available: true, ...post, href: `/communities/${save.communitySlug}/posts/${save.postId}` } : { ...base, available: false });
     }
-    return { items };
+    return { items, next: saves.length > savedPostsPage ? from + savedPostsPage : null };
   });
 }

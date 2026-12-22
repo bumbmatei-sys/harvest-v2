@@ -216,6 +216,7 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("Open Fields Ministry");
   await expect(rows.first()).toContainText("New");
+  await expect(me.locator('[data-activity-row="church"]')).toContainText("Followed Open Fields Ministry");
   await accountAudit(me, "activity-ministries");
   await me.getByRole("button", { name: "Mark all read" }).click();
   await expect(me.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
@@ -225,6 +226,16 @@ test("public ministry page", async ({ page, browser }) => {
   const row = me.getByTestId("ministry-row");
   await expect(row).toContainText("Open Fields Ministry");
   await accountAudit(me, "churches-following");
+  // From 1024px the ministry opens in a dialog, not a full-width drawer.
+  await me.setViewportSize({ width: 1440, height: 900 });
+  await row.click();
+  const dialog = me.getByRole("dialog", { name: "Ministry" });
+  await expect(dialog).toBeVisible();
+  expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(520);
+  await me.screenshot({ path: `${evidence}/churches-ministry-dialog-1440-light.png` });
+  await me.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await me.setViewportSize({ width: 390, height: 844 });
   await row.click();
   await expect(me.locator("[data-ministry-detail]").getByRole("link", { name: "View page" })).toHaveAttribute("href", `/@${handle}/ministry`);
   await me.locator("[data-ministry-detail]").getByRole("button", { name: "Unfollow" }).click();

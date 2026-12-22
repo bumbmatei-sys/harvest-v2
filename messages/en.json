@@ -14861,7 +14861,9 @@
       "feedPost": "Post · {from} · {date}",
       "feedEvent": "Event · {from} · {date}",
       "feedCourse": "Course · {from} · {date}",
-      "feedReply": "Reply in {from} · {date}"
+      "feedReply": "Reply in {from} · {date}",
+      "followedNamed": "Followed {name}",
+      "followedGone": "No longer available"
     }
   },
   "ComponentsPhoneDrawer": {

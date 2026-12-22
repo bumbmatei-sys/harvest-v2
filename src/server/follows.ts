@@ -33,3 +33,11 @@ export async function followByHandle(db: Database, userId: string, raw: unknown)
   if (row.v === null) throw missing();
   return { following: row.v };
 }
+
+/** For a ministry's owners and admins: how many people follow it, never who. `total` is null below five (shown as "fewer than 5"). */
+export async function ministryFollowerTotal(db: Database, userId: string, workspace: string): Promise<{ total: number | null }> {
+  open();
+  const tenantId = z.uuid().parse(workspace);
+  const { rows: [row] } = await withUser(db, userId, (tx) => tx.execute<{ v: number | null }>(sql`select public.ministry_follower_total(${tenantId}::uuid) as v`));
+  return { total: row.v };
+}

@@ -13,13 +13,14 @@ Migration `0289_follow_and_saved_posts`. Synthetic data only; nothing is sent an
 
 ## Privacy
 
-A follow is private to the person. It creates no contact record, consent or newsletter sign-up, and no ministry screen or query reads it. A total for
-ministries is not shown anywhere yet. Saved posts and the read marker are in "Download my data" and are erased with the account.
+A follow is private to the person. It creates no contact record, consent or newsletter sign-up. A ministry's owners and admins can read one number,
+how many follow (`ministryFollowerTotal`, nothing below five), never who. The line on the ministry's page editor is placed with the editor work. Saved posts and the read marker are in "Download my data" and are erased with the account.
 
 ## Limits
 
 - Only things published after the follow began are in the feed. A followed ministry whose page goes offline or unlisted stays in Following as
   "No longer available", with Unfollow.
+- Saved posts come 20 at a time (`?offset=`).
 - The feed reads the 20 most recently followed ministries, five items of each kind, 50 entries in all.
 - A course appears only when the ministry's page lists it (published, opted in and approved for Discover).
 - Learning and Notes rows stay under All; their former chips are replaced by Ministries and Communities.

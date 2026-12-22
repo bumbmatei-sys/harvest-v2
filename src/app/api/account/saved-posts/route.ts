@@ -7,7 +7,7 @@ const headers = { "Cache-Control": "private, no-store" };
 const closed = () => communitiesEnabled() ? null : new Response(null, { status: 404 });
 
 export async function GET(request: Request) {
-  try { return closed() ?? Response.json(await listSavedPosts(getDb(), await verifiedUser(request)), { headers }); }
+  try { return closed() ?? Response.json(await listSavedPosts(getDb(), await verifiedUser(request), Number(new URL(request.url).searchParams.get("offset") ?? 0)), { headers }); }
   catch (error) { return errorResponse(error); }
 }
 export async function PUT(request: Request) {
