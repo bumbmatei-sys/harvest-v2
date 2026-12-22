@@ -4,6 +4,7 @@
  * menu, search, more; underline tabs Overview / Products / About on Home) and the bottom bar (Home, Chat, Forum, Events, Messages). The sheets (menu,
  * members, member profile, rules, invite, notifications, search) open from here and from the Overview and About screens through `useCommunityPhone`.
  */
+import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -67,8 +68,10 @@ export function PhoneHeader({ section }: { section: string | null }) {
         <Logo slug={phone.slug} />
         <span className="cp-grow"><span className="cp-title"><span className="truncate">{phone.name}</span><Ic name="down" /></span><small className="cp-small">{t("members", { count: phone.memberCount })}</small></span>
       </button>
-      <button type="button" className="cp-btn cp-icon" aria-label={t("search")} onClick={() => phone.open("search")}><Ic name="search" /></button>
-      <button type="button" className="cp-btn cp-icon" aria-label={t("menu")} onClick={() => phone.open("menu")}><Ic name="more" /></button>
+      <PhoneHeaderActions>
+        <button type="button" className="cp-btn cp-icon" aria-label={t("search")} onClick={() => phone.open("search")}><Ic name="search" /></button>
+        <button type="button" className="cp-btn cp-icon" aria-label={t("menu")} onClick={() => phone.open("menu")}><Ic name="more" /></button>
+      </PhoneHeaderActions>
     </div>
     {onHome && <nav className="cp-topTabs" aria-label={t("tabsLabel")}>
       {tabs.map(([id, label]) => <Link key={id} href={`${phone.base}/${id}`} prefetch={false} className={cn("cp-btn", section === id && "cp-active")} aria-current={section === id ? "page" : undefined}>

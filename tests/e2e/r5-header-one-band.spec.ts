@@ -84,6 +84,8 @@ test("Header band: chips without a search stay at the top, the header catches ta
   await page.goto(`${root}/crm/people`);
   await page.locator("[data-phone-rows] a").first().waitFor();
   await page.locator("#main-content").evaluate((el) => el.scrollTo(0, 300));
+  // A streamed page can hold a hidden copy of the form for a moment; wait for the one the person sees.
+  await expect(page.locator('[data-phone-list-head] [data-phone-slot="lead"]')).toHaveCount(1);
   const search = (await page.locator('[data-phone-list-head] [data-phone-slot="lead"]').boundingBox())!;
   for (const y of [search.y - 6, search.y + search.height + 8]) {
     expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("a[href], [data-phone-rows] li") === null, [200, y]), `tap at ${y}`).toBe(true);
@@ -94,6 +96,7 @@ test("Header band: chips without a search stay at the top, the header catches ta
     await page.goto(url);
     await page.waitForLoadState("networkidle");
     const lead = page.locator('[data-phone-list-head] [data-phone-slot="lead"]');
+    await expect(lead).toHaveCount(1);
     const before = (await lead.boundingBox())!.y;
     await page.locator("#main-content").evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await page.waitForTimeout(200);
