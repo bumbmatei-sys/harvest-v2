@@ -178,21 +178,63 @@
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 12px; font-weight: 600; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 14px; font-weight: 500; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 2px; font-size: 12px; color: var(--hv-chip); }
-  /* Phone Home (the navigation reference): the content is a surface with a 20px top radius over the header's colour, with no line between them. */
+  /* Every phone header ends in a curve, like the Claude app (founder, 22 Dec 2026): the header is its own area in the theme's header colour, with no line under it,
+     and the content under it reads as a surface with a 20px top radius. The header draws the two inverse corners below itself, so content slides under them.
+     One rule for every phone header: a header opts in with `phone-header-curve` and positions itself (relative, sticky or fixed). */
   @media (width < 1024px) {
-    [data-phone-home-surface][data-unified-phone] { background: var(--hv-header); }
-    [data-phone-home-surface][data-unified-phone] [data-shell-header] { border-bottom-width: 0; }
-    [data-phone-home-surface][data-unified-phone] > main { border-radius: 20px 20px 0 0; background: var(--background); }
+    :root[data-phone-curve] .phone-header-curve { background: var(--phone-header-bg, var(--hv-header)) !important; border-bottom-width: 0 !important; }
+    :root[data-phone-curve] .phone-header-curve::after { content: ""; position: absolute; top: 100%; inset-inline: 0; height: 20px; pointer-events: none;
+      background: radial-gradient(circle at 100% 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) left top / 20px 20px no-repeat,
+        radial-gradient(circle at 0 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) right top / 20px 20px no-repeat; }
+    /* Headers that stay while their page scrolls. Nothing here applies with the earlier menus: the root carries `data-phone-curve` only with the unified menu. */
+    :root[data-phone-curve] .phone-header-pin { position: sticky; top: 0; z-index: 20; }
+    :root[data-phone-curve] [data-book-picker] > .phone-header-curve { margin-bottom: 12px; }
+    :root[data-phone-curve] [data-reader-spacer] { height: 84px; }
+    /* Header buttons (founder, 22 Dec 2026, as in the Claude app): filled, no border, one shade off the header. Together they are one group of segments 2px apart with
+       fully round outer ends and 8px inner corners; alone, a circle. Each is 44px. */
+    :root[data-phone-curve] .phone-header-curve { --hv-segment: color-mix(in srgb, var(--foreground) 9%, var(--phone-header-bg, var(--hv-header))); }
+    :root[data-phone-curve]:not([data-theme="dark"]) .phone-header-curve { --hv-segment: var(--reading-surface, var(--card)); }
+    /* A reading theme's surface is close to its own header, so its segments are a shade of its text colour instead. */
+    :root[data-phone-curve][data-reading-theme]:not([data-reading-theme="app"]) [data-reader-top].phone-header-curve { --hv-segment: color-mix(in srgb, var(--reading-fg) 11%, var(--phone-header-bg)); }
+    :root[data-phone-curve] .phone-header-curve [data-round]::before { inset: 0 !important; border: 0 !important; border-radius: 9999px !important; background: var(--hv-segment) !important; box-shadow: none !important; }
+    :root[data-phone-curve] .phone-header-curve .phone-actions { flex-shrink: 0; gap: 2px; --hv-seg: 44px; }
+    /* The outer ends take half the height, not 9999px: radii that add up to more than a side make the browser shrink every corner, which flattened the 8px inner ones. */
+    :root[data-phone-curve] .phone-header-curve .phone-actions > * { position: relative; display: flex; align-items: center; justify-content: center; min-width: var(--hv-seg); height: var(--hv-seg); margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: var(--hv-segment) !important; }
+    :root[data-phone-curve] .phone-header-curve .phone-actions > *::before { display: none; }
+    :root[data-phone-curve] .phone-header-curve .phone-actions > :first-child { border-start-start-radius: calc(var(--hv-seg) / 2) !important; border-end-start-radius: calc(var(--hv-seg) / 2) !important; }
+    :root[data-phone-curve] .phone-header-curve .phone-actions > :last-child { border-start-end-radius: calc(var(--hv-seg) / 2) !important; border-end-end-radius: calc(var(--hv-seg) / 2) !important; }
+    /* A header that ends at its title row keeps the same room above the curve as one that ends in a search; a list screen's search supplies it itself. */
+    :root[data-phone-curve] .phone-header-curve:has([data-phone-header-row]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-list-head] [data-phone-slot="lead"], ~ main [data-phone-list-head] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) { padding-bottom: 12px !important; }
+    /* A personal list without the band (Churches, Saved, Prayer: the frame is not a list shell) keeps the same 12px under its buttons. */
+    :root[data-phone-curve] .phone-header-curve:has([data-free-phone-header]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-shell="list"] [data-phone-list-head])) { padding-bottom: 12px !important; }
+    /* A list's search belongs to the header: the title row then has no curve of its own and the search band follows it with no gap, one piece with one curve (founder, 22 Dec 2026). */
+    /* Only where the band is drawn: the ministry shell marks itself, the free app's list marks its own wrapper. */
+    [data-phone-shell="list"][data-unified-phone] > .phone-header-curve:has(~ main [data-phone-list-head] [data-phone-slot="lead"], ~ main [data-phone-list-head] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::after,
+    :root[data-phone-curve] .phone-header-curve:has(~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"], ~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-slot="actions"], ~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::after { content: none; }
+    /* On the free app's pages the header is pinned over a scrolling document: the band pins right under it, and main keeps only the band's own 16px above the search. */
+    div:has(> header.phone-header-curve [data-free-phone-header]) > main:has([data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"], [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-slot="actions"], [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"]) { padding-top: 16px !important; --phone-list-top: calc(env(safe-area-inset-top) + 57px); }
+    /* A tool screen's own space under the band (pt-7) would be 44px; the ministry lists keep 16px. */
+    [data-phone-shell="list"][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"]) > .max-lg\:pt-7 { padding-top: 0; }
+    /* Under a pinned header or list search, keyboard focus still scrolls into view. */
+    :root[data-phone-curve]:has(.phone-header-curve):not(:has([data-bible-reader])) { scroll-padding-top: 80px; }
+    :root[data-phone-curve]:has(header.phone-header-curve ~ main [data-phone-list-head]) { scroll-padding-top: 160px; }
+    [data-unified-phone] > main:has([data-phone-list-head]) { scroll-padding-top: 104px; }
   }
-  /* R4 header band (founder review, 20 Dec 2026): the title row and the search form one band with a line under it; the chips and the list sit below on the page background. */
+  /* On a list screen the search stays in the header area: the band behind it carries the same curve (cut out of its last 20px by the mask, where only the opacity of a colour counts) and stays while the list scrolls under it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px 16px; background: var(--hv-header); border-radius: 0 0 20px 20px; z-index: 0; pointer-events: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"], > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px -4px; background: var(--hv-header); position: sticky; top: var(--phone-list-top, 0px); z-index: 5; pointer-events: auto;
+    mask: linear-gradient(var(--foreground) 0 0) top / 100% calc(100% - 20px) no-repeat, radial-gradient(circle at 100% 100%, transparent 19.5px, var(--foreground) 20px) left bottom / 20px 20px no-repeat,
+      radial-gradient(circle at 0 100%, transparent 19.5px, var(--foreground) 20px) right bottom / 20px 20px no-repeat; }
+  /* A header with neither keeps the empty first grid row the band holds, so its chips stay at the top and its content follows them. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; margin: -16px -16px 16px; pointer-events: none; }
+  /* What the list shows stays inside the header's box, so the pinned search lasts to the last row. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] > [data-phone-body] { padding-top: 16px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { margin-bottom: 32px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { align-self: start; min-height: 45px; align-items: center; }
   /* A search with no ••• beside it runs to the right gutter; actions nested in a screen's own row (Calendar's title row) are not beside it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has(> [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { position: relative; z-index: 1; }
-  [data-phone-shell="list"][data-unified-phone] [data-shell-header] { border-bottom-width: 0 !important; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { position: sticky; top: calc(var(--phone-list-top, 0px) + 16px); z-index: 6; }
+  :root:not([data-theme="dark"]) :is(.phone-header-curve, [data-unified-phone] [data-phone-list-head]) { --hv-search-fill: var(--card); }
   /* The search: a filled field with no border and a 20px icon. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
@@ -217,6 +259,14 @@
   /* One clear button in a list search: the field's own, not the browser's too. */
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 }
+/* The joined header buttons are a phone piece: where the reader's toolbar also shows on desktop, its buttons stay separate as before. */
+@media (width >= 1024px) {
+  [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
+  [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
+}
+/* With the earlier menus the reader's buttons stay separate on phones too. */
+:root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
+:root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
    data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards
    become plain sections (the prototype's label-left, value-right rows under a section title), so a record reads as one page, not a stack of boxes. */
@@ -277,9 +327,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
    slides the tab bar out and moves the whole dock down by the tab bar's height plus the dock gap (--phone-tabs-space), so the pill row and the +
    land where the tab bar was, above the bottom safe area; scrolling up reverses it as one movement. A page's own bottom control marked
    data-scroll-chrome="bottom" moves with the pill row; data-scroll-chrome="top" controls slide up and fade out. The content keeps the shown dock's
-   bottom space: the tab bar always shows at the very end of the page, so the last row clears it there, and nothing jumps while scrolling.
+   bottom space at the end of the page, so the last row is clear whether the bar is shown or hidden, and nothing jumps while scrolling.
    Transform and opacity only, 200ms (--chrome-duration, 0 with reduced motion). */
 :root { --phone-tabs-space: 3.25rem; }
+/* The app dock is taller (15px inset and a 60px bar): a page's bottom control sits 8px above it, and moves down by as much while it is away. */
+:root:has([data-app-dock]) { --phone-tabs-space: 71px; }
 /* The community shell's floating bar (CommunityDock): 44px tall 12px above the bottom, so its own bottom buttons (16px to 32px above it) move down
    by the bar and its inset (3.5rem) and keep the same space from the screen edge that they had from the bar. */
 [data-community-dock] { --scroll-chrome-shift: 3.5rem; }

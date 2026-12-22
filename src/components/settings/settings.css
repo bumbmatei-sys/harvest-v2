@@ -81,7 +81,7 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 11px 15px; border: 1px solid var(--st-line); border-radius: 12px; background: var(--st-card); color: var(--st-text); font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; transition: background 0.15s; }
 .st-button:hover { background: var(--st-hover); }
 .st-stack { display: flex; flex-direction: column; gap: 9px; margin: 15px 0; }
-.st-tag { display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; padding: 5px 9px; border-radius: 6px; background: color-mix(in srgb, var(--st-green) 12%, transparent); color: var(--st-green); font-size: 12px; font-weight: 550; }
+.st-tag { display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; padding: 5px 9px; border-radius: 6px; background: color-mix(in srgb, var(--st-green) 12%, transparent); color: color-mix(in srgb, var(--st-green) 72%, var(--foreground)); font-size: 12px; font-weight: 550; }
 .st-intro { margin: 1px 3px 20px; font-size: 14px; line-height: 1.55; color: var(--st-muted); }
 .st-empty { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 30px 19px; text-align: center; }
 .st-empty .st-tile { width: 50px; height: 50px; border-radius: 15px; margin-bottom: 5px; }

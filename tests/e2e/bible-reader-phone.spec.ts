@@ -52,7 +52,7 @@ async function immersive(page: Page, width: number, mode: string) {
   await expect(toolbar).not.toBeInViewport();
   await expect(chapter).toBeInViewport();
   // One movement: the chapter pill moves down by the tab bar's space only (no second shift on top of the dock's).
-  await expect.poll(async () => Math.round((await chapter.boundingBox())!.y - above)).toBe(52);
+  await expect.poll(async () => Math.round((await chapter.boundingBox())!.y - above)).toBe(71); // the dock's own height (founder, 22 Dec)
   const box = (await chapter.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   expect(box.y + box.height).toBeGreaterThan(tabTop);
@@ -82,6 +82,8 @@ async function reveal(page: Page) {
   await expect(page.locator("html")).not.toHaveAttribute("data-chrome-hidden");
 }
 const verse = (page: Page, number: number) => page.locator(`[data-reader-text] [data-verse="${number}"]`).first();
+/** A person has used the page. Until then a scroll is the page's own and keeps the top row and the tab bar, where Playwright's scroll-then-click lands under them. */
+const inUse = (page: Page) => page.keyboard.press("Shift");
 const pageColor = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector("#main-content")!.parentElement!).backgroundColor);
 
 test("Bible reader screens on phones and desktop", async ({ browser }) => {
@@ -112,6 +114,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "reader visitor", 390, mode); await shot(page, `reader-visitor-390-${mode}`); }
   await scheme(page, "light");
   // A visitor's verse actions offer Copy and Share link, and sign-in to save.
+  await inUse(page);
   await verse(page, 1).click();
   let actions = page.locator("[data-verse-actions]");
   await expect(actions.getByRole("heading", { name: "John 1:1" })).toBeVisible();
@@ -129,6 +132,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(verse(page, 14)).toBeVisible();
 
   // Verse actions: highlight, bookmark, reflection, copy and share.
+  await inUse(page);
   await verse(page, 2).click();
   await expect(actions.getByRole("heading", { name: "John 1:2" })).toBeVisible();
   await expect(actions.getByText("The same was in the beginning with God.")).toBeVisible();
