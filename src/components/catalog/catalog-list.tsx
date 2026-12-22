@@ -59,7 +59,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
 
   async function loadMore() {
     setLoading(true); setError("");
-    const result = await request<CatalogRow[]>(`/api/workspaces/${tenantId}/catalog?after=${rows.at(-1)?.id ?? ""}`, { method: "GET" });
+    const result = await request<CatalogRow[]>(`/api/workspaces/${tenantId}/catalog?after=${rows.at(-1)?.id ?? ""}${kind === "all" ? "" : `&kind=${kind}`}`, { method: "GET" });
     setLoading(false);
     if (!result.ok) { setError(result.error); return; }
     setRows((current) => [...current, ...result.data]); setMore(result.data.length === pageSize);
@@ -118,7 +118,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
               <span className="block truncate text-xs text-muted-foreground">{t("phoneCaption", { kind: t(`kinds.${row.kind}`), visibility: t(`visibilities.${row.visibility}`) })}</span>
               <span className="mt-1 block"><StatusBadge tone={stateTone(row.state)} label={t(`states.${row.state}`)} dot /></span></span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          </Link></li>)}</ul> : phoneList && <EmptyState icon={Search} title={t("noMatches")} size="compact" />}
+          </Link></li>)}</ul> : phoneList && <><EmptyState icon={Search} title={t("noMatches")} size="compact" />{loadMoreButton}</>}
       </div>
       <div className="phone-list:hidden"><DataTable label={t(kind === "course" ? "coursesLabel" : "productsLabel")} columns={columns} rows={tableRows}
         toolbar={{
