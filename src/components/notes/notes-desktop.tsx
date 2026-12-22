@@ -36,7 +36,7 @@ export function NotesDesktop({ rows: initial, folders, openId, phoneEditor = fal
   }, [folders, t]);
   const { query, setQuery, filter, setFilter, setFolder, naming, setNaming, busy, error, setError, open, shown, write } = useNotesList(rows, folders);
   const chips = (["all", "recent", "favorites"] as const).map((id) => ({ id, label: t(id), active: filter === id, onSelect: () => setFilter(id) }));
-  return <div className={cn("lg:grid lg:h-[calc(100dvh-4rem)] lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-6", !phoneEditor && "max-lg:hidden")}>
+  return <div className={cn("lg:grid lg:h-[calc(100dvh-5.125rem)] lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-6", !phoneEditor && "max-lg:hidden")}>
     <section aria-label={t("title")} className="flex min-h-0 flex-col gap-3 max-lg:hidden" data-notes-pane="">
       <div className="flex items-center justify-between gap-2">
         {phoneEditor ? <p className="text-xl font-semibold tracking-tight">{t("title")}</p> : <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>}
