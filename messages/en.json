@@ -2675,6 +2675,8 @@
     "wizardLinkLabel": "Evangelistic response QR"
   },
   "Campaigns": {
+    "phoneEmptyTitle": "No projects yet",
+    "phoneTitle": "Projects",
     "title": "Campaigns",
     "pageTitle": "Campaigns · Harvest",
     "description": "Campaigns organized within this ministry.",

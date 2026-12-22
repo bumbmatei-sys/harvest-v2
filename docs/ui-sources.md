@@ -2033,3 +2033,7 @@ No new kit item. Delete sits in the existing task sheet and edit dialog (shadcn 
 ### Area 4: organization People rows on phones (22 Dec 2026)
 
 No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.
+
+### Area 4: U03 walk-through fixes on phones (22 Dec 2026)
+
+No new kit item. Truncating text sits in its own span where the link or button is a flex box; one pipeline shows no name and puts its stage chips on the header row; project tile labels wrap; the Projects list says "projects".

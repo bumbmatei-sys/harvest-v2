@@ -85,7 +85,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
           <div className="min-w-0 flex-1 phone-page:w-full">
             <RecordTitle field="name" value={contact.name} label={t("fields.name")} maxLength={100} phoneProfile />
             <p data-phone-keep className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground phone-page:justify-center">
-              {primary && <Link href={`/workspaces/${tenantId}/crm/companies/${primary.companyId}`} className="flex items-center gap-1.5 hover:underline"><Building2 className="size-3.5" aria-hidden="true" />{primary.title ? t("roleAt", { role: primary.title, company: primary.name }) : primary.name}</Link>}
+              {primary && <Link href={`/workspaces/${tenantId}/crm/companies/${primary.companyId}`} className="flex items-center gap-1.5 hover:underline"><Building2 className="size-3.5 shrink-0" aria-hidden="true" />{primary.title ? t("roleAt", { role: primary.title, company: primary.name }) : primary.name}</Link>}
               <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" aria-hidden="true" />{t("addedOn", { date: format.dateTime(contact.createdAt, "date") })}</span>
             </p>
             <ContactActions email={value("email")} phone={value("phone")} />
