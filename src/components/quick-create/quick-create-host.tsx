@@ -26,7 +26,7 @@ export function QuickCreateHost({ create, ministryName, onClose }: { create: Qui
   if (kind === "qr") return <QuickQr key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "message") return <QuickMessage key={kind} ministryName={ministryName} communities={create.communities ?? []} onClose={onClose} />;
   if (kind === "task") return <QuickNewTask key={kind} tenantId={tenantId} onClose={onClose} />;
-  if (kind === "event") return <QuickResume key={kind} draftKey={`${tenantId}:event`} title={t("eventTitle")} onClose={onClose}><QuickEvent tenantId={tenantId} onClose={onClose} /></QuickResume>;
+  if (kind === "event") return <QuickResume key={kind} draftKey={`${tenantId}:event`} title={t("eventTitle")} onClose={onClose}><QuickEvent tenantId={tenantId} canLinkProject={create.canLinkProject ?? false} onClose={onClose} /></QuickResume>;
   if (kind === "community") return <QuickResume key={kind} draftKey={`${tenantId}:community`} title={t("communityTitle")} onClose={onClose}><QuickCommunity tenantId={tenantId} onClose={onClose} /></QuickResume>;
   if (kind === "course") return <QuickResume key={kind} draftKey={`${tenantId}:course`} title={t("courseTitle")} onClose={onClose}><QuickCourse tenantId={tenantId} onClose={onClose} /></QuickResume>;
   if (kind === "fundraiser") return <QuickResume key={kind} draftKey={`${tenantId}:fundraiser`} title={t("fundraiserTitle")} onClose={onClose}><QuickFundraiser tenantId={tenantId} onClose={onClose} /></QuickResume>;

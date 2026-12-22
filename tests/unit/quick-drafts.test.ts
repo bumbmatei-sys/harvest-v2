@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { saveDraft, type Step } from "@/lib/quick-drafts";
+import { keepDraft, keptDraft, saveDraft, type Step } from "@/lib/quick-drafts";
+import { signOut } from "@/lib/sign-out";
 
 describe("quick-create drafts", () => {
+  it("forgets the remembered draft at sign-out, but not when the sign-out fails", async () => {
+    keepDraft("t1:event", { title: "Youth night", url: "/e" });
+    await signOut(async () => ({ error: "offline" }), { count: async () => 0 });
+    expect(keptDraft("t1:event")).not.toBeNull();
+    await signOut(async () => ({ error: null }), { count: async () => 0 });
+    expect(keptDraft("t1:event")).toBeNull();
+  });
   it("runs only the missing step on a retry and never creates twice", async () => {
     const create = vi.fn(async () => ({ ok: true as const, data: { id: "c1", version: 1 } }));
     const join = vi.fn(async () => ({ ok: true as const, version: 2 }));

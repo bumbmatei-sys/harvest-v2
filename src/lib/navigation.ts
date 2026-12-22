@@ -415,7 +415,7 @@ export function resolvePhoneOnlyCreate({ tenantId, role, visible }: { tenantId: 
   return phoneCreateGroups.map((group) => ({
     id: group.id, label: group.label,
     items: phoneOnlyCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
-      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId, ...(kind.quick === "note" ? { canLinkPerson: canCreate(role, "notes:write") } : {}) } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
+      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId, ...(kind.quick === "note" ? { canLinkPerson: canCreate(role, "notes:write") } : {}), ...(kind.quick === "event" ? { canLinkProject: canCreate(role, "campaigns:write") } : {}) } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
   })).filter((group) => group.items.length > 0);
 }
 /**
@@ -441,7 +441,7 @@ export function resolvePhoneCreate({ tenantId, role, visible, tab }: { tenantId:
   const groups = phoneCreateGroups.map((group) => ({
     id: group.id, label: group.label, first: group.tab !== undefined && group.tab === tab,
     items: phoneCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
-      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
+      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId, ...(kind.quick === "event" ? { canLinkProject: canCreate(role, "campaigns:write") } : {}) } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
   })).filter((group) => group.items.length > 0);
   return [...groups.filter((group) => group.first), ...groups.filter((group) => !group.first)].map(({ id, label, items }) => ({ id, label, items }));
 }

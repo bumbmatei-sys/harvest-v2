@@ -16,12 +16,13 @@ function nextSlot() {
   return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, start: `${pad(at.getHours())}:00`, end: `${pad((at.getHours() + 1) % 24)}:00` };
 }
 type Values = Record<string, string>;
+const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /**
  * Event: a draft through `PUT .../events/{id}` (version 0), the id made here so a retry is the same event. A place is stored as the location and an https
  * address as the online link. A project (campaign) is linked after the create. Nothing is published.
  */
-export function QuickEvent({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
+export function QuickEvent({ tenantId, canLinkProject, onClose }: { tenantId: string; /** Linking an event to a project needs campaigns:write. */ canLinkProject: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), request = useRequest();
   const base = `/api/workspaces/${tenantId}`;
   const [id] = useState(() => crypto.randomUUID()), [slot] = useState(nextSlot), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
@@ -35,7 +36,9 @@ export function QuickEvent({ tenantId, onClose }: { tenantId: string; onClose: (
   function submit(form: FormData, openEditor: boolean) {
     if (!state.draft) typed.current = Object.fromEntries([...form].map(([key, value]) => [key, String(value).trim()]));
     const v = typed.current, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const startsAt = fromLocalInput(`${v.date}T${v.start}`, timeZone), endsAt = fromLocalInput(`${v.date}T${v.end}`, timeZone);
+    const startsAt = fromLocalInput(`${v.date}T${v.start}`, timeZone);
+    // An end earlier than the start is the next day; the same time is refused.
+    const endsAt = fromLocalInput(`${v.end < v.start && v.date ? dayAfter(v.date) : v.date}T${v.end}`, timeZone);
     if (!startsAt || !endsAt || endsAt <= startsAt) return state.setError(t("eventTimes"));
     const link = /^https:\/\//i.test(v.place ?? "");
     void state.save(async () => {
@@ -61,7 +64,7 @@ export function QuickEvent({ tenantId, onClose }: { tenantId: string; onClose: (
       <QuickField id="qe-description" label={t("shortDescription")}><Textarea id="qe-description" name="description" maxLength={4000} /></QuickField>
       <QuickMore>
         <QuickField id="qe-capacity" label={t("capacity")}><Input id="qe-capacity" name="capacity" type="number" min={1} step={1} inputMode="numeric" /></QuickField>
-        {projects.length > 0 && <QuickField id="qe-project" label={t("project")}><NativeSelect id="qe-project" name="project" defaultValue="" className="w-full">
+        {canLinkProject && projects.length > 0 && <QuickField id="qe-project" label={t("project")}><NativeSelect id="qe-project" name="project" defaultValue="" className="w-full">
           <NativeSelectOption value="">{t("noProject")}</NativeSelectOption>{projects.map((project) => <NativeSelectOption key={project.id} value={project.id}>{project.name}</NativeSelectOption>)}
         </NativeSelect></QuickField>}
       </QuickMore>

@@ -9,12 +9,12 @@ import type { Result } from "@/lib/quick-note";
 import { notify } from "@/lib/toast";
 
 /** The state every draft drawer shares: busy, the error, the draft once it exists, and where to look after an unknown outcome. */
-export function useDraftSave({ listUrl, editorUrl, resumeKey, keyed = false, onClose }: { listUrl: string; editorUrl?: (id: string) => string; /** Where a draft opened in its editor is remembered. */ resumeKey?: string; /** The create repeats one id or idempotency key, so saving again is safe. */ keyed?: boolean; onClose: () => void }) {
+export function useDraftSave({ listUrl, editorUrl, resumeKey, keyed = false, addressed = false, onClose }: { listUrl: string; editorUrl?: (id: string) => string; /** Where a draft opened in its editor is remembered. */ resumeKey?: string; /** The create repeats one id or idempotency key, so saving again is safe. */ keyed?: boolean; /** The create repeats one web address, so another try is refused rather than doubled. */ addressed?: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), router = useRouter();
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [draft, setDraft] = useState<Draft | null>(null), [maybeSaved, setMaybeSaved] = useState(false);
   const unsure = useRef(false);
   const open = (id: string) => editorUrl?.(id) ?? listUrl;
-  async function save(create: () => Promise<Result<{ id?: string; version?: number }>>, steps: readonly Step[], openEditor: boolean, title = "") {
+  async function save(create: (unsure: boolean) => Promise<Result<{ id?: string; version?: number }>>, steps: readonly Step[], openEditor: boolean, title = "") {
     setBusy(true); setError(""); setMaybeSaved(false);
     // With a key, a conflict also means the thing is there (an earlier try with other details).
     const result = await saveDraft(create, steps, draft, keyed || unsure.current);
@@ -33,8 +33,8 @@ export function useDraftSave({ listUrl, editorUrl, resumeKey, keyed = false, onC
     notify.success(t("draftSaved"), { action: { label: t("open"), onClick: () => router.push(url) } }); router.refresh();
   }
   const link = (maybeSaved || draft) && <Link href={draft ? open(draft.id) : listUrl} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{draft ? t("openDraft") : t("openList")}</Link>;
-  // Without a repeatable create, a lost answer ends this drawer's saving: another try could make a second one.
-  const blocked = maybeSaved && !keyed && !draft;
+  // Without a repeatable create or a fixed address, a lost answer ends this drawer's saving: another try could make a second one.
+  const blocked = maybeSaved && !keyed && !addressed && !draft;
   return { busy, error, setError, draft, link, blocked, save };
 }
 

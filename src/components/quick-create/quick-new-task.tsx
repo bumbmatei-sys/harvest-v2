@@ -16,6 +16,8 @@ export function QuickNewTask({ tenantId, onClose }: { tenantId: string; onClose:
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest();
   const base = `/api/workspaces/${tenantId}/crm`;
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [projects, setProjects] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null);
+  // Null until the person picks, so "Me" is the default and a chosen "Unassigned" stays when the names arrive.
+  const [owner, setOwner] = useState<string | null>(null);
   const state = useDraftSave({ listUrl: `/workspaces/${tenantId}/crm/tasks`, onClose });
   useEffect(() => {
     let live = true;
@@ -38,7 +40,7 @@ export function QuickNewTask({ tenantId, onClose }: { tenantId: string; onClose:
       <QuickField id="qn-task-time" label={t("time")}><Input id="qn-task-time" name="time" type="time" /></QuickField>
     </div>
     <QuickField id="qn-task-owner" label={t("assignedTo")}>
-      <NativeSelect id="qn-task-owner" name="owner" defaultValue={me ?? ""} key={`${me}-${members.length}`} className="w-full">
+      <NativeSelect id="qn-task-owner" name="owner" value={owner ?? me ?? ""} onChange={(event) => setOwner(event.target.value)} className="w-full">
         <NativeSelectOption value="">{tasks("unassigned")}</NativeSelectOption>
         {me && <NativeSelectOption value={me}>{t("me")}</NativeSelectOption>}
         {members.filter((member) => member.id !== me).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}

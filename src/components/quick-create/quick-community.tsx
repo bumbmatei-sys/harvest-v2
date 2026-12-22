@@ -20,8 +20,8 @@ type Typed = { name: string; tagline: string; join: keyof typeof access; picture
 export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), request = useRequest();
   const base = `/api/workspaces/${tenantId}/communities`;
-  const typed = useRef<Typed>({ name: "", tagline: "", join: "invite", picture: null });
-  const state = useDraftSave({ resumeKey: `${tenantId}:community`, listUrl: `/workspaces/${tenantId}/communities`, editorUrl: (id) => `/workspaces/${tenantId}/communities/${id}/edit`, onClose });
+  const typed = useRef<Typed>({ name: "", tagline: "", join: "invite", picture: null }), tried = useRef("");
+  const state = useDraftSave({ addressed: true, resumeKey: `${tenantId}:community`, listUrl: `/workspaces/${tenantId}/communities`, editorUrl: (id) => `/workspaces/${tenantId}/communities/${id}/edit`, onClose });
   function submit(form: FormData, openEditor: boolean) {
     if (!state.draft) {
       const file = form.get("picture");
@@ -39,8 +39,10 @@ export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClos
       const result = await request<{ version: number }>(`${base}/${draft.id}/picture/cover`, { method: "PUT", body: { fileId: uploaded.fileId, version: draft.version } });
       return result.ok ? { ok: true, version: result.data.version } : { ok: false, error: result.error };
     } });
-    void state.save(async () => {
-      const create = (slug: string) => request<{ id: string; version: number }>(base, { method: "POST", body: { name: v.name, slug, ...(v.tagline ? { tagline: v.tagline } : {}) } });
+    void state.save(async (unsure) => {
+      const create = (slug: string) => request<{ id: string; version: number }>(base, { method: "POST", body: { name: v.name, slug: tried.current = slug, ...(v.tagline ? { tagline: v.tagline } : {}) } });
+      // After a lost answer the same address is sent again: if the first try arrived it is now taken, and nothing second is made.
+      if (unsure && tried.current) return create(tried.current);
       const first = await create(address(v.name));
       // A taken address gets a short suffix; the editor lets the person choose another.
       return !first.ok && first.status === 409 ? create(withSuffix(address(v.name))) : first;

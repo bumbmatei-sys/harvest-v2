@@ -35,14 +35,14 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const api = `/api/workspaces/${tenant}`, root = `/workspaces/${tenant}`;
   const get = async <T,>(path: string) => await (await page.request.get(`${api}/${path}`)).json() as T;
-  const open = async (kind: string) => {
+  const open = async (kind: string, check = true) => {
     await page.goto(`${root}/home`);
     const plus = page.locator("[data-phone-create]");
     await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
     await plus.click();
     await page.locator(`[data-create-kind="${kind}"]`).click();
     const sheet = page.locator(`[data-quick-create="${kind}"]`);
-    await expect(sheet).toBeVisible();
+    if (check) await expect(sheet).toBeVisible();
     return sheet;
   };
 
@@ -90,23 +90,45 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   await expect(page).toHaveURL(new RegExp(`/communities/${communityId}/edit$`));
   expect((await get<{ name: string }[]>("communities")).filter((row) => row.name === "Young Adults")).toHaveLength(1);
 
-  // A lost answer where the create cannot be repeated safely: no second try from this drawer.
-  const lost = await open("course");
+  // A lost answer: the next try sends the same address again, so nothing second is made, from either button.
+  const lose = async (path: string) => page.route(path, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    await route.abort("failed");
+  });
+  for (const [kind, label, name, path, button] of [["community", "Name", "Lost community", "**/communities", "Save draft"], ["course", "Title", "Lost course", "**/catalog", "Open full editor"]] as const) {
+    await open(kind, false);
+    // The community opened in its editor above is offered first; start a new one.
+    const fresh = page.locator('[data-quick-create="resume"]');
+    if (await fresh.isVisible()) await fresh.getByRole("button", { name: "Start a new one" }).click();
+    const form = page.locator(`[data-quick-create="${kind}"]`);
+    await lose(path);
+    await form.getByLabel(label, { exact: true }).fill(name);
+    await form.getByRole("button", { name: button }).click();
+    await expect(form.getByRole("alert")).toContainText("may already be saved");
+    await page.unroute(path);
+    await form.getByRole("button", { name: button }).click();
+    await expect(form.getByRole("alert")).toContainText("may already be saved");
+    await expect(form.getByRole("link", { name: "Check the list" })).toBeVisible();
+  }
+  expect((await get<{ name: string }[]>("communities")).filter((row) => row.name === "Lost community")).toHaveLength(1);
+  expect(JSON.stringify(await get("catalog")).split("Lost course").length - 1).toBe(1);
+
+  // A task has no address to repeat, so its drawer blocks a second try.
   let posts = 0;
-  await page.route("**/catalog", async (route) => {
+  await page.route("**/crm/tasks", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
     posts += 1;
     await route.fetch();
     await route.abort("failed");
   });
-  await lost.getByLabel("Title").fill("Lost answer");
-  await lost.getByRole("button", { name: "Save draft" }).click();
-  await expect(lost.getByRole("alert")).toContainText("may already be saved");
-  await expect(lost.getByRole("button", { name: "Save draft" })).toBeDisabled();
-  await expect(lost.getByRole("button", { name: "Open full editor" })).toHaveCount(0);
-  await expect(lost.getByRole("link", { name: "Check the list" })).toBeVisible();
+  const again = await open("task");
+  await again.getByLabel("Title").fill("Lost task");
+  await again.getByRole("button", { name: "Save task" }).click();
+  await expect(again.getByRole("alert")).toContainText("may already be saved");
+  await expect(again.getByRole("button", { name: "Save task" })).toBeDisabled();
   expect(posts).toBe(1);
-  await page.unroute("**/catalog");
+  await page.unroute("**/crm/tasks");
 
   const course = await open("course");
   await course.getByLabel("Title").fill("Foundations");
@@ -123,4 +145,15 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   await fundraiser.getByRole("button", { name: "Save draft" }).click();
   await expect(fundraiser).toBeHidden();
   expect(JSON.stringify(await get("fundraising"))).toContain("250000");
+
+  // Late in the evening the offered end is past midnight: it is the next day, not an error.
+  const late = new Date();
+  late.setHours(22, 30, 0, 0);
+  await page.clock.setFixedTime(late);
+  const night = await open("event");
+  await expect(night.getByLabel("Starts")).toHaveValue("23:00");
+  await expect(night.getByLabel("Ends")).toHaveValue("00:00");
+  await night.getByLabel("Name").fill("Night prayer");
+  await night.getByRole("button", { name: "Save draft" }).click();
+  await expect(night).toBeHidden();
 });

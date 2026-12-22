@@ -8,10 +8,10 @@ export type Draft = { id: string; version: number; done: readonly string[] };
 export type Step = { id: "join" | "picture" | "project"; run: (draft: Draft) => Promise<{ ok: true; version?: number } | { ok: false; error: string }> };
 export type DraftSave = { ok: true; draft: Draft } | { ok: false; draft: Draft | null; error: string; maybeSaved: boolean; failed?: Step["id"] };
 
-export async function saveDraft(create: () => Promise<Result<{ id?: string; version?: number }>>, steps: readonly Step[], existing: Draft | null, /** The last try's outcome was unknown. */ unsure = false): Promise<DraftSave> {
+export async function saveDraft(create: (/** The last try's outcome was unknown: never fall back to another address. */ unsure: boolean) => Promise<Result<{ id?: string; version?: number }>>, steps: readonly Step[], existing: Draft | null, /** The last try's outcome was unknown. */ unsure = false): Promise<DraftSave> {
   let draft = existing;
   if (!draft) {
-    const made = await create();
+    const made = await create(unsure);
     if (!made.ok || !made.data.id) {
       // After an unknown outcome, a conflict means the first try did arrive.
       return { ok: false, draft: null, error: made.ok ? "" : made.error, maybeSaved: mayHaveArrived(made) || (unsure && !made.ok && made.status === 409) };
@@ -33,3 +33,5 @@ const kept = new Map<string, KeptDraft>();
 export const keepDraft = (key: string, draft: KeptDraft) => void kept.set(key, draft);
 export const keptDraft = (key: string) => kept.get(key) ?? null;
 export const forgetDraft = (key: string) => void kept.delete(key);
+/** Sign-out: the next person on this device must not see a title. */
+export const forgetAllDrafts = () => kept.clear();
