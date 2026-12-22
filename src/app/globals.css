@@ -186,6 +186,18 @@
     .phone-header-curve::after { content: ""; position: absolute; top: 100%; inset-inline: 0; height: 20px; pointer-events: none;
       background: radial-gradient(circle at 100% 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) left top / 20px 20px no-repeat,
         radial-gradient(circle at 0 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) right top / 20px 20px no-repeat; }
+    /* Header buttons (founder, 22 Dec 2026, as in the Claude app): filled, no border, one shade off the header. Together they are one group of segments 2px apart with
+       fully round outer ends and 8px inner corners; alone, a circle. Each is 44px. */
+    .phone-header-curve { --hv-segment: color-mix(in srgb, var(--foreground) 9%, var(--phone-header-bg, var(--hv-header))); }
+    :root:not([data-theme="dark"]) .phone-header-curve { --hv-segment: var(--reading-surface, var(--card)); }
+    /* A reading theme's surface is close to its own header, so its segments are a shade of its text colour instead. */
+    :root[data-reading-theme]:not([data-reading-theme="app"]) [data-reader-top].phone-header-curve { --hv-segment: color-mix(in srgb, var(--reading-fg) 11%, var(--phone-header-bg)); }
+    .phone-header-curve [data-round]::before { inset: 0 !important; border: 0 !important; border-radius: 9999px !important; background: var(--hv-segment) !important; box-shadow: none !important; }
+    .phone-header-curve .phone-actions { flex-shrink: 0; gap: 2px; }
+    .phone-header-curve .phone-actions > * { position: relative; display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: var(--hv-segment) !important; }
+    .phone-header-curve .phone-actions > *::before { display: none; }
+    .phone-header-curve .phone-actions > :first-child { border-start-start-radius: 9999px !important; border-end-start-radius: 9999px !important; }
+    .phone-header-curve .phone-actions > :last-child { border-start-end-radius: 9999px !important; border-end-end-radius: 9999px !important; }
     /* A header that ends at its title row keeps the same room above the curve as one that ends in a search; a list screen's search supplies it itself. */
     .phone-header-curve:has([data-phone-header-row]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-list-head] [data-phone-slot="lead"])) { padding-bottom: 12px !important; }
     /* A list's search belongs to the header: the title row then has no curve of its own and the search band follows it with no gap, one piece with one curve (founder, 22 Dec 2026). */
@@ -234,6 +246,11 @@
   [data-unified-phone] nav:has(> [data-chip]) { column-gap: 7px; }
   /* One clear button in a list search: the field's own, not the browser's too. */
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input[type="search"]::-webkit-search-cancel-button { appearance: none; }
+}
+/* The joined header buttons are a phone piece: where the reader's toolbar also shows on desktop, its buttons stay separate as before. */
+@media (width >= 1024px) {
+  [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
+  [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
 }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
    data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards

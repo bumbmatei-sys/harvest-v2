@@ -2029,3 +2029,7 @@ No new kit item. Layout source: the personal `create()` sheet in `docs/design/re
 ## Phone header curve (founder, 22 Dec 2026)
 
 Harvest-owned CSS, no kit code: `.phone-header-curve` and the list search band in `src/app/globals.css`. Every phone header uses the theme header colour and ends in two 20px inverse corners; a list title row and its search are one band with one curve. Checks: `tests/e2e/r5-header-curve.spec.ts`, `tests/e2e/r5-header-one-band.spec.ts`.
+
+## Phone header actions (founder, 22 Dec 2026)
+
+`src/components/phone-nav/header-actions.tsx`: Harvest composition of shadcn `ButtonGroup`, no kit code. Used by the ministry and personal header rows and the Bible reader toolbar; styling `.phone-actions` in `src/app/globals.css`.
