@@ -48,7 +48,7 @@ const presentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
 };
 const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   saved: { icon: SavedIcon, tone: "violet" }, serving: { icon: ServingIcon, tone: "rose" }, prayer: { icon: PrayerIcon, tone: "fuchsia" }, churches: { icon: ChurchesIcon, tone: "teal" },
-  calendar: { icon: CalendarIcon, tone: "rose" }, settings: { icon: SettingsIcon, tone: "slate" },
+  settings: { icon: SettingsIcon, tone: "slate" },
 };
 /** The icon and tile tone of an app id (the grid's and the Home's one drawing; an unknown id is drawn as More). */
 export function phoneAppPresentation(id: string): { icon: AppIcon; tone: PhoneTone } {
@@ -67,7 +67,7 @@ const under = (pathname: string, ...paths: string[]) => paths.some((path) => pat
  */
 export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boolean; communities: boolean };
 export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false };
-const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...personalExtraPresentation[id], href, active, pinnable });
+const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...phoneAppPresentation(id), href, active, pinnable });
 /**
  * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Serving, Prayer, Churches, Calendar, Settings).
  * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
@@ -99,8 +99,7 @@ export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "lea
 export function personalApps(model: { fixed: readonly CompactGroup[]; tools: readonly CompactGroup[] }, pathname: string, gates: PersonalAppGates = closedPersonalApps): { fixed: PhoneApp[]; apps: PhoneApp[] } {
   const fixed = appsFromGroups(model.fixed, personalAppIds);
   if (gates.connect) fixed.push({ id: "connect", label: "connect", ...presentation.connect, href: "/account/connect", active: under(pathname, "/account/connect"), pinnable: false });
-  const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => app.id !== "communities" || gates.communities)
-    .map((app) => (app.id === "communities" ? { ...app, label: "myCommunities" } : app));
+  const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => app.id !== "communities" || gates.communities);
   const order = (id: string) => { const index = (personalAppIds as readonly string[]).indexOf(id); return index < 0 ? personalAppIds.length : index; };
   return { fixed, apps: [...tools, ...personalExtraApps(pathname, gates)].sort((a, b) => order(a.id) - order(b.id)) };
 }

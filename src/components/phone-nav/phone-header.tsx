@@ -99,21 +99,22 @@ export function SwitcherSheet({ open, onClose, name, ministries, selected }: { o
       </Link>)}
       {ministries.length === 0 && <p role="status" className="py-3 text-sm text-[var(--hv-count)]">{t("noMinistries")}</p>}
       {/* One owned ministry per account (17 Dec 2026): an owner is not offered another one. */}
-      {!ownsMinistry(ministries) && <Link href="/workspaces/new" onClick={onClose} className={optionClass}><Row icon={<span aria-hidden="true" className={logoTile}><Plus className="size-4" /></span>} title={t("phoneStartMinistry")} detail={t("phoneStartMinistryDetail")} /></Link>}
+      {!ownsMinistry(ministries) && <Link href="/workspaces/new" onClick={onClose} className={optionClass}><Row icon={<span aria-hidden="true" className={logoTile}><Plus className="size-4" /></span>} title={t("phoneStartMinistry")} detail={t(ministries.length ? "phoneStartMinistryDetail" : "phoneStartFirstMinistryDetail")} /></Link>}
       <p className="my-4 text-center text-xs text-[var(--hv-count)]">{t("phoneSwitcherFooter")}</p>
     </PhoneSheetContent>
   </PhoneSheet>;
 }
 
 /** The account sheet: who is signed in and the account's own places, each an existing screen. */
-function AccountSheet({ open, onClose, onSwitch, name, email, ministries, selected, tenantId, busy, onSignOut }: {
-  open: boolean; onClose: () => void; onSwitch: () => void; name: string; email: string; ministries: readonly SwitcherMinistry[]; selected?: string; tenantId: string; busy: boolean; onSignOut: () => void;
+export function AccountSheet({ open, onClose, onSwitch, name, email = "", ministries = [], selected, tenantId, busy, error, onSignOut }: {
+  open: boolean; onClose: () => void; onSwitch: () => void; name: string; email?: string; ministries?: readonly SwitcherMinistry[]; selected?: string;
+  /** The open ministry; none: the personal app, whose Settings, Customize Home and Notifications are its own screens. */ tenantId?: string; busy: boolean; error?: string; onSignOut: () => void;
 }) {
-  const t = useTranslations("ComponentsAppShell"), menu = useTranslations("AccountMenu");
-  const settings = useSettings(), openCustomize = useCustomizeHome();
+  const t = useTranslations("ComponentsAppShell"), free = useTranslations("FreeApp");
+  const settings = useSettings(), openCustomize = useCustomizeHome(), router = useRouter();
   const current = ministries.find((item) => item.tenantId === selected);
   const key = current ? switcherRoleKey(current.role) : null;
-  const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : menu("personalApp");
+  const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : free("personalAccount");
   const icon = (Icon: typeof Bell) => <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" />;
   const chevron = <ChevronRight aria-hidden="true" className="size-4 text-[var(--hv-count)]" />;
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
@@ -123,10 +124,11 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
         <span className="min-w-0"><b className="block truncate text-[17px] tracking-tight">{name}</b><span className="block truncate text-xs text-[var(--hv-count)]" title={email}>{detail}</span></span>
       </div>
       <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(UsersRound)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); settings?.open(undefined, null); }}><Row icon={icon(SlidersHorizontal)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); openCustomize(`/workspaces/${tenantId}/home`); }}><Row icon={icon(Star)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); requestNotifications(); }}><Row icon={icon(Bell)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) settings?.open(undefined, null); else router.push("/account/preferences"); }}><Row icon={icon(SlidersHorizontal)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); openCustomize(tenantId ? `/workspaces/${tenantId}/home` : personalHomePath); }}><Row icon={icon(Star)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) requestNotifications(); else router.push("/account/notifications"); }}><Row icon={icon(Bell)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
       <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(MessageSquare)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
+      {error && <p role="alert" className="py-2 text-sm text-destructive">{error}</p>}
       <button type="button" className={optionClass} disabled={busy} onClick={onSignOut}><Row icon={icon(LogOut)} title={t("signOut")} /></button>
     </PhoneSheetContent>
   </PhoneSheet>;

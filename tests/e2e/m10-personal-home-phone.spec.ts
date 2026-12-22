@@ -1,3 +1,4 @@
+import { openAccountMenu } from "./helpers/account-menu";
 import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -162,35 +163,22 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await scheme(member, "light");
   await member.evaluate(() => window.scrollTo(0, 0));
 
-  // The account menu: full screen, grouped rows (Eden 38), Sign out and Delete account last.
-  await member.waitForFunction(() => { const c = document.querySelector("[data-free-account]"); return !!c && Object.keys(c).some((k) => k.startsWith("__reactProps")); });
-  await member.locator("[data-free-phone-header]").getByRole("button", { name: "Your account" }).click();
-  const menu = member.getByRole("dialog", { name: "Your account" });
-  await expect(menu.locator("[data-free-account-profile]")).toContainText("Personal account");
-  const rows: [string, string][] = [["Profile", "/account/profile"], ["Purchases and receipts", "/account/purchases"], ["Saved items", "/account/saved"], ["Your learning", "/account/learning"],
-    ["Your notes", "/account/notes"], ["Your communities", "/account/communities"], ["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Privacy and data", "/account/preferences"],
-    ["Help and support", "/account/help"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"],
-    ["Start a ministry", "/workspaces/new"], ["Delete account", "/account/delete"]];
-  for (const [name, href] of rows) await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
-  await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();
-  const box = await menu.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(389);
+  // The account sheet (navigation reference): the name and the short list; everything else is one step further.
+  const menu = await openAccountMenu(member);
+  await expect(menu.locator("[data-account-identity]")).toContainText("Personal account");
+  for (const name of ["Switch ministry", "Settings", "Customize Home", "Notifications", "Help and support", "Sign out"]) await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) }).or(menu.getByRole("link", { name: new RegExp(`^${name}`) }))).toBeVisible();
   await audit(member, "account-menu");
-  // The menu is a full-screen sheet over the page: nothing of the page or the dock shows through, and its last group scrolls fully into view.
-  expect(await menu.evaluate((node) => { const box = node.getBoundingClientRect(); return [box.top, box.bottom - innerHeight]; })).toEqual([0, 0]);
-  for (const width of [390, 360]) {
-    await member.setViewportSize({ width, height: 844 });
-    const remove = menu.getByRole("link", { name: "Delete account" });
-    await remove.scrollIntoViewIfNeeded();
-    const end = await remove.evaluate((node) => ({ bottom: node.getBoundingClientRect().bottom, height: innerHeight, top: document.elementFromPoint(innerWidth / 2, node.getBoundingClientRect().top + 10)?.closest("a")?.textContent }));
-    expect(end.bottom, `Delete account reachable at ${width}`).toBeLessThanOrEqual(end.height);
-    expect(end.top, `Delete account not covered at ${width}`).toContain("Delete account");
-    await expect(menu.getByRole("button", { name: "Sign out" })).toBeInViewport();
-  }
-  await member.setViewportSize({ width: 390, height: 844 });
+  // Nothing of the old list is lost: Settings holds these.
+  await menu.getByRole("button", { name: /^Settings/ }).click();
+  await expect(member).toHaveURL(/\/account\/preferences$/);
+  const hub = member.locator("[data-preferences-hub]");
+  for (const [name, href] of [["Profile", "/account/profile"], ["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Purchases and receipts", "/account/purchases"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"], ["Delete account", "/account/delete"]] as const)
+    await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
+  await member.goto("/account/welcome");
+  await (await openAccountMenu(member)).getByRole("button", { name: /^Switch ministry/ }).click();
+  await expect(member.locator("[data-phone-switcher]").getByRole("link", { name: /Start a ministry/ })).toContainText("Set up a ministry");
+  await member.keyboard.press("Escape");
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
-  await menu.getByRole("button", { name: "Close your account" }).click();
-  await expect(menu).toBeHidden();
 
   // Purchases: the person's course as a phone row (FA-4: a native full screen; desktop keeps the shared Purchased view's cards).
   await member.goto("/account/purchases");
