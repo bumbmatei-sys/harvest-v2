@@ -1821,6 +1821,27 @@
       "when": 1797925886051,
       "tag": "0270_community_join_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1798025887051,
+      "tag": "0274_church_coordinates",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1798025888051,
+      "tag": "0275_church_directory_nearby",
+      "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1798025889051,
+      "tag": "0276_minister_profiles",
+      "breakpoints": true
     }
   ]
 }

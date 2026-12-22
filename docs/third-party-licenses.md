@@ -866,3 +866,11 @@ Development dependency only, for `npm run perf:bundles` (never in the app or the
 | `totalist` | 3.0.1 | MIT |
 | `webpack-bundle-analyzer` | 4.10.1 | MIT |
 | `ws` | 7.5.15 | MIT |
+
+## Maps (U06, 22 Dec 2026)
+
+| Package | Version | License |
+| --- | --- | --- |
+| `maplibre-gl` | 5.24.2 | BSD-3-Clause |
+| `world-atlas` (Natural Earth data, public domain) | 2.0.2 | ISC |
+| `topojson-client` | 3.1.0 | ISC |
