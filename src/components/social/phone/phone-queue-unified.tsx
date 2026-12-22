@@ -228,7 +228,7 @@ export function PhoneQueueUnified({
           />
         </div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-          <PhoneMoreSheet title={nav("label")} label={u("more")} actions={[...tool.actions, ...moreActions]} />
+          <PhoneMoreSheet pin="social" title={nav("label")} label={u("more")} actions={[...tool.actions, ...moreActions]} />
           <PhoneRoundButton
             label={p("newPost")}
             data-list-add=""

@@ -48,7 +48,7 @@ export function AutoDmBoard({ tenantId }: { tenantId: string }) {
     <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
       <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => { setQuery(event.target.value); if (tab !== "rules") setTab("rules"); }} placeholder={t("searchRules")} aria-label={t("searchRules")} /></InputGroup></div>
     <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-      <PhoneMoreSheet title={t("title")} />
+      <PhoneMoreSheet pin="social" title={t("title")} />
       <PhoneRoundButton asChild label={t("newRule")} data-list-add=""><Link href={`${base}/new`} prefetch={false}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton></div>
     <div {...phoneListSlot("chips")}><ChipRow label={t("tabs.label")} labelHidden className="mx-0 px-0" chips={tabs.map((name) => ({ id: name, label: t(`tabs.${name}`), active: tab === name, onSelect: () => setTab(name) }))} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: rules.length })}</p>

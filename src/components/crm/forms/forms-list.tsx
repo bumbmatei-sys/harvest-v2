@@ -140,7 +140,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-forms-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52"><DropdownMenuLabel className="text-xs text-muted-foreground">{t("sort.label")}</DropdownMenuLabel>{sortMenu}</DropdownMenuContent></DropdownMenu>
-        <PhoneMoreSheet title={t("pageTitle")} actions={[...tool.actions, ...sortKeys.map((key) => ({ id: key, label: t(`sort.${key}`), icon: ArrowUpDown, checked: sort === key, onSelect: () => setSort(key) }))]} />
+        <PhoneMoreSheet pin="forms" title={t("pageTitle")} actions={[...tool.actions, ...sortKeys.map((key) => ({ id: key, label: t(`sort.${key}`), icon: ArrowUpDown, checked: sort === key, onSelect: () => setSort(key) }))]} />
         <PhoneRoundButton asChild label={t("newForm")} data-list-add=""><Link href={`${base}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>
       </div>
       <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "published", "draft"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>
