@@ -27,6 +27,8 @@ const pages = 4;
 /** What a row and the search need, and nothing else of the church's profile is sent to the page. */
 export type ChurchRow = { ministryId: string; name: string; following: boolean; denomination: string; places: string[] };
 type Nearby = { ministryId: string; name: string; distanceKm: number | null; fields: { tradition?: unknown }; locations: { city: string; region: string | null }[] };
+/** A button that lies on the map: solid in light and dark, like the zoom buttons. */
+const onMap = "border border-border bg-background shadow-soft hover:bg-accent dark:bg-background dark:hover:bg-accent";
 /** About 100 m: distances are shown to 0.1, so nothing finer leaves the device. */
 const coarse = (value: number) => Math.round(value * 1000) / 1000;
 
@@ -117,7 +119,7 @@ export function ChurchesScreen({ initial }: { initial: ChurchRow[] }) {
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
       <div className={cn("flex min-w-0 flex-col gap-4", map && "lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-5")}>
         {/* The list: beside the map from lg, the whole screen when there is no map. */}
-        <div className={cn("flex min-w-0 flex-col gap-3", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem)] lg:overflow-y-auto")} data-church-list="">
+        <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem)] lg:overflow-y-auto")} data-church-list="">
           {search("max-lg:hidden shrink-0")}
           {chipRow}
           {locateButton}
@@ -127,18 +129,20 @@ export function ChurchesScreen({ initial }: { initial: ChurchRow[] }) {
         {map && <div className="relative h-[calc(100dvh-15rem)] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]" data-church-map-all="">
           <ChurchesMap style={style} position={position} only={wanted || filter === "following" ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onError={() => setFailed(true)} />
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
-            <Button type="button" variant="outline" className="min-h-11 rounded-full bg-card shadow-soft" onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}</Button>
-            <Button type="button" variant="outline" size="icon" className="size-11 rounded-full bg-card shadow-soft" aria-label={t("useLocation")} disabled={locating} onClick={locate}>
+            <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}</Button>
+            <Button type="button" variant="ghost" size="icon" className={cn("size-11 rounded-full", onMap)} aria-label={t("useLocation")} disabled={locating} onClick={locate}>
               {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button>
           </div>
+          {/* A search that matches nothing empties the map: say so, since the list is closed on a phone. */}
+          {(wanted !== "" || filter === "following") && shown.length === 0 && <p role="status" data-church-none="" className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 rounded-xl border bg-background px-4 py-3 text-center text-sm shadow-soft lg:hidden">{t(filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")}</p>}
         </div>}
       </div>
     </ToolScreen>
 
     <PhoneSheet open={map && listOpen} onOpenChange={setListOpen}>
       <PhoneSheetContent title={t("title")} closeLabel={shell("phoneBack")} className="h-[80dvh]">
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2" data-church-drawer="">
-          {search("shrink-0")}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2 [&>*]:shrink-0" data-church-drawer="">
+          {search("")}
           {chipRow}
           {locateButton}
           {problemNote}
