@@ -126,7 +126,7 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(row).toHaveAttribute("href", "/account/serving");
   await page.screenshot({ path: `${dir}/home-serving-390-light.png` });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.locator("[data-welcome-serving]:visible")).toContainText("Welcome team");
+  await expect(page.locator("[data-home-serving] a:visible")).toContainText("Welcome team");
   await page.screenshot({ path: `${dir}/home-serving-desktop-1440.png` });
   await page.goto("/account/serving");
   // Desktop keeps the same rules: only the person's own shifts.

@@ -2010,10 +2010,6 @@ The dock's accent (`dockAccent`, `theme-registry.ts`) is now one formula over ea
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Serving and its `serve()` sheet). `src/components/serving/serving-screen.tsx` is composed from existing parts only: shared `PhoneListHead`, the shadcn `InputGroup` search, `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent`, `HomeGroup` (the foldable headings), `Badge`, `Button`, `Alert`, `ConfirmDialog` (ask not to serve) and `EmptyState`. The reference's public opportunities ("near Orlando"), Interested chip, "I'm interested", "Save bookmark" and header More menu are not drawn: nothing behind them exists.
 
-### Personal Home groups and Activity (22 Dec 2026)
-
-No new kit item. Layout source: the personal Home in `docs/design/reference/navigation/nav-reference.html`. My communities, Upcoming events and Recently saved are the existing `HomeLine` rows with `HomeTile`; Activity keeps `PhoneItemList`.
-
 ### Area 4 match: Tasks and Projects on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`taskPage`, `taskLine`, `taskDetail`, the Projects page). The task sheet is the shared `PhoneSheet` (shadcn Sheet) with shadcn `Button`, inside the existing `TaskDialog`; rows stay the existing `TaskRows` (shadcn `Checkbox`); the count cards are the shared `PhoneQuickCards` with a two-column size; campaign cards keep `AppTile` and shadcn `Progress` at the reference's sizes.
@@ -2034,10 +2030,6 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
 
-### Area 4 match: People and Inbox on phones (22 Dec 2026)
-
-No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
-
 ### Personal Discover on phones (22 Dec 2026)
 
 No new kit item. Layout source: the personal Discover in `docs/design/reference/navigation/missing-screens-reference.html`, changed by the founder on 22 Dec 2026: courses, communities, products and events only (coaching once it has real listings), no churches, serving or ministers. `src/components/discover/discover-phone.tsx` composes the shadcn `InputGroup` search, the shared `PhoneMoreSheet` (Filters and Saved), the shared `PhoneListHead` header places, `ChipRow` (drawn small, as in the list screens), `HomeGroup` and `PhoneItemList` with app tiles (a listing with its own picture shows it). Events show the person's joined communities' events until the public event discovery lands. The personal Discover app icon is Hugeicons `DiscoverCircleIcon` (stroke rounded, MIT), the classic compass.
@@ -2046,3 +2038,7 @@ No new kit item. Layout source: the personal Discover in `docs/design/reference/
 
 No new kit item. The personal Home draws the existing `HomeLine` with the churches `HomeTile` above Favorites: "Find a church", or the home church's logo and name once that read exists (founder, 22 Dec 2026).
 
+
+### Free app desktop Home (22 Dec 2026)
+
+No new kit item and no new sidebar styling: the member shell keeps the kit icon rail (dashboard-shell4), now fed by `freeRail` with everything the phone's dock and app grid reach. The desktop Home is the phone Home's own blocks (`PersonalHomeBody`, `HomeGreeting`) laid out in two or three columns.

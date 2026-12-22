@@ -2,6 +2,7 @@ import { PublicFrame } from "@/components/connect/public-frame";
 import { FreeMemberShell } from "@/components/shell/free-member-shell";
 import type { FreeRailId } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 /**
@@ -24,5 +25,5 @@ export function DiscoverFrame({ signedIn, tab, brand, phoneHeader, pageHeader, h
     </>;
   const frame = <PublicFrame personal surfaceClassName={surfaceClassName} notice={notice} footer={footer} footerClassName={footerClassName} wide={signedIn} header={header} headerClassName={cn(headerClassName, signedIn && !pageHeader && "lg:hidden")}
     mainClassName={signedIn && titleAligned ? mainClassName?.replace("lg:py-16", "lg:pt-[1.875rem] lg:pb-16") : mainClassName} after={after}>{children}</PublicFrame>;
-  return signedIn ? <FreeMemberShell tab={tab}>{frame}</FreeMemberShell> : frame;
+  return signedIn ? <FreeMemberShell tab={tab} gates={personalAppGates()}>{frame}</FreeMemberShell> : frame;
 }
