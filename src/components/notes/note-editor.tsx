@@ -188,7 +188,7 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   const set = (change: { pinned?: boolean; folderId?: string | null }) => { Object.assign(data.current, change); if (change.pinned !== undefined) setPinned(change.pinned); if (change.folderId !== undefined) setFolderId(change.folderId); changed(); setMore(false); };
 
   return <div className="flex h-[calc(100dvh-env(safe-area-inset-bottom))] min-h-0 flex-col max-lg:-mx-4 lg:h-full lg:[&_[data-docs-toolbar-bar]]:mx-3 lg:[&_[data-docs-toolbar-bar]]:rounded-xl lg:[&_[data-docs-toolbar-bar]]:border lg:[&_[data-docs-toolbar-bar]]:shadow-soft" data-note-editor="">
-    <div className="flex items-center gap-2 px-3 pt-2">
+    <div className="flex items-center gap-2 px-3 pt-2 lg:pt-0">
       <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full lg:hidden" aria-label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
       <p role="status" className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground lg:text-end" data-note-status={status}>{noFiles ? t("status.noFiles") : status === "idle" ? "" : t(`status.${status}`)}</p>
       {status === "failed" && <Button type="button" variant="outline" className="h-11" onClick={() => { dirty.current = true; void flush(); }}>{t("retry")}</Button>}

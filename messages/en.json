@@ -13971,7 +13971,8 @@
     "chooseDescription": "Choose one on the left, or write a new one.",
     "lessonNote": "Lesson note",
     "emptyDesktopDescription": "Write one with New note.",
-    "folderPill": "Folder: {name}"
+    "folderPill": "Folder: {name}",
+    "emptyFolder": "No notes in this folder"
   },
   "Library": {
     "views": "Resource views",

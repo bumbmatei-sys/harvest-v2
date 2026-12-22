@@ -330,6 +330,32 @@ test("Notes on desktop: the list on the left, the open note with its toolbar on 
   }
 });
 
+test("Notes on desktop: a long folder name is shortened and the four pills stay on one line", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/account/notes");
+  const headers = { Origin: new URL(page.url()).origin };
+  expect((await page.request.post("/api/account/notes", { headers, data: { action: "folder", name: "Sermons and studies for the whole year" } })).ok()).toBe(true);
+  expect((await page.request.post("/api/account/notes", { headers, data: { action: "note", title: "Loose", body: "" } })).ok()).toBe(true);
+  await page.reload();
+  const pane = page.locator("[data-notes-pane]"), pill = pane.getByRole("button", { name: /^Folder:/ });
+  await pill.click();
+  await page.getByRole("menuitemradio", { name: /Sermons and studies/ }).click();
+  await expect(pane.getByText("No notes in this folder")).toBeVisible();
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const edge = (await pane.boundingBox())!, first = (await pane.getByRole("button", { name: "All", exact: true }).boundingBox())!, last = (await pill.boundingBox())!;
+    const arrow = (await pill.locator("svg").boundingBox())!;
+    expect(first.x, `${width} All is not cut`).toBeGreaterThanOrEqual(edge.x);
+    expect(last.x + last.width, `${width} the folder pill is inside the column`).toBeLessThanOrEqual(edge.x + edge.width);
+    expect(arrow.width, `${width} arrow`).toBeGreaterThan(10);
+    expect(arrow.x + arrow.width, `${width} arrow inside its pill`).toBeLessThanOrEqual(last.x + last.width);
+    expect(Math.abs(first.y - last.y), `${width} one line`).toBeLessThan(2);
+    await page.screenshot({ path: `audit-shots/personal-notes-pills-${width}.png` });
+  }
+});
+
 // "New note" right after a new note must start a second note, never write over the first (the first save only changes the address).
 test("Notes: a new note begun after a new note never overwrites it", async ({ page }) => {
   test.setTimeout(600_000);

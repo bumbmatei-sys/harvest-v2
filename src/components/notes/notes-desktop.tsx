@@ -29,34 +29,39 @@ export function NotesDesktop({ rows: given, folders, openId, phoneEditor = false
   const { choice, setChoice, rows: kept, setRows } = useNotesView();
   const [current, setCurrent] = useState(openId), [draft, setDraft] = useState(0), [removing, setRemoving] = useState(false);
   const folderButton = useRef<HTMLButtonElement>(null);
-  const rows = given ?? kept;
+  const rows = kept ?? given ?? null;
+  // Bumped by the last save of an editor already left, so the list is read again.
+  const [again, setAgain] = useState(0);
   useEffect(() => { if (given) setRows(given); }, [given, setRows]);
-  // Beside an open note the list is read here, on wide screens only, and again when the folders change.
+  // Wide screens read the list here: the server's copy may be left out (beside an open note) or be old (browser Back shows a kept page).
   useEffect(() => {
-    if (given) return;
     const wide = window.matchMedia("(min-width: 1024px)"), controller = new AbortController();
     const read = () => { if (wide.matches) void fetch("/api/account/notes?rows=1", { cache: "no-store", signal: controller.signal })
       .then(async (response) => { if (response.ok) setRows(((await response.json()) as { rows: NoteRow[] }).rows); }).catch(() => undefined); };
     read();
     wide.addEventListener("change", read);
     return () => { controller.abort(); wide.removeEventListener("change", read); };
-  }, [given, folders, setRows]);
+  }, [folders, again, setRows]);
   useEffect(() => {
     const saved = (event: Event) => {
       const note = (event as CustomEvent<SavedNote>).detail;
       if (note.open !== false) setCurrent(note.id);
-      setRows((list) => list && sortNoteRows([ownNoteRow(note, Date.now(), true, folders.find((folder) => folder.id === note.folderId)?.name, { untitled: t("untitled"), fallback: "" }),
-        ...list.filter((row) => row.kind !== "note" || row.id !== note.id)]));
+      else setAgain((count) => count + 1);
+      setRows((list) => {
+        const base = list ?? given;
+        return base ? sortNoteRows([ownNoteRow(note, Date.now(), true, folders.find((folder) => folder.id === note.folderId)?.name, { untitled: t("untitled"), fallback: "" }),
+          ...base.filter((row) => row.kind !== "note" || row.id !== note.id)]) : null;
+      });
     };
     window.addEventListener(noteSavedEvent, saved);
     return () => window.removeEventListener(noteSavedEvent, saved);
-  }, [folders, t, setRows]);
+  }, [folders, given, t, setRows]);
   // Every "New note" link names its own draft, so it always opens an empty editor, also right after a new note that only changed the address.
   useEffect(() => { const start = window.setTimeout(() => setDraft(Date.now())); return () => window.clearTimeout(start); }, []);
   const { query, setQuery, filter, setFilter, setFolder, naming, setNaming, busy, error, setError, open, shown, write } = useNotesList(rows ?? [], folders, [choice, setChoice]);
   const chips = (["all", "recent", "favorites"] as const).map((id) => ({ id, label: t(id), active: filter === id, onSelect: () => setFilter(id) }));
   return <div className={cn("lg:grid lg:h-[calc(100dvh-5.125rem)] lg:grid-cols-[23rem_minmax(0,1fr)] lg:gap-4", !phoneEditor && "max-lg:hidden")}>
-    <section aria-label={t("title")} className="flex min-h-0 flex-col gap-3 max-lg:hidden lg:border-e lg:pe-4" data-notes-pane="">
+    <section aria-label={t("title")} className="flex min-h-0 flex-col gap-3 max-lg:hidden lg:border-e lg:pe-3" data-notes-pane="">
       <div className="flex items-center justify-between gap-2">
         {phoneEditor ? <p className="text-xl font-semibold tracking-tight">{t("title")}</p> : <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>}
         <div className="flex items-center gap-2">
@@ -71,11 +76,11 @@ export function NotesDesktop({ rows: given, folders, openId, phoneEditor = false
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} maxLength={120} onChange={(event) => setQuery(event.target.value)} />
       </InputGroup>
-      <ChipRow label={t("filters")} labelHidden className="mx-0 shrink-0 px-0 lg:flex-nowrap" chips={chips}
+      <ChipRow label={t("filters")} labelHidden className="mx-0 shrink-0 px-0.5 py-1 -my-1 lg:flex-nowrap lg:gap-1 lg:px-0.5" chips={chips}
         end={<DropdownMenu>
           <DropdownMenuTrigger asChild><Button ref={folderButton} type="button" variant={open ? "secondary" : "outline"} size="responsive" data-chip="" aria-label={t("folderPill", { name: open?.name ?? t("allNotes") })}
-            className={cn("shrink-0 rounded-full", open && "border border-border bg-foreground/10 text-foreground hover:bg-foreground/15")}>
-            <span className="max-w-28 truncate">{open?.name ?? t("allNotes")}</span><ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+            className={cn("min-w-0 shrink rounded-full", open && "border border-border bg-foreground/10 text-foreground hover:bg-foreground/15")}>
+            <span className="min-w-0 truncate">{open?.name ?? t("allNotes")}</span><ChevronDown aria-hidden="true" className="shrink-0" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="max-w-72">
             <DropdownMenuRadioGroup value={open?.id ?? ""} onValueChange={(value) => setFolder(value || null)}>
               <DropdownMenuRadioItem value="" className="min-h-11">{t("allNotes")}</DropdownMenuRadioItem>
@@ -88,7 +93,7 @@ export function NotesDesktop({ rows: given, folders, openId, phoneEditor = false
         title={t("deleteFolderTitle")} description={t("deleteFolderDescription")} confirmLabel={t("deleteFolder")} cancelLabel={t("editor.cancel")}
         onConfirm={async () => { if (!(await write({ action: "deleteFolder", id: open.id }))) return t("folderFailed"); setFolder(null); }} />}
       {rows === null ? <div aria-busy="true" className="space-y-2"><Skeleton className="h-14 w-full" /><Skeleton className="h-14 w-full" /></div>
-        : shown.length === 0 ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">{t(rows.length ? "noMatch" : "empty")}</p>
+        : shown.length === 0 ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">{t(!rows.length ? "empty" : open && !query.trim() && filter === "all" ? "emptyFolder" : "noMatch")}</p>
         : <ul aria-label={t("title")} className="min-h-0 flex-1 divide-y overflow-y-auto">{shown.map((row) => <li key={`${row.kind}:${row.id}`}>
           <Link href={row.href} prefetch={false} aria-current={row.id === current ? "page" : undefined} data-note-row={row.kind}
             className="flex min-h-14 items-center gap-2 rounded-md px-2 py-2 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 aria-[current=page]:bg-foreground/10">
