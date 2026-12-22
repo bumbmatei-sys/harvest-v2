@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { can } from "../../src/lib/permissions";
 import { resolveNavigation } from "../../src/lib/navigation";
 import {
-  activeVolunteers, addDays, assigneeName, blankShift, conflictKey, initials, memberActions, monthOf, myShift, shiftBody, shiftIssues, slotsByDay, stopDate, teamPeople,
+  activeVolunteers, addDays, assigneeName, blankShift, conflictKey, initials, memberActions, monthOf, shiftBody, shiftIssues, slotsByDay, stopDate, teamPeople,
   visibleTabs, volunteerName, weekOf, type Roster, type RosterSlot,
 } from "../../src/lib/volunteer-roster-ui";
 
@@ -58,21 +58,13 @@ describe("volunteer roster grouping and names", () => {
 });
 
 describe("volunteer roster member actions", () => {
-  const shift = slot("s1", "2026-12-06", "2026-12-06T09:00:00Z");
-  it("offers sign-up only on an open shift with room", () => {
-    expect(memberActions({ ...empty, slots: [shift] }, shift, "me").signup).toBe(true);
-    expect(memberActions(empty, { ...shift, open: false }, "me").signup).toBe(false);
-    expect(memberActions(empty, { ...shift, filled: 2 }, "me").signup).toBe(false);
-  });
-  it("offers can't serve and swap on the viewer's own place, and withdraw once a request is pending", () => {
-    const assigned: Roster = { ...empty, assignments: [{ id: "a1", slotId: "s1", roleId: "r1", userId: "me", volunteerId: null }] };
-    expect(memberActions(assigned, shift, "me")).toMatchObject({ signup: false, decline: true, swap: true, withdraw: null });
-    const pending: Roster = { ...assigned, requests: [{ id: "q1", slotId: "s1", userId: "me", replacementUserId: "u2", kind: "swap", state: "pending", replacementAcceptedAt: null, createdAt: "2026-12-01T00:00:00Z" }] };
-    const actions = memberActions(pending, shift, "me");
-    expect(actions.decline).toBe(false);
-    expect(actions.withdraw?.id).toBe("q1");
-    expect(myShift(pending, "s1", "u2").toAnswer?.id).toBe("q1");
-    expect(myShift({ ...pending, requests: [{ ...pending.requests[0]!, replacementAcceptedAt: "2026-12-02T00:00:00Z" }] }, "s1", "u2").toAnswer).toBeNull();
+  it("offers no sign-up: only someone already on a shift can say they can't serve, and take that back", () => {
+    const shift = slot("s1", "2026-12-06", "2026-12-06T07:00:00Z");
+    expect(memberActions({ ...empty, slots: [shift] }, shift, "me")).toEqual({ decline: false, withdraw: null });
+    const assigned: Roster = { ...empty, assignments: [{ id: "a1", slotId: shift.id, roleId: shift.roleId, userId: "me", volunteerId: null }] };
+    expect(memberActions(assigned, shift, "me")).toEqual({ decline: true, withdraw: null });
+    const pending: Roster = { ...assigned, requests: [{ id: "q1", slotId: shift.id, userId: "me", replacementUserId: null, kind: "decline", state: "pending", replacementAcceptedAt: null, createdAt: "2026-12-01T00:00:00Z" }] };
+    expect(memberActions(pending, shift, "me")).toMatchObject({ decline: false, withdraw: { id: "q1" } });
   });
   it("maps conflict codes and hides Requests from non-staff", () => {
     expect(conflictKey("full")).toBe("full");

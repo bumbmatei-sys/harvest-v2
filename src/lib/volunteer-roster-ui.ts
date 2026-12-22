@@ -82,21 +82,16 @@ export function teamPeople(directory: readonly RosterVolunteer[], roleId: string
 /** The last day served when staff stop someone today: yesterday, so they leave the team at once (before a later start, the day before it). */
 export const stopDate = (startDate: string, today: string) => addDays(startDate > today ? startDate : today, -1);
 
-/** The viewer's own place on a shift, a pending request of theirs on it, and a swap waiting for their answer. */
+/** The viewer's own place on a shift and a pending request of theirs on it. */
 export function myShift(roster: Roster, slotId: string, me: string) {
   const assignment = roster.assignments.find((item) => item.slotId === slotId && item.userId === me) ?? null;
   const request = roster.requests.find((item) => item.slotId === slotId && item.userId === me && item.state === "pending") ?? null;
-  const toAnswer = roster.requests.find((item) => item.slotId === slotId && item.replacementUserId === me && item.state === "pending" && !item.replacementAcceptedAt) ?? null;
-  return { assignment, request, toAnswer };
+  return { assignment, request };
 }
-/** What a member can do on a shift: sign up (an open shift with room that they are not on), decline or ask for a swap (their own place, nothing pending), withdraw (a pending request of theirs). */
+/** What a person can do about their own place: say they can't serve (nothing pending), or withdraw that request. Only a leader assigns. */
 export function memberActions(roster: Roster, slot: RosterSlot, me: string) {
-  const { assignment, request, toAnswer } = myShift(roster, slot.id, me);
-  return {
-    signup: !assignment && slot.open && slot.filled < slot.needed,
-    decline: Boolean(assignment) && !request, swap: Boolean(assignment) && !request,
-    withdraw: request, answer: toAnswer,
-  };
+  const { assignment, request } = myShift(roster, slot.id, me);
+  return { decline: Boolean(assignment) && !request, withdraw: request };
 }
 
 export type ShiftDraft = { id?: string; title: string; roleId: string; startsAt: string; endsAt: string; needed: string; open: boolean };
