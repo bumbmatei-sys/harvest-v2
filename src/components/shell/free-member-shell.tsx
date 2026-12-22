@@ -15,11 +15,6 @@ import { freeRail, type FreeRailId, type FreeRailItem } from "@/lib/navigation";
 /** Which switched-off screens stay out of the rail (`personalAppGates`, read on the server). */
 export type FreeRailGates = Readonly<Record<"connect" | "saved" | "churches" | "communities" | "tools", boolean>>;
 
-/**
- * The signed-in member shell on desktop: the community shell's icon rail with everything the phone's dock and app grid reach (`freeRail` in the
- * navigation registry); each name is its tooltip. An item with no built page is shown disabled, as coming soon. Below 1024px the rail is hidden and the
- * page keeps the phone's header and dock, so this adds nothing on a phone.
- */
 /** Sign out, under the profile at the foot of the rail. */
 function RailSignOut() {
   const t = useTranslations("Invitations"), [busy, setBusy] = React.useState(false);
@@ -36,9 +31,21 @@ function RailSignOut() {
   </SidebarMenuItem></SidebarMenu>;
 }
 
-export function FreeMemberShell({ tab, gates, serves, children }: { tab: FreeRailId; gates: FreeRailGates; /** Has a shift now or ahead (read on the server). */ serves: boolean; children: React.ReactNode }) {
+/**
+ * The signed-in member shell on desktop: the community shell's icon rail with everything the phone's dock and app grid reach (`freeRail` in the
+ * navigation registry); each name is its tooltip. An item with no built page is shown disabled, as coming soon. Below 1024px the rail is hidden and the
+ * page keeps the phone's header and dock, so this adds nothing on a phone.
+ */
+export function FreeMemberShell({ tab, gates, serves: answer, children }: { tab: FreeRailId; gates: FreeRailGates; /** Has a shift now or ahead, read on the server and streamed in. */ serves: Promise<boolean>; children: React.ReactNode }) {
   const t = useTranslations("FreeShell"), nav = useTranslations("ComponentsAppShell");
   const pathname = usePathname();
+  const [serves, setServes] = React.useState(false);
+  React.useEffect(() => {
+    let live = true;
+    // A promise sent from the server is only thenable: it has no `catch`.
+    answer.then((value) => { if (live) setServes(value); }, () => undefined);
+    return () => { live = false; };
+  }, [answer]);
   const shown = freeRail.filter((def: FreeRailItem) => !def.gate || (def.gate === "serving" ? serves : gates[def.gate]));
   // The page's own address decides what is open; a page outside the list (a course, a creator) marks the tab it was opened under.
   const active = shown.find((def) => def.href && (pathname === def.href || pathname.startsWith(`${def.href}/`)))?.id ?? tab;
@@ -53,6 +60,6 @@ export function FreeMemberShell({ tab, gates, serves, children }: { tab: FreeRai
   return <AppFrame scroll="page" open persist={false} className="min-h-dvh max-lg:[&_[data-slot=sidebar]]:hidden" style={{ "--sidebar-width": "calc(var(--spacing) * 24)" } as React.CSSProperties}>
     <IconRailSidebar variant="inset" items={rail(false)} endItems={rail(true)} isActive={(item) => item.id === active} label={label} home={{ href: "/account/welcome", label: t("home") }}
       footer={<RailSignOut />} labels={{ navigation: t("navigation"), endNavigation: t("account"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: "99+", badge: () => "" }} />
-    <SidebarInset className="min-w-0 overflow-hidden">{children}</SidebarInset>
+    <SidebarInset className="min-w-0 max-lg:overflow-x-clip lg:overflow-hidden">{children}</SidebarInset>
   </AppFrame>;
 }

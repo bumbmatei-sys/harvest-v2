@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Bookmark, BookMarked, Plus, SlidersHorizontal, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCustomizeHomeRequest } from "./customize-home-event";
+import { nameInitials } from "@/lib/personal-home";
 import { formatReference } from "@/lib/bible/reference";
 import { BibleClientProvider, useBibleClient } from "@/lib/bible/client";
 import type { VerseOfTheDay } from "@/lib/bible/verse-of-the-day";
@@ -103,6 +104,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
             left={church?.logoUrl
               // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
               ? <img src={church.logoUrl} alt="" className="size-8 shrink-0 rounded-[9px] object-cover" />
+              : church ? <span aria-hidden="true" data-home-church-initials="" className="bg-muted text-foreground grid size-8 shrink-0 place-items-center rounded-[9px] text-xs font-semibold">{nameInitials(church.name)}</span>
               : <HomeTile app="churches" />} />
         </div>}
         {serving && <div data-home-serving="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:flex lg:flex-1 lg:items-center lg:py-3", card)}>

@@ -56,20 +56,19 @@ export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[
     { id: "new", label: t("newChat"), icon: Plus, onSelect: startChat, hidden: communities.length === 0 },
     { id: "read", label: t("markAllRead"), icon: CheckCheck, onSelect: () => void markAllRead(), hidden: unreadRows.length === 0 },
   ];
-  return <div className="space-y-4">
+  // The list screens' header (founder rule): the search stays pinned in the band under the title.
+  return <div className="space-y-4 [--phone-list-top:calc(env(safe-area-inset-top)+57px)]" data-phone-shell="list" data-unified-phone="">
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("pageTitle")}</h1>
-      <div className="flex min-w-0 items-center gap-2" {...phoneListSlot("lead")}>
-        <div role="search" className="min-w-0 flex-1">
+      <div role="search" className="min-w-0" {...phoneListSlot("lead")}>
           <InputGroup className="h-11 rounded-[12px]">
             <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
             <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11 [&::-webkit-search-cancel-button]:hidden" />
             {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="size-11" aria-label={t("clearSearch")} onClick={() => setText("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
           </InputGroup>
-        </div>
-        {actions.some((action) => !action.hidden) && <PhoneMoreSheet title={t("pageTitle")} actions={actions} className="flex" />}
       </div>
-      <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
+      {actions.some((action) => !action.hidden) && <div className="flex" {...phoneListSlot("actions")}><PhoneMoreSheet title={t("pageTitle")} actions={actions} className="flex" /></div>}
+      <div {...phoneListSlot("chips")} className="mb-0!"><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
     {readFailed && <p role="alert" className="text-destructive text-sm">{t("markFailed")}</p>}
     <HomeGroup id="connect-chats" title={t("title")} open={open} onOpenChange={setOpen} action={communities.length > 0 ? { label: t("newChat"), onClick: startChat } : undefined}>

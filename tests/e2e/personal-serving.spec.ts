@@ -118,10 +118,15 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(rows).toHaveCount(4);
   await expect(page.getByText("Parking help")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sign up" })).toHaveCount(0);
+  // A home church (chosen through the API; its page comes later) shows on Home by name, with its initials until it has a logo.
+  expect((await page.request.put("/api/account/home-church", { headers, data: { tenantId: tenant } })).ok()).toBe(true);
   // With a shift, Home is the way there, on the phone and on desktop.
   await page.goto("/account/welcome");
   const row = page.locator("[data-home-serving] a:visible");
   await expect(row).toContainText("Your serving");
+  const church = page.locator("[data-home-church] a:visible");
+  await expect(church).toContainText(name);
+  await expect(church.locator("[data-home-church-initials]")).toBeVisible();
   await expect(row).toContainText("Welcome team");
   await expect(row).toHaveAttribute("href", "/account/serving");
   await page.screenshot({ path: `${dir}/home-serving-390-light.png` });
