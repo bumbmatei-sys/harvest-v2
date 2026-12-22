@@ -154,13 +154,13 @@ export function filteredLedger(tenantId: string, filters: Filters) {
     select * from (
       select g.id, 'income' as entry_type, g.kind, g.gift_date as entry_date, 'gift' as category,
         coalesce(g.campaign_id, f.campaign_id) as "campaignId", g.fundraising_id as "fundraisingId", g.correction_of as "correctionOf",
-        g.currency, g.amount_cents, g.fund_name as note, null::int as version, null::timestamptz as "voidedAt"
+        g.currency, g.amount_cents, g.fund_name as note, null::int as version, null::timestamptz as "voidedAt", g.confirmed_at as recorded_at
       from public.giving_ledger_entries g
       left join public.fundraising_campaigns f on f.tenant_id = g.tenant_id and f.id = g.fundraising_id
       where g.tenant_id = ${tenantId}
       union all
       select id, 'expense', 'expense', spent_on, category, campaign_id, null, null,
-        currency, amount_cents, note, version, voided_at
+        currency, amount_cents, note, version, voided_at, created_at
       from public.ministry_expenses where tenant_id = ${tenantId}
     ) ledger
     ${predicates.length ? sql`where ${sql.join(predicates, sql` and `)}` : sql.empty()}
@@ -178,7 +178,7 @@ export async function campaignIncome(tx: Transaction, tenantId: string, campaign
 }
 
 const rowColumns = sql`id, entry_type as type, kind, entry_date::text as date, category, "campaignId", "fundraisingId",
-  "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt"`;
+  "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt", to_jsonb(recorded_at) as "createdAt"`;
 const ledgerOrder = sql`entry_date desc, entry_type, id`;
 
 /** Months the chart covers: the filtered period, or the 12 months up to this one without a date filter; at most the latest 120 months. */

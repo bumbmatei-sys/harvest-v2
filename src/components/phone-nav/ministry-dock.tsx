@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@/lib/phone-icons";
 import { useTranslations } from "next-intl";
 import type { PhoneCreateGroup, PhoneNavigation } from "@/lib/navigation";
 import type { Audience } from "@/lib/audience";
@@ -41,5 +41,5 @@ export function MinistryPhoneDock({ tenantId, user, audience, nav, pathname, fav
     void fetch(`/api/workspaces/${tenantId}/home-layout/favorites`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids as MinistryAppId[] }) }).catch(() => undefined);
   };
   return <PhoneAppDock mode="ministry" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
-    create={create.length ? <PhoneCreateMenu groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><Plus aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
+    create={create.length ? <PhoneCreateMenu groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
 }
