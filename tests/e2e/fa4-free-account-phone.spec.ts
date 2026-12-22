@@ -191,14 +191,17 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(courseRow).toHaveCount(0);
   await audit(member, "saved-empty");
 
-  // Help: expandable answers, no message form.
+  // Help: expandable answers, the support address as an email link, no message form.
   await member.goto("/account/help");
   await nativeScreen(member, "Help");
   await expect(member.locator("[data-help-question]")).toHaveCount(5);
   await member.getByRole("button", { name: "Can I join more than one community?" }).click();
   await expect(member.getByText(/Join as many as you like/)).toBeVisible();
   await expect(member.locator("form")).toHaveCount(0);
+  await expect(member.getByRole("link", { name: "support@example.test" })).toHaveAttribute("href", "mailto:support@example.test");
   await audit(member, "help");
+  for (const value of ["light", "dark"] as const) { await scheme(member, value); await member.screenshot({ caret: "initial", path: `audit-shots/help-390-${value}.png` }); }
+  await scheme(member, "light");
 
   // Purchases: the enrolled course as a phone row that continues the course.
   await member.goto("/account/purchases");

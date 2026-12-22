@@ -31,7 +31,8 @@ export default async function Saved() {
   const discoverOpen = discoverGateOpen();
   const db = getDb();
   const [pins, page, courses, create] = await Promise.all([
-    listPersonalPins(db, session.user.id),
+    // Pins point at notes, prayers and reminders: none are shown where those screens are closed.
+    freeCatalogEnabled() ? listPersonalPins(db, session.user.id) : Promise.resolve([]),
     discoverOpen
       ? searchDiscover(db, new URLSearchParams({ saved: "1" }), discoverRouteDeps(), session.user.id)
       : Promise.resolve({ items: [], next: null }),
@@ -54,7 +55,7 @@ export default async function Saved() {
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="mx-auto w-full max-w-2xl lg:mx-0 lg:space-y-6" data-account-screen="saved">
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("saved.title")}</h1>
-      <SavedItems items={page.items} more={page.next !== null} pins={serializedPins} discoverOpen={discoverOpen}
+      <SavedItems items={page.items} more={page.next !== null} pins={serializedPins} discoverOpen={discoverOpen} notes={freeCatalogEnabled()}
         resume={next ? { slug: next.slug, title: next.title, completed: next.completed, lessons: next.lessons } : null} />
     </div>
   </DiscoverFrame>;

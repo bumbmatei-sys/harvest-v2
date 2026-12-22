@@ -14,7 +14,7 @@ export function registerSignOutQuestion(ask: SignOutQuestion | null) { question 
 /**
  * The one sign-out for every screen. When check-ins are still waiting to send it first asks (founder decision, 10 Dec 2026:
  * "N check-ins haven't been sent yet. Sign out anyway?"); Cancel returns null and nothing changes. Then it ends the session, and only when
- * that succeeded deletes what this device holds for the person (the sealed check-in queue and its key, the Library's offline copies and the Bible fixture's saved verses): a failed sign-out (offline, server
+ * that succeeded deletes what this device holds for the person (the sealed check-in queue and its key, the Library's offline copies and the Bible's saved verses): a failed sign-out (offline, server
  * error) leaves them signed in with their unsent check-ins. `force` deletes even then, for screens that send the person to sign in again
  * whatever the answer. `end` may be another session ending (Sign out everywhere revokes every session). Returns the auth client's answer
  * unchanged; a thrown error is passed on.

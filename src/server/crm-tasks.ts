@@ -11,6 +11,7 @@ import {
 } from "../lib/crm-tasks";
 import { likePattern } from "./crm-filters";
 import { emitCrmEvent } from "./crm-events";
+import { lockBoards } from "./board-lock";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 import { fundraisingEnabled } from "./fundraising";
@@ -322,14 +323,17 @@ export function moveTask(db: Database, userId: string, workspace: string, task: 
   if (!parsed.success) throw invalidTask();
   const { status, index, version } = parsed.data;
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
-    const [current] = await tx.select({ projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks)
-      .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+    // The board's lock comes before any task row (lockBoards): read the project without a lock, lock it, then lock the task and check it did not move.
+    const renumbers = status !== "done" && index !== undefined;
+    const own = and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id));
+    const [seen] = renumbers ? await tx.select({ projectId: crmTasks.projectId }).from(crmTasks).where(own) : [];
+    if (seen?.projectId) await lockBoards(tx, seen.projectId);
+    const [current] = await tx.select({ projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks).where(own).for("update");
     if (!current || current.archivedAt) throw missingTask();
-    if (current.version !== version) throw stale();
+    if (current.version !== version || (renumbers && current.projectId !== seen?.projectId)) throw stale();
     let position: number | undefined;
     if (current.projectId && status !== "done" && index !== undefined) {
-      // Serialises moves inside one project, then renumbers the target column in one statement (only rows whose position changes).
-      await tx.select({ id: taskProjects.id }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, current.projectId))).for("update");
+      // Renumbers the target column in one statement (only rows whose position changes).
       const column = await tx.select({ id: crmTasks.id }).from(crmTasks)
         .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.projectId, current.projectId), eq(crmTasks.status, status), isNull(crmTasks.archivedAt), ne(crmTasks.id, id)))
         .orderBy(asc(crmTasks.boardPosition), asc(crmTasks.createdAt), asc(crmTasks.id));

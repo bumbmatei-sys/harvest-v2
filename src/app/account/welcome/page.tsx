@@ -35,7 +35,7 @@ import { CommunityRows } from "@/components/home/community-rows";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeEmptyCard } from "@/components/home/home-focus";
 import { VerseOfTheDayCard } from "@/components/home/verse-of-the-day-card";
-import { verseOfTheDay } from "@/lib/bible/verse-of-the-day";
+import { verseOfTheDay } from "@/server/verse-of-the-day";
 import { bibleScreensEnabled } from "@/server/bible-mode";
 import { ContinueLearningCard } from "@/components/home/continue-learning-card";
 import { HomeGreeting } from "@/components/home/home-greeting";
@@ -102,7 +102,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
    {path?<ContinueLearningCard course={path}/>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")}/>}
   </>});
  }
- const verse=bibleScreensEnabled()?verseOfTheDay(now):null;
+ const verse=bibleScreensEnabled()?await verseOfTheDay(getDb(),now):null;
  if(verse)blocks.push({id:"verse",on:"phone",labelledBy:"home-verse",node:<>
   <BlockHeading id="home-verse" title={t("forYourDay")} seeAll={t("seeAll")}/>
   <VerseOfTheDayCard verse={verse}/>
@@ -111,7 +111,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   <BlockHeading id="home-notifications" title={t("notifications")} href="/account/notifications" seeAll={t("seeAll")}/>
   {notices.items.length?<PersonalNotifications items={notices.items}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}
  </>});
- blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick"/></>});
+ blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick" tools={freeCatalogEnabled()}/></>});
  if(next!==undefined)blocks.push({id:"events",on:"phone",labelledBy:"home-events",node:<>
   <BlockHeading id="home-events" title={t("comingUp")} seeAll={t("seeAll")}/>
   {next?<div data-home-event=""><EventCard event={next.event} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>
@@ -125,7 +125,8 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const path=courses?.find((course)=>course.lessons>0&&course.completed<course.lessons);
   const unread=await Promise.all(joined.slice(0,5).map((community)=>unreadCount(db,userId,community.slug).catch(()=>0)));
   // Recently saved: the person's pins (newest first), then their Discover saves, two rows as in the reference.
-  const pins=await listPersonalPins(db,userId).catch(()=>[]);
+  // Pins open Notes, Prayer and Calendar, so none are listed where those are closed.
+  const pins=catalog?await listPersonalPins(db,userId).catch(()=>[]):[];
   const discovered=discoverGateOpen()?await searchDiscover(db,new URLSearchParams({saved:"1"}),discoverRouteDeps(),userId).then((page)=>page.items).catch(()=>[]):[];
   const pinHref={note:"/account/notes",prayer:"/account/prayer",reminder:"/account/calendar"} as const;
   const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pinHref[pin.itemType as keyof typeof pinHref],title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
