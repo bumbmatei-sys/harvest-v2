@@ -81,4 +81,18 @@ describe("personal note Markdown", () => {
     expect(noteToDoc(body).content!.map(read).join("")).toBe(body);
     expect(docToNote({ type: "doc", content: [...noteToDoc(body).content!, paragraph("Added")] }, body).startsWith(body)).toBe(true);
   });
+  const item = (type: string, ...content: DocNode["content"] & object) => ({ type, ...(type === "taskItem" ? { attrs: { checked: true } } : {}), content: [{ type: "paragraph", content }] });
+  const breaks = { type: "hardBreak" };
+  it.each([["bulletList", "listItem"], ["taskList", "taskItem"]])("keeps a %s a list when one item holds an empty line or a line starting with space", (list, child) => {
+    for (const odd of [[run("one"), breaks, breaks, run("two")], [run("one"), breaks, run("  two")]]) {
+      const saved = docToNote({ type: "doc", content: [{ type: list, content: [item(child, run("plain")), item(child, ...odd), item(child, run("last"))] }] });
+      const back = noteToDoc(saved).content!;
+      expect(back.map((node) => node.type), saved).toEqual([list]);
+      expect(back[0].content).toHaveLength(3);
+      for (const word of ["plain", "one", "two", "last"]) expect(back.map(read).join("")).toContain(word);
+      if (list === "taskList") expect(back[0].content!.map((node) => node.attrs?.checked)).toEqual([true, true, true]);
+      expect(saved).not.toContain("\\-");
+      expect(docToNote(noteToDoc(saved))).toBe(saved);
+    }
+  });
 });

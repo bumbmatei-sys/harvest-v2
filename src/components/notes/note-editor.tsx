@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DocEditorSurface, type SurfaceHandle } from "@/components/docs/doc-editor-surface";
 import { slashItems } from "@/components/docs/editor/slash-items";
 import { PinButton } from "@/components/personal/pin-button";
+import { reserveKeepalive } from "@/lib/keepalive";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { noteDraftKey } from "@/lib/note-draft";
@@ -38,9 +39,14 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   const dirty = useRef(false), timer = useRef<number | undefined>(undefined), longest = useRef<number | undefined>(undefined), running = useRef<Promise<boolean> | null>(null), removed = useRef(false), conflicted = useRef(false);
   const read = useRef<(() => DocContent) | null>(null);
   // A new note's ID is chosen here, so a lost answer cannot make a second note; a lost save is recognised by what was sent.
-  const chosen = useRef<string | null>(null), unconfirmed = useRef<Fields | null>(null);
+  const chosen = useRef<string | null>(null), copy = useRef<string | null>(null), unconfirmed = useRef<Fields | null>(null);
 
-  const write = useCallback(async (body: Record<string, unknown>) => fetch("/api/account/notes", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), keepalive: JSON.stringify(body).length < 60_000, signal: AbortSignal.timeout(answerWithin) }).catch(() => null), []);
+  const write = useCallback(async (fields: Record<string, unknown>) => {
+    const body = JSON.stringify(fields), release = reserveKeepalive(body);
+    try {
+      return await fetch("/api/account/notes", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body, keepalive: !!release, signal: AbortSignal.timeout(answerWithin) });
+    } catch { return null; } finally { release?.(); }
+  }, []);
   const take = useCallback(() => { if (read.current) { data.current.body = docToNote(read.current(), data.current.body); read.current = null; } }, []);
   /** One request; "stale" only when the note really holds something else. Throws when the answer never arrives. */
   const save = useCallback(async (fields: Fields): Promise<"saved" | "failed" | "stale"> => {
@@ -65,7 +71,7 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   /** Saves what changed, one request at a time; true when nothing is left unsaved. */
   const flush = useCallback(async function run(): Promise<boolean> {
     window.clearTimeout(timer.current); window.clearTimeout(longest.current); longest.current = undefined;
-    if (running.current) await running.current;
+    while (running.current) await running.current;
     take();
     const now = data.current;
     if (removed.current || conflicted.current) return !dirty.current;
@@ -125,7 +131,8 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   async function keepBoth() {
     take();
     const now = data.current;
-    const response = await write({ action: "note", title: now.title, body: now.body, pinned: now.pinned, folderId: now.folderId });
+    copy.current ??= crypto.randomUUID();
+    const response = await write({ action: "note", id: copy.current, title: now.title, body: now.body, pinned: now.pinned, folderId: now.folderId });
     if (!response?.ok) return t("copyFailed");
     const row = (await response.json()) as { id: string };
     dirty.current = false; removed.current = true; setUnsaved(false);
@@ -134,7 +141,7 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   async function back() { if (await flush()) { router.push("/account/notes"); router.refresh(); } }
   async function remove() {
     window.clearTimeout(timer.current); window.clearTimeout(longest.current); removed.current = true;
-    if (running.current) await running.current;
+    while (running.current) await running.current;
     const now = data.current;
     if (now.id) {
       const response = await write({ action: "delete", id: now.id, version: now.version });

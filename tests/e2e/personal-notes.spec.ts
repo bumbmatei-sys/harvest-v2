@@ -166,3 +166,37 @@ test("Notes: saving survives non-stop typing, a cut answer and leaving offline",
   await editor.getByRole("button", { name: "Try again" }).click();
   await expect.poll(async () => (await notes(page)).notes[0].body).toContain("unsent");
 });
+
+test("Notes: a long note in another script saves, and Back waits for every save under way", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const long = "молитва ".repeat(5_800).trim();
+  await page.goto("/account/notes");
+  await page.evaluate((text) => window.sessionStorage.setItem("harvest.note.draft", text), long);
+  await page.locator("[data-notes-list]").getByRole("button", { name: "New note" }).click();
+  const editor = page.locator("[data-note-editor]"), title = editor.getByRole("textbox", { name: "Title" }), status = editor.locator("[data-note-status]");
+  await expect(status).toHaveAttribute("data-note-status", "saved");
+  expect((await notes(page)).notes[0].body).toBe(long);
+
+  // The first save is slow and every one after it is refused; the timer and Back both wait for it.
+  let posts = 0, release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/account/notes", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts += 1;
+    if (posts > 1) { await new Promise((resolve) => setTimeout(resolve, 1_500)); return route.fulfill({ status: 500, json: {} }); }
+    await held;
+    await route.continue();
+  });
+  await title.fill("First");
+  await expect.poll(() => posts).toBe(1);
+  await title.fill("Second");
+  await page.waitForTimeout(1_200);
+  await page.evaluate(() => window.history.back());
+  release();
+  const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  await expect(leave).toBeVisible();
+  await leave.getByRole("button", { name: "Stay" }).click();
+  await expect(title).toHaveValue("Second");
+});

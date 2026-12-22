@@ -72,9 +72,28 @@ const shape = (node: DocNode): string => JSON.stringify([node.type,
 const same = (a: DocNode[], b: DocNode[]) => a.length === b.length && a.every((node, i) => shape(node) === shape(b[i]));
 
 const emphasis = new Set(["bold", "italic", "strike", "underline"]);
+const lists = new Set(["bulletList", "orderedList", "taskList"]);
+/**
+ * A list item's lines as Markdown can hold them: an empty line starts a new paragraph in the same item, and a line cannot begin with space.
+ */
+function itemParagraphs(node: DocNode): DocNode[] {
+  if (node.type !== "paragraph" || !node.content) return [node];
+  const parts: DocNode[][] = [[]];
+  for (const child of node.content) {
+    const part = parts[parts.length - 1], after = part[part.length - 1];
+    if (child.type === "hardBreak" && after?.type === "hardBreak") { part.pop(); parts.push([]); }
+    else if (child.type === "text" && (!after || after.type === "hardBreak")) { const text = (child.text ?? "").replace(/^\s+/, ""); if (text) part.push({ ...child, text }); }
+    else part.push(child);
+  }
+  return parts.map((part) => (part[part.length - 1]?.type === "hardBreak" ? part.slice(0, -1) : part)).filter((part) => part.length).map((content) => ({ ...node, content }));
+}
 /** Markdown cannot open or close emphasis next to a space, so edge spaces move outside the marks. */
 function tidy(node: DocNode): DocNode {
   if (!node.content) return node;
+  if (node.type === "listItem" || node.type === "taskItem") {
+    const content = node.content.flatMap((child) => child.type === "paragraph" ? itemParagraphs(child) : [child]).map(tidy);
+    return { ...node, content: content.length ? content : [empty] };
+  }
   return { ...node, content: node.content.flatMap((child) => {
     if (child.type !== "text" || !child.marks?.some((mark) => emphasis.has(mark.type))) return [tidy(child)];
     const [, before, inside, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(child.text ?? "")!;
@@ -93,6 +112,8 @@ function exact(block: DocNode): { text: string; reads: boolean } {
   const bare = unescape(escaped);
   if (reads(bare)) return { text: bare, reads: true };
   if (reads(escaped)) return { text: escaped, reads: true };
+  // A list stays a list, tick boxes and all: its markers are never made literal.
+  if (lists.has(block.type)) return { text: escaped, reads: false };
   // A line that would start a list, a quote or a rule keeps its first sign literal.
   const started = escaped.replace(/^(\s*)([-=>])/gm, "$1\\$2").replace(/^(\s*\d+)([.)])(\s)/gm, "$1\\$2$3");
   return { text: started, reads: reads(started) };
@@ -105,6 +126,8 @@ function write(block: DocNode): string {
   let marked = 0;
   const keep = (node: DocNode, allowed: Set<number>): DocNode => node.content ? { ...node, content: node.content.map((child) => keep(child, allowed)) }
     : { ...node, ...(node.marks ? { marks: node.marks.filter((mark) => !emphasis.has(mark.type) || allowed.has(marked++)) } : {}) };
+  // When the emphasis is not what stands in the way, it stays.
+  if (!exact(keep(tidied, new Set())).reads) return first.text.trimEnd();
   const allowed = new Set<number>(), total = () => { marked = 0; keep(tidied, new Set()); return marked; };
   for (let i = 0, count = total(); i < count; i += 1) {
     allowed.add(i); marked = 0;
@@ -113,7 +136,6 @@ function write(block: DocNode): string {
   marked = 0;
   return exact(keep(tidied, allowed)).text.trimEnd();
 }
-const lists = new Set(["bulletList", "orderedList", "taskList"]);
 /** `original` is the text the note was opened with: its untouched blocks are written back exactly as they were. */
 export function docToNote(doc: DocContent, original = "") {
   const source = pieces(original.replace(/\r\n?/g, "\n")), content = doc.content ?? [];
