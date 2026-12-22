@@ -12,7 +12,7 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
-import { ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary } from "@/components/personal/tool-screen";
+import { ToolRow, ToolRows, ToolScreen, sheetPrimary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 
 export type NoteRow = { id: string; kind: "note" | "lesson"; title: string; line: string; search: string; href: string; pinned: boolean; recent: boolean; folderId: string | null };
@@ -47,14 +47,16 @@ export function NotesList({ rows, folders }: { rows: NoteRow[]; folders: { id: s
     <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={actions} moreTitle={t("title")}>
       <ChipRow label={t("filters")} labelHidden className="mx-0 px-0" chips={[chip("all"), chip("recent"), chip("favorites")]} />
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{t("folderFailed")}</AlertDescription></Alert>}
-      <ToolGroup title={open ? open.name : t("title")} add={{ label: t("newNote"), onClick: newNote }}>
+      {/* One flat list under the chips; a chosen folder is named above it. */}
+      <div>
+        {open && <p className="pb-1 text-xs font-medium text-muted-foreground" data-note-folder="">{open.name}</p>}
         {shown.length === 0 ? <div role="status"><EmptyState illustration="emptyFiles" size="compact" title={t(rows.length ? "noMatch" : "empty")} description={rows.length ? undefined : t("emptyOwnDescription")} /></div>
-          : <ToolRows label={t("title")}>{shown.map((row) => <ToolRow key={`${row.kind}:${row.id}`} app={presentation} title={row.title} subtitle={row.line} href={row.href}
+          : <ToolRows label={t("title")}>{shown.map((row) => <ToolRow key={`${row.kind}:${row.id}`} compact app={presentation} title={row.title} subtitle={row.line} href={row.href}
             end={row.pinned ? <Pin aria-label={t("pinned")} role="img" className="size-4" /> : undefined} data={{ "data-note-row": row.kind, "data-personal-row": "" }} />)}</ToolRows>}
         {open && <ConfirmDialog trigger={<Button type="button" variant="ghost" className="mt-2 h-11 w-full gap-2 text-sm text-destructive"><FolderX aria-hidden="true" />{t("deleteFolder")}</Button>}
           title={t("deleteFolderTitle")} description={t("deleteFolderDescription")} confirmLabel={t("deleteFolder")} cancelLabel={t("editor.cancel")}
           onConfirm={async () => { if (!(await write({ action: "deleteFolder", id: open.id }))) return t("folderFailed"); setFolder(null); }} />}
-      </ToolGroup>
+      </div>
     </ToolScreen>
     <PhoneSheet open={naming} onOpenChange={(value) => { if (!busy) setNaming(value); }}>
       {naming && <PhoneSheetContent title={t("newFolder")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]">

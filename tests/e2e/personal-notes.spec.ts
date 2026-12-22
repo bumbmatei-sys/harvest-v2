@@ -26,6 +26,11 @@ async function audit(page: Page, name: string, scope = "main") {
 type Note = { id: string; kind: string; title: string; body: string; pinned: boolean; folderId: string | null };
 const notes = async (page: Page) => (await (await page.request.get("/api/account/notes")).json()) as { notes: Note[]; folders: { id: string; name: string }[] };
 
+const newNote = async (page: Page) => {
+  await page.locator("[data-notes-list] [data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "New note" }).click();
+};
+
 test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", async ({ page }) => {
   test.setTimeout(600_000);
   await mkdir("audit-shots", { recursive: true });
@@ -43,7 +48,7 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   await expect.poll(async () => (await notes(page)).folders.map((folder) => folder.name)).toEqual(["Sermons"]);
 
   // Write: headings, lists, checklists and quotes format as they are typed.
-  await list.getByRole("button", { name: "New note" }).click();
+  await newNote(page);
   const editor = page.locator("[data-note-editor]"), body = editor.getByRole("textbox", { name: "Note text" });
   await editor.getByRole("textbox", { name: "Title" }).fill("Sunday sermon");
   await editor.getByRole("textbox", { name: "Title" }).press("Enter");
@@ -59,6 +64,16 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   for (const part of ["# Faith", "**today**", "- first", "- second", "- [ ] pray", "> Walk by faith"]) expect(saved.body).toContain(part);
   await expect(page).toHaveURL(new RegExp(`/account/notes/${saved.id}$`));
   await audit(page, "note-editor");
+  // Bold and Italic are on the row above the keyboard, and a long title wraps on a narrow phone.
+  await body.click();
+  await expect(page.locator("[data-docs-keyboard-bar]").getByRole("button", { name: "Bold" })).toBeVisible();
+  await expect(page.locator("[data-docs-keyboard-bar]").getByRole("button", { name: "Italic" })).toBeVisible();
+  const heading = editor.getByRole("textbox", { name: "Title" }), line = (await heading.boundingBox())!.height;
+  await page.setViewportSize({ width: 320, height: 740 });
+  await heading.fill("Sunday sermon notes about the love of the Father and walking by faith");
+  await expect.poll(async () => (await heading.boundingBox())!.height).toBeGreaterThan(line);
+  await heading.fill("Sunday sermon");
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // Pin it and file it; a reload keeps the text and its formatting.
   await editor.getByRole("button", { name: "Note actions" }).click();
@@ -126,7 +141,7 @@ test("Notes: saving survives non-stop typing, a cut answer and leaving offline",
   await signIn(page);
   // Opened from the list, so Back is a step inside the app.
   await page.goto("/account/notes");
-  await page.locator("[data-notes-list]").getByRole("button", { name: "New note" }).click();
+  await newNote(page);
   const editor = page.locator("[data-note-editor]"), body = editor.getByRole("textbox", { name: "Note text" }), status = editor.locator("[data-note-status]");
   await expect(body).toBeVisible();
 
@@ -174,7 +189,7 @@ test("Notes: a long note in another script saves, and Back waits for every save 
   const long = "молитва ".repeat(5_800).trim();
   await page.goto("/account/notes");
   await page.evaluate((text) => window.sessionStorage.setItem("harvest.note.draft", text), long);
-  await page.locator("[data-notes-list]").getByRole("button", { name: "New note" }).click();
+  await newNote(page);
   const editor = page.locator("[data-note-editor]"), title = editor.getByRole("textbox", { name: "Title" }), status = editor.locator("[data-note-status]");
   await expect(status).toHaveAttribute("data-note-status", "saved");
   expect((await notes(page)).notes[0].body).toBe(long);

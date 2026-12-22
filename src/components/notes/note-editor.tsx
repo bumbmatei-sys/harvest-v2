@@ -169,10 +169,10 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
     {content && <DocEditorSurface content={content} readOnly={false} showToolbar basic pasteHtml={notePasteHtml} onPasteFiles={() => setNoFiles(true)} handleRef={surface} label={t("body")} mentions={false} slashExclude={excluded}
       mentionSource={async () => []} onNewPage={() => {}} onInsert={() => {}} onOutline={() => {}} onStats={() => {}}
       onChange={(reader) => { read.current = reader; changed(); }} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-24"
-      header={<input aria-label={t("title")} placeholder={t("titlePlaceholder")} maxLength={300} value={title} autoComplete="off"
-        onChange={(event) => { setTitle(event.target.value); data.current.title = event.target.value; changed(); }}
+      header={<textarea rows={1} aria-label={t("title")} placeholder={t("titlePlaceholder")} maxLength={300} value={title} autoComplete="off"
+        onChange={(event) => { const next = event.target.value.replace(/\n/g, " "); setTitle(next); data.current.title = next; changed(); }}
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); surface.current?.focusStart(); } }}
-        className="mt-3 min-h-11 w-full bg-transparent text-2xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground" />} />}
+        className="mt-3 field-sizing-content min-h-11 w-full resize-none bg-transparent py-1.5 text-2xl font-semibold tracking-tight break-words outline-none placeholder:text-muted-foreground" />} />}
     <PhoneSheet open={more} onOpenChange={setMore}>
       {more && <PhoneSheetContent title={t("noteActions")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-note-actions="">
         <div className="flex flex-col gap-1 pb-2">

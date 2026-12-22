@@ -37,7 +37,7 @@ const Sep = () => <ToolbarPrimitive.Separator className="mx-1 h-6 w-px shrink-0 
 /** `extras`: actions another editor adds near the start of the bar, after undo and redo, so they stay in view (the blog's in-body picture), with the same look, tooltip and 44px targets. */
 export type ToolbarExtra = { label: string; icon: typeof Bold; onSelect: () => void };
 /**
- * `keyboard`: the phone row docked above the on-screen keyboard (founder's reference): Insert (+), text style, indent and outdent, undo, redo and
+ * `keyboard`: the phone row docked above the on-screen keyboard (founder's reference): Insert (+), text style, bold, italic, indent and outdent, undo, redo and
  * Close (hides the keyboard). The same commands, Toggle and DropdownMenu as the full bar; 44px targets; one row that scrolls sideways if it must.
  */
 export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose, basic = false }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void;
@@ -88,6 +88,8 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
         {button(t("insert"), Plus, () => onPlus?.())}
         <Sep />
         {textStyle}
+        {([["bold", s.bold, Bold, () => run().toggleBold().run()], ["italic", s.italic, Italic, () => run().toggleItalic().run()]] as const).map(([mark, pressed, Icon, action]) =>
+          <Tool key={mark} label={t(mark)}><Toggle size="sm" className={target} pressed={pressed} onPressedChange={action} aria-label={t(mark)}><Icon aria-hidden="true" /></Toggle></Tool>)}
         {button(t("indent"), IndentIncrease, () => run().sinkListItem(item).run(), !s.list)}
         {button(t("outdent"), IndentDecrease, () => run().liftListItem(item).run(), !s.list)}
         <Sep />
