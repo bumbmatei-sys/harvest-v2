@@ -1981,3 +1981,7 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 ## Bottom sheet gestures (22 Dec 2026, founder request)
 
 Harvest-owned code on the installed shadcn Sheet, no new kit item and no drawer library: `src/components/ui/sheet-swipe.ts` (swipe down to close with the installed `motion` package, typed-form memory, keyboard inset) used by `src/components/ui/sheet.tsx`, which asks before discarding with the existing `ConfirmDialog` (alert-dialog1). Bottom sheets open at 80% of the screen; `fit` keeps a short menu as tall as its rows.
+
+### Area 4 match: People and Inbox on phones (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
