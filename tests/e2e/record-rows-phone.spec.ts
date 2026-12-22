@@ -49,9 +49,18 @@ test("organization, person and deal screens keep long rows apart on phones", asy
       await page.goto(`/workspaces/${tenant}/crm/${path}`);
       await expect(page.locator("main")).toContainText(name === "deal" ? "building pledge" : "Alexandria");
       await rowsDoNotOverlap(page, `${name} ${width}`);
+      // A linked organization's long name ends in an ellipsis instead of being cut mid-letter.
+      if (name === "deal") {
+        const linked = page.locator(`main a[href$="/crm/companies/${company}"] span`).filter({ visible: true });
+        await expect(linked).toHaveCSS("text-overflow", "ellipsis");
+        expect(await linked.evaluate((node) => [getComputedStyle(node).display, node.scrollWidth > node.clientWidth])).toEqual(["block", true]);
+      }
       for (const mode of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
         await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+        // The header has settled: its record chip in every mode, and on a person the ••• that holds Merge (an organization has no such actions).
+        await expect(page.locator("header").getByText(name === "organization" ? "Organization" : name === "person" ? "Person" : "Deal", { exact: true }).filter({ visible: true })).toBeVisible();
+        if (name === "person") await expect(page.locator("header [data-record-more]")).toBeVisible();
         await page.screenshot({ path: `${dir}/long-${name}-${width}-${mode}.png`, fullPage: true });
       }
     }

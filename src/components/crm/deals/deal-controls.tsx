@@ -104,7 +104,7 @@ export function DealRelationControl({ kind, tenantId, value, name, otherLinked }
   const label = kind === "company" ? t("company") : t("person");
   return <Row label={label}>
     <div className="flex min-h-8 items-center gap-1">
-      {href ? <Link href={href} className="min-w-0 truncate rounded-sm px-2 py-1 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">{name}</Link>
+      {href ? <Link href={href} className="min-w-0 truncate rounded-sm px-2 py-1 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><span className="truncate">{name}</span></Link>
         : <span className="min-w-0 truncate px-2 py-1 text-sm text-muted-foreground">{value ? t("unavailableRecord") : kind === "company" ? t("noCompany") : t("noPerson")}</span>}
       {writable && <span className="ml-auto flex shrink-0 items-center">
         <RecordPicker endpoint={`/api/workspaces/${tenantId}/${kind === "company" ? "companies" : "contacts"}`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value] : []}
