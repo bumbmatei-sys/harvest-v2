@@ -271,3 +271,147 @@ test("Notes: a long note in another script saves, and Back waits for every save 
   await leave.getByRole("button", { name: "Stay" }).click();
   await expect(title).toHaveValue("Second");
 });
+
+test("Notes on desktop: the list on the left, the open note with its toolbar on the right", async ({ page }) => {
+  test.setTimeout(600_000);
+  await mkdir("audit-shots", { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/account/notes");
+  const headers = { Origin: new URL(page.url()).origin };
+  const folder = (await (await page.request.post("/api/account/notes", { headers, data: { action: "folder", name: "Sermons" } })).json()) as { id: string };
+  for (const data of [{ title: "Sunday sermon", body: "# Faith\n\nWalk by faith.\n\n- [ ] pray", pinned: true, folderId: folder.id }, { title: "Shopping", body: "bread" }])
+    expect((await page.request.post("/api/account/notes", { headers, data: { action: "note", ...data } })).ok()).toBe(true);
+  await page.reload();
+  const pane = page.locator("[data-notes-pane]"), rows = pane.locator("[data-note-row]");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Sunday sermon");
+  await expect(rows.first().getByRole("img", { name: "Pinned" })).toBeVisible();
+  await pane.getByRole("button", { name: "Favorites" }).click();
+  await expect(rows).toHaveCount(1);
+  await pane.getByRole("button", { name: "All", exact: true }).click();
+  await pane.getByRole("searchbox", { name: "Search notes" }).fill("bread");
+  await expect(rows).toHaveCount(1);
+  await pane.getByRole("searchbox", { name: "Search notes" }).fill("");
+  // The folder is the fourth pill; all four stay on one line.
+  const folderPill = pane.getByRole("button", { name: /^Folder:/ });
+  expect(Math.abs((await folderPill.boundingBox())!.y - (await pane.getByRole("button", { name: "Favorites" }).boundingBox())!.y)).toBeLessThan(2);
+  await folderPill.click();
+  await page.getByRole("menuitemradio", { name: "Sermons" }).click();
+  await expect(folderPill).toContainText("Sermons");
+  await expect(rows).toHaveCount(1);
+  await rows.first().click();
+
+  const editor = page.locator("[data-note-editor]");
+  await expect(editor.locator("[data-docs-toolbar-bar]").getByRole("button", { name: "Bold" })).toBeVisible();
+  await expect(rows.filter({ hasText: "Sunday sermon" })).toHaveAttribute("aria-current", "page");
+  // The folder chosen in the list is still chosen beside the open note.
+  await expect(folderPill).toContainText("Sermons");
+  await folderPill.click();
+  await page.getByRole("menuitemradio", { name: "All notes" }).click();
+  // ••• is a small menu here, with the same actions as the phone's sheet.
+  await editor.getByRole("button", { name: "Note actions" }).click();
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: "Unpin" })).toBeVisible();
+  const menu = await new AxeBuilder({ page }).include("[role=menu]").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(menu.violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press("Escape");
+  const title = editor.getByRole("textbox", { name: "Title" });
+  await title.fill("Sunday sermon on faith");
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+  await expect(rows.filter({ hasText: "Sunday sermon on faith" })).toHaveCount(1);
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mode of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+      await settleForAxe(page);
+      const result = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${width} ${mode} axe`).toEqual([]);
+      // The two panes fit the screen. The member shell itself is 18px taller than the screen on every page (its inset margin around a min-h-dvh frame).
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("[data-notes-pane]")!.parentElement!.getBoundingClientRect().bottom <= innerHeight), `${width} ${mode} the panes fit the screen`).toBe(true);
+      await page.screenshot({ path: `audit-shots/personal-notes-desktop-${width}-${mode}.png`, caret: "initial" });
+    }
+  }
+});
+
+test("Notes on desktop: a long folder name is shortened and the four pills stay on one line", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/account/notes");
+  const headers = { Origin: new URL(page.url()).origin };
+  expect((await page.request.post("/api/account/notes", { headers, data: { action: "folder", name: "Sermons and studies for the whole year" } })).ok()).toBe(true);
+  expect((await page.request.post("/api/account/notes", { headers, data: { action: "note", title: "Loose", body: "" } })).ok()).toBe(true);
+  await page.reload();
+  const pane = page.locator("[data-notes-pane]"), pill = pane.getByRole("button", { name: /^Folder:/ });
+  await pill.click();
+  await page.getByRole("menuitemradio", { name: /Sermons and studies/ }).click();
+  await expect(pane.getByText("No notes in this folder")).toBeVisible();
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const edge = (await pane.boundingBox())!, first = (await pane.getByRole("button", { name: "All", exact: true }).boundingBox())!, last = (await pill.boundingBox())!;
+    const arrow = (await pill.locator("svg").boundingBox())!;
+    expect(first.x, `${width} All is not cut`).toBeGreaterThanOrEqual(edge.x);
+    expect(last.x + last.width, `${width} the folder pill is inside the column`).toBeLessThanOrEqual(edge.x + edge.width);
+    expect(arrow.width, `${width} arrow`).toBeGreaterThan(10);
+    expect(arrow.x + arrow.width, `${width} arrow inside its pill`).toBeLessThanOrEqual(last.x + last.width);
+    expect(Math.abs(first.y - last.y), `${width} one line`).toBeLessThan(2);
+    await page.screenshot({ path: `audit-shots/personal-notes-pills-${width}.png` });
+  }
+});
+
+// "New note" right after a new note must start a second note, never write over the first (the first save only changes the address).
+test("Notes: a new note begun after a new note never overwrites it", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/account/notes/new");
+  const editor = page.locator("[data-note-editor]"), title = editor.getByRole("textbox", { name: "Title" }), pane = page.locator("[data-notes-pane]");
+  const titles = async () => (await notes(page)).notes.filter((note) => note.kind === "note").map((note) => note.title).sort();
+  const newNoteLink = pane.getByRole("link", { name: "New note" });
+  await title.fill("First");
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+  // A folder made now must leave the address on the saved note.
+  const saved = page.url();
+  await pane.getByRole("button", { name: "New folder" }).click();
+  await page.getByLabel("Folder name").fill("Later");
+  await page.getByRole("button", { name: "Create folder" }).click();
+  await pane.getByRole("button", { name: /^Folder:/ }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Later" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.url()).toBe(saved);
+  await newNoteLink.click();
+  await expect(title).toHaveValue("");
+  await title.fill("Second");
+  await expect.poll(titles).toEqual(["First", "Second"]);
+  // Begun while the note before it is still saving.
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+  await newNoteLink.click();
+  await expect(title).toHaveValue("");
+  let release = () => {}, held = false;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/account/notes", async (route) => {
+    if (route.request().method() === "POST" && !held) { held = true; await gate; }
+    await route.continue();
+  });
+  await title.fill("Third");
+  await expect.poll(() => held).toBe(true);
+  await newNoteLink.click();
+  release();
+  await expect(title).toHaveValue("");
+  await title.fill("Fourth");
+  await expect.poll(titles).toEqual(["First", "Fourth", "Second", "Third"]);
+  await expect(pane.locator("[data-note-row]")).toHaveCount(4);
+
+  // A phone has no "New note" on the open note: a second one starts from the list, and is a second note.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account/notes/new");
+  await title.fill("Phone one");
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+  await expect(page.getByRole("link", { name: "New note" })).toHaveCount(0);
+  await editor.getByRole("button", { name: "Back" }).click();
+  await newNote(page);
+  await expect(title).toHaveValue("");
+  await title.fill("Phone two");
+  await expect.poll(titles).toEqual(["First", "Fourth", "Phone one", "Phone two", "Second", "Third"]);
+});

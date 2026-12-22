@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { addDays, dayOf, isDay, reminderSavedEvent, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
@@ -19,6 +19,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type View = "day" | "week";
@@ -111,6 +112,11 @@ export function PersonalCalendar() {
           <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
         </div>
       </div>
+      {/* Desktop: the search the phone header offers. */}
+      <InputGroup className="h-11 max-lg:hidden" data-desktop-search="">
+        <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      </InputGroup>
       <div role="group" aria-label={t("weekLabel")} className="grid grid-cols-7 gap-1" data-calendar-week>
         {week.map((value) => {
           const has = items.some((item) => item.day === value), selected = value === day;

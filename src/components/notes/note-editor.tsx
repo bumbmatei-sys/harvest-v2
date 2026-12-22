@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { ArrowLeft, Ellipsis, Folder, Pin, PinOff, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DocEditorSurface, type SurfaceHandle } from "@/components/docs/doc-editor-surface";
 import { slashItems } from "@/components/docs/editor/slash-items";
 import { PinButton } from "@/components/personal/pin-button";
@@ -13,6 +14,7 @@ import { reserveKeepalive } from "@/lib/keepalive";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { noteDraftKey } from "@/lib/note-draft";
+import { noteSavedEvent, type SavedNote } from "@/lib/note-rows";
 import { docToNote, noteBodyLimit, notePasteHtml, noteToDoc } from "@/lib/note-markdown";
 import type { DocContent } from "@/lib/docs";
 
@@ -40,6 +42,9 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   const read = useRef<(() => DocContent) | null>(null);
   // A new note's ID is chosen here, so a lost answer cannot make a second note; a lost save is recognised by what was sent.
   const chosen = useRef<string | null>(null), copy = useRef<string | null>(null), unconfirmed = useRef<Fields | null>(null);
+  // False once this editor is left: its last save must not rename the address of the screen that came after.
+  const alive = useRef(true);
+  const [menuDelete, setMenuDelete] = useState(false), menuButton = useRef<HTMLButtonElement>(null);
 
   const write = useCallback(async (fields: Record<string, unknown>) => {
     const body = JSON.stringify(fields), release = reserveKeepalive(body);
@@ -62,8 +67,9 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
       if (!row || !(matches(row, fields) || (unconfirmed.current && matches(row, unconfirmed.current)))) return "stale";
     } else return "failed";
     if (!row) return "failed";
-    if (!data.current.id) { data.current.id = row.id; setSavedId(row.id); window.history.replaceState(window.history.state, "", `/account/notes/${row.id}`); }
+    if (!data.current.id) { data.current.id = row.id; setSavedId(row.id); if (alive.current) window.history.replaceState(window.history.state, "", `/account/notes/${row.id}`); }
     data.current.version = row.version;
+    window.dispatchEvent(new CustomEvent<SavedNote>(noteSavedEvent, { detail: { id: row.id, title: fields.title, body: fields.body, pinned: fields.pinned, folderId: fields.folderId, open: alive.current } }));
     // An earlier send got there first: what changed since still has to go.
     if (!matches(row, fields)) dirty.current = true;
     return "saved";
@@ -139,10 +145,16 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   }, [note, changed]);
   // Leaving the tab or the page saves first.
   useEffect(() => {
+    alive.current = true;
     const hide = () => { if (document.visibilityState === "hidden") void flush(); };
     document.addEventListener("visibilitychange", hide);
-    return () => { document.removeEventListener("visibilitychange", hide); void flush(); };
+    return () => { alive.current = false; document.removeEventListener("visibilitychange", hide); void flush(); };
   }, [flush]);
+
+  // Making a folder reads the page again, which puts a just-created note's address back to /new: name the note again.
+  useEffect(() => {
+    if (data.current.id && window.location.pathname.endsWith("/new")) window.history.replaceState(window.history.state, "", `/account/notes/${data.current.id}`);
+  }, [folders]);
 
   /** After a conflict nothing is thrown away: this text becomes a second note and the other one stays as it is. */
   async function keepBoth() {
@@ -175,12 +187,30 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   }
   const set = (change: { pinned?: boolean; folderId?: string | null }) => { Object.assign(data.current, change); if (change.pinned !== undefined) setPinned(change.pinned); if (change.folderId !== undefined) setFolderId(change.folderId); changed(); setMore(false); };
 
-  return <div className="flex h-[calc(100dvh-env(safe-area-inset-bottom))] min-h-0 flex-col max-lg:-mx-4 lg:h-[calc(100dvh-8rem)]" data-note-editor="">
-    <div className="flex items-center gap-2 px-3 pt-2">
-      <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-      <p role="status" className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground" data-note-status={status}>{noFiles ? t("status.noFiles") : status === "idle" ? "" : t(`status.${status}`)}</p>
+  return <div className="flex h-[calc(100dvh-env(safe-area-inset-bottom))] min-h-0 flex-col max-lg:-mx-4 lg:h-full lg:[&_[data-docs-toolbar-bar]]:mx-3 lg:[&_[data-docs-toolbar-bar]]:rounded-xl lg:[&_[data-docs-toolbar-bar]]:border lg:[&_[data-docs-toolbar-bar]]:shadow-soft" data-note-editor="">
+    <div className="flex items-center gap-2 px-3 pt-2 lg:pt-0">
+      <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full lg:hidden" aria-label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
+      <p role="status" className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground lg:text-end" data-note-status={status}>{noFiles ? t("status.noFiles") : status === "idle" ? "" : t(`status.${status}`)}</p>
       {status === "failed" && <Button type="button" variant="outline" className="h-11" onClick={() => { dirty.current = true; void flush(); }}>{t("retry")}</Button>}
-            <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("more")} onClick={() => setMore(true)}><Ellipsis aria-hidden="true" className="size-5" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full lg:hidden" aria-label={t("more")} onClick={() => setMore(true)}><Ellipsis aria-hidden="true" className="size-5" /></Button>
+      {/* Desktop: the same actions in a small menu. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button ref={menuButton} type="button" variant="ghost" size="icon" className="size-11 rounded-full max-lg:hidden" aria-label={t("more")}><Ellipsis aria-hidden="true" className="size-5" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52">
+          <DropdownMenuItem className="min-h-11" onSelect={() => set({ pinned: !pinned })}>{pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}{pinned ? t("unpin") : t("pin")}</DropdownMenuItem>
+          {folders.length > 0 && <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>{t("folder")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={folderId ?? ""} onValueChange={(value) => set({ folderId: value || null })}>
+              {[{ id: null, name: t("noFolder") }, ...folders].map((folder) => <DropdownMenuRadioItem key={folder.id ?? "none"} value={folder.id ?? ""} className="min-h-11">{folder.name}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </>}
+          {savedId && <><DropdownMenuSeparator /><PinButton menu itemType="note" itemId={savedId} /></>}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => setMenuDelete(true)}><Trash2 aria-hidden="true" />{t("delete")}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConfirmDialog open={menuDelete} onOpenChange={setMenuDelete} returnFocusRef={menuButton} title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("delete")} cancelLabel={t("cancel")} onConfirm={remove} />
     </div>
     {status === "stale" && <div role="alert" className="flex flex-col gap-2 px-4 pt-2" data-note-conflict="">
       <p className="text-sm">{t("conflict")}</p>
@@ -195,7 +225,7 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
       header={<textarea ref={fit} readOnly={!ready} rows={1} aria-label={t("title")} placeholder={t("titlePlaceholder")} maxLength={300} value={title} autoComplete="off"
         onChange={(event) => { const next = event.target.value.replace(/\n/g, " "); setTitle(next); data.current.title = next; changed(); }}
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); surface.current?.focusStart(); } }}
-        className="mt-3 min-h-11 w-full resize-none overflow-hidden bg-transparent py-1.5 text-2xl font-semibold tracking-tight break-words outline-none placeholder:text-muted-foreground" />} />}
+        className="mt-3 min-h-11 w-full resize-none sm:ps-10 lg:text-3xl overflow-hidden bg-transparent py-1.5 text-2xl font-semibold tracking-tight break-words outline-none placeholder:text-muted-foreground" />} />}
     <PhoneSheet open={more} onOpenChange={setMore}>
       {more && <PhoneSheetContent title={t("noteActions")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-note-actions="">
         <div className="flex flex-col gap-1 pb-2">

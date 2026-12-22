@@ -14014,7 +14014,13 @@
     "emptyDescription": "Notes you write on lessons appear here.",
     "unavailable": "Course no longer available",
     "open": "Open lesson",
-    "updated": "Updated {date, date, medium}"
+    "updated": "Updated {date, date, medium}",
+    "choose": "No note open",
+    "chooseDescription": "Choose one on the left, or write a new one.",
+    "lessonNote": "Lesson note",
+    "emptyDesktopDescription": "Write one with New note.",
+    "folderPill": "Folder: {name}",
+    "emptyFolder": "No notes in this folder"
   },
   "Library": {
     "views": "Resource views",

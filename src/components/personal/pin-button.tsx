@@ -2,12 +2,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Bookmark, BookmarkMinus } from "lucide-react";
+import { DropdownMenuItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { sheetSecondary } from "@/components/personal/tool-screen";
 
 /** Pins one of the person's own items (`note`, `prayer`, `reminder`) to Saved, or removes it. Draws nothing until it knows which, or when that cannot be read. */
-export function PinButton({ itemType, itemId }: { itemType: "note" | "prayer" | "reminder"; itemId: string }) {
+export function PinButton({ itemType, itemId, menu = false }: { itemType: "note" | "prayer" | "reminder"; itemId: string; /** Drawn as a row of a dropdown menu (desktop), which stays open so the answer is seen. */ menu?: boolean }) {
   const t = useTranslations("AccountScreens.saved");
   const [pinned, setPinned] = useState<boolean | null>(null), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -23,6 +25,10 @@ export function PinButton({ itemType, itemId }: { itemType: "note" | "prayer" | 
     if (response?.ok) setPinned(!pinned); else setFailed(true);
     setBusy(false);
   }
+  if (menu) return <>
+    <DropdownMenuItem disabled={busy} className="min-h-11" data-pin={pinned ? "on" : "off"} onSelect={(event) => { event.preventDefault(); void toggle(); }}>{pinned ? <BookmarkMinus aria-hidden="true" /> : <Bookmark aria-hidden="true" />}{pinned ? t("remove") : t("saveBookmark")}</DropdownMenuItem>
+    {failed && <DropdownMenuLabel role="alert" className="text-xs text-destructive">{t("saveFailed")}</DropdownMenuLabel>}
+  </>;
   return <>
     {failed && <Alert variant="destructive" role="alert"><AlertDescription>{t("saveFailed")}</AlertDescription></Alert>}
     <Button type="button" variant="secondary" disabled={busy} className={sheetSecondary} data-pin={pinned ? "on" : "off"} onClick={() => void toggle()}>{pinned ? t("remove") : t("saveBookmark")}</Button>

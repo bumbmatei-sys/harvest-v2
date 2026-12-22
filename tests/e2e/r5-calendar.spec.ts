@@ -98,6 +98,20 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await page.reload();
   await page.locator(`[data-day="${tomorrow}"]`).click();
   await expect(page.getByTestId("calendar-row").first().getByRole("img", { name: "Done" })).toBeVisible();
+
+  // Desktop: the search box narrows the list to what is typed.
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const search = page.getByRole("searchbox", { name: "Search calendar" });
+    await search.fill("Paul");
+    await expect(page.getByTestId("calendar-row").filter({ visible: true })).toHaveCount(1);
+    await search.fill("zzzz");
+    await expect(page.getByTestId("calendar-row")).toHaveCount(0);
+    await search.fill("");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} sideways`).toBe(true);
+    await page.screenshot({ path: `audit-shots/desktop-search-calendar-row-${width}.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("calendar-row").first().click();
   await page.locator("[data-calendar-detail]").getByRole("button", { name: "Remove from calendar" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove from calendar" }).click();
