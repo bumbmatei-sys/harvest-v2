@@ -7,7 +7,8 @@ import {
   budgetCategories, budgetCurrencyOf, budgetLineCreateInput, budgetLineUpdateInput, budgetVersionInput, expenseCreateInput, expenseUpdateInput, MAX_EXPENSES_PER_CAMPAIGN,
   type BudgetCategory, type BudgetCategoryTotal, type BudgetTotals, type CampaignBudgetView,
 } from "../lib/campaign-budget";
-import type { FundraisingCurrency } from "../lib/fundraising";
+import { idempotencyKeyInput, type FundraisingCurrency } from "../lib/fundraising";
+import { workFingerprint } from "./jobs/primitives";
 import { message, type MessageKey } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -153,16 +154,30 @@ export async function deleteBudgetLine(db: Database, userId: string, workspace: 
   });
 }
 
-export async function createExpense(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
+/** `key` is the screen's retry key: sending the same expense again with it returns the first record instead of a second one. */
+export async function createExpense(db: Database, userId: string, workspace: string, campaign: string, raw: unknown, key?: unknown) {
   const id = uuidInput.parse(campaign), input = expenseCreateInput.parse(raw);
+  const idempotencyKey = "budget:" + (key === undefined || key === null ? crypto.randomUUID() : idempotencyKeyInput.parse(key));
+  const fingerprint = workFingerprint("campaign.expense.create", { campaign: id, ...input });
   return asManager(db, userId, workspace, async (tx, tenantId) => {
     const currency = await writableCurrency(tx, tenantId, id);
+    const earlier = async () => {
+      const [row] = await tx.select({ id: ministryExpenses.id, fingerprint: ministryExpenses.fingerprint }).from(ministryExpenses)
+        .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.idempotencyKey, idempotencyKey)));
+      if (!row) return null;
+      if (row.fingerprint !== fingerprint) throw new AccessError(409, message("Fundraising.idempotencyConflict"));
+      return { id: row.id, ...(await viewOf(tx, tenantId, id, true)) };
+    };
+    const first = await earlier();
+    if (first) return first;
     const [{ total }] = await tx.select({ total: count() }).from(ministryExpenses).where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.campaignId, id), isNull(ministryExpenses.voidedAt)));
     if (total >= MAX_EXPENSES_PER_CAMPAIGN) throw fail(409, "CampaignBudget.tooManyExpenses");
     const [row] = await mapped(tx.insert(ministryExpenses).values({
       tenantId, campaignId: id, spentOn: input.spentOn, category: input.category, amountCents: BigInt(input.amountCents), currency,
-      idempotencyKey: "budget:" + crypto.randomUUID(), fingerprint: crypto.randomUUID(), note: input.description, payee: input.payee, reference: input.reference, recordedBy: userId,
-    }).returning({ id: ministryExpenses.id }), "CampaignBudget.conflict");
+      idempotencyKey, fingerprint, note: input.description, payee: input.payee, reference: input.reference, recordedBy: userId,
+    }).onConflictDoNothing({ target: [ministryExpenses.tenantId, ministryExpenses.idempotencyKey] }).returning({ id: ministryExpenses.id }), "CampaignBudget.conflict");
+    // Two sends at once: the other one inserted first.
+    if (!row) { const other = await earlier(); if (other) return other; throw fail(409, "CampaignBudget.conflict"); }
     await audit(tx, tenantId, userId, "campaign.expense.create", row.id, { campaign: id, category: input.category });
     return { id: row.id, ...(await viewOf(tx, tenantId, id, true)) };
   }, true);

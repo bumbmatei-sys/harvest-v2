@@ -124,6 +124,18 @@ describe("budget lines and expenses", () => {
     expect(venue.id).toBeTruthy();
   });
 
+  it("records an expense once when the screen sends it again with the same retry key", async () => {
+    const project = eur, body = { spentOn: "2027-04-03", amountCents: "1500", category: "venue", description: "Retried" };
+    const count = async () => (await f.admin.query("select count(*)::int as n from ministry_expenses where campaign_id = $1 and note = 'Retried'", [project])).rows[0].n;
+    const [first, again] = await Promise.all([createExpense(f.db, "b-owner", tenantA, project, body, "budget.retry-1"), createExpense(f.db, "b-owner", tenantA, project, body, "budget.retry-1")]);
+    const third = await createExpense(f.db, "b-owner", tenantA, project, body, "budget.retry-1");
+    expect([again.id, third.id]).toEqual([first.id, first.id]);
+    expect(await count()).toBe(1);
+    expect(await status(createExpense(f.db, "b-owner", tenantA, project, { ...body, amountCents: "1600" }, "budget.retry-1"))).toBe(409);
+    expect(await status(createExpense(f.db, "b-owner", tenantA, project, body, "no spaces allowed"))).toBe(400);
+    await deleteExpense(f.db, "b-owner", tenantA, project, first.id, { version: 1 });
+  });
+
   it("checks money bounds and input", async () => {
     for (const body of [
       { spentOn: "2027-04-01", amountCents: "0", category: "venue", description: "Zero" },
