@@ -101,7 +101,7 @@ export function PdfPages({ data, name }: { data: Blob; name: string }) {
   const width = Math.floor(Math.min(fit, 900) * zooms[zoom]);
   return <div ref={frame} className="relative flex min-h-0 flex-1 flex-col" data-pdf-viewer={doc ? "ready" : failed ? "failed" : "loading"}>
     {failed ? <div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription>{t("pdfFailed")}</AlertDescription></Alert></div>
-      : !doc ? <div className="space-y-3 p-4" aria-busy="true" aria-label={t("loading")}><Skeleton className="mx-auto aspect-[3/4] w-full max-w-xl" /></div>
+      : !doc ? <div className="space-y-3 p-4" role="status" aria-busy="true" aria-label={t("loading")}><Skeleton className="mx-auto aspect-[3/4] w-full max-w-xl" /></div>
       : <>
         <div tabIndex={0} role="region" aria-label={name} className="min-h-0 flex-1 overflow-auto overscroll-contain bg-muted px-4 pt-4 pb-24 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-pdf-pages={doc.numPages}>
           <div className="mx-auto flex w-max min-w-full flex-col items-center gap-4">
