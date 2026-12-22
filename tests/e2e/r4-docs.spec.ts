@@ -74,7 +74,8 @@ test("Docs on unified phones: flat ItemGroup rows, folders, chips, search, and M
   await audit(page, "docs");
 
   // Star one doc and verify it shows under the Starred chip.
-  await main.getByRole("button", { name: /Sunday Order/i }).filter({ hasText: /^$/ }).first().click();
+  await main.getByRole("button", { name: "Actions for Sunday Order" }).click();
+  await page.locator("[data-doc-row-menu]").getByRole("button", { name: "Star Sunday Order" }).click();
   await chips.getByRole("button", { name: "Starred" }).click();
   await expect(page).toHaveURL(/favorites=1/);
   await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(1);

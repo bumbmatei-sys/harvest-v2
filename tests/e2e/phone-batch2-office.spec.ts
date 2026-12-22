@@ -218,12 +218,14 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await checkScreen(page, "doc-history", { scope: '[data-docs-panel-sheet="drawer"]' });
     await page.keyboard.press("Escape");
 
-    // Storage: the folder row scrolls sideways; the files as phone rows or a grid; a file opens full screen.
+    // Files: with the unified menu one flat list (folders first, no cards) with the list or grid choice behind •••; before it the folder row scrolls
+    // sideways and the list or grid switch sits above the rows. A file opens full screen either way.
     await page.goto(`${root}/files`);
-    const folders = main.getByTestId("folder-cards");
-    expect(await folders.evaluate((list) => getComputedStyle(list).overflowX)).toBe("auto");
     const recent = main.getByTestId("recent-files");
-    await expect(recent.locator("[data-phone-rows] li")).toHaveCount(2);
+    if (unifiedNavOn) await expect(main.getByTestId("folder-cards")).toHaveCount(0);
+    else expect(await main.getByTestId("folder-cards").evaluate((list) => getComputedStyle(list).overflowX)).toBe("auto");
+    const fileRows = recent.locator(unifiedNavOn ? '[data-file-row="file"]' : "[data-phone-rows] li");
+    await expect(fileRows).toHaveCount(2);
     await checkScreen(page, "files");
     await recent.getByRole("button", { name: "welcome.png" }).click();
     const detail = page.locator("[data-file-detail]");
@@ -232,10 +234,15 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await expect(detail.getByRole("button", { name: "Download welcome.png" })).toBeVisible();
     await checkScreen(page, "file-detail", { scope: "[data-file-detail]" });
     await detail.getByRole("button", { name: "Back" }).click();
-    await recent.getByRole("button", { name: "Grid view" }).click();
-    await expect(recent.locator("[data-phone-grid] li")).toHaveCount(2);
+    const chooseView = async (name: "Grid view" | "List view") => {
+      if (!unifiedNavOn) return recent.getByRole("button", { name }).click();
+      await main.locator("[data-phone-more]").click();
+      await page.getByRole("dialog").getByRole("button", { name }).click();
+    };
+    await chooseView("Grid view");
+    await expect(recent.locator("[data-phone-grid] li")).toHaveCount(unifiedNavOn ? 2 + await recent.locator('[data-file-tile="folder"]').count() : 2);
     await checkScreen(page, "files-grid");
-    await recent.getByRole("button", { name: "List view" }).click();
+    await chooseView("List view");
     await pressHidden(page.locator("[data-list-add], [data-testid=upload-open-phone], [data-testid=upload-open]").first());
     const upload = page.getByRole("dialog", { name: "Upload a file" });
     expect((await upload.boundingBox())!.width).toBeGreaterThanOrEqual(width - 1);

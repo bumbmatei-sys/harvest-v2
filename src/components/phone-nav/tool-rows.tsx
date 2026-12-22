@@ -16,11 +16,15 @@ export type ToolRow = {
   href?: string;
   onOpen?: () => void;
   openLabel?: string;
+  /** Only the title is the link or button (stretched over the row), for a label that does not repeat the muted line. */
+  titleOnly?: boolean;
   /** The row's own menu. It takes the chevron's place. */
   actions?: React.ReactNode;
   /** Draws instead of the app tile (a product cover, a file preview). */
   media?: React.ReactNode;
   data?: Record<`data-${string}`, string>;
+  /** On the title link of a row that has a menu. */
+  linkData?: Record<`data-${string}`, string>;
   onNavigate?: React.MouseEventHandler<HTMLAnchorElement>;
 };
 
@@ -35,9 +39,9 @@ export function ToolRows({ app, label, rows, className, ...props }: { app: strin
       {rows.map((row) => {
         const parts = (row.subtitle ?? []).filter((part) => part !== null && part !== undefined && part !== false && part !== "");
         // Without a menu the whole row is the link or the button; with one, the title stretches over the row and the menu sits above it.
-        const whole = !row.actions && Boolean(row.href || row.onOpen);
+        const whole = !row.actions && !row.titleOnly && Boolean(row.href || row.onOpen);
         const title = whole || !(row.href || row.onOpen) ? <span className="min-w-0 truncate">{row.title}</span>
-          : row.href ? <Link href={row.href} prefetch={false} onClick={row.onNavigate} aria-label={row.openLabel} className={stretch}>{row.title}</Link>
+          : row.href ? <Link href={row.href} prefetch={false} onClick={row.onNavigate} aria-label={row.openLabel} className={stretch} {...row.linkData}>{row.title}</Link>
           : <button type="button" onClick={row.onOpen} aria-label={row.openLabel} className={stretch}>{row.title}</button>;
         const body = <>
           {row.media ?? <AppTile app={tile} className="size-6 rounded-[7px] [&>svg]:size-[15px]" />}
@@ -48,7 +52,7 @@ export function ToolRows({ app, label, rows, className, ...props }: { app: strin
             </ItemDescription>}
           </ItemContent>
           {row.actions ? <ItemActions className="relative z-10 shrink-0 gap-0.5">{row.actions}</ItemActions>
-            : whole && <ItemActions><ChevronRight aria-hidden="true" className="size-[15px] text-muted-foreground rtl:rotate-180" /></ItemActions>}
+            : (row.href || row.onOpen) && <ItemActions><ChevronRight aria-hidden="true" className="size-[15px] text-muted-foreground rtl:rotate-180" /></ItemActions>}
         </>;
         const shape = "relative min-h-14 w-full flex-nowrap gap-[11px] rounded-none border-0 px-0 py-2 text-start hover:bg-accent/40";
         return (

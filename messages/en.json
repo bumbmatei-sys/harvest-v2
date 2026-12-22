@@ -616,6 +616,8 @@
     "allSources": "All",
     "search": "Search files and folders",
     "searchPlaceholder": "Search files and folders",
+    "phoneSearch": "Search files…",
+    "phoneFolder": "Folder",
     "items": "{count, plural, one {# item} other {# items}}",
     "sizeValue": "{value} {unit}",
     "entryIn": "{kind, select, folder {Folder {name}, {source}} other {File {name}, {source}}}",
@@ -8751,7 +8753,8 @@
       }
     },
     "moreActions": "More actions",
-    "phoneCount": "{count, plural, one {# doc} other {# docs}}"
+    "phoneCount": "{count, plural, one {# doc} other {# docs}}",
+    "phoneSearch": "Search docs…"
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",

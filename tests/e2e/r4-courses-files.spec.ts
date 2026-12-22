@@ -50,4 +50,7 @@ test("Courses ••• sits on the search row and Files has no helper line, wit
   await page.goto(`/workspaces/${tenant}/files`);
   await expect(page.locator("main").getByText("prayer-guide.txt").first()).toBeVisible();
   await expect(page.locator("main").getByText("Only ready files can be downloaded.")).toHaveCount(0);
+  await expect(page.locator('main [data-tool-rows] [data-file-row="file"]')).toHaveCount(1);
+  expect(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true })).toEqual([]);
+  await shoot(page, "files");
 });

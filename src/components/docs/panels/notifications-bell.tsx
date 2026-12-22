@@ -10,13 +10,14 @@ import { docHref } from "@/lib/docs-list";
 import type { NotificationRow } from "@/server/docs-notify";
 
 /** The Docs bell: mentions, replies, assignments and shares, in the app only. */
-export function NotificationsBell({ tenantId }: { tenantId: string }) {
+export function NotificationsBell({ tenantId, quiet = false }: { tenantId: string; /** Draw nothing while there is nothing unread (the unified phone header). */ quiet?: boolean }) {
   const t = useTranslations("Docs"), format = useFormatter(), call = useDocsCall(tenantId);
   const [data, setData] = useState<{ items: NotificationRow[]; unread: number } | null>(null), [open, setOpen] = useState(false);
   const load = useCallback(async () => { const r = await call<{ items: NotificationRow[]; unread: number }>("GET", "/notifications"); if (r.ok) setData(r.data); }, [call]);
   useEffect(() => { let live = true; call<{ items: NotificationRow[]; unread: number }>("GET", "/notifications").then((r) => { if (live && r.ok) setData(r.data); }); return () => { live = false; }; }, [call]);
   async function markAll() { await call("POST", "/notifications", { ids: "all" }); void load(); }
   const unread = data?.unread ?? 0;
+  if (quiet && !unread && !open) return null;
   return <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) void load(); }}>
     <PopoverTrigger asChild><Button type="button" variant="ghost" className="min-h-11 gap-1 px-2" aria-label={unread ? t("notificationsUnread", { count: unread }) : t("notifications")}><Bell aria-hidden="true" /><span className="text-sm tabular-nums" aria-hidden="true">{unread}</span></Button></PopoverTrigger>
     <PopoverContent align="end" className="w-80 p-0">

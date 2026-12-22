@@ -94,6 +94,9 @@ async function pressed(page: Page, names: string[]) {
 }
 
 // ---- Real Office routes (fake provider): Harvest only, connect, one private connection, roles --------------------------------------------------------------
+// A folder is a card above the recent files, or on the unified phone a row in the one flat list.
+const folderEntries = (page: Page) => page.getByTestId("folder-card").or(page.locator('[data-file-row="folder"]'));
+
 test("files: Harvest alone, connect a drive, filter and marks, private connection, roles, nothing leaves the ministry", async ({ page, browser }) => {
   test.setTimeout(600_000);
   const errors: string[] = [];
@@ -468,9 +471,9 @@ test("files: accessibility, no horizontal overflow and screenshots at 1280, 768 
   const stub = stubState(connection(GOOGLE, "google"), connection(ONEDRIVE, "microsoft"));
   await stubOffice(page, stub);
   await page.reload();
-  await audit(page, "home-three-sources", async () => { await expect(page.getByTestId("folder-card")).toHaveCount(5); // Below 1024px a file is a phone row that opens its full-screen detail (phone batch 2), so it is a button there.
+  await audit(page, "home-three-sources", async () => { await expect(folderEntries(page)).toHaveCount(5); // Below 1024px a file is a phone row that opens its full-screen detail (phone batch 2), so it is a button there.
     const budget = { name: "File budget.pdf, OneDrive" }; await expect(page.getByRole("img", budget).or(page.getByRole("button", budget))).toBeVisible(); });
-  await audit(page, "home-one-source", async () => { await expect(page.getByTestId("folder-card")).toHaveCount(2); },
+  await audit(page, "home-one-source", async () => { await expect(folderEntries(page)).toHaveCount(2); },
     async () => { await chip(page, "Google Drive").click(); await expect(marks(page)).toHaveCount(0); });
   const open = async () => { await page.getByRole("button", { name: "Folder Photos, Google Drive" }).click(); const team = { name: "File team.png, Google Drive" }; await expect(page.getByTestId("files-explorer").getByRole("img", team).or(page.getByTestId("files-explorer").getByRole("button", team))).toBeVisible(); };
   await audit(page, "list-folder", async () => { await expect(page.getByTestId("files-explorer")).toBeVisible(); }, open);

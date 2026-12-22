@@ -182,9 +182,9 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
       </header>
       <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
         <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" className="min-h-11" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup></div>
+          <InputGroupInput type="search" className="min-h-11" aria-label={t("search")} placeholder={unifiedPhone ? t("phoneSearch") : t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup></div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-          <NotificationsBell tenantId={tenantId} />
+          <NotificationsBell tenantId={tenantId} quiet={unifiedPhone} />
           <PhoneMoreSheet title={t("pageTitle")} label={t("moreActions")} actions={[
             { id: "import", label: t("import"), icon: Upload, onSelect: () => picker.current?.click(), hidden: !canWrite },
             { id: "drive", label: t("driveImport.button"), icon: CloudDownload, onSelect: () => setDriveOpen(true), hidden: !(canWrite && driveImport) },
@@ -215,7 +215,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
         <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
           id, label, active: id === "all" ? status === "active" && !favorites : id === "starred" ? favorites : status === id,
           onSelect: () => go({ ...view, favorites: id === "starred", status: id === "archived" || id === "trash" ? id : "active" }) }))} /></div>
-        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: list.docs.length })}</p>
+        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: list.docs.length })}</span></p>
       </div>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
@@ -236,6 +236,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
       </BreadcrumbList></Breadcrumb>
       {!searching && list.pinned.length > 0 && <section aria-label={t("favoritesRow")} data-docs-pinned><h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("favoritesRow")}</h2>
         <ul className="flex flex-wrap gap-2">{list.pinned.map((f) => <li key={f.id}><Link href={docHref(tenantId, f.id)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-card px-3 text-sm hover:bg-accent"><Star className="size-4 fill-current text-warning" aria-hidden="true" /><span className="max-w-48 truncate">{f.title || t("untitled")}</span></Link></li>)}</ul></section>}
+      <div className={unifiedPhone ? undefined : "space-y-6"} data-docs-content="">
       {!searching && children.length > 0 && (unifiedPhone
         ? <DocsUnifiedFolderList tenantId={tenantId} folders={children} subfoldersOf={subfoldersOf}
             canChangeFolder={(f) => manager || (canWrite && f.ownerId === list.userId)}
@@ -261,6 +262,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
               onTrash={(doc) => setDialog({ kind: "trashDoc", doc })}
               onRestore={(doc) => void call("PATCH", `/${doc.id}`, { trashed: false })} />
           : <DataTable label={t("title")} columns={columns} rows={rows} />}
+      </div>
     </PhoneListHead>
     <DragOverlay>{dragging ? <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 shadow-lg"><FileText className="size-4" aria-hidden="true" />{dragging.title || t("untitled")}</div> : null}</DragOverlay>
 
