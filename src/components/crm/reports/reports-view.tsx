@@ -11,10 +11,12 @@ import { ReportBarsCard } from "@/components/charts/lazy-charts";
 import { ReportPeriodTabs } from "@/components/crm/reports/report-period-tabs";
 import { ReportExportButton } from "@/components/crm/reports/report-export-button";
 import { ReportPhoneBar, type ReportExport } from "@/components/crm/reports/report-phone-bar";
-import { ReportsPhoneUnified } from "@/components/crm/reports/reports-phone-unified";
+import { ReportsPhoneUnified, type ReportLinks } from "@/components/crm/reports/reports-phone-unified";
 import { ReportStagesCard } from "@/components/crm/reports/report-stages-card";
 import { ReportStatCards, type ReportStat } from "@/components/crm/reports/report-stat-cards";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { Skeleton } from "@/components/ui/skeleton";
 import { reportSources, type ReportPeriod } from "@/lib/crm-reports";
 import type { CrmReport } from "@/server/crm-reports";
 
@@ -24,9 +26,10 @@ type State = { report: CrmReport; loading: boolean; failed: boolean };
  * CRM reports: read-only aggregates. Every figure comes from the reports route; a figure the server withheld (fewer than 5) arrives as null and is
  * shown as "Fewer than 5", never as zero. The period changes with one request; nothing else is sent.
  */
-export function ReportsView({ tenantId, initial }: { tenantId: string; initial: CrmReport }) {
+export function ReportsView({ tenantId, initial, links = { giving: null, projects: null } }: { tenantId: string; initial: CrmReport; links?: ReportLinks }) {
   const t = useTranslations("CrmReports"), format = useFormatter();
   const unifiedPhone = useUnifiedPhone();
+  const hydrated = useHydrated();
   const [period, setPeriod] = useState<ReportPeriod>(initial.period), [state, setState] = useState<State>({ report: initial, loading: false, failed: false });
   // The last (period, attempt) fetched; the server already rendered the first one. Keyed rather than a "first run" flag, so a repeated mount effect
   // (React StrictMode in development) does not refetch and dim a page that is already showing the right report.
@@ -84,13 +87,17 @@ export function ReportsView({ tenantId, initial }: { tenantId: string; initial: 
         sources={sources}
         quiet={quiet}
         exports={phoneExports}
+        links={links}
         onPeriod={choosePeriod}
         onRetry={() => setAttempt((count) => count + 1)}
       />
     );
   }
 
-  return <div className="flex flex-col gap-6" data-testid="reports-page" data-period={report.period} data-scope={report.scope} data-ready={ready ? "true" : undefined} aria-busy={!ready || undefined}>
+  // The first HTML cannot know the screen size: on the unified phone it shows a placeholder, never the wider report the list replaces.
+  return <>
+  {!hydrated && <div className="hidden space-y-3 [[data-unified-phone]_&]:max-lg:block" aria-hidden="true" data-reports-loading=""><Skeleton className="h-11 w-full" /><Skeleton className="h-24 w-full" /></div>}
+  <div className="flex flex-col gap-6 [[data-unified-phone]_&]:max-lg:hidden" data-testid="reports-page" data-period={report.period} data-scope={report.scope} data-ready={ready ? "true" : undefined} aria-busy={!ready || undefined}>
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 max-lg:sr-only">
       <div className="min-w-0">
         <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ChartColumn className="size-3.5" aria-hidden="true" />{t("crm")}</div>
@@ -120,5 +127,6 @@ export function ReportsView({ tenantId, initial }: { tenantId: string; initial: 
       <p>{t("footer.line", { start: dateTime(report.window.start, { dateStyle: "medium" }), end: dateTime(report.window.end, { dateStyle: "medium" }), time: dateTime(report.generatedAt, { timeStyle: "short" }), zone: report.timeZone })}</p>
       <p>{t("footer.small")} {t("footer.cases")}{contacts && ` ${t("footer.sources")}`}</p>
     </footer>
-  </div>;
+  </div>
+  </>;
 }

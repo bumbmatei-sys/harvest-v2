@@ -142,6 +142,8 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect((unifiedNavOn ? phoneTopRow(page) : page.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Email" })).toHaveAttribute("aria-current", "page");
   if (unifiedNavOn) await page.keyboard.press("Escape");
   await expect(page.getByTestId("list-title")).toHaveText("Inbox");
+  await expect(page.getByTestId("list-title")).toBeVisible();
+  expect((await page.getByTestId("list-title").boundingBox())!.height).toBeGreaterThan(10);
   await expect(page.getByRole("heading", { level: 1, name: "Email" })).not.toBeInViewport();
   await expect(rows.first()).toContainText("Sunday gathering final details");
   await expect(rows.first().getByTestId("starred-marker")).toBeVisible();
@@ -160,6 +162,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await check(page, "mail-folders", sheet);
   await sheet.getByTestId("folder-archive").click();
   await expect(page.getByTestId("list-title")).toHaveText("Archive");
+  await expect(page.getByTestId("list-title")).toBeInViewport();
   await expect(page.getByTestId("list-empty")).toBeVisible();
   await page.getByTestId("phone-folder-picker").click();
   await page.getByRole("dialog", { name: "Folders" }).getByTestId("folder-inbox").click();
@@ -167,7 +170,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
 
   // The search is always at the top (founder rule, 5 Dec 2026) and goes to the mailbox; the count line follows the list.
   expect(await phoneListOrderProblems(page, { chips: false })).toEqual([]);
-  await expect(page.locator("main [data-phone-count]")).toHaveText("Inbox · 5 conversations");
+  await expect(page.locator("main [data-phone-count]")).toHaveText("· 5 conversations");
   const search = page.getByRole("searchbox", { name: "Search email" });
   await search.fill("partnership"); await search.press("Enter");
   await expect(rows).toHaveCount(1);

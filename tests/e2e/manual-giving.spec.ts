@@ -270,8 +270,8 @@ test("recurring gifts: add, not recorded yet, settle by recording, the bell; sta
   // Phone (390): the recurring page.
   const phone = await phoneContext(browser, page);
   await phone.goto(`/workspaces/${tenant}/giving/recurring`);
-  // The phone list header (phone batch 1): search with the round add button, the status pills, the count; the desktop totals are dropped.
-  await expect(phone.locator("main [data-phone-count]")).toBeVisible();
+  // The phone list header (phone batch 1): search with the round add button, the status pills, the count (read out, not drawn, on the unified phone); the desktop totals are dropped.
+  await expect(phone.locator("main [data-phone-count]")).toHaveText("2 recurring givers");
   await expect(phone.locator("[data-recurring-summary]")).toBeHidden();
   await audit(phone, "recurring-390", true);
 

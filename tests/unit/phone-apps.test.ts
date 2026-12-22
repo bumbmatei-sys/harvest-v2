@@ -53,7 +53,7 @@ describe("personal dock and grid", () => {
     const { fixed, apps } = personal("/account/welcome");
     expect(fixed.map((app) => [app.id, app.href])).toEqual([["home", "/account/welcome"], ["discover", "/discover"], ["connect", "/account/connect"]]);
     const href = Object.fromEntries(apps.map((app) => [app.id, app.href]));
-    expect(href).toMatchObject({ prayer: "/account/prayer", churches: "/account/churches", calendar: "/account/calendar", saved: "/account/saved", communities: "/account/communities", serving: null });
+    expect(href).toMatchObject({ prayer: "/account/prayer", churches: "/account/churches", calendar: "/account/calendar", saved: "/account/saved", communities: "/account/communities", serving: "/account/serving" });
     expect(apps.find((app) => app.id === "communities")?.label).toBe("myCommunities");
   });
   it("keeps the reference's grid order, and pins only ids the profile accepts", () => {
@@ -64,7 +64,7 @@ describe("personal dock and grid", () => {
     expect(fixed.find((app) => app.id === "connect")?.pinnable).toBe(false);
   });
   it("marks the open screen as active", () => {
-    for (const [path, id] of [["/account/prayer", "prayer"], ["/account/churches", "churches"], ["/account/calendar", "calendar"], ["/account/saved", "saved"]] as const)
+    for (const [path, id] of [["/account/prayer", "prayer"], ["/account/churches", "churches"], ["/account/calendar", "calendar"], ["/account/saved", "saved"], ["/account/serving", "serving"]] as const)
       expect(personal(path).apps.filter((app) => app.active).map((app) => app.id), path).toEqual([id]);
     expect(personal("/account/connect").fixed.find((app) => app.id === "connect")?.active).toBe(true);
     expect(personal("/account/welcome").fixed.find((app) => app.id === "connect")?.active).toBe(false);
@@ -73,10 +73,10 @@ describe("personal dock and grid", () => {
     const shut = personal("/account/welcome", closedPersonalApps);
     expect(shut.fixed.map((app) => app.id)).toEqual(["home", "discover"]);
     const ids = shut.apps.map((app) => app.id);
-    for (const id of ["churches", "saved", "communities", "notes", "prayer", "calendar"]) expect(ids).not.toContain(id);
+    for (const id of ["churches", "saved", "communities", "notes", "prayer", "calendar", "serving"]) expect(ids).not.toContain(id);
     expect(ids).toContain("settings");
     const noTools = personal("/account/welcome", { ...open, tools: false }).apps.map((app) => app.id);
-    for (const id of ["notes", "prayer", "calendar"]) expect(noTools).not.toContain(id);
+    for (const id of ["notes", "prayer", "calendar", "serving"]) expect(noTools).not.toContain(id);
     for (const gate of ["connect", "churches", "saved", "communities"] as const) {
       const one = personal("/account/welcome", { ...open, [gate]: false });
       expect([...one.fixed, ...one.apps].map((app) => app.id), gate).not.toContain(gate);

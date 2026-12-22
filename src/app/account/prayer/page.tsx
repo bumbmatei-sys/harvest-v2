@@ -27,6 +27,7 @@ export default async function MyPrayers() {
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <PrayerScreen initial={rows} />
+    {/* The + sheet adds a prayer and refreshes the page: a new id list remounts the screen with it. */}
+    <PrayerScreen key={rows.map((row) => row.id).join()} initial={rows} />
   </DiscoverFrame>;
 }

@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listMyLearning } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
+import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,8 @@ export default async function MyLearning() {
   const session = await pageSession("personal"), t = await getTranslations("MyLearning");
   const courses = await listMyLearning(getDb(), session.user.id);
   // The free app's shell: the rail on desktop (Library current), the top bar and dock on phones (Library tab, Learning page).
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: "/account/learning" };
+  const create = unifiedNavEnabled() ? await freeCreateOptions(getDb(), session.user.id) : undefined;
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: "/account/learning", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
