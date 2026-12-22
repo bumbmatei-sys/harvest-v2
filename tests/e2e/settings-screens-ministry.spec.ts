@@ -74,6 +74,10 @@ test("public identity: the address shows /@handle, can be changed before publica
   await content(page).getByLabel("Description").fill("Public words.");
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe("Public words.");
   await open(page, tenant, "ministry/public");
+  // Looking creates no public page; choosing a handle does.
+  const peek = async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json()).handle as string | null;
+  await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue("");
+  expect(await peek()).toBeNull();
   await expect(content(page).getByText("Your unique Harvest address is shared across your public pages, events and giving links.")).toBeVisible();
   await expect(content(page).getByRole("button", { name: "Preview public page" })).toBeVisible();
   await expect(content(page).getByTestId("public-address")).toContainText("/@");
@@ -86,6 +90,7 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect(content(page).getByTestId("public-address")).toContainText(`/@${next}`);
   await content(page).getByRole("switch", { name: "Show ministry description" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.visibility).toBe("public");
+  await expect.poll(peek).toBe(next);
   await page.reload();
   await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
 });
