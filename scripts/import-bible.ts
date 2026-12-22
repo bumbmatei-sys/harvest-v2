@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq, sql } from "drizzle-orm";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
 import { z } from "zod";
 import type { Database } from "../src/db/request";
 import * as schema from "../src/db/schema";
@@ -68,8 +68,14 @@ export function assertPreviewEnvironment(env: Env) {
 /** The database must be on this machine or be the one recorded for that environment in docs/setup/neon-project.json. */
 export function assertPreviewTarget(connectionString: string, env: Env) {
   assertPreviewEnvironment(env);
-  const host = new URL(connectionString).hostname;
-  if (["localhost", "127.0.0.1", "[::1]"].includes(host)) return;
+  const address = new URL(connectionString);
+  // Any other option can send the connection somewhere else (host, port, options=endpoint=...), so none is accepted.
+  if (!["postgres:", "postgresql:"].includes(address.protocol) || [...address.searchParams.keys()].some((key) => key !== "sslmode" && key !== "channel_binding")) {
+    throw new Error("Preview publication takes a postgres:// address with sslmode and channel_binding only.");
+  }
+  // The host the driver will really use; nothing connects here.
+  const { host } = new Client({ connectionString });
+  if (["localhost", "127.0.0.1", "::1", "[::1]"].includes(host)) return;
   const recorded = PREVIEW_HOSTS[env.HARVEST_ENV as keyof typeof PREVIEW_HOSTS];
   // Neon's pooled address is the direct one with "-pooler" after the endpoint name.
   if (!recorded || host.replace(/^([^.]+)-pooler\./, "$1.") !== recorded) throw new Error("This database is not the one recorded for that environment.");

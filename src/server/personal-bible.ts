@@ -95,7 +95,7 @@ const refusedValue = (error: unknown) => /^2[23]/.test(String((error as { cause?
 export async function uploadBibleSaved(db: Database, userId: string, raw: unknown) {
   const { items } = upload.parse(raw), refused: string[] = [];
   let count = 0;
-  const refuse = (value: unknown) => { const id = (value as { id?: unknown } | null)?.id; if (typeof id === "string") refused.push(id.slice(0, 100)); };
+  const refuse = (value: unknown) => { const id = (value as { id?: unknown } | null)?.id; if (typeof id === "string") refused.push(id); };
   await withUser(db, userId, async (tx) => {
     // One upload at a time per person, so a repeated send cannot write a reflection twice.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bible-upload:${userId}`}, 0))`);

@@ -71,6 +71,15 @@ async function project(tx: Transaction, row: typeof bioPages.$inferSelect): Prom
     clicks: Object.fromEntries(counts.map((c) => [c.block, Number(c.clicks)])), pageViews: views.map(({ day, views }) => ({ day, views: suppressSmall(views) })), newMessages: Number(unread?.n ?? 0) };
 }
 
+/** The ministry's public handle for Settings rows: a read that creates nothing (no page, no reserved handle, no audit entry). Null while there is no page. */
+export async function peekBioHandle(db: Database, user: string, workspace: string): Promise<{ handle: string | null }> {
+  requireLinkInBioEnabled();
+  return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
+    const [row] = await tx.select({ handle: bioPages.handle }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
+    return { handle: row?.handle ?? null };
+  });
+}
+
 /** The ministry's page, created empty the first time an owner or admin opens the editor (handle from the ministry name, never colliding). */
 export async function getBioPage(db: Database, user: string, workspace: string): Promise<BioOwnerView> {
   requireLinkInBioEnabled();

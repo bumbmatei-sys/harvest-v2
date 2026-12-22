@@ -196,7 +196,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     <h1 className="sr-only">{label || t("title")}</h1>
     <article className="mx-auto max-w-[40rem] pb-6 break-words" style={style} {...swipe} data-reader-text="">
       {failed ? <BibleLoadError onRetry={() => { setFailed(false); setStart((value) => value && { ...value }); }} />
-        : !loaded.length ? <div className="space-y-4" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
+        : !loaded.length ? <div role="status" className="space-y-4" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
         : loaded.map((item) => item.chapter
           ? <ChapterText key={chapterKey(item.ref)} chapter={item.chapter} saved={item.saved} title={formatReference(item.ref)}
             selected={selected && sameChapter(selected.ref, item.ref) ? selected.verse : null} onVerse={(verse) => setSelected({ ref: item.ref, verse })} />

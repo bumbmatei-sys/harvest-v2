@@ -85,6 +85,9 @@ it("saves the good items around a refused one and says which were refused", asyn
   const at = "2026-12-01T10:00:00.000Z", good = (id: string, verse: number) => ({ id, kind: "bookmark", version: "KJV", range: { ...range, verse }, createdAt: at });
   const result = await uploadBibleSaved(f.db, user, { items: [good("one", 1), { ...good("bad", 2), range: { book: "XYZ", chapter: 1, verse: 1 } }, good("three", 3)] });
   expect(result).toEqual({ uploaded: 2, refused: ["bad"] });
+  // A refused id comes back whole, or the device could not match it and would send it for ever.
+  const long = "x".repeat(150);
+  expect(await uploadBibleSaved(f.db, user, { items: [good(long, 4)] })).toEqual({ uploaded: 0, refused: [long] });
   expect((await listBibleSaved(f.db, user)).map((item) => item.range.verse).sort()).toEqual([1, 3]);
   for (const bad of [{}, { items: "x" }, { items: [], userId: a }, { items: Array(501).fill(good("many", 1)) }]) expect(await status(uploadBibleSaved(f.db, user, bad))).toBe(400);
 });
