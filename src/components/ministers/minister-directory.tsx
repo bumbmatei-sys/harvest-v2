@@ -165,7 +165,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
 
     <PhoneSheet open={filtering} onOpenChange={setFiltering}>
       <PhoneSheetContent title={t("filters")} closeLabel={shell("phoneBack")} className="mx-auto max-h-[90dvh] max-w-md" data-minister-filters="">
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto pb-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-3 [&>*]:shrink-0">
           {canShortlist && <label htmlFor="ministers-shortlisted" className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">{t("onlyShortlisted")}
             <Switch id="ministers-shortlisted" checked={filters.shortlisted} onCheckedChange={(on) => setFilters({ ...filters, shortlisted: on })} /></label>}
           {select("role", t("role"), ministerRoles.map((role) => [role, profile(`roles.${role}`)] as const))}
@@ -175,10 +175,11 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
           {select("denomination", profile("denomination"), denominations.map((value) => [value, value] as const))}
           {words("skill", t("skill"))}
           <div>{check("available", t("availableNow"))}{check("travel", profile("travel"))}{check("online", profile("online"))}</div>
-          <div className="grid grid-cols-2 gap-3">
-            <Button type="button" variant="outline" className="min-h-11" disabled={!active} onClick={() => setFilters(none)}>{t("reset")}</Button>
-            <Button type="button" className="min-h-11" onClick={() => setFiltering(false)}>{t("done")}</Button>
-          </div>
+        </div>
+        {/* Stays at the sheet's foot; the list above scrolls under it. */}
+        <div className="grid shrink-0 grid-cols-2 gap-3 border-t pt-3">
+          <Button type="button" variant="outline" className="min-h-11" disabled={!active} onClick={() => setFilters(none)}>{t("reset")}</Button>
+          <Button type="button" className="min-h-11" onClick={() => setFiltering(false)}>{t("done")}</Button>
         </div>
       </PhoneSheetContent>
     </PhoneSheet>
