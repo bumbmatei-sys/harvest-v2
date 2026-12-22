@@ -5,6 +5,7 @@ import type { Database } from "../db/client";
 import { noteFolders as folders, personalNotes as notes } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
+import { noteSnippet } from "../lib/note-markdown";
 import { withUser } from "./tenancy";
 
 const id = z.string().uuid();
@@ -17,7 +18,7 @@ const fields = z.object({
   source: z.object({ kind: z.enum(["lesson", "event", "post"]), id }).strict().nullable(),
 }).partial();
 const command = z.discriminatedUnion("action", [
-  fields.extend({ action: z.literal("note") }).strict(),
+  fields.extend({ action: z.literal("note"), id: id.optional() }).strict(),
   fields.extend({ action: z.literal("save"), id, version }).strict(),
   z.object({ action: z.literal("delete"), id, version }).strict(),
   z.object({ action: z.literal("folder"), name }).strict(),
@@ -53,7 +54,9 @@ export function writeNote(db: Database, userId: string, raw: unknown) {
     }
     if (input.action === "note") {
       const { title = "", body = "", source, folderId, pinned } = input;
-      return (await tx.insert(notes).values({ userId, title, body, source, folderId, pinned }).returning(columns))[0];
+      const [made] = await tx.insert(notes).values({ userId, id: input.id, title, body, source, folderId, pinned }).onConflictDoNothing().returning(columns);
+      // The browser chooses the ID, so a create whose answer was lost finds its own note again instead of making a second.
+      return made ?? (await tx.select(columns).from(notes).where(and(eq(notes.userId, userId), eq(notes.id, input.id!))))[0];
     }
     const match = and(eq(notes.userId, userId), eq(notes.id, input.id), eq(notes.version, input.version));
     const [row] = input.action === "delete"
@@ -76,9 +79,20 @@ export function listNotes(db: Database, userId: string, query: URLSearchParams) 
     const lessons = folderId ? [] : (await tx.execute<{ data: Lesson[] }>(sql`select public.catalog_my_notes() as data`)).rows[0].data;
     const items = [...own.map(n => ({ ...n, kind: "note" })), ...lessons.map(n => ({
       ...n, title: n.lesson ?? "", kind: "lesson", pinned: false, id: n.lessonId,
-    }))].filter(n => [n.title, n.body].some(value => value.toLowerCase().includes(q.toLowerCase())));
+    }))]// Search reads the words, not the Markdown marks.
+      .filter(n => !q || [n.title, noteSnippet(n.body, Infinity)].some(value => value.toLowerCase().includes(q.toLowerCase())));
     items.sort((a, b) => Number(b.pinned) - Number(a.pinned) || (sort === "title" ? a.title.localeCompare(b.title)
       : (new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()) * (sort === "oldest" ? -1 : 1)) || a.id.localeCompare(b.id));
     return { folders: groups, notes: items };
+  });
+}
+
+/** One of the person's own notes with their folders, or null. */
+export function getNote(db: Database, userId: string, noteId: string) {
+  const parsed = id.safeParse(noteId);
+  return withUser(db, userId, async tx => {
+    const [note] = parsed.success ? await tx.select(columns).from(notes).where(and(eq(notes.userId, userId), eq(notes.id, parsed.data))) : [];
+    const groups = await tx.select({ id: folders.id, name: folders.name }).from(folders).where(eq(folders.userId, userId)).orderBy(folders.name);
+    return { note: note ?? null, folders: groups };
   });
 }

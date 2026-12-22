@@ -25,9 +25,11 @@ export function verifySyntheticSignature(body: Uint8Array, connection: Synthetic
   const expected = signSyntheticWebhook(body, connection.id, connection.signingKey, timestamp);
   return timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expected, "hex"));
 }
-export function readSyntheticConnections(): SyntheticConnection[] {
+export function readSyntheticConnections(env: Record<string, string | undefined> = process.env): SyntheticConnection[] {
+  // A test contract: refused on staging and on any production-like configuration, whatever is configured.
+  if (env.HARVEST_ENV === "staging" || [env.NODE_ENV, env.VERCEL_ENV, env.VERCEL_TARGET_ENV, env.HARVEST_ENV].includes("production")) return [];
   // Disabled unless explicitly configured; never fall back to a built-in key.
-  const raw = process.env.HARVEST_SYNTHETIC_WEBHOOKS;
+  const raw = env.HARVEST_SYNTHETIC_WEBHOOKS;
   if (!raw) return [];
   try {
     const connections = z.array(syntheticConnection).max(100).parse(JSON.parse(raw));

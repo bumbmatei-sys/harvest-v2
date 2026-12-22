@@ -1982,9 +1982,14 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
 
+
 ### Match: personal tools, Saved, Prayer, Churches (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal tool screens). `src/components/personal/tool-screen.tsx` is composed from existing parts only: shadcn `InputGroup`, `Collapsible` and `Button`, with the shared `PhoneListHead`, `PhoneMoreSheet` and `AppTile`. `src/components/account/saved-phone.tsx` adds `ChipRow`, shadcn `Card` (the Continue lesson card, a token gradient, no artwork), `EmptyState`, `Alert` and `PhoneSheet`. `prayer-screen.tsx` and `churches-screen.tsx` use the same tool-screen parts; the Churches "Plan a visit" form is shadcn `Field` and `Input` over the existing reminders route. Desktop Saved keeps its earlier layout.
+
+### Match: personal Calendar (22 Dec 2026)
+
+No new kit item. `src/components/calendar/personal-calendar.tsx` uses the personal tool-screen parts (search, ••• sheet, foldable group, rows, sheet panel) with shadcn `Button`, `Field`, `Input`, `Skeleton` and `Alert`; the week strip stays the earlier Harvest control. The screen reads `/api/account/calendar`, which already returns the reminders and prayed prayers of the #696 feed plus the events.
 
 Review changes (22 Dec): the founder mockup landscape moved from the onboarding scenes to `src/components/brand/landscape.tsx` (also used by the Continue lesson card); `ToolGroup` now wraps the Home's `HomeGroup`; the Answered tag is `StatusBadge`; Plan a visit is its own sheet (shadcn `Field`, `Input`, `Button`).
 
@@ -2031,3 +2036,14 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 ### Personal Create sheet (22 Dec 2026)
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
+
+
+Calendar review changes (22 Dec): + and ••• open the Personal event sheet (name, date, time), saved as a private reminder. A location needs a column that reminders do not have yet.
+
+## Personal Notes (22 Dec 2026)
+
+No new kit item and no kit code copied. Layout source: the Notes list in `docs/design/reference/navigation/nav-reference.html`. The list is the shared `ToolScreen` (search, ••• sheet with folders, All/Recent/Favorites chips) with the person's notes and lesson notes together; pinning is the Favorites filter. The editor (`src/components/notes/note-editor.tsx`) is the Docs editor surface in its `basic` form (only what Markdown keeps, no files or media) with its phone keyboard row and insert drawer, plus `PhoneSheet` for note actions and `ConfirmDialog`. Text is Markdown in the existing `body` column; no migration.
+
+### Area 4 match: People and Inbox on phones (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).

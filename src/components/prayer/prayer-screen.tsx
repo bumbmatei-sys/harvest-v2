@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { useApplicationSettings } from "@/components/personal/application-settings";
+import { PinButton } from "@/components/personal/pin-button";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { request } from "@/hooks/use-request";
@@ -101,6 +102,7 @@ export function PrayerScreen({ initial }: { initial: Row[] }) {
             onClick={() => void mark(current, { action: "prayed", day: prayed(current) ? null : day })}>{prayed(current) ? t("undoPrayed") : t("prayedToday")}</Button>}
           <Button type="button" variant="secondary" disabled={busy} className={sheetSecondary} onClick={() => void mark(current, { action: "answered", answered: !current.answeredAt })}>{current.answeredAt ? t("returnToActive") : t("markAnswered")}</Button>
           <Button type="button" variant="secondary" disabled={busy} className={sheetSecondary} onClick={() => { setError(""); setForm(current.id); }}>{t("editPrayer")}</Button>
+          <PinButton key={current.id} itemType="prayer" itemId={current.id} />
           <ConfirmDialog trigger={<Button type="button" variant="ghost" className="text-destructive h-12 w-full rounded-[13px] text-sm font-semibold">{t("deletePrayer")}</Button>}
             title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("deletePrayer")} cancelLabel={t("cancel")}
             onConfirm={async () => { const saved = await write({ action: "delete", id: current.id, version: current.version }); if (!saved) return error || t("deleteFailed"); setRows((list) => list.filter((row) => row.id !== current.id)); setOpenId(null); }} />
