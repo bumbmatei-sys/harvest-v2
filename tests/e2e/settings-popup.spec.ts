@@ -109,14 +109,15 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   // ---- Open from the profile menu; sections for an owner; the Profile form saves through the member-profile route ----------------------------
   await page.goto(`${base}/crm/people`); await ready(page);
   await openFromMenu(page);
+  await expect(page).toHaveURL(/[?&]settings=ministry/);
+  await expect(dialog(page).getByRole("tab", { name: "Ministry" })).toHaveAttribute("aria-selected", "true");
+  // The side list is the phone list's own rows: the ministry's first, the person's under Personal.
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Ministry details", "Public identity", "Branding", "Locations and service times", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Church network", "Referrals", "Plan and usage", "Billing", "Data management", "Activity and audit history", "Danger zone"]);
+  await sectionReady(page, "Ministry details");
+  await dialog(page).getByRole("tab", { name: "Personal" }).click();
   await expect(page).toHaveURL(/[?&]settings=profile/);
-  await expect(dialog(page).getByText("You", { exact: true })).toBeVisible();
-  await expect(sections(page).getByText("Ministry", { exact: true })).toBeVisible();
-  // Church network and Referrals are screens inside Connections (the church network is for owners only).
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry details", "Plan and usage", "Members and access", "Connections", "Module setup", "Data management", "Help and support"]);
-  await expect(page.getByRole("button", { name: /^Billing/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
-  await dialog(page).getByRole("button", { name: /^Community profiles/ }).click();
+  await dialog(page).locator("[data-settings-content]").getByRole("button", { name: /^Community profiles/ }).click();
   await expect(dialog(page).getByLabel("Display name")).toBeVisible();
   await dialog(page).getByLabel("Display name").fill("Pastor Dan");
   await dialog(page).getByLabel("Bio").fill("Leads the Thursday Bible study.");
@@ -140,15 +141,15 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await page.keyboard.press("ArrowDown");
   await expect(section(page, "Account")).toBeFocused(); await expect(section(page, "Account")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("ArrowDown");
-  await expect(section(page, "Appearance")).toHaveAttribute("aria-current", "page");
+  await expect(section(page, "Community profiles")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("ArrowDown");
-  await expect(section(page, "Notifications")).toHaveAttribute("aria-current", "page");
+  await expect(section(page, "Appearance")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("End");
-  await expect(section(page, "Help and support")).toBeFocused(); await expect(page).toHaveURL(/[?&]settings=help/);
+  await expect(section(page, "About Harvest")).toBeFocused(); await expect(page).toHaveURL(/[?&]settings=help(%2F|\/)soon(%2F|\/)about/);
   await page.keyboard.press("ArrowDown");
   await expect(section(page, "Profile")).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  await expect(section(page, "Help and support")).toBeFocused();
+  await expect(section(page, "About Harvest")).toBeFocused();
   await page.keyboard.press("Home");
   await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page"); await expect(page).toHaveURL(/[?&]settings=profile/);
   // Focus is trapped: Tab never leaves the dialog.
@@ -223,13 +224,14 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(nav.getByRole("link", { name: "Sender", exact: true })).toBeVisible();
   }
 
+  const PERSONAL = ["Profile", "Account", "Community profiles", "Appearance", "Notifications", "Language and region", "Calendar sync", "Privacy and permissions", "Security and devices", "Personal data", "My ministries", "Connected applications", "Help and support", "Terms and privacy", "About Harvest", "Sign out"];
   // ---- Roles: a member and a viewer see no Ministry group --------------------------------------------------------------------------------------------
   for (const role of ["admin", "member", "viewer"]) {
     const other = await member(browser, tenant, page, role);
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry details", "Members and access", "Connections", "Module setup", "Data management", "Help and support"] : ["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Saved items", "Help and support"]);
+    expect(names, role).toEqual(role === "admin" ? ["Ministry details", "Public identity", "Branding", "Locations and service times", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Referrals", "Data management", "Activity and audit history"] : PERSONAL);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");
@@ -296,20 +298,20 @@ test("Settings pop-up: Escape then an immediate reopen on a slow renderer opens 
       await page.getByRole("button", { name: "Account menu", exact: true }).click();
       await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
       await expect(dialog(page), `menu round ${round}`).toBeVisible();
-      await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
-      await expect(page).toHaveURL(/[?&]settings=profile/);
+      await expect(section(page, "Ministry details")).toHaveAttribute("aria-current", "page");
+      await expect(page).toHaveURL(/[?&]settings=ministry/);
       await section(page, "Module setup").click();
       await expect(page).toHaveURL(/[?&]settings=modules/);
       // The tightest case: the opener's URL write lands in the same task as the close, before the router has rendered either.
       await page.evaluate(() => {
         document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         const url = new URL(window.location.href);
-        url.searchParams.set("settings", "profile");
+        url.searchParams.set("settings", "connections");
         window.history.replaceState(null, "", url);
       });
       await expect(dialog(page), `same-task round ${round}`).toBeVisible();
-      await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
-      await expect(page).toHaveURL(/[?&]settings=profile/);
+      await expect(section(page, "Connections")).toHaveAttribute("aria-current", "page");
+      await expect(page).toHaveURL(/[?&]settings=connections/);
       await section(page, "Module setup").click();
       await expect(page).toHaveURL(/[?&]settings=modules/);
     }

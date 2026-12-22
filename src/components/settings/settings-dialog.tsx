@@ -4,7 +4,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { phoneSettingsQuery, sectionsForContext, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
+import { phoneSettingsQuery, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,11 +13,11 @@ import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { navEntries, visibleTo } from "@/lib/navigation";
-import { SettingsHome } from "@/components/settings/settings-home";
+import { SettingsHome, useRootRows } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { ReferenceChrome } from "@/components/settings/settings-list";
 import { SettingsHeader } from "@/components/settings/settings-header";
-import { SettingsNav } from "@/components/settings/settings-nav";
+import { rowKey, SettingsSideList } from "@/components/settings/settings-side-list";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { isSocialPlatform } from "@/lib/social/platforms";
 import { platformLabels } from "@/lib/social/labels";
@@ -57,34 +57,45 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
   // The view (Ministry or Personal) the list shows: a ministry's, while one is open; a section of the other view opens that view, so a deep link or a search result lands where it belongs.
   const [itemTitle, setItemTitle] = useState<string | null>(null), hasMinistry = sections.some((item) => item.group === "ministry"), [chosen, setChosen] = useState<SettingsContext>(hasMinistry ? "ministry" : "personal"), [searching, setSearching] = useState(false);
   const current = sections.find((item) => item.id === section);
-  const view: SettingsContext = !hasMinistry ? "personal" : current?.group === "activity" ? "personal" : current?.group === "ministry" ? "ministry" : chosen;
-  const shown = sectionsForContext(sections, view);
+  const { groups: ministryRows } = useRootRows({ sections, view: "ministry", shell, hints: false }), { groups: personalRows } = useRootRows({ sections, view: "personal", shell, hints: false });
+  // The open page decides the view (a deep link or a search result lands in its own list); the phone's root list keeps the chosen tab. A "coming soon" page
+  // belongs to the list its row is on.
+  const soonInMinistry = soon !== null && ministryRows.some((group) => group.rows.some((row) => row.id === soon));
+  const view: SettingsContext = !hasMinistry ? "personal" : list || !current ? chosen : current.group === "ministry" || soonInMinistry ? "ministry" : "personal";
   // Unsaved edits in a panel: closing the pop-up or opening another section first asks, so a stray Escape or click cannot drop them.
   // The flag lives in a ref as well as state: a panel reports it from an effect, so a key press right after typing (Escape) must still see the edit, not last render's value.
   const dirtyRef = useRef(false), [pending, setPending] = useState<(() => void) | null>(null);
   const setDirty = useCallback((next: boolean) => { dirtyRef.current = next; }, []);
   const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, []);
+  // On a wide screen choosing a view opens its first section, so the list and the content always belong together.
+  const listed = (view === "ministry" ? ministryRows : personalRows).flatMap((group) => group.rows).map(rowKey);
+  function showView(next: SettingsContext) {
+    setChosen(next);
+    const first = (next === "ministry" ? ministryRows : personalRows).flatMap((group) => group.rows).map(rowKey).find((key) => key !== null);
+    if (first && next !== view) guard(() => onSection(first));
+  }
   return <SettingsUnsaved.Provider value={setDirty}><ReferenceChrome.Provider value><Dialog open={open} onOpenChange={(next) => { if (!next) guard(onClose); }}>
     <DialogContent data-settings-dialog data-settings-view={list ? "list" : detail ? "section" : undefined} showCloseButton={!phone} onCloseAutoFocus={onCloseAutoFocus}
       // Opens like a native screen: focus rests on the screen itself, not on its first row or tab (which would show a focus frame after a mouse click).
       onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
       className={cn("st-root outline-none top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] [&>[data-slot=dialog-close]]:top-[calc(0.25rem+env(safe-area-inset-top))] [&>[data-slot=dialog-close]]:right-[calc(0.25rem+env(safe-area-inset-right))] md:[&>[data-slot=dialog-close]]:top-1 md:[&>[data-slot=dialog-close]]:right-1 sm:max-w-none md:p-0 md:top-[50%] md:left-[50%] md:h-[min(40rem,calc(100dvh-4rem))] md:w-full md:max-w-4xl md:translate-x-[-50%] md:translate-y-[-50%] md:flex-row md:rounded-lg md:border flex", detail && "pt-0")}>
       {phone ? <DialogHeader className="sr-only"><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{t("description")}</DialogDescription></DialogHeader>
-        : <div className="flex shrink-0 flex-col border-b bg-muted/40 md:w-60 md:border-b-0 md:border-e">
+        : <div className="flex shrink-0 flex-col border-b bg-muted/40 md:w-64 md:border-b-0 md:border-e">
           <DialogHeader className="px-4 pt-3 pe-14 md:px-5 md:pt-5 md:pe-5"><DialogTitle className="text-lg">{t("title")}</DialogTitle>
             <DialogDescription className="sr-only">{t("description")}</DialogDescription></DialogHeader>
           <div className="flex items-center gap-1 px-2 md:px-3">
-            {hasMinistry && <SettingsViewTabs view={view} onView={setChosen} className="flex-1" />}
+            {hasMinistry && <SettingsViewTabs view={view} onView={showView} className="flex-1" />}
             <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-9" aria-label={t("search.open")} onClick={() => setSearching(true)}><Search aria-hidden="true" className="size-4" /></Button>
           </div>
-          <SettingsNav sections={shown} section={section} onSection={(next) => { if (next !== section) guard(() => onSection(next)); }} />
+          <SettingsSideList sections={sections} view={view} shell={shell} current={section && (soon ? `help/soon/${soon}` : screen ? `${section}/${screen}` : section)}
+            onSelect={(next) => guard(() => onSection(next))} />
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={(next) => { setRootKey(next); onSection(next); }} /></div>}
       {detail && section && <SettingsHeader title={soon ? t(`rootRows.${soon}`) : item && itemTitle ? itemTitle : item && section === "connections" && isSocialPlatform(item) ? platformLabels[item] : item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={soon ? t("home.back") : item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen && !fromRoot ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(soon ? settingsHome : item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : (screen && !fromRoot) || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
-          {!phone && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
+          {!phone && screen && !listed.includes(soon ? `help/soon/${soon}` : `${section}/${screen}`) && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
           <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{soon ? t(`rootRows.${soon}`) : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
           {section === "profile" && !screen && <ProfilePage communities={shell.settings.communities?.length ?? null} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "account" && !screen && <AccountPage accountId={shell.settings.accountId} onOpen={(key) => guard(() => onSection(key))} />}
