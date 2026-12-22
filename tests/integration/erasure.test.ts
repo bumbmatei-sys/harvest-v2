@@ -14,7 +14,7 @@ let fixture: Awaited<ReturnType<typeof testDatabase>>, tenantA: string, tenantB:
 let restrictedRoleCreated = false;
 const proof = { channel: "email", status: "granted", purpose: "marketing", noticeVersion: "notice-v1", source: "Private Person private@example.test", evidence: "+49123456789 @private private note", occurredAt: "2026-10-01T12:30:00Z" } as const;
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(["eraser-a", "eraser-b", "member", "viewer"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
   tenantA = (await createWorkspace(fixture.db, "eraser-a", "Erasure A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "eraser-b", "Erasure B")).tenantId;
