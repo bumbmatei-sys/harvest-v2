@@ -19854,7 +19854,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -38877,6 +38877,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "report_resolved_at": {
+          "name": "report_resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -39050,7 +39056,7 @@
         },
         "inquiry_shape": {
           "name": "inquiry_shape",
-          "value": "\"inquiries\".\"status\" in ('sent','accepted','declined','withdrawn') and char_length(\"inquiries\".\"message\") between 1 and 1000 and char_length(\"inquiries\".\"reply\") <= 1000 and char_length(\"inquiries\".\"role\") <= 80 and char_length(\"inquiries\".\"place\") <= 120 and (\"inquiries\".\"ends_on\" is null or \"inquiries\".\"starts_on\" <= \"inquiries\".\"ends_on\")"
+          "value": "\"inquiries\".\"status\" in ('sent','accepted','declined','withdrawn') and (\"inquiries\".\"status\" = 'withdrawn' or char_length(\"inquiries\".\"message\") >= 1) and char_length(\"inquiries\".\"message\") <= 1000 and char_length(\"inquiries\".\"reply\") <= 1000 and char_length(\"inquiries\".\"role\") <= 80 and char_length(\"inquiries\".\"place\") <= 120 and (\"inquiries\".\"ends_on\" is null or \"inquiries\".\"starts_on\" <= \"inquiries\".\"ends_on\")"
         }
       },
       "isRLSEnabled": false
@@ -39541,6 +39547,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "denomination": {
+          "name": "denomination",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "denomination_other": {
+          "name": "denomination_other",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "travel": {
           "name": "travel",
           "type": "boolean",
@@ -39678,6 +39696,10 @@
         "minister_profile_lengths": {
           "name": "minister_profile_lengths",
           "value": "char_length(\"minister_profiles\".\"display_name\") <= 80 and (\"minister_profiles\".\"visibility\" = 'hidden' or \"minister_profiles\".\"paused\" or char_length(\"minister_profiles\".\"display_name\") >= 1) and char_length(\"minister_profiles\".\"about\") <= 1000 and char_length(\"minister_profiles\".\"experience\") <= 1500 and coalesce(char_length(\"minister_profiles\".\"region\") <= 60, true)\n    and cardinality(\"minister_profiles\".\"roles\") <= 9 and cardinality(\"minister_profiles\".\"skills\") <= 12 and cardinality(\"minister_profiles\".\"languages\") <= 10 and cardinality(\"minister_profiles\".\"terms\") <= 3"
+        },
+        "minister_profile_denomination": {
+          "name": "minister_profile_denomination",
+          "value": "coalesce(\"minister_profiles\".\"denomination\" in ('Non-denominational','Baptist','Pentecostal','Charismatic','Evangelical','Methodist','Presbyterian','Lutheran','Anglican','Reformed','Adventist','Orthodox','Catholic','Other'), true) and (\"minister_profiles\".\"denomination_other\" is null or (coalesce(\"minister_profiles\".\"denomination\", '') = 'Other' and char_length(\"minister_profiles\".\"denomination_other\") <= 60))"
         },
         "minister_profile_roles": {
           "name": "minister_profile_roles",

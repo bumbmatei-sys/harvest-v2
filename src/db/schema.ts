@@ -6027,10 +6027,11 @@ export const inquiries = pgTable("inquiries", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   reportReason: text("report_reason", { enum: ["impersonation", "false_information", "inappropriate", "safety", "other"] }),
   reportedAt: timestamp("reported_at", { withTimezone: true }),
+  reportResolvedAt: timestamp("report_resolved_at", { withTimezone: true }),
 }, (t) => [
   check("inquiry_receiver", sql`(${t.churchId} is null) <> (${t.ministerId} is null)`),
   check("inquiry_sender", sql`(${t.ministerId} is not null) = (${t.senderTenantId} is not null) and (${t.churchId} is not null) = (${t.purpose} is not null)`),
-  check("inquiry_shape", sql`${t.status} in ('sent','accepted','declined','withdrawn') and char_length(${t.message}) between 1 and 1000 and char_length(${t.reply}) <= 1000 and char_length(${t.role}) <= 80 and char_length(${t.place}) <= 120 and (${t.endsOn} is null or ${t.startsOn} <= ${t.endsOn})`),
+  check("inquiry_shape", sql`${t.status} in ('sent','accepted','declined','withdrawn') and (${t.status} = 'withdrawn' or char_length(${t.message}) >= 1) and char_length(${t.message}) <= 1000 and char_length(${t.reply}) <= 1000 and char_length(${t.role}) <= 80 and char_length(${t.place}) <= 120 and (${t.endsOn} is null or ${t.startsOn} <= ${t.endsOn})`),
   uniqueIndex("inquiries_one_open_invitation").on(t.senderTenantId, t.ministerId).where(sql`${t.status} = 'sent' and ${t.ministerId} is not null`),
   uniqueIndex("inquiries_one_open_contact").on(t.senderId, t.churchId).where(sql`${t.status} = 'sent' and ${t.churchId} is not null`),
   index("inquiries_church").on(t.churchId, t.createdAt),

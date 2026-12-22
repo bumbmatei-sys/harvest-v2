@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 844 |
-| Role matrix | 743 |
-| Not covered by ministry roles | 101 |
+| Explicit API methods | 846 |
+| Role matrix | 744 |
+| Not covered by ministry roles | 102 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -117,7 +117,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/home-church` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/account/home-prefs` | GET, PUT | GET, PUT |
 | `/api/account/inquiries` | GET | GET |
-| `/api/account/inquiries/[inquiryId]` | POST | POST |
+| `/api/account/inquiries/[inquiryId]` | POST, DELETE | POST, DELETE |
 | `/api/account/learning` | GET | GET |
 | `/api/account/minister-profile` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/account/ministers` | GET | GET |
@@ -286,6 +286,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/giving/ministries/[tenantId]/standing` | POST | — |
 | `/api/platform/giving/reports` | GET | — |
 | `/api/platform/giving/reports/[id]/resolve` | POST | — |
+| `/api/platform/inquiries/[inquiryId]/resolution` | PUT | — |
 | `/api/platform/inquiries/reports` | GET | — |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | — |
 | `/api/platform/ministers/reports` | GET | — |
@@ -768,6 +769,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/church-referrals` | GET, PATCH | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/[tenantId]/verification` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/queue` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/inquiries/[inquiryId]/resolution` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/inquiries/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/reports` | GET | Platform staff and platform-scoped authorization |

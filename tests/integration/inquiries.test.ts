@@ -75,8 +75,11 @@ it("reports and blocks without telling the church it was blocked", async () => {
   expect(await invite(pastor, church, minister, "Second")).toBe("sent");
   const received = (await mine(listed)).received.find((row) => row.status === "sent")!;
   expect(await act(listed, received.id, "report", "", "safety")).toBe(true);
-  expect(await run<unknown[]>(staff, sql`select public.platform_inquiry_reports() as v`)).toHaveLength(1);
-  await expect(run(pastor, sql`select public.platform_inquiry_reports() as v`)).rejects.toThrow();
+  expect(await run<unknown[]>(staff, sql`select public.platform_inquiry_reports(null, null) as v`)).toHaveLength(1);
+  await expect(run(pastor, sql`select public.platform_inquiry_resolve(${received.id}::uuid) as v`)).rejects.toThrow();
+  expect(await run<boolean>(staff, sql`select public.platform_inquiry_resolve(${received.id}::uuid) as v`)).toBe(true);
+  expect(await run<unknown[]>(staff, sql`select public.platform_inquiry_reports(null, null) as v`)).toHaveLength(0);
+  await expect(run(pastor, sql`select public.platform_inquiry_reports(null, null) as v`)).rejects.toThrow();
   expect(await act(listed, received.id, "block")).toBe(true);
   expect((await mine(listed)).received).toEqual([]);
   expect(await invite(pastor, church, minister, "Third")).toBe("unavailable");
@@ -96,7 +99,34 @@ it("lets a person ask a listed church, sharing the address only on request, and 
   const second = (await inbox(pastor, church))!.find((row) => row.status === "sent")!;
   expect(second.email).toBe(`${asker}@example.invalid`);
   expect(await run<boolean>(pastor, sql`select public.inquiry_church_block(${church}::uuid, ${second.id}::uuid) as v`)).toBe(true);
-  expect(await contact(asker, church)).toBe("unavailable");
+  // Blocked: the same answer as a church that cannot receive anything.
+  expect(await contact(asker, church)).toBe("missing");
+});
+
+it("lets only the writer take a request back, with its words and address gone at once", async () => {
+  const late = "iq-late";
+  await f.db.insert(users).values({ id: late, name: late, email: `${late}@example.invalid` });
+  expect(await contact(late, church, true)).toBe("sent");
+  const [row] = (await mine(late)).sent as { id: string }[];
+  const withdraw = (user: string) => run<boolean>(user, sql`select public.inquiry_mine_withdraw(${row.id}::uuid) as v`);
+  expect(await withdraw(asker)).toBe(false);
+  expect(await withdraw(late)).toBe(true);
+  expect((await mine(late)).sent).toEqual([]);
+  expect((await inbox(pastor, church))!.some((item) => item.id === row.id)).toBe(false);
+  expect((await f.admin.query("select message, sender_email, status from inquiries where id = $1", [row.id])).rows[0]).toEqual({ message: "", sender_email: "", status: "withdrawn" });
+});
+
+it("does not treat a collaborator's grants as an owner or admin, and keeps an invitation's answer out of its writer's export", async () => {
+  const helper = "iq-helper";
+  await f.db.insert(users).values({ id: helper, name: helper, email: `${helper}@example.invalid` });
+  await f.admin.query("insert into workspace_members(tenant_id, user_id, role_id) values ($1, $2, 'collaborator')", [church, helper]);
+  await f.admin.query("insert into workspace_member_access(tenant_id, user_id, area, level, granted_by) values ($1,$2,'settings','manage',$3), ($1,$2,'crm','view',$3)", [church, helper, pastor]);
+  expect(await inbox(helper, church)).toBeNull();
+  expect(await invitations(helper, church)).toBeNull();
+  expect(await invite(helper, church, minister)).toBe("missing");
+  const written = JSON.stringify(await run(pastor, sql`select public.account_export() as v`));
+  expect(written).toContain("Please preach");
+  expect(written).not.toContain("Gladly");
 });
 
 it("gives the app role no direct way to the tables", async () => {
@@ -109,6 +139,7 @@ it("exports and deletes with the account, and ages out", async () => {
   expect(data.match(/"kind":"sent"/g)).toHaveLength(2);
   await run(asker, sql`select public.account_delete('DELETE') as v`);
   await run(listed, sql`select public.account_delete('DELETE') as v`);
+  await run("iq-late", sql`select public.account_delete('DELETE') as v`);
   expect((await f.admin.query("select count(*)::int as n from inquiries")).rows[0].n).toBe(0);
   expect((await f.admin.query("select count(*)::int as n from inquiry_blocks")).rows[0].n).toBe(0);
   expect(await invite(pastor, church, silent)).toBe("unavailable");

@@ -75,6 +75,13 @@ export async function myInquiries(db: Database, userId: string) {
   return withUser(db, userId, (tx) => value<MyInquiries>(tx, sql`select public.inquiry_mine() as v`));
 }
 
+export async function withdrawMyInquiry(db: Database, userId: string, inquiryId: string) {
+  open(churchDirectoryListingEnabled());
+  const id = uuid(inquiryId);
+  if (!(await withUser(db, userId, (tx) => value<boolean>(tx, sql`select public.inquiry_mine_withdraw(${id}::uuid) as v`)))) throw missing();
+  return { withdrawn: true };
+}
+
 export async function actOnInvitation(db: Database, userId: string, inquiryId: string, body: unknown) {
   open(ministerDirectoryEnabled());
   const id = uuid(inquiryId), { action, reply, reason } = invitationAction.parse(body);

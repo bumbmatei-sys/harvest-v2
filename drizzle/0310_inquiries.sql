@@ -19,9 +19,10 @@ CREATE TABLE "inquiries" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"report_reason" text,
 	"reported_at" timestamp with time zone,
+	"report_resolved_at" timestamp with time zone,
 	CONSTRAINT "inquiry_receiver" CHECK (("inquiries"."church_id" is null) <> ("inquiries"."minister_id" is null)),
 	CONSTRAINT "inquiry_sender" CHECK (("inquiries"."minister_id" is not null) = ("inquiries"."sender_tenant_id" is not null) and ("inquiries"."church_id" is not null) = ("inquiries"."purpose" is not null)),
-	CONSTRAINT "inquiry_shape" CHECK ("inquiries"."status" in ('sent','accepted','declined','withdrawn') and char_length("inquiries"."message") between 1 and 1000 and char_length("inquiries"."reply") <= 1000 and char_length("inquiries"."role") <= 80 and char_length("inquiries"."place") <= 120 and ("inquiries"."ends_on" is null or "inquiries"."starts_on" <= "inquiries"."ends_on"))
+	CONSTRAINT "inquiry_shape" CHECK ("inquiries"."status" in ('sent','accepted','declined','withdrawn') and ("inquiries"."status" = 'withdrawn' or char_length("inquiries"."message") >= 1) and char_length("inquiries"."message") <= 1000 and char_length("inquiries"."reply") <= 1000 and char_length("inquiries"."role") <= 80 and char_length("inquiries"."place") <= 120 and ("inquiries"."ends_on" is null or "inquiries"."starts_on" <= "inquiries"."ends_on"))
 );
 --> statement-breakpoint
 CREATE TABLE "inquiry_blocks" (
@@ -113,8 +114,11 @@ DECLARE actor text := nullif(current_setting('app.user_id', true), ''); prior te
 BEGIN
   PERFORM set_config('app.inquiries', 'on', true);
   SELECT coalesce(jsonb_agg(v.item), '[]') INTO result FROM (
-    SELECT (to_jsonb(i) - ARRAY['id','sender_id','report_reason','reported_at']) || jsonb_build_object('kind', 'sent') AS item FROM public.inquiries i WHERE i.sender_id = actor
-    UNION ALL SELECT (to_jsonb(i) - ARRAY['id','sender_id','sender_email']) || jsonb_build_object('kind', 'received') FROM public.inquiries i
+    SELECT (to_jsonb(i) - (ARRAY['id','sender_id','report_reason','reported_at','report_resolved_at']
+      -- An invitation is the church's: what happened to it afterwards is not part of the writer's own data.
+      || CASE WHEN i.sender_tenant_id IS NULL THEN ARRAY[]::text[] ELSE ARRAY['reply','status','answered_at'] END)) || jsonb_build_object('kind', 'sent') AS item
+      FROM public.inquiries i WHERE i.sender_id = actor
+    UNION ALL SELECT (to_jsonb(i) - ARRAY['id','sender_id','sender_email','report_resolved_at']) || jsonb_build_object('kind', 'received') FROM public.inquiries i
       JOIN public.minister_profiles m ON m.id = i.minister_id WHERE m.user_id = actor
     UNION ALL SELECT jsonb_build_object('kind', 'block', 'ministryId', b.blocked_tenant_id, 'createdAt', b.created_at) FROM public.inquiry_blocks b WHERE b.blocker_user_id = actor) v;
   PERFORM set_config('app.inquiries', coalesce(prior, ''), true);
@@ -130,8 +134,8 @@ BEGIN
   church := public.minister_viewer(p_tenant);
   PERFORM set_config('app.inquiries', 'on', true);
   IF church IS DISTINCT FROM true THEN RETURN NULL; END IF;
-  SELECT public.access_role(p_tenant, actor, 'settings', m.role_id) IN ('owner', 'admin') INTO allowed
-    FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor;
+  -- The role itself: access_role() reads a collaborator's "manage" grant as 'admin', and these messages are not theirs.
+  SELECT m.role_id IN ('owner', 'admin') INTO allowed FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor;
   IF allowed IS DISTINCT FROM true THEN RETURN NULL; END IF;
   SELECT n.value #>> '{}' INTO name FROM public.ministry_profile_fields n WHERE n.tenant_id = p_tenant AND n.field = 'name' AND n.visibility = 'public';
   RETURN name;
@@ -219,8 +223,9 @@ BEGIN
   PERFORM set_config('app.inquiries', 'on', true);
   IF listed THEN
     PERFORM pg_advisory_xact_lock(hashtextextended('inquiry:' || actor, 0));
+    -- A blocked person gets the answer anyone gets when a request cannot be delivered.
     IF EXISTS (SELECT FROM public.inquiry_blocks b WHERE b.blocker_tenant_id = p_tenant AND b.blocked_user_id = actor) THEN
-      outcome := 'unavailable';
+      outcome := 'missing';
     ELSIF EXISTS (SELECT FROM public.inquiries i WHERE i.sender_id = actor AND i.church_id = p_tenant AND i.status = 'sent') THEN
       outcome := 'pending';
     ELSIF (SELECT count(*) FROM public.inquiries i WHERE i.sender_id = actor AND i.church_id IS NOT NULL AND i.created_at > now() - interval '1 day') >= 10 THEN
@@ -242,7 +247,7 @@ BEGIN
   IF public.inquiry_church_actor(p_tenant) IS NOT NULL THEN
     SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'name', i.sender_name, 'email', nullif(i.sender_email, ''), 'purpose', i.purpose,
       'message', i.message, 'status', i.status, 'reply', i.reply, 'createdAt', i.created_at) ORDER BY i.created_at DESC, i.id), '[]')
-    INTO result FROM (SELECT * FROM public.inquiries WHERE church_id = p_tenant ORDER BY created_at DESC, id LIMIT 100) i;
+    INTO result FROM (SELECT * FROM public.inquiries WHERE church_id = p_tenant AND status <> 'withdrawn' ORDER BY created_at DESC, id LIMIT 100) i;
   END IF;
   PERFORM public.inquiry_close();
   RETURN result;
@@ -290,12 +295,13 @@ BEGIN
     'received', coalesce((SELECT jsonb_agg(jsonb_build_object('id', i.id, 'name', i.sender_name, 'role', i.role, 'message', i.message,
         'startsOn', i.starts_on, 'endsOn', i.ends_on, 'online', i.online, 'place', i.place, 'status', i.status, 'reply', i.reply,
         'reported', i.reported_at IS NOT NULL, 'createdAt', i.created_at) ORDER BY i.created_at DESC, i.id)
-      FROM public.inquiries i JOIN public.minister_profiles m ON m.id = i.minister_id
-      WHERE m.user_id = actor AND i.status <> 'withdrawn'
-        AND NOT EXISTS (SELECT FROM public.inquiry_blocks b WHERE b.blocker_user_id = actor AND b.blocked_tenant_id = i.sender_tenant_id)), '[]'),
+      FROM (SELECT x.* FROM public.inquiries x JOIN public.minister_profiles m ON m.id = x.minister_id
+        WHERE m.user_id = actor AND x.status <> 'withdrawn'
+          AND NOT EXISTS (SELECT FROM public.inquiry_blocks b WHERE b.blocker_user_id = actor AND b.blocked_tenant_id = x.sender_tenant_id)
+        ORDER BY x.created_at DESC, x.id LIMIT 100) i), '[]'),
     'sent', coalesce((SELECT jsonb_agg(jsonb_build_object('id', i.id, 'ministryId', i.church_id, 'purpose', i.purpose, 'message', i.message,
         'status', i.status, 'reply', i.reply, 'createdAt', i.created_at) ORDER BY i.created_at DESC, i.id)
-      FROM public.inquiries i WHERE i.sender_id = actor AND i.church_id IS NOT NULL), '[]'))
+      FROM (SELECT * FROM public.inquiries WHERE sender_id = actor AND church_id IS NOT NULL AND status <> 'withdrawn' ORDER BY created_at DESC, id LIMIT 100) i), '[]'))
   INTO result WHERE actor IS NOT NULL;
   PERFORM public.inquiry_close();
   RETURN result;
@@ -332,7 +338,7 @@ BEGIN
   RETURN done;
 END $$;
 --> statement-breakpoint
-CREATE FUNCTION public.platform_inquiry_reports() RETURNS jsonb
+CREATE FUNCTION public.platform_inquiry_reports(p_after_at timestamptz, p_after uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb;
 BEGIN
@@ -343,18 +349,56 @@ BEGIN
   PERFORM set_config('app.inquiries', 'on', true);
   SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'ministryId', i.sender_tenant_id, 'name', i.sender_name, 'reason', i.report_reason,
     'message', i.message, 'reportedAt', i.reported_at) ORDER BY i.reported_at, i.id), '[]')
-  INTO result FROM (SELECT * FROM public.inquiries WHERE reported_at IS NOT NULL ORDER BY reported_at, id LIMIT 100) i;
+  INTO result FROM (SELECT * FROM public.inquiries WHERE reported_at IS NOT NULL AND report_resolved_at IS NULL
+    AND (p_after IS NULL OR (reported_at, id) > (p_after_at, p_after)) ORDER BY reported_at, id LIMIT 101) i;
   PERFORM public.inquiry_close();
   PERFORM public.platform_staff_log(actor, 'minister_directory.reports', 'queue', 'inquiries', NULL);
   RETURN result;
 END $$;
 --> statement-breakpoint
+CREATE FUNCTION public.platform_inquiry_resolve(p_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); changed integer;
+BEGIN
+  PERFORM public.blog_scope_clear();
+  PERFORM public.account_self_reset();
+  PERFORM public.community_definer_reset();
+  IF public.platform_staff_role(actor) IS DISTINCT FROM 'admin' THEN RAISE EXCEPTION 'not staff' USING ERRCODE = 'P0001'; END IF;
+  PERFORM set_config('app.inquiries', 'on', true);
+  UPDATE public.inquiries SET report_resolved_at = now() WHERE id = p_id AND reported_at IS NOT NULL AND report_resolved_at IS NULL;
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  PERFORM public.inquiry_close();
+  IF changed = 0 THEN RETURN false; END IF;
+  PERFORM public.platform_staff_log(actor, 'minister_directory.reports', 'inquiry', p_id::text, NULL);
+  RETURN true;
+END $$;
+--> statement-breakpoint
+-- The person takes back what they asked a church: the words and the address go at once. The row stays, empty, so it still counts for the daily limit.
+CREATE FUNCTION public.inquiry_mine_withdraw(p_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); changed integer;
+BEGIN
+  IF actor IS NULL OR NOT public.account_lock_present(actor) THEN RETURN false; END IF;
+  PERFORM public.blog_scope_clear();
+  PERFORM public.account_self_reset();
+  PERFORM public.community_definer_reset();
+  PERFORM set_config('app.user_id', actor, true);
+  PERFORM set_config('app.inquiries', 'on', true);
+  UPDATE public.inquiries SET status = 'withdrawn', message = '', sender_email = '', reply = '', answered_at = now()
+    WHERE id = p_id AND sender_id = actor AND church_id IS NOT NULL AND status <> 'withdrawn';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  PERFORM public.inquiry_close();
+  RETURN changed > 0;
+END $$;
+--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.inquiry_export(), public.inquiry_invite(uuid, uuid, jsonb), public.inquiry_invitations(uuid), public.inquiry_withdraw(uuid, uuid),
   public.inquiry_church_send(uuid, text, text, boolean), public.inquiry_church_list(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
-  public.inquiry_church_block(uuid, uuid), public.inquiry_mine(), public.inquiry_mine_act(uuid, text, text, text), public.platform_inquiry_reports() FROM PUBLIC;
+  public.inquiry_church_block(uuid, uuid), public.inquiry_mine(), public.inquiry_mine_act(uuid, text, text, text), public.inquiry_mine_withdraw(uuid),
+  public.platform_inquiry_reports(timestamptz, uuid), public.platform_inquiry_resolve(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.inquiry_invite(uuid, uuid, jsonb), public.inquiry_invitations(uuid), public.inquiry_withdraw(uuid, uuid),
   public.inquiry_church_send(uuid, text, text, boolean), public.inquiry_church_list(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
-  public.inquiry_church_block(uuid, uuid), public.inquiry_mine(), public.inquiry_mine_act(uuid, text, text, text), public.platform_inquiry_reports() TO harvest_app;
+  public.inquiry_church_block(uuid, uuid), public.inquiry_mine(), public.inquiry_mine_act(uuid, text, text, text), public.inquiry_mine_withdraw(uuid),
+  public.platform_inquiry_reports(timestamptz, uuid), public.platform_inquiry_resolve(uuid) TO harvest_app;
 --> statement-breakpoint
 -- Removed by the existing retention worker: 180 days after an answer, a year after a message nobody answered.
 DO $$
