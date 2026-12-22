@@ -5,7 +5,8 @@ import { z } from "zod";
 export const journalRow = z.object({ seq: z.number().int(), kind: z.string(), tenant_id: z.string().nullable(), scope_id: z.string().nullable(),
   subject_id: z.string(), into_id: z.string().nullable(), purpose: z.string().nullable(), channel: z.string().nullable(), day: z.iso.date() });
 export type JournalRow = z.infer<typeof journalRow>;
-export const batch = z.object({ epoch: z.uuid(), rows: z.array(journalRow) });
+// `exportedAt` is stamped when the rows are taken, after they were committed: a copy restored to a later moment already holds them.
+export const batch = z.object({ epoch: z.uuid(), exportedAt: z.iso.datetime(), rows: z.array(journalRow) });
 export type JournalBatch = z.infer<typeof batch>;
 
 /** 32 bytes as 64 hexadecimal characters. */

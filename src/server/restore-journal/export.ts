@@ -49,7 +49,7 @@ export async function exportJournal(pool: Pick<Pool, "connect">, store: JournalS
     for (;;) {
       await client.query("begin");
       const { rows: [{ claim }] } = await client.query<{ claim: unknown }>("select public.restore_journal_claim($1) as claim", [limit]);
-      const content = batch.parse(claim);
+      const content = batch.parse({ ...(claim as object), exportedAt: new Date().toISOString() });
       if (!content.rows.length) { await client.query("commit"); return { exported }; }
       // A retry after a lost commit stores the same rows again under a new name: replay treats a second copy as already done.
       const name = `${content.epoch}/${content.rows[0].seq}-${content.rows[content.rows.length - 1].seq}-${randomUUID()}.bin`;
