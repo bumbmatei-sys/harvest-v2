@@ -142,7 +142,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const panels: Record<string, React.ReactNode> = {
     overview,
     ...(boardsView ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
-    ...(team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:read") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} /> } : {}),
+    ...(team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:manage") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} /> } : {}),
     ...(budgetView ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
   };
   const tabs = projectTabIds.filter((id) => panels[id]).map((id) => ({ id, label: project(`tabs.${id}`) }));

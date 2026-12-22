@@ -26,7 +26,10 @@ export function AssignDialog({ context, slot, onClose }: { context: RosterContex
   const candidates = useMemo<Candidate[]>(() => {
     if (!slot) return [];
     const on = roster.assignments.filter((assignment) => assignment.slotId === slot.id);
-    const members = Object.entries(names.users).map(([userId, name]) => ({ key: `user:${userId}`, name, body: { userId }, assigned: on.some((assignment) => assignment.userId === userId) }));
+    // Invited people are offered only for their own team.
+    const invited = new Set((roster.volunteers ?? []).filter((volunteer) => volunteer.invited).map((volunteer) => volunteer.userId));
+    const team = new Set(activeVolunteers(roster.volunteers ?? [], slot.roleId, today).filter((volunteer) => volunteer.invited).map((volunteer) => volunteer.userId));
+    const members = Object.entries(names.users).filter(([userId]) => !invited.has(userId) || team.has(userId)).map(([userId, name]) => ({ key: `user:${userId}`, name, body: { userId }, assigned: on.some((assignment) => assignment.userId === userId) }));
     const crm = activeVolunteers(roster.volunteers ?? [], slot.roleId, today).filter((volunteer) => volunteer.contactId)
       .map((volunteer) => ({ key: `volunteer:${volunteer.id}`, name: volunteerName(volunteer, names), body: { volunteerId: volunteer.id }, assigned: on.some((assignment) => assignment.volunteerId === volunteer.id) }));
     return [...members.sort((a, b) => a.name.localeCompare(b.name)), ...crm];

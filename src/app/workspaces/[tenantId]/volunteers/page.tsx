@@ -28,7 +28,7 @@ export default async function VolunteersPage({ params, searchParams }: Props) {
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const db = getDb(), user = session.user.id, denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const workspace = await getWorkspace(db, user, tenantId).catch(denied);
-  if (!workspace || !can(workspace.role, "volunteers:read")) return <AccessState />;
+  if (!workspace || !can(workspace.role, "volunteers:manage")) return <AccessState />;
   const manage = can(workspace.role, "volunteers:manage"), tabs = visibleTabs(manage);
   const tab: RosterTab = tabs.includes(query.tab as RosterTab) ? query.tab as RosterTab : "rota";
   const today = zonedToday(workspace.timeZone), day = isDay(query.day) ? query.day : today;
@@ -39,6 +39,8 @@ export default async function VolunteersPage({ params, searchParams }: Props) {
 
   const names: RosterNames = { users: {}, contacts: {} };
   if (can(workspace.role, "campaigns:write")) for (const member of await listWizardMembers(db, user, tenantId).catch(() => [])) if (member.name) names.users[member.id] = member.name;
+  // People who accepted an invitation are not members: their names come with the roster.
+  for (const volunteer of roster.volunteers ?? []) if (volunteer.invited && volunteer.userId && volunteer.displayName) names.users[volunteer.userId] = volunteer.displayName;
   if (session.user.name?.trim()) names.users[user] = session.user.name.trim();
   if (manage && can(workspace.role, "contacts:read")) {
     const ids = [...new Set((roster.volunteers ?? []).map((volunteer) => volunteer.contactId).filter((id): id is string => Boolean(id)))].slice(0, contactNameLimit);

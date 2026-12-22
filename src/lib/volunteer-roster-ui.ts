@@ -6,7 +6,7 @@ export type RosterSlot = { id: string; roleId: string; eventId: string | null; t
 export type RosterAssignment = { id: string; slotId: string; roleId: string; userId: string | null; volunteerId: string | null };
 export type RosterRequest = { id: string; slotId: string; userId: string; replacementUserId: string | null; kind: "swap" | "decline"; state: "pending" | "approved" | "rejected" | "cancelled" | "declined"; replacementAcceptedAt: string | null; createdAt: string };
 export type RosterAvailability = { userId: string; unavailableDate: string };
-export type RosterVolunteer = { id: string; roleId: string; userId: string | null; contactId: string | null; startDate: string; endDate: string | null; note: string | null };
+export type RosterVolunteer = { id: string; roleId: string; userId: string | null; contactId: string | null; startDate: string; endDate: string | null; note: string | null; invited?: boolean; displayName?: string | null };
 /** GET /api/workspaces/{tenantId}/volunteers. `volunteers` (the role directory) is only sent to staff. */
 export type Roster = { roles: RosterRole[]; slots: RosterSlot[]; assignments: RosterAssignment[]; requests: RosterRequest[]; availability: RosterAvailability[]; volunteers?: RosterVolunteer[] };
 export type RosterRange = { from: string; to: string };

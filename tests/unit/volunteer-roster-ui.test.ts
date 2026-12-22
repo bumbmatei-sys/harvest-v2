@@ -98,9 +98,11 @@ describe("volunteer shift form", () => {
 
 describe("volunteers navigation and access", () => {
   const visible = (role: string) => resolveNavigation({ tenantId: "t", role, audience: "church", pathname: "/workspaces/t" }).flatMap((group) => group.items).some((item) => item.id === "volunteers");
-  it("shows Volunteers to members and to a collaborator with a volunteers grant, not to a viewer", () => {
-    expect(visible("member")).toBe(true);
-    expect(visible("collaborator;volunteers=view")).toBe(true);
+  it("shows Volunteers only to the people who assign others to serve", () => {
+    expect(visible("owner")).toBe(true);
+    expect(visible("collaborator;volunteers=manage")).toBe(true);
+    expect(visible("member")).toBe(false);
+    expect(visible("collaborator;volunteers=view")).toBe(false);
     expect(visible("viewer")).toBe(false);
     expect(visible("collaborator;crm=manage")).toBe(false);
   });

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import {
@@ -8,6 +8,7 @@ import {
 import { message } from "../i18n/messages";
 import { departmentKeys } from "../lib/campaign-wizard";
 import { audit, changedFields } from "./audit";
+import { pgCode } from "./contacts";
 import { AccessError, can, type Permission } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -38,10 +39,9 @@ const commandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("assign"), slotId: uuid, userId: userId.optional(), volunteerId: uuid.optional() })
     .refine(p => Boolean(p.userId) !== Boolean(p.volunteerId)),
   z.strictObject({ action: z.literal("remove"), slotId: uuid, assignmentId: uuid }),
-  z.strictObject({ action: z.enum(["signup", "decline"]), slotId: uuid }),
-  z.strictObject({ action: z.literal("swap"), slotId: uuid, replacementUserId: userId }),
-  // Founder decision 27 Nov: the named replacement accepts or declines a swap first; staff approve only an accepted swap.
-  z.strictObject({ action: z.enum(["approve", "reject", "withdraw", "accept_swap", "decline_swap"]), requestId: uuid }),
+  // Founder decision 22 Dec 2026: no self sign-up and no open swaps; "I can't serve" is a request to the leader.
+  z.strictObject({ action: z.literal("decline"), slotId: uuid }),
+  z.strictObject({ action: z.enum(["approve", "reject", "withdraw"]), requestId: uuid }),
   z.strictObject({ action: z.literal("availability"), date: day, unavailable: z.boolean() }),
   z.strictObject({ action: z.literal("reminder"), slotId: uuid, dueAt: time }),
 ]);
@@ -49,11 +49,13 @@ const commandInput = z.discriminatedUnion("action", [
 type RosterAction = { outcome: string; id?: string; warnings?: ("unavailable" | "double_booked")[]; counts?: Record<string, number> };
 
 const rosterOperationFields = {
-  assign: ["assignments"], signup: ["assignments"], remove: ["assignments", "requestState"],
-  swap: ["requests"], decline: ["requests"], approve: ["requestState", "assignments"],
-  reject: ["requestState"], withdraw: ["requestState"], accept_swap: ["replacementAcceptedAt"],
-  decline_swap: ["requestState"], reminder: ["reminders"],
+  assign: ["assignments"], remove: ["assignments", "requestState"],
+  decline: ["requests"], approve: ["requestState", "assignments"],
+  reject: ["requestState"], withdraw: ["requestState"], reminder: ["reminders"],
 };
+
+/** A member's records and an invited person's (no membership) name the same account. */
+const account = (id: string) => or(eq(volunteers.userId, id), eq(volunteers.accountId, id));
 
 /** A team takes only this ministry's own members and its own, not erased, People records. */
 async function checkPerson(tx: Transaction, tenant: string, who: { userId?: string; contactId?: string }) {
@@ -114,7 +116,7 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
       displayName: sql<string | null>`coalesce(${users.name}, ${contactName})`,
     }).from(volunteerAssignments)
       .leftJoin(volunteers, and(eq(volunteers.tenantId, volunteerAssignments.tenantId), eq(volunteers.id, volunteerAssignments.volunteerId)))
-      .leftJoin(users, eq(users.id, sql`coalesce(${volunteerAssignments.userId}, ${volunteers.userId})`))
+      .leftJoin(users, eq(users.id, sql`coalesce(${volunteerAssignments.userId}, ${volunteers.userId}, ${volunteers.accountId})`))
       .leftJoin(contactNames, eq(contactVolunteer, volunteers.id))
       .where(and(eq(volunteerAssignments.tenantId, scope), inArray(volunteerAssignments.slotId, ids))) : [];
     const requests = ids.length ? await tx.select().from(volunteerRequests)
@@ -125,16 +127,19 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
       ...getTableColumns(volunteers),
       displayName: sql<string | null>`coalesce(${users.name}, ${contactName})`,
     }).from(volunteers)
-      .leftJoin(users, eq(users.id, volunteers.userId))
+      .leftJoin(users, eq(users.id, sql`coalesce(${volunteers.userId}, ${volunteers.accountId})`))
       .leftJoin(contactNames, eq(contactVolunteer, volunteers.id))
       .where(eq(volunteers.tenantId, scope)) : undefined;
-    return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })), assignments, requests, availability, volunteers: directory };
-  }, "volunteers:read");
+    // Someone who accepted an invitation has no membership: they read as that account, marked so the screen knows they are not a member.
+    const people = directory?.map(({ accountId, ...row }) => ({ ...row, userId: row.userId ?? accountId, invited: accountId !== null }));
+    return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })), assignments, requests, availability, volunteers: people };
+  }, "volunteers:manage");
 }
 
 export function changeVolunteerRoster(db: Database, actor: string, tenant: string, raw: unknown) {
   const input = commandInput.parse(raw);
-  const staffAction = ["role", "volunteer", "slot", "assign", "remove", "approve", "reject", "reminder"].includes(input.action);
+  // Everything else manages the roster. A person's own "can't serve" and away dates stay theirs; the database checks whose they are.
+  const staffAction = !["decline", "withdraw", "availability"].includes(input.action);
   return inRoster(db, actor, tenant, async (tx, scope) => {
     // Use the same lock as the assignment definer so role, availability and slot edits serialize with assignments.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${scope}, 0))`);
@@ -175,12 +180,16 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       const { id, roleId, userId, contactId, startDate, endDate, note } = input;
       const [active] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope), eq(volunteerRoles.id, roleId)));
       if (!active || active.campaignId || (!id && active.archived)) throw notFound();
-      await checkPerson(tx, scope, { userId, contactId });
+      const key = and(eq(volunteers.tenantId, scope), id ? eq(volunteers.id, id) : undefined, eq(volunteers.roleId, roleId));
+      const [previous] = id ? await tx.select().from(volunteers).where(key) : [];
+      // Editing names the record's own person; only someone being added has to be a member or a People record of this ministry.
+      if (id && (!previous || (previous.userId ?? previous.accountId) !== (userId ?? null) || previous.contactId !== (contactId ?? null))) throw notFound();
+      if (!id) await checkPerson(tx, scope, { userId, contactId });
       // Today in the ministry's time zone, decided here: a page left open past midnight sends yesterday's date.
       const today = dayIn(await zoneOf(tx, scope), new Date());
       // This person's records on the team that are still open: no end date, or one from today on that is not before the start.
       const open = and(eq(volunteers.tenantId, scope), eq(volunteers.roleId, roleId),
-        userId ? eq(volunteers.userId, userId) : eq(volunteers.contactId, contactId!),
+        userId ? account(userId) : eq(volunteers.contactId, contactId!),
         or(isNull(volunteers.endDate), and(gte(volunteers.endDate, today), gte(volunteers.endDate, volunteers.startDate))));
       // Adding someone who already serves answers with their record, so a double click or a retry never counts them twice. A record that was
       // due to end stays instead, so the person does not drop off the team on that day.
@@ -195,19 +204,27 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       }
       const data = { roleId, userId: userId ?? null, contactId: contactId ?? null, startDate, endDate, note };
       const edits = { startDate, endDate, note };
-      const key = and(eq(volunteers.tenantId, scope), id ? eq(volunteers.id, id) : undefined, eq(volunteers.roleId, roleId),
-        userId ? eq(volunteers.userId, userId) : eq(volunteers.contactId, contactId!));
-      const [previous] = id ? await tx.select().from(volunteers).where(key) : [];
+      const stopping = Boolean(endDate && endDate < today);
+      // An invited person who was stopped comes back only by accepting a new invitation.
+      if (previous?.accountId && previous.endDate && previous.endDate < today && !stopping) throw conflict("conflict");
       const [saved] = id ? await tx.update(volunteers).set(edits).where(key).returning() :
         await tx.insert(volunteers).values({ tenantId: scope, ...data }).returning();
       if (!saved) throw notFound();
       await record(saved.id, id ? changedFields(edits, previous) : changedFields(data));
       // Stopping someone ends every other open record of theirs on the team too, so an older duplicate cannot keep them serving.
-      if (id && endDate && endDate < today) {
+      if (id && stopping) {
         for (const other of await tx.select().from(volunteers).where(open)) {
           const before = dayBefore(other.startDate);
-          await tx.update(volunteers).set({ endDate: endDate > before ? endDate : before }).where(and(eq(volunteers.tenantId, scope), eq(volunteers.id, other.id)));
+          await tx.update(volunteers).set({ endDate: endDate! > before ? endDate : before }).where(and(eq(volunteers.tenantId, scope), eq(volunteers.id, other.id)));
           await record(other.id, ["endDate"]);
+        }
+        // An invited person's coming shifts on this team are freed with them.
+        if (previous.accountId) {
+          const coming = await tx.select({ id: volunteerAssignments.id, slotId: volunteerAssignments.slotId }).from(volunteerAssignments)
+            .innerJoin(volunteerSlots, and(eq(volunteerSlots.tenantId, volunteerAssignments.tenantId), eq(volunteerSlots.id, volunteerAssignments.slotId)))
+            .where(and(eq(volunteerAssignments.tenantId, scope), eq(volunteerAssignments.roleId, roleId),
+              eq(volunteerAssignments.userId, previous.accountId), gt(volunteerSlots.startsAt, new Date())));
+          for (const shift of coming) await apply(tx, scope, "remove", { slot: shift.slotId, id: shift.id });
         }
       }
       return saved;
@@ -243,14 +260,17 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
     }
     const values = {
       slot: "slotId" in input ? input.slotId : undefined,
-      target: action === "assign" ? input.userId : action === "swap" ? input.replacementUserId : undefined,
+      target: action === "assign" ? input.userId : undefined,
       id: "requestId" in input ? input.requestId : action === "assign" ? input.volunteerId : action === "remove" ? input.assignmentId : undefined,
       due: action === "reminder" ? input.dueAt : undefined,
     };
     const result = await apply(tx, scope, action, values);
     await record(result.id ?? values.id ?? values.slot ?? null, rosterOperationFields[action]);
     return result;
-  }, staffAction ? "volunteers:manage" : "volunteers:participate");
+  }, staffAction ? "volunteers:manage" : "volunteers:participate").catch((error) => {
+    // Two open records for one person on a team cannot exist.
+    throw pgCode(error) === "23505" ? conflict("conflict") : error;
+  });
 }
 
 export function volunteerNotifications(db: Database, actor: string, tenant: string, mark?: unknown) {
