@@ -50,7 +50,8 @@ DO $$ DECLARE pair text[]; BEGIN
     ARRAY['doc_page_shares','user_id'], ARRAY['doc_shares','user_id'], ARRAY['crm_notification_preferences','user_id'],
     ARRAY['notification_area_preferences','user_id'], ARRAY['crm_notifications','recipient_user_id'], ARRAY['crm_saved_views','owner_user_id'],
     ARRAY['social_approval_notices','recipient_user_id'], ARRAY['discover_reports','reporter_id'], ARRAY['discover_saves','user_id'],
-    ARRAY['office_connections','owner_user_id'], ARRAY['community_view_presence','user_id'], ARRAY['community_member_invite_referrals','invitee_id']] LOOP
+    ARRAY['office_connections','owner_user_id'], ARRAY['community_view_presence','user_id'], ARRAY['community_member_invite_referrals','invitee_id'],
+    ARRAY['minister_profiles','user_id']] LOOP
     PERFORM public.account_guard_table(('public.' || pair[1])::regclass, pair[2]);
   END LOOP;
 END $$;--> statement-breakpoint

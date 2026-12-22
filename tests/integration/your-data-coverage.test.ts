@@ -13,6 +13,7 @@ const exported = {
     catalog_notes: "user_id",
     personal_notes: "user_id",
     personal_pins: "user_id",
+    minister_profiles: "user_id",
     personal_reminders: "user_id",
     note_folders: "user_id",
     personal_prayers: "user_id",

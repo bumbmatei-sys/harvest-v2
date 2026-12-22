@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 814 |
-| Role matrix | 719 |
-| Not covered by ministry roles | 95 |
+| Explicit API methods | 820 |
+| Role matrix | 722 |
+| Not covered by ministry roles | 98 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -114,6 +114,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/email` | POST, PUT | — |
 | `/api/account/home-prefs` | GET, PUT | GET, PUT |
 | `/api/account/learning` | GET | GET |
+| `/api/account/minister-profile` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/account/notes` | GET, POST | GET, POST |
 | `/api/account/notifications/unread` | GET | GET |
 | `/api/account/onboarding` | POST | POST |
@@ -278,6 +279,9 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/giving/reports/[id]/resolve` | POST | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
 | `/api/public/churches` | GET | — |
+| `/api/public/churches/[tenantId]` | GET | — |
+| `/api/public/churches/map` | POST | — |
+| `/api/public/churches/nearby` | POST | — |
 | `/api/public/connect/[kind]/[code]/course` | POST | — |
 | `/api/public/connect/[kind]/[code]/responses` | POST | — |
 | `/api/public/connect/invitations` | POST | — |
@@ -757,6 +761,9 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/giving/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/giving/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
 | `/api/public/churches` | GET | Public publication or intake contract |
+| `/api/public/churches/[tenantId]` | GET | Public publication or intake contract |
+| `/api/public/churches/map` | POST | Public publication or intake contract |
+| `/api/public/churches/nearby` | POST | Public publication or intake contract |
 | `/api/public/connect/[kind]/[code]/course` | POST | Public publication or intake contract |
 | `/api/public/connect/[kind]/[code]/responses` | POST | Public publication or intake contract |
 | `/api/public/connect/invitations` | POST | Public publication or intake contract |
