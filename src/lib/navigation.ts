@@ -571,12 +571,12 @@ const signInFirst = (href: string) => `/sign-in?next=${encodeURIComponent(href)}
  * The free app's phone menu for one screen. `discover` gives the Discover pills' links (the open search with each type, so the page URL stays the
  * state) and the open type. `search` is the same tabs with only built pages, for the header's search sheet.
  */
-export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options, unified = true }: { tab: FreeTabId; page?: string; signedIn: boolean; /** false (HARVEST_UNIFIED_NAV=disabled): the earlier menu with the dock page pills. */ unified?: boolean;
+export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options, unified = true, tools = true }: { tab: FreeTabId; page?: string; signedIn: boolean; /** false: the Notes screen is closed here, so no menu or search lists it. */ tools?: boolean; /** false (HARVEST_UNIFIED_NAV=disabled): the earlier menu with the dock page pills. */ unified?: boolean;
   discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions }): { nav: PhoneNavigation; search: PhoneTab[] } {
   const build = (builtOnly: boolean) => freeTabs.map((tab): PhoneTab => {
     const open = tab.id === current;
     const sections = tab.sections.map((sectionDef, sectionIndex): PhoneSection => {
-      const pages = sectionDef.pages.filter((page) => !builtOnly || page.href !== null);
+      const pages = sectionDef.pages.filter((page) => (!builtOnly || page.href !== null) && (tools || page.id !== "notes"));
       const items = pages.map((page, pageIndex): NavItem => {
         const raw = tab.id === "discover" && discover ? discover.hrefs[page.id as FreeDiscoverPage] : page.href ?? freeComingSoonHref(tab.id);
         const href = !signedIn && raw.startsWith("/account/") ? signInFirst(raw) : raw;

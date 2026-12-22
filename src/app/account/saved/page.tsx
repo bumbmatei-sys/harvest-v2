@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { searchDiscover } from "@/server/discover/public";
 import { pageSession } from "@/server/page-session";
+import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listPersonalPins } from "@/server/personal-pins";
 import { AccountScreen } from "@/components/account/account-screen";
 import { SavedItems } from "@/components/account/saved-items";
@@ -19,7 +20,8 @@ export default async function Saved() {
   const discoverOpen = discoverGateOpen();
   const db = getDb();
   const [pins, page] = await Promise.all([
-    listPersonalPins(db, session.user.id),
+    // Pins point at notes, prayers and reminders: none are shown where those screens are closed.
+    freeCatalogEnabled() ? listPersonalPins(db, session.user.id) : Promise.resolve([]),
     discoverOpen
       ? searchDiscover(db, new URLSearchParams({ saved: "1" }), discoverRouteDeps(), session.user.id)
       : Promise.resolve({ items: [], next: null }),
