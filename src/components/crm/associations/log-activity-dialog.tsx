@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { instantToZoned, zonedToInstant } from "@/lib/crm-tasks";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { useCrmRequest } from "../request";
 
 const sources = ["zernio", "form", "touchpoint"] as const;
@@ -24,7 +25,7 @@ type Result = { stored: true; duplicate: boolean } | { stored: false; reason: "n
  * if the person's opt-in for the chosen purpose allows it; otherwise nothing is saved and we say why.
  */
 export function LogActivityDialog({ tenantId, contactId }: { tenantId: string; contactId: string }) {
-  const t = useTranslations("Associations");
+  const t = useTranslations("Associations"), timeZone = useMinistryTimeZone();
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
@@ -33,13 +34,13 @@ export function LogActivityDialog({ tenantId, contactId }: { tenantId: string; c
   function change(value: boolean) {
     if (busy) return;
     setOpen(value); setError(""); setNotice("");
-    if (value) { setSource("zernio"); setKind(defaults.zernio.kind); setPurpose(defaults.zernio.purpose); setWhen(instantToZoned(new Date())); }
+    if (value) { setSource("zernio"); setKind(defaults.zernio.kind); setPurpose(defaults.zernio.purpose); setWhen(instantToZoned(new Date(), timeZone)); }
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setNotice("");
     const form = new FormData(event.currentTarget);
-    const occurred = when ? zonedToInstant(when) : null;
-    if (when && !occurred) { setError(t("chooseAValidTime")); return; }
+    const occurred = when ? zonedToInstant(when, timeZone) : null;
+    if (when && !occurred) { setError(t("chooseAValidTime", { zone: timeZone })); return; }
     setBusy(true);
     const result = await crmRequest<Result>(`/api/workspaces/${tenantId}/crm/associations`, { method: "POST", body: {
       source, kind, purpose, contactId, summary: String(form.get("summary") ?? ""),
@@ -75,7 +76,7 @@ export function LogActivityDialog({ tenantId, contactId }: { tenantId: string; c
             <FieldDescription id="association-purpose-help" className="text-xs">{t("purposeFieldHelp")}</FieldDescription></Field>
           <Field className="gap-2"><FieldLabel htmlFor="association-when">{t("when")}</FieldLabel>
             <Input id="association-when" type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} className="min-h-11 sm:min-h-9" aria-describedby="association-when-help" />
-            <FieldDescription id="association-when-help" className="text-xs">{t("whenHelp")}</FieldDescription></Field>
+            <FieldDescription id="association-when-help" className="text-xs">{t("whenHelp", { zone: timeZone })}</FieldDescription></Field>
         </div>
         <Field className="gap-2"><FieldLabel htmlFor="association-summary">{t("summary")}</FieldLabel>
           <Textarea id="association-summary" name="summary" maxLength={1000} className="min-h-20" aria-describedby="association-summary-help" />

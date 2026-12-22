@@ -54,6 +54,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const [ended, setEnded] = useState(false), [failed, setFailed] = useState(false);
   const end = useRef<HTMLDivElement>(null), loading = useRef(false), touch = useRef<{ x: number; y: number } | null>(null);
   const verseParam = Number(params.get("verse")) || null;
+  const shownVerse = useRef<string | null>(null);
 
   // Settings and the starting chapter: the address first, then the last position, then John 1.
   useEffect(() => {
@@ -92,15 +93,15 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     return () => { live = false; };
   }, [start, load, client, verseParam]);
 
-  // A verse in the address scrolls into view and flashes once.
+  // A verse in the address scrolls into view and flashes, once: a chapter loading below must not throw the reader back to it.
   useEffect(() => {
     if (!verseParam || !loaded.length || !start) return;
-    const element = document.getElementById(`v-${start.ref.book}-${start.ref.chapter}-${verseParam}`);
-    if (!element) return;
+    const id = `v-${start.ref.book}-${start.ref.chapter}-${verseParam}`, element = document.getElementById(id);
+    if (!element || shownVerse.current === id) return;
+    shownVerse.current = id;
     element.scrollIntoView({ block: "center" });
     element.dataset.flash = "true";
-    const timer = window.setTimeout(() => { delete element.dataset.flash; }, 1600);
-    return () => window.clearTimeout(timer);
+    window.setTimeout(() => { delete element.dataset.flash; }, 1600);
   }, [verseParam, loaded.length, start]);
 
   // Continuous scrolling: add the next chapter when the end of the text comes into view.
