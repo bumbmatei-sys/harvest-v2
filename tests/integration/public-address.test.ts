@@ -69,9 +69,30 @@ describe("one namespace of public addresses", () => {
 });
 
 describe("a ministry's identity", () => {
-  it("is read from the link-in-bio header, creating nothing", async () => {
-    expect(await ministryIdentity(db(), people.owner, people.tenant)).toMatchObject({ handle: "grace-house", status: "draft", visibility: "public", name: "Synthetic Ministry", logoFileId: null });
+  const fact = (field: string, value: unknown, visibility = "public") => fixture.admin.query(
+    `insert into ministry_profile_fields (tenant_id, field, value, visibility) values ($1, $2, $3, $4)
+     on conflict (tenant_id, field) do update set value = excluded.value, visibility = excluded.visibility`, [people.tenant, field, JSON.stringify(value), visibility]);
+  const header = async (name: string) => saveBioDraft(db(), people.owner, people.tenant, { version: await version(people.owner, people.tenant), definition: emptyBioDefinition(name) });
+
+  it("follows Settings where the page stores nothing, and lets the page override for itself", async () => {
+    await fixture.admin.query("insert into ministry_profiles (tenant_id) values ($1) on conflict do nothing", [people.tenant]);
+    await fact("name", "Settings Name");
+    await fact("socialLinks", [{ label: "Instagram", url: "https://instagram.com/synthetic" }]);
+    await header("");
+    expect(await ministryIdentity(db(), people.owner, people.tenant)).toMatchObject({
+      handle: "grace-house", status: "draft", visibility: "public", name: "Settings Name", logoFileId: null,
+      socials: [{ network: "instagram", url: "https://instagram.com/synthetic" }], overrides: { name: false, socials: false, logo: false, cover: false } });
+    await header("Page Name");
+    expect(await ministryIdentity(db(), people.owner, people.tenant)).toMatchObject({ name: "Page Name", overrides: { name: true }, settings: { name: "Settings Name" } });
+  });
+
+  it("inherits nothing that Settings keeps from the public, and refuses a member", async () => {
+    await header("");
+    await fact("name", "Hidden Name", "staff");
+    await fact("socialLinks", [{ label: "Instagram", url: "https://instagram.com/hidden" }], "members");
+    expect(await ministryIdentity(db(), people.owner, people.tenant)).toMatchObject({ name: "", socials: [], settings: { name: null } });
     expect((await failed(ministryIdentity(db(), people.member, people.tenant)))?.status).toBe(403);
+    await header("Synthetic Ministry");
   });
 });
 
