@@ -2,18 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { LocateFixed, MapPin } from "lucide-react";
+import { ChevronLeft, LocateFixed, MapPin } from "lucide-react";
 
 import { useWorldStyle } from "@/components/map/use-world-style";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { CardField, FieldCard } from "@/components/settings/field-card";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Map, MapControls, MapMarker, MarkerContent, useMap } from "@/components/ui/map";
 import { Spinner } from "@/components/ui/spinner";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { parsePin, type Pin } from "@/lib/map-pin";
 import { cn } from "@/lib/utils";
+import "@/components/settings/settings.css";
 
 /** A tap on the map places the pin; typing or finding the position moves the view to it. */
 function PinEvents({ pin, follow, onTap }: { pin: Pin | null; follow: number; onTap: (pin: Pin) => void }) {
@@ -63,38 +62,37 @@ export default function PinPicker({ name, value, onClose, onSave }: { name: stri
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent data-phone-form data-pin-picker="" className={cn("flex max-h-[90dvh] flex-col gap-3 overflow-y-auto sm:max-w-2xl", phoneFormDialog)} aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{name.trim() ? t("titleFor", { name: name.trim() }) : t("title")}</DialogTitle>
-        </DialogHeader>
-        <div className="relative min-h-64 flex-1 overflow-hidden rounded-lg border sm:h-80 sm:flex-none">
-          <div className="absolute inset-0">
-            {failed || style === null ? <p role="status" className="flex h-full items-center justify-center p-4 text-center text-sm text-muted-foreground">{t("mapUnavailable")}</p>
-              : !style ? <div className="flex h-full items-center justify-center"><Spinner /></div>
-              : <Map style={style} onError={() => setFailed(true)} center={value ? [value.longitude, value.latitude] : [0, 20]} zoom={value ? 4 : 0.5}>
-                <PinEvents pin={pin} follow={follow} onTap={place} />
-                {pin && <MapMarker longitude={pin.longitude} latitude={pin.latitude} draggable anchor="bottom" onDragEnd={({ lat, lng }) => place({ latitude: lat, longitude: lng })}>
-                  <MarkerContent><MapPin aria-hidden="true" className="size-9 fill-primary text-primary-foreground drop-shadow" /></MarkerContent>
-                </MapMarker>}
-                <MapControls labels={{ zoomIn: t("zoomIn"), zoomOut: t("zoomOut") }} />
-              </Map>}
+      <DialogContent data-phone-form data-pin-picker="" showCloseButton={false} aria-describedby={undefined}
+        className={cn("st-root flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg", phoneFormDialog, "max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)]")}>
+        <header className="st-header">
+          <button type="button" className="st-round" aria-label={t("back")} onClick={onClose}><span className="st-round-face"><ChevronLeft aria-hidden="true" className="size-6 rtl:rotate-180" /></span></button>
+          <DialogTitle asChild><h1>{name.trim() || t("title")}</h1></DialogTitle>
+        </header>
+        <div className="st-main min-h-0 flex-1 overflow-y-auto">
+          <div className="st-card st-group">
+            <div className="relative h-72">
+              {failed || style === null ? <p role="status" className="flex h-full items-center justify-center p-4 text-center text-sm">{t("mapUnavailable")}</p>
+                : !style ? <div className="flex h-full items-center justify-center"><Spinner /></div>
+                : <Map style={style} onError={() => setFailed(true)} center={value ? [value.longitude, value.latitude] : [0, 20]} zoom={value ? 4 : 0.5}>
+                  <PinEvents pin={pin} follow={follow} onTap={place} />
+                  {pin && <MapMarker longitude={pin.longitude} latitude={pin.latitude} draggable anchor="bottom" onDragEnd={({ lat, lng }) => place({ latitude: lat, longitude: lng })}>
+                    <MarkerContent><MapPin aria-hidden="true" className="size-9 fill-primary text-primary-foreground drop-shadow" /></MarkerContent>
+                  </MapMarker>}
+                  <MapControls labels={{ zoomIn: t("zoomIn"), zoomOut: t("zoomOut") }} />
+                </Map>}
+            </div>
+          </div>
+          <FieldCard title={t("exactSpot")}>
+            {(["latitude", "longitude"] as const).map((key) => <CardField key={key} label={t(key)}>{(id) =>
+              <input id={id} inputMode="text" dir="ltr" value={text[key]} aria-invalid={typed && !pin} onChange={(event) => type(key, event.target.value)} />}</CardField>)}
+          </FieldCard>
+          {(problem || (typed && !pin)) && <p role="alert" className="st-note st-danger">{problem ?? t("invalid")}</p>}
+          <div className="flex flex-col gap-2.5">
+            <button type="button" className="st-button" disabled={locating} onClick={locate}>{locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useMyLocation")}</button>
+            <button type="button" className="st-button disabled:opacity-50" disabled={!pin} onClick={() => pin && onSave(pin)}>{t("save")}</button>
+            {value && <button type="button" className="st-textbtn st-danger" onClick={() => onSave(null)}>{t("remove")}</button>}
           </div>
         </div>
-        <Button type="button" variant="outline" className="min-h-11" disabled={locating} onClick={locate}>
-          {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}{t("useMyLocation")}
-        </Button>
-        <div className="grid grid-cols-2 gap-3">
-          {(["latitude", "longitude"] as const).map((key) => <Field key={key} data-invalid={typed && !pin}>
-            <FieldLabel htmlFor={`pin-${key}`}>{t(key)}</FieldLabel>
-            <Input id={`pin-${key}`} className="min-h-11" inputMode="text" dir="ltr" value={text[key]} aria-invalid={typed && !pin} onChange={(event) => type(key, event.target.value)} />
-          </Field>)}
-        </div>
-        {(problem || (typed && !pin)) && <FieldError>{problem ?? t("invalid")}</FieldError>}
-        <DialogFooter>
-          {value && <Button type="button" variant="ghost" className="min-h-11 text-destructive sm:me-auto" onClick={() => onSave(null)}>{t("remove")}</Button>}
-          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>{t("cancel")}</Button>
-          <Button type="button" className="min-h-11" disabled={!pin} onClick={() => pin && onSave(pin)}>{t("save")}</Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

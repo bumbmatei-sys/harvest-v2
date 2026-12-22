@@ -23,7 +23,7 @@ import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
 import { LazyPinPicker } from "@/components/map/pin-picker-lazy";
-import { blankLocation, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { blankLocation, changedLocation, pinChange, pinState, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -187,7 +187,7 @@ export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: 
   const current = item ? locations.find((l) => l.key === item) : undefined;
   if (item && !current) return <p className="st-note" role="status">{t("notFound")}</p>;
   if (current) {
-    const patch = (change: Partial<LocationDraft>) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: d.locations.map((l) => l.key === current.key ? { ...l, ...change } : l) }));
+    const patch = (change: Partial<LocationDraft>) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: d.locations.map((l) => l.key === current.key ? changedLocation(l, change) : l) }));
     const field = (key: "name" | "country" | "address1" | "address2" | "city" | "region" | "postalCode", auto: string) => <CardField key={key} label={t(`fields.${key}`)}>{(id) =>
       <Input id={id} autoComplete={auto} maxLength={key === "name" ? ministryPageLimits.locationName : key === "country" ? ministryPageLimits.country : key === "city" ? ministryPageLimits.city : key === "region" ? ministryPageLimits.region : key === "postalCode" ? ministryPageLimits.postalCode : ministryPageLimits.address}
         value={current[key]} onChange={(event) => patch({ [key]: event.target.value })} onBlur={page.flush} />}</CardField>;
@@ -196,9 +196,9 @@ export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: 
       <FieldCard title={t("details")}>{field("name", "organization")}{field("country", "country-name")}{field("address1", "address-line1")}{field("address2", "address-line2")}{field("city", "address-level2")}{field("region", "address-level1")}{field("postalCode", "postal-code")}</FieldCard>
       <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>
       <p className="st-note" style={{ marginTop: -12 }}>{t("gatheringsNote")}</p>
-      {ministry.role === "owner" && <SettingsList groups={[{ id: "map", label: pinText("section"), rows: [{ id: "pin", kind: "open", icon: MapPin, label: pinText("row"), value: pinText(current.latitude === null ? "none" : "placed"), onSelect: () => setPinning(true) }] }]} />}
+      {ministry.role === "owner" && <SettingsList groups={[{ id: "map", label: pinText("section"), rows: [{ id: "pin", kind: "open", icon: MapPin, label: pinText("row"), value: pinText(pinState(current)), onSelect: () => setPinning(true) }] }]} />}
       {pinning && <LazyPinPicker name={current.name} value={current.latitude === null || current.longitude === null ? null : { latitude: current.latitude, longitude: current.longitude }}
-        onClose={() => setPinning(false)} onSave={(pin) => { patch({ latitude: pin?.latitude ?? null, longitude: pin?.longitude ?? null }); setPinning(false); page.flush(); }} />}
+        onClose={() => setPinning(false)} onSave={(pin) => { patch(pinChange(pin)); setPinning(false); page.flush(); }} />}
       <SettingsList groups={[{ id: "listing", label: t("listing"), rows: [{ id: "public", kind: "switch", icon: Eye, label: t("showOnPage"), detail: t("showOnPageDetail"), checked: current.visibility === "public", onCheckedChange: (on) => { patch({ visibility: on ? "public" : "staff" }); page.flush(); } }] }]} />
       <div className="st-stack">
         {current.primary ? <span className="st-tag"><Star aria-hidden="true" className="size-3.5" />{t("primaryTag")}</span>
