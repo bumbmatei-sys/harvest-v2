@@ -5998,3 +5998,10 @@ export const ministerProfiles = pgTable("minister_profiles", {
   check("minister_profile_roles", sql`${t.roles} <@ array['pastor','evangelist','missionary','teacher','worship_leader','musician','speaker','worker','volunteer']::text[] and ${t.terms} <@ array['volunteer','honorarium','paid']::text[]`),
   index("minister_profiles_listed").on(t.visibility, t.country).where(sql`${t.visibility} <> 'hidden' and not ${t.paused}`),
 ]);
+
+/** A person's one home church (0283): private to them. Rows are written only by `home_church_set()`, which checks they may choose that church. */
+export const homeChurches = pgTable("home_churches", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("home_churches_tenant_idx").on(t.tenantId)]);

@@ -1865,10 +1865,24 @@
       "breakpoints": true
     },
     {
-      "idx": 277,
+      "idx": 282,
       "version": "7",
-      "when": 1797966188586,
-      "tag": "0300_public_addresses",
+      "when": 1797950385719,
+      "tag": "0282_deletion_write_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1797952800000,
+      "tag": "0283_home_church",
+      "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1797967439895,
+      "tag": "0286_public_addresses",
       "breakpoints": true
     }
   ]

@@ -93,6 +93,8 @@ BEGIN
       'account','admin','api','app','assets','auth','bio','click','communities','connect','discover','edit','harvest','health','help','link','links',
       'login','message','messages','new','newsletter','photo','preview','profile','resources','settings','sign-in','subscribe','support','workspace',
       'workspaces','www']) AS protected(name) WHERE public.public_address_skeleton(protected.name) = folded) THEN RETURN 'reserved'; END IF;
+  IF EXISTS (SELECT FROM unnest(ARRAY['harvest-admin','harvest-help','harvest-official','harvest-staff','harvest-support','harvest-team',
+      'harvestapp','harvestos']) AS own(name) WHERE strpos(folded, public.public_address_skeleton(own.name)) > 0) THEN RETURN 'reserved'; END IF;
   IF EXISTS (SELECT FROM public.public_address_holds WHERE hash = encode(sha256(convert_to(folded, 'UTF8')), 'hex') AND until > now()) THEN RETURN 'taken'; END IF;
   IF EXISTS (SELECT FROM public.public_addresses WHERE skeleton = folded AND (tenant_id, user_id) IS DISTINCT FROM (p_tenant, p_user)) THEN RETURN 'similar'; END IF;
   RETURN NULL;
@@ -341,10 +343,8 @@ DO $$ DECLARE definition text; patched text; BEGIN
   DELETE FROM public.personal_pins WHERE user_id = actor;$p$);
   IF definition = patched THEN RAISE EXCEPTION 'missing address deletion anchor'; END IF;
   EXECUTE patched;
-  -- The account guard of the deletion race (0282), where it is already applied.
-  IF to_regprocedure('public.account_guard_table(regclass,text)') IS NOT NULL THEN
-    EXECUTE $p$SELECT public.account_guard_table('public.public_addresses', 'user_id')$p$;
-  END IF;
+  -- A write that overlaps the account's deletion is skipped (0282).
+  PERFORM public.account_guard_table('public.public_addresses'::regclass, 'user_id');
 END $$;
 --> statement-breakpoint
 -- Ended holds are removed by the existing retention worker.

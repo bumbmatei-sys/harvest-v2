@@ -1,6 +1,6 @@
 {
-  "id": "42819596-e70e-4934-9824-21e3bbf5b18b",
-  "prevId": "0453da5e-8acd-4ab4-b7d6-dffc22d9ebfc",
+  "id": "6ff484db-afb6-45a4-9b53-e9f5eff1d995",
+  "prevId": "addd0aa3-60d5-4c6c-9cee-3f550274cdde",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -38572,6 +38572,81 @@
           "value": "(\"giving_statement_rows\".\"gift_id\" is null and num_nonnulls(\"giving_statement_rows\".\"gift_date\", \"giving_statement_rows\".\"amount_cents\", \"giving_statement_rows\".\"currency\", \"giving_statement_rows\".\"fingerprint\", \"giving_statement_rows\".\"expires_at\") = 5\n    and \"giving_statement_rows\".\"amount_cents\" between 1 and 1000000000000 and \"giving_statement_rows\".\"fingerprint\" ~ '^[0-9a-f]{64}$') or\n    (\"giving_statement_rows\".\"gift_id\" is not null and num_nonnulls(\"giving_statement_rows\".\"gift_date\", \"giving_statement_rows\".\"amount_cents\", \"giving_statement_rows\".\"currency\", \"giving_statement_rows\".\"reference\", \"giving_statement_rows\".\"counterparty_name\", \"giving_statement_rows\".\"fingerprint\", \"giving_statement_rows\".\"expires_at\") = 0)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.home_churches": {
+      "name": "home_churches",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "home_churches_tenant_idx": {
+          "name": "home_churches_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "home_churches_user_id_users_id_fk": {
+          "name": "home_churches_user_id_users_id_fk",
+          "tableFrom": "home_churches",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "home_churches_tenant_id_workspaces_tenant_id_fk": {
+          "name": "home_churches_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "home_churches",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.home_layouts": {
