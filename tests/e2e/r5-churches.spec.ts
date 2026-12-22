@@ -100,8 +100,10 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(drawer.getByText("You are not following any church")).toBeVisible();
     await chips.getByRole("button", { name: "All" }).click();
     await drawer.getByRole("button", { name: "Use my location" }).click();
-    await expect(rows.first()).toContainText("Grace Church");
-    await expect(rows.first().locator("[data-church-distance]")).toHaveText(/km|mi/);
+    // Nearest first. Other specs list churches of their own in the same database, so only this spec's two are compared.
+    const own = rows.filter({ hasText: suffix });
+    await expect(own.first()).toContainText(names.grace);
+    await expect(own.first().locator("[data-church-distance]")).toHaveText(/km|mi/);
     // The position leaves the device only to about 100 m: no number asked about has more than three decimals.
     const bodies = sent.filter((body) => body.includes('"point"'));
     expect(bodies.length).toBeGreaterThan(0);
