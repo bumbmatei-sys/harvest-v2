@@ -4,6 +4,7 @@
  * menu, search, more; underline tabs Overview / Products / About on Home) and the bottom bar (Home, Chat, Forum, Events, Messages). The sheets (menu,
  * members, member profile, rules, invite, notifications, search) open from here and from the Overview and About screens through `useCommunityPhone`.
  */
+import { Switch } from "@/components/ui/switch";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -232,7 +233,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
       {prefs && <>
         {([["announcements", t("notifyAnnouncements")], ["replies", t("notifyReplies")], ["likes", t("notifyLikes")]] as const).map(([key, label]) => <div key={key} className="cp-between" style={{ marginBottom: 14 }}>
           <div className="cp-grow"><h3 className="cp-h3">{label}</h3><small className="cp-small">{prefs[key] ? t("notifyEnabled") : t("notifyMuted")}</small></div>
-          <button type="button" role="switch" aria-checked={prefs[key]} aria-label={label} className={cn("cp-btn cp-switch", prefs[key] && "cp-on")} onClick={() => void savePref({ [key]: !prefs[key] })} />
+          <Switch checked={prefs[key]} aria-label={label} onCheckedChange={(on) => void savePref({ [key]: on })} />
         </div>)}
         <div className="cp-between" style={{ marginBottom: 14 }}>
           <div className="cp-grow"><h3 className="cp-h3">{n("title")}</h3><small className="cp-small">{n(prefs.email)}</small></div>

@@ -1981,3 +1981,7 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 ### Area 4 match: People and Inbox on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+## Glisse switch (22 Dec 2026, founder request)
+
+`glisse` 1.0.2 (MIT, © Kelvin Zhang, https://github.com/0kzh/glisse), pinned exact. Imported only by `src/components/ui/glass.tsx`; its `Switch` replaces the Radix switch inside `src/components/ui/switch.tsx` (same props, `data-slot`, `data-state`, `role="switch"`), including the two hand-made switches of the community phone screens. Accent, off track and ring come from the theme (`globals.css`). Real refraction is Chromium only; Safari gets the library's frosted look. No `name`/`value` form support in the Glisse switch (no switch used one). It is a separate chunk fetched after the page is usable; the Radix switch at the same 62×26 size stands in until then, and stays if the chunk cannot load.
