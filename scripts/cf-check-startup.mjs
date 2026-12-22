@@ -46,7 +46,7 @@ try {
   // The server handler must be its own module; if it is back in the main module, startup parses ~40 MB again.
   if (!/form-data; name="server\.mjs"/.test(source)) throw new Error("The Worker bundle has no separate server.mjs module (scripts/cf-split-server.mjs)");
   // Browser-only libraries (aliased away for server builds in next.config.ts) must not reach the Worker.
-  for (const [name, signature] of [["pdfjs-dist", "Setting up fake worker"]]) {
+  for (const [name, signature] of [["pdfjs-dist", "Setting up fake worker"], ["maplibre-gl", "maplibregl-canvas-container"]]) {
     if (source.includes(signature)) { console.error(`${name} is in the Worker bundle; keep it browser-only (next.config.ts).`); process.exitCode = 1; }
   }
   const active = [];
