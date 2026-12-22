@@ -1835,6 +1835,13 @@
       "when": 1797932599909,
       "tag": "0290_deleted_accounts_stay_deleted",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1797932600909,
+      "tag": "0292_deleted_accounts_stay_deleted_2",
+      "breakpoints": true
     }
   ]
 }
