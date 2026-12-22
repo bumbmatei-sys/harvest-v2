@@ -15,7 +15,7 @@ const open = () => { if (!churchDirectoryListingEnabled()) throw missing(); };
 
 export type FollowedMinistry = { tenantId: string; name: string | null; handle: string | null; since: string };
 
-/** The ministries the person follows, newest first. `name` is null once a ministry shows nothing public: it can still be unfollowed. */
+/** The ministries the person follows, newest first. `name` is null once its page is offline or unlisted: it can still be unfollowed. */
 export async function followedMinistries(db: Database, userId: string): Promise<FollowedMinistry[]> {
   open();
   const { rows: [row] } = await withUser(db, userId, (tx) => tx.execute<{ v: FollowedMinistry[] }>(sql`select public.followed_ministries() as v`));

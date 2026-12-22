@@ -18,6 +18,8 @@ ministries is not shown anywhere yet. Saved posts and the read marker are in "Do
 
 ## Limits
 
+- Only things published after the follow began are in the feed. A followed ministry whose page goes offline or unlisted stays in Following as
+  "No longer available", with Unfollow.
 - The feed reads the 20 most recently followed ministries, five items of each kind, 50 entries in all.
 - A course appears only when the ministry's page lists it (published, opted in and approved for Discover).
 - Learning and Notes rows stay under All; their former chips are replaced by Ministries and Communities.

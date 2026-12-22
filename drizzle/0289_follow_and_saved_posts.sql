@@ -108,7 +108,7 @@ END $$;
 -- The caller's followed ministries with only what each shows the public: its name and page address, or nulls once it shows neither.
 CREATE FUNCTION public.followed_ministries() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE actor text := nullif(current_setting('app.user_id', true), ''); follow record; result jsonb := '[]'; shown text; address text; header text;
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); follow record; result jsonb := '[]'; shown text; address text; header text; unlisted boolean;
 BEGIN
   IF actor IS NULL THEN RETURN result; END IF;
   PERFORM public.blog_scope_clear();
@@ -118,11 +118,15 @@ BEGIN
   PERFORM set_config('app.church_directory_read', 'on', true);
   FOR follow IN SELECT tenant_id, created_at FROM public.church_follows WHERE user_id = actor ORDER BY created_at DESC, tenant_id LIMIT 200 LOOP
     PERFORM set_config('app.bio_tenant', follow.tenant_id::text, true);
-    address := NULL; header := NULL;
-    SELECT handle, nullif(btrim(published->>'name'), '') INTO address, header FROM public.bio_pages WHERE tenant_id = follow.tenant_id AND status = 'published';
+    address := NULL; header := NULL; unlisted := false;
+    -- Read through jsonb: a page's "unlisted" choice is a later column, and a page without it is public.
+    SELECT b.handle, nullif(btrim(b.published->>'name'), ''), coalesce(to_jsonb(b)->>'visibility', '') = 'unlisted' INTO address, header, unlisted
+      FROM public.bio_pages b WHERE b.tenant_id = follow.tenant_id AND b.status = 'published';
     SELECT nullif(btrim(f.value #>> '{}'), '') INTO shown FROM public.ministry_profile_fields f
       JOIN public.ministry_profiles p ON p.tenant_id = f.tenant_id AND p.published
       WHERE f.tenant_id = follow.tenant_id AND f.field = 'name' AND f.visibility = 'public';
+    -- An unlisted page shows like one that is offline: the follow stays and can be removed.
+    IF unlisted IS TRUE THEN address := NULL; header := NULL; shown := NULL; END IF;
     result := result || jsonb_build_object('tenantId', follow.tenant_id, 'name', coalesce(header, shown), 'handle', address, 'since', follow.created_at);
   END LOOP;
   PERFORM set_config('app.church_directory_read', '', true);
@@ -156,7 +160,9 @@ BEGIN
   PERFORM public.community_definer_reset();
   PERFORM set_config('app.user_id', actor, true);
   PERFORM set_config('app.bio_handle', p_handle, true);
-  SELECT tenant_id INTO target FROM public.bio_pages WHERE handle = p_handle AND status = 'published';
+  -- An unlisted page offers no follow; someone who already follows can still stop.
+  SELECT b.tenant_id INTO target FROM public.bio_pages b WHERE b.handle = p_handle AND b.status = 'published'
+    AND (p_follow IS FALSE OR coalesce(to_jsonb(b)->>'visibility', '') <> 'unlisted');
   PERFORM set_config('app.bio_handle', '', true);
   IF target IS NULL THEN RETURN NULL; END IF;
   IF p_follow THEN RETURN public.church_follow(target); END IF;

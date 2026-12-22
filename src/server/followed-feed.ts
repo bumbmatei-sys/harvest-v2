@@ -10,7 +10,7 @@ import { followedMinistries } from "./follows";
 import { listedPublicEvents } from "./public-events";
 import { withUser } from "./tenancy";
 
-// A dated feed of new public things from followed ministries, and replies to the person. Nothing is copied: each item is read from the same
+// A dated feed of new public things from followed ministries (since the follow), and replies to the person. Nothing is copied: each item is read from the same
 // public reader a visitor uses, so what stops being public leaves the feed. No scores, streaks, emails or push.
 export const feedKinds = ["all", "ministries", "communities"] as const;
 export type FeedKind = (typeof feedKinds)[number];
@@ -25,7 +25,7 @@ async function fromMinistries(db: Database, userId: string): Promise<Entry[]> {
   if (!churchDirectoryListingEnabled()) return [];
   const followed = (await followedMinistries(db, userId)).filter((ministry) => ministry.name !== null).slice(0, feedMinistries);
   const lists = await Promise.all(followed.map(async (ministry) => {
-    const from = ministry.name!;
+    const from = ministry.name!, since = Date.parse(ministry.since);
     const [posts, events, courses] = await Promise.all([
       latestBlogPosts(db, ministry.tenantId, { limit: perSource }),
       ministry.handle ? listedPublicEvents(db, ministry.handle) : [],
@@ -34,12 +34,13 @@ async function fromMinistries(db: Database, userId: string): Promise<Entry[]> {
           sql`select public.creator_listings(${ministry.tenantId}::uuid, 'course', null::timestamptz, null::uuid, ${perSource}) as data`).then(({ rows }) => rows[0].data?.items ?? [])
         : [],
     ]);
+    // Only what appeared after the person started following: a follow is not a back catalogue.
     return [
       ...posts.map((post): Entry => ({ key: `post-${ministry.tenantId}-${post.slug}`, type: "post", title: post.title, from, href: post.path, at: post.publishedAt })),
-      ...events.slice(0, perSource).map((event): Entry => ({ key: `event-${ministry.tenantId}-${event.slug}`, type: "event", title: event.title, from,
+      ...events.filter((event) => Date.parse(event.listedAt) >= since).slice(0, perSource).map((event): Entry => ({ key: `event-${ministry.tenantId}-${event.slug}`, type: "event", title: event.title, from,
         href: `/@${encodeURIComponent(ministry.handle!)}/events/${encodeURIComponent(event.slug)}`, at: event.listedAt })),
       ...courses.map((course): Entry => ({ key: `course-${course.id}`, type: "course", title: course.name, from, href: `/courses/${encodeURIComponent(course.slug)}`, at: course.updatedAt })),
-    ];
+    ].filter((entry) => Date.parse(entry.at) >= since);
   }));
   return lists.flat();
 }

@@ -203,6 +203,13 @@ test("public ministry page", async ({ page, browser }) => {
   await me.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(me.getByRole("button", { name: "Following", exact: true })).toHaveAttribute("aria-pressed", "true");
   await audit(me, "ministry-followed");
+  // Only what appears after the follow is news: two events listed now.
+  for (const [title, days] of [["Harvest supper", 9], ["Youth evening", 10]] as const) {
+    const id = crypto.randomUUID();
+    expect((await page.request.put(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { version: 0, title, description: "Synthetic.", timeZone: "America/New_York", startsAt: day(days, 10), endsAt: day(days, 12), capacity: 40, joinUrl: null, location: "12 Main Street, Orlando" } })).status()).toBe(200);
+    expect((await page.request.patch(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } })).status()).toBe(200);
+    expect((await page.request.put(`/api/workspaces/${tenant}/events/${id}/public-page`, { headers: { origin }, data: { listed: true, online: false, showLocation: true } })).status()).toBe(200);
+  }
   await me.setViewportSize({ width: 390, height: 844 });
   await me.goto("/account/activity?kind=ministries");
   const rows = me.locator('[data-activity-row="feedEvent"]');

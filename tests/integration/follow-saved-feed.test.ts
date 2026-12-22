@@ -82,16 +82,33 @@ it("shows a saved post only while the person can read it, and drops it when it i
 });
 
 it("shows a followed ministry's new public course, and nothing after unfollowing", async () => {
+  await followByHandle(f.db, ann, { handle: "feed-fixture", follow: true });
   // A course the ministry page lists: published, opted in and approved for Discover.
   const id = crypto.randomUUID();
   await f.admin.query("insert into catalog_items (tenant_id,id,kind,slug,title,state,visibility) values ($1,$2,'course','first-steps','First steps','published','listed')", [tenant, id]);
   await f.admin.query(`insert into discover_listings(resource_type,resource_id,tenant_id,slug,name,host_name,pricing,admission,search_text,is_free,content_hash,audience,updated_at)
     values ('course',$1,$2,'first-steps','First steps','Feed Ministry','free','{}','first steps',true,$3,'church',now())`, [id, tenant, id]);
   await f.admin.query("insert into discover_controls(tenant_id,resource_type,resource_id,review_state,reviewed_by,reviewed_hash,current_hash,owner_opt_in) values ($1,'course',$2,'approved','x',$3,$3,true)", [tenant, id, id]);
-  await followByHandle(f.db, ann, { handle: "feed-fixture", follow: true });
   expect((await followedActivity(f.db, ann, "ministries")).items).toMatchObject([{ type: "course", title: "First steps", from: "Feed Ministry", href: "/courses/first-steps" }]);
+  // Something from before the follow is not news.
+  await f.admin.query("update church_follows set created_at = now() + interval '1 minute' where user_id = $1", [ann]);
+  expect(await followedActivity(f.db, ann, "ministries")).toEqual({ items: [] });
   await followByHandle(f.db, ann, { handle: "feed-fixture", follow: false });
   expect(await followedActivity(f.db, ann, "ministries")).toEqual({ items: [] });
+});
+
+it("shows a follow of an unlisted or offline page as unavailable, and lets the person stop", async () => {
+  await followByHandle(f.db, ann, { handle: "feed-fixture", follow: true });
+  // The unlisted choice is a later column; stand in for it here.
+  await f.admin.query("alter table bio_pages add column if not exists visibility text not null default 'public'");
+  await f.admin.query("update bio_pages set visibility = 'unlisted' where tenant_id = $1", [tenant]);
+  expect(await followedMinistries(f.db, ann)).toMatchObject([{ tenantId: tenant, name: null, handle: null }]);
+  await expect(followByHandle(f.db, bob, { handle: "feed-fixture", follow: true })).rejects.toMatchObject({ status: 404 });
+  await f.admin.query("update bio_pages set visibility = 'public' where tenant_id = $1", [tenant]);
+  await transitionBioPage(f.db, owner, tenant, { action: "unpublish", version: (await getBioPage(f.db, owner, tenant)).version });
+  expect(await followedMinistries(f.db, ann)).toMatchObject([{ tenantId: tenant, name: null, handle: null }]);
+  await setChurchFollow(f.db, ann, { tenantId: tenant, follow: false });
+  expect(await followedMinistries(f.db, ann)).toEqual([]);
 });
 
 it("marks the feed read up to now, for this person only", async () => {
