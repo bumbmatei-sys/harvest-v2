@@ -1821,6 +1821,13 @@
       "when": 1797925886051,
       "tag": "0270_community_join_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1797941364356,
+      "tag": "0283_restore_journal",
+      "breakpoints": true
     }
   ]
 }
