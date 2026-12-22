@@ -27,7 +27,7 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { audience: "church", name: "Synthetic Fellowship" } })).json()).tenantId as string;
   // A public ministry name in Settings, which the page's header follows.
   const named = await page.request.put(`/api/workspaces/${tenant}/profile`, { headers: { origin }, data: { version: 0, published: false, locations: [],
-    settings: { name: { value: "Synthetic Fellowship", visibility: "public" } } } });
+    fields: { name: { value: "Synthetic Fellowship", visibility: "public" } } } });
   expect(named.ok()).toBe(true);
   const saved = await page.request.put(`/api/workspaces/${tenant}/profile`, { headers: { origin }, data: { version: (await named.json()).version, details: { denomination: "Baptist", website: "https://example.org", serviceTimes: ["Sundays 10:00"],
     email: { value: "office@example.org", showOnPublicPage: false } } } });
@@ -49,7 +49,7 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
 
   // With unsaved page edits, Edit details opens without a warning, and the edit and the step are still there after.
   await page.getByRole("button", { name: "Back" }).last().click();
-  await page.getByLabel("Name", { exact: true }).fill("Unsaved name");
+  await page.getByLabel("Short bio (one line)").fill("Unsaved line");
   await page.getByRole("button", { name: "Next" }).last().click();
   await page.getByRole("link", { name: "Edit details" }).click();
   await expect(page).toHaveURL(/settings=ministry/);
@@ -57,8 +57,8 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await page.goBack();
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
   await page.getByRole("button", { name: "Back" }).last().click();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Unsaved name");
-  await page.getByLabel("Name", { exact: true }).fill("Synthetic Fellowship");
+  await expect(page.getByLabel("Short bio (one line)")).toHaveValue("Unsaved line");
+  await page.getByLabel("Short bio (one line)").fill("");
   await page.getByRole("button", { name: "Next" }).last().click();
 
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -69,7 +69,7 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
   await page.locator("[data-bio-edit]").click();
-  await page.getByLabel("Name", { exact: true }).fill("Synthetic Fellowship changed");
+  await page.getByLabel("Short bio (one line)").fill("A changed line");
   const bar = page.locator('[data-slot="sticky-save-bar"]'), dock = page.locator("[data-phone-dock]");
   await expect(bar).toBeVisible();
   if (await dock.count()) {

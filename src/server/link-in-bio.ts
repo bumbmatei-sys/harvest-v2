@@ -227,7 +227,9 @@ export async function transitionBioPage(db: Database, user: string, workspace: s
       const definition = bioDefinitionSchema.safeParse(current.draft);
       // The picture may be the page's own or the ministry's public logo from Settings, which the page follows.
       const logo = await tx.execute(sql`select 1 from ministry_profile_fields where tenant_id = ${tenantId} and field = 'logo' and visibility = 'public'`);
-      if (!definition.success || publishIssues(definition.data, { hasPhoto: current.photoFileId !== null || current.profileLogoId !== null || logo.rows.length > 0 }).length || Object.keys(fieldIssues(definition.data)).length) throw new AccessError(400, message("Errors.linkInBioNotReady"));
+      const missing = definition.success ? publishIssues(definition.data, { hasPhoto: current.photoFileId !== null || current.profileLogoId !== null || logo.rows.length > 0 }) : [];
+      if (missing.includes("photo")) throw new AccessError(400, message("Errors.linkInBioPhotoMissing"));
+      if (!definition.success || missing.length || Object.keys(fieldIssues(definition.data)).length) throw new AccessError(400, message("Errors.linkInBioNotReady"));
       await checkReferences(tx, tenantId, definition.data);
     }
     const { rows: [row] } = await tx.execute<{ result: string }>(sql`select public.bio_transition(${tenantId}::uuid, ${input.action}, ${input.version}) as result`);

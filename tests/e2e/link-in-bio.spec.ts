@@ -170,6 +170,9 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   // Beside the link: the share sheet, with a QR code to download.
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(page.locator("[data-bio-share-dialog] img, [data-bio-share-dialog] a[download]").first()).toBeVisible();
+  await expect.poll(() => page.locator("[data-bio-share-qr]").evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
+  await mkdir("audit-shots", { recursive: true });
+  await page.screenshot({ caret: "initial", path: "audit-shots/page-share-qr.png" });
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-bio-share-dialog]")).toHaveCount(0);
 

@@ -1212,7 +1212,8 @@
     "rightsRefusalReasonRequired": "Choose a reason when refusing a request, and only then.",
     "rightsExportNotReady": "Export needs an open, verified access or portability request linked to a person who is not erased.",
     "oneOwnedMinistryPerAccount": "You already own a ministry. Each account can own one ministry.",
-    "ownedMinistryElsewhere": "This account already owns a ministry, so it can’t take ownership of another one."
+    "ownedMinistryElsewhere": "This account already owns a ministry, so it can’t take ownership of another one.",
+    "linkInBioPhotoMissing": "Add a profile photo to publish."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"

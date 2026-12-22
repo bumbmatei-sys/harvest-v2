@@ -237,7 +237,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     });
   }
   const contentIssue = Object.keys(issues).some((key) => !key.startsWith("social:"));
-  const done = { profile: Boolean(definition.name.trim()) && hasPhoto, content: definition.blocks.some((b) => !b.hidden) && !contentIssue, details: Object.values(facts ?? {}).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)), design: true, publish: published && !data.unpublishedChanges };
+  const done = { profile: Boolean(definition.name.trim()) && hasPhoto, // About and Service times count only once they have something public to show.
+    content: definition.blocks.some((b) => !b.hidden && (b.type !== "about" && b.type !== "services" || factBlock(b, facts).length > 0)) && !contentIssue, details: Object.values(facts ?? {}).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)), design: true, publish: published && !data.unpublishedChanges };
   const profileIssue = !done.profile || Object.keys(issues).some((key) => key.startsWith("social:"));
   const stepList = steps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && ((id === "profile" && profileIssue) || (id === "content" && contentIssue) || (id === "publish" && Boolean(handleProblemNow))) }));
   const phase = published ? (data.unpublishedChanges || dirty ? "changes" : "published") : "draft";
@@ -246,7 +247,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const actions = <>
     {phone && <Button type="button" variant="outline" className="min-h-11 lg:hidden" onClick={() => setEditing(false)} data-bio-done>{t("phone.done")}</Button>}
     {phone && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} className="lg:hidden" data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>
         <DropdownMenuItem asChild className="min-h-11"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></DropdownMenuItem>
         {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}>{t("unpublish")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>}

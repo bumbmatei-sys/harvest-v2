@@ -113,6 +113,10 @@ export function readMinistryDetails(db: Database, user: string, tenant: string) 
 }
 
 const publicContact = (contact: unknown) => { const item = contact as { value?: string; showOnPublicPage?: boolean } | undefined; return item?.showOnPublicPage ? item.value : undefined; };
+/** What the editor's preview may show: the public facts, except that a published page whose ministry profile is unpublished shows none. */
+export function previewFacts(read: { details: Record<string, unknown>; hidden: string[]; published: boolean }, pageStatus: "draft" | "published") {
+  return pageStatus === "published" && !read.published ? null : publicFacts(read);
+}
 /** The part of a details read that is on the public page. */
 export function publicFacts({ details, hidden }: { details: Record<string, unknown>; hidden: string[] }) {
   const shown = (field: string, value: unknown) => hidden.includes(field) ? undefined : value;

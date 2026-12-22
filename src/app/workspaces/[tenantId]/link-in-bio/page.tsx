@@ -7,7 +7,7 @@ import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { bioChoices, getBioPage, ministryIdentity } from "@/server/link-in-bio";
 import { linkInBioEnabled } from "@/server/link-in-bio-mode";
-import { publicFacts, readMinistryDetails } from "@/server/ministry-profile";
+import { previewFacts, readMinistryDetails } from "@/server/ministry-profile";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
@@ -29,8 +29,8 @@ export default async function LinkInBioPage({ params }: { params: Promise<{ tena
   if (!workspace) return <AccessState />;
   if (!page) return <AccessState />;
   // What the About and Service times blocks can show in the preview: the facts that are public, as on the page itself.
-  // A published page whose ministry profile is unpublished shows none of them, so neither does the preview; a draft's preview shows what publishing puts out.
-  const facts = await readMinistryDetails(db, user, tenantId).then((read) => page.status === "published" && !read.published ? null : publicFacts(read)).catch(() => null);
+  // A draft's preview shows what publishing puts out; a published page's preview shows what that page shows.
+  const facts = await readMinistryDetails(db, user, tenantId).then((read) => previewFacts(read, page.status)).catch(() => null);
   // The page's header follows Settings (public facts only) until it sets its own.
   const identity = await ministryIdentity(db, user, tenantId).catch(() => null);
   const image = (field: "logo" | "cover") => identity?.settings[`${field}FileId`] ? `/api/workspaces/${tenantId}/profile/images/${field}` : null;
