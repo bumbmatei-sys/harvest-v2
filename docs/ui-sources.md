@@ -2044,3 +2044,7 @@ No new kit item. Below 768px the organization's People list is the shared `Phone
 ## Page editor: Ministry details step (U05-02, 22 December 2026)
 
 No new kit code. `src/components/link-in-bio/ministry-details-step.tsx` composes shadcn `Item` and `Button` with the shared `StatusBadge` and `FormSection` inside the existing link-in-bio editor; facts are edited in the one Settings form. The publish step gained the visitors' existing share sheet (`BioShare`), and the shared `StickySaveBar` now sits above the phone dock.
+
+## Page editor: About and Service times blocks, suggested sections (U05-03/04, 22 December 2026)
+
+No new kit code. `src/components/link-in-bio/blocks/bio-facts.tsx` draws the two blocks like the page's other cards, from the public facts only; "Add suggested sections" uses the shared `Button`.

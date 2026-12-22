@@ -1,8 +1,8 @@
 /** Harvest-owned composition, no kit code of its own: shadcn Item and Button, the shared StatusBadge and FormSection. Notes: docs/ui-sources.md. */
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Pencil } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
@@ -22,11 +22,13 @@ type Read = { details: { denomination?: string; description?: string; website?: 
  */
 export function MinistryDetailsStep({ tenantId, canEdit }: { tenantId: string; canEdit: boolean }) {
   const t = useTranslations("LinkInBio.details"), request = useCrmRequest();
-  const pathname = usePathname(), params = useSearchParams(), editing = params.has("settings");
+  const pathname = usePathname(), params = useSearchParams(), editing = params.has("settings"), router = useRouter(), edited = useRef(false);
   const [read, setRead] = useState<Read | null>(null), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   // Read again when the settings form closes, so what was just saved shows here.
   useEffect(() => {
-    if (editing) return;
+    if (editing) { edited.current = true; return; }
+    // The preview's About and Service times come from the server, so read the page again after an edit.
+    if (edited.current) { edited.current = false; router.refresh(); }
     let live = true;
     void request<Read>(`/api/workspaces/${tenantId}/profile?details=1`, { method: "GET" }).then((result) => {
       if (!live) return;
@@ -34,7 +36,7 @@ export function MinistryDetailsStep({ tenantId, canEdit }: { tenantId: string; c
       if (result.ok) setRead(result.data);
     });
     return () => { live = false; };
-  }, [request, tenantId, editing, attempt]);
+  }, [request, tenantId, editing, attempt, router]);
 
   if (failed) return <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("failed")}
     <Button type="button" variant="outline" className="min-h-11" onClick={() => setAttempt((value) => value + 1)}>{t("retry")}</Button></AlertDescription></Alert>;

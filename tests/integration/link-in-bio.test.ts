@@ -646,3 +646,22 @@ it("routes only the published ministry's creator, giving and visible event links
   expect(await giving()).toBeNull();
   expect(publishedEventLink(await getPublicBio(db(), page.handle), block.id)).toBeNull();
 });
+
+it("fills About and Service times from the public facts, and never from a hidden one", async () => {
+  const { saveMinistryProfile, readMinistryDetails } = await import("../../src/server/ministry-profile");
+  const { tenant, owner } = people;
+  const current = await readMinistryDetails(db(), owner, tenant);
+  await saveMinistryProfile(db(), owner, tenant, { version: current.version, details: { denomination: "Baptist", description: "Synthetic about us", serviceTimes: ["Sundays 10:00"] } });
+  const blocks = [{ type: "about" as const, id: "about001", tab: "home" as const, hidden: false, title: "About" }, { type: "services" as const, id: "serve001", tab: "home" as const, hidden: false, title: "Service times" }];
+  const page = await getBioPage(db(), owner, tenant);
+  const saved = await saveBioDraft(db(), owner, tenant, { version: page.version, definition: def(blocks) });
+  await transitionBioPage(db(), owner, tenant, { action: "publish", version: saved.version });
+  const shown = async () => (await getPublicBio(db(), saved.handle))!.tabs.flatMap((tab) => tab.blocks);
+  expect(await shown()).toMatchObject([{ type: "about", text: "Synthetic about us", denomination: "Baptist" }, { type: "services", groups: [{ place: "", times: ["Sundays 10:00"] }] }]);
+  // A fact hidden from the public page leaves the block, and a block with nothing left is not shown.
+  const later = await readMinistryDetails(db(), owner, tenant);
+  await saveMinistryProfile(db(), owner, tenant, { version: later.version, fields: { name: { value: "Grace Church", visibility: "public" }, description: { value: "Staff only text" }, tradition: { value: "Baptist" } } });
+  const after = await shown();
+  expect(JSON.stringify(after)).not.toContain("Staff only text");
+  expect(after.map((block) => block.type)).toEqual(["services"]);
+});

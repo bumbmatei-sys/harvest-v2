@@ -57,4 +57,24 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
     expect(save.y + save.height).toBeLessThanOrEqual(tabs.y + 1);
   }
   await page.screenshot({ caret: "initial", path: "audit-shots/page-save-bar-390.png" });
+
+  // U05-03/04: the suggested sections add About and Service times, filled from the public facts.
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(bar).toHaveCount(0);
+  await page.locator('[data-slot="editor-step-bar"]').getByRole("button").first().click();
+  await page.getByRole("button", { name: /Links and blocks/ }).last().click();
+  await page.getByRole("button", { name: "Add suggested sections" }).click();
+  await expect(page.locator('[data-bio-row][data-block-type="about"]')).toBeVisible();
+  await expect(page.locator('[data-bio-row][data-block-type="services"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add suggested sections" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(bar).toHaveCount(0);
+  // Centred, so no field sits half under the sticky step header while axe measures it.
+  await page.locator("#tab-home").evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await shots(page, "page-blocks", 390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("[data-bio-preview] [data-bio-services]")).toContainText("Sundays 10:00");
+  await expect(page.locator("[data-bio-preview] [data-bio-about]")).toContainText("Baptist");
+  await expect(page.locator("[data-bio-preview]")).not.toContainText("office@example.org");
+  await shots(page, "page-blocks", 1440);
 });

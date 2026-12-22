@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { Check, Circle, Ellipsis, ExternalLink, Eye, Inbox, LayoutList, Pencil, Plus, Landmark } from "lucide-react";
+import { Check, Circle, Ellipsis, ExternalLink, Eye, Inbox, LayoutList, Pencil, Plus, Landmark, Sparkles } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
@@ -39,18 +39,22 @@ import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields
 import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
 import { bioHandleLocked, bioIcons, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
-  type BioBlock, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
+  factBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
 import type { BioChoices, BioOwnerView } from "@/server/link-in-bio";
+import type { Audience } from "@/lib/audience";
 
 type Step = "profile" | "details" | "content" | "design" | "publish";
 const steps: Step[] = ["profile", "details", "content", "design", "publish"];
 type Fields = { handle: string; definition: BioDefinition };
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The sections a kind of ministry usually starts with. */
+const suggestedBlocks = (audience: Audience | null): ("about" | "services")[] => audience === "church" ? ["about", "services"] : ["about"];
+
 /** The preview's data: the draft as a visitor would see it (hidden blocks, details and tabs left out), with the owner's own community names. */
-export function draftView(definition: BioDefinition, choices: BioChoices, ministryName: string, brandTheme: string | null, hasPhoto: boolean, hasCover: boolean): BioView {
+export function draftView(definition: BioDefinition, choices: BioChoices, ministryName: string, brandTheme: string | null, hasPhoto: boolean, hasCover: boolean, facts?: BioFacts | null): BioView {
   const project = (block: BioBlock): BioViewBlock[] => {
     if (block.hidden) return [];
     switch (block.type) {
@@ -72,6 +76,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "testimonials": return [{ type: "testimonials", id: block.id, items: block.items.map((x) => ({ ...x, quote: x.quote || "…", name: x.name || "…" })) }];
       case "gallery": return [{ type: "gallery", id: block.id, title: block.title, fileIds: block.fileIds }];
       case "share": return [{ type: "share", id: block.id, title: block.title || "…" }];
+      case "about": case "services": return factBlock(block, facts);
       case "countdown": return Number.isNaN(Date.parse(block.at)) ? [] : [{ type: "countdown", id: block.id, title: block.title || "…", at: block.at, url: block.url }];
     }
   };
@@ -107,8 +112,8 @@ function useGalleryUrls(endpoint: string, ids: string[]) {
   return urls;
 }
 
-export function BioEditor({ origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails }: { origin: string;
-  tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean;
+export function BioEditor({ origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts, audience }: { origin: string;
+  tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean; facts: BioFacts | null; audience: Audience | null;
 }) {
   const t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
   const endpoint = `/api/workspaces/${tenantId}/link-in-bio`;
@@ -200,6 +205,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     { type: "form", disabled: forms.length ? undefined : "noForms", make: (id) => ({ type: "form", id, hidden: false, tab: firstTab, title: forms[0].title.slice(0, bioLimits.messageTitle), slug: forms[0].slug }) },
     { type: "video", make: (id) => ({ type: "video", id, hidden: false, tab: firstTab, title: "", provider: "youtube", videoId: "" }) },
     { type: "contact", make: (id) => ({ type: "contact", id, hidden: false, tab: firstTab, email: "", phone: "", whatsapp: "" }) },
+    { type: "about", make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
+    { type: "services", make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
     { type: "location", make: (id) => ({ type: "location", id, hidden: false, tab: firstTab, label: "", address: "" }) },
     { type: "live", make: (id) => ({ type: "live", id, hidden: false, tab: firstTab, title: t("blocks.live"), url: "https://", on: false }) },
     { type: "testimonials", make: (id) => ({ type: "testimonials", id, hidden: false, tab: firstTab, items: [{ id: newBlockId([]), quote: "", name: "", role: "" }] }) },
@@ -209,6 +216,14 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     { type: "countdown", make: (id) => ({ type: "countdown", id, hidden: false, tab: firstTab, title: "", at: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16) + ":00.000Z", url: "" }) },
   ];
 
+  // U05-03: a starting layout per kind of ministry. It only adds what is missing, and everything it adds can be moved or removed.
+  const suggested = suggestedBlocks(audience).filter((type) => !definition.blocks.some((block) => block.type === type));
+  function addSuggested() {
+    setBlocks((blocks) => {
+      const used = blocks.map((block) => block.id);
+      return [...blocks, ...suggested.map((type) => { const block = newBlocks.find((item) => item.type === type)!.make(newBlockId(used)); used.push(block.id); return block; })];
+    });
+  }
   const contentIssue = Object.keys(issues).some((key) => !key.startsWith("social:"));
   const done = { profile: Boolean(definition.name.trim()) && data.photoFileId !== null, content: definition.blocks.some((b) => !b.hidden) && !contentIssue, details: true, design: true, publish: published && !data.unpublishedChanges };
   const profileIssue = !done.profile || Object.keys(issues).some((key) => key.startsWith("social:"));
@@ -231,7 +246,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: published ? "live" as const : "draft" as const, label: t(`status.${phase}`) }, back: { href: `/workspaces/${tenantId}/home`, label: t("back") }, dirty,
     openPage: published ? { href: path, label: t("openPage") } : undefined };
 
-  const view = useMemo(() => draftView(definition, choices, ministryName, brandTheme, Boolean(photo.url && data.photoFileId), Boolean(banner.url && data.coverFileId)), [definition, choices, ministryName, brandTheme, photo.url, data.photoFileId, banner.url, data.coverFileId]);
+  const view = useMemo(() => draftView(definition, choices, ministryName, brandTheme, Boolean(photo.url && data.photoFileId), Boolean(banner.url && data.coverFileId), facts), [definition, choices, ministryName, brandTheme, photo.url, data.photoFileId, banner.url, data.coverFileId, facts]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
     <div className="overflow-hidden rounded-[2rem] border-[6px] border-foreground/80 shadow-sm">
@@ -318,6 +333,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
                 {newBlocks.map((item) => <DropdownMenuItem key={item.type} className="min-h-11" disabled={Boolean(item.disabled)} onSelect={() => addBlock(item.make(newBlockId(ids())))}>
                   {t(`blocks.${item.type}`)}{item.disabled && <span className="ms-2 text-xs text-muted-foreground">{t(`blocks.${item.disabled}`)}</span>}</DropdownMenuItem>)}
               </DropdownMenuContent></DropdownMenu>
+            {suggested.length > 0 && <Button type="button" variant="outline" className="min-h-11" disabled={definition.blocks.length + suggested.length > bioLimits.blocks} onClick={addSuggested} data-bio-suggested><Sparkles aria-hidden="true" />{t("blocks.suggested")}</Button>}
             {full && <span className="text-sm text-muted-foreground">{t("links.maxBlocks", { max: bioLimits.blocks })}</span>}
           </div>
           {definition.blocks.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground" data-bio-empty>{t("links.empty")}</p>

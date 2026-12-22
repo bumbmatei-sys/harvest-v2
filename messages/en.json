@@ -10227,6 +10227,10 @@
       "website": "Website"
     },
     "blocks": {
+      "about": "About",
+      "services": "Service times",
+      "suggested": "Add suggested sections",
+      "factsTitle": "Heading",
       "heading": "Blocks",
       "message": "Message me",
       "event": "Featured event",

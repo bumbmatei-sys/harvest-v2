@@ -112,6 +112,14 @@ export function readMinistryDetails(db: Database, user: string, tenant: string) 
   });
 }
 
+/** The part of a details read that is on the public page. */
+export function publicFacts({ details, hidden }: { details: Record<string, unknown>; hidden: string[] }) {
+  const shown = (field: string, value: unknown) => hidden.includes(field) ? undefined : value;
+  const places = (details.locations ?? []) as { id: string; name: string; serviceTimes: string[] }[];
+  return { description: shown("description", details.description), denomination: shown("tradition", details.denomination), serviceTimes: shown("serviceTimes", details.serviceTimes),
+    locations: places.filter((place) => !hidden.includes(`location:${place.id}`)).map(({ name, serviceTimes }) => ({ name, serviceTimes })) };
+}
+
 /** Only the ministry's logo address (for the phone header's mark), read as this member; null when there is none or they may not read the profile. */
 export function ministryLogo(db: Database, user: string, tenant: string) {
   return inMinistry(db, user, tenant, async (tx, id) => {
