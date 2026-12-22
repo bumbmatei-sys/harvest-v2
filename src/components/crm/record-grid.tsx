@@ -31,7 +31,7 @@ export type GridCell = { text: string; muted?: boolean; href?: string; external?
 export type GridRow = { id: string; version: number; name: string; href: string; secondary: string; cells: Record<string, GridCell>;
   /** Phone card details (status and contact links) shown under the name while the grid is narrow. */ summary?: RowSummaryData;
   /** The phone list row's caption under the name (prototype: "role · organization"); falls back to `secondary`. */ caption?: string;
-  /** People only (0194): the viewer's own star; when set, the phone row shows the star toggle in place of the chevron. */ starred?: boolean };
+  /** People only (0194): the viewer's own star; when set, the phone row shows the star toggle in place of the chevron (founder decision, 21 Dec 2026). */ starred?: boolean };
 export type GridColumn = { key: string; label: string; width: number; numeric?: boolean };
 
 const CELL_PADDING = 16;
@@ -146,9 +146,9 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
         {objectType === "company" ? <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground"><Building2 className="size-[18px]" /></span>
           : <Avatar className="size-9 border bg-card" aria-hidden="true" data-avatar-tone={avatarTone(row.id)}><AvatarFallback className="bg-transparent text-xs text-foreground">{initials(row.name)}</AvatarFallback></Avatar>}
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span></span>
-        <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground", row.starred !== undefined && "hidden [[data-unified-phone]_&]:block")} />
+        {row.starred === undefined && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
       </Link>
-      {row.starred !== undefined && <span className="contents [[data-unified-phone]_&]:hidden"><PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} /></span>}</li>)}
+      {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} />}</li>)}
   </ul>;
   // The list card (ListPage) frames the grid: on desktop this is the table only, with its own container for the column rules.
   return <>{phoneRows}<div ref={cardRef} className="@container min-w-0 phone-list:hidden">
