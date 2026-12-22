@@ -113,7 +113,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
     {phone && <div className="hidden phone-list:block">{rows.length ? unified ? (
       <ToolRows app="newsletter" label={t("heading")} data-newsletter-phone-rows="" rows={rows.map((c) => ({
         id: c.id, title: c.name, href: `${base}/${c.id}`, data: { "data-campaign-row": c.id },
-        subtitle: [t(`status.${c.state}` as "status.draft"), when(c)], optionsLabel: t("menu", { name: c.name }),
+        subtitle: [t(`status.${c.state}` as "status.draft"), c.scheduledAt && when(c)], optionsLabel: t("menu", { name: c.name }),
         options: [
           { id: "analytics", label: t("analytics"), icon: ChartLine, href: `/workspaces/${tenantId}/newsletter/analytics/${c.id}` },
           { id: "duplicate", label: t("duplicate"), icon: Copy, onSelect: () => void duplicate(c) },
