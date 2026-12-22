@@ -15,7 +15,9 @@ CREATE TABLE "volunteer_invitations" (
 	CONSTRAINT "volunteer_invitations_tenant_id_id_pk" PRIMARY KEY("tenant_id","id"),
 	CONSTRAINT "volunteer_invitations_token" UNIQUE("token_hash"),
 	CONSTRAINT "volunteer_invitation_email" CHECK (("volunteer_invitations"."status" = 'pending') = ("volunteer_invitations"."email" is not null) and "volunteer_invitations"."email" = lower("volunteer_invitations"."email") and length("volunteer_invitations"."email") between 3 and 254),
-	CONSTRAINT "volunteer_invitation_slots" CHECK (cardinality("volunteer_invitations"."slot_ids") <= 20 and "volunteer_invitations"."send_count" between 0 and 4)
+	CONSTRAINT "volunteer_invitation_slots" CHECK (cardinality("volunteer_invitations"."slot_ids") <= 20 and "volunteer_invitations"."send_count" between 0 and 4),
+	"invited_member_id" text,
+	CONSTRAINT "volunteer_invitation_member" CHECK ("volunteer_invitations"."invited_member_id" is null or "volunteer_invitations"."status" = 'pending')
 );
 --> statement-breakpoint
 CREATE TABLE "volunteer_invite_blocks" (
@@ -37,10 +39,11 @@ ALTER TABLE "volunteer_requests" DROP CONSTRAINT "volunteer_requests_tenant_id_u
 ALTER TABLE "volunteers" ADD COLUMN "account_id" text;--> statement-breakpoint
 ALTER TABLE "volunteer_invitations" ADD CONSTRAINT "volunteer_invitations_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "volunteer_invitations" ADD CONSTRAINT "volunteer_invitations_accepted_by_users_id_fk" FOREIGN KEY ("accepted_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "volunteer_invitations" ADD CONSTRAINT "volunteer_invitations_invited_member_id_users_id_fk" FOREIGN KEY ("invited_member_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "volunteer_invitations" ADD CONSTRAINT "volunteer_invitations_role_fk" FOREIGN KEY ("tenant_id","role_id") REFERENCES "public"."volunteer_roles"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "volunteer_invite_blocks" ADD CONSTRAINT "volunteer_invite_blocks_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "volunteer_invite_blocks" ADD CONSTRAINT "volunteer_invite_blocks_account_id_users_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "volunteer_invitations_open" ON "volunteer_invitations" USING btree ("tenant_id","role_id","email") WHERE "volunteer_invitations"."status" = 'pending';--> statement-breakpoint
+CREATE UNIQUE INDEX "volunteer_invitations_open" ON "volunteer_invitations" USING btree ("tenant_id","role_id","email",coalesce("invited_member_id", '')) WHERE "volunteer_invitations"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX "volunteer_invitations_email_idx" ON "volunteer_invitations" USING btree ("email") WHERE "volunteer_invitations"."status" = 'pending';--> statement-breakpoint
 ALTER TABLE "volunteer_assignments" ADD CONSTRAINT "volunteer_assignments_account_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "volunteer_availability" ADD CONSTRAINT "volunteer_availability_account_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -54,6 +57,9 @@ DO $$ BEGIN
   EXECUTE format('CREATE POLICY serving_backfill ON public.volunteers TO %I USING (true) WITH CHECK (true)', current_user);
   EXECUTE format('CREATE POLICY serving_backfill ON public.volunteer_requests TO %I USING (true) WITH CHECK (true)', current_user);
 END $$;--> statement-breakpoint
+UPDATE public.volunteers k SET leader = true WHERE k.end_date IS NULL AND NOT k.leader AND EXISTS (
+  SELECT 1 FROM public.volunteers o WHERE o.tenant_id = k.tenant_id AND o.role_id = k.role_id AND o.end_date IS NULL AND o.leader
+    AND coalesce(o.user_id, o.contact_id::text) = coalesce(k.user_id, k.contact_id::text) AND (o.start_date, o.id) > (k.start_date, k.id));--> statement-breakpoint
 UPDATE public.volunteers v SET end_date = v.start_date - 1 WHERE v.end_date IS NULL AND EXISTS (
   SELECT 1 FROM public.volunteers o WHERE o.tenant_id = v.tenant_id AND o.role_id = v.role_id AND o.end_date IS NULL
     AND coalesce(o.user_id, o.contact_id::text) = coalesce(v.user_id, v.contact_id::text) AND (o.start_date, o.id) < (v.start_date, v.id));--> statement-breakpoint
@@ -84,8 +90,11 @@ BEGIN
   -- The owner of these functions reads the caller's own rows in any ministry, to find which ministries to look in, and nothing else by that rule.
   EXECUTE format('CREATE POLICY serving_own ON public.volunteers FOR SELECT TO %I USING (user_id = %s OR account_id = %s)', current_user, me, me);
   EXECUTE format('CREATE POLICY serving_own ON public.volunteer_assignments FOR SELECT TO %I USING (user_id = %s)', current_user, me);
-  EXECUTE format('CREATE POLICY serving_own ON public.volunteer_invitations FOR SELECT TO %I USING (status = ''pending''
-    AND email = (SELECT lower(u.email) FROM public.users u WHERE u.id = %s))', current_user, me);
+  EXECUTE format('CREATE POLICY serving_own ON public.volunteer_invitations FOR SELECT TO %I USING (accepted_by = %s OR invited_member_id = %s
+    OR (status = ''pending'' AND email = (SELECT lower(u.email) FROM public.users u WHERE u.id = %s)))', current_user, me, me, me);
+  EXECUTE format('CREATE POLICY serving_own ON public.volunteer_invite_blocks FOR SELECT TO %I USING (account_id = %s)', current_user, me);
+  EXECUTE format('CREATE POLICY serving_own ON public.volunteer_availability FOR SELECT TO %I USING (user_id = %s)', current_user, me);
+  EXECUTE format('CREATE POLICY serving_own ON public.volunteer_requests FOR SELECT TO %I USING (user_id = %s)', current_user, me);
   EXECUTE format('CREATE POLICY serving_scoped ON public.volunteer_invitations TO %I USING (%s) WITH CHECK (%s)', current_user, scope, scope);
   EXECUTE format('CREATE POLICY serving_scoped ON public.volunteer_invite_blocks TO %I USING (%s) WITH CHECK (%s)', current_user, scope, scope);
 END $$;--> statement-breakpoint
@@ -144,14 +153,17 @@ BEGIN
       IF teams <> '[]'::jsonb OR shifts <> '[]'::jsonb THEN
         ministries := ministries || jsonb_build_array(jsonb_build_object('ministryId', tenant, 'ministryName', ministry, 'teams', teams, 'shifts', shifts, 'unavailable', dates));
       END IF;
-      SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'ministryId', tenant, 'ministryName', ministry, 'team', r.name,
-          'invitedBy', coalesce((SELECT nullif(u.name, '') FROM public.users u WHERE u.id = i.created_by), ''), 'expiresAt', i.expires_at,
+      -- An address invitation and a by-member one for the same team show as one, with the shifts of both.
+      SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'ministryId', tenant, 'ministryName', ministry, 'team', r.name,
+          'invitedBy', coalesce((SELECT nullif(u.name, '') FROM public.users u WHERE u.id = n.created_by), ''), 'expiresAt', n.expires_at,
           'shifts', (SELECT coalesce(jsonb_agg(jsonb_build_object('slotId', s.id, 'title', s.title, 'startsAt', s.starts_at, 'endsAt', s.ends_at) ORDER BY s.starts_at), '[]')
-            FROM public.volunteer_slots s WHERE s.tenant_id = tenant AND s.id = ANY(i.slot_ids) AND s.role_id = i.role_id AND s.starts_at > now()))
-          ORDER BY i.created_at, i.id), '[]') INTO found
-        FROM public.volunteer_invitations i JOIN public.volunteer_roles r ON r.tenant_id = i.tenant_id AND r.id = i.role_id AND NOT r.archived
-        WHERE i.tenant_id = tenant AND i.status = 'pending' AND i.email = me.email AND i.expires_at > now()
-          AND NOT EXISTS (SELECT 1 FROM public.volunteer_invite_blocks b WHERE b.tenant_id = tenant AND b.account_id = me.id);
+            FROM public.volunteer_slots s WHERE s.tenant_id = tenant AND s.role_id = n.role_id AND s.starts_at > now() AND EXISTS (SELECT 1 FROM public.volunteer_invitations x
+              WHERE x.tenant_id = tenant AND x.role_id = n.role_id AND x.status = 'pending' AND x.email = me.email AND x.expires_at > now() AND s.id = ANY(x.slot_ids))))
+          ORDER BY n.created_at, n.id), '[]') INTO found
+        FROM (SELECT DISTINCT ON (i.role_id) i.* FROM public.volunteer_invitations i
+          WHERE i.tenant_id = tenant AND i.status = 'pending' AND i.email = me.email AND i.expires_at > now() ORDER BY i.role_id, i.created_at DESC, i.id) n
+        JOIN public.volunteer_roles r ON r.tenant_id = n.tenant_id AND r.id = n.role_id AND NOT r.archived
+        WHERE NOT EXISTS (SELECT 1 FROM public.volunteer_invite_blocks b WHERE b.tenant_id = tenant AND b.account_id = me.id);
       invitations := invitations || found;
       PERFORM public.serving_exit(previous);
     END LOOP;
@@ -164,7 +176,7 @@ CREATE FUNCTION public.serving_respond(p_invitation uuid, p_action text, p_adult
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); previous text := current_setting('app.tenant_id', true);
   prior jsonb; me record; tenant uuid; invitation public.volunteer_invitations; today date; member boolean; record public.volunteers;
-  slot public.volunteer_slots; got jsonb := '[]'; result jsonb := '{"outcome":"missing"}';
+  slot public.volunteer_slots; invited uuid[]; got jsonb := '[]'; result jsonb := '{"outcome":"missing"}';
 BEGIN
   prior := public.blog_scope_clear(); PERFORM public.account_self_reset(); PERFORM set_config('app.user_id', coalesce(actor, ''), true);
   SELECT * INTO me FROM public.serving_me();
@@ -178,7 +190,9 @@ BEGIN
         OR NOT EXISTS (SELECT 1 FROM public.volunteer_roles r WHERE r.tenant_id = tenant AND r.id = invitation.role_id AND NOT r.archived)
         OR EXISTS (SELECT 1 FROM public.volunteer_invite_blocks b WHERE b.tenant_id = tenant AND b.account_id = me.id) THEN EXIT operation; END IF;
       IF p_action <> 'accept' THEN
-        UPDATE public.volunteer_invitations SET status = 'declined', email = NULL, responded_at = now() WHERE tenant_id = tenant AND id = invitation.id;
+        -- Every pending invitation to this address for the team goes with it; "don't invite me again" ends all of this ministry's.
+        UPDATE public.volunteer_invitations SET status = 'declined', email = NULL, invited_member_id = NULL, responded_at = now()
+          WHERE tenant_id = tenant AND status = 'pending' AND email = me.email AND (p_action = 'block' OR role_id = invitation.role_id);
         IF p_action = 'block' THEN INSERT INTO public.volunteer_invite_blocks (tenant_id, account_id) VALUES (tenant, me.id) ON CONFLICT (tenant_id, account_id) DO NOTHING; END IF;
         result := jsonb_build_object('outcome', 'ok', 'tenantId', tenant); EXIT operation;
       END IF;
@@ -196,7 +210,9 @@ BEGIN
         UPDATE public.volunteers SET end_date = NULL WHERE tenant_id = tenant AND id = record.id;
       END IF;
       -- Each invited shift is checked again now. A full or past one is left out; accepting the team never fails for it.
-      FOR slot IN SELECT * FROM public.volunteer_slots s WHERE s.tenant_id = tenant AND s.id = ANY(invitation.slot_ids) AND s.role_id = invitation.role_id
+      invited := ARRAY(SELECT DISTINCT shift FROM public.volunteer_invitations i, unnest(i.slot_ids) AS shift
+        WHERE i.tenant_id = tenant AND i.role_id = invitation.role_id AND i.status = 'pending' AND i.email = me.email AND i.expires_at > clock_timestamp());
+      FOR slot IN SELECT * FROM public.volunteer_slots s WHERE s.tenant_id = tenant AND s.id = ANY(invited) AND s.role_id = invitation.role_id
         AND s.starts_at > clock_timestamp() ORDER BY s.starts_at, s.id LOOP
         IF NOT EXISTS (SELECT 1 FROM public.volunteer_assignments a WHERE a.tenant_id = tenant AND a.slot_id = slot.id AND a.user_id = me.id)
           AND (SELECT count(*) FROM public.volunteer_assignments a WHERE a.tenant_id = tenant AND a.slot_id = slot.id) < slot.needed THEN
@@ -204,7 +220,8 @@ BEGIN
           got := got || to_jsonb(slot.id);
         END IF;
       END LOOP;
-      UPDATE public.volunteer_invitations SET status = 'accepted', email = NULL, responded_at = now(), accepted_by = me.id WHERE tenant_id = tenant AND id = invitation.id;
+      UPDATE public.volunteer_invitations SET status = 'accepted', email = NULL, invited_member_id = NULL, responded_at = now(), accepted_by = me.id
+        WHERE tenant_id = tenant AND role_id = invitation.role_id AND status = 'pending' AND email = me.email;
       result := jsonb_build_object('outcome', 'ok', 'tenantId', tenant, 'roleId', invitation.role_id, 'slotIds', got);
     END;
     PERFORM public.serving_exit(previous);
@@ -316,7 +333,10 @@ DECLARE previous text := current_setting('app.tenant_id', true); tenant uuid;
 BEGIN
   FOR tenant IN SELECT v.tenant_id FROM public.volunteers v WHERE v.user_id = p_actor OR v.account_id = p_actor
     UNION SELECT a.tenant_id FROM public.volunteer_assignments a WHERE a.user_id = p_actor
-    UNION SELECT i.tenant_id FROM public.volunteer_invitations i WHERE i.status = 'pending' AND i.email = lower(p_email)
+    UNION SELECT i.tenant_id FROM public.volunteer_invitations i WHERE (i.status = 'pending' AND i.email = lower(p_email)) OR i.accepted_by = p_actor OR i.invited_member_id = p_actor
+    UNION SELECT b.tenant_id FROM public.volunteer_invite_blocks b WHERE b.account_id = p_actor
+    UNION SELECT d.tenant_id FROM public.volunteer_availability d WHERE d.user_id = p_actor
+    UNION SELECT q.tenant_id FROM public.volunteer_requests q WHERE q.user_id = p_actor
     ORDER BY 1 LOOP
     PERFORM public.serving_enter(tenant, true);
     DELETE FROM public.volunteer_requests WHERE tenant_id = tenant AND user_id = p_actor;
@@ -324,7 +344,8 @@ BEGIN
     DELETE FROM public.volunteer_availability WHERE tenant_id = tenant AND user_id = p_actor;
     DELETE FROM public.volunteers WHERE tenant_id = tenant AND account_id = p_actor;
     -- To the ministry this is an invitation that ended, like any other.
-    UPDATE public.volunteer_invitations SET status = 'revoked', email = NULL, responded_at = now() WHERE tenant_id = tenant AND status = 'pending' AND email = lower(p_email);
+    UPDATE public.volunteer_invitations SET status = 'revoked', email = NULL, invited_member_id = NULL, responded_at = now()
+      WHERE tenant_id = tenant AND status = 'pending' AND (email = lower(p_email) OR invited_member_id = p_actor);
     UPDATE public.volunteer_invitations SET accepted_by = NULL WHERE tenant_id = tenant AND accepted_by = p_actor;
     DELETE FROM public.volunteer_invite_blocks WHERE tenant_id = tenant AND account_id = p_actor;
     PERFORM public.serving_exit(previous);
@@ -337,7 +358,7 @@ DECLARE previous text := current_setting('app.tenant_id', true);
 BEGIN
   IF coalesce(current_setting('app.merge_source', true), '') = OLD.id::text THEN RETURN NEW; END IF;
   PERFORM public.serving_enter(OLD.tenant_id, false);
-  UPDATE public.volunteer_invitations SET status = 'revoked', email = NULL, responded_at = now() WHERE tenant_id = OLD.tenant_id AND status = 'pending' AND email IN (
+  UPDATE public.volunteer_invitations SET status = 'revoked', email = NULL, invited_member_id = NULL, responded_at = now() WHERE tenant_id = OLD.tenant_id AND status = 'pending' AND email IN (
     SELECT lower(i.normalized_value) FROM (SELECT * FROM public.crm_opened_identifiers(OLD.tenant_id, OLD.id)
       UNION ALL SELECT * FROM public.crm_unsealed_identifiers(OLD.tenant_id, OLD.id)) i WHERE i.kind = 'email');
   PERFORM public.serving_exit(previous);
@@ -346,6 +367,77 @@ END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.serving_contact_erased() FROM PUBLIC, harvest_app;--> statement-breakpoint
 CREATE TRIGGER serving_contact_erased BEFORE UPDATE OF erased_at ON public.contacts
   FOR EACH ROW WHEN (OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL) EXECUTE FUNCTION public.serving_contact_erased();--> statement-breakpoint
+-- "Don't invite me again" also holds the mail back. Leaders cannot read blocks, and the answer they get is the same either way.
+CREATE FUNCTION public.serving_mail_blocked(p_tenant uuid, p_email text) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE previous text := current_setting('app.tenant_id', true); blocked boolean;
+BEGIN
+  IF coalesce(public.volunteer_role(p_tenant), '') NOT IN ('owner', 'admin') THEN RETURN true; END IF;
+  PERFORM public.serving_enter(p_tenant, false);
+  blocked := EXISTS (SELECT 1 FROM public.volunteer_invite_blocks b JOIN public.users u ON u.id = b.account_id
+    WHERE b.tenant_id = p_tenant AND u.email_verified AND lower(u.email) = p_email);
+  PERFORM public.serving_exit(previous);
+  RETURN blocked;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.serving_mail_blocked(uuid, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.serving_mail_blocked(uuid, text) TO harvest_app;--> statement-breakpoint
+-- Someone without a membership keeps away dates only while they serve in that ministry: after the last team, by leaving or by being stopped,
+-- they are removed. (A serving function already holds the ministry's grant, which must survive this.)
+CREATE FUNCTION public.serving_dates_release() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE previous text := current_setting('app.tenant_id', true); entered boolean;
+BEGIN
+  entered := NOT EXISTS (SELECT 1 FROM public.volunteer_roster_grants g WHERE g.backend = pg_backend_pid() AND g.transaction = pg_current_xact_id_if_assigned()::text);
+  IF entered THEN PERFORM public.serving_enter(NEW.tenant_id, false); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.volunteers v WHERE v.tenant_id = NEW.tenant_id AND (v.user_id = NEW.account_id OR v.account_id = NEW.account_id)
+      AND (v.end_date IS NULL OR (v.end_date >= public.serving_today(NEW.tenant_id) AND v.end_date >= v.start_date))) THEN
+    DELETE FROM public.volunteer_availability WHERE tenant_id = NEW.tenant_id AND user_id = NEW.account_id;
+  END IF;
+  IF entered THEN PERFORM public.serving_exit(previous); END IF;
+  RETURN NULL;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.serving_dates_release() FROM PUBLIC, harvest_app;--> statement-breakpoint
+CREATE TRIGGER serving_dates_release AFTER UPDATE OF end_date ON public.volunteers
+  FOR EACH ROW WHEN (NEW.account_id IS NOT NULL AND NEW.end_date IS NOT NULL) EXECUTE FUNCTION public.serving_dates_release();--> statement-breakpoint
+-- The daily clean-up (the shared retention worker): an invitation past its expiry loses its address even if no leader ever looks again, and away
+-- dates go once a non-member's serving has run out by date.
+DO $$
+DECLARE
+  def text := pg_get_functiondef('public.retention_rule_batch(text,integer)'::regprocedure);
+  anchor constant text := '  WHEN ''retention_run_logs'' THEN';
+  scope constant text := 'current_setting(''app.retention_jobs'', true) = ''on''';
+  prior text := current_setting('app.retention_jobs', true);
+BEGIN
+  EXECUTE format('CREATE POLICY serving_sweep_read ON public.volunteer_invitations FOR SELECT TO %I USING (%s)', current_user, scope);
+  EXECUTE format('CREATE POLICY serving_sweep_end ON public.volunteer_invitations FOR UPDATE TO %I USING (%s AND status = ''pending'' AND expires_at <= now())
+    WITH CHECK (%s AND status = ''expired'' AND email IS NULL AND invited_member_id IS NULL)', current_user, scope, scope);
+  EXECUTE format('CREATE POLICY serving_sweep_read ON public.volunteers FOR SELECT TO %I USING (%s)', current_user, scope);
+  EXECUTE format('CREATE POLICY serving_sweep_read ON public.volunteer_availability FOR SELECT TO %I USING (%s)', current_user, scope);
+  EXECUTE format('CREATE POLICY serving_sweep_delete ON public.volunteer_availability FOR DELETE TO %I USING (%s)', current_user, scope);
+  IF length(def) - length(replace(def, anchor, '')) <> length(anchor) THEN
+    RAISE EXCEPTION 'invite to serve: expected one retention rule anchor';
+  END IF;
+  EXECUTE replace(def, anchor, $rule$  WHEN 'serving_invitations' THEN
+    WITH candidates AS (
+      SELECT tenant_id, id FROM public.volunteer_invitations WHERE status = 'pending' AND expires_at <= now()
+      ORDER BY expires_at, tenant_id, id LIMIT p_limit FOR UPDATE SKIP LOCKED
+    )
+    UPDATE public.volunteer_invitations i SET status = 'expired', email = NULL, invited_member_id = NULL FROM candidates c WHERE (i.tenant_id, i.id) = (c.tenant_id, c.id);
+    GET DIAGNOSTICS anonymised = ROW_COUNT;
+    -- A record by account means no membership. Two days' margin covers every ministry's time zone.
+    WITH gone AS (
+      SELECT d.ctid FROM public.volunteer_availability d
+      WHERE EXISTS (SELECT 1 FROM public.volunteers v WHERE v.tenant_id = d.tenant_id AND v.account_id = d.user_id)
+        AND NOT EXISTS (SELECT 1 FROM public.volunteers v WHERE v.tenant_id = d.tenant_id AND (v.account_id = d.user_id OR v.user_id = d.user_id)
+          AND (v.end_date IS NULL OR (v.end_date >= current_date - 1 AND v.end_date >= v.start_date)))
+      LIMIT p_limit
+    )
+    DELETE FROM public.volunteer_availability d USING gone g WHERE d.ctid = g.ctid;
+    GET DIAGNOSTICS deleted = ROW_COUNT;
+$rule$ || anchor);
+  PERFORM set_config('app.retention_jobs', 'on', true);
+  INSERT INTO public.retention_rule_status(rule, interval_hours) VALUES ('serving_invitations', 24);
+  PERFORM set_config('app.retention_jobs', coalesce(prior, ''), true);
+END $$;--> statement-breakpoint
 -- "Only leaders see serving": the ministry-wide member rules give way to the person's own rows.
 CREATE FUNCTION public.volunteer_own_role(p_tenant uuid, p_role uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

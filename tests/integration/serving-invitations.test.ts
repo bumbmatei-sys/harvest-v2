@@ -36,6 +36,7 @@ const roster = (data: unknown) => changeVolunteerRoster(f.db, owner, tenant, dat
 const shiftFor = async (title: string, needed = 2) => (await roster({ action: "slot", roleId: team, title, startsAt, endsAt, needed })).id!;
 const newTeam = async (name: string) => (await roster({ action: "role", name })).id!;
 const records = async (role: string) => (await f.admin.query("select user_id, account_id, end_date::text as end from volunteers where tenant_id=$1 and role_id=$2 order by id", [tenant, role])).rows;
+const dates = async (user: string) => (await f.admin.query("select unavailable_date from volunteer_availability where user_id=$1", [user])).rows;
 const assignments = async (user: string) => (await f.admin.query("select slot_id from volunteer_assignments where user_id=$1", [user])).rows.map((row) => row.slot_id);
 const direct = (user: string, ministry: string, table: string) => withUser(f.db, user, async (tx) => {
   await tx.execute(sql`select set_config('app.tenant_id',${ministry},true)`);
@@ -153,8 +154,11 @@ it("ends an invitation by withdrawal, expiry, decline or 'don't invite me again'
   await respondToServing(f.db, person.id, { id: declined.id, action: "decline" });
   const blocked = await send();
   await respondToServing(f.db, person.id, { id: blocked.id, action: "block" });
-  // A later invitation looks like any other to the leader and never reaches them.
+  // A later invitation looks like any other to the leader and never reaches them: no card and no mail.
+  const sent = mails.length;
   const later = await send();
+  await changeServingInvitation(f.db, owner, tenant, { action: "resend", id: later.id }, sender);
+  expect(mails.length).toBe(sent);
   expect((await servingMine(f.db, person.id)).invitations).toEqual([]);
   await expect(accept(person.id, later.id)).rejects.toMatchObject(missing);
   const listed = await listServingInvitations(f.db, owner, tenant, role);
@@ -205,6 +209,7 @@ it("leaves out a shift that filled up, lets the person ask off and leave a team,
   const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email, slotIds: [open, full] }, sender);
   await roster({ action: "assign", slotId: full, userId: member });
   expect(await accept(person.id, id)).toMatchObject({ slotIds: [open] });
+  await changeOwnServing(f.db, person.id, { action: "away", ministryId: tenant, date: day });
   await changeOwnServing(f.db, person.id, { action: "decline", ministryId: tenant, slotId: open });
   expect((await servingMine(f.db, person.id)).ministries[0].shifts[0].declineRequested).toBe(true);
   await changeOwnServing(f.db, person.id, { action: "withdraw", ministryId: tenant, slotId: open });
@@ -212,6 +217,7 @@ it("leaves out a shift that filled up, lets the person ask off and leave a team,
   await changeOwnServing(f.db, person.id, { action: "leave", ministryId: tenant, roleId: role });
   expect(await servingMine(f.db, person.id)).toEqual({ invitations: [], ministries: [] });
   expect(await assignments(person.id)).toEqual([]);
+  expect(await dates(person.id)).toEqual([]);
   expect((await f.admin.query("select recipient_user_id from crm_notifications where volunteer_slot_id=$1 and actor_user_id=$2", [open, person.id])).rows)
     .toEqual([{ recipient_user_id: owner }]);
   await expect(changeOwnServing(f.db, person.id, { action: "away", ministryId: tenant, date: day })).rejects.toMatchObject(missing);
@@ -225,7 +231,9 @@ it("ends access at once when a leader stops an invited person, and only a new in
   const record = (await getVolunteerRoster(f.db, owner, tenant, range)).volunteers!.find((row) => row.userId === person.id && row.roleId === role)!;
   const today = new Date().toISOString().slice(0, 10), yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const edit = (endDate: string | null) => roster({ action: "volunteer", id: record.id, roleId: role, userId: person.id, startDate: today, endDate });
+  await changeOwnServing(f.db, person.id, { action: "away", ministryId: tenant, date: day });
   await edit(yesterday);
+  expect(await dates(person.id)).toEqual([]);
   expect(await servingMine(f.db, person.id)).toEqual({ invitations: [], ministries: [] });
   expect(await assignments(person.id)).toEqual([]);
   // A leader cannot quietly reopen it, nor add the account without an invitation.
@@ -274,6 +282,14 @@ it("removes everything on account deletion, and a deletion racing an accept leav
   expect(await left(person.id)).toBe("0");
   expect((await listServingInvitations(f.db, owner, tenant, role)).map((row) => row.state)).toEqual(["accepted"]);
 
+  // Someone whose only trace is "don't invite me again" leaves none behind.
+  const blocker = await addUser("serve-only-blocked");
+  await respondToServing(f.db, blocker.id, { id: (await inviteToServe(f.db, owner, tenant, { roleId: role, email: blocker.email }, sender)).id, action: "block" });
+  const blocks = async () => (await f.admin.query("select 1 from volunteer_invite_blocks where account_id=$1", [blocker.id])).rows.length;
+  expect(await blocks()).toBe(1);
+  await remove(blocker.id);
+  expect(await blocks()).toBe(0);
+
   for (const attempt of [1, 2, 3]) {
     const racer = await addUser(`serve-race-${attempt}`);
     const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: racer.email, slotIds: [slotId] }, sender);
@@ -301,4 +317,41 @@ it("never accepts an invitation withdrawn at the same moment", async () => {
 
 it("answers a made-up invitation id the same way as someone else's", async () => {
   await expect(accept(stranger, randomUUID())).rejects.toMatchObject(missing);
+});
+
+it("never shows a leader a member's address, and keeps a typed address and a picked member apart", async () => {
+  const role = await newTeam("Member team");
+  const person = await addUser("serve-picked");
+  await putMember(f.db, owner, tenant, person.email, "member");
+  const shift = (await roster({ action: "slot", roleId: role, title: "Picked", startsAt, endsAt, needed: 2 })).id!;
+  const picked = await inviteToServe(f.db, owner, tenant, { roleId: role, userId: person.id, slotIds: [shift] }, sender);
+  const listed = await listServingInvitations(f.db, owner, tenant, role);
+  expect(listed).toEqual([{ id: picked.id, createdAt: expect.any(String), state: "pending", name: `Name ${person.id}`, expiresAt: expect.any(String), canResend: true }]);
+  expect(JSON.stringify(listed)).not.toContain("@");
+  // Typing the same address answers like any address: its own row, and the member's row is untouched.
+  const typed = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email }, sender);
+  expect(typed.id).not.toBe(picked.id);
+  const both = await listServingInvitations(f.db, owner, tenant, role);
+  expect(both.find((row) => row.id === picked.id)).not.toHaveProperty("email");
+  expect(both.find((row) => row.id === typed.id)).toMatchObject({ state: "pending", email: person.email });
+  expect(both.find((row) => row.id === typed.id)).not.toHaveProperty("name");
+  // The person sees one card, with the shifts of both, and answering ends both.
+  const mine = await servingMine(f.db, person.id);
+  expect(mine.invitations).toHaveLength(1);
+  expect(mine.invitations[0].shifts.map((entry) => entry.slotId)).toEqual([shift]);
+  expect(await accept(person.id, mine.invitations[0].id)).toMatchObject({ slotIds: [shift] });
+  expect((await f.admin.query("select status, email, invited_member_id from volunteer_invitations where role_id=$1", [role])).rows)
+    .toEqual([{ status: "accepted", email: null, invited_member_id: null }, { status: "accepted", email: null, invited_member_id: null }]);
+});
+
+it("removes the address of an expired invitation daily, even when no leader looks again", async () => {
+  const role = await newTeam("Sweep team");
+  const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: "serve-sweep@example.invalid" }, sender);
+  const open = await inviteToServe(f.db, owner, tenant, { roleId: role, email: "serve-open@example.invalid" }, sender);
+  await f.admin.query("update volunteer_invitations set expires_at = now() - interval '1 minute' where id=$1", [id]);
+  await expect(f.pool.query("select public.retention_run_rule('serving_invitations')")).rejects.toMatchObject({ code: "42501" });
+  const { rows: [{ result }] } = await f.workerPool.query("select public.retention_run_rule('serving_invitations') as result");
+  expect(result).toMatchObject({ anonymised: 1, errorCode: null });
+  expect((await f.admin.query("select id, status, email from volunteer_invitations where role_id=$1 order by status", [role])).rows)
+    .toEqual([{ id, status: "expired", email: null }, { id: open.id, status: "pending", email: "serve-open@example.invalid" }]);
 });

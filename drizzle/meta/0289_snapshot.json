@@ -19854,7 +19854,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -52588,6 +52588,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "invited_member_id": {
+          "name": "invited_member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -52610,6 +52616,12 @@
               "expression": "email",
               "isExpression": false,
               "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coalesce(\"invited_member_id\", '')",
+              "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
@@ -52663,6 +52675,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "volunteer_invitations_invited_member_id_users_id_fk": {
+          "name": "volunteer_invitations_invited_member_id_users_id_fk",
+          "tableFrom": "volunteer_invitations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "invited_member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "volunteer_invitations_role_fk": {
           "name": "volunteer_invitations_role_fk",
           "tableFrom": "volunteer_invitations",
@@ -52699,6 +52724,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "volunteer_invitation_member": {
+          "name": "volunteer_invitation_member",
+          "value": "\"volunteer_invitations\".\"invited_member_id\" is null or \"volunteer_invitations\".\"status\" = 'pending'"
+        },
         "volunteer_invitation_email": {
           "name": "volunteer_invitation_email",
           "value": "(\"volunteer_invitations\".\"status\" = 'pending') = (\"volunteer_invitations\".\"email\" is not null) and \"volunteer_invitations\".\"email\" = lower(\"volunteer_invitations\".\"email\") and length(\"volunteer_invitations\".\"email\") between 3 and 254"
