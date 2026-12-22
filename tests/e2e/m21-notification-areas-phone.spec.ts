@@ -65,7 +65,9 @@ test("M21 on phones: notification switches per area in the Settings list; member
     expect(names.slice(0, 2)).toEqual(["Task due reminders", "Overdue task reminders"]);
     // An owner reads every area; each switch shows only where its feature is on in this run.
     expect(names.slice(2).filter((name) => ["Task assignments", "Volunteers", "Ministry admin"].includes(name))).toEqual(["Task assignments", "Volunteers", "Ministry admin"]);
-    expect(names.slice(2).every((name) => ["Communities", "Office", "Social", "Task assignments", "Volunteers", "Ministry admin"].includes(name))).toBe(true);
+    // The reference's other ministry rows are listed after the switches, with nothing to press yet.
+    const later = ["New contacts and responses", "Follow-up reminders", "Donations", "Project updates"];
+    expect(names.slice(2).every((name) => ["Communities", "Office", "Social", "Task assignments", "Volunteers", "Ministry admin", ...later].includes(name))).toBe(true);
     // No app icon or assistant language rows (founder defaults).
     await expect(settings(page).getByText(/App icon|language/i)).toHaveCount(0);
     for (const id of ["area-taskAssignments", "area-volunteers", "area-ministryAdministration"]) expect((await row(page, id).boundingBox())!.height, id).toBeGreaterThanOrEqual(44);
