@@ -23,10 +23,9 @@ export function PersonalNotificationsSheet({ open, onOpenChange, onUnread }: { o
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    setError(null);
     fetch("/api/account/notifications", { cache: "no-store", signal: controller.signal })
       .then((response) => { if (!response.ok) throw new Error(); return response.json() as Promise<{ unread: number; items: PersonalNotice[] }>; })
-      .then((body) => { setData(body); onUnread(body.unread); })
+      .then((body) => { setData(body); setError(null); onUnread(body.unread); })
       .catch(() => { if (!controller.signal.aborted) setError("load"); });
     return () => controller.abort();
   }, [open, onUnread]);
