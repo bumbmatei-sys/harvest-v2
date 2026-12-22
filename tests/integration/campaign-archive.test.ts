@@ -3,6 +3,10 @@ import { sql } from "drizzle-orm";
 import { users } from "../../src/db/schema";
 import { getCampaign, createCampaign, listCampaigns } from "../../src/server/campaigns";
 import { setCampaignArchived } from "../../src/server/campaign-wizard";
+import { createCampaignTask } from "../../src/server/campaign-boards";
+import { getTaskBoard, listTaskCalendar, listTasks, taskBucketCounts, unreadNotificationCount } from "../../src/server/crm-tasks";
+import { workspaceHome } from "../../src/server/dashboard-data";
+import { taskBoardQuery, taskCalendarQuery, taskQuery } from "../../src/lib/crm-tasks";
 import { setChecklistItem } from "../../src/server/campaign-checklist";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { withTenant } from "../../src/server/tenancy";
@@ -52,6 +56,23 @@ describe("archive and restore a project", () => {
     expect(foreign.rows).toEqual([]);
     expect((await row(campaignA)).archived_at).toBeNull();
     expect((await row(campaignB)).archived_at).toBeNull();
+  });
+  it("hides its tasks from Tasks, the calendar, reminders and Home until it is restored", async () => {
+    await createCampaignTask(fixture.db, "owner-a", tenantA, campaignA, { board: "general", title: "Book the hall", assigneeId: "owner-a", dueDate: "2020-01-01" });
+    const seen = async () => ({
+      list: (await listTasks(fixture.db, "owner-a", tenantA, taskQuery.parse({}))).total,
+      overdue: (await taskBucketCounts(fixture.db, "owner-a", tenantA, taskQuery.parse({}))).overdue,
+      board: (await getTaskBoard(fixture.db, "owner-a", tenantA, taskBoardQuery.parse({}))).columns.reduce((sum, column) => sum + column.total, 0),
+      calendar: (await listTaskCalendar(fixture.db, "owner-a", tenantA, taskCalendarQuery.parse({ from: "2019-12-25", to: "2020-01-07" }))).tasks.length,
+      reminders: (await unreadNotificationCount(fixture.db, "owner-a", tenantA)).unread,
+      home: (await workspaceHome(fixture.db, "owner-a", tenantA, new Date(), ["tasks"])).tasks?.length,
+    });
+    const all = { list: 1, overdue: 1, board: 1, calendar: 1, reminders: 1, home: 1 };
+    expect(await seen()).toEqual(all);
+    await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: true });
+    expect(await seen()).toEqual({ list: 0, overdue: 0, board: 0, calendar: 0, reminders: 0, home: 0 });
+    await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: false });
+    expect(await seen()).toEqual(all);
   });
   it("freezes the status of an archived project and still grants no other column", async () => {
     await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: true });
