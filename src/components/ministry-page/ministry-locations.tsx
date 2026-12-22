@@ -21,7 +21,7 @@ import { ministryMapsLink } from "@/lib/ministry-profile";
  * The ministry's places: one row per location (its name, city and service times, Primary, who sees it), Open in maps, Edit, Make primary and
  * Remove. The row opens the location (full screen on a phone). Changes join the page draft and are saved with the page.
  */
-export function MinistryLocations({ locations, onChange }: { locations: LocationDraft[]; onChange: (locations: LocationDraft[]) => void }) {
+export function MinistryLocations({ locations, canPin, onChange }: { locations: LocationDraft[]; canPin: boolean; onChange: (locations: LocationDraft[]) => void }) {
   const t = useTranslations("MinistryPage.locations"), v = useTranslations("MinistryPage.visibility"), page = useTranslations("MinistryPage");
   const [editing, setEditing] = useState<LocationDraft | null>(null), [removing, setRemoving] = useState<LocationDraft | null>(null);
   const full = locations.length >= ministryPageLimits.locations;
@@ -72,7 +72,7 @@ export function MinistryLocations({ locations, onChange }: { locations: Location
           })}
         </ItemGroup>}
     </FormSection>
-    {editing && <LocationDialog location={editing} onlyLocation={locations.length === 0 || (locations.length === 1 && locations[0].key === editing.key)} onClose={() => setEditing(null)} onDone={done} />}
+    {editing && <LocationDialog location={editing} canPin={canPin} onlyLocation={locations.length === 0 || (locations.length === 1 && locations[0].key === editing.key)} onClose={() => setEditing(null)} onDone={done} />}
     <ConfirmDialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }} title={t("removeTitle")} description={t("removeDescription")}
       confirmLabel={t("remove")} cancelLabel={t("cancel")} onConfirm={() => { if (removing) onChange(withoutLocation(locations, removing.key)); setRemoving(null); }} />
   </CardContent></Card>;
