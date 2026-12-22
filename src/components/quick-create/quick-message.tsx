@@ -16,7 +16,7 @@ import { QuickField, QuickSheet } from "./quick-form";
  * New message (navigation reference `form()`): a private message to a member of one of the viewer's communities, through the communities' own direct messages
  * (`dms/people` for the search, `dms` to send). It is an in-app message: nothing leaves Harvest, and the server decides each send (a refusal reads the same for every reason).
  */
-export function QuickMessage({ communities, onClose }: { communities: readonly { slug: string; name: string }[]; onClose: () => void }) {
+export function QuickMessage({ communities, personal = false, onClose }: { communities: readonly { slug: string; name: string }[]; /** The personal app's sheet says whose message it is. */ personal?: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), dm = useTranslations("CommunityDm");
   const [retryId, clearRetry] = useRetryId();
   const [slug, setSlug] = useState(communities[0]?.slug ?? ""), [query, setQuery] = useState(""), [people, setPeople] = useState<DmPerson[] | null>(null), [searchFailed, setSearchFailed] = useState(false);
@@ -47,6 +47,7 @@ export function QuickMessage({ communities, onClose }: { communities: readonly {
     <p role="status" className="text-[15px] font-medium">{t("messageSent", { name: sent })}</p>
   </QuickSheet>;
   return <QuickSheet formId="message" title={t("messageTitle")} submitLabel={dm("send")} busyLabel={dm("send")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+    {personal && <p className="text-muted-foreground text-xs">{t("personalMessage")}</p>}
     {communities.length > 1 && <QuickField id="qm-community" label={t("community")}>
       <NativeSelect id="qm-community" value={slug} className="w-full" onChange={(event) => { setSlug(event.target.value); setSelected(undefined); setPeople(null); setQuery(""); }}>
         {communities.map((community) => <NativeSelectOption key={community.slug} value={community.slug}>{community.name}</NativeSelectOption>)}

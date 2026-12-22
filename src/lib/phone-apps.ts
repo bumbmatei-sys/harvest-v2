@@ -107,7 +107,7 @@ export function personalApps(model: { fixed: readonly CompactGroup[]; tools: rea
 
 /** The app whose tile colour a create kind wears in the Create sheet (the compact model's group it belongs to). */
 export const createKindApp: Record<string, string> = {
-  task: "tasks", gift: "finance", note: "docs", message: "inbox", followUp: "tasks", reminder: "tasks", invite: "people", qr: "forms", document: "docs", upload: "files", event: "calendar", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
+  task: "tasks", personalNote: "notes", newMessage: "inbox", prayer: "prayer", personalReminder: "tasks", gift: "finance", note: "docs", message: "inbox", followUp: "tasks", reminder: "tasks", invite: "people", qr: "forms", document: "docs", upload: "files", event: "calendar", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
   fundraiser: "giving", expense: "finance", socialPost: "social", adCampaign: "social", autoDm: "social", newsletter: "newsletter", automation: "newsletter",
   article: "website", linkInBio: "website", course: "courses", digitalProduct: "store", community: "communities",
 };
@@ -119,8 +119,8 @@ export const recordKindApp: Record<string, string> = { person: "people", organiz
  */
 export const phoneCreateRows: Record<string, { icon: AppIcon; label?: string }> = {
   person: { icon: PersonAddIcon }, task: { icon: TaskAddIcon }, gift: { icon: FinanceIcon }, expense: { icon: ExpenseIcon, label: "createExpenseOnly" }, note: { icon: NotesIcon },
-  message: { icon: InboxMark }, followUp: { icon: FollowUpIcon }, reminder: { icon: ReminderIcon }, invite: { icon: InviteIcon }, qr: { icon: QrIcon }, campaign: { icon: ProjectsIcon, label: "createProject" }, event: { icon: CalendarIcon }, fundraiser: { icon: GivingIcon },
+  message: { icon: InboxMark }, followUp: { icon: FollowUpIcon }, reminder: { icon: ReminderIcon }, personalNote: { icon: NotesIcon }, newMessage: { icon: InboxMark }, prayer: { icon: PrayerIcon }, personalReminder: { icon: ReminderIcon }, invite: { icon: InviteIcon }, qr: { icon: QrIcon }, campaign: { icon: ProjectsIcon, label: "createProject" }, event: { icon: CalendarIcon }, fundraiser: { icon: GivingIcon },
   document: { icon: DocsIcon }, upload: { icon: FilesIcon }, organization: { icon: OrganizationIcon }, pipeline: { icon: PipelineIcon }, form: { icon: FormsIcon },
 };
 /** The sheet's order: the reference's rows first, then the real actions it does not show; anything else follows in the menu's own order. */
-export const phoneCreateOrder = ["person", "task", "gift", "expense", "note", "message", "followUp", "reminder", "invite", "qr", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;
+export const phoneCreateOrder = ["personalNote", "newMessage", "person", "task", "gift", "expense", "note", "message", "followUp", "reminder", "prayer", "personalReminder", "invite", "qr", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;

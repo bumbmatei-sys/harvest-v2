@@ -89,8 +89,8 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet");
   if (!unifiedNavOn) await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up");
   await audit(member, "home-empty");
-  // Nothing to create yet (no community, FA-3): no +; since FA-8 the section has Dashboard and Activity, so its page pills draw the dock row.
-  await expect(member.locator("[data-phone-create]")).toHaveCount(0);
+  // The + is on every signed-in screen (navigation reference, 19 Dec 2026): with no community yet it still creates a reminder and a prayer.
+  await expect(member.locator("[data-phone-create]")).toHaveCount(unifiedNavOn ? 1 : 0);
   await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
 
   // Join, enrol and finish one lesson; the host then posts an announcement.
@@ -137,8 +137,8 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   // The app shell, not a guest page: no public footer line, and the Overview pages (Activity since FA-8).
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
   await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link")).toHaveCount(3); // Home, Discover and Connect; the fourth button opens the grid
-  // The member can now post in Youth Group, so the FA-3 + shares the dock row with the page pills (the last block still clears the dock below).
-  await expect(member.locator("[data-phone-create]")).toHaveCount(0); // no floating + on Home (founder rule, 18 Dec 2026)
+  // The + stays on Home (navigation reference, 19 Dec 2026); the earlier menu has none here. The last block still clears the dock below.
+  await expect(member.locator("[data-phone-create]")).toHaveCount(unifiedNavOn ? 1 : 0);
   await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
   // The dock stays pinned to the bottom of the screen while the page scrolls, and the last block clears it at the bottom.
   for (const value of ["light", "dark"] as const) {
