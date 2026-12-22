@@ -60,7 +60,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   const rows: FocusRow[] = (home?.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href, updatedAt: row.updatedAt,
     meta: row.overdue ? t("focusOverdue", { when: when(row) }) : when(row) }));
   const addEventHref = calendarAddEventHref(tenantId, workspace.role);
-  const calendar = <OfficeCalendar tenantId={tenantId} socialOverlay={posts} unconnected={own && <MinistryCalendar tenantId={tenantId} entries={own.entries} timeZone={own.timeZone} view={view} day={chosen} from={from.toISOString()} to={to.toISOString()} posts={posts} addEventHref={addEventHref} />} />;
+  const calendar = <OfficeCalendar tenantId={tenantId} socialOverlay={posts} unconnected={own && <MinistryCalendar tenantId={tenantId} entries={own.entries} truncated={own.truncated} timeZone={own.timeZone} view={view} day={chosen} from={from.toISOString()} to={to.toISOString()} posts={posts} addEventHref={addEventHref} />} />;
   return <HomeCalendarPhone rows={rows} calendar={calendar} sheet={{ tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") }}
     addEventHref={addEventHref} />;
 }

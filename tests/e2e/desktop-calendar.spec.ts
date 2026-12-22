@@ -69,6 +69,31 @@ test("desktop calendar without a connected account: events and tasks, month and 
   await expect(page).toHaveURL(/connect=1/);
   await expect(page.locator("[data-ministry-calendar]")).toHaveCount(0);
 
+  // An event of several days is listed on a day in its middle.
+  const long = new Date(soon.getTime() + 3 * 86_400_000), longUrl = `${api}/events/${randomUUID()}`;
+  expect((await page.request.put(longUrl, { headers, data: { version: 0, title: "Synthetic three day conference", description: "", timeZone: "UTC", capacity: 40, reminderMinutes: null, joinUrl: null,
+    startsAt: long.toISOString(), endsAt: new Date(long.getTime() + 2 * 86_400_000).toISOString() } })).ok()).toBe(true);
+  await page.goto(`${root}/calendar?date=${new Date(long.getTime() + 86_400_000).toISOString().slice(0, 10)}`);
+  await expect(calendar.locator("section[aria-labelledby=ministry-day]")).toContainText("Synthetic three day conference");
+
+  // Posts: every page of the planner is read; one that never ends says so.
+  const post = (id: string, summary: string) => ({ id, draftId: randomUUID(), accountId: null, platform: "facebook", handle: "", status: "scheduled", at: soon.toISOString(), atKind: "scheduled", summary, format: "feed", media: false, errorClass: null, editable: false, approval: "none", pausedReason: null });
+  let endless = false;
+  await page.route("**/social/planner?**", (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    const items = cursor ? [post("00000000-0000-4000-8000-000000000002", "Second page post")] : [post("00000000-0000-4000-8000-000000000001", "First page post")];
+    return route.fulfill({ json: { days: { [day]: items }, weeks: {}, timezone: "UTC", nextCursor: cursor && !endless ? null : "more" } });
+  });
+  await page.goto(`${root}/calendar?date=${day}`);
+  const list = calendar.locator("section[aria-labelledby=ministry-day]");
+  await expect(list).toContainText("First page post");
+  await expect(list).toContainText("Second page post");
+  await expect(calendar.locator("[data-calendar-truncated]")).toHaveCount(0);
+  endless = true;
+  await page.reload();
+  await expect(calendar.locator("[data-calendar-truncated]")).toHaveText("Not everything is shown.");
+  await page.unroute("**/social/planner?**");
+
   // The phone keeps its own list and never draws the wide calendar.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/calendar`);

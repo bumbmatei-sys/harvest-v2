@@ -8056,6 +8056,7 @@
     "untitled": "Untitled post",
     "emptyDay": "Nothing on this day",
     "postsFailed": "Scheduled posts could not be loaded.",
+    "truncated": "Not everything is shown.",
     "moreAt": "{count} more at this time",
     "more_count": "+{count}",
     "together": "At the same time"

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { addDays, addMinutes, addMonths, addWeeks, endOfDay, isSameDay, startOfDay, startOfMonth, startOfWeek } from "date-fns";
+import { addDays, addMinutes, addMonths, addWeeks, endOfDay, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight, Ellipsis, ListChecks, Plus, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -13,31 +13,42 @@ import { EmptyState } from "@/components/empty-state";
 import { MonthCalendar } from "@/components/events/month-calendar";
 import { WeekView } from "@/components/calendar/week-view";
 import { dayKey, wallClock, type CalendarEvent } from "@/lib/event-view";
-import { socialApi } from "@/lib/social/api";
+import { socialApi, type PlannerItem } from "@/lib/social/api";
+import { getAllEventsForDay } from "@/lib/calendar-days";
 import { overlayStatuses, plannerHref } from "@/lib/office/calendar";
 import type { CalendarEntry } from "@/server/ministry-calendar";
 
 type Kind = "event" | "task" | "post";
 type Item = CalendarEntry | { id: string; kind: "post"; title: string; start: string; end: null; allDay: false; href: string; draft: false };
+/** The most planner pages read for one window (100 posts each). */
+const pageCap = 10;
 const icons = { event: CalendarDays, task: ListChecks, post: Send } as const;
 // The chosen filter or view, clear in both themes; hover stays the toggle's own muted fill.
 const choice = "px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground";
 
-export function MinistryCalendar({ tenantId, entries, timeZone, view, day, from, to, posts, addEventHref }: {
-  tenantId: string; entries: readonly CalendarEntry[]; timeZone: string; view: "month" | "week"; /** The chosen day, YYYY-MM-DD. */ day: string; from: string; to: string;
+export function MinistryCalendar({ tenantId, entries, truncated, timeZone, view, day, from, to, posts, addEventHref }: {
+  tenantId: string; entries: readonly CalendarEntry[]; /** The server read hit a limit. */ truncated: boolean; timeZone: string; view: "month" | "week"; /** The chosen day, YYYY-MM-DD. */ day: string; from: string; to: string;
   /** Scheduled posts are read only while the person may use the planner. */ posts: boolean; addEventHref: string | null;
 }) {
   const t = useTranslations("MinistryCalendar"), locale = useLocale(), router = useRouter(), pathname = usePathname();
-  const [kind, setKind] = useState<"all" | Kind>("all"), [scheduled, setScheduled] = useState<Item[]>([]), [postsFailed, setPostsFailed] = useState(false);
+  const [kind, setKind] = useState<"all" | Kind>("all"), [scheduled, setScheduled] = useState<Item[]>([]), [postsFailed, setPostsFailed] = useState(false), [postsCut, setPostsCut] = useState(false);
   const date = useMemo(() => new Date(`${day}T00:00:00`), [day]);
   useEffect(() => {
     if (!posts) return;
     const controller = new AbortController();
-    void socialApi(tenantId).planner({ from, to, timezone: timeZone, limit: "100" }, controller.signal).then((page) => {
-      setPostsFailed(false);
-      setScheduled(Object.values(page.days).flat().filter((item) => overlayStatuses.has(item.status) && item.platform !== null)
-        .map((item) => ({ id: item.id, kind: "post", title: item.summary.trim().slice(0, 60) || "", start: item.at, end: null, allDay: false, href: plannerHref(tenantId, item), draft: false })));
-    }).catch(() => { if (!controller.signal.aborted) setPostsFailed(true); });
+    // Every page of the planner for the window, up to a bound; a post on a page edge is kept once.
+    void (async () => {
+      const found = new Map<string, PlannerItem>();
+      let cursor: string | null = null, pages = 0;
+      do {
+        const page: Awaited<ReturnType<ReturnType<typeof socialApi>["planner"]>> = await socialApi(tenantId).planner({ from, to, timezone: timeZone, limit: "100", ...(cursor ? { cursor } : {}) }, controller.signal);
+        for (const item of Object.values(page.days).flat()) found.set(item.id, item);
+        cursor = page.nextCursor;
+      } while (cursor && ++pages < pageCap);
+      setPostsFailed(false); setPostsCut(cursor !== null);
+      setScheduled([...found.values()].filter((item) => overlayStatuses.has(item.status) && item.platform !== null)
+        .map((item) => ({ id: item.id, kind: "post", title: item.summary.trim().slice(0, 60), start: item.at, end: null, allDay: false, href: plannerHref(tenantId, item), draft: false })));
+    })().catch(() => { if (!controller.signal.aborted) setPostsFailed(true); });
     return () => controller.abort();
   }, [tenantId, posts, from, to, timeZone]);
 
@@ -69,7 +80,8 @@ export function MinistryCalendar({ tenantId, entries, timeZone, view, day, from,
     return <Link key={event.id} href={item.href} prefetch={false} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{item.draft ? t("draftTitle", { title: event.title }) : event.title || t("untitled")}</span>
       <span className="shrink-0 text-xs text-muted-foreground">{event.allDay ? t("allDay") : time(event)}</span></Link>; };
-  const dayList = list.filter((event) => isSameDay(event.start, date));
+  // The grid's own rule, so an event of several days is listed on each of them.
+  const dayList = getAllEventsForDay(list, date);
   const kinds = ["all", "event", "task", ...(posts ? ["post" as const] : [])] as const;
 
   return <div className="space-y-4" data-ministry-calendar="" data-view={view}>
@@ -103,6 +115,7 @@ export function MinistryCalendar({ tenantId, entries, timeZone, view, day, from,
         </ToggleGroup>
       </div>
     </div>
+    {(truncated || postsCut) && <p role="status" data-calendar-truncated="" className="text-sm text-muted-foreground">{t("truncated")}</p>}
     {postsFailed && <p role="status" className="text-sm text-muted-foreground">{t("postsFailed")}</p>}
     {view === "month" ? <>
       <div className="overflow-hidden rounded-xl border bg-card"><MonthCalendar hideHeader weekStartsOn={1} namespace="OfficeCalendar.month" currentDate={date} events={list} selectedDay={date} renderChip={chip} monthHref={() => pathname} onDaySelect={(next) => go({ date: next })} /></div>
