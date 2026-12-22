@@ -20,7 +20,6 @@ const open: Record<string, string> = {
   "src/app/account/preferences/appearance/page.tsx": "appearance",
   "src/app/account/preferences/page.tsx": "settings",
   "src/app/account/preferences/apps/[tool]/page.tsx": "a personal tool's place in Settings (no data)",
-  "src/app/account/serving/page.tsx": "the person's own serving schedule in their ministries",
   "src/app/account/profile/page.tsx": "the person's profile",
   "src/app/account/saved/page.tsx": "Discover saves; pins are left out when their screens are closed",
   "src/app/account/welcome/page.tsx": "the signed-in Home",
