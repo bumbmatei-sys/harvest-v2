@@ -81,10 +81,10 @@ test("Website / Blog articles on phones: flat rows, search, chips, actions behin
   await chips.getByRole("button", { name: "Drafts" }).click();
   await expect(rows).toHaveCount(2);
 
-  await main.getByRole("searchbox", { name: "Search articles" }).fill("Autumn");
+  await main.getByRole("searchbox", { name: "Search website…" }).fill("Autumn");
   await expect(rows).toHaveCount(1);
   await expect(list).toContainText("Autumn Welcome Guide");
-  await main.getByRole("searchbox", { name: "Search articles" }).fill("");
+  await main.getByRole("searchbox", { name: "Search website…" }).fill("");
   await expect(rows).toHaveCount(2);
 
   await main.locator("[data-phone-more]").click();

@@ -15,11 +15,12 @@ import { Input } from "@/components/ui/input";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
+import { defineStatusTones } from "@/lib/status-tone";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-import { FormsPhoneRows, formStateTone } from "@/components/crm/forms/forms-phone-rows";
+import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useContextualSidebar } from "@/components/editor/editor-context";
@@ -33,6 +34,7 @@ import type { FormSummary } from "@/server/crm-forms";
 type SortKey = "opened" | "edited" | "name" | "created";
 const sortKeys: readonly SortKey[] = ["opened", "edited", "name", "created"];
 type Show = "all" | "published" | "draft";
+const formStateTone = defineStatusTones({ published: "success", retired: "warning", draft: "neutral" });
 
 function usePrefs(tenantId: string) {
   const subscribe = (notify: () => void) => { window.addEventListener("harvest-form-prefs", notify); window.addEventListener("storage", notify); return () => { window.removeEventListener("harvest-form-prefs", notify); window.removeEventListener("storage", notify); }; };
@@ -99,6 +101,16 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
           <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => { opened(f.id); router.push(`${base}/${f.id}`); }}>{t("row.open")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={() => void duplicate(f.id)}><Copy aria-hidden="true" />{t("row.duplicate")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></> };
   });
+  // The unified phone's row (founder's navigation reference): name, "state · counts", one menu that also holds the favorite.
+  const toolRows: ToolRow[] = rows.map((f) => {
+    const starred = prefs.favorites.includes(f.id), href = `${base}/${f.id}`;
+    return { id: f.id, title: f.title, href, onNavigate: () => opened(f.id), data: { "data-form-row": f.id },
+      subtitle: [stateLabel(f), tp("meta", { fields: f.blocks, responses: f.responses }), starred && tp("favorite")],
+      actions: <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("row.menu", { title: f.title })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => { opened(f.id); router.push(href); }}>{t("row.open")}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={() => favorite(f.id)}><Star className={starred ? "fill-primary text-primary" : undefined} aria-hidden="true" />{starred ? t("row.unfavorite", { title: f.title }) : t("row.favorite", { title: f.title })}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={() => void duplicate(f.id)}><Copy aria-hidden="true" />{t("row.duplicate")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu> };
+  });
   const sortMenu = <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortKey)}>{sortKeys.map((key) => <DropdownMenuRadioItem key={key} value={key} className="min-h-11">{t(`sort.${key}`)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup>;
   const noneShown = <EmptyState icon={ClipboardList} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size="compact" action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />;
 
@@ -117,7 +129,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
     <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")}>{unified
         ? <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
+          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tp("search")} aria-label={tp("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
         : <InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} /></InputGroup>}</div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
@@ -133,7 +145,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
     {/* Rendered on a phone only, so the page never holds two empty states. */}
     {phone && <div className="hidden phone-list:block">{rows.length
       ? unified
-        ? <FormsPhoneRows forms={rows} base={base} favorites={prefs.favorites} onFavorite={favorite} onOpen={opened} onDuplicate={(id) => void duplicate(id)} />
+        ? <ToolRows app="forms" label={t("tableLabel")} data-forms-phone-rows="" rows={toolRows} />
         : <PhoneItemList label={t("tableLabel")} items={phoneItems} />
       : noneShown}</div>}
     <div className="phone-list:hidden">

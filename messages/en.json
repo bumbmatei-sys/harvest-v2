@@ -7277,7 +7277,9 @@
         "draft": "Draft"
       },
       "count": "{count, plural, one {# form} other {# forms}}",
-      "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}"
+      "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}",
+      "search": "Search forms…",
+      "favorite": "Favorite"
     },
     "pageTitle": "Forms",
     "newPageTitle": "New form",
@@ -9251,7 +9253,8 @@
         "scheduled": "Scheduled",
         "sent": "Sent"
       },
-      "count": "{count, plural, one {# campaign} other {# campaigns}}"
+      "count": "{count, plural, one {# campaign} other {# campaigns}}",
+      "search": "Search newsletter…"
     }
   },
   "NewsletterAudience": {
@@ -13664,7 +13667,8 @@
       "planner": "{platform} copy"
     },
     "phoneMore": "More actions",
-    "phoneCount": "{count, plural, one {# article} other {# articles}}"
+    "phoneCount": "{count, plural, one {# article} other {# articles}}",
+    "phoneSearch": "Search website…"
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",
@@ -14054,7 +14058,7 @@
       "createPost": "Create a post",
       "changeTimes": "Edit posting times",
       "unified": {
-        "search": "Search posts",
+        "search": "Search social…",
         "more": "More options",
         "show": "Show posts",
         "count": "{count, plural, one {# post} other {# posts}}",

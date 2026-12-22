@@ -1977,3 +1977,7 @@ No new kit item. Layout follows the unified phone tool list pattern (`title · s
 ### R4 Ministry Calendar (21 Dec 2026)
 
 No new kit item. Layout source: the R4 unified phone tool pattern (`title · search · chips · flat list · •••`). `src/components/home/home-calendar-phone.tsx`, `src/components/office/calendar/agenda-view.tsx` (behind `unifiedPhone`), and `src/components/office/calendar/calendar-workspace.tsx` (behind `useUnifiedPhone()`) compose existing shadcn and shared phone-nav components only: `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `Input`, and `EmptyState`. Desktop and legacy phone layouts remain unchanged.
+
+### Shared ministry tool rows (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`.line` rows of the tool screens). `src/components/phone-nav/tool-rows.tsx` is composed from the shadcn `Item` primitive (`ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`) and the shared `AppTile`. The Social, Newsletter, Forms and Website (blog) phone lists use it; it replaces `forms-phone-rows.tsx` and `blog-phone-rows.tsx` and the inline copies in Social and Newsletter.

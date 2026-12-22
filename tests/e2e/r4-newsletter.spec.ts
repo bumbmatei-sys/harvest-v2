@@ -77,7 +77,7 @@ test("Newsletter on phones: flat rows, search, chips, Create and Sort behind •
   await expect(rows).toHaveCount(2);
 
   // Search filter.
-  const search = main.getByRole("searchbox", { name: "Search campaigns" });
+  const search = main.getByRole("searchbox", { name: "Search newsletter…" });
   await search.fill("Weekly");
   await expect(rows).toHaveCount(1);
   await search.fill("");

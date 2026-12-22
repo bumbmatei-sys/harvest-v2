@@ -20,7 +20,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
-import { BlogPhoneRows } from "@/components/blog/blog-phone-rows";
+import { ToolRows } from "@/components/phone-nav/tool-rows";
 import { BlogSettingsDialog } from "@/components/blog/blog-settings-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -121,7 +121,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
   const phoneHead = <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
     <h1 className="sr-only">{t("title")}</h1>
     <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-      <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
+      <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={unified ? t("phoneSearch") : t("search")} aria-label={unified ? t("phoneSearch") : t("search")} /></InputGroup></div>
     <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
       <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phoneMore")} data-blog-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
@@ -132,7 +132,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
       {rows.length > 0 && <PhoneRoundButton label={t("newArticle")} data-list-add="" disabled={creating} onClick={() => void create()}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     </div>
     {rows.length > 0 && <div {...phoneListSlot("chips")}><ChipRow label={t("tabsLabel")} labelHidden className="mx-0 px-0" chips={(["all", "published", "draft", "scheduled"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
-    {rows.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: shown.length })}</p>}
+    {rows.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: shown.length })}</span></p>}
   </div>;
   const newButton = <Button ref={newRef} type="button" data-create-intent-target className="min-h-11 lg:min-h-9" disabled={creating} onClick={() => void create()}>{creating ? <Spinner decorative size="sm" /> : <Plus aria-hidden="true" />}{creating ? t("creating") : t("newArticle")}</Button>;
   return <PhoneListHead className="min-w-0 space-y-6 phone-list:space-y-4">
@@ -149,7 +149,8 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     {rows.length === 0
       ? <EmptyState illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} action={newButton} solid />
       : <>{phone && <div className="hidden phone-list:block">{shown.length ? (unified
-          ? <BlogPhoneRows rows={shown} root={root} label={t("listLabel")} untitled={t("untitled")} statusLabel={(status) => t(`status.${status}`)} when={when} actions={menuFor} />
+          ? <ToolRows app="website" label={t("listLabel")} data-blog-phone-rows="" rows={shown.map((row) => ({ id: row.id, title: row.title || t("untitled"), href: `${root}/${row.id}`,
+              subtitle: [t(`status.${row.status}`), when(row)], actions: menuFor(row), data: { "data-article-row": row.id } }))} />
           : <PhoneItemList label={t("listLabel")} items={phoneItems} />)
         : <EmptyState icon={Search} title={t("noMatches")} size="compact" />}</div>}
       <div className="phone-list:hidden"><DataTable label={t("listLabel")} columns={columns} rows={tableRows}
