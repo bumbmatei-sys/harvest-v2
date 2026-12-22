@@ -13562,7 +13562,8 @@
   "Ledger": {
     "recordGift": "Record gift",
     "byProject": "By project",
-    "title": "Income and expenses",
+    "newProject": "New project",
+    "title": "Finance",
     "moneyIn": "+{amount}",
     "search": "Search entries",
     "phoneSearch": "Search finance…",

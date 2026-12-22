@@ -27,5 +27,5 @@ export async function FullLedger({ tenantId }: { tenantId: string }) {
   if (!initial) return <AccessState />;
   // Campaign names only for viewers who may read campaigns; otherwise the list shows no campaign label.
   const campaigns = can(workspace.role, "campaigns:read") ? campaignList?.campaigns ?? [] : [];
-  return <LedgerScreen tenantId={tenantId} initial={initial} campaigns={campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name }))} />;
+  return <LedgerScreen tenantId={tenantId} initial={initial} campaigns={campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name }))} canCreateProject={can(workspace.role, "campaigns:write")} />;
 }
