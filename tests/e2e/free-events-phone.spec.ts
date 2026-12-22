@@ -145,6 +145,31 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await expect(member.locator("[data-personal-events=past] [data-personal-row]")).toContainText("Harvest picnic");
   await audit(member, "events-past");
 
+  // Desktop: the same three views on the sheet, and Saved fills its width.
+  for (const width of [1280, 1440]) {
+    await member.setViewportSize({ width, height: 900 });
+    await member.goto("/account/events");
+    const desktop = member.locator("[data-personal-events-desktop]");
+    await desktop.getByRole("link", { name: "Past" }).click();
+    await expect(desktop).toHaveAttribute("data-personal-events-desktop", "past");
+    await expect(desktop.getByText("Harvest picnic")).toBeVisible();
+    for (const value of ["light", "dark"] as const) {
+      await scheme(member, value);
+      await settleForAxe(member);
+      expect((await new AxeBuilder({ page: member }).withTags(axeTags).analyze()).violations, `events ${width} ${value}`).toEqual([]);
+      expect(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `events ${width} ${value} scroll`).toBe(true);
+      await member.screenshot({ path: `audit-shots/free-events-desktop-${width}-${value}.png` });
+    }
+    await scheme(member, "light");
+    await member.goto("/account/saved");
+    const saved = member.locator('[data-account-screen="saved"]');
+    await expect(saved).toBeVisible();
+    expect((await saved.boundingBox())!.width, `saved ${width} fills the sheet`).toBeGreaterThan(width - 200);
+    await member.screenshot({ path: `audit-shots/saved-desktop-${width}.png` });
+  }
+  await member.setViewportSize({ width: 390, height: 844 });
+  await member.goto("/account/events?view=past");
+
   // Changing view inside the app keeps the screen mounted: an event the first view did not list still opens.
   await openPageMenu(member);
   await pills.getByRole("link", { name: "Upcoming" }).click();
