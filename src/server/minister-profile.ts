@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { ministerProfiles } from "../db/schema";
 import { message } from "../i18n/messages";
-import { listingProblems, ministerProfileInput, type MinisterProfile } from "../lib/minister-profile";
+import { blankMinisterProfile, listingProblems, ministerProfileInput, type MinisterProfile } from "../lib/minister-profile";
 import { AccessError } from "./permissions";
 import { screensOpen } from "./staging-screens";
 import { withUser } from "./tenancy";
@@ -48,6 +48,13 @@ export async function saveMinisterProfile(db: Database, userId: string, raw: unk
 
 export async function removeMinisterProfile(db: Database, userId: string) {
   open();
-  await withUser(db, userId, tx => tx.delete(ministerProfiles).where(own(userId)));
+  await withUser(db, userId, async tx => {
+    const removed = await tx.delete(ministerProfiles).where(own(userId)).returning({ id: ministerProfiles.id });
+    if (removed.length) return;
+    // A profile Harvest took down cannot be deleted by the app (only with the account): it is emptied and hidden, and the mark stays.
+    const blank: Partial<ReturnType<typeof blankMinisterProfile>> = blankMinisterProfile("");
+    delete blank.adult;
+    await tx.update(ministerProfiles).set({ ...blank, adultConfirmedAt: null, updatedAt: new Date() }).where(own(userId));
+  });
   return { profile: null };
 }

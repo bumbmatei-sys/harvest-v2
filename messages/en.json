@@ -13205,7 +13205,7 @@
       "roles": "Choose at least one role",
       "until": "Choose a date within the next year",
       "name": "Add a display name",
-      "contact": "Leave out email addresses and phone numbers",
+      "contact": "Leave out email addresses, phone numbers and links",
       "invalid": "Check the details"
     }
   },

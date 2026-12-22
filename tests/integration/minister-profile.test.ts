@@ -33,16 +33,48 @@ it("lists only adults with a role and a current availability date, and never pub
   expect(await reason({ ...listed, availableUntil: null })).toBe("until");
   expect(await reason({ ...listed, availableUntil: "2027-01-09" })).toBe("until");
   expect(await reason({ ...listed, availableUntil: dayAfter(today, availabilityDays + 1) })).toBe("until");
-  for (const bad of [{ about: "Write to someone@example.invalid" }, { experience: "Call +40 721 000 000" }, { displayName: "0721000000" }, { skills: ["mail@example.invalid"] }, { region: "1 Road, call 0721-000-000" }]) {
-    expect(await reason({ ...listed, ...bad }), JSON.stringify(bad)).toBe("ZodError");
+  for (const bad of [{ about: "Write to someone@example.invalid" }, { experience: "Call +40 721 000 000" }, { displayName: "0721000000" }, { skills: ["mail@example.invalid"] }, { region: "1 Road, call 0721-000-000" },
+    { about: "ｓｏｍｅｏｎｅ＠ｅｘａｍｐｌｅ．ｃｏｍ" }, { about: "Call ０７２１ ０００ ０００" }, { about: "Call ٠٧٢١٠٠٠٠٠٠" }, { about: "0721\u200b000\u200b000" }, { about: "0721–000–000" },
+    { about: "See https://example.invalid/me" }, { experience: "www.example.invalid" }, { about: "Follow me on example.church" }, { skills: ["t.me/synthetic"] }]) {
+    expect(await reason({ ...listed, ...bad }), JSON.stringify(bad)).toBe("contact");
   }
-  expect(await reason({ ...listed, about: "Served from 2005 to 2015, then 2016 to 2020." })).toBeNull();
+  expect(await reason({ ...listed, about: "Served from 2005 to 2015, then 2016 to 2020. Preaching, e.g. at camps.Then youth. D.Min. and M.Div. 9 a.m. to 5 p.m." })).toBeNull();
+  expect(await reason({ ...listed, displayName: "" })).toBe("name");
   for (const extra of [{ phone: "1" }, { email: "a@b.cd" }, { latitude: 1 }]) expect(await reason({ ...listed, ...extra })).toBe("ZodError");
   const saved = (await save(listed)).profile;
   expect(saved).toMatchObject({ visibility: "churches", adult: true, availableUntil: "2027-03-01" });
   expect((await save({ ...listed, availability: "not_accepting" })).profile.availableUntil).toBeNull();
   // The database holds the adult rule for any writer.
   await expect(f.admin.query("update minister_profiles set adult_confirmed_at = null where user_id = $1", [person])).rejects.toMatchObject({ code: "23514" });
+});
+
+it("can always be hidden or paused, even with a passed date, and is checked again when shown", async () => {
+  await save(listed);
+  await f.admin.query("update minister_profiles set available_until = '2026-12-01' where user_id = $1", [person]);
+  const stale = { ...listed, availableUntil: "2026-12-01", adult: false, roles: [], about: "Call 0721 000 000" };
+  expect(await reason({ ...stale, visibility: "hidden" })).toBeNull();
+  await save(listed);
+  expect(await reason({ ...stale, paused: true })).toBeNull();
+  expect(await reason(stale)).toBe("adult");
+  expect(await reason({ ...listed, availableUntil: "2026-12-01" })).toBe("until");
+  await save(listed);
+});
+
+it("keeps a takedown through remove and a new profile, until the account itself is deleted", async () => {
+  const user = "minister-taken-down";
+  await f.db.insert(users).values({ id: user, name: user, email: `${user}@example.invalid` });
+  await save(listed, user);
+  await f.admin.query("update minister_profiles set suspended_at = now() where user_id = $1", [user]);
+  // Not even a direct delete removes the marked row.
+  await withUser(f.db, user, tx => tx.execute(sql`delete from minister_profiles`));
+  expect((await f.admin.query("select count(*)::int as n from minister_profiles where user_id = $1 and suspended_at is not null", [user])).rows[0].n).toBe(1);
+  await removeMinisterProfile(f.db, user);
+  const emptied = (await f.admin.query("select * from minister_profiles where user_id = $1", [user])).rows[0];
+  expect(emptied).toMatchObject({ display_name: "", about: "", experience: "", roles: [], skills: [], languages: [], country: null, region: null, visibility: "hidden", show_photo: false, adult_confirmed_at: null });
+  expect(emptied.suspended_at).not.toBeNull();
+  expect((await save(listed, user)).profile.suspended).toBe(true);
+  await withUser(f.db, user, tx => tx.execute(sql`select public.account_delete('DELETE')`));
+  expect((await f.admin.query("select count(*)::int as n from minister_profiles where user_id = $1", [user])).rows[0].n).toBe(0);
 });
 
 it("is private to its owner, and the takedown mark is not theirs to write", async () => {
@@ -57,6 +89,8 @@ it("is private to its owner, and the takedown mark is not theirs to write", asyn
 });
 
 it("is in the data export and goes with the account or on request", async () => {
+  // The earlier takedown test left a mark; a marked profile is emptied rather than deleted (covered above).
+  await f.admin.query("update minister_profiles set suspended_at = null");
   const exported = await withUser(f.db, person, tx => tx.execute<{ data: unknown }>(sql`select public.account_export() as data`));
   expect(JSON.stringify(exported.rows)).toContain("ministerProfile");
   expect(JSON.stringify(exported.rows)).toContain("Example County");

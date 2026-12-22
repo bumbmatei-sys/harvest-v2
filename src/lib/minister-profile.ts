@@ -15,14 +15,24 @@ export const countryCodes = ("AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB
   "FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ " +
   "NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" ");
 
-/** An email address or a phone number inside free text: the profile never publishes contact details, whoever typed them. */
-export const hasContact = (text: string) => /[^\s@]+@[^\s@]+\.[^\s@]{2,}/.test(text) || /(\d[\s().+-]{0,2}){9,}/.test(text);
-const line = (max: number) => z.string().trim().min(1).max(max).refine(text => !/[\p{Cc}]/u.test(text)).refine(text => !hasContact(text), { message: "contact" });
-const prose = (max: number) => z.string().trim().max(max).refine(text => !hasContact(text), { message: "contact" });
+const webEndings = "com|org|net|edu|gov|info|biz|church|ministries|faith|app|io|co|me|tv|ly|gg|link|site|online|blog|shop|xyz|ro|md|hu|bg|de|at|ch|fr|be|nl|es|pt|it|pl|cz|sk|uk|ie|us|ca|au|nz|br|mx|ar|za|ng|ke|gh|ug|in|ph|kr|jp|cn|ua|rs|hr|si|gr|se|no|dk|fi|eu";
+const link = new RegExp(`(https?:|www\\.|[\\p{L}\\p{N}-]+\\.(${webEndings})(?![\\p{L}\\p{N}]))`, "iu");
+
+/**
+ * An email address, a phone number or a link inside free text: a listed profile publishes no contact details and nowhere to follow, whoever typed
+ * them. Read after Unicode compatibility folding (full-width and styled characters), without invisible characters, with digits of any script.
+ */
+export function hasContact(text: string) {
+  const plain = text.normalize("NFKC").replace(/\p{Cf}/gu, "");
+  return /[^\s@]+@[^\s@]+\.[^\s@]{2,}/u.test(plain) || /(\p{Nd}[\s().+·/\p{Pd}]{0,2}){9,}/u.test(plain) || link.test(plain);
+}
+const line = (max: number) => z.string().trim().min(1).max(max).refine(text => !/[\p{Cc}]/u.test(text));
+const prose = (max: number) => z.string().trim().max(max);
 const unique = <T extends z.ZodType>(item: T, max: number) => z.array(item).max(max).refine(items => new Set(items).size === items.length);
 
 export const ministerProfileInput = z.strictObject({
-  displayName: line(ministerLimits.displayName),
+  // Empty only for a hidden or paused profile that was emptied; listing needs a name.
+  displayName: z.string().trim().max(ministerLimits.displayName).refine(text => !/[\p{Cc}]/u.test(text)),
   showPhoto: z.boolean(),
   roles: unique(z.enum(ministerRoles), ministerRoles.length),
   skills: unique(line(ministerLimits.skill), ministerLimits.skills),
@@ -47,14 +57,18 @@ export type MinisterProfile = Omit<MinisterProfileInput, "adult"> & { id: string
 export const availabilityDays = 365;
 export const dayAfter = (today: string, days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-/** What a saved profile still lacks before it may be listed (hidden drafts need only a name). */
+/**
+ * What a profile still lacks before others may see it. Hiding and pausing always work: nothing is asked of a profile nobody sees, and it is
+ * checked again when it is shown.
+ */
 export function listingProblems(input: MinisterProfileInput, today: string) {
-  const problems: ("adult" | "roles" | "until")[] = [];
-  if (input.availability !== "not_accepting" && input.availableUntil !== null && (input.availableUntil < today || input.availableUntil > dayAfter(today, availabilityDays))) problems.push("until");
-  if (input.visibility === "hidden") return problems;
+  const problems: ("name" | "adult" | "roles" | "until" | "contact")[] = [];
+  if (input.visibility === "hidden" || input.paused) return problems;
   if (!input.adult) problems.push("adult");
   if (input.roles.length === 0) problems.push("roles");
-  if (input.availability !== "not_accepting" && input.availableUntil === null) problems.push("until");
+  if (!input.displayName.trim()) problems.push("name");
+  if (input.availability !== "not_accepting" && (input.availableUntil === null || input.availableUntil < today || input.availableUntil > dayAfter(today, availabilityDays))) problems.push("until");
+  if ([input.displayName, input.region ?? "", input.about, input.experience, ...input.skills].some(hasContact)) problems.push("contact");
   return problems;
 }
 

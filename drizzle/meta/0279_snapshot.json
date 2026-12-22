@@ -1,5 +1,5 @@
 {
-  "id": "46ee5eef-1d9d-458e-ac19-1ad932f8507b",
+  "id": "8ef2ccc4-4242-4c7f-9107-61a8259c32d1",
   "prevId": "8606c64e-09bb-4873-94c8-d023c28a7d5a",
   "version": "7",
   "dialect": "postgresql",
@@ -39137,11 +39137,11 @@
         },
         "minister_profile_adult": {
           "name": "minister_profile_adult",
-          "value": "\"minister_profiles\".\"visibility\" = 'hidden' or \"minister_profiles\".\"adult_confirmed_at\" is not null"
+          "value": "\"minister_profiles\".\"visibility\" = 'hidden' or \"minister_profiles\".\"paused\" or \"minister_profiles\".\"adult_confirmed_at\" is not null"
         },
         "minister_profile_lengths": {
           "name": "minister_profile_lengths",
-          "value": "char_length(\"minister_profiles\".\"display_name\") between 1 and 80 and char_length(\"minister_profiles\".\"about\") <= 1000 and char_length(\"minister_profiles\".\"experience\") <= 1500 and coalesce(char_length(\"minister_profiles\".\"region\") <= 60, true)\n    and cardinality(\"minister_profiles\".\"roles\") <= 9 and cardinality(\"minister_profiles\".\"skills\") <= 12 and cardinality(\"minister_profiles\".\"languages\") <= 10 and cardinality(\"minister_profiles\".\"terms\") <= 3"
+          "value": "char_length(\"minister_profiles\".\"display_name\") <= 80 and (\"minister_profiles\".\"visibility\" = 'hidden' or char_length(\"minister_profiles\".\"display_name\") >= 1) and char_length(\"minister_profiles\".\"about\") <= 1000 and char_length(\"minister_profiles\".\"experience\") <= 1500 and coalesce(char_length(\"minister_profiles\".\"region\") <= 60, true)\n    and cardinality(\"minister_profiles\".\"roles\") <= 9 and cardinality(\"minister_profiles\".\"skills\") <= 12 and cardinality(\"minister_profiles\".\"languages\") <= 10 and cardinality(\"minister_profiles\".\"terms\") <= 3"
         },
         "minister_profile_roles": {
           "name": "minister_profile_roles",

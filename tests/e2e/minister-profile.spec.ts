@@ -20,6 +20,8 @@ async function audit(page: Page, name: string, scheme: string) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`a person lists, previews, pauses and removes a minister profile, ${scheme}`, async ({ page }) => {
+    // A fresh dev server compiles sign-in and both pages on the first run: 22 s measured locally, too close to the 30 s default for a cold runner.
+    test.setTimeout(90_000);
     await page.emulateMedia({ colorScheme: scheme });
     const problems: string[] = [];
     page.on("console", (message) => { if (message.type() === "error" && !message.text().startsWith("Failed to load resource") && !message.text().startsWith("Encountered a script tag")) problems.push(message.text().slice(0, 600)); });
@@ -42,7 +44,7 @@ for (const scheme of ["light", "dark"] as const) {
     await form.getByLabel("Country").selectOption("RO");
     await form.getByLabel("About").fill("Write to me@example.invalid");
     await form.getByRole("button", { name: "Save" }).click();
-    await expect(form.getByRole("alert")).toHaveText("Leave out email addresses and phone numbers");
+    await expect(form.getByRole("alert")).toHaveText("Leave out email addresses, phone numbers and links");
     await form.getByLabel("About").fill("I teach and help with young people.");
     await form.getByRole("button", { name: "Save" }).click();
     await expect.poll(async () => (await saved(page))?.visibility).toBe("churches");

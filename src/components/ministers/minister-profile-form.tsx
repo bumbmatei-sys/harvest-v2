@@ -64,8 +64,7 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
     const body = current(), parsed = ministerProfileInput.safeParse(body);
     const [problem] = listingProblems(body, today);
     if (problem) { setError(t(`problems.${problem}`)); return; }
-    if (!body.displayName.trim()) { setError(t("problems.name")); return; }
-    if (!parsed.success) { setError(t(parsed.error.issues.some((issue) => issue.message === "contact") ? "problems.contact" : "problems.invalid")); return; }
+    if (!parsed.success) { setError(t("problems.invalid")); return; }
     if (await send("PUT", parsed.data)) { setExists(true); notify.success(t("saved")); router.refresh(); }
   }
   async function remove() {
