@@ -113,7 +113,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(dialog(page).getByText("You", { exact: true })).toBeVisible();
   await expect(sections(page).getByText("Ministry", { exact: true })).toBeVisible();
   // Church network and Referrals are screens inside Connections (the church network is for owners only).
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry details", "Plan and usage", "Members and access", "Connections", "Module setup", "Data management", "Help and support"]);
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry details", "Church profile", "Plan and usage", "Members and access", "Connections", "Module setup", "Data management", "Help and support"]);
   await expect(page.getByRole("button", { name: /^Billing/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
   await dialog(page).getByRole("button", { name: /^Community profiles/ }).click();
