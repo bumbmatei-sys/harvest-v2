@@ -7,7 +7,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { ArrowUpDown, Archive, ArchiveRestore, ArrowRight, ChevronDown, CloudDownload, Copy, Ellipsis, FilePlus2, FileText, FolderInput, FolderPlus, GripVertical, Upload, MoreHorizontal, Pencil, Search, Sheet, Star, Trash2, Undo2 } from "lucide-react";
+import { ArrowUpDown, Archive, ArchiveRestore, ArrowRight, ChevronDown, CloudDownload, Copy, Ellipsis, FilePlus2, FileText, FolderInput, FolderPlus, GripVertical, Upload, MoreHorizontal, Pencil, Search, Sheet, Star, Trash2, Undo2, Bell } from "lucide-react";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ import { NameDialog } from "@/components/docs/name-dialog";
 import { MoveDialog } from "@/components/docs/move-dialog";
 import { DocRowMenu } from "@/components/docs/phone/doc-row-menu";
 import { DocsUnifiedDocList, DocsUnifiedFolderList } from "@/components/docs/phone/docs-unified-list";
-import { NotificationsBell } from "@/components/docs/panels/notifications-bell";
+import { NotificationsBell, NotificationsSheet, useDocsNotifications } from "@/components/docs/panels/notifications-bell";
 import { useRequest } from "@/hooks/use-request";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useToolChips } from "@/components/phone-nav/tool-chips";
@@ -83,6 +83,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
   /** The person has their own connected drive (and the Office gate is open): offer Import from drive. */
   driveImport?: boolean }) {
   const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone();
+  const notifications = useDocsNotifications(tenantId), [notificationsOpen, setNotificationsOpen] = useState(false);
   const [search, setSearch] = useState(q), [dialog, setDialog] = useState<DialogState>(null), [error, setError] = useState(""), [dragging, setDragging] = useState<DocRow | null>(null);
   const canWrite = list.role === "owner" || list.role === "admin" || list.role === "member", manager = list.role === "owner" || list.role === "admin";
   // The phone create menu (`?create=document`) opens the New menu; picking a blank doc or wiki stays the person's own step.
@@ -170,6 +171,9 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     } };
   });
 
+  const openNotifications = () => { setNotificationsOpen(true); void notifications.load(); };
+  // The count shows only when there is something unread.
+  const notificationsLabel = notifications.unread > 0 ? `${t("notifications")} (${notifications.unread})` : t("notifications");
   const subfoldersOf = (id: string) => list.folders.filter((f) => f.parentId === id).length;
   const noDocs = list.docs.length === 0;
   const emptyTitle = q || scope ? t("noMatch") : favorites ? t("noFavorites") : status === "archived" ? t("noArchived") : status === "trash" ? t("trashEmpty") : folder ? t("folderEmpty") : t("emptyTitle");
@@ -194,7 +198,6 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
         <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" className="min-h-11" aria-label={t("search")} placeholder={unifiedPhone ? t("phoneSearch") : t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup></div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-          <NotificationsBell tenantId={tenantId} quiet={unifiedPhone} />
           <PhoneMoreSheet pin="docs" title={t("pageTitle")} label={t("moreActions")} actions={[
             ...tool.actions,
             { id: "import", label: t("import"), icon: Upload, onSelect: () => picker.current?.click(), hidden: !canWrite },
@@ -202,9 +205,11 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
             { id: "folder", label: t("newFolder"), icon: FolderPlus, onSelect: () => setDialog({ kind: "newFolder" }), hidden: !canWrite },
             { id: "updated", label: t("sortUpdated"), icon: ArrowUpDown, checked: sort === "updated", onSelect: () => go({ ...view, sort: "updated" }) },
             { id: "title", label: t("sortTitle"), icon: ArrowUpDown, checked: sort === "title", onSelect: () => go({ ...view, sort: "title" }) },
+            { id: "notifications", label: notificationsLabel, icon: Bell, onSelect: openNotifications },
           ]} />
           <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} data-docs-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem className="min-h-11" onSelect={openNotifications}><Bell aria-hidden="true" />{notificationsLabel}</DropdownMenuItem><DropdownMenuSeparator />
               {canWrite && <><DropdownMenuItem className="min-h-11" onSelect={() => picker.current?.click()}><Upload aria-hidden="true" />{t("import")}</DropdownMenuItem>
                 {driveImport && <DropdownMenuItem className="min-h-11" onSelect={() => setDriveOpen(true)}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</DropdownMenuItem>}
                 <DropdownMenuItem className="min-h-11" onSelect={() => setDialog({ kind: "newFolder" })}><FolderPlus aria-hidden="true" />{t("newFolder")}</DropdownMenuItem><DropdownMenuSeparator /></>}
@@ -216,6 +221,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           {canWrite && <DropdownMenu open={phoneNew} onOpenChange={setPhoneNew}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("newMenu")} data-list-add="" onClick={() => { if (document.querySelector("[data-unified-phone]")) setNewSheet(true); else setPhoneNew(true); }}><FilePlus2 aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
             <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc()}>{t("newBlankDoc")}</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc(true)}>{t("newBlankWiki")}</DropdownMenuItem>
               {driveImport && <DropdownMenuItem className="min-h-11" onSelect={() => setDriveOpen(true)}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</DropdownMenuItem>}</DropdownMenuContent></DropdownMenu>}
+          <NotificationsSheet tenantId={tenantId} open={notificationsOpen} onOpenChange={setNotificationsOpen} notifications={notifications} />
           {/* The unified phone: the same choices as a bottom sheet (founder's reference), opened by the floating button through the hidden header add. */}
           <PhoneSheet open={newSheet} onOpenChange={setNewSheet}><PhoneSheetContent title={t("newMenu")} closeLabel={t("close")}>
             <button type="button" className={phoneSheetOption} onClick={() => { setNewSheet(false); void createDoc(); }}><FilePlus2 aria-hidden="true" />{t("newBlankDoc")}</button>

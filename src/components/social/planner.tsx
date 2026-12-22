@@ -1,4 +1,5 @@
 "use client";
+import { ChipRow } from "@/components/discover/discover-chips";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -327,10 +328,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     </div>
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-muted-foreground" data-testid="calendar-zone">{zoneName}</span>
-      <div role="group" aria-label={t("viewMode")} className="inline-flex rounded-lg bg-muted p-[3px]">
-        {(["week", "month"] as const).map((value) => <button key={value} type="button" aria-pressed={mode === value} onClick={() => setParam({ mode: value })}
-          className={cn("inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9", mode === value ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(value)}</button>)}
-      </div>
+      <ChipRow label={t("viewMode")} labelHidden className="mx-0 px-0" chips={(["week", "month"] as const).map((value) => ({ id: value, label: t(value), active: mode === value, onSelect: () => setParam({ mode: value }) }))} />
       {newPost}
     </div>
     <div className="flex w-full flex-wrap items-center gap-2">

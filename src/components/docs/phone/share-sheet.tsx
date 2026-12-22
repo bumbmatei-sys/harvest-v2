@@ -17,7 +17,7 @@ export function ShareSheet({ open, onOpenChange, scope, tab, onTab, tenantId, do
   const t = useTranslations("Docs");
   return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={t("share")} size="full" trailing={<Button type="button" variant="ghost" className="min-h-11 px-2 font-semibold" onClick={() => onOpenChange(false)}>{t("done")}</Button>} data-docs-share-sheet="">
     <Tabs value={tab} onValueChange={(v) => onTab(v as ShareTab)}>
-      <TabsList variant="line" className="grid w-full grid-cols-2 border-b [&_[role=tab]]:min-h-11"><TabsTrigger value="permissions">{t("permissions")}</TabsTrigger><TabsTrigger value="public">{t("public")}</TabsTrigger></TabsList>
+      <TabsList className="mx-4 grid w-[calc(100%-2rem)] grid-cols-2 [&_[role=tab]]:min-h-11"><TabsTrigger value="permissions">{t("permissions")}</TabsTrigger><TabsTrigger value="public">{t("public")}</TabsTrigger></TabsList>
       <TabsContent value="permissions"><SharePermissions tenantId={tenantId} docId={docId} pageId={pageId} scope={scope} ownerName={ownerName} onChanged={onChanged} /></TabsContent>
       <TabsContent value="public"><SharePublic tenantId={tenantId} docId={docId} origin={origin} onChanged={onChanged} /></TabsContent>
     </Tabs>

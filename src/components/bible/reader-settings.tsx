@@ -31,7 +31,7 @@ export function ReaderSettingsSheet({ open, onOpenChange, settings, onChange }: 
   open: boolean; onOpenChange: (open: boolean) => void; settings: ReadingSettings; onChange: (change: Partial<ReadingSettings>) => void;
 }) {
   const t = useTranslations("Bible");
-  const group = "grid w-full grid-cols-3 rounded-full", item = "min-h-11 rounded-full data-[state=on]:border-foreground/25 data-[state=on]:bg-foreground/10";
+  const group = "grid w-full grid-cols-3", item = "min-h-11";
   return <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent side="bottom" aria-describedby={undefined} data-reader-settings="" className="max-h-[88dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] lg:mx-auto lg:max-w-xl lg:rounded-t-2xl">
       <SheetHeader className="pb-1"><SheetTitle>{t("fontsAndSettings")}</SheetTitle></SheetHeader>

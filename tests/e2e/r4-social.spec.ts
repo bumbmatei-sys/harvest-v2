@@ -78,6 +78,15 @@ test("Social posts list on unified phone: search, chips, flat rows, actions behi
   await expect(main.locator("[data-phone-rows] > [role=listitem]")).toHaveCount(2);
   await expect(main.locator("[data-phone-count]")).toHaveText("2 posts");
 
+  // The queue loads once and then stays quiet: its date range must not change on every render, or it refetches for ever.
+  let requests = 0;
+  const count = (request: import("@playwright/test").Request) => { if (request.url().includes("/social/planner?")) requests += 1; };
+  await page.waitForTimeout(1_500);
+  page.on("request", count);
+  await page.waitForTimeout(2_000);
+  page.off("request", count);
+  expect(requests).toBe(0);
+
   const chips = main.getByRole("navigation", { name: "Show posts" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
 

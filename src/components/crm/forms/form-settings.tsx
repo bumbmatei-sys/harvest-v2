@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
+import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { cn } from "@/lib/utils";
 import { backgroundClass, buttonClass } from "@/components/forms/public-form";
 import { backgroundIds, buttonColorIds, formLimits, layouts, type FormDefinition, type FormLayout, type FormSettings } from "@/lib/crm-forms";
@@ -32,11 +33,11 @@ const Row = ({ label, htmlFor, children }: { label: string; htmlFor?: string; ch
   <div className="grid gap-2 sm:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] sm:items-center"><Label htmlFor={htmlFor} className="text-sm font-normal text-muted-foreground">{label}</Label><div className="min-w-0">{children}</div></div>;
 const Toggle = ({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (value: boolean) => void }) =>
   <Label htmlFor={id} className="flex min-h-11 items-center justify-between gap-3 font-normal">{label}<Switch id={id} checked={checked} onCheckedChange={onChange} className="max-lg:relative max-lg:after:absolute max-lg:after:-inset-x-1.5 max-lg:after:-inset-y-[13px]" /></Label>;
-/** Two or three options in a row, one chosen (a radio group drawn as a segmented control). */
+/** Two or three options in a row, one chosen (a radio group drawn as separate chips). */
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; icon?: React.ReactNode }[]; onChange: (value: T) => void }) {
-  return <div role="radiogroup" aria-label={label} className="grid w-full auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1">
+  return <div role="radiogroup" aria-label={label} className="grid w-full auto-cols-fr grid-flow-col gap-1.5">
     {options.map((option) => <button key={option.value} type="button" role="radio" aria-checked={value === option.value} onClick={() => onChange(option.value)}
-      className={cn("inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", value === option.value ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{option.icon}{option.label}</button>)}
+      className={cn("inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", chipLook, value === option.value && chipLookOn)}>{option.icon}{option.label}</button>)}
   </div>;
 }
 const layoutIcon = { one: Rows3, two: Columns2, paged: Square } as const;

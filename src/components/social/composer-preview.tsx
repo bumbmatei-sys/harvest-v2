@@ -19,9 +19,9 @@ export function ComposerPreview({ state, connections, previews }: { state: Compo
   const text = platform ? destinationText(state, platform) : state.content, media = platform ? destinationMedia(state, platform) : state.attachments.filter((item) => item.phase === "ready");
   const count = platform ? ringFor(state, platform) : null, author = (current ?? selected[0])?.displayName ?? t("you");
   return <section className="space-y-3 rounded-xl border bg-card p-3" data-testid="composer-preview" aria-label={t("title")}>
-    {selected.length > 0 && <ToggleGroup type="single" value={current ? current.id : "all"} onValueChange={(value) => { if (value) setPicked(value); }} aria-label={t("tabs")} className="flex w-full flex-wrap justify-start gap-1 rounded-lg bg-muted p-1">
-      <ToggleGroupItem value="all" className="min-h-11 flex-none px-3 data-[state=on]:bg-background data-[state=on]:shadow-sm lg:min-h-8">{t("all")}</ToggleGroupItem>
-      {selected.map((connection) => <ToggleGroupItem key={connection.id} value={connection.id} aria-label={platformLabels[connection.platform]} className="min-h-11 min-w-11 flex-none px-3 data-[state=on]:bg-background data-[state=on]:shadow-sm lg:min-h-8 lg:min-w-8">
+    {selected.length > 0 && <ToggleGroup type="single" value={current ? current.id : "all"} onValueChange={(value) => { if (value) setPicked(value); }} aria-label={t("tabs")} className="w-full justify-start">
+      <ToggleGroupItem value="all" className="min-h-11 flex-none px-3 lg:min-h-8">{t("all")}</ToggleGroupItem>
+      {selected.map((connection) => <ToggleGroupItem key={connection.id} value={connection.id} aria-label={platformLabels[connection.platform]} className="min-h-11 min-w-11 flex-none px-3 lg:min-h-8 lg:min-w-8">
         <PlatformLogo platform={connection.platform} className="size-4" /></ToggleGroupItem>)}
     </ToggleGroup>}
     <div className="flex items-center justify-between text-xs text-muted-foreground">

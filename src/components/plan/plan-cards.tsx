@@ -20,7 +20,7 @@ export type Billing = "monthly" | "yearly";
 export function BillingTabs({ value, onChange, children }: { value: Billing; onChange: (value: Billing) => void; children: React.ReactNode }) {
   const t = useTranslations("Plans");
   return <Tabs value={value} onValueChange={(next) => onChange(next === "yearly" ? "yearly" : "monthly")} className="gap-4">
-    <TabsList className="h-11 md:h-9">
+    <TabsList>
       <TabsTrigger value="monthly" className="px-4">{t("tabs.monthly")}</TabsTrigger>
       <TabsTrigger value="yearly" className="px-4">{t("tabs.yearly")}</TabsTrigger>
     </TabsList>

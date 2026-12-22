@@ -192,8 +192,9 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
       <PillRow id="form-views" label={tb("views")} dock={false} scroll={false} className="w-fit max-w-full" items={views.map((value) => ({ id: value, label: tb(value), icon: viewIcons[value], active: tab === value, onSelect: () => setTab(value) }))} />
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 max-lg:hidden">
-      <Badge variant="outline" className="h-8 rounded-md px-3 text-sm font-normal" data-responses>{signup ? tb("signupCount", { count: newsletter!.counts.total }) : tb("responses", { count: responseCount })}</Badge>
-      <Badge variant={published ? "default" : "secondary"} className="h-8 rounded-md px-3 text-sm font-normal" data-publication-state={publication?.state ?? "draft"}>{stateLabel}</Badge>
+      {/* The count is plain text, so it and the state do not read as two options to choose between. */}
+      <span className="text-sm text-muted-foreground" data-responses>{signup ? tb("signupCount", { count: newsletter!.counts.total }) : tb("responses", { count: responseCount })}</span>
+      <Badge variant={published ? "default" : "secondary"} className="h-6 px-2.5 text-xs font-normal" data-publication-state={publication?.state ?? "draft"}>{stateLabel}</Badge>
       <TabsList className="order-last w-full sm:order-none sm:w-auto" aria-label={tb("views")}>{views.map((value) => <TabsTrigger key={value} value={value} className="flex-1 sm:flex-none sm:px-5">{tb(value)}</TabsTrigger>)}</TabsList>
       <div className="flex items-center gap-2 phone-page:hidden">
         {published && available

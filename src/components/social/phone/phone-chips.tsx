@@ -23,14 +23,14 @@ export function PhoneChips({ tenantId, connections, value, onValueChange, ownTex
   const circle = (on: boolean) => <span aria-hidden="true" className={cn("size-4 shrink-0 rounded-full border-2", on ? "border-foreground bg-foreground ring-2 ring-inset ring-background" : "border-muted-foreground/60")} />;
   return <div className="-mx-4 flex items-center gap-[7px] overflow-x-auto px-4 pb-1 [scrollbar-width:none]" data-testid="phone-chips">
     <ToggleGroup type="single" spacing={1.75} value={value} onValueChange={(next) => { if (next) onValueChange(next); }} aria-label={t("tabs")} className="shrink-0">
-      <ToggleGroupItem value="shared" variant="outline" data-testid="phone-chip" data-chip="shared" className="rounded-full px-4 data-[state=on]:bg-muted">
+      <ToggleGroupItem value="shared" variant="outline" data-testid="phone-chip" data-chip="shared" className="px-4">
         {t("shared")}
       </ToggleGroupItem>
       {connections.map((connection) => {
         const label = platformLabels[connection.platform], own = ownText(connection), reason = reasonFor(connection);
         return <ToggleGroupItem key={connection.id} value={connection.id} variant="outline" data-testid="phone-chip" data-chip={connection.platform} data-own={own || undefined}
           aria-label={[label, own ? t("ownTextDot") : "", reason ?? ""].filter(Boolean).join(", ")}
-          className={cn("gap-2 rounded-full px-3 data-[state=on]:bg-muted", reason && "text-muted-foreground")}>
+          className={cn("gap-2 px-3", reason && "text-muted-foreground")}>
           {circle(value === connection.id)}
           <PlatformLogo platform={connection.platform} className="size-4" />
           {own && <Indicator className="h-4 w-2 items-center" data-testid="own-text-dot"><IndicatorBadge dot tone="secondary" size="sm" className="static translate-x-0 translate-y-0" /></Indicator>}
