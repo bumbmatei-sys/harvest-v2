@@ -1981,3 +1981,14 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 ## Phone shell and list pattern match (22 Dec 2026)
 
 No new kit or registry code. Existing shadcn-derived pieces were restyled to the founder's navigation reference. The one new drawing is the dock's Home mark: `createLucideIcon` with the two paths of the mockup's own `home` icon (`src/lib/phone-apps.ts`).
+
+## Rounded phone shell icons (22 Dec 2026, founder)
+
+`src/lib/phone-icons.tsx` holds every icon of the phone shell, so the set can be swapped there alone. Recorded in `iconProvenance` (`src/lib/ui-provenance.ts`).
+
+- Hugeicons free, stroke rounded: `@hugeicons/core-free-icons` 4.5.1 (MIT) drawn with `@hugeicons/react` 1.1.11 (MIT), imported one icon at a time, at a 1.75 line.
+- Home: Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.
+
+Used by the dock, app grid, Home favourites and quick cards, tool list tiles, Create sheet, Search, the dock's + and arrows, the header arrow and bell, and Home in the desktop menu. Icons inside screens and elsewhere on desktop are unchanged. The icon map with its icons went from 7.2 KB to 16.5 KB gzipped (esbuild, React external).
+
+The dock's accent (`dockAccent`, `theme-registry.ts`) is now one formula over each theme's `--primary`, Original included.

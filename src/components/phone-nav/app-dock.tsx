@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, LayoutGrid } from "lucide-react";
+import { Check } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, BibleIcon, GridIcon } from "@/lib/phone-icons";
 import { cn } from "@/lib/utils";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
@@ -45,7 +46,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const lastId = useSyncExternalStore(subscribe, useCallback(() => readLastTool(user, mode), [user, mode]), () => null);
   const current = apps.find((app) => app.active) ?? apps.find((app) => app.id === lastId) ?? null;
   // With no tool opened yet the fourth slot shows the reference's default: the open book in the personal app, the grid in a ministry.
-  const CurrentIcon = current?.icon ?? (mode === "personal" ? BookOpen : LayoutGrid);
+  const CurrentIcon = current?.icon ?? (mode === "personal" ? BibleIcon : GridIcon);
   const toggle = () => setSession(expanded ? null : { path: pathname, edit: false });
   // The open grid is modal: the page behind it is inert, focus moves into it, Escape closes it from anywhere and focus returns to the tools button.
   const root = useRef<HTMLDivElement>(null), tools = useRef<HTMLButtonElement>(null), edit = useRef<HTMLButtonElement>(null);
@@ -107,7 +108,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
           <button ref={tools} type="button" aria-label={t("phoneAppsOpen")} aria-expanded={expanded} data-app-tools="" onClick={toggle}
             className={cn("relative flex h-full min-w-0 flex-1 items-center justify-center gap-[3px] rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               (current?.active || expanded) && "bg-[image:var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]")}>
-            <CurrentIcon aria-hidden="true" className="size-[22px] stroke-[1.75]" />{expanded ? <ChevronUp aria-hidden="true" className="size-[13px]" /> : <ChevronDown aria-hidden="true" className="size-[13px]" />}
+            <CurrentIcon aria-hidden="true" className="size-[22px] stroke-[1.75]" />{expanded ? <ArrowUpIcon className="size-[13px]" /> : <ArrowDownIcon className="size-[13px]" />}
           </button>
         </nav>
       </div>

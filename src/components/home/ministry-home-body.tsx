@@ -3,11 +3,12 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, CalendarDays, ClipboardCheck, MessageSquareText, Plus, Settings2, UsersRound } from "lucide-react";
+import { Check, Plus, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCustomizeHomeRequest } from "./customize-home-event";
 import { maxFavorites, type HomeGroupId } from "@/lib/home-layout";
 import type { MinistryAppId, PhoneTone } from "@/lib/phone-apps";
+import { CalendarIcon, ConnectIcon, PeopleIcon, TaskAddIcon } from "@/lib/phone-icons";
 import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
 import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { completeTask } from "./home-focus";
@@ -20,7 +21,7 @@ export type WorkRow = { id: string; title: string; subtitle: string; end: string
 export type ProjectRow = { id: string; name: string; subtitle: string; percent: number; href: string };
 export type LinkRow = { id: string; title: string; subtitle: string; href: string; kind?: string };
 
-const quickIcons = { tasks: ClipboardCheck, followUps: UsersRound, messages: MessageSquareText, events: CalendarDays } as const;
+const quickIcons = { tasks: TaskAddIcon, followUps: PeopleIcon, messages: ConnectIcon, events: CalendarIcon } as const;
 const quickTone: Record<QuickCard["id"], PhoneTone> = { tasks: "violet", followUps: "blue", messages: "green", events: "orange" };
 
 /**
