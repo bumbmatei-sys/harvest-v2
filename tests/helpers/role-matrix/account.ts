@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import { accountExportRequests, churchFollows, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
+import { seedMinister } from "./ministers";
 import type { MatrixCase } from "./cases";
 
 type Ministries = { tenant: string; other: string };
@@ -41,6 +42,17 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: text => expect(JSON.parse(text)).toMatchObject({ profile: { displayName: "Synthetic minister", visibility: "hidden" } }) },
   { path: "/api/account/minister-profile", method: "DELETE", ...account, tables: [ministerProfiles],
     verify: text => expect(JSON.parse(text)).toEqual({ profile: null }) },
+  { path: "/api/account/ministers", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ items: [], next: null }) },
+  { path: "/api/account/ministers/[ministerId]", method: "GET", ...account,
+    prepare: async fixture => ({ params: await seedMinister(fixture) }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ displayName: "Synthetic listed minister" }) },
+  { path: "/api/account/ministers/[ministerId]/photo", method: "GET", ...account,
+    prepare: async fixture => ({ params: await seedMinister(fixture) }),
+    verify: text => expect(text).toBe("synthetic") },
+  { path: "/api/account/ministers/[ministerId]/report", method: "POST", ...account, tables: [ministerProfiles],
+    prepare: async fixture => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ reported: true }) },
   { path: "/api/account/prayers", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ prayers: [] }) },
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],

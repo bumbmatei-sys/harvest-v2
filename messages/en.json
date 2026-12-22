@@ -13338,6 +13338,43 @@
       "invalid": "Check the details"
     }
   },
+  "Ministers": {
+    "title": "Ministers",
+    "search": "Search by name",
+    "filters": "Filters",
+    "filtersActive": "Filters ({count} on)",
+    "results": "Ministers",
+    "profile": "Profile",
+    "empty": "No ministers found",
+    "choose": "Choose a minister",
+    "more": "Show more",
+    "role": "Role",
+    "language": "Language",
+    "skill": "Skill",
+    "any": "Any",
+    "availableNow": "Available now",
+    "onlyShortlisted": "Shortlisted only",
+    "reset": "Reset",
+    "done": "Done",
+    "back": "Back",
+    "shortlist": "Shortlist",
+    "shortlisted": "Shortlisted",
+    "report": "Report",
+    "reason": "Reason",
+    "note": "Details",
+    "send": "Send report",
+    "cancel": "Cancel",
+    "reported": "Report sent",
+    "failed": "Something went wrong. Try again.",
+    "retry": "Try again",
+    "reasons": {
+      "impersonation": "Pretending to be someone else",
+      "false_information": "False information",
+      "inappropriate": "Inappropriate content",
+      "safety": "Safety concern",
+      "other": "Something else"
+    }
+  },
   "MinistryPage": {
     "title": "Ministry page",
     "more": "More actions",

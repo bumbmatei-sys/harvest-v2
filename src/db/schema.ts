@@ -5972,3 +5972,25 @@ export const ministerProfiles = pgTable("minister_profiles", {
   check("minister_profile_roles", sql`${t.roles} <@ array['pastor','evangelist','missionary','teacher','worship_leader','musician','speaker','worker','volunteer']::text[] and ${t.terms} <@ array['volunteer','honorarium','paid']::text[]`),
   index("minister_profiles_listed").on(t.visibility, t.country).where(sql`${t.visibility} <> 'hidden' and not ${t.paused}`),
 ]);
+
+/** A ministry's private shortlist of ministers (0285). Written and read only through definer functions. */
+export const ministerShortlists = pgTable("minister_shortlists", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  ministerId: uuid("minister_id").notNull().references(() => ministerProfiles.id, { onDelete: "cascade" }),
+  addedBy: text("added_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.ministerId] }), index("minister_shortlists_minister").on(t.ministerId)]);
+
+/** A person's report of a minister profile, for Harvest staff (0285). Removed 180 days after it is resolved. */
+export const ministerReports = pgTable("minister_reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ministerId: uuid("minister_id").notNull().references(() => ministerProfiles.id, { onDelete: "cascade" }),
+  reporterId: text("reporter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reason: text("reason", { enum: ["impersonation", "false_information", "inappropriate", "safety", "other"] }).notNull(),
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+}, (t) => [
+  check("minister_report_shape", sql`${t.reason} in ('impersonation','false_information','inappropriate','safety','other') and char_length(${t.note}) <= 500`),
+  uniqueIndex("minister_reports_one_open").on(t.reporterId, t.ministerId).where(sql`${t.resolvedAt} is null`),
+]);

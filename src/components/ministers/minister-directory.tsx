@@ -1,0 +1,180 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { Bookmark, ChevronRight, Flag, Search, SlidersHorizontal, UserRound } from "lucide-react";
+
+import { EmptyState } from "@/components/empty-state";
+import { MinisterCard } from "@/components/ministers/minister-card";
+import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { memberInitials } from "@/lib/community-members";
+import { languageName } from "@/lib/discover-ui";
+import { countryCodes, languageCodes, ministerRoles } from "@/lib/minister-profile";
+import { ministerReportReasons, type MinisterListing } from "@/lib/minister-search";
+import { phoneFormDialog } from "@/lib/phone-form";
+import { regionName } from "@/lib/region-name";
+import { notify } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+
+type Filters = { role: string; language: string; country: string; region: string; skill: string; travel: boolean; online: boolean; available: boolean; shortlisted: boolean };
+const none: Filters = { role: "", language: "", country: "", region: "", skill: "", travel: false, online: false, available: false, shortlisted: false };
+type Page = { items: MinisterListing[]; next: { after: string; afterName: string } | null };
+
+function query(name: string, filters: Filters, next: Page["next"]) {
+  const params = new URLSearchParams();
+  if (name.trim()) params.set("name", name.trim());
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value === true ? "1" : value);
+  if (next) { params.set("after", next.after); params.set("afterName", next.afterName); }
+  return params.toString();
+}
+
+/**
+ * The ministers directory, for a person (public profiles) or a ministry (`canShortlist`; a verified church also sees "churches only" profiles:
+ * the server decides). A list beside the profile on a desktop; on a phone the profile opens full screen. No scores and no sort: by name.
+ */
+export function MinisterDirectory({ base, canShortlist = false, signInHref }: { base: string; canShortlist?: boolean; signInHref: string }) {
+  const t = useTranslations("Ministers"), shell = useTranslations("ComponentsAppShell"), profile = useTranslations("MinisterProfile"), locale = useLocale(), router = useRouter(), hydrated = useHydrated();
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  const [name, setName] = useState(""), [filters, setFilters] = useState(none), [filtering, setFiltering] = useState(false);
+  const [page, setPage] = useState<Page | "loading" | "failed">("loading"), [selected, setSelected] = useState<MinisterListing | null>(null);
+  const [reporting, setReporting] = useState(false), [report, setReport] = useState<{ reason: string; note: string }>({ reason: ministerReportReasons[0], note: "" });
+  const latest = useRef(0);
+
+  const load = useCallback(async (more: Page | null) => {
+    const turn = ++latest.current;
+    if (!more) setPage("loading");
+    try {
+      const response = await fetch(`${base}?${query(name, filters, more?.next ?? null)}`, { cache: "no-store" });
+      if (response.status === 401) { router.replace(signInHref); return; }
+      if (!response.ok) throw new Error();
+      const found = await response.json() as Page;
+      if (turn === latest.current) setPage({ items: more ? [...more.items, ...found.items] : found.items, next: found.next });
+    } catch { if (turn === latest.current) setPage("failed"); }
+  }, [base, name, filters, router, signInHref]);
+
+  // Typing waits a moment before asking.
+  useEffect(() => {
+    const timer = setTimeout(() => void load(null), name ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [load, name]);
+
+  const photo = (minister: MinisterListing) => minister.hasPhoto ? `${base}/${minister.id}/photo` : null;
+  const place = (minister: MinisterListing) => [minister.region, minister.country && regionName(minister.country, locale)].filter(Boolean).join(", ");
+  const active = Object.values(filters).filter(Boolean).length;
+  const sorted = (codes: readonly string[], label: (code: string) => string) => (hydrated ? codes : []).map((code) => [code, label(code)] as const).sort((a, b) => a[1].localeCompare(b[1], locale));
+
+  async function shortlist(minister: MinisterListing) {
+    const on = !minister.shortlisted;
+    const response = await fetch(`${base}/${minister.id}/shortlist`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shortlisted: on }) }).catch(() => null);
+    if (!response?.ok) { notify.error(t("failed")); return; }
+    setSelected((current) => current?.id === minister.id ? { ...current, shortlisted: on } : current);
+    setPage((current) => typeof current === "string" ? current : { ...current, items: current.items.map((item) => item.id === minister.id ? { ...item, shortlisted: on } : item) });
+  }
+  async function send(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const response = await fetch(`${base}/${selected!.id}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) }).catch(() => null);
+    if (!response?.ok) { notify.error(t("failed")); return; }
+    setReporting(false); setReport({ reason: ministerReportReasons[0], note: "" }); notify.success(t("reported"));
+  }
+
+  const detail = selected && <div className="space-y-4" data-minister-detail="">
+    <MinisterCard minister={{ ...selected, photo: photo(selected) }} />
+    <div className="flex flex-wrap gap-3">
+      {canShortlist && <Button type="button" variant={selected.shortlisted ? "default" : "outline"} className="min-h-11" aria-pressed={selected.shortlisted} onClick={() => void shortlist(selected)}>
+        <Bookmark aria-hidden="true" className={cn(selected.shortlisted && "fill-current")} />{t(selected.shortlisted ? "shortlisted" : "shortlist")}</Button>}
+      <Button type="button" variant="ghost" className="min-h-11 text-muted-foreground" onClick={() => setReporting(true)}><Flag aria-hidden="true" />{t("report")}</Button>
+    </div>
+  </div>;
+
+  const select = (id: keyof Filters, label: string, options: readonly (readonly [string, string])[]) => <Field><FieldLabel htmlFor={`ministers-${id}`}>{label}</FieldLabel>
+    <NativeSelect id={`ministers-${id}`} className="min-h-11" value={filters[id] as string} onChange={(event) => setFilters({ ...filters, [id]: event.target.value })}>
+      <NativeSelectOption value="">{t("any")}</NativeSelectOption>{options.map(([value, text]) => <NativeSelectOption key={value} value={value}>{text}</NativeSelectOption>)}
+    </NativeSelect></Field>;
+  const words = (id: "region" | "skill", label: string) => <Field><FieldLabel htmlFor={`ministers-${id}`}>{label}</FieldLabel>
+    <Input id={`ministers-${id}`} className="min-h-11" maxLength={60} value={filters[id]} onChange={(event) => setFilters({ ...filters, [id]: event.target.value })} /></Field>;
+  const check = (id: "travel" | "online" | "available" | "shortlisted", label: string) => <label htmlFor={`ministers-${id}`} className="flex min-h-11 items-center gap-3 text-sm">
+    <Checkbox id={`ministers-${id}`} checked={filters[id]} onCheckedChange={(on) => setFilters({ ...filters, [id]: on === true })} />{label}</label>;
+
+  return <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6" data-minister-directory="">
+    <section aria-label={t("title")} className="space-y-3 lg:border-e lg:pe-4">
+      <div className="flex items-center gap-2">
+        <InputGroup className="h-11 flex-1">
+          <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+        </InputGroup>
+        <Button type="button" variant={active ? "default" : "outline"} size="icon" className="size-11 shrink-0" aria-label={active ? t("filtersActive", { count: active }) : t("filters")} onClick={() => setFiltering(true)}><SlidersHorizontal aria-hidden="true" /></Button>
+      </div>
+      {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
+        : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>
+        : page.items.length === 0 ? <EmptyState icon={UserRound} title={t("empty")} size="compact" />
+        : <ItemGroup aria-label={t("results")} data-minister-results="">
+          {page.items.map((minister) => <div key={minister.id} role="listitem"><Item asChild size="sm" variant={selected?.id === minister.id ? "muted" : "default"} className="min-h-16 flex-nowrap">
+            <button type="button" className="w-full text-start" aria-current={selected?.id === minister.id || undefined} onClick={() => setSelected(minister)}>
+              <ItemMedia><Avatar aria-hidden="true" className="size-11">{photo(minister) && <AvatarImage src={photo(minister)!} alt="" />}<AvatarFallback>{memberInitials(minister.displayName)}</AvatarFallback></Avatar></ItemMedia>
+              <ItemContent className="min-w-0 flex-1">
+                <ItemTitle className="w-full truncate">{minister.displayName}</ItemTitle>
+                <ItemDescription className="truncate">{[minister.roles.map((role) => profile(`roles.${role}`)).join(", "), place(minister)].filter(Boolean).join(" · ")}</ItemDescription>
+              </ItemContent>
+              <ItemActions>{minister.shortlisted && <Bookmark role="img" aria-label={t("shortlisted")} className="size-4 fill-current" />}<ChevronRight aria-hidden="true" className="size-4 text-muted-foreground lg:hidden rtl:rotate-180" /></ItemActions>
+            </button>
+          </Item></div>)}
+        </ItemGroup>}
+      {typeof page !== "string" && page.next && <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => void load(page)}>{t("more")}</Button>}
+    </section>
+    {desktop ? <section aria-label={t("profile")} className="max-w-xl">{detail ?? <EmptyState icon={UserRound} title={t("choose")} />}</section>
+      : <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+        <DialogContent showCloseButton={false} aria-describedby={undefined} className={cn("flex flex-col gap-0 overflow-hidden p-0", phoneFormDialog, "max-lg:pt-0")}>
+          <DialogTitle className="sr-only">{selected?.displayName}</DialogTitle>
+          <PhoneDetailHeader title={t("profile")} backLabel={t("back")} onBack={() => setSelected(null)} />
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">{detail}</div>
+        </DialogContent>
+      </Dialog>}
+
+    <PhoneSheet open={filtering} onOpenChange={setFiltering}>
+      <PhoneSheetContent title={t("filters")} closeLabel={shell("phoneBack")} className="mx-auto max-h-[90dvh] max-w-md" data-minister-filters="">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto pb-2">
+          {select("role", t("role"), ministerRoles.map((role) => [role, profile(`roles.${role}`)] as const))}
+          {select("language", t("language"), sorted(languageCodes, (code) => languageName(code, locale)))}
+          {select("country", profile("country"), sorted(countryCodes, (code) => regionName(code, locale)))}
+          {words("region", profile("region"))}
+          {words("skill", t("skill"))}
+          <div>{check("available", t("availableNow"))}{check("travel", profile("travel"))}{check("online", profile("online"))}{canShortlist && check("shortlisted", t("onlyShortlisted"))}</div>
+          <div className="grid grid-cols-2 gap-3">
+            <Button type="button" variant="outline" className="min-h-11" disabled={!active} onClick={() => setFilters(none)}>{t("reset")}</Button>
+            <Button type="button" className="min-h-11" onClick={() => setFiltering(false)}>{t("done")}</Button>
+          </div>
+        </div>
+      </PhoneSheetContent>
+    </PhoneSheet>
+
+    <PhoneSheet open={reporting} onOpenChange={setReporting}>
+      <PhoneSheetContent title={t("report")} closeLabel={shell("phoneBack")} className="mx-auto max-h-[90dvh] max-w-md" data-minister-report="">
+        <form onSubmit={send} className="flex min-h-0 flex-col gap-4 overflow-y-auto pb-2">
+          <Field><FieldLabel htmlFor="ministers-reason">{t("reason")}</FieldLabel>
+            <NativeSelect id="ministers-reason" className="min-h-11" value={report.reason} onChange={(event) => setReport({ ...report, reason: event.target.value })}>
+              {ministerReportReasons.map((reason) => <NativeSelectOption key={reason} value={reason}>{t(`reasons.${reason}`)}</NativeSelectOption>)}
+            </NativeSelect></Field>
+          <Field><FieldLabel htmlFor="ministers-note">{t("note")}</FieldLabel>
+            <Textarea id="ministers-note" rows={3} maxLength={500} value={report.note} onChange={(event) => setReport({ ...report, note: event.target.value })} /></Field>
+          <Button type="submit" className="min-h-11">{t("send")}</Button>
+        </form>
+      </PhoneSheetContent>
+    </PhoneSheet>
+  </div>;
+}
