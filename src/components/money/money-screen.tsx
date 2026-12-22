@@ -38,8 +38,8 @@ function Bar({ spent, planned }: { spent: string; planned: string }) {
  * transaction list, so the totals match exactly. Owners and admins see the transactions and record gifts and expenses; everyone else with campaign access
  * sees plan, spent and remaining (Funds raised and the ledger need finance access).
  */
-export function MoneyScreen({ tenantId, projects, initialId, initialData, initialTab, initial: avatarInitial, today, canExport, initialRecord, deferToPhone = false }: {
-  tenantId: string; projects: MoneyProject[]; initialId: string; initialData: MoneyData; initialTab: "finance" | "budget"; initial: string; today: string; canExport: boolean; initialRecord: "gift" | "expense" | null;
+export function MoneyScreen({ tenantId, projects, initialId, initialData, initialTab, initial: avatarInitial, today, canExport, canCreate, initialRecord, deferToPhone = false }: {
+  tenantId: string; projects: MoneyProject[]; initialId: string; initialData: MoneyData; initialTab: "finance" | "budget"; initial: string; today: string; canExport: boolean; /** campaigns:write: without it no "New project" is offered. */ canCreate: boolean; initialRecord: "gift" | "expense" | null;
   /** Finance's entry on a phone is another screen: it answers the phone create menu there, not this one. */
   deferToPhone?: boolean;
 }) {
@@ -198,7 +198,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
         </> : <p className="my-3 text-xs text-[var(--money-muted)]">{t("restricted")}</p>}
       </> : <div className="space-y-3 py-6">
         <p className="text-[var(--money-muted)]">{t("noProjects")}</p>
-        <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>
+        {canCreate && <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>}
       </div>}
         </TabsContent>)}
       </Tabs>
@@ -231,7 +231,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
       {sheet.kind === "voided" && (voided.length ? voided.map((row) => <Line key={row.id} label={row.name || t(`categories.${row.detail}`)} value={money(row.amountCents)} />) : <p>{t("info.none")}</p>)}
       {sheet.kind === "record" && !recordable && <div className="space-y-2">
         <p>{t("noProjects")}</p>
-        <Button asChild className={cn(sheetButton, "bg-[var(--money-blue)] text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90")}><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>
+        {canCreate && <Button asChild className={cn(sheetButton, "bg-[var(--money-blue)] text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90")}><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>}
       </div>}
       {sheet.kind === "record" && recordable && <div className="space-y-2">
         <Button type="button" className={cn(sheetButton, "bg-[var(--money-blue)] text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90")} onClick={() => setSheet({ kind: "gift" })}><Plus aria-hidden="true" className="size-4" />{t("recordGift")}</Button>

@@ -178,3 +178,24 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   } finally { await phoneContext.close(); }
   expect(errors).toEqual([]);
 });
+
+test("money: a ministry without projects offers New project only to someone who can create one", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Empty Budget Church", audience: "church" } })).json()).tenantId as string;
+  const url = `/workspaces/${tenant}/giving/ledger?tab=budget`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await expect(page.getByRole("link", { name: "New project" })).toBeVisible();
+  await page.screenshot({ path: "test-results/money-shots/budget-new-project-390.png" });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const viewer = await context.newPage();
+    const email = await signIn(viewer);
+    expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role: "viewer" } })).status()).toBe(200);
+    await viewer.goto(url);
+    await expect(viewer.locator("[data-money-screen]")).toBeVisible();
+    await expect(viewer.locator("[data-money-screen]")).toContainText("Create a project to track its money.");
+    await expect(viewer.getByRole("link", { name: "New project" })).toHaveCount(0);
+  } finally { await context.close(); }
+});
