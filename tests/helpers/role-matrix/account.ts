@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import type { MatrixCase } from "./cases";
@@ -50,6 +51,17 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: text => expect(JSON.parse(text)).toEqual({ homeChurch: null }) },
   { path: "/api/account/churches/[tenantId]", method: "GET", ...account, status: 404,
     prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" } }) },
+  { path: "/api/account/public-address", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ handle: null, locked: false, webPage: false }) },
+  { path: "/api/account/public-address", method: "PUT", ...account, tables: [publicAddresses],
+    prepare: async ({ admin }, _, actor) => {
+      if (actor.user) await admin.query("insert into minister_profiles (user_id,display_name,adult_confirmed_at) values ($1,'Synthetic minister',now()) on conflict (user_id) do update set adult_confirmed_at=now()", [actor.user]);
+      return { body: { handle: `matrix-${randomUUID().slice(0, 8)}` } };
+    },
+    verify: text => expect(JSON.parse(text)).toMatchObject({ locked: false, webPage: false, handle: expect.stringMatching(/^matrix-/) }) },
+  { path: "/api/account/public-address/web-page", method: "PUT", ...account, tables: [publicAddresses],
+    prepare: () => ({ body: { on: false } }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ webPage: false }) },
   { path: "/api/account/prayers", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ prayers: [] }) },
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],

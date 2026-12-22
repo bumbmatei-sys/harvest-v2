@@ -1,3 +1,4 @@
+import { bioIsUnlisted } from "@/server/public-address";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
@@ -14,7 +15,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle } = await params;
   const view = await getPublicBio(getDb(), handle);
   if (!view) return { title: "Not found", robots: { index: false, follow: false } };
-  return { alternates: { canonical: `${bioLink(handle)}` }, title: view.name, description: view.bio.slice(0, 160) || undefined, referrer: "no-referrer" };
+  const unlisted = await bioIsUnlisted(getDb(), handle);
+  return { robots: unlisted ? { index: false, follow: false } : undefined, alternates: { canonical: `${bioLink(handle)}` }, title: view.name, description: view.bio.slice(0, 160) || undefined, referrer: "no-referrer" };
 }
 
 export default async function BioPage({ params }: Props) {

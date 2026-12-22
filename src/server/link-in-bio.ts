@@ -8,7 +8,7 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, bioClicks, bioMessages, bioPages, bioPageViews, ministryProfiles, catalogItems, communities } from "../db/schema";
 import { message } from "../i18n/messages";
 import { isBrandTheme } from "../lib/theme-registry";
-import { bioDefinitionSchema, bioHandleSchema, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
+import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttpsUrl, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
   type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock, factBlock } from "../lib/link-in-bio";
 import type { GivingPublicMethod } from "../lib/ways-to-give";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
@@ -30,7 +30,7 @@ const code = (error: unknown): string | undefined => {
 };
 
 export type BioOwnerView = {
-  id: string; handle: string; handleLocked: boolean; status: "draft" | "published"; version: number; draft: BioDefinition; photoFileId: string | null; coverFileId: string | null; publishedAt: string | null;
+  id: string; handle: string; visibility: "public" | "unlisted"; handleLocked: boolean; status: "draft" | "published"; version: number; draft: BioDefinition; photoFileId: string | null; coverFileId: string | null; publishedAt: string | null;
   /** The draft differs from what visitors see. */
   unpublishedChanges: boolean;
   /** "Message me" can be offered only where the synthetic message mode is on. */
@@ -66,9 +66,60 @@ async function project(tx: Transaction, row: typeof bioPages.$inferSelect): Prom
   const [unread] = await tx.select({ n: sql<number>`count(*)::int` }).from(bioMessages).where(and(eq(bioMessages.tenantId, row.tenantId), eq(bioMessages.status, "new"), sql`${bioMessages.expiresAt} > now()`));
   // Older drafts lack the fields added since (tab names, layout, cover switch, photo position, icon style): the schema's defaults fill them in.
   const draft = bioDefinitionSchema.safeParse(row.draft);
-  return { id: row.id, handle: row.handle, handleLocked: row.handleLocked, status: row.status, version: row.version, draft: draft.success ? draft.data : row.draft, photoFileId: row.photoFileId, coverFileId: row.coverFileId, publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+  return { id: row.id, handle: row.handle, visibility: row.visibility, handleLocked: row.handleLocked, status: row.status, version: row.version, draft: draft.success ? draft.data : row.draft, photoFileId: row.photoFileId, coverFileId: row.coverFileId, publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     unpublishedChanges: row.status === "published" && !sameDefinition(row.draft, row.published), messagesAvailable: bioMessagesKey() !== null,
     clicks: Object.fromEntries(counts.map((c) => [c.block, Number(c.clicks)])), pageViews: views.map(({ day, views }) => ({ day, views: suppressSmall(views) })), newMessages: Number(unread?.n ?? 0) };
+}
+
+type IdentityFacts = { name: string | null; bio: string | null; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null };
+export type MinistryIdentity = {
+  handle: string; status: "draft" | "published"; visibility: "public" | "unlisted";
+  name: string; bio: string; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null;
+  /** What Settings holds, and which of it this page replaces with its own. */
+  settings: IdentityFacts; overrides: { name: boolean; bio: boolean; socials: boolean; logo: boolean; cover: boolean };
+};
+/**
+ * A ministry's identity as its page shows it. The facts live in Settings (the ministry profile); the link-in-bio header inherits name, short text,
+ * logo, cover and links from them and may replace any of them for this page only. Only facts Settings marks public are inherited, so nothing hidden is shown.
+ * `logoFileId` and `coverFileId` are the page's own file when `overrides` says so, else the Settings file.
+ * A read that creates nothing; null while there is no page.
+ */
+export async function ministryIdentity(db: Database, user: string, workspace: string): Promise<MinistryIdentity | null> {
+  requireLinkInBioEnabled();
+  return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
+    const [row] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
+    if (!row) return null;
+    const parsed = bioDefinitionSchema.safeParse(row.draft), header = parsed.success ? parsed.data : row.draft;
+    const { rows } = await tx.execute<{ field: string; value: unknown }>(sql`select field, value from ministry_profile_fields
+      where tenant_id = ${tenantId} and visibility = 'public' and field in ('name','description','logo','cover','socialLinks')`);
+    const facts = new Map(rows.map((item) => [item.field, item.value]));
+    const text = (field: string) => { const value = facts.get(field); return typeof value === "string" && value.trim() ? value.trim() : null; };
+    const links = facts.get("socialLinks");
+    const settings: IdentityFacts = {
+      // The page's short text is one line: the same folding 0256 used when it first carried the description over.
+      bio: text("description")?.replace(/\s+/g, " ").slice(0, bioLimits.bio).trim() ?? null,
+      name: text("name"), logoFileId: text("logo"), coverFileId: text("cover"),
+      // Settings keeps a label and an address; the page knows a fixed list of networks, so other labels are not inherited.
+      socials: (Array.isArray(links) ? links as { label: string; url: string }[] : []).flatMap((link) => {
+        const network = bioNetworks.find((known) => known === link.label.toLowerCase()), url = safeHttpsUrl(link.url);
+        return network && url ? [{ network, url }] : [];
+      }).filter((social, at, all) => all.findIndex((other) => other.network === social.network) === at).slice(0, bioLimits.socials),
+    };
+    // A value of the page's own is one a person set on purpose: empty, or the same as Settings, is inherited.
+    const same = (list: BioDefinition["socials"]) => list.map((social) => `${social.network} ${social.url}`).sort().join("\n");
+    const overrides = {
+      name: header.name.trim() !== "" && header.name.trim() !== settings.name,
+      bio: header.bio.trim() !== "" && header.bio.trim() !== settings.bio,
+      socials: header.socials.length > 0 && same(header.socials) !== same(settings.socials),
+      logo: row.photoFileId !== null, cover: row.coverFileId !== null,
+    };
+    return {
+      handle: row.handle, status: row.status, visibility: row.visibility, settings, overrides,
+      name: overrides.name ? header.name : settings.name ?? "", bio: overrides.bio ? header.bio : settings.bio ?? "",
+      socials: overrides.socials ? header.socials : settings.socials,
+      logoFileId: row.photoFileId ?? settings.logoFileId, coverFileId: row.coverFileId ?? settings.coverFileId,
+    };
+  });
 }
 
 /** The ministry's public handle for Settings rows: a read that creates nothing (no page, no reserved handle, no audit entry). Null while there is no page. */
@@ -187,6 +238,20 @@ export async function transitionBioPage(db: Database, user: string, workspace: s
     });
     const [fresh] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
     return project(tx, fresh);
+  });
+}
+
+const visibilityInput = z.object({ visibility: z.enum(["public", "unlisted"]) }).strict();
+/** Public, or Unlisted: the page still opens by its link, but search engines are told not to index it and no directory lists it (the database
+ * opts the ministry out). Applies at once, to the published page too; Draft is the unpublished state. */
+export async function setBioVisibility(db: Database, user: string, workspace: string, raw: unknown): Promise<BioOwnerView> {
+  requireLinkInBioEnabled();
+  const { visibility } = visibilityInput.parse(raw);
+  return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
+    const [row] = await tx.update(bioPages).set({ visibility, updatedAt: new Date() }).where(eq(bioPages.tenantId, tenantId)).returning();
+    if (!row) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
+    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "bio.visibility", targetId: row.id, metadata: { visibility } });
+    return project(tx, row);
   });
 }
 
