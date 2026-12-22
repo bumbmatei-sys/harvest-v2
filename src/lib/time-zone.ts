@@ -58,3 +58,6 @@ export function timeZoneChoices(current?: string): string[] {
   try { list = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? []; } catch { /* older runtime */ }
   return [...new Set([DEFAULT_TIME_ZONE, ...(current ? [current] : []), ...list])];
 }
+
+/** The one clock of Home, the Calendar and Tasks (the mockup's 24-hour time). */
+export const clockFormat = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
