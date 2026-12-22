@@ -1,6 +1,6 @@
 {
-  "id": "6ff484db-afb6-45a4-9b53-e9f5eff1d995",
-  "prevId": "addd0aa3-60d5-4c6c-9cee-3f550274cdde",
+  "id": "230eb02d-46f0-44a7-9759-e5a044ae7657",
+  "prevId": "e4d43347-bedc-42e7-b07f-e9e15fe160d0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -39091,6 +39091,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "denomination": {
+          "name": "denomination",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "denomination_other": {
+          "name": "denomination_other",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "travel": {
           "name": "travel",
           "type": "boolean",
@@ -39229,11 +39241,230 @@
           "name": "minister_profile_lengths",
           "value": "char_length(\"minister_profiles\".\"display_name\") <= 80 and (\"minister_profiles\".\"visibility\" = 'hidden' or \"minister_profiles\".\"paused\" or char_length(\"minister_profiles\".\"display_name\") >= 1) and char_length(\"minister_profiles\".\"about\") <= 1000 and char_length(\"minister_profiles\".\"experience\") <= 1500 and coalesce(char_length(\"minister_profiles\".\"region\") <= 60, true)\n    and cardinality(\"minister_profiles\".\"roles\") <= 9 and cardinality(\"minister_profiles\".\"skills\") <= 12 and cardinality(\"minister_profiles\".\"languages\") <= 10 and cardinality(\"minister_profiles\".\"terms\") <= 3"
         },
+        "minister_profile_denomination": {
+          "name": "minister_profile_denomination",
+          "value": "coalesce(\"minister_profiles\".\"denomination\" in ('Non-denominational','Baptist','Pentecostal','Charismatic','Evangelical','Methodist','Presbyterian','Lutheran','Anglican','Reformed','Adventist','Orthodox','Catholic','Other'), true) and (\"minister_profiles\".\"denomination_other\" is null or (coalesce(\"minister_profiles\".\"denomination\", '') = 'Other' and char_length(\"minister_profiles\".\"denomination_other\") <= 60))"
+        },
         "minister_profile_roles": {
           "name": "minister_profile_roles",
           "value": "\"minister_profiles\".\"roles\" <@ array['pastor','evangelist','missionary','teacher','worship_leader','musician','speaker','worker','volunteer']::text[] and \"minister_profiles\".\"terms\" <@ array['volunteer','honorarium','paid']::text[]"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.minister_reports": {
+      "name": "minister_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "minister_id": {
+          "name": "minister_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reporter_id": {
+          "name": "reporter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "minister_reports_one_open": {
+          "name": "minister_reports_one_open",
+          "columns": [
+            {
+              "expression": "reporter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "minister_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"minister_reports\".\"resolved_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "minister_reports_minister_id_minister_profiles_id_fk": {
+          "name": "minister_reports_minister_id_minister_profiles_id_fk",
+          "tableFrom": "minister_reports",
+          "tableTo": "minister_profiles",
+          "columnsFrom": [
+            "minister_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "minister_reports_reporter_id_users_id_fk": {
+          "name": "minister_reports_reporter_id_users_id_fk",
+          "tableFrom": "minister_reports",
+          "tableTo": "users",
+          "columnsFrom": [
+            "reporter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "minister_report_shape": {
+          "name": "minister_report_shape",
+          "value": "\"minister_reports\".\"reason\" in ('impersonation','false_information','inappropriate','safety','other') and char_length(\"minister_reports\".\"note\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.minister_shortlists": {
+      "name": "minister_shortlists",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minister_id": {
+          "name": "minister_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "minister_shortlists_minister": {
+          "name": "minister_shortlists_minister",
+          "columns": [
+            {
+              "expression": "minister_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "minister_shortlists_tenant_id_workspaces_tenant_id_fk": {
+          "name": "minister_shortlists_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "minister_shortlists",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "minister_shortlists_minister_id_minister_profiles_id_fk": {
+          "name": "minister_shortlists_minister_id_minister_profiles_id_fk",
+          "tableFrom": "minister_shortlists",
+          "tableTo": "minister_profiles",
+          "columnsFrom": [
+            "minister_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "minister_shortlists_added_by_users_id_fk": {
+          "name": "minister_shortlists_added_by_users_id_fk",
+          "tableFrom": "minister_shortlists",
+          "tableTo": "users",
+          "columnsFrom": [
+            "added_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "minister_shortlists_tenant_id_minister_id_pk": {
+          "name": "minister_shortlists_tenant_id_minister_id_pk",
+          "columns": [
+            "tenant_id",
+            "minister_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.ministry_donation_receipts": {

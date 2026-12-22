@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 828 |
-| Role matrix | 730 |
-| Not covered by ministry roles | 98 |
+| Explicit API methods | 835 |
+| Role matrix | 735 |
+| Not covered by ministry roles | 100 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -117,6 +117,10 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/home-prefs` | GET, PUT | GET, PUT |
 | `/api/account/learning` | GET | GET |
 | `/api/account/minister-profile` | GET, PUT, DELETE | GET, PUT, DELETE |
+| `/api/account/ministers` | GET | GET |
+| `/api/account/ministers/[ministerId]` | GET | GET |
+| `/api/account/ministers/[ministerId]/photo` | GET | GET |
+| `/api/account/ministers/[ministerId]/report` | POST | POST |
 | `/api/account/notes` | GET, POST | GET, POST |
 | `/api/account/notifications/unread` | GET | GET |
 | `/api/account/onboarding` | POST | POST |
@@ -281,6 +285,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/giving/ministries/[tenantId]/standing` | POST | — |
 | `/api/platform/giving/reports` | GET | — |
 | `/api/platform/giving/reports/[id]/resolve` | POST | — |
+| `/api/platform/ministers/[ministerId]/suspension` | PUT | — |
+| `/api/platform/ministers/reports` | GET | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
 | `/api/public/churches` | GET | — |
 | `/api/public/churches/[tenantId]` | GET | — |
@@ -580,6 +586,11 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/link-in-bio/visibility` | PUT | PUT |
 | `/api/workspaces/[tenantId]/members` | PUT | PUT |
 | `/api/workspaces/[tenantId]/members/[userId]` | DELETE | — |
+| `/api/workspaces/[tenantId]/ministers` | GET | GET |
+| `/api/workspaces/[tenantId]/ministers/[ministerId]` | GET | GET |
+| `/api/workspaces/[tenantId]/ministers/[ministerId]/photo` | GET | GET |
+| `/api/workspaces/[tenantId]/ministers/[ministerId]/report` | POST | POST |
+| `/api/workspaces/[tenantId]/ministers/[ministerId]/shortlist` | PUT | PUT |
 | `/api/workspaces/[tenantId]/name` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/newsletter/analytics` | GET | GET |
 | `/api/workspaces/[tenantId]/newsletter/analytics/[campaignId]` | GET | GET |
@@ -753,6 +764,8 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/church-referrals` | GET, PATCH | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/[tenantId]/verification` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/queue` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/ministers/[ministerId]/suspension` | PUT | Platform staff and platform-scoped authorization |
+| `/api/platform/ministers/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/appeals/[id]/decline` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |

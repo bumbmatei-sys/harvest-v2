@@ -207,6 +207,7 @@
     "documents": "Docs",
     "spreadsheets": "Spreadsheets",
     "giving": "Giving",
+    "ministers": "Ministers",
     "volunteers": "Volunteers",
     "livestream": "Livestream",
     "churchProfile": "Ministry profile",
@@ -13325,6 +13326,8 @@
     "about": "About",
     "experience": "Experience",
     "whereAndWhen": "Where and when",
+    "denomination": "Denomination",
+    "denominationOther": "Which one",
     "country": "Country",
     "notSaid": "Not said",
     "region": "Region or city",
@@ -13335,7 +13338,7 @@
     "availabilities": {
       "available": "Available",
       "limited": "Limited",
-      "not_accepting": "Not accepting"
+      "not_accepting": "Not accepting invitations"
     },
     "confirmUntil": "Confirmed until",
     "until": "{state} until {date}",
@@ -13361,6 +13364,44 @@
       "name": "Add a display name",
       "contact": "Leave out email addresses, phone numbers and links",
       "invalid": "Check the details"
+    }
+  },
+  "Ministers": {
+    "title": "Ministers",
+    "search": "Search by name",
+    "filters": "Filters",
+    "filtersActive": "Filters ({count} on)",
+    "results": "Ministers",
+    "profile": "Profile",
+    "empty": "No ministers found",
+    "choose": "Choose a minister",
+    "more": "Show more",
+    "role": "Role",
+    "language": "Language",
+    "skill": "Skill",
+    "any": "Any",
+    "availableNow": "Available now",
+    "noShortlist": "No one shortlisted yet",
+    "onlyShortlisted": "Shortlisted only",
+    "reset": "Reset",
+    "done": "Done",
+    "back": "Back",
+    "shortlist": "Shortlist",
+    "shortlisted": "Shortlisted",
+    "report": "Report",
+    "reason": "Reason",
+    "note": "Details",
+    "send": "Send report",
+    "cancel": "Cancel",
+    "reported": "Report sent",
+    "failed": "Something went wrong. Try again.",
+    "retry": "Try again",
+    "reasons": {
+      "impersonation": "Pretending to be someone else",
+      "false_information": "False information",
+      "inappropriate": "Inappropriate content",
+      "safety": "Safety concern",
+      "other": "Something else"
     }
   },
   "MinistryPage": {

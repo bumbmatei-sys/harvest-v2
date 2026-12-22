@@ -1,13 +1,15 @@
+import { expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
   auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls,
-  discoverListings, officeBookmarks, workspaceInvitations,
+  discoverListings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists,
 } from "@/db/schema";
 import type { Permission } from "@/lib/permissions";
 import { managers, permit, writers, type MatrixCase, type MatrixFixture } from "./cases";
 import type { Actor } from "./fixture";
 import { coverIntent, eventStorage } from "./event-storage";
+import { seedMinister } from "./ministers";
 import { getBioPage } from "@/server/link-in-bio";
 import { confirmBioPhotoUpload, createBioPhotoUpload, setBioPhoto, type BioImageKind } from "@/server/link-in-bio-photo";
 import { createCatalogItem, setCatalogState, setCommunityProductLink } from "@/server/free-catalog";
@@ -119,6 +121,21 @@ const upload = (kind: BioImageKind) => async ({ db, people }: MatrixFixture, _: 
 const version = { fileId: null, version: 1 };
 
 export const workspaceRecordCases: MatrixCase<Records>[] = [
+  // The ministers directory, as a ministry reads it (U06). Which profiles each ministry sees is in minister-directory.test.ts.
+  { path: "/api/workspaces/[tenantId]/ministers", method: "GET", ...p("contacts:read", 403),
+    verify: (text) => expect(JSON.parse(text)).toHaveProperty("items") },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]", method: "GET", ...p("contacts:read", 403),
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }),
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ displayName: "Synthetic listed minister" }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/photo", method: "GET", ...p("contacts:read", 403),
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }),
+    verify: (text) => expect(text).toBe("synthetic") },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/report", method: "POST", ...p("contacts:read", 403), tables: [ministerProfiles],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
+    verify: (text) => expect(JSON.parse(text)).toEqual({ reported: true }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/shortlist", method: "PUT", ...p("contacts:write", 403), tables: [ministerShortlists],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { shortlisted: true } }),
+    verify: (text) => expect(JSON.parse(text)).toEqual({ shortlisted: true }) },
   // Account
   row("/api/account/delete", "POST", { allSignedIn: true }, 400, { confirm: "wrong" }),
   off("/api/account/donation-receipts", "GET"),

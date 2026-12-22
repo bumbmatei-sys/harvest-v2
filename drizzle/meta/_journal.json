@@ -1879,9 +1879,16 @@
       "breakpoints": true
     },
     {
+      "idx": 285,
+      "version": "7",
+      "when": 1797970000000,
+      "tag": "0285_minister_directory",
+      "breakpoints": true
+    },
+    {
       "idx": 286,
       "version": "7",
-      "when": 1797967439895,
+      "when": 1797970001000,
       "tag": "0286_public_addresses",
       "breakpoints": true
     }

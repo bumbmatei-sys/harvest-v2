@@ -17,7 +17,7 @@ const own = (userId: string) => eq(ministerProfiles.userId, userId);
 
 function read(row: typeof ministerProfiles.$inferSelect): MinisterProfile {
   return { id: row.id, displayName: row.displayName, showPhoto: row.showPhoto, roles: row.roles as MinisterProfile["roles"], skills: row.skills, languages: row.languages,
-    about: row.about, experience: row.experience, country: row.country, region: row.region, travel: row.travel, online: row.online, availability: row.availability,
+    about: row.about, experience: row.experience, country: row.country, region: row.region, denomination: row.denomination as MinisterProfile["denomination"], denominationOther: row.denominationOther, travel: row.travel, online: row.online, availability: row.availability,
     availableUntil: row.availableUntil, terms: row.terms as MinisterProfile["terms"], visibility: row.visibility, paused: row.paused,
     adult: row.adultConfirmedAt !== null, suspended: row.suspendedAt !== null, updatedAt: row.updatedAt.toISOString() };
 }
@@ -34,7 +34,7 @@ export async function saveMinisterProfile(db: Database, userId: string, raw: unk
   const [problem] = listingProblems(input, today);
   if (problem) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: problem });
   const { adult, ...fields } = input;
-  const values = { ...fields, availableUntil: fields.availability === "not_accepting" ? null : fields.availableUntil, updatedAt: new Date() };
+  const values = { ...fields, denominationOther: fields.denomination === "Other" ? fields.denominationOther : null, availableUntil: fields.availability === "not_accepting" ? null : fields.availableUntil, updatedAt: new Date() };
   const confirmed = adult ? sql`coalesce(${ministerProfiles.adultConfirmedAt}, now())` : null;
   const [row] = await withUser(db, userId, async tx => {
     // Take the account row first, the one account deletion holds: a save that waited for the deletion must not put a profile back.
