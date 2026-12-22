@@ -97,7 +97,7 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   await expect(page).toHaveURL(`${root}/crm/reports`);
   await settled(page);
   await expect(page.getByRole("heading", { level: 1, name: /Reports/ })).toBeVisible();
-  await expect(page.getByTestId("report-scope")).toHaveText("Ministry totals");
+  await expect(page.getByTestId("report-scope")).toHaveCount(0);
   await expect(page.getByTestId("reports-page")).toHaveAttribute("data-period", "last30");
   await expect(stat(page, "deals").getByTestId("report-value")).toHaveText("6");
   await expect(stat(page, "completed").getByTestId("report-value")).toHaveText("5");
