@@ -143,14 +143,31 @@ export async function updateCommunity(db: Database, userId: string, workspace: s
   }
 }
 
+/**
+ * Takes the person's account row and then their place in one community before any of their community rows, the order account deletion and
+ * public.community_enter use (0290). Answers false when the account was deleted: deletion keeps a tombstone row with this address.
+ */
+export async function lockPerson(tx: Transaction, communityId: string, userId: string) {
+  const { rows } = await tx.execute(sql`select 1 from users where id = ${userId} and email not like 'deleted-%@deleted.invalid' for key share`);
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('community-person:' || ${communityId}::uuid::text || ':' || ${userId}, 0))`);
+  return rows.length > 0;
+}
+
+/** Two requests created the same row at once: the caller reloads and sees it, instead of a server error. */
+export function changedOnConflict(error: unknown): never {
+  let cause = error as { code?: string; cause?: unknown } | undefined;
+  while (cause && cause.code !== "23505") cause = cause.cause as typeof cause;
+  if (cause) throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
+  throw error;
+}
+
 /** Grants a person access to a community (admin grant) and activates their membership. Banned members stay banned. */
 export async function grantCommunityAccess(db: Database, userId: string, workspace: string, communityId: string, raw: unknown) {
   const input = grantInput.parse(raw);
   const id = z.uuid().parse(communityId);
   return withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId) => {
     await ownCommunity(tx, tenantId, id);
-    // The same lock public.community_enter takes (0282): the person joining at this moment would create the same membership.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('community-person:' || ${id}::uuid::text || ':' || ${input.userId}, 0))`);
+    if (!await lockPerson(tx, id, input.userId)) throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
     const where = and(eq(communityMemberships.tenantId, tenantId), eq(communityMemberships.communityId, id), eq(communityMemberships.userId, input.userId));
     const [membership] = await tx.select().from(communityMemberships).where(where).for("update");
     if (membership?.status === "banned") throw new AccessError(409, message("Errors.communityMemberBanned"));
@@ -163,7 +180,8 @@ export async function grantCommunityAccess(db: Database, userId: string, workspa
       grantedBy: userId, validUntil: input.validUntil ? new Date(input.validUntil) : null, reason: input.reason ?? null }).returning();
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "community.access_grant", targetId: id, metadata: { source: "admin_grant", entitlementId: grant.id } });
     return grant;
-  });
+    // Account deletion takes the ministry's ownership lock before the person's account row, then locks its owners' rows (ours may be one).
+  }, { changesOwnership: true }).catch(changedOnConflict);
 }
 
 export async function revokeEntitlement(db: Database, userId: string, workspace: string, entitlementId: string, raw: unknown) {

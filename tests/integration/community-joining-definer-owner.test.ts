@@ -76,6 +76,8 @@ beforeAll(async () => {
   await fixture.admin.query(`grant execute on function public.blog_scope_clear(), public.blog_scope_restore(jsonb),
     public.notification_community_email_since(uuid,text), public.notification_area_lookup(uuid,text,text),
     public.account_erase_active() to ${role}`);
+  // 0290: the account row lock stays with the real owner, so this role needs no UPDATE on users.
+  await fixture.admin.query(`grant execute on function public.account_lock_present(text) to ${role}`);
 
   await fixture.admin.query(`grant select on public.workspace_member_access, public.account_erase_grants to ${role}`);
   for (const definer of definers) await fixture.admin.query(`alter function ${definer} owner to ${role}`);
