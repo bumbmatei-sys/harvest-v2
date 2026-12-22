@@ -55,6 +55,8 @@ export type NavEntry = {
   sectionMatch?: (pathname: string) => boolean;
   /** Omitted: every member sees it. The server still enforces access on every route. */
   permission?: Permission;
+  /** Hidden from every menu while the viewer's features carry this flag (the ministry's People features); direct links still work. */
+  offWhen?: NavFeature;
   /** Per-feature access: a plain link with no capability still hides from a collaborator without this area and from a guest. */
   area?: AccessArea;
   /** Omitted: every audience, including an unspecified one. */
@@ -83,7 +85,7 @@ export type NavEntry = {
   /** The desktop sidebar's label when it differs from the registry label (the top row "Home" for the Home dashboard). */
   sidebarLabel?: NavLabelKey;
 };
-export type NavFeature = "communities" | "catalog" | "readingPlans" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals";
+export type NavFeature = "communities" | "catalog" | "readingPlans" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "organizationsOff" | "pipelinesOff";
 export type NavItem = { id: string; label: NavLabelKey; icon: LucideIcon; href: string; active: boolean };
 /** A `pinned` group is rendered without a header, above the other groups (Discover). */
 export type NavGroup = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; pinned?: boolean; items: NavItem[] };
@@ -109,8 +111,8 @@ export const navEntries: readonly NavEntry[] = [
   // Operations > People (the CRM).
   // People needs contact read access, which plain viewers lost before real data (#345); a CRM view grant keeps it. Viewers never see a dead link.
   { id: "people", area: "crm", group: "crm", mode: "operations", label: "people", icon: UsersRound, path: "/crm/people", match: has("/crm/people"), sectionMatch: has("/contacts"), permission: "contacts:read" },
-  { id: "companies", area: "crm", group: "crm", mode: "operations", label: "companies", icon: Building, path: "/crm/companies", match: has("/crm/companies") },
-  { id: "pipelines", area: "crm", group: "crm", mode: "operations", label: "pipelines", icon: Kanban, path: "/crm/pipelines", match: (p) => p.includes("/crm/pipelines") || p.includes("/crm/deals") },
+  { id: "companies", area: "crm", group: "crm", mode: "operations", label: "companies", icon: Building, path: "/crm/companies", match: has("/crm/companies"), offWhen: "organizationsOff" },
+  { id: "pipelines", area: "crm", group: "crm", mode: "operations", label: "pipelines", icon: Kanban, path: "/crm/pipelines", match: (p) => p.includes("/crm/pipelines") || p.includes("/crm/deals"), offWhen: "pipelinesOff" },
   // CRM reports: read-only aggregates; owners and admins see ministry totals, members their own work, viewers never see a dead link.
   { id: "crmReports", group: "crm", mode: "operations", label: "reports", icon: ChartColumn, path: "/crm/reports", match: has("/crm/reports"), permission: "crm:reports" },
   // CRM forms builder: owners and admins build forms that save people to the CRM.
@@ -218,7 +220,7 @@ export const navEntries: readonly NavEntry[] = [
   // Settings entries are not in the sidebar: the Settings pop-up (profile menu) links to their routes, and they keep their breadcrumb and mode.
   { id: "socialAccounts", group: "settings", mode: "operations", label: "socialAccounts", icon: UserCog, path: "/social/accounts", match: under("/social/accounts"), permission: "social:connect", feature: "social" },
   { id: "crmFields", area: "crm", group: "settings", mode: "operations", label: "crmFields", icon: SlidersHorizontal, path: "/crm/settings/fields", match: has("/crm/settings/fields") },
-  { id: "pipelineSettings", area: "crm", group: "settings", mode: "operations", label: "pipelineSettings", icon: Workflow, path: "/crm/settings/pipelines", match: has("/crm/settings/pipelines") },
+  { id: "pipelineSettings", area: "crm", group: "settings", mode: "operations", label: "pipelineSettings", icon: Workflow, path: "/crm/settings/pipelines", match: has("/crm/settings/pipelines"), offWhen: "pipelinesOff" },
   { id: "appearance", area: "settings", group: "settings", mode: "operations", label: "appearance", icon: Palette, path: "/appearance", match: (p) => p.endsWith("/appearance") },
   // Every member can open it; only owners and admins can change the ministry type (enforced by the API).
   { id: "ministrySettings", area: "settings", group: "settings", mode: "operations", label: "ministrySettings", icon: Settings, path: "/settings", match: (p) => p.endsWith("/settings") },
@@ -239,7 +241,7 @@ export const navEntries: readonly NavEntry[] = [
 
 /** Whether a registry entry shows for this viewer (live, feature on, permitted, area and audience match): the menus' own rule, for pages that link to other entries. */
 export const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
-  entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
+  entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.offWhen || !features.includes(entry.offWhen)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
 const labelFor = (entry: NavEntry, audience: Audience | null | undefined) => (audience && entry.audienceLabels?.[audience]) || entry.label;
 /** `screen` (NavEntry): `phone` is the phone menu and the phone drawer (the sidebars' `keepTop` form); otherwise the desktop sidebar. */
 const onScreen = (entry: NavEntry, phone: boolean) => entry.screen === undefined || entry.screen === (phone ? "phone" : "desktop");
@@ -312,7 +314,7 @@ export function resolveModeNavigation({ tenantId, role, audience, pathname, feat
  */
 export function sectionLabel(pathname: string, audience?: Audience | null, entries: readonly NavEntry[] = navEntries, access?: { role?: string; features?: readonly NavFeature[] }): NavLabelKey | null {
   const entry = entries.find((item) => item.status !== "planned" && (item.match(pathname) || item.sectionMatch?.(pathname)));
-  if (!entry || (access && !visibleTo(entry, access.role, audience, access.features ?? []))) return null;
+  if (!entry || (access && !visibleTo(entry, access.role, audience, (access.features ?? []).filter((feature) => feature !== "organizationsOff" && feature !== "pipelinesOff")))) return null;
   return labelFor(entry, audience);
 }
 

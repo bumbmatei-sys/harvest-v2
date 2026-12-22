@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { crmFieldDefinitions, crmFieldValues, crmSavedViews, users } from "../../src/db/schema";
-import { createWorkspace, putMember } from "../../src/server/workspaces";
+import { createWorkspace, putMember, updateWorkspacePeopleFeatures } from "../../src/server/workspaces";
 import { createContact, eraseContact, getContact, listContacts, recordConsent } from "../../src/server/contacts";
 import { createCompany, listCompanies } from "../../src/server/companies";
 import { createFieldDefinition, listFieldDefinitions, patchRecordFields, updateFieldDefinition } from "../../src/server/crm-fields";
@@ -197,8 +197,12 @@ describe("filters, sorts and columns", () => {
     const subscribers = await listContacts(fixture.db, "member-a", tenantA, { f: "marketing~any_of~granted" });
     expect(subscribers.rows.map((row) => [row.id, row.marketingEmail])).toEqual([[personA, "granted"]]);
     expect((await listContacts(fixture.db, "member-a", tenantA, { marketing: "none" })).rows.map((row) => row.id)).toEqual([personA2]);
-    const views = await listViews(fixture.db, "member-a", tenantA, "person");
-    expect(views.filter((view) => view.kind === "system").map((view) => view.id)).toEqual(["system:all-people", "system:email-subscribers", "system:unsubscribed", "system:no-email-decision", "system:no-company"]);
+    const system = async () => (await listViews(fixture.db, "member-a", tenantA, "person")).filter((view) => view.kind === "system").map((view) => view.id);
+    const always = ["system:all-people", "system:email-subscribers", "system:unsubscribed", "system:no-email-decision"];
+    // "No organization" is offered only while Organizations is on (a new ministry starts with it off).
+    expect(await system()).toEqual(always);
+    await updateWorkspacePeopleFeatures(fixture.db, "owner-a", tenantA, { organizations: true });
+    expect(await system()).toEqual([...always, "system:no-company"]);
   });
   it("company lists filter, sort and expose custom values too", async () => {
     await patchRecordFields(fixture.db, "member-a", tenantA, "company", companyA, { version: 1, values: { main_contact: personA, home_church: "Grace" } });

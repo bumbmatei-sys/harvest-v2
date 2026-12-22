@@ -1,5 +1,5 @@
 {
-  "id": "7639cbeb-666c-4df3-a2eb-e67981aa9dd3",
+  "id": "f600320a-a2b4-484d-b295-7280f309197b",
   "prevId": "0453da5e-8acd-4ab4-b7d6-dffc22d9ebfc",
   "version": "7",
   "dialect": "postgresql",
@@ -47089,108 +47089,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.personal_reading_plans": {
-      "name": "personal_reading_plans",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "plan_id": {
-          "name": "plan_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "done": {
-          "name": "done",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "personal_reading_plans_plan_idx": {
-          "name": "personal_reading_plans_plan_idx",
-          "columns": [
-            {
-              "expression": "plan_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "personal_reading_plans_user_id_users_id_fk": {
-          "name": "personal_reading_plans_user_id_users_id_fk",
-          "tableFrom": "personal_reading_plans",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "personal_reading_plans_plan_id_reading_plans_id_fk": {
-          "name": "personal_reading_plans_plan_id_reading_plans_id_fk",
-          "tableFrom": "personal_reading_plans",
-          "tableTo": "reading_plans",
-          "columnsFrom": [
-            "plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "personal_reading_plans_user_id_plan_id_pk": {
-          "name": "personal_reading_plans_user_id_plan_id_pk",
-          "columns": [
-            "user_id",
-            "plan_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "personal_reading_plans_done": {
-          "name": "personal_reading_plans_done",
-          "value": "cardinality(\"personal_reading_plans\".\"done\") <= 366"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.personal_reminders": {
       "name": "personal_reminders",
       "schema": "",
@@ -47685,136 +47583,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.reading_plans": {
-      "name": "reading_plans",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "draft": {
-          "name": "draft",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'draft'"
-        },
-        "published": {
-          "name": "published",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "review_reason": {
-          "name": "review_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "reading_plans_tenant_id_workspaces_tenant_id_fk": {
-          "name": "reading_plans_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "reading_plans",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reading_plans_created_by_users_id_fk": {
-          "name": "reading_plans_created_by_users_id_fk",
-          "tableFrom": "reading_plans",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "reading_plans_tenant_id_id_pk": {
-          "name": "reading_plans_tenant_id_id_pk",
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {
-        "reading_plans_id": {
-          "name": "reading_plans_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "reading_plans_status": {
-          "name": "reading_plans_status",
-          "value": "\"reading_plans\".\"status\" in ('draft', 'submitted', 'approved', 'rejected', 'suspended') and \"reading_plans\".\"version\" > 0"
-        },
-        "reading_plans_size": {
-          "name": "reading_plans_size",
-          "value": "jsonb_typeof(\"reading_plans\".\"draft\") = 'object' and pg_column_size(\"reading_plans\".\"draft\") <= 262144"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.recent_items": {
@@ -54468,6 +54236,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'UTC'"
+        },
+        "people_organizations": {
+          "name": "people_organizations",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "people_pipelines": {
+          "name": "people_pipelines",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_by": {
           "name": "created_by",

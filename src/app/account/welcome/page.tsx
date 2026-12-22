@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { clockLocale } from "@/server/clock-locale";
 import { Bookmark } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -114,7 +115,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
  blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick" tools={freeCatalogEnabled()}/></>});
  if(next!==undefined)blocks.push({id:"events",on:"phone",labelledBy:"home-events",node:<>
   <BlockHeading id="home-events" title={t("comingUp")} seeAll={t("seeAll")}/>
-  {next?<div data-home-event=""><EventCard event={next.event} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>
+  {next?<div data-home-event=""><EventCard event={next.event} clocks={await clockLocale(userId)} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>
    :<HomeEmptyCard id="events" text={t("noEvents")}/>}
  </>});
  if(hasExtras)blocks.push({id:"extras",on:"phone",node:extras});

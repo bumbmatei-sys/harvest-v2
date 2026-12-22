@@ -23,7 +23,7 @@ import { ResourceIcon, useOfflineSupported, useResourceAddress, useSizeText } fr
 /** The phone top bar of the resource screen: back to Resources and the screen's name. */
 export function ResourceDetailHeader() {
   const t = useTranslations("Library"), router = useRouter();
-  return <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("resource")} backLabel={t("back")} onBack={() => router.push("/account/resources")} testId="resource-detail-header" /></div>;
+  return <div className="phone-header-curve phone-header-pin w-full lg:hidden"><PhoneDetailHeader title={t("resource")} backLabel={t("back")} onBack={() => router.push("/account/resources")} testId="resource-detail-header" /></div>;
 }
 
 type Preview = { kind: "image"; url: string } | { kind: "text"; text: string } | { kind: "none" } | { kind: "failed" };
@@ -125,7 +125,7 @@ export function ResourceDetail({ resource, user }: { resource: MyResource; user:
     ...(resource.lessonTitle ? [[t("detailLesson"), resource.lessonTitle] as [string, React.ReactNode]] : []),
     ...(canSave ? [[t("detailOffline"), copy ? t("detailOfflineSaved", { date: new Date(copy.savedAt) }) : t("detailOfflineNo")] as [string, React.ReactNode]] : []),
   ];
-  return <div className="space-y-5 pb-28 lg:pb-0" data-resource-detail={resource.key}>
+  return <div className="space-y-5 pb-28 lg:pb-0" data-resource-detail={resource.key} data-unified-phone="">
     <div className="space-y-3">
       <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-xl border bg-muted text-muted-foreground"><ResourceIcon resource={resource} className="size-5" /></span>
       <h1 className="text-page-title font-semibold tracking-tight break-words">{resource.name}</h1>

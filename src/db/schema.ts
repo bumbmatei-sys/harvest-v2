@@ -127,6 +127,9 @@ export const workspaces = pgTable("workspaces", {
   audience: text("audience").$type<Audience>(),
   // IANA time zone name (validated by the app): CRM report periods and labels are computed in it. Existing ministries read UTC.
   timeZone: text("time_zone").notNull().default("UTC"),
+  // People features (founder decision, 13 Dec 2026): Organizations and Pipelines are off until an owner or admin turns them on. They hide menus only.
+  peopleOrganizations: boolean("people_organizations").notNull().default(false),
+  peoplePipelines: boolean("people_pipelines").notNull().default(false),
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in (${sql.raw(BRAND_THEMES.map((id) => `'${id}'`).join(", "))})`),
@@ -3505,6 +3508,8 @@ export const socialInboxItems = pgTable("social_inbox_items", {
   starred: boolean("starred").notNull().default(false),
   snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
   contactId: uuid("contact_id"),
+  // The project (campaign) this conversation belongs to (U03-05).
+  campaignId: uuid("campaign_id"),
   version: integer("version").notNull().default(1),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
@@ -3512,6 +3517,8 @@ export const socialInboxItems = pgTable("social_inbox_items", {
   foreignKey({ name: "social_inbox_item_connection_fk", columns: [t.tenantId, t.connectionId], foreignColumns: [socialConnections.tenantId, socialConnections.id] }),
   foreignKey({ name: "social_inbox_item_assignee_fk", columns: [t.tenantId, t.assigneeId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
   foreignKey({ name: "social_inbox_item_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
+  foreignKey({ name: "social_inbox_item_campaign_fk", columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
+  index("social_inbox_item_campaign_idx").on(t.tenantId, t.campaignId).where(sql`${t.campaignId} is not null`),
   index("social_inbox_item_activity_idx").on(t.tenantId, t.activityAt, t.id),
   // CRM inactivity review (0175): a conversation linked to a person is activity for them.
   index("social_inbox_item_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
@@ -6012,7 +6019,7 @@ export const homeChurches = pgTable("home_churches", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("home_churches_tenant_idx").on(t.tenantId)]);
 
-/** A person's saved verses: bookmarks, highlights and reflections. References only, never the Scripture text. Owner-only (0274). */
+/** A person's saved verses: bookmarks, highlights and reflections. References only, never the Scripture text. Owner-only (0290). */
 export const personalBibleSaved = pgTable("personal_bible_saved", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   id: uuid("id").defaultRandom().notNull(),
