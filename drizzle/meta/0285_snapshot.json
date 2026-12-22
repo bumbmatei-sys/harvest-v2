@@ -39241,221 +39241,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.minister_reports": {
-      "name": "minister_reports",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "minister_id": {
-          "name": "minister_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reporter_id": {
-          "name": "reporter_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "minister_reports_one_open": {
-          "name": "minister_reports_one_open",
-          "columns": [
-            {
-              "expression": "reporter_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "minister_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"minister_reports\".\"resolved_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "minister_reports_minister_id_minister_profiles_id_fk": {
-          "name": "minister_reports_minister_id_minister_profiles_id_fk",
-          "tableFrom": "minister_reports",
-          "tableTo": "minister_profiles",
-          "columnsFrom": [
-            "minister_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "minister_reports_reporter_id_users_id_fk": {
-          "name": "minister_reports_reporter_id_users_id_fk",
-          "tableFrom": "minister_reports",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reporter_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "minister_report_shape": {
-          "name": "minister_report_shape",
-          "value": "\"minister_reports\".\"reason\" in ('impersonation','false_information','inappropriate','safety','other') and char_length(\"minister_reports\".\"note\") <= 500"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.minister_shortlists": {
-      "name": "minister_shortlists",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "minister_id": {
-          "name": "minister_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "added_by": {
-          "name": "added_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "minister_shortlists_minister": {
-          "name": "minister_shortlists_minister",
-          "columns": [
-            {
-              "expression": "minister_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "minister_shortlists_tenant_id_workspaces_tenant_id_fk": {
-          "name": "minister_shortlists_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "minister_shortlists",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "minister_shortlists_minister_id_minister_profiles_id_fk": {
-          "name": "minister_shortlists_minister_id_minister_profiles_id_fk",
-          "tableFrom": "minister_shortlists",
-          "tableTo": "minister_profiles",
-          "columnsFrom": [
-            "minister_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "minister_shortlists_added_by_users_id_fk": {
-          "name": "minister_shortlists_added_by_users_id_fk",
-          "tableFrom": "minister_shortlists",
-          "tableTo": "users",
-          "columnsFrom": [
-            "added_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "minister_shortlists_tenant_id_minister_id_pk": {
-          "name": "minister_shortlists_tenant_id_minister_id_pk",
-          "columns": [
-            "tenant_id",
-            "minister_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.ministry_donation_receipts": {
       "name": "ministry_donation_receipts",
       "schema": "",
@@ -54605,6 +54390,221 @@
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.minister_reports": {
+      "name": "minister_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "minister_id": {
+          "name": "minister_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reporter_id": {
+          "name": "reporter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "minister_reports_one_open": {
+          "name": "minister_reports_one_open",
+          "columns": [
+            {
+              "expression": "reporter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "minister_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"minister_reports\".\"resolved_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "minister_reports_minister_id_minister_profiles_id_fk": {
+          "name": "minister_reports_minister_id_minister_profiles_id_fk",
+          "tableFrom": "minister_reports",
+          "tableTo": "minister_profiles",
+          "columnsFrom": [
+            "minister_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "minister_reports_reporter_id_users_id_fk": {
+          "name": "minister_reports_reporter_id_users_id_fk",
+          "tableFrom": "minister_reports",
+          "tableTo": "users",
+          "columnsFrom": [
+            "reporter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "minister_report_shape": {
+          "name": "minister_report_shape",
+          "value": "\"minister_reports\".\"reason\" in ('impersonation','false_information','inappropriate','safety','other') and char_length(\"minister_reports\".\"note\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.minister_shortlists": {
+      "name": "minister_shortlists",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minister_id": {
+          "name": "minister_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "minister_shortlists_minister": {
+          "name": "minister_shortlists_minister",
+          "columns": [
+            {
+              "expression": "minister_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "minister_shortlists_tenant_id_workspaces_tenant_id_fk": {
+          "name": "minister_shortlists_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "minister_shortlists",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "minister_shortlists_minister_id_minister_profiles_id_fk": {
+          "name": "minister_shortlists_minister_id_minister_profiles_id_fk",
+          "tableFrom": "minister_shortlists",
+          "tableTo": "minister_profiles",
+          "columnsFrom": [
+            "minister_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "minister_shortlists_added_by_users_id_fk": {
+          "name": "minister_shortlists_added_by_users_id_fk",
+          "tableFrom": "minister_shortlists",
+          "tableTo": "users",
+          "columnsFrom": [
+            "added_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "minister_shortlists_tenant_id_minister_id_pk": {
+          "name": "minister_shortlists_tenant_id_minister_id_pk",
+          "columns": [
+            "tenant_id",
+            "minister_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

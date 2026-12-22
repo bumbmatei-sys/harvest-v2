@@ -6033,7 +6033,7 @@ export const ministerReports = pgTable("minister_reports", {
   uniqueIndex("minister_reports_one_open").on(t.reporterId, t.ministerId).where(sql`${t.resolvedAt} is null`),
 ]);
 
-/** A message asking for contact or service: to a listed church, or from a verified church to a listed minister (0310). Definer access only. */
+/** A message asking for contact or service: to a listed church, or from a verified church to a listed minister (0287). Definer access only. */
 export const inquiries = pgTable("inquiries", {
   id: uuid("id").primaryKey().defaultRandom(),
   churchId: uuid("church_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
@@ -6067,7 +6067,7 @@ export const inquiries = pgTable("inquiries", {
   index("inquiries_sender").on(t.senderId),
 ]);
 
-/** A recipient blocking a sender (0310): a minister blocks a church, a church blocks a person. */
+/** A recipient blocking a sender (0287): a minister blocks a church, a church blocks a person. */
 export const inquiryBlocks = pgTable("inquiry_blocks", {
   id: uuid("id").primaryKey().defaultRandom(),
   blockerUserId: text("blocker_user_id").references(() => users.id, { onDelete: "cascade" }),

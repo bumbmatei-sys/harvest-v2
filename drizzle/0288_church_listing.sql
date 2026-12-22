@@ -58,7 +58,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
       FROM public.ministry_locations l WHERE l.tenant_id = p_tenant AND l.visibility = 'public') a))::text)
 $$;
 --> statement-breakpoint
--- The owner's view of their own listing and the three things they can do with it. Null or false for anyone who is not an owner.
+-- The ministry's own listing: owners and admins read it, only an owner claims or confirms. Null for anyone else.
 CREATE FUNCTION public.church_listing_owner(p_tenant uuid, p_action text, p_method text, p_evidence text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb;
@@ -70,7 +70,7 @@ BEGIN
   PERFORM set_config('app.user_id', actor, true);
   PERFORM set_config('app.access_tenant', p_tenant::text, true);
   PERFORM 1 FROM public.workspace_members m
-    WHERE m.tenant_id = p_tenant AND m.user_id = actor AND public.access_role(p_tenant, actor, 'settings', m.role_id) = 'owner' FOR SHARE;
+    WHERE m.tenant_id = p_tenant AND m.user_id = actor AND public.access_role(p_tenant, actor, 'settings', m.role_id) = ANY (CASE WHEN p_action = 'read' THEN ARRAY['owner','admin'] ELSE ARRAY['owner'] END) FOR SHARE;
   IF NOT FOUND THEN PERFORM set_config('app.access_tenant', '', true); RETURN NULL; END IF;
   IF p_action = 'claim' THEN
     IF p_method IS NULL THEN RETURN NULL; END IF;

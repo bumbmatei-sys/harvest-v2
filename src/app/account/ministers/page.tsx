@@ -20,9 +20,11 @@ export default async function Ministers() {
   return <DiscoverFrame signedIn tab="home" brand={brand} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(2rem+env(safe-area-inset-bottom))] lg:py-8">
     <div className="mx-auto w-full max-w-5xl space-y-4" data-account-screen="ministers">
       <AccountPhoneHeader title={t("title")} backHref="/account/welcome" backLabel={screens("back")} />
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
-      {churchDirectoryListingEnabled() && <DirectorySwitch current="ministers" />}
-      <MinisterDirectory base="/api/account/ministers" signInHref="/sign-in?personal=1" fill={churchDirectoryListingEnabled() ? "lg:-mb-8 lg:min-h-[calc(100dvh-10.75rem)]" : "lg:-mb-8 lg:min-h-[calc(100dvh-6.75rem)]"} />
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+        {churchDirectoryListingEnabled() && <DirectorySwitch current="ministers" />}
+      </div>
+      <MinisterDirectory base="/api/account/ministers" signInHref="/sign-in?personal=1" fill="lg:-mb-8 lg:min-h-[calc(100dvh-7.25rem)]" />
     </div>
   </DiscoverFrame>;
 }

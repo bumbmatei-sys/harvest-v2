@@ -4,35 +4,23 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Ellipsis, Send } from "lucide-react";
 
+import { ResponsivePanel } from "@/components/responsive-panel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import type { ReceivedInvitation, SendOutcome, SentInvitation } from "@/lib/inquiries";
 import { ministerReportReasons } from "@/lib/minister-search";
 import { notify } from "@/lib/toast";
 
 type Detail = Pick<SentInvitation, "role" | "message" | "startsOn" | "endsOn" | "online" | "place" | "status" | "reply">;
 const json = (body: unknown, method = "POST") => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-
-/** The drawer on a phone; a dialog on a wide screen. */
-function Panel({ open, onOpenChange, title, name, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; name: string; children: React.ReactNode }) {
-  const shell = useTranslations("ComponentsAppShell"), desktop = useMediaQuery("(min-width: 1024px)");
-  return desktop ? <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined} {...{ [name]: "" }}><DialogTitle>{title}</DialogTitle>{children}</DialogContent>
-  </Dialog> : <PhoneSheet open={open} onOpenChange={onOpenChange}>
-    <PhoneSheetContent title={title} closeLabel={shell("phoneBack")} className="mx-auto max-h-[90dvh] max-w-md" {...{ [name]: "" }}><div className="min-h-0 overflow-y-auto pb-2">{children}</div></PhoneSheetContent>
-  </PhoneSheet>;
-}
 
 /** What was asked: the role, the words, and only the facts that were filled in. */
 function Body({ item }: { item: Detail }) {
@@ -94,7 +82,7 @@ export function InvitePanel({ base, ministerId, ministerName }: { base: string; 
     </Card>}
     {latest?.status !== "sent" && <Button type="button" variant={latest ? "outline" : "default"} className="min-h-11 w-full lg:w-auto" onClick={() => { setProblem(""); setReview(false); setOpen(true); }}>
       <Send aria-hidden="true" />{t(latest ? "inviteAgain" : "invite")}</Button>}
-    <Panel open={open} onOpenChange={setOpen} title={review ? t("check") : t("invite")} name="data-invite-form">
+    <ResponsivePanel open={open} onOpenChange={setOpen} title={review ? t("check") : t("invite")} name="data-invite-form">
       {problem && <Alert variant="destructive" role="alert" className="mb-4"><AlertDescription>{problem}</AlertDescription></Alert>}
       {review ? <div className="space-y-4">
         <p className="text-sm font-medium">{ministerName}</p>
@@ -112,7 +100,7 @@ export function InvitePanel({ base, ministerId, ministerName }: { base: string; 
         <label htmlFor="invite-online" className="flex min-h-11 items-center gap-3 text-sm"><Checkbox id="invite-online" checked={form.online} onCheckedChange={(on) => setForm({ ...form, online: on === true })} />{t("online")}</label>
         <Button type="submit" className="min-h-11" disabled={!form.message.trim()}>{t("continue")}</Button>
       </form>}
-    </Panel>
+    </ResponsivePanel>
   </section>;
 }
 
@@ -158,7 +146,7 @@ export function ReceivedInvitations() {
         </div>
       </>}
     </Card>)}
-    <Panel open={reporting !== null} onOpenChange={(open) => { if (!open) setReporting(null); }} title={t("report")} name="data-invitation-report">
+    <ResponsivePanel open={reporting !== null} onOpenChange={(open) => { if (!open) setReporting(null); }} title={t("report")} name="data-invitation-report">
       <form className="flex flex-col gap-4" onSubmit={async (event) => { event.preventDefault(); if (await act(reporting!, "report", { reason })) { setReporting(null); notify.success(reports("reported")); } }}>
         <Field><FieldLabel htmlFor="invitation-reason">{reports("reason")}</FieldLabel>
           <NativeSelect id="invitation-reason" className="min-h-11" value={reason} onChange={(event) => setReason(event.target.value)}>
@@ -166,6 +154,6 @@ export function ReceivedInvitations() {
           </NativeSelect></Field>
         <Button type="submit" className="min-h-11">{reports("send")}</Button>
       </form>
-    </Panel>
+    </ResponsivePanel>
   </section>;
 }

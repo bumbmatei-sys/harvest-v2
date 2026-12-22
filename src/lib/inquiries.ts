@@ -6,7 +6,7 @@ export const invitationInput = z.strictObject({
   role: note(80).default(""), message: note(1000).min(1), startsOn: z.iso.date().nullable().default(null), endsOn: z.iso.date().nullable().default(null),
   online: z.boolean().default(false), place: note(120).default(""),
 }).refine((input) => input.endsOn === null || (input.startsOn !== null && input.startsOn <= input.endsOn), { path: ["endsOn"] });
-export const churchInquiryInput = z.strictObject({ purpose: z.enum(["contact", "visit"]), message: note(1000).min(1), shareEmail: z.boolean().default(false) });
+export const churchInquiryInput = z.strictObject({ purpose: z.enum(["contact", "visit"]), message: note(1000).min(1), shareEmail: z.boolean().default(false), visitOn: z.iso.date().nullable().default(null) });
 /** What a minister may do with an invitation. Blocking and reporting are never announced to the church. */
 export const invitationAction = z.strictObject({ action: z.enum(["accept", "decline", "block", "report"]), reply: note(1000).default(""), reason: z.enum(ministerReportReasons).optional() })
   .refine((input) => input.action !== "report" || input.reason !== undefined, { path: ["reason"] });
@@ -16,7 +16,8 @@ export type InquiryStatus = "sent" | "accepted" | "declined" | "withdrawn";
 type Detail = { role: string; message: string; startsOn: string | null; endsOn: string | null; online: boolean; place: string; status: InquiryStatus; reply: string; createdAt: string };
 export type SentInvitation = Detail & { id: string; ministerId: string; name: string | null };
 export type ReceivedInvitation = Detail & { id: string; name: string; reported: boolean };
-export type ChurchInquiry = { id: string; name: string; email: string | null; purpose: "contact" | "visit"; message: string; status: InquiryStatus; reply: string; createdAt: string };
-export type MyInquiries = { received: ReceivedInvitation[]; sent: { id: string; ministryId: string; purpose: "contact" | "visit"; message: string; status: InquiryStatus; reply: string; createdAt: string }[] };
+export type ChurchInquiry = { id: string; name: string; email: string | null; purpose: "contact" | "visit"; visitOn: string | null; message: string; status: InquiryStatus; reply: string; createdAt: string };
+export type MyInquiries = { received: ReceivedInvitation[]; sent: SentRequest[] };
+export type SentRequest = { id: string; ministryId: string; purpose: "contact" | "visit"; visitOn: string | null; message: string; status: InquiryStatus; reply: string; createdAt: string };
 /** For an invitation, `unavailable` covers both "takes no invitations" and "has blocked you", so a block is never announced. A blocked person writing a church gets 404, as for any church that cannot receive. */
 export type SendOutcome = "sent" | "pending" | "unavailable";

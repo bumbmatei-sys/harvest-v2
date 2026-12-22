@@ -9,7 +9,7 @@ import { ministerDirectoryEnabled } from "./minister-profile";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
 
-// Contact and invitations between churches and people (0310). The database decides who is asking; nothing is emailed or pushed.
+// Contact and invitations between churches and people (0287). The database decides who is asking; nothing is emailed or pushed.
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const open = (enabled: boolean) => { if (!enabled) throw missing(); };
 const uuid = (raw: string) => { const id = z.uuid().safeParse(raw); if (!id.success) throw missing(); return id.data; };
@@ -48,8 +48,8 @@ export async function withdrawInvitation(db: Database, userId: string, tenantId:
 
 export async function sendChurchInquiry(db: Database, userId: string, churchId: string, body: unknown) {
   open(churchDirectoryListingEnabled());
-  const tenant = uuid(churchId), { purpose, message: text, shareEmail } = churchInquiryInput.parse(body);
-  return outcome(await withUser(db, userId, (tx) => value<string>(tx, sql`select public.inquiry_church_send(${tenant}::uuid, ${purpose}, ${text}, ${shareEmail}) as v`)));
+  const tenant = uuid(churchId), { purpose, message: text, shareEmail, visitOn } = churchInquiryInput.parse(body);
+  return outcome(await withUser(db, userId, (tx) => value<string>(tx, sql`select public.inquiry_church_send(${tenant}::uuid, ${purpose}, ${text}, ${shareEmail}, ${visitOn}::date) as v`)));
 }
 
 export async function churchInquiries(db: Database, userId: string, tenantId: string) {

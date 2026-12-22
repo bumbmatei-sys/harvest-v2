@@ -66,7 +66,7 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/ministers/[ministerId]/report", method: "POST", ...account, tables: [ministerProfiles],
     prepare: async fixture => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
     verify: text => expect(JSON.parse(text)).toEqual({ reported: true }) },
-  // Contact and invitations (0310). The matrix ministry is not a listed church, and nobody has an invitation; behaviour is in inquiries.test.ts.
+  // Contact and invitations (0287). The matrix ministry is not a listed church, and nobody has an invitation; behaviour is in inquiries.test.ts.
   { path: "/api/account/inquiries", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ received: [], sent: [] }) },
   { path: "/api/account/inquiries/[inquiryId]", method: "POST", ...account, status: 404, tables: [inquiries, inquiryBlocks],
