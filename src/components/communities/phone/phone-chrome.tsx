@@ -60,7 +60,7 @@ export function PhoneHeader({ section }: { section: string | null }) {
   if (!phone) return null;
   const tabs = [["home", t("tabs.overview")], ["products", t("tabs.products")], ["about", t("tabs.about")]] as const;
   const onHome = homePaths.includes(section ?? "");
-  return <header data-community-phone-header="" className="cp cp-header lg:hidden">
+  return <header data-community-phone-header="" className="cp cp-header phone-header-curve lg:hidden">
     <div className="cp-head">
       <Link href={phone.back.href} prefetch={false} className="cp-btn cp-icon" aria-label={phone.back.label}><Ic name="back" /></Link>
       <button type="button" className="cp-btn cp-left cp-grow" onClick={() => phone.open("menu")} data-community-menu="" aria-label={t("openMenu", { name: phone.name })}>

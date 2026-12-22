@@ -2653,7 +2653,7 @@ const dockAccent = {
 export const phoneChrome = {
   light: {
     ...dockAccent,
-    "--hv-header": "#ffffff", "--hv-line": "#e6e8ea", "--hv-avatar": "#f0f1f2", "--hv-icon-hover": "#f0f1f3", "--hv-tab": "#6b7076", "--hv-tab-active": "#191b1e", "--hv-underline": "#202225",
+    "--hv-header": "color-mix(in srgb, var(--foreground) 6%, var(--background))", "--hv-line": "#e6e8ea", "--hv-avatar": "#f0f1f2", "--hv-icon-hover": "#f0f1f3", "--hv-tab": "#6b7076", "--hv-tab-active": "#191b1e", "--hv-underline": "#202225",
     "--hv-nav": "#fffffffa", "--hv-nav-line": "#e0e3e5", "--hv-nav-icon": "#565c61", "--hv-nav-active-bg": "#e3e6e7", "--hv-nav-active": "#181b1e", "--hv-menu": "#ffffff",
     "--hv-menu-line": "#e6e8eb", "--hv-menu-chosen": "#f1f4f7", "--hv-menu-icon": "#666c73", "--hv-link": "#1165d8", "--hv-search-line": "#e1e4e6", "--hv-search": "#ffffff",
     "--hv-search-ph": "#868b91", "--hv-search-focus": "#9bbce9", "--hv-search-ring": "#1874ed0d", "--hv-search-shadow": "0 1px 2px #00000003", "--hv-filter-on": "#e8f1ff",
@@ -2700,7 +2700,7 @@ const phoneChromeCss = [
   // Original dark on the phone shell only: the reference's neutral near-black surfaces (founder's navigation reference). Desktop and the other palettes are unchanged.
   `@media (max-width: 1023.98px){:root[data-theme="dark"]:not([data-brand-theme]):has([data-unified-phone]),:root[data-theme="dark"][data-brand-theme="${DEFAULT_BRAND_THEME}"]:has([data-unified-phone]){${cssVars(originalPhoneDark)}}}`,
   ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => {
-    const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"], "--hv-dock-shadow": phoneChrome.light["--hv-dock-shadow"] } : {};
+    const light = mode === "light" ? { "--hv-header": phoneChrome.light["--hv-header"], "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"], "--hv-dock-shadow": phoneChrome.light["--hv-dock-shadow"] } : {};
     return `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars({ ...phoneChromeThemed, ...light })}}`;
   })),
 ].join("\n");

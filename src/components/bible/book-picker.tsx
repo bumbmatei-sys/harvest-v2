@@ -43,7 +43,7 @@ export function BookPicker() {
   const groups = [{ id: "old", label: t("oldTestament") }, { id: "new", label: t("newTestament") }] as const;
 
   return <div className="mx-auto w-full max-w-2xl" data-book-picker="">
-    <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={chosen ? chosen.name : t("books")} backLabel={t("back")} onBack={back} /></div>
+    <div className="phone-header-curve -mx-4 max-lg:sticky max-lg:top-0 max-lg:z-20 lg:hidden"><PhoneDetailHeader title={chosen ? chosen.name : t("books")} backLabel={t("back")} onBack={back} /></div>
     <h1 className="max-lg:sr-only mb-6 text-page-title font-semibold tracking-tight">{chosen ? chosen.name : t("books")}</h1>
     {chosen ? <>
       <h2 className="sr-only">{t("chapters")}</h2>

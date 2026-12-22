@@ -42,7 +42,7 @@ export function BibleSearch() {
   }
 
   return <div className="mx-auto w-full max-w-2xl space-y-4" data-bible-search="">
-    <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={t("searchTitle", { version })} backLabel={t("back")} onBack={() => router.back()} /></div>
+    <div className="phone-header-curve -mx-4 max-lg:sticky max-lg:top-0 max-lg:z-20 lg:hidden"><PhoneDetailHeader title={t("searchTitle", { version })} backLabel={t("back")} onBack={() => router.back()} /></div>
     <h1 className="max-lg:sr-only text-page-title font-semibold tracking-tight">{t("searchTitle", { version })}</h1>
     <VerseSearch label={t("searchPlaceholder")} value={query} onChange={setQuery} autoFocus />
     {typed && <Button type="button" variant="outline" className="min-h-11 w-full justify-start gap-2 rounded-full bg-card shadow-soft" onClick={() => router.push(readerHref(version, typed, typed.verse))} data-go-reference="">
