@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChartNoAxesCombined, MessageSquareText, RotateCw, UserCog } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -35,8 +35,10 @@ type Conversations = { status: "loading" | "ready" | "error"; items: InboxItem[]
 /** The three latest conversations of every channel, from the inbox list route (live provider text, never stored). */
 function useLatestConversations(tenantId: string, enabled: boolean, first: InboxItem[] | null): Conversations {
   const [state, setState] = useState<Conversations>(() => first ? { status: "ready", items: first } : { status: "loading", items: [] });
+  // The server's read is this visit's read: the provider is not asked twice, and a failure cannot replace a list that is already shown.
+  const served = useRef(first ? tenantId : null);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || served.current === tenantId) return;
     const controller = new AbortController();
     inboxApi(tenantId).list({ folder: "all" }, undefined, controller.signal)
       .then((page) => setState({ status: "ready", items: page.items.slice(0, 3) }))

@@ -12,15 +12,18 @@ export type DashboardFirst = {
   conversations: InboxItem[] | null;
 };
 
-/** Conversations are live provider text: the page does not wait longer than this for them. */
+/** Conversations are live provider text: the page does not wait longer than this for them, and then the read is stopped. */
 const inboxWaitMs = 800;
+/** The figures' reads: no statement runs longer than this, and no further reads start once the whole has taken it. */
+const figuresWaitMs = 1_500;
 const asSent = <T>(value: unknown) => JSON.parse(JSON.stringify(value)) as T;
 
 async function figures(db: Database, user: string, workspace: string, deps: SocialDeps) {
-  const range = presetRange(28, todayIn("UTC"));
+  const range = presetRange(28, todayIn("UTC")), started = Date.now();
   const read = (window: { from: string; to: string }, metric: SeriesMetric | "engagement") =>
-    readSocialAnalytics(db, user, workspace, analyticsQuery(window, "UTC", { kind: "all" }, metric), deps).then((value) => asSent<AnalyticsReport>(value));
+    readSocialAnalytics(db, user, workspace, analyticsQuery(window, "UTC", { kind: "all" }, metric), deps, figuresWaitMs).then((value) => asSent<AnalyticsReport>(value));
   const report = await read(range, "engagement");
+  if (Date.now() - started >= figuresWaitMs) return null;
   const wanted: SeriesMetric[] = ["published", report.summary.exposure.metric, "followerChange"];
   const [previous, ...others] = await Promise.all([read(previousRange(range.from, range.to), "published"), ...wanted.map((metric) => read(range, metric))]);
   const series: DashboardFirst["series"] = { engagement: report.series.points };
@@ -28,16 +31,12 @@ async function figures(db: Database, user: string, workspace: string, deps: Soci
   return { report, previous: previous.summary, series };
 }
 
-/** A part that fails or is not allowed is left to the browser, which reports it as before. */
+/** A part that fails, is late or is not allowed is left to the browser, which reports it as before. Everything started here has ended on return. */
 export async function socialDashboardFirst(db: Database, user: string, workspace: string, deps: SocialDeps, inbox: boolean): Promise<DashboardFirst> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
   const [read, conversations] = await Promise.all([
     figures(db, user, workspace, deps).catch(() => null),
-    inbox ? Promise.race([
-      listInbox(db, user, workspace, { folder: "all" }, deps).then((page) => asSent<InboxItem[]>(page.items.slice(0, 3)), () => null),
-      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), inboxWaitMs); }),
-    ]) : null,
+    inbox ? listInbox(db, user, workspace, { folder: "all" }, deps, AbortSignal.timeout(inboxWaitMs))
+      .then((page) => asSent<InboxItem[]>(page.items.slice(0, 3)), () => null) : null,
   ]);
-  clearTimeout(timer);
   return { report: read?.report ?? null, previous: read?.previous ?? null, series: read?.series ?? {}, conversations };
 }
