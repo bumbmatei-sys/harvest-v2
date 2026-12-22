@@ -6442,7 +6442,10 @@
     "addToCalendar": "Add to calendar",
     "weekLabel": "This week",
     "viewLabel": "View",
-    "chips": { "day": "Day", "week": "Week" },
+    "chips": {
+      "day": "Day",
+      "week": "Week"
+    },
     "thisWeek": "This week",
     "freeDay": "A free day",
     "freeDayDescription": "Add a reminder.",
@@ -13680,9 +13683,6 @@
     "searchPlaceholder": "Search notes…",
     "search": "Search notes",
     "noMatch": "Nothing matches",
-    "filters": "Note filters",
-    "all": "All",
-    "recent": "Recent",
     "title": "My notes",
     "empty": "No notes yet",
     "emptyDescription": "Notes you write on lessons appear here.",
@@ -13691,7 +13691,7 @@
     "updated": "Updated {date, date, medium}"
   },
   "Library": {
-    "views": "Library views",
+    "views": "Resource views",
     "viewAll": "All files",
     "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
@@ -13715,7 +13715,6 @@
     "back": "Back",
     "preview": "Preview",
     "details": "Details",
-    "views": "Resource views",
     "noPreview": "No preview for this file",
     "previewFailed": "The preview could not be loaded.",
     "loadingPreview": "Loading preview",
@@ -14416,7 +14415,11 @@
     "events": {
       "title": "Events",
       "views": "Event views",
-      "view": {"upcoming": "Upcoming", "going": "Going", "past": "Past"},
+      "view": {
+        "upcoming": "Upcoming",
+        "going": "Going",
+        "past": "Past"
+      },
       "upcomingEmpty": "No upcoming events.",
       "goingEmpty": "You are not going to any events yet.",
       "pastEmpty": "No past events."
@@ -15323,7 +15326,7 @@
     },
     "liaisons": {
       "title": "Referral contacts",
-    "intro": "Choose who receives referrals from linked churches.",
+      "intro": "Choose who receives referrals from linked churches.",
       "find": "Find people",
       "noMatch": "No people match.",
       "chosen": "Chosen",
