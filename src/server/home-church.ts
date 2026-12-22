@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { homeChurches } from "../db/schema";
+import type { Service } from "../lib/ministry-profile";
 import { message } from "../i18n/messages";
 import { churchDirectoryListingEnabled } from "./church-directory";
 import { publicCreatorPage } from "./creator-page";
@@ -12,9 +13,9 @@ import { publicMinistryEvents } from "./public-events";
 import { withTenant, withUser } from "./tenancy";
 
 export type ChurchPageCard = {
-  ministryId: string; name: string; listed: boolean; home: boolean; belongs: boolean; hasLogo: boolean;
+  ministryId: string; name: string; listed: boolean; home: boolean; belongs: boolean; hasLogo: boolean; hasCover: boolean;
   fields: Record<string, unknown>;
-  locations: { name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string; serviceTimes: string[] }[];
+  locations: { name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string; serviceTimes: string[]; services: Service[] }[];
 };
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const logo = (card: ChurchPageCard) => card.hasLogo ? `/api/public/ministries/${card.ministryId}/profile/images/logo` : null;

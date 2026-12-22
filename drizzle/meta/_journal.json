@@ -1870,6 +1870,13 @@
       "when": 1797944555220,
       "tag": "0277_home_church",
       "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1797947028272,
+      "tag": "0293_church_details",
+      "breakpoints": true
     }
   ]
 }
