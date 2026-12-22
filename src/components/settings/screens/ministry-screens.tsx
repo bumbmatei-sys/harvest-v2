@@ -24,7 +24,8 @@ import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
-import { locationIssues, pageIssues, blankLocation, draftKey, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { LazyPinPicker } from "@/components/map/pin-picker-lazy";
+import { locationIssues, pageIssues, blankLocation, changedLocation, pinChange, pinState, draftKey, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -215,7 +216,7 @@ export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }
 export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { ministry: MinistryShell; item: string | null; onOpen: (key: string) => void; /** Goes without asking about unsaved changes (after a removal). */ onLeave: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.ministry.locations"), router = useRouter();
   const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
-  const [removing, setRemoving] = useState(false);
+  const [removing, setRemoving] = useState(false), [pinning, setPinning] = useState(false), pinText = useTranslations("MapPin");
   // Leaving a location (after the pop-up asked, where something was unfinished) gives up what was unfinished, so it never stays behind in the list.
   const shown = useRef(item), discard = page.discardLocation;
   useEffect(() => { const left = shown.current; shown.current = item; if (left && left !== item) discard(left); }, [item, discard]);
@@ -230,7 +231,7 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
   const current = item ? locations.find((l) => l.key === item) : undefined;
   if (item && !current) return <p className="st-note" role="status">{t("notFound")}</p>;
   if (current) {
-    const patch = (change: Partial<LocationDraft>) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: d.locations.map((l) => l.key === current.key ? { ...l, ...change } : l) }));
+    const patch = (change: Partial<LocationDraft>) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: d.locations.map((l) => l.key === current.key ? changedLocation(l, change) : l) }));
     const issues = typed.trim() && settled === typed ? locationIssues(current) : {};
     const field = (key: "name" | "country" | "address1" | "address2" | "city" | "region" | "postalCode", auto: string) => <CardField key={key} label={t(`fields.${key}`)}>{(id) => <>
       <Input id={id} aria-invalid={issues[key] ? true : undefined} aria-describedby={issues[key] ? `${id}-error` : undefined} autoComplete={auto} maxLength={key === "name" ? ministryPageLimits.locationName : key === "country" ? ministryPageLimits.country : key === "city" ? ministryPageLimits.city : key === "region" ? ministryPageLimits.region : key === "postalCode" ? ministryPageLimits.postalCode : ministryPageLimits.address}
@@ -241,6 +242,9 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
       <FieldCard title={t("details")}>{field("name", "organization")}{field("country", "country-name")}{field("address1", "address-line1")}{field("address2", "address-line2")}{field("city", "address-level2")}{field("region", "address-level1")}{field("postalCode", "postal-code")}</FieldCard>
       <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>
       <p className="st-note" style={{ marginTop: -12 }}>{t("gatheringsNote")}</p>
+      {ministry.role === "owner" && <SettingsList groups={[{ id: "map", label: pinText("section"), rows: [{ id: "pin", kind: "open", icon: MapPin, label: pinText("row"), value: pinText(pinState(current)), onSelect: () => setPinning(true) }] }]} />}
+      {pinning && <LazyPinPicker name={current.name} value={current.latitude === null || current.longitude === null ? null : { latitude: current.latitude, longitude: current.longitude }}
+        onClose={() => setPinning(false)} onSave={(pin) => { patch(pinChange(pin)); setPinning(false); page.flush(); }} />}
       <SettingsList groups={[{ id: "listing", label: t("listing"), rows: [{ id: "public", kind: "switch", icon: Eye, label: t("showOnPage"), detail: t("showOnPageDetail"), checked: current.visibility === "public", onCheckedChange: (on) => { patch({ visibility: on ? "public" : "staff" }); page.flush(); } }] }]} />
       <div className="st-stack">
         {current.primary ? <span className="st-tag"><Star aria-hidden="true" className="size-3.5" />{t("primaryTag")}</span>

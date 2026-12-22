@@ -1842,6 +1842,41 @@
       "when": 1797932600909,
       "tag": "0273_deleted_accounts_stay_deleted_2",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1797932601909,
+      "tag": "0274_church_coordinates",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1797932602909,
+      "tag": "0275_church_directory_nearby",
+      "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1797932603909,
+      "tag": "0276_minister_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1797944555220,
+      "tag": "0277_home_church",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1797947028272,
+      "tag": "0293_church_details",
+      "breakpoints": true
     }
   ]
 }
