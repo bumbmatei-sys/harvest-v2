@@ -161,6 +161,30 @@ describe("docs", () => {
     expect(await asOwner("private")).toContain(theirs.id);
   });
 
+  it("takes the save sent while leaving whether it arrives before or after the one still on its way, and never over someone else", async () => {
+    const d = await createDoc(db(), member, tenant, { title: "Overtaken" });
+    await setAccess(db(), member, tenant, d.id, { visibility: "ministry", ministryAccess: "edit" });
+    const read = () => getPage(db(), member, tenant, d.id, d.pageId);
+    const save = (user: string, version: number, subtitle: string, overtakes?: 0 | 1) => updatePage(db(), user, tenant, d.id, d.pageId, { version, subtitle, ...(overtakes === undefined ? {} : { overtakes }) });
+    // The exit save first: it lands, and the older one is refused.
+    let at = (await read()).version;
+    await save(member, at, "both changes", 1);
+    expect(await status(save(member, at, "first change"))).toBe(409);
+    expect((await read()).subtitle).toBe("both changes");
+    // The one on its way first: the exit save follows it, one version on.
+    at = (await read()).version;
+    await save(member, at, "first change");
+    await expect(save(member, at, "both changes again", 1)).resolves.toMatchObject({ version: at + 2 });
+    // Without saying so, or two versions on, it is stale.
+    expect(await status(save(member, at + 1, "stale"))).toBe(409);
+    expect(await status(save(member, at, "too old", 1))).toBe(409);
+    // Another editor saved in between: refused, and their text is still there.
+    at = (await read()).version;
+    await save(owner, at, "their text");
+    expect(await status(save(member, at, "mine", 1))).toBe(409);
+    expect((await read()).subtitle).toBe("their text");
+  });
+
   it("archives, trashes and restores; favourites are private to each person", async () => {
     const d = await createDoc(db(), member, tenant, { title: "Lifecycle" });
     await setAccess(db(), member, tenant, d.id, { visibility: "ministry", ministryAccess: "view" });

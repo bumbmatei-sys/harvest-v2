@@ -535,6 +535,77 @@ test("editor: a style changed while the previous style save is still on the serv
   }).toPass({ timeout: 20_000 });
 });
 
+test("editor: the change sent on leaving is not lost when the server handles it before the save still on its way", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await workspace(page);
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "" })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
+  await expect(body(page)).toBeVisible();
+  await page.getByRole("button", { name: "Page styles" }).click();
+  const panel = page.getByRole("complementary", { name: "Page styles" });
+  // The first save reaches the server late, so the one sent on leaving overtakes it. The page's exit is signalled without closing it, so both
+  // answers can be seen and the order does not depend on how fast a reload is.
+  const answers: number[] = [];
+  let first = true;
+  await page.route("**/pages/*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.continue();
+    const late = first;
+    first = false;
+    if (late) await new Promise((resolve) => setTimeout(resolve, 900));
+    const response = await route.fetch();
+    answers.push(response.status());
+    await route.fulfill({ response });
+  });
+  await panel.getByRole("radio", { name: "Large" }).click();
+  await page.waitForTimeout(100);
+  await panel.getByRole("switch", { name: "Outline" }).click();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect.poll(() => answers.length).toBeGreaterThanOrEqual(2);
+  // The exit save is taken; the late one, whose changes it carried, is then stale.
+  expect(answers.slice(0, 2)).toEqual([200, 409]);
+  await page.unrouteAll({ behavior: "wait" });
+  await page.reload();
+  await page.getByRole("button", { name: "Page styles" }).click();
+  const after = page.getByRole("complementary", { name: "Page styles" });
+  await expect(after.getByRole("radio", { name: "Large" })).toBeChecked();
+  await expect(after.getByRole("switch", { name: "Outline" })).toBeChecked();
+});
+
+test("editor: an icon picked while a save is on its way goes with the exit save", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await workspace(page);
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "" })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
+  await expect(body(page)).toBeVisible();
+  await page.getByRole("button", { name: "Page styles" }).click();
+  // The page stays alive here, so a queued write would still run: what counts is that the exit save itself carries the icon.
+  const answers: number[] = [], sent: Record<string, unknown>[] = [];
+  let first = true;
+  await page.route("**/pages/*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.continue();
+    sent.push(route.request().postDataJSON() as Record<string, unknown>);
+    const late = first;
+    first = false;
+    if (late) await new Promise((resolve) => setTimeout(resolve, 2_000));
+    const response = await route.fetch();
+    answers.push(response.status());
+    await route.fulfill({ response });
+  });
+  await page.getByRole("complementary", { name: "Page styles" }).getByRole("radio", { name: "Large" }).click();
+  await page.getByRole("button", { name: "Page icon" }).click();
+  const choice = page.locator('[data-slot="popover-content"] button').first(), icon = (await choice.getAttribute("aria-label"))!;
+  await choice.click();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect.poll(() => sent.length).toBeGreaterThanOrEqual(2);
+  expect(sent[1]).toMatchObject({ icon, overtakes: 1 });
+  await expect.poll(() => answers.length).toBeGreaterThanOrEqual(2);
+  await page.unrouteAll({ behavior: "wait" });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Page icon" })).toHaveText(icon);
+});
+
 test("editor on a phone: top bar, pages drawer, keyboard toolbar and menu drawer with 44px targets", async ({ page }) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width: 360, height: 800 });
