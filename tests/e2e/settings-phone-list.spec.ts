@@ -91,6 +91,8 @@ test("phone settings list: groups and values, a section full screen with back, a
   // A row with nothing behind it yet says so, keeps its arrow and opens the Coming soon screen.
   for (const id of ["payments", "billing", "audit"]) await expect(row(page, id).locator("[data-settings-value]"), id).toHaveText("Coming soon");
   await expect(row(page, "locations").locator("[data-settings-value]")).toHaveCount(0);
+  // The longest label stays on one line beside "Coming soon".
+  expect((await row(page, "audit").boundingBox())!.height).toBeLessThanOrEqual((await row(page, "billing").boundingBox())!.height + 1);
   await row(page, "billing").click();
   await expect(settings(page).getByRole("heading", { name: "Billing is coming soon" })).toBeVisible();
   await expect(row(page, "payment-method")).toContainText("None");
