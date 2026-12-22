@@ -25,7 +25,11 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await mkdir("audit-shots", { recursive: true });
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { audience: "church", name: "Synthetic Fellowship" } })).json()).tenantId as string;
-  const saved = await page.request.put(`/api/workspaces/${tenant}/profile`, { headers: { origin }, data: { version: 0, details: { denomination: "Baptist", website: "https://example.org", serviceTimes: ["Sundays 10:00"],
+  // A public ministry name in Settings, which the page's header follows.
+  const named = await page.request.put(`/api/workspaces/${tenant}/profile`, { headers: { origin }, data: { version: 0, published: false, locations: [],
+    settings: { name: { value: "Synthetic Fellowship", visibility: "public" } } } });
+  expect(named.ok()).toBe(true);
+  const saved = await page.request.put(`/api/workspaces/${tenant}/profile`, { headers: { origin }, data: { version: (await named.json()).version, details: { denomination: "Baptist", website: "https://example.org", serviceTimes: ["Sundays 10:00"],
     email: { value: "office@example.org", showOnPublicPage: false } } } });
   expect(saved.ok()).toBe(true);
 
@@ -93,4 +97,18 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await expect(page.locator("[data-bio-preview] [data-bio-about]")).toContainText("Baptist");
   await expect(page.locator("[data-bio-preview]")).not.toContainText("office@example.org");
   await shots(page, "page-blocks", 1440);
+
+  // U05-01 and U05-07: the header follows Settings, and Public or Unlisted is chosen in the Publish step and kept at once.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator("[data-bio-edit]").click();
+  await expect(page.locator("[data-bio-from-profile]")).toContainText("From your ministry profile");
+  await page.locator("[data-bio-from-profile]").scrollIntoViewIfNeeded();
+  await shots(page, "page-profile", 390);
+  await page.locator('[data-slot="editor-step-bar"]').getByRole("button").first().click();
+  await page.getByRole("button", { name: /Publish/ }).last().click();
+  const unlisted = page.getByLabel("Unlisted: only people with the link");
+  await unlisted.click();
+  await expect(unlisted).toBeChecked();
+  await shots(page, "page-publish", 390);
 });

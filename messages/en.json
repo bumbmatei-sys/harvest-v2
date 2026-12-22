@@ -10471,7 +10471,10 @@
       "iconStyles": {
         "outline": "Outline",
         "color": "Colour"
-      }
+      },
+      "fromProfile": "From your ministry profile",
+      "useAnother": "Use another",
+      "useProfile": "Use ministry profile"
     },
     "links": {
       "heading": "Links",
@@ -10777,7 +10780,12 @@
         "reserved": "That address is reserved.",
         "taken": "That address is already taken."
       },
-      "checkPhoto": "Add a profile photo"
+      "checkPhoto": "Add a profile photo",
+      "visibility": "Who can find it",
+      "visibilities": {
+        "public": "Public",
+        "unlisted": "Unlisted: only people with the link"
+      }
     },
     "tabs": {
       "home": "Home",

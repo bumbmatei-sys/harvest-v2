@@ -371,3 +371,31 @@ BEGIN
   INSERT INTO public.retention_rule_status(rule, interval_hours) VALUES ('public_address_holds', 24);
   PERFORM set_config('app.retention_jobs', coalesce(prior, ''), true);
 END $$;
+--> statement-breakpoint
+-- U05-01: the page follows Settings. With no picture of its own, a published page shows the ministry's current public logo and cover
+-- (0256 showed only the ones it had copied over once).
+CREATE OR REPLACE FUNCTION public.ministry_bio_facts(p_handle text, p_image text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE prior jsonb := public.bio_scope_clear(false); b public.bio_pages; result jsonb; logo boolean; cover boolean;
+BEGIN
+  PERFORM set_config('app.bio_handle',p_handle,true);
+  SELECT * INTO b FROM public.bio_pages WHERE handle=p_handle AND status='published';
+  IF FOUND THEN
+    PERFORM set_config('app.bio_tenant',b.tenant_id::text,true);
+    SELECT EXISTS (SELECT FROM public.ministry_profile_fields WHERE tenant_id=b.tenant_id AND field='logo'
+      AND visibility='public' AND value <> 'null'::jsonb) AND b.published_photo_file_id IS NULL INTO logo;
+    SELECT EXISTS (SELECT FROM public.ministry_profile_fields WHERE tenant_id=b.tenant_id AND field='cover'
+      AND visibility='public' AND value <> 'null'::jsonb) AND b.published_cover_file_id IS NULL INTO cover;
+    IF p_image IS NULL THEN
+      result := public.ministry_public_profile(b.tenant_id,NULL);
+      IF result IS NOT NULL THEN
+        result := jsonb_build_object('fields',(result->'fields') - ARRAY['logo','cover','socialLinks','name']::text[],
+          'locations',result->'locations','logo',logo,'cover',cover);
+      END IF;
+    ELSIF (p_image='logo' AND logo) OR (p_image='cover' AND cover) THEN
+      result := public.ministry_public_profile(b.tenant_id,p_image);
+    END IF;
+  END IF;
+  PERFORM public.bio_scope_restore(prior);
+  RETURN result;
+END $$;

@@ -3,7 +3,7 @@ import { bioReservedHandles, emptyBioDefinition } from "../../src/lib/link-in-bi
 import { blankMinisterProfile } from "../../src/lib/minister-profile";
 import { saveBlogSettings, getBlog } from "../../src/server/blog";
 import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
-import { checkBioHandle, getBioPage, ministryIdentity, peekBioHandle, saveBioDraft, setBioVisibility } from "../../src/server/link-in-bio";
+import { checkBioHandle, getBioPage, lookupPublicBio, ministryIdentity, transitionBioPage, peekBioHandle, saveBioDraft, setBioVisibility } from "../../src/server/link-in-bio";
 import { removeMinisterProfile, saveMinisterProfile } from "../../src/server/minister-profile";
 import { bioIsUnlisted, getPersonAddress, publicPerson, setPersonAddress, setPersonWebPage } from "../../src/server/public-address";
 import { testDatabase } from "../database";
@@ -107,6 +107,17 @@ describe("a ministry's identity", () => {
     await fact("name", "Settings Name");
     await header("Page Name");
     expect(await ministryIdentity(db(), people.owner, people.tenant)).toMatchObject({ name: "Page Name", overrides: { name: true }, settings: { name: "Settings Name" } });
+  });
+
+  it("publishes with only the Settings logo, and the public page shows it", async () => {
+    await header("Synthetic Ministry");
+    await fact("logo", "00000000-0000-4000-8000-0000000000aa");
+    const page = await getBioPage(db(), people.owner, people.tenant);
+    await saveBioDraft(db(), people.owner, people.tenant, { version: page.version, definition: { ...emptyBioDefinition("Synthetic Ministry"),
+      blocks: [{ type: "link", id: "logolink", hidden: false, tab: "home", label: "Site", url: "https://example.org", icon: null }] } });
+    await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: await version(people.owner, people.tenant) });
+    expect(await lookupPublicBio(db(), "grace-house", { HARVEST_LINK_IN_BIO: "enabled" })).toMatchObject({ hasPhoto: true });
+    await transitionBioPage(db(), people.owner, people.tenant, { action: "unpublish", version: await version(people.owner, people.tenant) });
   });
 
   it("inherits nothing that Settings keeps from the public, and refuses a member", async () => {

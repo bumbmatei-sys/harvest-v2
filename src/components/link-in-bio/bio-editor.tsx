@@ -1,5 +1,8 @@
 "use client";
 import Link from "next/link";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { tapArea } from "@/lib/tap-area";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -36,7 +39,7 @@ import { BioTabsEditor } from "@/components/link-in-bio/bio-tabs-editor";
 import { BioBlockRow } from "@/components/link-in-bio/blocks/bio-block-row";
 import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields";
 import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
-import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
+import { BioProfileStep, type BioSettingsIdentity } from "@/components/link-in-bio/bio-profile-step";
 import { bioHandleLocked, bioIcons, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
   factBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
@@ -111,8 +114,8 @@ function useGalleryUrls(endpoint: string, ids: string[]) {
   return urls;
 }
 
-export function BioEditor({ origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts, audience }: { origin: string;
-  tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean; facts: BioFacts | null; audience: Audience | null;
+export function BioEditor({ origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts, settings, audience }: { origin: string;
+  tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean; facts: BioFacts | null; settings: BioSettingsIdentity; audience: Audience | null;
 }) {
   const t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
   const endpoint = `/api/workspaces/${tenantId}/link-in-bio`;
@@ -131,7 +134,10 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const galleryIds = fields.definition.blocks.flatMap((b) => b.type === "gallery" ? b.fileIds : []);
   const galleryUrls = useGalleryUrls(endpoint, galleryIds);
-  const { definition } = fields, issues = fieldIssues(definition), checklist = publishIssues(definition, { hasPhoto: data.photoFileId !== null });
+  // The page's own picture, else the one Settings holds.
+  const photoSrc = data.photoFileId ? photo.url : settings.logo, coverSrc = data.coverFileId ? banner.url : settings.cover;
+  const hasPhoto = data.photoFileId !== null || settings.logo !== null;
+  const { definition } = fields, issues = fieldIssues(definition), checklist = publishIssues(definition, { hasPhoto });
   const tabName = (x: BioDefinition["tabs"][number]) => x.label.trim() || (isLegacyTabId(x.id) ? t(`tabs.${x.id}`) : "");
   const tabOptions = definition.layout === "tabs" ? definition.tabs.map((x, i) => ({ id: x.id, name: tabName(x) || t("tabsEditor.untitled", { position: i + 1 }) })) : null;
   // New blocks land on the first tab; Message me, giving and sign-up blocks on Partnership while it exists (as before the rework), else the second tab.
@@ -182,6 +188,13 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     } else if (view) setNotice(t("savedNotice"));
     setBusy(false);
   }
+  // Public or Unlisted applies at once, also to the published page; it is not part of the draft.
+  async function setVisibility(visibility: BioOwnerView["visibility"]) {
+    setBusy(true); setError(""); setNotice(""); setStale(false);
+    const result = await request<BioOwnerView>(`${endpoint}/visibility`, { method: "PUT", body: { visibility } });
+    if (result.ok) setData(result.data); else fail(result);
+    setBusy(false);
+  }
   const photoChanged = ({ coverFileId, version }: CoverChange) => { setNotice(""); setData((previous) => ({ ...previous, photoFileId: coverFileId, version })); };
   const bannerChanged = ({ coverFileId, version }: CoverChange) => { setNotice(""); setData((previous) => ({ ...previous, coverFileId, version })); };
 
@@ -224,7 +237,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     });
   }
   const contentIssue = Object.keys(issues).some((key) => !key.startsWith("social:"));
-  const done = { profile: Boolean(definition.name.trim()) && data.photoFileId !== null, content: definition.blocks.some((b) => !b.hidden) && !contentIssue, details: Object.values(facts ?? {}).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)), design: true, publish: published && !data.unpublishedChanges };
+  const done = { profile: Boolean(definition.name.trim()) && hasPhoto, content: definition.blocks.some((b) => !b.hidden) && !contentIssue, details: Object.values(facts ?? {}).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)), design: true, publish: published && !data.unpublishedChanges };
   const profileIssue = !done.profile || Object.keys(issues).some((key) => key.startsWith("social:"));
   const stepList = steps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && ((id === "profile" && profileIssue) || (id === "content" && contentIssue) || (id === "publish" && Boolean(handleProblemNow))) }));
   const phase = published ? (data.unpublishedChanges || dirty ? "changes" : "published") : "draft";
@@ -244,13 +257,13 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: published ? "live" as const : "draft" as const, label: t(`status.${phase}`) }, back: { href: `/workspaces/${tenantId}/home`, label: t("back") }, dirty,
     openPage: published ? { href: path, label: t("openPage") } : undefined };
 
-  const view = useMemo(() => draftView(definition, choices, ministryName, brandTheme, Boolean(photo.url && data.photoFileId), Boolean(banner.url && data.coverFileId), facts), [definition, choices, ministryName, brandTheme, photo.url, data.photoFileId, banner.url, data.coverFileId, facts]);
+  const view = useMemo(() => draftView(definition, choices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), facts), [definition, choices, ministryName, brandTheme, photoSrc, coverSrc, facts]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
     <div className="overflow-hidden rounded-[2rem] border-[6px] border-foreground/80 shadow-sm">
       <div data-theme={forced} className={forced === "dark" ? "dark" : undefined}>
         <div className={cn("theme-preview max-h-[40rem] min-h-[28rem] overflow-y-auto bg-background text-foreground")} data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group">
-          <BioPageView view={view} handle={fields.handle} preview photoUrl={photo.url && data.photoFileId ? photo.url : null} coverUrl={banner.url && data.coverFileId ? banner.url : null} galleryUrls={galleryUrls} />
+          <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} />
         </div>
       </div>
     </div>
@@ -271,8 +284,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     return <div className="flex min-w-0 flex-col gap-4" data-bio-summary>
       <h1 className="sr-only">{title}</h1>
       <section className="@container overflow-hidden rounded-2xl border bg-card shadow-soft" aria-label={t("phone.summary")}>
-        <BioCover cover={view.showCover && banner.url && data.coverFileId ? banner.url : null} />
-        <div className="px-4 pb-4"><BioHeader view={view} photo={photo.url && data.photoFileId ? photo.url : null} preview Title="h2" /></div>
+        <BioCover cover={view.showCover ? coverSrc : null} />
+        <div className="px-4 pb-4"><BioHeader view={view} photo={photoSrc} preview Title="h2" /></div>
         <div className="flex flex-col gap-3 border-t px-4 py-3">
           <div className="flex min-w-0 items-center justify-between gap-2">
             <span className="min-w-0 truncate text-sm text-muted-foreground" dir="ltr">{bioPath(fields.handle)}</span>{status}
@@ -297,7 +310,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">
         <div data-theme={forced} className={cn("flex flex-1 flex-col", forced === "dark" ? "dark" : undefined)}>
           <div className="theme-preview @container flex-1 bg-background text-foreground" data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group" data-bio-preview-page>
-            <BioPageView view={view} handle={fields.handle} preview photoUrl={photo.url && data.photoFileId ? photo.url : null} coverUrl={banner.url && data.coverFileId ? banner.url : null} galleryUrls={galleryUrls} />
+            <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} />
           </div>
         </div>
       </PhoneDrawer>
@@ -309,7 +322,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
-      {step === "profile" && <BioProfileStep definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues}
+      {step === "profile" && <BioProfileStep definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues} settings={settings}
         cover={{ fileId: data.coverFileId, url: banner.url, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, url: photo.url, failed: photo.failed, onChange: photoChanged }} />}
 
       {step === "details" && <MinistryDetailsStep tenantId={tenantId} canEdit={canEditDetails} />}
@@ -401,6 +414,11 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           <p id="bio-handle-status" className="text-sm" role="status">{locked ? <span className="text-muted-foreground">{t("publishing.handleLocked")}</span>
             : handleProblemNow ? <span className="text-destructive">{t(`publishing.problems.${handleProblemNow}`)}</span>
             : fields.handle !== saved.handle ? <span className="text-muted-foreground">{handleState.checking || handleState.value !== fields.handle ? t("publishing.handleChecking") : t("publishing.handleAvailable")}</span> : null}</p></Field>
+        <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.visibility")}</p>
+          <RadioGroup value={data.visibility} disabled={busy} onValueChange={(value) => void setVisibility(value as BioOwnerView["visibility"])} className="grid gap-2 sm:grid-cols-2" aria-label={t("publishing.visibility")} data-bio-visibility>
+            {(["public", "unlisted"] as const).map((value) => <Label key={value} htmlFor={`bio-visibility-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-2 font-normal">
+              <RadioGroupItem id={`bio-visibility-${value}`} value={value} className={tapArea.box} />{t(`publishing.visibilities.${value}`)}</Label>)}
+          </RadioGroup></div>
         {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
           <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />
           {/* The share sheet visitors see: the link, the device share and a QR code to download (13 Dec fix 5). */}

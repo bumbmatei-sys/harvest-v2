@@ -1,6 +1,6 @@
 /** Derived from Shadcn UI Kit item form-layout14 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Link in bio rework). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,18 +24,34 @@ function ProfileRow({ title, htmlFor, children }: { title: string; htmlFor?: str
   </div>;
 }
 
+/** What Settings holds for the header, public facts only. A page follows it until it sets its own. */
+export type BioSettingsIdentity = { name: string | null; logo: string | null; cover: string | null };
+
+/** "From your ministry profile": what the page follows, with the way to replace it for this page. */
+function FromProfile({ children, onUseAnother }: { children: ReactNode; onUseAnother: () => void }) {
+  const t = useTranslations("LinkInBio.profile");
+  return <div className="flex flex-wrap items-center gap-3" data-bio-from-profile>
+    {children}
+    <span className="text-sm text-muted-foreground">{t("fromProfile")}</span>
+    <Button type="button" variant="outline" className="min-h-11" onClick={onUseAnother}>{t("useAnother")}</Button>
+  </div>;
+}
+
 type Picture = { fileId: string | null; url: string | null; failed: () => void; onChange: (change: CoverChange) => void };
 
 /**
  * The Profile step of the link in bio editor: cover on or off with a small square upload, the required profile photo and its position, name and the
  * one-line short bio, then the social and website icons in one style for the whole page. Uploads take effect at once (their own requests); text is saved with the draft.
  */
-export function BioProfileStep({ definition, setDefinition, endpoint, version, cover, photo, onBusyChange, touched, issues }: {
+export function BioProfileStep({ definition, setDefinition, endpoint, version, cover, photo, onBusyChange, touched, issues, settings }: {
   definition: BioDefinition; setDefinition: (patch: Partial<BioDefinition>) => void; endpoint: string; version: number; cover: Picture; photo: Picture;
-  onBusyChange: (busy: boolean) => void; touched: boolean; issues: Record<string, string>;
+  onBusyChange: (busy: boolean) => void; touched: boolean; issues: Record<string, string>; settings: BioSettingsIdentity;
 }) {
   const t = useTranslations("LinkInBio");
-  const nameMissing = touched && !definition.name.trim(), photoMissing = touched && !photo.fileId;
+  const [own, setOwn] = useState({ name: false, photo: false, cover: false });
+  const followsName = !own.name && settings.name !== null && definition.name.trim() === settings.name;
+  const followsPhoto = !own.photo && !photo.fileId && settings.logo !== null, followsCover = !own.cover && !cover.fileId && settings.cover !== null;
+  const nameMissing = touched && !definition.name.trim(), photoMissing = touched && !photo.fileId && settings.logo === null;
   const taken = definition.socials.map((s) => s.network);
   const updateSocial = (index: number, patch: Partial<BioDefinition["socials"][number]>) => setDefinition({ socials: definition.socials.map((s, i) => i === index ? { ...s, ...patch } : s) });
   return <>
@@ -43,20 +59,28 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
       <div className="divide-y" data-bio-profile>
         <ProfileRow title={t("profile.cover")}>
           <Label htmlFor="bio-cover-on" className="flex min-h-11 items-center gap-3 font-normal"><Switch id="bio-cover-on" className={tapArea.switch} checked={definition.cover} onCheckedChange={(on) => setDefinition({ cover: on })} />{t("profile.coverShow")}</Label>
-          {definition.cover && <EventCoverPicker variant="square" namespace="LinkInBio.banner" endpoint={`${endpoint}/banner`} saved coverFileId={cover.fileId} version={version} url={cover.url} onUrlFailed={cover.failed} onChange={cover.onChange} onBusyChange={onBusyChange} />}
+          {definition.cover && followsCover && <FromProfile onUseAnother={() => setOwn({ ...own, cover: true })}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
+            <img src={settings.cover!} alt="" className="size-16 rounded-md border object-cover" /></FromProfile>}
+          {definition.cover && !followsCover && <EventCoverPicker variant="square" namespace="LinkInBio.banner" endpoint={`${endpoint}/banner`} saved coverFileId={cover.fileId} version={version} url={cover.url} onUrlFailed={cover.failed} onChange={cover.onChange} onBusyChange={onBusyChange} />}
         </ProfileRow>
         <ProfileRow title={t("profile.photoRow")}>
-          <EventCoverPicker variant="square" invalid={photoMissing} namespace="LinkInBio.cover" endpoint={`${endpoint}/photo`} saved coverFileId={photo.fileId} version={version} url={photo.url} onUrlFailed={photo.failed} onChange={photo.onChange} onBusyChange={onBusyChange} />
+          {followsPhoto ? <FromProfile onUseAnother={() => setOwn({ ...own, photo: true })}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
+            <img src={settings.logo!} alt="" className="size-16 rounded-full border object-cover" /></FromProfile>
+            : <EventCoverPicker variant="square" invalid={photoMissing} namespace="LinkInBio.cover" endpoint={`${endpoint}/photo`} saved coverFileId={photo.fileId} version={version} url={photo.url} onUrlFailed={photo.failed} onChange={photo.onChange} onBusyChange={onBusyChange} />}
           {photoMissing && <p className="text-sm text-destructive" role="alert">{t("publishing.checkPhoto")}</p>}
           <RadioGroup value={definition.photoAlign} onValueChange={(value) => setDefinition({ photoAlign: value as BioDefinition["photoAlign"] })} className="grid grid-cols-2 gap-2" aria-label={t("profile.photoAlign")}>
             {bioPhotoAligns.map((value) => <Label key={value} htmlFor={`bio-align-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
               <RadioGroupItem id={`bio-align-${value}`} value={value} className={tapArea.box} />{t(`profile.aligns.${value}`)}</Label>)}
           </RadioGroup>
         </ProfileRow>
-        <ProfileRow title={t("profile.name")} htmlFor="bio-name">
-          <Field data-invalid={nameMissing || undefined}>
-            <Input id="bio-name" className="min-h-11" maxLength={bioLimits.name} value={definition.name} aria-invalid={nameMissing || undefined} onChange={(e) => setDefinition({ name: e.target.value })} />
-            {nameMissing && <FieldError>{t("publishing.checkName")}</FieldError>}</Field>
+        <ProfileRow title={t("profile.name")} htmlFor={followsName ? undefined : "bio-name"}>
+          {followsName ? <FromProfile onUseAnother={() => setOwn({ ...own, name: true })}><span id="bio-name" className="break-words text-sm font-medium">{settings.name}</span></FromProfile>
+            : <><Field data-invalid={nameMissing || undefined}>
+              <Input id="bio-name" className="min-h-11" maxLength={bioLimits.name} value={definition.name} aria-invalid={nameMissing || undefined} onChange={(e) => setDefinition({ name: e.target.value })} />
+              {nameMissing && <FieldError>{t("publishing.checkName")}</FieldError>}</Field>
+              {settings.name !== null && definition.name.trim() !== settings.name && <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => { setOwn({ ...own, name: false }); setDefinition({ name: settings.name! }); }}>{t("profile.useProfile")}</Button>}</>}
         </ProfileRow>
         <ProfileRow title={t("profile.bio")} htmlFor="bio-bio">
           <Input id="bio-bio" className="min-h-11" maxLength={bioLimits.bioLine} value={definition.bio} onChange={(e) => setDefinition({ bio: e.target.value.replace(/[\r\n]+/g, " ") })} />

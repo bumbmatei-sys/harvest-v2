@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { bioChoices, getBioPage } from "@/server/link-in-bio";
+import { bioChoices, getBioPage, ministryIdentity } from "@/server/link-in-bio";
 import { linkInBioEnabled } from "@/server/link-in-bio-mode";
 import { publicFacts, readMinistryDetails } from "@/server/ministry-profile";
 import { AccessError, can } from "@/server/permissions";
@@ -29,6 +29,11 @@ export default async function LinkInBioPage({ params }: { params: Promise<{ tena
   if (!workspace) return <AccessState />;
   if (!page) return <AccessState />;
   // What the About and Service times blocks can show in the preview: the facts that are public, as on the page itself.
-  const facts = await readMinistryDetails(db, user, tenantId).then(publicFacts).catch(() => null);
-  return <BioEditor origin={marketingOrigin()} tenantId={tenantId} initial={page} choices={choices} ministryName={workspace.name} brandTheme={workspace.brandTheme} base="" messagesHref={`/workspaces/${tenantId}/link-in-bio/messages`} canEditDetails={can(workspace.role, "settings:write")} facts={facts} audience={workspace.audience} />;
+  // A published page whose ministry profile is unpublished shows none of them, so neither does the preview; a draft's preview shows what publishing puts out.
+  const facts = await readMinistryDetails(db, user, tenantId).then((read) => page.status === "published" && !read.published ? null : publicFacts(read)).catch(() => null);
+  // The page's header follows Settings (public facts only) until it sets its own.
+  const identity = await ministryIdentity(db, user, tenantId).catch(() => null);
+  const image = (field: "logo" | "cover") => identity?.settings[`${field}FileId`] ? `/api/workspaces/${tenantId}/profile/images/${field}` : null;
+  const settings = { name: identity?.settings.name ?? null, logo: image("logo"), cover: image("cover") };
+  return <BioEditor origin={marketingOrigin()} tenantId={tenantId} initial={page} choices={choices} ministryName={workspace.name} brandTheme={workspace.brandTheme} base="" messagesHref={`/workspaces/${tenantId}/link-in-bio/messages`} canEditDetails={can(workspace.role, "settings:write")} facts={facts} settings={settings} audience={workspace.audience} />;
 }
