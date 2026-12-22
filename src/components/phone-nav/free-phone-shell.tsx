@@ -25,8 +25,9 @@ export type FreePhoneProps = { /** The unified menu (default); false is the earl
   discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions;
   /** The header title of a screen outside the free navigation (Serving), which no page of the menu names. */ title?: string };
 
-function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true }: FreePhoneProps) {
-  return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create, unified }), [tab, page, signedIn, discover, create, unified]);
+function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true, apps }: FreePhoneProps) {
+  const tools = apps?.tools === true;
+  return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create, unified, tools }), [tab, page, signedIn, discover, create, unified, tools]);
 }
 /**
  * The free app's one-row header (founder's People reference, 18 Dec 2026): the profile button, the open tab as the title and search, then the open tab's pages as
@@ -35,7 +36,7 @@ function useFreeNavigation({ tab, page, signedIn, discover, create, unified = tr
 export function FreePhoneHeader(props: FreePhoneProps) {
   const { nav, search } = useFreeNavigation(props), t = useTranslations("ComponentsAppShell");
   if (props.unified === false) return <div data-free-phone-header="" className="flex w-full items-center gap-[9px] lg:hidden">
-    <div className="flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} initial={false} /></div>
+    <div className="flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} initial={false} notes={props.apps?.tools === true} /></div>
     {nav.tab && <PhoneSectionPills tab={nav.tab} />}
     <PhoneSearch tabs={search} />
   </div>;
@@ -47,7 +48,7 @@ export function FreePhoneHeader(props: FreePhoneProps) {
   const label = [...drawn.fixed, ...drawn.apps].find((app) => app.id === active)?.label ?? active ?? [...drawn.fixed, ...drawn.apps].find((app) => app.active)?.label;
   const pages = group?.pages ?? [];
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
-    <PersonalHeaderRow home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
+    <PersonalHeaderRow notes={props.apps?.tools === true} home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
     {active === "home" && <PhoneHomeSearchRow customizeHref={personalHomePath} tabs={search as PhoneTab[]} apps={homeSearchApps(model, props.apps)} />}
   </div>;
 }

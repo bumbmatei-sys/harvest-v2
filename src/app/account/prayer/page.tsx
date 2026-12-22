@@ -1,6 +1,8 @@
+import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
+import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listPrayers } from "@/server/personal-prayers";
 import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
@@ -16,6 +18,7 @@ export const metadata = { robots: { index: false, follow: false } };
 
 /** The signed-in person's private prayer list. Only they can read or write it (row-level security by user); nobody else, including a ministry's owners, sees it. */
 export default async function MyPrayers({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
+  if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), { open } = await searchParams;
   const [prayers, create] = await Promise.all([listPrayers(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "prayer", signedIn: true, name: session.user.name, returnTo: "/account/prayer", create, title: (await getTranslations("ComponentsAppShell"))("phoneApps.prayer") };

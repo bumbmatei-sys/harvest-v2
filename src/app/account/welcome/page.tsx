@@ -68,7 +68,8 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  const t=await getTranslations("Invitations"),setup=await getTranslations("AccountProfile"),start=await getTranslations("FreeApp");
  // A person who owns no ministry can start one here (one owned ministry per account, 17 Dec 2026); the free account menu offers it too on phones.
  const {owns}=await landingFor(db,session.user.id,undefined);
- const serving=communitiesEnabled()?await nextServing(db,session.user.id):null;
+ // Home offers serving only where the Serving page itself is open.
+ const serving=communitiesEnabled()&&freeCatalogEnabled()?await nextServing(db,session.user.id):null;
  // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
  // FA-3: the + on Home offers what this person can create today (a post in a joined community that lets them post).
  const phone:FreePhoneProps|null=communitiesEnabled()?{unified:unifiedNavEnabled(),apps:personalAppGates(),tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
@@ -125,7 +126,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving}:{
   <BlockHeading id="home-notifications" title={t("notifications")} href="/account/notifications" seeAll={t("seeAll")}/>
   {notices.items.length?<PersonalNotifications items={notices.items}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}
  </>});
- blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick"/></>});
+ blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick" tools={freeCatalogEnabled()}/></>});
  if(next!==undefined)blocks.push({id:"events",on:"phone",labelledBy:"home-events",node:<>
   <BlockHeading id="home-events" title={t("comingUp")} seeAll={t("seeAll")}/>
   {next?<div data-home-event=""><EventCard event={next.event} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>
@@ -139,7 +140,8 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving}:{
   const path=courses?.find((course)=>course.lessons>0&&course.completed<course.lessons);
   const unread=await Promise.all(joined.slice(0,5).map((community)=>unreadCount(db,userId,community.slug).catch(()=>0)));
   // Recently saved: the person's pins (newest first), then their Discover saves, two rows as in the reference.
-  const pins=await listPersonalPins(db,userId).catch(()=>[]);
+  // Pins open Notes, Prayer and Calendar, so none are listed where those are closed.
+  const pins=catalog?await listPersonalPins(db,userId).catch(()=>[]):[];
   const discovered=discoverGateOpen()?await searchDiscover(db,new URLSearchParams({saved:"1"}),discoverRouteDeps(),userId).then((page)=>page.items).catch(()=>[]):[];
   const pinHref={note:"/account/notes",prayer:"/account/prayer",reminder:"/account/calendar"} as const;
   const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pin.itemType==="note"?pinHref.note:personalItemHref(pin.itemType as "prayer"|"reminder",pin.itemId,pin.dueOn),title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
