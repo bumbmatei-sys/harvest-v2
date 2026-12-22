@@ -66,7 +66,7 @@ export type MinistryHomeOverview = {
   notifications?: { items: OverviewNotification[]; unread: number };
   focus?: OverviewFocus[];
 };
-const focusLimit = 5, communityLimit = 8, noticeLimit = 3;
+const focusLimit = 5, scheduleLimit = 30, communityLimit = 8, noticeLimit = 3;
 /** Weeks in a figure card's trend line. */
 export const trendWeeks = 12;
 const moveDay = (day: string, by: number) => new Date(Date.parse(`${day}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
@@ -85,9 +85,10 @@ export function trendOf(weeks: readonly string[], firstWeek: string, values: Rea
 /**
  * Ministry Home overview (Harvest Mobile M3): one read for the phone Home's Overview section. Every figure runs in the member's own tenant
  * transaction (RLS) behind that module's read permission; nothing here writes except the existing CRM notification read, which tops up the
- * caller's own due-task notices as the bell does. No new tables.
+ * caller's own due-task notices as the bell does. No new tables. `schedule` (the phone Calendar) also takes what is coming: the member's later dated
+ * tasks and the next published events, read behind the same permissions, with a longer list.
  */
-export async function ministryHomeOverview(db: Database, actor: string, workspace: string, now = new Date()): Promise<MinistryHomeOverview> {
+export async function ministryHomeOverview(db: Database, actor: string, workspace: string, now = new Date(), { schedule = false } = {}): Promise<MinistryHomeOverview> {
   const tenantId = uuidInput.parse(workspace);
   const switches: OverviewSwitches = { communities: communitiesEnabled(), events: eventsEnabled(), giving: fundraisingEnabled() };
   const { home, blocks } = await withTenant(db, actor, tenantId, "workspace:read", async (tx, tenant, _role, access) => {
@@ -136,8 +137,8 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
     if (blocks.crmTasks) {
       const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt }).from(crmTasks)
         .where(and(eq(crmTasks.tenantId, tenant), isNull(crmTasks.campaignId), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt),
-          sql`(${crmTasks.dueAt} at time zone ${timeZone})::date <= ${today}::date`))
-        .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(focusLimit);
+          schedule ? sql`${crmTasks.dueAt} is not null` : sql`(${crmTasks.dueAt} at time zone ${timeZone})::date <= ${today}::date`))
+        .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(schedule ? scheduleLimit : focusLimit);
       for (const row of due) focus.push({ id: row.id, kind: "task", title: row.title, at: row.due?.toISOString() ?? null, allDay: false,
         overdue: row.due !== null && row.due.getTime() < now.getTime(), href: `${root}/crm/tasks?assignee=me` });
     }
@@ -145,21 +146,21 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
       const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id }).from(crmTasks)
         .innerJoin(campaigns, and(eq(campaigns.tenantId, crmTasks.tenantId), eq(campaigns.id, crmTasks.campaignId)))
         .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt), isNull(campaigns.archivedAt),
-          sql`${campaignDay}::date <= ${today}::date`))
-        .orderBy(asc(campaignDay), asc(crmTasks.id)).limit(focusLimit);
+          schedule ? sql`${campaignDay} is not null` : sql`${campaignDay}::date <= ${today}::date`))
+        .orderBy(asc(campaignDay), asc(crmTasks.id)).limit(schedule ? scheduleLimit : focusLimit);
       for (const row of due) focus.push({ id: row.id, kind: "campaignTask", title: row.title, at: row.due, allDay: true, overdue: row.due !== null && row.due < today,
         href: `${root}/campaigns/${row.campaignId}` });
     }
     if (blocks.events) {
       const { rows: [row] } = await tx.execute<{ result: { id: string; title: string; startsAt: string; timeZone: string }[] | null }>(sql`
         select public.workspace_event_chart(${tenant}::uuid,null::uuid,${now.toISOString()}::timestamptz) as result`);
-      for (const event of row?.result ?? []) if (dayKey(event.startsAt, timeZone) === today) {
+      for (const event of row?.result ?? []) if (schedule || dayKey(event.startsAt, timeZone) === today) {
         focus.push({ id: event.id, kind: "event", title: event.title, at: event.startsAt, allDay: false, overdue: false, href: `${root}/events/${event.id}` });
       }
     }
     if (blocks.crmTasks || blocks.campaignTasks || blocks.events) {
-      // Overdue first, then by time; at most five rows (the prototype's card stays short).
-      home.focus = focus.sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.at ?? "").localeCompare(b.at ?? "")).slice(0, focusLimit);
+      // Overdue first, then by time; at most five rows on Home (the prototype's card stays short).
+      home.focus = focus.sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.at ?? "").localeCompare(b.at ?? "")).slice(0, schedule ? scheduleLimit : focusLimit);
     }
     return { home, blocks };
   });
