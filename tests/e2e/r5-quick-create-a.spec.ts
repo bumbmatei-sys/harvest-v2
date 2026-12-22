@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -105,4 +106,26 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   await expect(reminder).toBeHidden();
   const mine = await (await page.request.get(`${api}/crm/tasks`)).json() as { tasks: { title: string }[] };
   expect(mine.tasks.map((task) => task.title)).toContain("Order the welcome packs");
+});
+
+test("Quick create: in a ministry with projects, a fund typed under More details keeps the keyboard and is checked against the project", async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: { name: "Tanzania outreach", type: "conference" } })).ok()).toBe(true);
+  await page.goto(`/workspaces/${tenant}/home`);
+  await openCreate(page, "gift");
+  const gift = page.getByRole("dialog");
+  await expect(gift.locator("#qg-campaign")).toBeVisible();
+  await gift.getByRole("button", { name: "More details" }).click();
+  const fund = gift.locator("#qg-other-fund");
+  await fund.pressSequentially("Building");
+  await expect(fund).toBeFocused();
+  await expect(fund).toHaveValue("Building");
+  await gift.locator("#qg-campaign").selectOption({ label: "Tanzania outreach" });
+  await gift.getByLabel("Amount").fill("10.00");
+  await gift.getByRole("button", { name: "Record gift" }).click();
+  await expect(gift.getByRole("alert")).toContainText("not both");
+  await expect(fund).toHaveValue("Building");
 });
