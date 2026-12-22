@@ -5398,7 +5398,7 @@ export const ministryLocations = pgTable("ministry_locations", {
   serviceTimes: jsonb("service_times").$type<string[]>().notNull().default([]),
   primary: boolean("is_primary").notNull().default(false),
   visibility: text("visibility", { enum: ["public", "members", "staff"] }).notNull().default("staff"),
-  // The pin the ministry owner placed on a map (0277). Both or neither; never derived from the address.
+  // The pin the ministry owner placed on a map (0274). Both or neither; never derived from the address.
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
   // The address changed after the pin was placed: nobody is shown the pin until the owner confirms or moves it.
@@ -5939,7 +5939,41 @@ export const ministryPlanChanges = pgTable("ministry_plan_changes", {
   check("ministry_plan_change_from", sql`${t.fromPlan} in ('free', 'starter', 'pro', 'organization')`),
   check("ministry_plan_change_to", sql`${t.toPlan} in ('free', 'starter', 'pro', 'organization')`)]);
 
-/** A person's one home church (0291): private to them. Rows are written only by `home_church_set()`, which checks they may choose that church. */
+/** A person's opt-in minister profile (U06, 0276). Owner-only rows; directory reads go through definer functions. `suspended_at` is set by Harvest staff only. */
+export const ministerProfiles = pgTable("minister_profiles", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").notNull().defaultRandom().unique(),
+  displayName: text("display_name").notNull(),
+  showPhoto: boolean("show_photo").notNull().default(false),
+  roles: text("roles").array().notNull().default(sql`'{}'`),
+  skills: text("skills").array().notNull().default(sql`'{}'`),
+  languages: text("languages").array().notNull().default(sql`'{}'`),
+  about: text("about").notNull().default(""),
+  experience: text("experience").notNull().default(""),
+  country: text("country"),
+  region: text("region"),
+  travel: boolean("travel").notNull().default(false),
+  online: boolean("online").notNull().default(false),
+  availability: text("availability", { enum: ["available", "limited", "not_accepting"] }).notNull().default("not_accepting"),
+  availableUntil: date("available_until"),
+  terms: text("terms").array().notNull().default(sql`'{}'`),
+  visibility: text("visibility", { enum: ["hidden", "churches", "public"] }).notNull().default("hidden"),
+  paused: boolean("paused").notNull().default(false),
+  adultConfirmedAt: timestamp("adult_confirmed_at", { withTimezone: true }),
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("minister_profile_visibility", sql`${t.visibility} in ('hidden','churches','public') and ${t.availability} in ('available','limited','not_accepting')`),
+  // Only adults are listed. A hidden or paused profile needs nothing.
+  check("minister_profile_adult", sql`${t.visibility} = 'hidden' or ${t.paused} or ${t.adultConfirmedAt} is not null`),
+  check("minister_profile_lengths", sql`char_length(${t.displayName}) <= 80 and (${t.visibility} = 'hidden' or ${t.paused} or char_length(${t.displayName}) >= 1) and char_length(${t.about}) <= 1000 and char_length(${t.experience}) <= 1500 and coalesce(char_length(${t.region}) <= 60, true)
+    and cardinality(${t.roles}) <= 9 and cardinality(${t.skills}) <= 12 and cardinality(${t.languages}) <= 10 and cardinality(${t.terms}) <= 3`),
+  check("minister_profile_roles", sql`${t.roles} <@ array['pastor','evangelist','missionary','teacher','worship_leader','musician','speaker','worker','volunteer']::text[] and ${t.terms} <@ array['volunteer','honorarium','paid']::text[]`),
+  index("minister_profiles_listed").on(t.visibility, t.country).where(sql`${t.visibility} <> 'hidden' and not ${t.paused}`),
+]);
+
+/** A person's one home church (0277): private to them. Rows are written only by `home_church_set()`, which checks they may choose that church. */
 export const homeChurches = pgTable("home_churches", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),

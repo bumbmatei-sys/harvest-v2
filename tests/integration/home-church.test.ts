@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { sql } from "drizzle-orm";
+import { Pool } from "pg";
 import { users } from "../../src/db/schema";
 import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
 import { churchPage, homeChurch, removeHomeChurch, setHomeChurch } from "../../src/server/home-church";
@@ -108,6 +109,42 @@ it("is in the data export, goes with the account and can be removed", async () =
   expect(await homeChurch(f.db, person)).toBeNull();
   await withUser(f.db, member, (tx) => tx.execute(sql`select public.account_delete('DELETE')`));
   expect((await f.admin.query("select count(*)::int as n from home_churches")).rows[0].n).toBe(0);
+});
+
+it("never writes a home church back for a deleted account, even for a choice that was waiting on the deletion", async () => {
+  const user = "hc-racing";
+  await f.db.insert(users).values({ id: user, name: user, email: `${user}@example.invalid` });
+  const pool = new Pool({ connectionString: f.appURL, max: 1 });
+  const deleting = await pool.connect();
+  try {
+    await deleting.query("begin");
+    await deleting.query("select set_config('app.user_id', $1, true)", [user]);
+    expect((await deleting.query("select public.account_delete('DELETE') as v")).rows[0].v.outcome).toBe("deleted");
+    const late = setHomeChurch(f.db, user, { tenantId: listed }).then(() => "saved", (error: { status?: number }) => error.status);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await deleting.query("commit");
+    expect(await late).toBe(404);
+  } finally {
+    deleting.release();
+    await pool.end();
+  }
+  expect((await f.admin.query("select count(*)::int as n from home_churches where user_id = $1", [user])).rows[0].n).toBe(0);
+});
+
+it("leaves the caller's ministry scope and no flag of its own behind", async () => {
+  const names = ["app.tenant_id", "app.home_church", "app.church_directory_read"];
+  for (const before of ["", nonprofit]) {
+    for (const tenant of [listed, unlisted, "00000000-0000-4000-8000-000000000000"]) {
+      const after = await withUser(f.db, person, async (tx) => {
+        await tx.execute(sql`select set_config('app.tenant_id', ${before}, true)`);
+        await tx.execute(sql`select public.church_page(${tenant}::uuid)`);
+        await tx.execute(sql`select public.home_church_set(${tenant}::uuid)`);
+        return Promise.all(names.map(async (name) => (await tx.execute<{ v: string }>(sql`select coalesce(current_setting(${name}, true), '') as v`)).rows[0].v));
+      });
+      expect(after, `${tenant} with ${before || "no scope"}`).toEqual([before, "", ""]);
+    }
+  }
+  await removeHomeChurch(f.db, person);
 });
 
 it("is closed in production", async () => {

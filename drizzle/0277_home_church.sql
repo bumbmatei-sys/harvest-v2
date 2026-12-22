@@ -54,7 +54,7 @@ END $$;
 -- Only public profile values of a published page; an unpublished church keeps its name alone.
 CREATE FUNCTION public.church_page(p_tenant uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE actor text := nullif(current_setting('app.user_id', true), '');
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); prior text := current_setting('app.tenant_id', true);
   listed boolean; home boolean; belongs boolean; published boolean; ministry text; result jsonb;
 BEGIN
   IF actor IS NULL OR p_tenant IS NULL THEN RETURN NULL; END IF;
@@ -86,6 +86,7 @@ BEGIN
     INTO result FROM public.workspaces w WHERE w.tenant_id = p_tenant;
   END IF;
   PERFORM set_config('app.home_church', '', true);
+  PERFORM set_config('app.tenant_id', coalesce(prior, ''), true);
   RETURN result;
 END $$;
 --> statement-breakpoint
@@ -94,6 +95,8 @@ CREATE FUNCTION public.home_church_set(p_tenant uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); page jsonb;
 BEGIN
+  -- The account row first, the one account deletion holds (0272): a choice that waited for the deletion must not be written back.
+  IF actor IS NULL OR NOT public.account_lock_present(actor) THEN RETURN false; END IF;
   page := public.church_page(p_tenant);
   IF page IS NULL OR NOT ((page->>'listed')::boolean OR (page->>'belongs')::boolean OR (page->>'home')::boolean) THEN RETURN false; END IF;
   INSERT INTO public.home_churches (user_id, tenant_id) VALUES (actor, p_tenant)

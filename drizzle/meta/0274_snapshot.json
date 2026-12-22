@@ -1,6 +1,6 @@
 {
-  "id": "8606c64e-09bb-4873-94c8-d023c28a7d5a",
-  "prevId": "bfe99038-322e-4827-a868-e7e6d73e60fb",
+  "id": "f3442783-2262-48e8-8f90-2758b0b6c512",
+  "prevId": "5362c7e8-d748-43ad-b69a-23abc4486275",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19854,7 +19854,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -39475,10 +39475,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"ministry_locations\".\"is_primary\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "ministry_locations_public_pin": {
           "name": "ministry_locations_public_pin",
@@ -39497,25 +39497,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"ministry_locations\".\"latitude\" is not null and \"ministry_locations\".\"visibility\" = 'public'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "ministry_locations_tenant_id_ministry_profiles_tenant_id_fk": {
           "name": "ministry_locations_tenant_id_ministry_profiles_tenant_id_fk",
           "tableFrom": "ministry_locations",
+          "tableTo": "ministry_profiles",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "ministry_profiles",
           "columnsTo": [
             "tenant_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {

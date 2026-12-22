@@ -3,8 +3,12 @@ name: CI
 # main CI: it runs on every PR and on main, and can be started by hand (Actions → CI → Run workflow).
 # No job deploys or sends real messages. The Neon check runs only from main (see the neon job).
 # It is the only CI: CircleCI was removed on 25 Nov 2026.
+# A draft pull request into any branch other than main runs only the quick checks (lint, typecheck, unit tests, build). Marking it ready for review
+# starts the full suite on that head. Pull requests into main always run everything, because GitHub counts a skipped required check as passed.
+# GitHub doesn't enforce the full suite on ui-rework: the person who merges confirms that all 15 jobs of the newest run succeeded, none skipped.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -56,8 +60,8 @@ jobs:
 
   database:
     name: migrations and RLS
-    if: ${{ inputs.pr_number == '' }}
-    timeout-minutes: 35
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
+    timeout-minutes: 50
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -89,7 +93,7 @@ jobs:
     # Production still runs the earlier menus until the founder enables HARVEST_UNIFIED_NAV there, so the specs that describe them run with the switch off:
     # the three-mode switcher, the earlier desktop sidebar and the flag-off desktop parity tests. The earlier phone menu is retired on ui-rework (R1): phones always get the new dock.
     name: browser earlier menus (HARVEST_UNIFIED_NAV=disabled)
-    if: ${{ inputs.pr_number == '' }}
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 60
     runs-on: ubuntu-latest
     env:
@@ -111,7 +115,7 @@ jobs:
     # Each shard gets its own optimized build, disposable Postgres and fake storage. `audit` runs the Phase 0 page audit (tag @phase0-audit,
     # 244 short cases) on its own: Playwright shards by test count in contiguous blocks, so inside the six shards it would crowd the other specs together.
     name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/6', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
-    if: ${{ inputs.pr_number == '' }}
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 45
     runs-on: ubuntu-latest
     strategy:
@@ -191,7 +195,7 @@ jobs:
 
   pwa:
     name: build and PWA
-    if: ${{ inputs.pr_number == '' }}
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -210,7 +214,7 @@ jobs:
     # Cloudflare refuses a Worker version whose startup exceeds its CPU limit (error 10021), which only shows at deploy.
     # Builds the Worker as the deploy workflows do (no Cloudflare credentials) and profiles its startup locally.
     name: Worker startup
-    if: ${{ inputs.pr_number == '' }}
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
