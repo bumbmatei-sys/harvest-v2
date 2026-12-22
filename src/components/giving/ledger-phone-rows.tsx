@@ -14,49 +14,57 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { StatusBadge } from "@/components/status-badge";
+import { ChevronRight } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
+import { recordChevron, recordDetail, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
+import { HomeGroup } from "@/components/home/home-group";
 import { joinParts } from "@/lib/social/join";
 import { formatCents } from "@/lib/fundraising";
-import { dayDate, signedCents, type LedgerEntry } from "@/lib/ministry-ledger";
+import { dayDate, signedCents, withMinus, type LedgerEntry } from "@/lib/ministry-ledger";
 
 export const ledgerIcon = { gift: Gift, reversal: Undo2, expense: Receipt } as const;
 
 /**
- * The phone ledger (the founder's navigation reference, `finance()`): one "Transactions" list, each row a coloured tile (money in on the giving tile, money out on the
- * finance tile), the entry and its campaign or note with the day, and the signed amount on the right (money in in the success colour), with Voided under a voided
- * expense. A row opens the entry full screen.
+ * The phone ledger (the founder's navigation reference). On Finance (`group`, `finance()`): the "Transactions" group (fold, +) over rows with no rules, a 32px
+ * tile (money in on the giving tile, money out on the finance tile), the entry and its campaign or note with the day, and the signed amount on the right (money in
+ * in the success colour), with Voided under a voided expense. On Gifts (no group): the tool screen's record rows, small tile and a chevron. A row opens the entry
+ * full screen.
  */
-export function LedgerPhoneRows({ entries, title, caption, label, onOpen }: {
-  entries: readonly LedgerEntry[]; title: (entry: LedgerEntry) => string; caption: (entry: LedgerEntry) => string; label: string; onOpen: (entry: LedgerEntry) => void;
+export function LedgerPhoneRows({ entries, title, caption, label, group, onOpen }: {
+  entries: readonly LedgerEntry[]; title: (entry: LedgerEntry) => string; caption: (entry: LedgerEntry) => string; label: string;
+  group?: { open: boolean; onOpenChange: (open: boolean) => void; addLabel: string; onAdd: () => void }; onOpen: (entry: LedgerEntry) => void;
 }) {
   const t = useTranslations("Ledger"), format = useFormatter(), locale = useLocale();
+  const rows = (
+    <ItemGroup className={cn("gap-0", !group && "divide-y divide-[var(--hv-row-line)]")} role="list">
+      {entries.map((entry) => {
+        const signed = signedCents(entry), incoming = BigInt(signed) > 0n;
+        return (
+          <div key={entry.id} role="listitem">
+            <Item size="sm" variant="outline" asChild className={cn(recordRow, group && "min-h-12")}>
+              <button type="button" onClick={() => onOpen(entry)} data-ledger-row={entry.id}>
+                <AppTile app={{ icon: incoming ? Heart : ChartColumn, tone: incoming ? "rose" : "green" }} className={group ? undefined : recordTile} />
+                <ItemContent className="min-w-0 flex-1 gap-0.5">
+                  <ItemTitle className={cn(recordTitle, entry.voidedAt && "line-through")}>{title(entry)}</ItemTitle>
+                  <ItemDescription className={recordDetail}>{joinParts([caption(entry), format.dateTime(dayDate(entry.date), { month: "short", day: "numeric" })])}</ItemDescription>
+                </ItemContent>
+                <ItemActions className="shrink-0 flex-col items-end gap-1">
+                  <span className={cn("text-xs tabular-nums", incoming && !entry.voidedAt && "text-success", entry.voidedAt && "text-muted-foreground line-through")}>
+                    {incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : withMinus(formatCents(signed, entry.currency, locale))}
+                  </span>
+                  {entry.voidedAt && <StatusBadge tone="neutral" label={t("voided")} />}
+                </ItemActions>
+                {!group && <ChevronRight aria-hidden="true" className={recordChevron} />}
+              </button>
+            </Item>
+          </div>
+        );
+      })}
+    </ItemGroup>
+  );
   return (
-    <section className="flex flex-col gap-1" data-ledger-phone-rows aria-label={label}>
-      <h2 className="text-[15px] font-semibold">{t("transactions")}</h2>
-      <ItemGroup className="gap-0" role="list">
-        {entries.map((entry) => {
-          const signed = signedCents(entry), incoming = BigInt(signed) > 0n;
-          return (
-            <div key={entry.id} role="listitem" className="border-b last:border-b-0">
-              <Item size="sm" variant="outline" asChild className="min-h-16 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 text-start">
-                <button type="button" onClick={() => onOpen(entry)} data-ledger-row={entry.id}>
-                  <AppTile app={{ icon: incoming ? Heart : ChartColumn, tone: incoming ? "rose" : "green" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
-                  <ItemContent className="min-w-0 flex-1 gap-0.5">
-                    <ItemTitle className={cn("block w-full truncate", entry.voidedAt && "line-through")}>{title(entry)}</ItemTitle>
-                    <ItemDescription className="truncate text-xs">{joinParts([caption(entry), format.dateTime(dayDate(entry.date), { month: "short", day: "numeric" })])}</ItemDescription>
-                  </ItemContent>
-                  <ItemActions className="flex-col items-end gap-1">
-                    <span className={cn("text-sm font-medium tabular-nums", incoming && !entry.voidedAt && "text-success", entry.voidedAt && "text-muted-foreground line-through")}>
-                      {incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : formatCents(signed, entry.currency, locale)}
-                    </span>
-                    {entry.voidedAt && <StatusBadge tone="neutral" label={t("voided")} />}
-                  </ItemActions>
-                </button>
-              </Item>
-            </div>
-          );
-        })}
-      </ItemGroup>
+    <section className="flex flex-col" data-ledger-phone-rows aria-label={label}>
+      {group ? <HomeGroup id="transactions" title={t("transactions")} open={group.open} onOpenChange={group.onOpenChange} action={{ label: group.addLabel, onClick: group.onAdd }}>{rows}</HomeGroup> : rows}
     </section>
   );
 }

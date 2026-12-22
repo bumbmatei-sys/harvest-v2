@@ -151,7 +151,7 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await page.goto(`${root}/crm/pipelines`);
   await expect(main.locator("[data-phone-count]")).toHaveText("2 deals");
   expect(await phoneListOrderProblems(page, { lead: false })).toEqual([]);
-  expect((await main.locator('[data-home-figure="open"]').boundingBox())!.y).toBeGreaterThan((await main.locator("[data-phone-count]").boundingBox())!.y);
+  expect((await main.locator('[data-home-figure="open"]').boundingBox())!.y).toBeGreaterThan((await main.locator('[data-phone-slot="chips"]').boundingBox())!.y);
   await expect(main.locator('[data-home-figure="open"]')).toContainText("$1,200");
   const stages = main.getByRole("navigation", { name: "Filter by stage" });
   await expect(stages.getByRole("button").first()).toHaveText("All");

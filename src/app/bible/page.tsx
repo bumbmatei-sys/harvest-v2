@@ -1,3 +1,5 @@
+import { getDb } from "@/db/client";
+import { freeCreateOptions } from "@/server/free-create";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -22,10 +24,11 @@ export default async function BiblePage() {
   if (!bibleScreensEnabled()) notFound();
   const session = await optionalSession().catch(() => null);
   const brand = (await getTranslations("Invitations"))("personalBrand");
+  const create = session && unifiedNavEnabled() ? await freeCreateOptions(getDb(), session.user.id) : undefined;
   return <DiscoverFrame signedIn={session !== null} tab="bible" titleAligned brand={brand} headerClassName="max-lg:hidden"
     surfaceClassName="bg-[var(--reading-bg,var(--background))] transition-colors" mainClassName={`pt-0 pb-10 lg:py-10 ${phoneDockPadding}`}>
     <BibleClientProvider owner={session?.user.id ?? null}><Suspense>
-      <BibleReader phone={{ unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "bible", page: "read", signedIn: session !== null, name: session?.user.name, returnTo: "/bible" }} shareBase={appOriginIfConfigured() ?? ""} />
+      <BibleReader phone={{ unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "bible", page: "read", signedIn: session !== null, name: session?.user.name, returnTo: "/bible", create }} shareBase={appOriginIfConfigured() ?? ""} />
     </Suspense></BibleClientProvider>
   </DiscoverFrame>;
 }

@@ -93,7 +93,8 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     // Reports: on unified phone, flat summary rows, period chip row, and CSV exports in ••• sheet; legacy phone keeps period button, scope badge, More menu, and paired stat cards.
     await page.goto(`${root}/crm/reports`);
     if (unifiedNavOn) {
-      const unified = main.locator("[data-reports-unified]");
+      await main.locator('[data-report-row="overview"] button').click();
+      const unified = page.locator("[data-reports-unified]");
       await expect(unified).toBeVisible();
       const chips = unified.getByRole("navigation", { name: "Reporting period" });
       await expect(chips.getByRole("button")).toHaveText(["7 days", "30 days", "90 days", "This month", "Last month"]);
@@ -104,10 +105,10 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
       expect(second.y).toBeGreaterThan(first.y);
       await checkScreen(page, "reports");
       if (full) {
-        await main.locator("[data-phone-more]").click();
-        const dialog = page.getByRole("dialog");
-        await expect(dialog.getByRole("link")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
-        await checkScreen(page, "reports-more", { scope: "[role=dialog]", axe: false });
+        await page.locator("[data-report-detail]").getByRole("button", { name: "More actions" }).click();
+        const dialog = page.getByRole("menu");
+        await expect(dialog.getByRole("menuitem")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
+        await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
         await page.keyboard.press("Escape");
         await chips.getByRole("button", { name: "7 days" }).click();
         await expect(unified).toHaveAttribute("data-period", "last7");

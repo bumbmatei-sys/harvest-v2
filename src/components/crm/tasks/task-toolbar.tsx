@@ -15,6 +15,7 @@ import { Bell, Calendar, Check, ListChecks } from "lucide-react";
 import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { usePhoneList } from "@/hooks/use-phone-list";
 
 /** Moves the list to another URL state (page 1); shared by the toolbar and the phone ••• sheet. */
 function useTaskNavigate(query: TaskQuery) {
@@ -48,6 +49,7 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
   const t = useTranslations("Tasks");
   const { navigate, pending } = useTaskNavigate(query);
   const pathname = usePathname();
+  const phoneList = usePhoneList();
   const [text, setText] = useState(query.q), [seen, setSeen] = useState(query.q);
   if (query.q !== seen) { setSeen(query.q); setText(query.q); }
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
@@ -62,7 +64,7 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
   const reset = () => { setText(""); navigate({ assignee: "me", status: "open", due: "", related: "", q: "" }); };
   return <div {...phoneListFlat} className="flex flex-wrap items-center gap-2" aria-busy={pending} data-density="compact">
     <div {...phoneListSlot("chips")} className="hidden min-w-0 basis-full items-center gap-2 phone-list:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:items-stretch [[data-unified-phone]_&]:gap-3">
-    {counts && <PhoneQuickCards className="hidden w-full [[data-unified-phone]_&]:grid" columns={2} data-phone-quick="" attribute="data-task-quick-card"
+    {counts && <PhoneQuickCards className="hidden w-full [[data-unified-phone]_&]:grid" columns={2} large hero data-phone-quick="" attribute="data-task-quick-card"
       cards={([["today", ListChecks, "violet", { status: "open", due: "today" }], ["overdue", Bell, "rose", { status: "open", due: "overdue" }], ["upcoming", Calendar, "orange", { status: "open", due: "upcoming" }], ["done", Check, "green", { status: "done", due: "" }]] as const)
         .map(([id, icon, tone, next]) => ({ id, label: t(`phoneChip.${id}`), count: counts[id], icon, tone, href: `${pathname}?${taskQueryParams({ ...query, page: 1, ...next }).toString()}` }))} />}
     <ChipRow label={t("phoneChips")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={([
@@ -83,7 +85,7 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
     <form role="search" {...phoneListSlot("lead")} className="min-w-0 flex-1 basis-52 phone-list:basis-full" onSubmit={(event) => { event.preventDefault(); navigate({ q: text.trim() }); }}>
       <InputGroup className="h-9 border-transparent bg-muted phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" aria-label={t("searchTasks")} placeholder={t("searchTasksPlaceholder")} value={text} maxLength={100} onChange={(event) => setText(event.target.value)} className="phone-list:h-11" />
+        <InputGroupInput type="search" aria-label={t("searchTasks")} placeholder={phoneList ? t("searchTasksPhone") : t("searchTasksPlaceholder")} value={text} maxLength={100} onChange={(event) => setText(event.target.value)} className="phone-list:h-11" />
         {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="phone-list:size-11" aria-label={t("clearSearch")} onClick={() => { setText(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
       </InputGroup>
     </form>

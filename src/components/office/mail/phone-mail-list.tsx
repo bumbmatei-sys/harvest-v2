@@ -58,9 +58,9 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, onSea
       <PhoneRoundButton label={t("folderPicker", { name: folderName })} aria-haspopup="dialog" onClick={onFolderPane} data-testid="phone-folder-picker"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>
       <PhoneRoundButton label={t("compose.new")} onClick={onCompose} data-testid="compose-new" data-list-add=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
     </div>
+    <p data-testid="list-title" className="font-medium text-foreground">{folderName}</p>
     <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">
-      <span data-testid="list-title" className="font-medium text-foreground">{folderName}</span>
-      {view.status === "ready" && <> {t(mode === "drafts" ? "list.phoneCountDrafts" : "list.phoneCount", { count: loaded, more: view.nextCursor ? "more" : "all" })}</>}
+      {view.status === "ready" && <>{t(mode === "drafts" ? "list.phoneCountDrafts" : "list.phoneCount", { count: loaded, more: view.nextCursor ? "more" : "all" })}</>}
     </p>
 
     {view.status === "loading" && <ul className="divide-y" aria-busy="true" aria-label={t("list.loading")} role="status">{[0, 1, 2, 3, 4].map((row) => <li key={row} className="flex gap-3 py-3"><Skeleton className="size-10 shrink-0 rounded-full" /><div className="min-w-0 flex-1 space-y-2"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-4/5" /></div></li>)}</ul>}

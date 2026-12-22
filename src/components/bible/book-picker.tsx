@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { useBibleClient } from "@/lib/bible/client";
+import { BibleListLoading, BibleLoadError } from "./load-error";
 import { formatReference, parseChapterKey, parseReference, readerHref } from "@/lib/bible/reference";
 import type { BibleBook } from "@/lib/bible/types";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,12 @@ export function BookPicker() {
   const [books, setBooks] = useState<readonly BibleBook[] | null>(null);
   const [book, setBook] = useState<string | null>(params.get("book"));
   const [query, setQuery] = useState("");
-  useEffect(() => { let live = true; void client.listBooks(version).then((items) => { if (live) setBooks(items); }); return () => { live = false; }; }, [client, version]);
+  const [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void client.listBooks(version).then((items) => { if (live) { setFailed(false); setBooks(items); } }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [client, version, attempt]);
   const chosen = books?.find((item) => item.code === book) ?? null;
   const typed = useMemo(() => /\d/.test(query) ? parseReference(query) : null, [query]);
   const back = () => chosen ? setBook(null) : router.back();
@@ -45,7 +51,7 @@ export function BookPicker() {
   return <div className="mx-auto w-full max-w-2xl" data-book-picker="">
     <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={chosen ? chosen.name : t("books")} backLabel={t("back")} onBack={back} /></div>
     <h1 className="max-lg:sr-only mb-6 text-page-title font-semibold tracking-tight">{chosen ? chosen.name : t("books")}</h1>
-    {chosen ? <>
+    {failed ? <BibleLoadError onRetry={() => { setFailed(false); setAttempt((value) => value + 1); }} /> : !books ? <BibleListLoading /> : chosen ? <>
       <h2 className="sr-only">{t("chapters")}</h2>
       <ul className="grid grid-cols-5 gap-2 pt-2 sm:grid-cols-8" aria-label={t("chaptersOf", { book: chosen.name })} data-chapter-grid="">
         {Array.from({ length: chosen.chapters }, (_, index) => index + 1).map((chapter) => {
