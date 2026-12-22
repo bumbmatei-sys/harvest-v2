@@ -113,6 +113,7 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
       open
       persist={false}
       data-community-dock=""
+      data-app-frame={chatView ? undefined : "page"}
       className={cn("min-h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] max-lg:[&:has([data-phone-fullscreen])_[data-community-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-phone-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-phone-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-inset]]:pb-0", chatView && "max-lg:[&:not(:has([data-community-chrome]))_[data-community-header]]:hidden [&:not(:has([data-community-chrome]))_[data-community-bar]]:hidden max-lg:[&:not(:has([data-community-chrome]))_[data-community-phone-header]]:hidden [&:not(:has([data-community-chrome]))_[data-community-phone-bar]]:hidden max-lg:[&:not(:has([data-community-chrome]))_[data-community-inset]]:pb-0")}
       style={
         {

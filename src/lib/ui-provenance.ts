@@ -785,3 +785,15 @@ export const iconProvenance = {
   packages: [{ name: "@hugeicons/core-free-icons", version: "4.5.1", license: "MIT" }, { name: "@hugeicons/react", version: "1.1.11", license: "MIT" }],
   attribution: 'Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.',
 } as const;
+
+/**
+ * The desktop frame (sidebar straight on the frame colour, the page as one rounded sheet). Layout reference only: Harvest-written CSS in globals.css
+ * (`data-app-frame`), no kit code copied, so no file carries a kit header for it.
+ */
+export const desktopFrameReference = {
+  item: "dashboard-page-layout1",
+  registry: "@shadcnuikit",
+  approvedBy: "founder",
+  approvedOn: "2026-12-22",
+  files: ["src/app/globals.css"],
+} as const;

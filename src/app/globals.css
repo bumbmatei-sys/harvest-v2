@@ -388,3 +388,18 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-sheet-menu][data-account-menu] { padding-inline: 0; }
   [data-sheet-menu][data-account-menu] > [data-sheet-title] { padding-inline: 20px; }
 }
+
+/* Desktop frame (founder, 22 Dec 2026; kit layout dashboard-page-layout1): the sidebar has no box and sits straight on the frame colour, which is the
+   phone header's colour in every theme; the page is one sheet with 20px corners and a 10px gap; no line under the top bar or above the account row.
+   `data-app-frame="pane"`: the sheet scrolls inside itself (ministry shell). `="page"`: the document scrolls (personal and community shells), so a fixed
+   overlay keeps the sheet's gap and corners on screen. */
+@media (min-width: 1024px) {
+  [data-app-frame][data-app-frame] { background: var(--hv-header); }
+  [data-app-frame] [data-slot="sidebar-inner"] { background: transparent; box-shadow: none; }
+  [data-app-frame] [data-slot="sidebar-footer"] { border-top-width: 0; }
+  [data-app-frame] [data-shell-header], [data-app-frame] [data-community-header] { border-bottom-width: 0; }
+  [data-app-frame] [data-slot="sidebar-inset"] { margin: 10px 10px 10px 0; border: 0; border-radius: 20px; box-shadow: none; background: var(--background); }
+  [data-app-frame="page"] [data-slot="sidebar-inset"] { overflow: clip; min-height: calc(100dvh - 20px); }
+  [data-app-frame="page"]::after { content: ""; position: fixed; z-index: 30; top: 10px; right: 10px; bottom: 10px; left: var(--sidebar-width); border-radius: 20px;
+    box-shadow: 0 0 0 20px var(--hv-header); clip-path: inset(-20px -20px -20px 0); pointer-events: none; }
+}
