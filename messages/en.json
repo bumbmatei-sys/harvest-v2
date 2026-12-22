@@ -16863,5 +16863,22 @@
     "emptyDescription": "Verified churches that choose to be listed appear here.",
     "emptyFollowing": "You are not following any church",
     "emptyFiltered": "No church matches"
+  },
+  "ReadingPlans": {
+    "title": "Plans",
+    "back": "Back",
+    "yours": "Your plans",
+    "all": "Reading plans",
+    "empty": "No reading plans yet",
+    "listLine": "{ministry} · {days, plural, one {# day} other {# days}}",
+    "progress": "{done} of {total, plural, one {# day} other {# days}}",
+    "progressLabel": "Days read",
+    "day": "Day {number}",
+    "dayRead": "Day {number} read",
+    "follow": "Follow plan",
+    "stop": "Stop following",
+    "signIn": "Sign in to follow this plan",
+    "unavailable": "This plan is no longer available",
+    "failed": "Could not save. Try again."
   }
 }

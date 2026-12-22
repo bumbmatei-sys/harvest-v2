@@ -30,7 +30,8 @@ describe("Compact phone projection", () => {
       const model = resolveCompactPhone({ mode: "personal", ...result });
       const actual = groups(model).flatMap(group => group.pages);
       expect(actual.map(item => item.href).sort()).toEqual(items(result.search).map(item => item.href).sort());
-      expect(actual.some(item => item.id === "plans")).toBe(false);
+      // Plans is a built page now (reading plans), with its own address.
+      for (const plans of actual.filter(item => item.id === "plans")) expect(plans.href).toBe("/bible/plans");
       // Connect (the person's chats) is a screen outside the free navigation: phone-apps' personalApps adds it to the dock while its gate is open.
       expect(model.fixed.map(group => group.id)).toEqual(["home", "discover"]);
       expect(model.tools.some(group => group.id === "more")).toBe(false);

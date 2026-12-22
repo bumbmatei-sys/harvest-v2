@@ -102,13 +102,12 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(verse(page, 8).locator("em")).toHaveText("was sent");
   await expect(page.locator("[data-reader-version]:visible")).toHaveText("KJV");
   await expect(page.locator("[data-reader-bar=phone] [data-reader-chapter]:visible")).toHaveText("John 1");
-  // The compact Read, Plans and Saved pills at the top left (Saved signs a visitor in first; Plans is Coming soon).
+  // The compact Read, Plans and Saved pills at the top left (Saved signs a visitor in first).
   const pills = page.locator("[data-reader-pills]:visible");
   expect(await pills.getByRole("link").evaluateAll((links) => links.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]))).toEqual([
-    ["Read", "/bible", "page"], ["Plans", "/coming-soon/bible", null], ["Saved", "/sign-in?next=%2Faccount%2Fbible%2Fsaved", null]]);
+    ["Read", "/bible", "page"], ["Plans", "/bible/plans", null], ["Saved", "/sign-in?next=%2Faccount%2Fbible%2Fsaved", null]]);
   // No audio button anywhere on the reader.
   await expect(page.getByRole("button", { name: /audio|listen|play/i })).toHaveCount(0);
-  // The Bible tab's pills: Read and Bookmarks are built, Plans is still Coming soon.
   await expect(page.locator("[data-app-dock]")).toBeVisible(); // Bible is a tool of the personal grid: the dock shows no destination as current
   await expect(page.locator("[data-app-dock] [aria-current=page]")).toHaveCount(0);
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "reader visitor", 390, mode); await shot(page, `reader-visitor-390-${mode}`); }
