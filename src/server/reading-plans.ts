@@ -1,8 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Database } from "../db/client";
-import { personalReadingPlans as followed, readingPlans as plans } from "../db/schema";
+import type { Database, Transaction } from "../db/client";
+import { auditLogs, personalReadingPlans as followed, readingPlans as plans } from "../db/schema";
 import { message } from "../i18n/messages";
 import { bookByCode } from "../lib/bible/books";
 import { AccessError } from "./permissions";
@@ -28,15 +28,24 @@ type Row = typeof plans.$inferSelect;
 const view = (row: Row) => ({ id: row.id, status: row.status, version: row.version, reviewReason: row.reviewReason,
   draft: row.draft as ReadingPlanContent, published: row.published as ReadingPlanContent | null });
 
+/** The ministry's change history (who, what, which plan). */
+const logged = (tx: Transaction, tenantId: string, actorId: string, action: "create" | "edit" | "submit" | "withdraw" | "delete", targetId: string) =>
+  tx.insert(auditLogs).values({ tenantId, actorId, action: `reading_plan.${action}`, targetId });
+
+/** `followers` is how many people would lose their progress if the plan were deleted. */
 export async function listMinistryReadingPlans(db: Database, userId: string, tenant: string) {
-  return withTenant(db, userId, tenant, "catalog:manage", async (tx, scope) =>
-    (await tx.select().from(plans).where(eq(plans.tenantId, scope)).orderBy(desc(plans.updatedAt), asc(plans.id))).map(view));
+  return withTenant(db, userId, tenant, "catalog:manage", async (tx, scope) => {
+    const rows = await tx.select().from(plans).where(eq(plans.tenantId, scope)).orderBy(desc(plans.updatedAt), asc(plans.id));
+    const { f } = (await tx.execute<{ f: Record<string, number> }>(sql`select public.reading_plan_followers(${scope}::uuid) as f`)).rows[0];
+    return rows.map((row) => ({ ...view(row), followers: f[row.id] ?? 0 }));
+  });
 }
 export async function createReadingPlan(db: Database, userId: string, tenant: string, raw: unknown) {
   const draft = content.parse(raw);
   return withTenant(db, userId, tenant, "catalog:manage", async (tx, scope) => {
     const { id } = (await tx.execute<{ id: string }>(sql`select gen_random_uuid() as id`)).rows[0];
     await tx.execute(sql`insert into reading_plans (tenant_id, id, draft, created_by) values (${scope}, ${id}, ${JSON.stringify(draft)}::jsonb, ${userId})`);
+    await logged(tx, scope, userId, "create", id);
     return view((await tx.select().from(plans).where(and(eq(plans.tenantId, scope), eq(plans.id, id))))[0]);
   });
 }
@@ -45,7 +54,7 @@ export async function saveReadingPlan(db: Database, userId: string, tenant: stri
   return withTenant(db, userId, tenant, "catalog:manage", async (tx, scope) => {
     const own = and(eq(plans.tenantId, scope), eq(plans.id, target));
     const [row] = await tx.update(plans).set({ draft, version: sql`${plans.version} + 1`, updatedAt: sql`now()` }).where(and(own, eq(plans.version, expected))).returning();
-    if (row) return view(row);
+    if (row) { await logged(tx, scope, userId, "edit", target); return view(row); }
     throw (await tx.select({ id: plans.id }).from(plans).where(own)).length ? stale() : missing();
   });
 }
@@ -54,6 +63,7 @@ export async function deleteReadingPlan(db: Database, userId: string, tenant: st
   return withTenant(db, userId, tenant, "catalog:manage", async (tx, scope) => {
     const removed = await tx.delete(plans).where(and(eq(plans.tenantId, scope), eq(plans.id, target))).returning({ id: plans.id });
     if (!removed.length) throw missing();
+    await logged(tx, scope, userId, "delete", target);
     return { id: target, removed: true };
   });
 }
@@ -63,6 +73,7 @@ async function transition(db: Database, userId: string, tenant: string, id: stri
     const { r } = (await tx.execute<{ r: string }>(sql`select public.reading_plan_transition(${scope}::uuid, ${target}::uuid, ${action}, ${expected}) as r`)).rows[0];
     if (r === "not_found") throw missing();
     if (r === "conflict") throw stale();
+    await logged(tx, scope, userId, action, target);
     return view((await tx.select().from(plans).where(and(eq(plans.tenantId, scope), eq(plans.id, target))))[0]);
   });
 }
@@ -83,22 +94,34 @@ export type QueuedReadingPlan = { id: string; ministry: string; draft: ReadingPl
 export async function readingPlanQueue(db: Database, userId: string) {
   return asStaff(() => withUser(db, userId, async (tx) => (await tx.execute<{ q: QueuedReadingPlan[] }>(sql`select public.platform_reading_plan_queue(50) as q`)).rows[0].q));
 }
+const page = z.string().regex(/^[1-9][0-9]{0,3}$/).transform(Number).default(1);
+const paged = <T>(rows: T[], at: number) => ({ items: rows.slice(0, 50), next: rows.length > 50 ? at + 1 : null });
+export async function publishedReadingPlansForStaff(db: Database, userId: string, raw?: string) {
+  const at = page.parse(raw);
+  return paged(await asStaff(() => withUser(db, userId, async (tx) => (await tx.execute<{ p: { id: string; title: string; ministry: string }[] }>(
+    sql`select public.platform_reading_plan_published(${at}) as p`)).rows[0].p)), at);
+}
 const decision = z.discriminatedUnion("decision", [
   z.strictObject({ decision: z.literal("approve"), version }),
-  z.strictObject({ decision: z.enum(["reject", "suspend"]), version, reason: text(500).min(1) }),
+  z.strictObject({ decision: z.literal("reject"), version, reason: text(500).min(1) }),
+  // Taking a plan down, and lifting that, do not depend on the version.
+  z.strictObject({ decision: z.literal("suspend"), reason: text(500).min(1) }),
+  z.strictObject({ decision: z.literal("reinstate") }),
 ]);
 export async function decideReadingPlan(db: Database, userId: string, id: string, raw: unknown) {
-  const input = decision.parse(raw), target = uuid(id), reason = "reason" in input ? input.reason : null;
+  const input = decision.parse(raw), target = uuid(id), reason = "reason" in input ? input.reason : null, seen = "version" in input ? input.version : null;
   const outcome = await asStaff(() => withUser(db, userId, async (tx) => (await tx.execute<{ r: string }>(
-    sql`select public.platform_reading_plan_decide(${target}::uuid, ${input.decision}, ${reason}, ${input.version}) as r`)).rows[0].r));
+    sql`select public.platform_reading_plan_decide(${target}::uuid, ${input.decision}, ${reason}, ${seen}) as r`)).rows[0].r));
   if (outcome === "not_found") throw missing();
   if (outcome === "stale" || outcome === "not_reviewable") throw stale();
   return { status: outcome };
 }
 
 export type PublishedReadingPlan = { id: string; title: string; description: string; ministry: string; days: number };
-export async function listPublishedReadingPlans(db: Database) {
-  return (await db.execute<{ p: PublishedReadingPlan[] }>(sql`select public.reading_plans_published() as p`)).rows[0].p;
+export async function listPublishedReadingPlans(db: Database, raw?: string) {
+  const at = page.parse(raw);
+  const { items, next } = paged((await db.execute<{ p: PublishedReadingPlan[] }>(sql`select public.reading_plans_published(null, ${at}) as p`)).rows[0].p, at);
+  return { plans: items, next };
 }
 export async function getPublishedReadingPlan(db: Database, id: string) {
   const target = uuid(id);
@@ -131,12 +154,13 @@ export async function listMyReadingPlans(db: Database, userId: string) {
 }
 export async function setReadingDay(db: Database, userId: string, id: string, raw: unknown) {
   const { day, done } = z.strictObject({ day: z.number().int().min(1).max(366), done: z.boolean() }).parse(raw), target = uuid(id);
-  const plan = await getPublishedReadingPlan(db, target);
+  // Unticking always works, also for a day a newer version dropped or a plan that was taken down.
+  const plan = done ? await getPublishedReadingPlan(db, target) : null;
   const own = and(eq(followed.userId, userId), eq(followed.planId, target));
   return withUser(db, userId, async (tx) => {
     const [row] = await tx.select().from(followed).where(own).for("update");
     if (!row) throw missing();
-    if (day > plan.days.length) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+    if (plan && day > plan.days.length) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
     const days = done ? [...new Set([...row.done, day])] : row.done.filter((value) => value !== day);
     await tx.update(followed).set({ done: days.sort((a, b) => a - b), updatedAt: sql`now()` }).where(own);
     return { planId: target, done: days };

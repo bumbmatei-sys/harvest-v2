@@ -17,7 +17,7 @@ function failure(error: unknown) {
 }
 const body = (request: Request) => readBoundedJson(request, 256 * 1024, () => new AccessError(413, message("Errors.checkTheSuppliedDetails")));
 
-type Run<P> = (args: { db: Database; user: string; params: P; body: unknown }) => Promise<unknown>;
+type Run<P> = (args: { db: Database; user: string; params: P; body: unknown; request: Request }) => Promise<unknown>;
 /** A signed-in route of the reading plans: off where the free app's Bible is off, own origin for writes. */
 export function readingPlanRoute<P>(run: Run<P>, { write = false, status = 200 } = {}) {
   return async (request: Request, context: { params: Promise<P> }) => {
@@ -26,7 +26,7 @@ export function readingPlanRoute<P>(run: Run<P>, { write = false, status = 200 }
       if (write) verifyOrigin(request);
       const user = await verifiedUser(request), params = await context.params;
       const input = write && request.headers.get("content-type")?.includes("application/json") ? await body(request) : undefined;
-      return Response.json(await run({ db: getDb(), user, params, body: input }), { status, headers });
+      return Response.json(await run({ db: getDb(), user, params, body: input, request }), { status, headers });
     } catch (error) { return failure(error); }
   };
 }
@@ -41,7 +41,7 @@ export function readingPlanStaffRoute<P>(run: Run<P>, { write = false } = {}) {
       const db = getDb();
       if (!(await staffRole(db, session.user.id))) throw new AccessError(404, message("Errors.workspaceUnavailable"));
       assertFreshSignIn(session.session.createdAt, new Date());
-      return Response.json(await run({ db, user: session.user.id, params: await context.params, body: write ? await body(request) : undefined }), { headers });
+      return Response.json(await run({ db, user: session.user.id, params: await context.params, body: write ? await body(request) : undefined, request }), { headers });
     } catch (error) { return failure(error); }
   };
 }
