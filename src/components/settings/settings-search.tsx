@@ -21,7 +21,7 @@ export function SettingsSearch({ open, onOpenChange, sections, role, features, p
   // Every section, and each of its screens (which open `section/screen`).
   const entries = sections.flatMap((section) => [
     { key: section.id as string, icon: section.icon, name: t(`sectionNames.${section.id}`), keywords: t(`search.keywords.${section.id}`) },
-    ...screensOf(section.id).filter((screen) => screenAllowed(`${section.id}/${screen}`, role, features)).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${t(`search.keywords.${section.id}/${screen}`)}` })),
+    ...screensOf(section.id).filter((screen) => screen !== "soon" && screenAllowed(`${section.id}/${screen}`, role, features)).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${t(`search.keywords.${section.id}/${screen}`)}` })),
   ]);
   const found = entries.filter((entry) => matchesSetting(query, entry.name, entry.keywords));
   const close = () => { onOpenChange(false); setQuery(""); };
@@ -49,7 +49,7 @@ function RootResults({ query, sections, shell, names, onSelect, onDone }: { quer
   if (rows.length === 0) return names.length === 0 ? <p role="status" className="px-1 text-sm text-muted-foreground">{t("search.none")}</p> : null;
   return <SettingsList groups={[{ id: "rows", rows: rows.map((row): SettingsListRow => {
     const base = { id: `result-row-${row.id}`, icon: row.icon, label: row.label };
-    if ("soon" in row) return { ...base, kind: "value", value: t("comingSoon") };
+    if ("soon" in row) return { ...base, kind: "open", value: t("comingSoon"), onSelect: () => { onSelect(`help/soon/${row.id}`); onDone(); } };
     if ("href" in row) return { ...base, kind: "link", href: row.href };
     if ("run" in row) return { ...base, kind: "open", onSelect: () => { onDone(); row.run(); } };
     return { ...base, kind: "open", onSelect: () => { onSelect(row.open); onDone(); } };

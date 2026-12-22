@@ -21,7 +21,7 @@ type Group = { id: string; rows: Row[] };
 
 /**
  * The founder's layout reference, section by section and row by row (22 Dec 2026). A row shows only to a person who may open it, so permissions stay where they
- * are decided and an empty section disappears. A row with nothing behind it yet says "Coming soon" and does nothing. Without `hints` no value is read (search).
+ * are decided and an empty section disappears. A row with nothing behind it yet says "Coming soon" and opens the Coming soon screen. Without `hints` no value is read (search).
  */
 export function useRootRows({ sections, view, shell, hints: needed }: { sections: readonly SettingsSection[]; view: SettingsContext; shell: SettingsShell; hints: boolean }) {
   const t = useTranslations("SettingsDialog"), modes = useTranslations("ComponentsAppearancePicker"), kinds = useTranslations("ComponentsAudienceField"),
@@ -43,7 +43,7 @@ export function useRootRows({ sections, view, shell, hints: needed }: { sections
       { id: "ministry", icon: Building2, show: has("ministry"), open: "ministry", value: shell.audience ? kinds(shell.audience) : undefined },
       { id: "public", icon: AtSign, show: has("ministry"), open: "ministry/public", value: hints.handle ? `@${hints.handle}` : undefined },
       { id: "branding", icon: ImageIcon, show: has("ministry"), open: "ministry/branding" },
-      { id: "locations", icon: MapPin, show: has("ministry"), open: "ministry/locations", value: count(hints.locations) },
+      { id: "locations", icon: MapPin, show: has("ministry"), open: "ministry/locations", value: count(hints.locations || undefined) },
     ] },
     { id: "team", rows: [
       { id: "members", icon: UsersRound, show: has("members"), open: "members", value: count(hints.members) },
@@ -135,7 +135,7 @@ export function SettingsHome({ sections, shell, view, onView, onSection }: { sec
   const { groups, hints } = useRootRows({ sections, view: ministry ? "ministry" : "personal", shell, hints: true });
   const list: SettingsListGroup[] = groups.map((group) => ({ id: group.id, label: group.label, rows: group.rows.map((row): SettingsListRow => {
     const base = { id: row.id, icon: row.icon, label: row.label, destructive: destructive.has(row.id), chevron: true };
-    if ("soon" in row) return { ...base, kind: "value", value: t("comingSoon") };
+    if ("soon" in row) return { ...base, kind: "open", value: t("comingSoon"), onSelect: () => onSection(`help/soon/${row.id}`) };
     if ("href" in row) return { ...base, kind: "link", href: row.href };
     if ("run" in row) return { ...base, kind: "open", disabled: shell.signingOut, onSelect: row.run };
     return { ...base, kind: "open", value: row.value, onSelect: () => onSection(row.open) };
