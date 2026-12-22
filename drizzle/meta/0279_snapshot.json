@@ -1,6 +1,6 @@
 {
-  "id": "a89e57b7-e578-40de-9d1d-866a05c10c26",
-  "prevId": "876fb3b2-5fba-4f65-ac36-6a4533d500ad",
+  "id": "46ee5eef-1d9d-458e-ac19-1ad932f8507b",
+  "prevId": "8606c64e-09bb-4873-94c8-d023c28a7d5a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -39670,6 +39670,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pin_check": {
+          "name": "pin_check",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -39751,7 +39758,7 @@
         },
         "ministry_location_pin": {
           "name": "ministry_location_pin",
-          "value": "(\"ministry_locations\".\"latitude\" is null) = (\"ministry_locations\".\"longitude\" is null) and coalesce(\"ministry_locations\".\"latitude\" between -90 and 90, true) and coalesce(\"ministry_locations\".\"longitude\" between -180 and 180, true)"
+          "value": "(\"ministry_locations\".\"latitude\" is null) = (\"ministry_locations\".\"longitude\" is null) and coalesce(\"ministry_locations\".\"latitude\" between -90 and 90, true) and coalesce(\"ministry_locations\".\"longitude\" between -180 and 180, true) and (not \"ministry_locations\".\"pin_check\" or \"ministry_locations\".\"latitude\" is not null)"
         }
       },
       "isRLSEnabled": false
