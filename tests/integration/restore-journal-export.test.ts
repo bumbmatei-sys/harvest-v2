@@ -58,13 +58,26 @@ it("leaves rows another export holds, so two runs at once never lose one", async
 });
 
 it("removes records after 30 days whether or not they were exported, in the daily retention run", async () => {
-  await add("synthetic-old", 31); await add("synthetic-thirty", 30); await add("synthetic-recent", 29); await add("synthetic-today");
+  await add("synthetic-old", 45); await add("synthetic-thirty-one", 31); await add("synthetic-thirty", 30); await add("synthetic-today");
   const lines: string[] = [];
   const code = await runRetentionWorker("run", { NODE_ENV: "test", RETENTION_JOBS_ENABLED: "1", WORKER_DATABASE_URL: f.workerURL }, createPool,
     { log: (line: string) => lines.push(line), error: (line: string) => lines.push(line) });
   expect(code, lines.join("\n")).toBe(0);
   expect(JSON.parse(lines[0]).restoreRecordsRemoved).toBe(2);
-  expect(await left()).toEqual(["synthetic-recent", "synthetic-today"]);
+  expect(await left()).toEqual(["synthetic-thirty", "synthetic-today"]);
+});
+
+it("reports a failed removal, still watches the other rules, and fails the run", async () => {
+  await f.admin.query("alter function public.restore_journal_expire() rename to restore_journal_expire_away");
+  const lines: string[] = [];
+  try {
+    const code = await runRetentionWorker("run", { NODE_ENV: "test", RETENTION_JOBS_ENABLED: "1", WORKER_DATABASE_URL: f.workerURL }, createPool,
+      { log: (line: string) => lines.push(line), error: (line: string) => lines.push(line) });
+    expect(code).toBe(1);
+    const output = JSON.parse(lines[0]);
+    expect(output.runs).toContainEqual(expect.objectContaining({ rule: "restore_journal_expiry", errorCode: "database_error" }));
+    expect(output.rules.length).toBeGreaterThan(0);
+  } finally { await f.admin.query("alter function public.restore_journal_expire_away() rename to restore_journal_expire"); }
 });
 
 it("is closed to the application and to anything that is not the worker login", async () => {
