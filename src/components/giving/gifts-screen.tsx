@@ -181,7 +181,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
       ]} /></div>}
     </div>
 
-    <div className="hidden phone-list:block [[data-unified-phone]_&]:pt-2" data-gifts-phone="">
+    <div className="hidden phone-list:block" data-gifts-phone="">
       {state === "error" ? failed : state === "loading" ? <div className="flex justify-center py-8"><Spinner label={t("loading")} /></div>
         : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={destination} label={t("listLabel")} onOpen={setOpen} />{loadMore}</div> : phoneList && empty}
     </div>

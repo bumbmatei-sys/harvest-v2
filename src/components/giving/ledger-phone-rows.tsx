@@ -20,7 +20,7 @@ import { recordChevron, recordDetail, recordRow, recordTile, recordTitle } from 
 import { HomeGroup } from "@/components/home/home-group";
 import { joinParts } from "@/lib/social/join";
 import { formatCents } from "@/lib/fundraising";
-import { dayDate, signedCents, type LedgerEntry } from "@/lib/ministry-ledger";
+import { dayDate, signedCents, withMinus, type LedgerEntry } from "@/lib/ministry-ledger";
 
 export const ledgerIcon = { gift: Gift, reversal: Undo2, expense: Receipt } as const;
 
@@ -50,7 +50,7 @@ export function LedgerPhoneRows({ entries, title, caption, label, group, onOpen 
                 </ItemContent>
                 <ItemActions className="shrink-0 flex-col items-end gap-1">
                   <span className={cn("text-xs tabular-nums", incoming && !entry.voidedAt && "text-success", entry.voidedAt && "text-muted-foreground line-through")}>
-                    {incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : formatCents(signed, entry.currency, locale)}
+                    {incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : withMinus(formatCents(signed, entry.currency, locale))}
                   </span>
                   {entry.voidedAt && <StatusBadge tone="neutral" label={t("voided")} />}
                 </ItemActions>

@@ -5,7 +5,7 @@ import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
-import { Coins, Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { Coins, Download, Ellipsis, FolderKanban, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -163,6 +163,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
         <PhoneMoreSheet title={t("title")} label={t("moreActions")} actions={[
           { id: "filters", label: t("filters"), icon: SlidersHorizontal, checked: Boolean(filters.from || filters.to || filters.category || filters.campaignId) || undefined, onSelect: () => document.querySelector<HTMLElement>("main [data-ledger-filters]")?.click() },
           { id: "export", label: t("export"), icon: Download, href: exportHref },
+          { id: "projects", label: t("byProject"), icon: FolderKanban, href: `/workspaces/${tenantId}/giving/ledger?view=projects`, hidden: campaigns.length === 0 },
           ...(currencies.length > 1 && chartCurrency ? currencies.map((code) => ({ id: `currency-${code}`, label: code, icon: Coins, checked: chartCurrency === code, onSelect: () => setCurrency(code) })) : []),
         ]} />
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
@@ -182,7 +183,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
-      <div {...phoneListSlot("chips")} className="[[data-unified-phone]_&]:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:gap-4 [[data-unified-phone]_&]:pt-2">{unified && chartTotal && <LedgerBalancePanel total={chartTotal} />}<ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
+      <div {...phoneListSlot("chips")} className="[[data-unified-phone]_&]:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:gap-4">{unified && chartTotal && <LedgerBalancePanel total={chartTotal} />}<ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
       <div {...phoneListSlot("chips-end")}>{filterButton}</div>
       {/* Only when a filter is set, as the CRM list: an empty place would add a row gap above the count. */}
       {(filters.from || filters.to || filters.category || filters.campaignId) && <div {...phoneListSlot("filters")}>{chips}</div>}

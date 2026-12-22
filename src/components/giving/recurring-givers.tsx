@@ -10,6 +10,7 @@ import {
   CalendarClock,
   CalendarX,
   HandCoins,
+  Heart,
   ListFilter,
   MoreHorizontal,
   Plus,
@@ -230,10 +231,10 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
           <PhoneMoreSheet title={t("recurring.title")} actions={statusOptions.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
           <PhoneRoundButton label={t("recurring.add")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
-        <div {...phoneListSlot("chips")}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
+        {(!unifiedPhone || statusFilter.length > 0) && <div {...phoneListSlot("chips")}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
           { id: "all", label: t("recurring.all"), active: !statusFilter.length, onSelect: () => setStatusFilter([]) },
           ...statusFilter.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), active: true, onSelect: () => toggleStatus(status) })),
-        ] : phoneChips} /></div>
+        ] : phoneChips} /></div>}
         <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("recurring.phoneCount", { count: rows.length })}</span></p>
       </div>
       <Card className="w-full phone-list:gap-0 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none">
@@ -324,7 +325,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                   return (
                     <div key={schedule.id} role="listitem" data-recurring-row={schedule.id}>
                       <Item size="sm" variant="outline" className={recordRow}>
-                        <AppTile app={{ icon: CalendarClock, tone: "rose" }} className={recordTile} />
+                        <AppTile app={{ icon: Heart, tone: "rose" }} className={recordTile} />
                         <ItemContent className="min-w-0 flex-1 gap-0.5">
                           <ItemTitle className={recordTitle}>
                             {schedule.contactId ? (
@@ -400,7 +401,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 return (
                   <div key={`${due.recurrenceId}:${due.dueOn}`} role="listitem" data-expected-row={due.dueOn}>
                     <Item size="sm" variant="outline" className={recordRow}>
-                      <AppTile app={{ icon: HandCoins, tone: "rose" }} className={recordTile} />
+                      <AppTile app={{ icon: Heart, tone: "rose" }} className={recordTile} />
                       <ItemContent className="min-w-0 flex-1 gap-0.5">
                         <ItemTitle className={recordTitle}>{name}</ItemTitle>
                         <ItemDescription className={recordDetail}>{t("recurring.dueLine", { date: day(due.dueOn), amount: formatCents(schedule.amountCents, schedule.currency, locale) })}</ItemDescription>

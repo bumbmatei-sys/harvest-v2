@@ -126,7 +126,8 @@ test("Giving tool lists on unified phone: Fundraising and Recurring flat rows, c
 
   // The status filters sit in •••; All clears the picked one.
   const chips = main.getByRole("navigation", { name: "Status" });
-  await expect(chips.getByRole("button")).toHaveText(["All"]);
+  // Only one choice until a filter is picked, so no chip row.
+  await expect(chips).toHaveCount(0);
   await main.locator("[data-phone-more]").click();
   await page.getByRole("dialog").getByRole("button", { name: "Ended" }).click();
   await expect(recList).toBeHidden();

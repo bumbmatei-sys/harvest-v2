@@ -11,9 +11,13 @@ import {
   ChevronRight,
   Eye,
   HandCoins,
+  Heart,
+  Archive,
+  CircleDot,
+  Lock,
+  PencilLine,
   ListFilter,
   MoreHorizontal,
-  PiggyBank,
   Plus,
   Search,
 } from "lucide-react";
@@ -90,6 +94,8 @@ const fundraisingTone: Record<Status, "neutral" | "success" | "warning"> = {
   closed: "warning",
   archived: "neutral",
 };
+
+const statusIcon = { draft: PencilLine, published: CircleDot, closed: Lock, archived: Archive } as const;
 
 function StatusBadge({
   status,
@@ -235,7 +241,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("phoneSearch")} aria-label={t("search")} /></InputGroup>
       </div>
       {(canManage || unifiedPhone) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-        <PhoneMoreSheet title={t("title")} actions={fundraisingStatuses.map((status) => ({ id: status, label: label(status), checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
+        <PhoneMoreSheet title={t("title")} actions={fundraisingStatuses.map((status) => ({ id: status, label: label(status), icon: statusIcon[status], checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
         {canManage && <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}</div>}
       <div {...phoneListSlot("chips")}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
         { id: "all", label: t("chipAll"), active: !statusFilter.length && !recent, onSelect: () => { setStatusFilter([]); setRecent(false); } },
@@ -253,7 +259,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
               <div key={row.id} role="listitem" data-fundraising-row={row.id}>
                 <Item size="sm" variant="outline" asChild className={recordRow}>
                   <Link href={`${root}/${row.id}`}>
-                    <AppTile app={{ icon: PiggyBank, tone: "rose" }} className={recordTile} />
+                    <AppTile app={{ icon: Heart, tone: "rose" }} className={recordTile} />
                     <ItemContent className="min-w-0 flex-1 gap-0.5">
                       <ItemTitle className={recordTitle}>{row.title}</ItemTitle>
                       <ItemDescription className={recordDetail}>
