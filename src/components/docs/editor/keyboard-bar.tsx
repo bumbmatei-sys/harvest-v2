@@ -45,7 +45,10 @@ export function KeyboardBar({ editor, onPlus }: { editor: Editor; onPlus: () => 
     follow();
     editor.on("selectionUpdate", follow); editor.on("update", follow);
     window.addEventListener("resize", follow);
-    return () => { cancelAnimationFrame(frame); editor.off("selectionUpdate", follow); editor.off("update", follow); window.removeEventListener("resize", follow); scroller.style.paddingBottom = ""; };
+    // Also when the text or the space around it changes size after the keystroke (a late layout, a new line wrap).
+    const sizes = new ResizeObserver(follow);
+    sizes.observe(scroller); sizes.observe(editor.view.dom);
+    return () => { sizes.disconnect(); cancelAnimationFrame(frame); editor.off("selectionUpdate", follow); editor.off("update", follow); window.removeEventListener("resize", follow); scroller.style.paddingBottom = ""; };
   }, [editor, focused, offset]);
   if (!focused) return null;
   return <div ref={bar} data-docs-keyboard-bar className="fixed inset-x-0 z-40 border-t bg-card pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] shadow-[0_-2px_8px_color-mix(in_srgb,var(--shadow-color,black)_8%,transparent)] lg:hidden"

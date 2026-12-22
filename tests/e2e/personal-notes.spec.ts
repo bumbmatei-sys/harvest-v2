@@ -114,12 +114,21 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
 
   // A narrow phone with the keyboard open: the line being typed stays above the formatting row.
   await page.setViewportSize({ width: 320, height: 420 });
+  // Typing starts once the smaller screen has laid out, as it would for a person.
+  await page.waitForFunction(() => new Promise<boolean>((done) => { const height = () => document.querySelector("[data-docs-scroll]")?.clientHeight, before = height(); setTimeout(() => done(innerHeight === 420 && before === height()), 300); }));
   await body.locator("p").last().click();
   await page.keyboard.press("End");
   for (let line = 0; line < 6; line += 1) { await page.keyboard.press("Enter"); await page.keyboard.type(`line ${line}`); }
   await expect(body.locator("p").last(), "the six lines are typed at the end of the note").toHaveText("line 5");
-  const bar = page.locator("[data-docs-keyboard-bar]");
-  await expect.poll(async () => { const last = (await body.locator("p").last().boundingBox())!; return (await bar.boundingBox())!.y - (last.y + last.height); }).toBeGreaterThanOrEqual(0);
+  // On failure the message says where everything was.
+  await expect(async () => {
+    const state = await page.evaluate(() => {
+      const scroller = document.querySelector<HTMLElement>("[data-docs-scroll]")!, paragraphs = [...scroller.querySelectorAll("p")];
+      return { gap: document.querySelector("[data-docs-keyboard-bar]")!.getBoundingClientRect().top - paragraphs.at(-1)!.getBoundingClientRect().bottom, barY: document.querySelector("[data-docs-keyboard-bar]")!.getBoundingClientRect().top,
+        scrollTop: scroller.scrollTop, height: scroller.clientHeight, content: scroller.scrollHeight, focused: document.activeElement?.tagName + " " + (document.activeElement?.getAttribute("aria-label") ?? ""), paragraphs: paragraphs.map((item) => item.textContent) };
+    });
+    expect(state.gap, JSON.stringify(state)).toBeGreaterThanOrEqual(0);
+  }).toPass({ timeout: 30_000 });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
 
@@ -358,6 +367,34 @@ test("Notes on desktop: a long folder name is shortened and the four pills stay 
     expect(Math.abs(first.y - last.y), `${width} one line`).toBeLessThan(2);
     await page.screenshot({ path: `audit-shots/personal-notes-pills-${width}.png` });
   }
+});
+
+test("Notes on desktop: Back while still saving updates the list", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/account/notes");
+  const headers = { Origin: new URL(page.url()).origin };
+  expect((await page.request.post("/api/account/notes", { headers, data: { action: "note", title: "Before", body: "text" } })).ok()).toBe(true);
+  await page.reload();
+  const pane = page.locator("[data-notes-pane]"), editor = page.locator("[data-note-editor]");
+  await pane.locator("[data-note-row]").filter({ hasText: "Before" }).click();
+  await expect(editor.getByRole("textbox", { name: "Note text" })).toBeVisible();
+  let release = () => {}, held = false;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/account/notes", async (route) => {
+    if (route.request().method() === "POST" && !held) { held = true; await gate; }
+    await route.continue();
+  });
+  await editor.getByRole("textbox", { name: "Title" }).fill("After");
+  await expect.poll(() => held).toBe(true);
+  await page.goBack();
+  // The guard saves first; either way the list ends with the new title.
+  release();
+  const stay = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  if (await stay.isVisible()) await stay.getByRole("button", { name: "Leave" }).click();
+  await expect(page).toHaveURL(/\/account\/notes$/);
+  await expect(pane.locator("[data-note-row]").filter({ hasText: "After" })).toHaveCount(1);
 });
 
 // "New note" right after a new note must start a second note, never write over the first (the first save only changes the address).
