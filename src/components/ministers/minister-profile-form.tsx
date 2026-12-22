@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -20,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { languageName } from "@/lib/discover-ui";
 import { availabilityDays, blankMinisterProfile, countryCodes, dayAfter, languageCodes, listingProblems, ministerAvailabilities, ministerLimits, ministerProfileInput,
   ministerRoles, ministerTerms, ministerVisibilities, type MinisterProfile, type MinisterProfileInput } from "@/lib/minister-profile";
@@ -36,7 +38,7 @@ const chips = "flex w-full flex-wrap justify-start";
  * fields others get. There is no field for a phone, email, address or calendar.
  */
 export function MinisterProfileForm({ initial, name, photo, today }: { initial: MinisterProfile | null; name: string; photo: string | null; today: string }) {
-  const t = useTranslations("MinisterProfile"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter(), hydrated = useHydrated();
+  const t = useTranslations("MinisterProfile"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter(), hydrated = useHydrated(), phone = useIsMobile();
   const [draft, setDraft] = useState<MinisterProfileInput>(() => initial ? toInput(initial) : blankMinisterProfile(name));
   const [exists, setExists] = useState(initial !== null), [skills, setSkills] = useState(draft.skills.join(", "));
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [preview, setPreview] = useState(false);
@@ -72,6 +74,7 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
     setDraft(blankMinisterProfile(name)); setSkills(""); setExists(false); setConfirmed(false); setDone(false); router.refresh();
   }
 
+  const card = <MinisterCard minister={{ ...current(), displayName: draft.displayName || name, photo: draft.showPhoto ? photo : null }} />;
   const section = (title: string, children: React.ReactNode) => <Card className="py-4"><CardContent className="space-y-4 px-4">
     <h2 className="text-sm font-medium">{title}</h2>{children}</CardContent></Card>;
   const toggle = (id: string, label: string, checked: boolean, onChange: (on: boolean) => void) => <label htmlFor={id} className="flex min-h-11 items-center justify-between gap-3 text-sm">
@@ -146,10 +149,16 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
         </div>
       </div>
     </fieldset>
-    <PhoneSheet open={preview} onOpenChange={setPreview}>
+    {/* The drawer on a phone; a dialog on a wide screen. */}
+    {phone ? <PhoneSheet open={preview} onOpenChange={setPreview}>
       <PhoneSheetContent title={t("preview")} closeLabel={shell("phoneBack")} className="mx-auto max-h-[90dvh] max-w-md" data-minister-preview="">
-        <div className="min-h-0 overflow-y-auto pb-2"><MinisterCard minister={{ ...current(), displayName: draft.displayName || name, photo: draft.showPhoto ? photo : null }} /></div>
+        <div className="min-h-0 overflow-y-auto pb-2">{card}</div>
       </PhoneSheetContent>
-    </PhoneSheet>
+    </PhoneSheet> : <Dialog open={preview} onOpenChange={setPreview}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined} data-minister-preview="">
+        <DialogHeader><DialogTitle>{t("preview")}</DialogTitle></DialogHeader>
+        {card}
+      </DialogContent>
+    </Dialog>}
   </form>;
 }

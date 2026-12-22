@@ -20,7 +20,7 @@ export default async function WorkspaceMinisters({ params }: { params: Promise<{
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "contacts:read")) return <AccessState />;
   const t = await getTranslations("Ministers");
-  return <div className="space-y-4">
+  return <div className="mx-auto w-full max-w-5xl space-y-4">
     <h1 className="text-2xl font-semibold">{t("title")}</h1>
     <MinisterDirectory base={`/api/workspaces/${tenantId}/ministers`} canShortlist={can(workspace.role, "contacts:write")} signInHref="/sign-in" />
   </div>;

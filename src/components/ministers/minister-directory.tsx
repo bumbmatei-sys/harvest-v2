@@ -75,6 +75,8 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref }: { 
   }, [load, name]);
 
   const photo = (minister: MinisterListing) => minister.hasPhoto ? `${base}/${minister.id}/photo` : null;
+  // On a wide screen the first result is open until another is chosen, so the space beside the list is never an empty box.
+  const current = desktop && typeof page !== "string" ? page.items.find((item) => item.id === selected?.id) ?? page.items[0] ?? null : selected;
   const place = (minister: MinisterListing) => [minister.region, minister.country && regionName(minister.country, locale)].filter(Boolean).join(", ");
   const active = Object.values(filters).filter(Boolean).length;
   const sorted = (codes: readonly string[], label: (code: string) => string) => (hydrated ? codes : []).map((code) => [code, label(code)] as const).sort((a, b) => a[1].localeCompare(b[1], locale));
@@ -83,21 +85,21 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref }: { 
     const on = !minister.shortlisted;
     const response = await fetch(`${base}/${minister.id}/shortlist`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shortlisted: on }) }).catch(() => null);
     if (!response?.ok) { notify.error(t("failed")); return; }
-    setSelected((current) => current?.id === minister.id ? { ...current, shortlisted: on } : current);
+    setSelected((chosen) => chosen?.id === minister.id ? { ...chosen, shortlisted: on } : chosen);
     setPage((current) => typeof current === "string" ? current : { ...current, items: current.items.map((item) => item.id === minister.id ? { ...item, shortlisted: on } : item) });
   }
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const response = await fetch(`${base}/${selected!.id}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) }).catch(() => null);
+    const response = await fetch(`${base}/${current!.id}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) }).catch(() => null);
     if (!response?.ok) { notify.error(t("failed")); return; }
     setReporting(false); setReport({ reason: ministerReportReasons[0], note: "" }); notify.success(t("reported"));
   }
 
-  const detail = selected && <div className="space-y-4" data-minister-detail="">
-    <MinisterCard minister={{ ...selected, photo: photo(selected) }} />
+  const detail = current && <div className="space-y-4" data-minister-detail="">
+    <MinisterCard minister={{ ...current, photo: photo(current) }} />
     <div className="flex flex-wrap gap-3">
-      {canShortlist && <Button type="button" variant={selected.shortlisted ? "default" : "outline"} className="min-h-11" aria-pressed={selected.shortlisted} onClick={() => void shortlist(selected)}>
-        <Bookmark aria-hidden="true" className={cn(selected.shortlisted && "fill-current")} />{t(selected.shortlisted ? "shortlisted" : "shortlist")}</Button>}
+      {canShortlist && <Button type="button" variant="outline" className="min-h-11" aria-pressed={current.shortlisted} onClick={() => void shortlist(current)}>
+        <Bookmark aria-hidden="true" className={cn(current.shortlisted && "fill-current")} />{t(current.shortlisted ? "shortlisted" : "shortlist")}</Button>}
       <Button type="button" variant="ghost" className="min-h-11 text-muted-foreground" onClick={() => setReporting(true)}><Flag aria-hidden="true" />{t("report")}</Button>
     </div>
   </div>;
@@ -112,7 +114,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref }: { 
     <Checkbox id={`ministers-${id}`} checked={filters[id]} onCheckedChange={(on) => setFilters({ ...filters, [id]: on === true })} />{label}</label>;
 
   return <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6" data-minister-directory="">
-    <section aria-label={t("title")} className="space-y-3 lg:border-e lg:pe-4">
+    <section aria-label={t("title")} className="space-y-3 lg:min-h-[calc(100dvh-10rem)] lg:border-e lg:pe-4">
       <div className="flex items-center gap-2">
         <InputGroup className="h-11 flex-1">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
@@ -123,9 +125,9 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref }: { 
       {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
         : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>
         : page.items.length === 0 ? <EmptyState icon={UserRound} title={t("empty")} size="compact" />
-        : <ItemGroup aria-label={t("results")} data-minister-results="">
-          {page.items.map((minister) => <div key={minister.id} role="listitem"><Item asChild size="sm" variant={selected?.id === minister.id ? "muted" : "default"} className="min-h-16 flex-nowrap">
-            <button type="button" className="w-full text-start" aria-current={selected?.id === minister.id || undefined} onClick={() => setSelected(minister)}>
+        : <ItemGroup aria-label={t("results")} data-minister-results="" className="-mx-2">
+          {page.items.map((minister) => <div key={minister.id} role="listitem"><Item asChild size="sm" variant="default" className={cn("min-h-16 flex-nowrap px-2", current?.id === minister.id && desktop && "bg-selected")}>
+            <button type="button" className="w-full text-start" aria-current={current?.id === minister.id || undefined} onClick={() => setSelected(minister)}>
               <ItemMedia><Avatar aria-hidden="true" className="size-11">{photo(minister) && <AvatarImage src={photo(minister)!} alt="" />}<AvatarFallback>{memberInitials(minister.displayName)}</AvatarFallback></Avatar></ItemMedia>
               <ItemContent className="min-w-0 flex-1">
                 <ItemTitle className="w-full truncate">{minister.displayName}</ItemTitle>
@@ -137,7 +139,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref }: { 
         </ItemGroup>}
       {typeof page !== "string" && page.next && <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => void load(page)}>{t("more")}</Button>}
     </section>
-    {desktop ? <section aria-label={t("profile")} className="max-w-xl">{detail ?? <EmptyState icon={UserRound} title={t("choose")} />}</section>
+    {desktop ? <section aria-label={t("profile")} className="mx-auto w-full max-w-xl">{detail ?? <EmptyState icon={UserRound} title={t("choose")} />}</section>
       : <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent showCloseButton={false} aria-describedby={undefined} className={cn("flex flex-col gap-0 overflow-hidden p-0", phoneFormDialog, "max-lg:pt-0")}>
           <DialogTitle className="sr-only">{selected?.displayName}</DialogTitle>

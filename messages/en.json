@@ -13310,7 +13310,7 @@
     "availabilities": {
       "available": "Available",
       "limited": "Limited",
-      "not_accepting": "Not accepting"
+      "not_accepting": "Not accepting invitations"
     },
     "confirmUntil": "Confirmed until",
     "until": "{state} until {date}",
