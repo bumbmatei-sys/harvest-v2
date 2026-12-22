@@ -199,6 +199,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "newsletterAudience", group: "newsletter", mode: "public", label: "audience", icon: ContactRound, path: "/newsletter/audience", match: under("/newsletter/audience"), permission: "newsletter:read", feature: "newsletter" },
   { id: "signupForms", group: "newsletter", mode: "public", label: "signupForms", icon: ClipboardPen, path: "/newsletter/forms", match: under("/newsletter/forms"), permission: "newsletter:manage", feature: "newsletter" },
   { id: "newsletterSender", group: "newsletter", mode: "public", label: "newsletterSender", icon: ShieldCheck, path: "/newsletter/sender", match: under("/newsletter/sender"), permission: "newsletter:delivery", feature: "newsletter" },
+  // The Website tool's first screen on phones (founder's navigation reference): its three pages as rows. The desktop keeps them in the sidebar.
+  { id: "websiteHub", group: "website", mode: "public", label: "website", icon: Globe, path: "/site", match: under("/site"), permission: "blog:manage", feature: "blog", phoneOnly: true },
   { id: "linkInBio", group: "website", mode: "public", label: "linkInBio", icon: Link2, path: "/link-in-bio", match: under("/link-in-bio"), permission: "bio:manage", feature: "linkInBio" },
   { id: "articles", group: "website", mode: "public", label: "articles", icon: Newspaper, path: "/blog", match: under("/blog"), permission: "blog:manage", feature: "blog" },
   { id: "website", group: "website", mode: "public", status: "planned", label: "websiteBuilder", icon: LayoutTemplate, path: "/website", match: under("/website") },

@@ -10566,6 +10566,20 @@
       "switch": "Run {name}"
     }
   },
+  "WebsiteHub": {
+    "title": "Website",
+    "search": "Search website…",
+    "show": "Show",
+    "publicPage": "Public ministry page",
+    "linkInBio": "Link in Bio",
+    "journal": "Journal",
+    "published": "Published",
+    "draft": "Draft",
+    "notPublished": "Not published",
+    "articles": "{count, plural, one {# article} other {# articles}}",
+    "viewPage": "View public page",
+    "noMatch": "Nothing matches."
+  },
   "Catalog": {
     "coursesTitle": "Courses",
     "phoneCaption": "{kind} · {visibility}",

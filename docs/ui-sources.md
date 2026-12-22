@@ -1989,3 +1989,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 ### Area 4 match: People and Inbox on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+### Website screen (22 Dec 2026)
+
+No new kit item. Layout source: `nav-reference.html` (the Website tool screen). `src/components/website/website-hub.tsx` composes `PhoneListHead`, the shadcn `Input`, `ChipRow`, `ToolRows`, `PhoneMoreSheet` and `EmptyState`.

@@ -53,7 +53,7 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "content", label: "navContent", pages: [{ id: "socialPublish", screen: "phone" }, "newsletterCampaigns", "articles", "ads", "newsletterSender", { id: "discover", screen: "phone" }] },
     { id: "calendar", label: "calendar", pages: ["planner"] },
     { id: "pages", label: "navPages", // The Ministry page opens first; Link in bio is an editor that takes the sidebar over, reached from the page title's dropdown (the header stays).
-    pages: ["churchProfile", "linkInBio"] },
+    pages: [{ id: "websiteHub", screen: "phone" }, "churchProfile", "linkInBio"] },
     { id: "analytics", label: "phoneAnalytics", pages: [{ id: "socialDashboard", screen: "phone", label: "navSocialDashboard" }, { id: "newsletterDashboard", screen: "phone", label: "navNewsletterDashboard" },
       { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
   ] },
