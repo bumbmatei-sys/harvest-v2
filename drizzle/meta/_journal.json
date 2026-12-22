@@ -1828,6 +1828,20 @@
       "when": 1797930034345,
       "tag": "0271_community_dm_locks",
       "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1797932599909,
+      "tag": "0272_deleted_accounts_stay_deleted",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1797932600909,
+      "tag": "0273_deleted_accounts_stay_deleted_2",
+      "breakpoints": true
     }
   ]
 }
