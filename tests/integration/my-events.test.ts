@@ -1,0 +1,136 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { emptyBioDefinition } from "../../src/lib/link-in-bio";
+import { createCommunity } from "../../src/server/communities";
+import { communityReplay } from "../../src/server/community-extras";
+import { rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
+import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
+import { listMyEvents, myEventCalendarFile } from "../../src/server/my-events";
+import { rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
+import { withUser } from "../../src/server/tenancy";
+import { testDatabase } from "../database";
+import { noNetwork, seedPeople } from "./social-layer-fixture";
+
+vi.mock("server-only", () => ({}));
+let f: Awaited<ReturnType<typeof testDatabase>>;
+let people: Awaited<ReturnType<typeof seedPeople>>;
+let circle: string;
+const handle = "my-events-test";
+const when = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+async function event(title: string, over: Record<string, unknown> = {}) {
+  const id = randomUUID();
+  await saveEvent(f.db, people.owner, people.tenant, id, { version: 0, title, description: "Worship and lunch.", timeZone: "America/New_York",
+    startsAt: when(600), endsAt: when(700), capacity: 40, joinUrl: null, location: "12 Synthetic Street", reminderMinutes: 60, ...over });
+  await transitionEvent(f.db, people.owner, people.tenant, id, { action: "publish", version: 1 });
+  return id;
+}
+async function listed(id: string, showLocation = true) {
+  return (await setEventPublicPage(f.db, people.owner, people.tenant, id, { listed: true, online: false, showLocation })).slug!;
+}
+const titles = async (user: string) => (await listMyEvents(f.db, user))!.map((item) => item.title);
+const item = async (user: string, id: string) => (await listMyEvents(f.db, user))!.find((entry) => entry.eventId === id);
+
+beforeAll(async () => {
+  noNetwork();
+  vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
+  vi.stubEnv("HARVEST_EVENT_CHECKINS", "1");
+  f = await testDatabase({ migrationOwner: true });
+  people = await seedPeople(f, "myev");
+  const page = await getBioPage(f.db, people.owner, people.tenant);
+  const saved = await saveBioDraft(f.db, people.owner, people.tenant, { version: page.version, handle, definition: { ...emptyBioDefinition("Open Fields Ministry"),
+    blocks: [{ type: "link", id: "link0001", hidden: false, tab: "home", label: "Watch", url: "https://example.org/watch", icon: null }] } });
+  // Publishing needs a ready photo, as the editor produces it.
+  const file = randomUUID();
+  await f.admin.query("insert into bio_files(id,tenant_id,page_id,key,kind,name,mime,size,checksum,status) values($1,$2,$3,$4,'photo','p.png','image/png',10,$5,'ready')",
+    [file, people.tenant, page.id, `workspaces/${people.tenant}/bio/${page.id}/files/${file}`, "c".repeat(64)]);
+  await withUser(f.db, people.owner, (tx) => tx.execute(sql`select public.bio_photo_operate(${people.tenant}::uuid, 'set', ${file}::uuid, ${JSON.stringify({ version: saved.version, kind: "photo" })}::jsonb)`));
+  await transitionBioPage(f.db, people.owner, people.tenant, { action: "publish", version: (await getBioPage(f.db, people.owner, people.tenant)).version });
+  circle = (await createCommunity(f.db, people.owner, people.tenant, { name: "Events circle", slug: "my-events-circle" })).id;
+  await f.admin.query("update communities set status='published' where id=$1", [circle]);
+  await f.admin.query("insert into community_memberships (tenant_id,community_id,user_id,status) values ($1,$2,$3,'active')", [people.tenant, circle, people.member]);
+  await f.admin.query(`insert into entitlements (tenant_id,id,user_id,resource_type,resource_id,source) values ($1,$2,$3,'community',$4,'admin_grant')`,
+    [people.tenant, randomUUID(), people.member, circle]);
+}, 240_000);
+afterAll(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await f?.close(); });
+
+describe("my events", () => {
+  it("lists a public registration from a ministry the person never joined, with only what the public page shows", async () => {
+    const id = await event("Open lunch"), slug = await listed(id, false);
+    await rsvpPublicEvent(f.db, people.outsider, handle, slug, { state: "going" });
+    const mine = await item(people.outsider, id);
+    expect(mine).toMatchObject({ tenantId: people.tenant, title: "Open lunch", rsvp: "going", status: "published", location: null,
+      hostName: "Open Fields Ministry", communitySlug: null, publicPath: `/l/${handle}/events/${slug}`, passPath: null,
+      calendarPath: `/api/account/events/${people.tenant}/${id}/calendar`, reminderMinutes: 60, replay: null });
+    expect(Date.parse(mine!.remindAt!)).toBe(Date.parse(mine!.startsAt) - 3_600_000);
+    // Nobody else sees it, and it gives no membership.
+    expect(await titles(people.viewer)).toEqual([]);
+    const file = await myEventCalendarFile(f.db, people.outsider, people.tenant, id);
+    expect(file.headers.get("content-type")).toContain("text/calendar");
+    expect(file.headers.get("cache-control")).toBe("private, no-store");
+    const ics = await file.text();
+    expect(ics).toContain("SUMMARY:Open lunch");
+    expect(ics).not.toContain("Synthetic Street");
+    await expect(myEventCalendarFile(f.db, people.viewer, people.tenant, id)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("drops a declined or unlisted public registration and keeps a cancelled one as cancelled", async () => {
+    const declined = await event("Declined picnic"), declinedSlug = await listed(declined);
+    await rsvpPublicEvent(f.db, people.outsider, handle, declinedSlug, { state: "going" });
+    await rsvpPublicEvent(f.db, people.outsider, handle, declinedSlug, { state: "not_going" });
+    const hidden = await event("Hidden picnic"), hiddenSlug = await listed(hidden);
+    await rsvpPublicEvent(f.db, people.outsider, handle, hiddenSlug, { state: "going" });
+    expect(await titles(people.outsider)).toContain("Hidden picnic");
+    await setEventPublicPage(f.db, people.owner, people.tenant, hidden, { listed: false, online: false, showLocation: true });
+    const cancelled = await event("Cancelled picnic"), cancelledSlug = await listed(cancelled);
+    await rsvpPublicEvent(f.db, people.outsider, handle, cancelledSlug, { state: "going" });
+    await transitionEvent(f.db, people.owner, people.tenant, cancelled, { action: "cancel", version: 2 });
+    const mine = await titles(people.outsider);
+    expect(mine).not.toContain("Declined picnic");
+    expect(mine).not.toContain("Hidden picnic");
+    expect((await item(people.outsider, cancelled))).toMatchObject({ status: "cancelled", remindAt: null, publicPath: null });
+  });
+
+  it("lists a member's community registration with its community and pass, until access ends", async () => {
+    const id = await event("Circle night");
+    await setEventPlacement(f.db, people.owner, people.tenant, id, circle, true);
+    await rsvpEvent(f.db, people.member, people.tenant, id, { state: "going", expectedVersion: 0 });
+    expect(await item(people.member, id)).toMatchObject({ hostName: "Events circle", communitySlug: "my-events-circle", location: "12 Synthetic Street",
+      passPath: `/api/workspaces/${people.tenant}/events/${id}/pass`, publicPath: null });
+    await f.admin.query("update community_memberships set status='left' where community_id=$1 and user_id=$2", [circle, people.member]);
+    expect(await item(people.member, id)).toBeUndefined();
+    await expect(myEventCalendarFile(f.db, people.member, people.tenant, id)).rejects.toMatchObject({ status: 404 });
+    await f.admin.query("update community_memberships set status='active' where community_id=$1 and user_id=$2", [circle, people.member]);
+  });
+
+  it("offers the replay of a past community event the person registered for", async () => {
+    const id = await event("Replayed night");
+    await setEventPlacement(f.db, people.owner, people.tenant, id, circle, true);
+    await rsvpEvent(f.db, people.member, people.tenant, id, { state: "going", expectedVersion: 0 });
+    await f.admin.query("update events set starts_at=now()-interval '3 hours', ends_at=now()-interval '2 hours' where id=$1", [id]);
+    await communityReplay(f.db, people.owner, "my-events-circle", id, { body: { replay: { url: "https://example.org/replay", recap: "Synthetic recap" } } });
+    expect(await item(people.member, id)).toMatchObject({ passPath: null, remindAt: null, replay: { url: "https://example.org/replay" } });
+  });
+
+  it("leaves out events that ended more than 99 days ago", async () => {
+    const id = await event("Old gathering"), slug = await listed(id);
+    await rsvpPublicEvent(f.db, people.outsider, handle, slug, { state: "going" });
+    await f.admin.query("update events set starts_at=now()-interval '101 days', ends_at=now()-interval '100 days' where id=$1", [id]);
+    expect(await item(people.outsider, id)).toBeUndefined();
+  });
+
+  it("opens no direct read of registrations to the app role", async () => {
+    await expect(withUser(f.db, people.outsider, async (tx) => {
+      await tx.execute(sql`select set_config('app.my_events', 'on', true)`);
+      return tx.execute(sql`select * from event_rsvps`);
+    })).rejects.toMatchObject({ cause: { code: "42501" } });
+    const flags = await withUser(f.db, people.outsider, async (tx) => {
+      await tx.execute(sql`select public.my_events()`);
+      return (await tx.execute<{ a: string; b: string; c: string; d: string }>(sql`select current_setting('app.my_events', true) as a,
+        current_setting('app.events_tenant', true) as b, current_setting('app.community_definer_tenant', true) as c,
+        current_setting('app.bio_tenant', true) as d`)).rows[0];
+    });
+    expect(flags).toEqual({ a: "", b: "", c: "", d: "" });
+  });
+});
