@@ -7,6 +7,8 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
 import { joinParts } from "@/lib/social/join";
+import { browserTimeZone } from "@/lib/social/time";
+import { inboxStamp } from "@/lib/inbox-time";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ChipRow, type Chip } from "@/components/discover/discover-chips";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -33,12 +35,6 @@ import { useRouter } from "next/navigation";
 import { platformLabels } from "@/lib/social/labels";
 
 
-
-/** Whole calendar days between a moment and now, in the viewer's time zone. */
-function daysAgo(date: Date) {
-  const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
-  return Math.round((day(new Date()) - day(date)) / 86_400_000);
-}
 
 /** The notes search on phones; it sits in the filter sheet (the list itself follows the prototype: chips, then rows). */
 export function PhoneNoteSearch({ search, onSearch }: { search: string; onSearch: (value: string) => void }) {
@@ -74,11 +70,10 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
   const filtered = filters.folder !== "all" || !!filters.platform || !!filters.account || !!filters.kind || !!filters.label || searching;
   const sheetActive = !["all", "unread"].includes(filters.folder) || !!filters.account || !!filters.kind || !!filters.label || searching;
   const problems = view.channels.filter((channel) => accountProblem(channel) !== null).length;
-  // The reference's time column: the time today, "Yesterday", the weekday within the last week, else the day and month.
+  // The time column (navigation reference), read in the viewer's own zone.
   const stamp = (at: string) => {
-    const date = new Date(at), age = daysAgo(date);
-    if (age === 1) return phone("yesterday");
-    return format.dateTime(date, age <= 0 ? { hour: "numeric", minute: "2-digit" } : age < 7 ? { weekday: "long" } : { month: "short", day: "numeric" });
+    const date = new Date(at), options = inboxStamp(date, new Date(), browserTimeZone());
+    return options === "yesterday" ? phone("yesterday") : format.dateTime(date, options);
   };
   const chips: Chip[] = [
     { id: "all", label: t("status.all"), active: !harvestOnly && filters.folder === "all" && !filters.platform && !filters.account, onSelect: () => onFilters({ folder: "all" }) },
@@ -118,7 +113,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
                   {item.status === "done" && <CheckCheck className="text-muted-foreground size-3.5" role="img" aria-label={t("row.done")} />}
                   {item.starred && <StarIcon className="text-warning size-3.5 fill-current" role="img" aria-label={t("row.starred")} />}
                   {unreadRow
-                    ? <Badge variant="secondary" className="h-5 rounded-full border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-dot" aria-hidden="true">{platform}</Badge>
+                    ? <Badge variant="secondary" className="h-5 rounded-[7px] border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-dot" aria-hidden="true">{platform}</Badge>
                     : <span className="text-muted-foreground text-xs" aria-hidden="true" data-testid="row-caption">{platform}</span>}
                 </span>} />
             );
@@ -135,7 +130,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
         preview={<span className="min-w-0 flex-1 text-muted-foreground truncate text-xs leading-snug">{row.preview ?? phone("channelUnread", { count: row.unread, community: row.communityName })}</span>}
         trailing={<span className="ms-auto flex shrink-0 items-center gap-1.5 self-start pt-0.5">
           {unreadRow
-            ? <Badge variant="secondary" className="h-5 rounded-full border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-dot" aria-hidden="true">{phone("harvest")}</Badge>
+            ? <Badge variant="secondary" className="h-5 rounded-[7px] border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-dot" aria-hidden="true">{phone("harvest")}</Badge>
             : <span className="text-muted-foreground text-xs" aria-hidden="true" data-testid="row-caption">{phone("harvest")}</span>}
         </span>} />
     );
@@ -150,7 +145,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
       </div>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold">{heading}</h2>
-        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground h-11 px-3 text-[13px] font-normal" disabled={!unreadLoaded} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>
+        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -me-3 h-11 px-3 text-[13px] font-normal" disabled={!unreadLoaded} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>
       </div>
       {searching && <p className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground" data-testid="search-active">
         <SearchIcon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{joinParts([t("search.results"), search], ": ")}</span>

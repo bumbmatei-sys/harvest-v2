@@ -17,7 +17,7 @@ export function PersonPhoneActions({ tenantId, person, followUp, gift }: { tenan
   const row = (kind: "followUp" | "gift", Icon: LucideIcon, title: string, note: string) => <div role="listitem" className="border-b last:border-b-0">
     <Item asChild size="sm" className="min-h-14 w-full flex-nowrap rounded-none px-0 py-2 text-start">
       <button type="button" data-person-action={kind} onClick={() => setOpen(kind)}>
-        <ItemMedia><Icon className="size-5" aria-hidden="true" /></ItemMedia>
+        <ItemMedia className="self-center! translate-y-0!"><Icon className="size-5" aria-hidden="true" /></ItemMedia>
         <ItemContent className="gap-0"><ItemTitle>{title}</ItemTitle><ItemDescription className="text-xs">{note}</ItemDescription></ItemContent>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>
