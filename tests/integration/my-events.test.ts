@@ -89,7 +89,7 @@ describe("my events", () => {
     const mine = await titles(people.outsider);
     expect(mine).not.toContain("Declined picnic");
     expect(mine).not.toContain("Hidden picnic");
-    expect((await item(people.outsider, cancelled))).toMatchObject({ status: "cancelled", remindAt: null });
+    expect((await item(people.outsider, cancelled))).toMatchObject({ status: "cancelled", remindAt: null, publicPath: null });
   });
 
   it("lists a member's community registration with its community and pass, until access ends", async () => {

@@ -54,7 +54,8 @@ BEGIN
       'location', CASE WHEN admitted OR (NOT page.online AND page.show_location) THEN ev.location END,
       'hostName', CASE WHEN admitted THEN circle_name ELSE bio_name END,
       'communitySlug', CASE WHEN admitted THEN circle_slug END,
-      'publicPath', CASE WHEN public_ok THEN '/l/' || bio_handle || '/events/' || page.slug END));
+      -- The public page shows published events only, so a cancelled one has no link.
+      'publicPath', CASE WHEN public_ok AND ev.status = 'published' THEN '/l/' || bio_handle || '/events/' || page.slug END));
   END LOOP;
   PERFORM set_config('app.events_tenant', '', true);
   PERFORM set_config('app.community_definer_tenant', '', true);
