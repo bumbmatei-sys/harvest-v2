@@ -20,8 +20,8 @@ const measure = (page: Page) => page.evaluate(() => {
   const band = head ? getComputedStyle(head, "::before") : null;
   const drawn = band !== null && band.content !== "none" && band.maskImage.includes("radial-gradient");
   const lead = head?.querySelector<HTMLElement>('[data-phone-slot="lead"]');
-  // The band reaches 16px above its search.
-  const gap = drawn && lead && titles[0] ? Math.round(lead.getBoundingClientRect().top - 16 - titles[0].getBoundingClientRect().bottom) : 0;
+  // The band reaches 16px above the list head's box (not above the search: a 44px field centres half a pixel low beside a 45px button).
+  const gap = drawn && lead && titles[0] ? Math.round(head!.getBoundingClientRect().top - 16 - titles[0].getBoundingClientRect().bottom) : 0;
   return { curves: own + (drawn ? 1 : 0), gap, banded: drawn };
 });
 
@@ -35,7 +35,6 @@ test("Header band: lists draw one curve and nothing between the title and the se
   const root = `/workspaces/${tenant}`;
   for (const name of ["Daniel Grant", "Ruth Lane"]) await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers, data: { name } });
   const failures: string[] = [], seen: string[] = [];
-  // A pixel of rounding is allowed: a row centres its control.
   for (const url of [`${root}/crm/people`, `${root}/crm/companies`, `${root}/crm/tasks`, `${root}/events`, `${root}/docs`, `${root}/files`, `${root}/communities`, `${root}/crm/forms`,
     "/account/notes", "/account/prayer", "/account/saved", "/account/churches", "/account/calendar", "/account/connect", "/discover", "/account/communities"]) {
     const response = await page.goto(url);
@@ -44,7 +43,7 @@ test("Header band: lists draw one curve and nothing between the title and the se
     await settleForAxe(page);
     const state = await measure(page);
     seen.push(`${url.replace(root, "")} curves=${state.curves} gap=${state.gap} band=${state.banded}`);
-    if (state.curves !== 1 || state.gap > 1) failures.push(seen.at(-1)!);
+    if (state.curves !== 1 || state.gap > 0) failures.push(seen.at(-1)!);
     const name = url.split("/").pop()!;
     for (const value of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: value, reducedMotion: "reduce" });
@@ -57,7 +56,7 @@ test("Header band: lists draw one curve and nothing between the title and the se
       (document.querySelector("[data-phone-list-head]") ?? main).appendChild(filler); window.scrollTo(0, 200); main.scrollTo(0, 200); });
     await page.waitForTimeout(100);
     const scrolled = await measure(page);
-    if (scrolled.curves !== 1 || scrolled.gap > 1) failures.push(`${url.replace(root, "")} scrolled curves=${scrolled.curves} gap=${scrolled.gap}`);
+    if (scrolled.curves !== 1 || scrolled.gap > 0) failures.push(`${url.replace(root, "")} scrolled curves=${scrolled.curves} gap=${scrolled.gap}`);
     await page.screenshot({ path: `${dir}/band-${name}-scrolled-390-dark.png`, caret: "initial" });
   }
   console.log(`SEEN\n${seen.join("\n")}`);
