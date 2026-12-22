@@ -16,13 +16,18 @@ async function mode(page: Page, value: "light" | "dark") {
   await page.emulateMedia({ colorScheme: value, reducedMotion: "reduce" });
   await page.evaluate((next) => { const root = document.documentElement; root.dataset.theme = next; root.classList.toggle("dark", next === "dark"); }, value);
   await settleForAxe(page);
+  // Colour transitions finish before a picture is taken.
+  await page.waitForTimeout(400);
 }
 /** The first visible curved header: its bottom line, the corner strip under it, and whether anything sticks out sideways. */
 const header = (page: Page) => page.evaluate(() => {
   const found = [...document.querySelectorAll<HTMLElement>(".phone-header-curve")].find((el) => el.getClientRects().length > 0);
   if (!found) return null;
   const after = getComputedStyle(found, "::after");
-  return { line: getComputedStyle(found).borderBottomWidth, strip: after.content !== "none" && after.height === "20px" && after.backgroundImage.includes("radial-gradient"),
+  // Room above the curve: from the lowest control of the header (or of the list's search band) to where the curve starts.
+  const lowest = Math.max(...[...found.querySelectorAll<HTMLElement>("button, a, input")].filter((el) => el.getClientRects().length > 0).map((el) => el.getBoundingClientRect().bottom));
+  const listed = document.querySelector('[data-phone-list-head] [data-phone-slot="lead"]') !== null;
+  return { room: listed ? 99 : Math.round(found.getBoundingClientRect().bottom - lowest), line: getComputedStyle(found).borderBottomWidth, strip: after.content !== "none" && after.height === "20px" && after.backgroundImage.includes("radial-gradient"),
     sideways: document.documentElement.scrollWidth > window.innerWidth };
 });
 
@@ -39,10 +44,12 @@ test("Header curve: every phone header has no line and a rounded top under it", 
   const screens: [string, string, boolean][] = [
     ["home", `${root}/home`, true], ["people", `${root}/crm/people`, true], ["record", `${root}/crm/people/${contacts[0]}`, true], ["settings", `${root}/settings`, true],
     ["tasks", `${root}/crm/tasks`, false], ["events", `${root}/events`, false], ["docs", `${root}/docs`, false], ["files", `${root}/files`, false], ["communities", `${root}/communities`, false],
-    ["my-home", "/account/welcome", false], ["connect", "/account/connect", true], ["notes", "/account/notes", false], ["prayer", "/account/prayer", false],
-    ["my-communities", "/account/communities", false], ["preferences", "/account/preferences", false], ["bible", "/bible", true],
+    ["my-home", "/account/welcome", true], ["connect", "/account/connect", true], ["notes", "/account/notes", false], ["prayer", "/account/prayer", false],
+    ["my-communities", "/account/communities", true], ["preferences", "/account/preferences", false], ["bible", "/bible", true],
   ];
   const failures: string[] = [];
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => { if (message.type() === "error" && /hydrat|did not match|uncaught/i.test(message.text())) consoleErrors.push(message.text().slice(0, 400)); });
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     for (const [name, url, picture] of screens) {
@@ -50,8 +57,8 @@ test("Header curve: every phone header has no line and a rounded top under it", 
       await page.waitForLoadState("networkidle");
       await settleForAxe(page);
       const state = await header(page);
-      if (!state || state.line !== "0px" || !state.strip || state.sideways) failures.push(`${name} ${width}: ${JSON.stringify(state)}`);
-      if (width === 390 && picture) for (const value of ["light", "dark"] as const) { await mode(page, value); await page.screenshot({ path: `${dir}/curve-${name}-390-${value}.png` }); }
+      if (!state || state.line !== "0px" || !state.strip || state.sideways || state.room < 8) failures.push(`${name} ${width}: ${JSON.stringify(state)}`);
+      if (width === 390 && picture) for (const value of ["light", "dark"] as const) { await mode(page, value); await page.screenshot({ path: `${dir}/curve-${name}-390-${value}.png`, caret: "initial" }); }
     }
   }
   // Every palette, Day and Night: the header's colour can be told from the content's.
@@ -73,14 +80,42 @@ test("Header curve: every phone header has no line and a rounded top under it", 
     }, [brand, value] as const);
     if (ratio < 1.04) failures.push(`${brand} ${value}: header and content too close (${ratio.toFixed(3)})`);
   }
-  // Scrolled: the header stays and the list slides under its corners.
+  // Scrolled: every header that is not the Bible reader's stays put, on the shells that scroll the page and on the one that scrolls its own area.
   await page.setViewportSize({ width: 390, height: 640 });
+  for (const url of [`${root}/crm/people`, `${root}/settings`, "/account/welcome", "/account/connect", "/account/prayer", "/account/preferences", "/bible/books", "/account/communities"]) {
+    await page.goto(url);
+    await page.locator(".phone-header-curve:visible").first().waitFor();
+    await page.waitForLoadState("networkidle");
+    const moved = await page.evaluate(async () => {
+      const header = [...document.querySelectorAll<HTMLElement>(".phone-header-curve")].find((el) => el.getClientRects().length > 0)!;
+      const search = document.querySelector<HTMLElement>('[data-phone-list-head] [data-phone-slot="lead"]');
+      const filler = document.createElement("div"); filler.style.height = "900px";
+      (document.querySelector("[data-phone-list-head]") ?? document.querySelector("#main-content [data-shell-content]") ?? document.querySelector("#main-content")!).appendChild(filler);
+      const before = [header.getBoundingClientRect().top, search?.getBoundingClientRect().top ?? 0];
+      window.scrollTo(0, 300); document.querySelector("#main-content")!.scrollTo(0, 300);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      if (window.scrollY + document.querySelector("#main-content")!.scrollTop < 100) return ["did not scroll"];
+      return [header.getBoundingClientRect().top - before[0], search ? search.getBoundingClientRect().top - before[1] : 0].map(Math.round);
+    });
+    if (moved.some((delta) => delta !== 0)) failures.push(`${url}: header/search moved ${moved.join("/")} on scroll`);
+    if (url.endsWith("/crm/people")) for (const value of ["light", "dark"] as const) { await mode(page, value); await page.screenshot({ path: `${dir}/curve-people-scrolled-390-${value}.png`, caret: "initial" }); }
+  }
+  // Keyboard: walking back up a list never puts the focused row behind the pinned search.
   await page.goto(`${root}/crm/people`);
-  await settleForAxe(page);
-  await page.locator("#main-content").evaluate((el) => el.scrollTo(0, 120));
-  await mode(page, "light");
-  await page.screenshot({ path: `${dir}/curve-people-scrolled-390-light.png` });
-  await mode(page, "dark");
-  await page.screenshot({ path: `${dir}/curve-people-scrolled-390-dark.png` });
+  await page.locator("[data-phone-rows] a").first().waitFor();
+  await page.locator("[data-phone-rows] a").last().focus();
+  const hidden: number[] = [];
+  for (let step = 0; step < 30; step++) {
+    await page.keyboard.press("Shift+Tab");
+    const top = await page.evaluate(() => {
+      const row = document.activeElement?.closest("[data-phone-rows] li");
+      if (!row) return null;
+      const search = document.querySelector('[data-phone-list-head] [data-phone-slot="lead"]')!.getBoundingClientRect();
+      return Math.round(row.getBoundingClientRect().top - search.bottom);
+    });
+    if (top !== null && top < 0) hidden.push(top);
+  }
+  if (hidden.length) failures.push(`people: focused rows behind the search ${hidden.join(",")}`);
+  expect(consoleErrors).toEqual([]);
   expect(failures).toEqual([]);
 });

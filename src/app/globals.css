@@ -184,18 +184,24 @@
     .phone-header-curve::after { content: ""; position: absolute; top: 100%; inset-inline: 0; height: 20px; pointer-events: none;
       background: radial-gradient(circle at 100% 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) left top / 20px 20px no-repeat,
         radial-gradient(circle at 0 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) right top / 20px 20px no-repeat; }
+    /* A header that ends at its title row keeps the same room above the curve as one that ends in a search; a list screen's search supplies it itself. */
+    .phone-header-curve:has([data-phone-header-row]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-list-head] [data-phone-slot="lead"])) { padding-bottom: 12px !important; }
+    /* Under a pinned header or list search, keyboard focus still scrolls into view. */
+    :root:has(.phone-header-curve) { scroll-padding-top: 80px; }
+    :root:has(header.phone-header-curve ~ main [data-phone-list-head]) { scroll-padding-top: 160px; }
+    [data-unified-phone] > main:has([data-phone-list-head]) { scroll-padding-top: 104px; }
   }
   /* On a list screen the search stays in the header area: the band behind it carries the same curve (cut out of its last 20px by the mask, where only the opacity of a colour counts) and stays while the list scrolls under it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px -4px; background: var(--hv-header); position: sticky; top: 0; z-index: 5; pointer-events: none;
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px -4px; background: var(--hv-header); position: sticky; top: var(--phone-list-top, 0px); z-index: 5; pointer-events: none;
     mask: linear-gradient(var(--foreground) 0 0) top / 100% calc(100% - 20px) no-repeat, radial-gradient(circle at 100% 100%, transparent 19.5px, var(--foreground) 20px) left bottom / 20px 20px no-repeat,
       radial-gradient(circle at 0 100%, transparent 19.5px, var(--foreground) 20px) right bottom / 20px 20px no-repeat; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { margin-bottom: 32px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { align-self: start; min-height: 45px; align-items: center; }
   /* A search with no ••• beside it runs to the right gutter; actions nested in a screen's own row (Calendar's title row) are not beside it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has(> [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { position: sticky; top: 16px; z-index: 6; }
-  :root:not([data-theme="dark"]) [data-unified-phone] :is(.phone-header-curve, [data-phone-list-head]) { --hv-search-fill: var(--card); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { position: sticky; top: calc(var(--phone-list-top, 0px) + 16px); z-index: 6; }
+  :root:not([data-theme="dark"]) :is(.phone-header-curve, [data-unified-phone] [data-phone-list-head]) { --hv-search-fill: var(--card); }
   /* The search: a filled field with no border and a 20px icon. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
