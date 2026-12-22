@@ -7,7 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, Kanban, Pencil, Plus, UserRound, X } from "lucide-react";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { instantToZoned, taskPriorities, taskRepeats, type TaskPriority, type TaskRepeat } from "@/lib/crm-tasks";
+import { instantToZoned, zonedToInstant, taskPriorities, taskRepeats, type TaskPriority, type TaskRepeat } from "@/lib/crm-tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -36,7 +36,7 @@ const sheetButton = "h-12 rounded-[13px] text-sm font-semibold";
  * Create or edit a task. From a record page the record is pre-linked (and kept);
  * from the Tasks page a person and/or company can be picked, or none for a personal task.
  */
-export function TaskDialog({ tenantId, members, currentUserId, task = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false, sheet, readOnly = false }: {
+export function TaskDialog({ tenantId, members, currentUserId, task: listed = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false, sheet, readOnly = false }: {
   tenantId: string; members: { id: string; name: string }[]; currentUserId: string; task?: EditableTask | null;
   contact?: Relation; company?: Relation; deal?: Relation; variant?: "default" | "outline" | "ghost"; compact?: boolean; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean;
   /** On the phone list, an edit task's row opens it (prototype) instead of the pencil button; the row's `li` must be `relative`. */ rowCover?: boolean;
@@ -44,6 +44,10 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   /** A member without tasks:write: only the sheet, with Close. */ readOnly?: boolean;
 }) {
   const t = useTranslations("Tasks");
+  // What this form last saved. The list behind it refreshes a moment later, so until then the form reads this: opened again, it shows the saved
+  // values and saves under the saved version. A change by someone else carries a higher version than either, so it is still refused.
+  const [saved, setSaved] = useState<EditableTask | null>(null);
+  const task = listed && saved && saved.id === listed.id && saved.version > listed.version ? saved : listed;
   const timeZone = useMinistryTimeZone();
   // Below 1024px the form is the shared drawer (title and close stay, swipe closes, Save at the bottom), like every other form.
   const phone = useIsMobile();
@@ -81,6 +85,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
       : await crmRequest(`/api/workspaces/${tenantId}/crm/tasks`, { method: "POST", body });
     setBusy(false);
     if (!result.ok) { setError(result.error); setStale(result.details?.reason === "stale"); return; }
+    if (task) setSaved({ id: task.id, version: (result.data as { version: number }).version, title: body.title, body: body.body, priority: body.priority as TaskPriority,
+      dueAt: body.dueAt ? zonedToInstant(body.dueAt, timeZone) : null, assigneeUserId: body.assigneeUserId || null, contact: links.contact, company: links.company, deal: links.deal });
     setOpen(false); router.refresh();
   }
   async function destroy() {

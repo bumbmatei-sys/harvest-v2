@@ -1,4 +1,5 @@
 "use client";
+import { useOrganizationsOn, usePipelinesOn } from "@/components/crm/people-features";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -57,6 +58,7 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
   const { navigate, pending } = useTaskNavigate(query);
   const pathname = usePathname();
   const phoneList = usePhoneList();
+  const organizations = useOrganizationsOn(), pipelines = usePipelinesOn();
   const [text, setText] = useState(query.q), [seen, setSeen] = useState(query.q);
   if (query.q !== seen) { setSeen(query.q); setText(query.q); }
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
@@ -107,7 +109,8 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
     </NativeSelect>
     <NativeSelect aria-label={t("filterRelated")} value={query.related} onChange={(event) => navigate({ related: event.target.value as TaskQuery["related"] })} className="h-9 w-40">
       <NativeSelectOption value="">{t("relatedFilters.any")}</NativeSelectOption><NativeSelectOption value="person">{t("relatedFilters.person")}</NativeSelectOption>
-      <NativeSelectOption value="company">{t("relatedFilters.company")}</NativeSelectOption><NativeSelectOption value="deal">{t("relatedFilters.deal")}</NativeSelectOption><NativeSelectOption value="none">{t("relatedFilters.none")}</NativeSelectOption>
+      {/* A switched-off feature is not offered; a list already filtered by it keeps the choice, so the box says what is shown. */}
+      {(organizations || query.related === "company") && <NativeSelectOption value="company">{t("relatedFilters.company")}</NativeSelectOption>}{(pipelines || query.related === "deal") && <NativeSelectOption value="deal">{t("relatedFilters.deal")}</NativeSelectOption>}<NativeSelectOption value="none">{t("relatedFilters.none")}</NativeSelectOption>
     </NativeSelect>
     <NativeSelect aria-label={t("sortTasks")} value={`${sortKey}:${descending ? "desc" : "asc"}`} onChange={(event) => { const [key, direction] = event.target.value.split(":"); navigate({ sort: direction === "desc" ? `-${key}` : key }); }} className="h-9 w-48">
       {taskSorts.flatMap((key) => (["asc", "desc"] as const).map((direction) => <NativeSelectOption key={`${key}:${direction}`} value={`${key}:${direction}`}>{t(`sorts.${key}.${direction}`)}</NativeSelectOption>))}

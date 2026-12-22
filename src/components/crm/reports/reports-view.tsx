@@ -118,8 +118,11 @@ export function ReportsView({ tenantId, initial, links = { giving: null, project
       {quiet ? <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description", { pipelines: pipelines ? "on" : "off" })} solid headingLevel={2} /> : <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 lg:gap-6">
         {pipelines && <ReportBarsCard helper id="deals" title={t("deals.title")} description={t("deals.description")} caption={t("chart.deals")} keyHeader={t("deals.outcome")}
           rows={(["won", "open", "lost"] as const).map((key) => ({ key, label: t(`deals.${key}`), values: { count: deals[key] } }))} series={[{ key: "count", label: t("deals.count"), color: "var(--chart-1)" }]} action={exportAction("deals", t("deals.title"))} />}
-        <ReportBarsCard helper id="tasks" title={t("tasks.title")} description={t("tasks.description")} caption={t("chart.tasks")} keyHeader={t("tasks.status")}
-          rows={[{ key: "overdue", label: t("tasks.overdue"), values: { count: tasks.overdue } }, { key: "onTime", label: t("tasks.onTime"), values: { count: tasks.onTime } }]} series={[{ key: "count", label: t("tasks.count"), color: "var(--chart-4)" }]} action={exportAction("tasks", t("tasks.title"))} />
+        {/* Without Pipelines there is no card beside it, so it takes the whole row. */}
+        <div className={pipelines ? "contents" : "xl:col-span-2"}>
+          <ReportBarsCard helper id="tasks" title={t("tasks.title")} description={t("tasks.description")} caption={t("chart.tasks")} keyHeader={t("tasks.status")}
+            rows={[{ key: "overdue", label: t("tasks.overdue"), values: { count: tasks.overdue } }, { key: "onTime", label: t("tasks.onTime"), values: { count: tasks.onTime } }]} series={[{ key: "count", label: t("tasks.count"), color: "var(--chart-4)" }]} action={exportAction("tasks", t("tasks.title"))} />
+        </div>
         {contacts && <div className="xl:col-span-2"><ReportBarsCard helper id="sources" title={t("sources.title")} description={t("sources.description")} caption={t("chart.sources")} keyHeader={t("sources.source")}
           rows={sources.map((row) => ({ key: row.source, label: t(`sources.${row.source}`), values: { added: row.added, ...(pipelines ? { withDeal: row.withDeal } : {}) } }))}
           series={[{ key: "added", label: t("sources.added"), color: "var(--chart-1)" }, ...(pipelines ? [{ key: "withDeal", label: t("sources.withDeal"), color: "var(--chart-2)" }] : [])]} action={exportAction("sources", t("sources.title"))} /></div>}
