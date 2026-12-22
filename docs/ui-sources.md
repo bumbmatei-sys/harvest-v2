@@ -1989,3 +1989,9 @@ No new kit item. `src/components/calendar/personal-calendar.tsx` uses the person
 ### Match: personal Events, Notes, Learning, Library, My communities (22 Dec 2026)
 
 No new kit item. `PersonalRowList` now draws through the personal tool-screen parts (header search and ••• sheet, chips, separated rows); the Library list and My communities use the same header band. Events gained Upcoming / Going / Past chips (links to the existing views). Phones search Library files from the header; the desktop keeps its own search box.
+
+Review changes (22 Dec): the founder mockup landscape moved from the onboarding scenes to `src/components/brand/landscape.tsx` (also used by the Continue lesson card); `ToolGroup` now wraps the Home's `HomeGroup`; the Answered tag is `StatusBadge`; Plan a visit is its own sheet (shadcn `Field`, `Input`, `Button`).
+
+Calendar review changes (22 Dec): + and ••• open the Personal event sheet (name, date, time), saved as a private reminder. A location needs a column that reminders do not have yet.
+
+Review changes (22 Dec): My communities on phones is the reference's plain rows (the shared tool rows, teal tile) under the header "Communities"; the earlier card list is removed. Notes and Learning gained All / Recent (changed in the last 30 days).

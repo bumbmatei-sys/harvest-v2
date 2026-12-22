@@ -89,35 +89,37 @@ export function PersonalCalendar() {
   };
 
   return <div>
-    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")} add={{ label: t("newReminder"), onClick: openNew }}>
+    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")} add={{ label: t("newEvent"), onClick: openNew }}>
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[17px] font-semibold lg:text-page-title lg:tracking-tight" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</h1>
         <div className="flex items-center gap-1.5">
           <Button type="button" variant="ghost" className={round} aria-label={t("previous")} onClick={() => move(-7)}><ChevronLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
           <Button type="button" variant="outline" className="h-11 rounded-full bg-transparent px-3.5 text-xs shadow-none" onClick={() => move(0)}>{t("today")}</Button>
           <Button type="button" variant="ghost" className={round} aria-label={t("next")} onClick={() => move(7)}><ChevronRight aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <PhoneRoundButton label={t("newReminder")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+          <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
         </div>
       </div>
       <div role="group" aria-label={t("weekLabel")} className="grid grid-cols-7 gap-1" data-calendar-week>
         {week.map((value) => {
           const has = items.some((item) => item.day === value), selected = value === day;
           return <button key={value} type="button" aria-pressed={selected} aria-label={fmt(value, { weekday: "long", month: "long", day: "numeric" })} data-day={value}
-            className={cn("flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-[13px] text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", selected ? "bg-primary text-primary-foreground" : "bg-[var(--hv-slot)]")}
+            className={cn("flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-[13px] text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", selected ? "bg-[var(--hv-accent-text)] text-[var(--background)]" : "bg-[var(--hv-slot)]")}
             onClick={() => { setDay(value); setView("day"); }}>
             <span aria-hidden="true">{fmt(value, { weekday: "narrow" })}</span>
             <b className="text-sm" aria-hidden="true">{Number(value.slice(8))}</b>
-            <i aria-hidden="true" className={cn("size-[5px] rounded-full", has ? (selected ? "bg-primary-foreground" : "bg-primary") : "bg-transparent")} />
+            <i aria-hidden="true" className={cn("size-[5px] rounded-full", has ? (selected ? "bg-[var(--background)]" : "bg-primary") : "bg-transparent")} />
           </button>;
         })}
       </div>
       <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 px-0" />
-      <ToolGroup title={groupTitle} add={{ label: t("newReminder"), onClick: openNew }}>
+      {/* Desktop keeps its own day heading; phones use the group's. */}
+      <h2 className="text-muted-foreground text-sm font-medium max-lg:hidden">{wanted || view === "week" ? groupTitle : fmt(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
+      <ToolGroup title={groupTitle} add={{ label: t("newEvent"), onClick: openNew }}>
         {data === "error" ? <Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={() => setLoaded(null)}>{t("retry")}</Button></AlertDescription></Alert>
           : data === null ? <div aria-busy="true"><Skeleton className="h-14 w-full" /></div>
             : shown.length === 0 ? <EmptyState icon={CalendarDays} size="compact" title={t(wanted ? "noMatch" : "freeDay")} description={wanted ? undefined : t("freeDayDescription")} />
               : <div data-calendar-list><ToolRows label={groupTitle}>{shown.map(rowOf)}</ToolRows></div>}
-        <p className="text-muted-foreground mt-3 text-xs">{t("onlyYou")}</p>
+        <p className="text-muted-foreground mt-3 text-xs max-lg:hidden">{t("onlyYou")}</p>
       </ToolGroup>
     </ToolScreen>
 
@@ -136,15 +138,15 @@ export function PersonalCalendar() {
     </PhoneSheet>
 
     <PhoneSheet open={adding} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setError(""); } }}>
-      {adding && <PhoneSheetContent title={t("newReminderTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
+      {adding && <PhoneSheetContent title={t("newEventTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
-          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("reminderFor")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" /></Field>
+          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={day} /></Field>
             <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("time")}<span className="text-muted-foreground ms-1 text-xs font-normal">{t("optional")}</span></FieldLabel><Input id="cal-time" name="time" type="time" /></Field>
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t("saveReminder")}</Button>
+          <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t("addToCalendar")}</Button>
         </form>
       </PhoneSheetContent>}
     </PhoneSheet>

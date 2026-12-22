@@ -131,7 +131,8 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
       const card = phone.locator("[data-joined-cards] a");
       await expect(card).toHaveCount(1);
       await expect(card).toContainText("Bible Study");
-      await expect(card).toContainText("3 members");
+      // Fewer than 5 members: the count stays hidden.
+      await expect(card).not.toContainText("3 members");
       await expect(phone.getByText("No invitations.")).toBeHidden();
       expect(await pill(phone.getByRole("navigation", { name: "Show" }).getByRole("link").first())).toBeLessThanOrEqual(34);
       await audit(phone, `communities-${width}`);

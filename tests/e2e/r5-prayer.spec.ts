@@ -60,6 +60,7 @@ test("Prayer: add, pray, mark answered, edit and delete a private prayer", async
   await expect(detail.getByRole("button", { name: "Undo prayed today" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(today.getByText("1 of 2")).toBeVisible();
+  await audit(page, "prayer-prayed");
   await rows.last().click();
   await page.locator("[data-prayer-detail]").getByRole("button", { name: "I prayed today" }).click();
   await page.keyboard.press("Escape");
@@ -71,6 +72,7 @@ test("Prayer: add, pray, mark answered, edit and delete a private prayer", async
   await page.locator("[data-prayer-detail]").getByRole("button", { name: "Mark answered" }).click();
   await page.keyboard.press("Escape");
   await expect(today.getByText("1 of 1")).toBeVisible();
+  await audit(page, "prayer-answered-row");
   const chips = page.getByRole("navigation", { name: "Prayer filters" });
   await chips.getByRole("button", { name: "Answered" }).click();
   await expect(rows).toHaveCount(1);

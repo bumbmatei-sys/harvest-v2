@@ -90,16 +90,24 @@ test("Churches: list the verified directory, follow and unfollow, search", async
     await page.locator("[data-church-detail]").getByRole("button", { name: "Unfollow" }).click();
     await expect(page.locator("[data-church-detail]").getByRole("button", { name: "Follow church" })).toBeVisible();
 
-    // Plan a visit puts a private reminder in the person's own calendar.
+    // Plan a visit opens its own sheet, filled in with the church, the person's next Sunday and the Sunday service time.
     await page.locator("[data-church-detail]").getByRole("button", { name: "Plan a visit" }).click();
-    const visit = page.locator("[data-church-visit]"), day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-    await visit.getByLabel("Date").fill(day);
+    const visit = page.locator("[data-church-visit]");
+    const [today, sunday] = await page.evaluate(() => {
+      const now = new Date(), iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return [iso(now), iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - now.getDay()) % 7))];
+    });
+    await expect(page.getByRole("dialog", { name: "Personal event" })).toBeVisible();
+    await expect(visit.getByLabel("Event name")).toHaveValue(names.hope);
+    await expect(visit.getByLabel("Date")).toHaveValue(sunday);
+    await expect(visit.getByLabel("Date")).toHaveAttribute("min", today);
+    await expect(visit.getByLabel("Time (optional)")).toHaveValue("11:00");
     await visit.getByLabel("Time (optional)").fill("10:00");
-    await audit(page, "churches-visit", "[data-church-detail]");
+    await audit(page, "churches-visit", "[role=dialog]");
     await visit.getByRole("button", { name: "Add to calendar" }).click();
     await expect(page.getByText("Added to your calendar")).toBeVisible();
-    const reminders = await (await page.request.get(`/api/account/calendar?from=${day}&to=${day}`)).json();
-    expect(JSON.stringify(reminders)).toContain(`Visit ${names.hope}`);
+    const calendar = await (await page.request.get(`/api/account/calendar?from=${sunday}&to=${sunday}`)).json() as { reminders: { title: string; dueOn: string; dueTime: string | null }[] };
+    expect(calendar.reminders.map(({ title, dueOn, dueTime }) => ({ title, dueOn, time: dueTime?.slice(0, 5) }))).toEqual([{ title: names.hope, dueOn: sunday, time: "10:00" }]);
     await page.keyboard.press("Escape");
     await expect(page.getByText("You are not following any church")).toBeVisible();
   } finally { await admin.end(); }

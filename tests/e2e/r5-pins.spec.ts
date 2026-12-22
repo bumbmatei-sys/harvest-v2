@@ -82,6 +82,8 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await expect(rows).toHaveCount(1);
   await search.fill("nonexistent-pin-query");
   await expect(screen.getByText("Nothing here yet")).toBeVisible();
+  await expect(screen.getByText("Try another filter or explore Discover.")).toBeVisible();
+  await audit(page, "saved-no-match");
   await search.fill("");
   await expect(rows).toHaveCount(3);
 
@@ -107,4 +109,34 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await expect(rows).toHaveCount(2);
   await page.reload();
   await expect(page.locator("[data-saved-phone] [data-saved-row]")).toHaveCount(2);
+
+  // Desktop (1280px) keeps the pinned list: filter, search, and one unpin failing while another one succeeds.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const desktop = page.locator("[data-saved-desktop] [data-saved-pins]"), pinned = desktop.locator("[data-pin-row]");
+  await expect(pinned).toHaveCount(2);
+  const filters = desktop.getByRole("navigation", { name: "Filter pinned items" });
+  await filters.getByRole("button", { name: "Prayers" }).click();
+  await expect(pinned).toHaveCount(1);
+  await filters.getByRole("button", { name: "All" }).click();
+  await desktop.getByRole("searchbox", { name: "Search pinned items" }).fill("mentor");
+  await expect(pinned).toHaveCount(1);
+  await desktop.getByRole("searchbox", { name: "Search pinned items" }).fill("");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/account/pins", async (route) => {
+    const request = route.request();
+    if (request.method() !== "DELETE" || !request.postData()?.includes("prayer")) return route.continue();
+    await held;
+    return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "fail" }) });
+  });
+  await desktop.locator('[data-pin-row="prayer"] [data-unpin-button]').click();
+  await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith("/api/account/pins") && res.request().method() === "DELETE" && res.ok()),
+    desktop.locator('[data-pin-row="reminder"] [data-unpin-button]').click(),
+  ]);
+  release();
+  await expect(desktop.locator("[data-pins-error]")).toBeVisible();
+  await expect(pinned).toHaveCount(1);
+  await expect(desktop.locator('[data-pin-row="prayer"]')).toBeVisible();
+  await page.unroute("**/api/account/pins");
 });
