@@ -4,12 +4,14 @@
 import {
   ArrowLeftIcon,
   CheckCheckIcon,
+  ListPlusIcon,
   MailIcon,
   MailOpenIcon,
   MoreHorizontalIcon,
   RotateCwIcon,
   StarIcon,
   UserRoundIcon,
+  UserRoundPlusIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -33,9 +35,10 @@ export type ThreadMarkers = { read: boolean; starred: boolean; done: boolean; as
  * left, the person's name small in the middle, and one More menu on the right with the desktop's read, done, star and assign actions (it shows the
  * current state). "Network · account · kind" and the markers are for screen readers only.
  */
-export function PhoneThreadHeader({ title, meta, markers, me, assignees, busy, assignedLabel, onBack, onRead, onStar, onDone, onAssign }: {
+export function PhoneThreadHeader({ title, meta, markers, me, assignees, busy, assignedLabel, onBack, onRead, onStar, onDone, onAssign, linked = false, onLinkPerson, onAddTask }: {
   title: string; meta: string; platform?: SocialPlatform | null; markers: ThreadMarkers | null; me: string; assignees: readonly { id: string; name: string }[]; busy: boolean;
   assignedLabel?: string; onBack: () => void; onRead?: () => void; onStar?: () => void; onDone?: () => void; onAssign?: (id: string | null) => void;
+  /** Offered only to people who may link a person or write tasks. */ linked?: boolean; onLinkPerson?: () => void; onAddTask?: () => void;
 }) {
   const t = useTranslations("SocialInbox");
   return (
@@ -60,6 +63,8 @@ export function PhoneThreadHeader({ title, meta, markers, me, assignees, busy, a
             <StarIcon className={markers.starred ? "fill-current" : undefined} />
             {markers.starred ? t("actions.unstar") : t("actions.star")}
           </DropdownMenuItem>
+          {onLinkPerson && <DropdownMenuItem className="min-h-11" onSelect={onLinkPerson}><UserRoundPlusIcon />{linked ? t("actions.linkedPerson") : t("actions.linkPerson")}</DropdownMenuItem>}
+          {onAddTask && <DropdownMenuItem className="min-h-11" onSelect={onAddTask}><ListPlusIcon />{t("actions.addTask")}</DropdownMenuItem>}
           <DropdownMenuSeparator />
           <DropdownMenuLabel className="flex items-center gap-2"><UserRoundIcon className="size-4" aria-hidden="true" />{t("actions.assign")}</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={markers.assigneeId ?? ""} onValueChange={(value) => onAssign?.(value || null)}>

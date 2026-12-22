@@ -1,0 +1,69 @@
+import { mkdir } from "node:fs/promises";
+import { expect, test } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
+
+// Quick actions on a conversation (link a person, make a task) on phone and desktop, and Mark all read with Undo. The non-production fake
+// provider's synthetic conversations only; nothing is sent.
+const dir = process.env.R4_SHOTS ?? "audit-shots";
+const releaseAfter = releaseSocialConnectionsAfterEach();
+
+test("link a person, add a task and undo mark all read", async ({ page }) => {
+  test.setTimeout(400_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  releaseAfter(tenant);
+  const api = `/api/workspaces/${tenant}`;
+  expect((await page.request.post(`${api}/contacts`, { headers: { origin }, data: { name: "Maria Santos Person" } })).ok()).toBe(true);
+  expect((await page.request.post(`${api}/social/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-instagram" } })).status()).toBe(201);
+  const rows = page.getByTestId("row"), markAll = page.getByTestId("mark-all-read");
+  await page.goto(`/workspaces/${tenant}/social/inbox`);
+  await expect(rows.first()).toBeVisible({ timeout: 90_000 });
+
+  // Mark all read, then Undo: the same conversations are unread again.
+  await expect(markAll).toBeEnabled();
+  await markAll.click();
+  await expect(page.getByText(/marked as read/)).toBeVisible();
+  await expect(markAll).toBeDisabled();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(markAll).toBeEnabled();
+
+  await rows.first().click();
+  const actions = page.getByTestId("thread-actions");
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Link person" }).click();
+  const link = page.getByTestId("link-person");
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${dir}/inbox-link-390.png` });
+  await link.getByRole("button", { name: "Choose person" }).click();
+  await page.getByRole("option", { name: /Maria Santos Person/ }).click();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Linked person" }).click();
+  await expect(link.getByRole("link", { name: "Maria Santos Person" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Add task" }).click();
+  const task = page.getByTestId("conversation-task");
+  await task.getByLabel("Title").fill("Call about Sunday");
+  // The person making it is the assignee unless they choose otherwise.
+  await expect(task.getByLabel("Assignee")).not.toHaveValue("");
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${dir}/inbox-task-390.png` });
+  await task.getByRole("button", { name: "Create task" }).click();
+  await expect(page.getByText("Task added")).toBeVisible();
+
+  // Desktop: the same two actions sit in the conversation's action bar, and the task carries the linked person.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole("button", { name: "Linked person" })).toBeVisible();
+  await page.getByRole("button", { name: "Add task" }).click();
+  await task.getByLabel("Title").fill("Send the welcome note");
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${dir}/inbox-task-1440.png` });
+  await task.getByRole("button", { name: "Create task" }).click();
+  await expect(task).toHaveCount(0);
+  const saved = (await (await page.request.get(`${api}/crm/tasks?assignee=any`)).json()) as { tasks: { title: string; contactName: string | null }[] };
+  expect(saved.tasks.map((item) => [item.title, item.contactName]).sort()).toEqual([["Call about Sunday", "Maria Santos Person"], ["Send the welcome note", "Maria Santos Person"]]);
+});

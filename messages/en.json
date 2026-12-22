@@ -6175,6 +6175,20 @@
     "noMatches": "No rules match"
   },
   "SocialInbox": {
+    "person": {
+      "title": "Link a person",
+      "help": "Links this conversation to someone in People. Nothing from the conversation is copied.",
+      "open": "Open person",
+      "choose": "Choose person",
+      "change": "Choose someone else",
+      "remove": "Remove link"
+    },
+    "task": {
+      "title": "New task from this conversation",
+      "help": "The task is linked to the conversation's person, if there is one.",
+      "saved": "Task added",
+      "view": "View"
+    },
     "title": "Inbox",
     "subtitle": "Messages, comments and mentions from every connected account.",
     "filters": "Filters",
@@ -6345,6 +6359,9 @@
       "deleted": "Removed"
     },
     "actions": {
+      "linkPerson": "Link person",
+      "linkedPerson": "Linked person",
+      "addTask": "Add task",
       "label": "Conversation actions",
       "markRead": "Mark as read",
       "markUnread": "Mark as unread",
@@ -6448,6 +6465,10 @@
     },
     "sidebarLabel": "Inbox sidebar",
     "phone": {
+      "markedRead": "{count, plural, one {# conversation marked as read} other {# conversations marked as read}}",
+      "chatsStayRead": "Community chats stay read.",
+      "undo": "Undo",
+      "undoSome": "Some conversations could not be marked as unread.",
       "markSome": "Some conversations could not be marked as read.",
       "markFailed": "Could not mark the conversations as read."
     }
