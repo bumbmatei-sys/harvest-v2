@@ -2048,3 +2048,11 @@ No new kit item. Below 768px the organization's People list is the shared `Phone
 ### Area 4: U03 walk-through fixes on phones (22 Dec 2026)
 
 No new kit item. Truncating text sits in its own span where the link or button is a flex box; one pipeline shows no name and puts its stage chips on the header row; project tile labels wrap; the Projects list says "projects".
+
+### Area 4: Inbox quick actions (22 Dec 2026)
+
+No new kit item. Link a person and Add task sit in the existing conversation ••• (phone) and action bar (desktop) and open shadcn `Dialog`s with the existing `RecordPicker` and quick-create `QuickField`. "Mark all read" gets the shared toast with Undo.
+
+### Area 4: Inbox quick actions (22 Dec 2026)
+
+No new kit item. Link a person and Add task sit in the existing conversation ••• (phone) and action bar (desktop) and open shadcn `Dialog`s with the existing `RecordPicker` and quick-create `QuickField`. "Mark all read" gets the shared toast with Undo.
