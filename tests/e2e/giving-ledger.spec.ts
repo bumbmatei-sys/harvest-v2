@@ -210,10 +210,23 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   for (const mode of ["light", "dark"] as const) { await scheme(phone, mode); await phone.screenshot({ path: `${dir}/ledger-390-detail-${mode}.png` }); }
   await scheme(phone, "light");
   await phone.getByTestId("phone-detail-back").click();
-  // The phone + menu's Expense opens the Finance screen's Record expense sheet (the earlier ledger stays at ?view=all).
-  await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
-  await phone.getByRole("dialog", { name: "Record" }).getByRole("button", { name: "Record expense" }).click();
-  await expect(phone.getByRole("dialog", { name: "Record an expense" })).toBeVisible();
+  if (unifiedNavOn) {
+    // Finance on the unified phone always opens the reference's screen, also with a project; the project ledger is one step away in •••.
+    await phone.goto(`/workspaces/${tenant}/giving/ledger`);
+    await expect(phone.locator("[data-ledger-balance]")).toBeVisible();
+    await expect(phone.locator("[data-money-screen]")).toHaveCount(0);
+    await phone.getByRole("button", { name: "More actions" }).click();
+    await phone.getByRole("link", { name: "By project" }).click();
+    await expect(phone.locator("[data-money-screen]")).toBeVisible();
+    // The phone + menu's Expense opens the Add expense form on that screen.
+    await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
+    await expect(phone.getByRole("dialog", { name: "Add expense" })).toBeVisible();
+  } else {
+    // The earlier phone menu keeps the project ledger's Record expense sheet.
+    await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
+    await phone.getByRole("dialog", { name: "Record" }).getByRole("button", { name: "Record expense" }).click();
+    await expect(phone.getByRole("dialog", { name: "Record an expense" })).toBeVisible();
+  }
   await phone.screenshot({ path: `${dir}/ledger-390-add-light.png` });
   await phone.context().close();
 

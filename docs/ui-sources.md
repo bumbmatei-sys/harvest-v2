@@ -1983,3 +1983,47 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 ### Area 4 match: People and Inbox on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+## Phone shell and list pattern match (22 Dec 2026)
+
+No new kit or registry code. Existing shadcn-derived pieces were restyled to the founder's navigation reference. The one new drawing is the dock's Home mark: `createLucideIcon` with the two paths of the mockup's own `home` icon (`src/lib/phone-apps.ts`).
+
+## Rounded phone shell icons (22 Dec 2026, founder)
+
+`src/lib/phone-icons.tsx` holds every icon of the phone shell, so the set can be swapped there alone. Recorded in `iconProvenance` (`src/lib/ui-provenance.ts`).
+
+- Hugeicons free, stroke rounded: `@hugeicons/core-free-icons` 4.5.1 (MIT) drawn with `@hugeicons/react` 1.1.11 (MIT), imported one icon at a time, at a 1.75 line.
+- Home: Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.
+- **Gate before public launch:** this credit must be visible on the app's "About Harvest" screen.
+
+Used by the dock, app grid, Home favourites and quick cards, tool list tiles, Create sheet, Search, the dock's + and arrows, the header arrow and bell, and Home in the desktop menu. Icons inside screens and elsewhere on desktop are unchanged. The icon map with its icons went from 7.2 KB to 16.5 KB gzipped (esbuild, React external).
+
+The dock's accent (`dockAccent`, `theme-registry.ts`) is now one formula over each theme's `--primary`, Original included.
+
+### Personal Serving (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Serving and its `serve()` sheet). `src/components/serving/serving-screen.tsx` is composed from existing parts only: shared `PhoneListHead`, the shadcn `InputGroup` search, `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent`, `HomeGroup` (the foldable headings), `Badge` and `EmptyState`. The reference's public opportunities ("near Orlando"), Interested chip, "I'm interested", "Save bookmark" and header More menu are not drawn: nothing behind them exists.
+
+### Personal Home groups and Activity (22 Dec 2026)
+
+No new kit item. Layout source: the personal Home in `docs/design/reference/navigation/nav-reference.html`. My communities, Upcoming events and Recently saved are the existing `HomeLine` rows with `HomeTile`; Activity keeps `PhoneItemList`.
+
+### Area 4 match: Tasks and Projects on phones (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`taskPage`, `taskLine`, `taskDetail`, the Projects page). The task sheet is the shared `PhoneSheet` (shadcn Sheet) with shadcn `Button`, inside the existing `TaskDialog`; rows stay the existing `TaskRows` (shadcn `Checkbox`); the count cards are the shared `PhoneQuickCards` with a two-column size; campaign cards keep `AppTile` and shadcn `Progress` at the reference's sizes.
+
+### Calendar and Events matched to the mockup (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (the tool screen: search and `•••`, chips, flat list of `line()` rows with the small app tile). Both lists are shadcn `Item` parts and the shared `AppTile`; `src/components/phone-nav/record-row.ts` only holds the row's class strings. `src/components/home/home-calendar-phone.tsx` keeps `PhoneListHead`, `ChipRow`, `Input`, `PhoneMoreSheet`, `HomeRowSheet` and `EmptyState`.
+
+### Finance, Giving and Reports matched to the mockup (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`finance()` and the tool screen's `line()` rows). Finance's "Transactions" uses the shared `HomeGroup` (fold and +); the Giving and Reports lists are the shadcn `Item` rows they were, drawn with the class strings in `src/components/phone-nav/record-row.ts` and the shared `AppTile`.
+
+### Chips, ••• filters and the Reports list (22 Dec 2026)
+
+No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with their status filters as `PhoneMoreSheet` actions. Reports' first level is a list of shadcn `Item` rows; the ministry overview opens in the shadcn `Sheet` with the shared `PhoneDetailHeader` and `DropdownMenu`, as the ledger entry does.
+
+### Personal Create sheet (22 Dec 2026)
+
+No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
