@@ -62,6 +62,10 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   expect(finance).toEqual(["$3,300", "$1,590", "$10,000", "$8,410"]);
   await expect(page.locator("[data-money-list] button")).toHaveCount(4);
   await audit(page, "finance-1440", false);
+  // Wide screens use their width: the totals sit beside the transactions, and the record actions are in the page header.
+  const summary = (await page.locator("[data-money-summary]:visible").boundingBox())!, list = (await page.locator("[data-money-list]:visible").boundingBox())!;
+  expect(list.x).toBeGreaterThan(summary.x + summary.width);
+  expect(list.width).toBeGreaterThan(560);
   // Each row says what it is in text, and expense amounts carry a sign.
   await expect(page.locator("[data-money-list] button", { hasText: "Flight deposit" })).toContainText("Expense");
   await expect(page.locator("[data-money-list] button", { hasText: "Flight deposit" })).toContainText("\u2212$1,250");

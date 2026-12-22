@@ -38,8 +38,8 @@ function Bar({ spent, planned }: { spent: string; planned: string }) {
  * transaction list, so the totals match exactly. Owners and admins see the transactions and record gifts and expenses; everyone else with campaign access
  * sees plan, spent and remaining (Funds raised and the ledger need finance access).
  */
-export function MoneyScreen({ tenantId, projects, initialId, initialData, initialTab, initial: avatarInitial, today, canExport, canCreate, initialRecord, deferToPhone = false }: {
-  tenantId: string; projects: MoneyProject[]; initialId: string; initialData: MoneyData; initialTab: "finance" | "budget"; initial: string; today: string; canExport: boolean; /** campaigns:write: without it no "New project" is offered. */ canCreate: boolean; initialRecord: "gift" | "expense" | null;
+export function MoneyScreen({ tenantId, projects, initialId, initialData, initialTab, today, canExport, canCreate, initialRecord, deferToPhone = false }: {
+  tenantId: string; projects: MoneyProject[]; initialId: string; initialData: MoneyData; initialTab: "finance" | "budget"; today: string; canExport: boolean; /** campaigns:write: without it no "New project" is offered. */ canCreate: boolean; initialRecord: "gift" | "expense" | null;
   /** Finance's entry on a phone is another screen: it answers the phone create menu there, not this one. */
   deferToPhone?: boolean;
 }) {
@@ -122,15 +122,18 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
   const otherView = () => { setSheet(null); changeTab(budgetTab ? "finance" : "budget"); };
   const recordable = manage && view.currency !== null;
 
-  return <div ref={mainRef} tabIndex={-1} className="mx-auto min-h-[60dvh] outline-none w-full max-w-[560px] bg-[var(--money-page)] pb-4 text-sm text-[var(--money-text)] lg:pb-28" data-money-screen="">
+  return <div ref={mainRef} tabIndex={-1} className="mx-auto min-h-[60dvh] outline-none w-full max-w-[560px] bg-[var(--money-page)] pb-4 text-sm text-[var(--money-text)] lg:max-w-none lg:bg-transparent" data-money-screen="">
     <style>{moneyStyles}</style>
-    <header className="flex items-center gap-2.5 border-b border-[var(--money-line)] bg-[var(--money-card)] px-4 py-3 max-lg:hidden">
-      <span aria-hidden="true" className="max-lg:hidden grid size-9 place-items-center rounded-full bg-[var(--money-avatar-bg)] text-xs font-semibold text-[var(--money-avatar)]">{avatarInitial}</span>
-      <h1 className="min-w-0 flex-1 truncate text-[19px] font-semibold tracking-[-0.04em]">{budgetTab ? t("title.budget") : t("title.finance")}</h1>
+    <header className="flex flex-wrap items-center gap-2.5 pb-3 max-lg:hidden">
+      <h1 className="min-w-0 flex-1 truncate text-page-title font-semibold tracking-tight">{budgetTab ? t("title.budget") : t("title.finance")}</h1>
       <button type="button" className={link} onClick={() => setSheet({ kind: "info" })}>{currency ? currency + t("symbols.dot") : ""}{t("howTotalsWork")}</button>
-      {canExport && <button type="button" aria-label={t("more")} className="grid size-11 place-items-center rounded-xl text-[var(--money-muted)]" onClick={() => setSheet({ kind: "more" })}><Ellipsis aria-hidden="true" className="size-5" /></button>}
+      {recordable && <div className="flex gap-2" data-money-footer="">
+        <Button type="button" onClick={() => setSheet({ kind: "gift" })}><Plus aria-hidden="true" className="size-4" />{t("recordGift")}</Button>
+        <Button type="button" variant="outline" onClick={() => setSheet({ kind: "expense" })}><Plus aria-hidden="true" className="size-4" />{t("recordExpense")}</Button>
+      </div>}
+      {canExport && <Button type="button" variant="outline" size="icon" aria-label={t("more")} onClick={() => setSheet({ kind: "more" })}><Ellipsis aria-hidden="true" className="size-5" /></Button>}
     </header>
-    <main className="px-[15px] max-lg:px-0">
+    <main>
       <Tabs value={tab} onValueChange={(value) => changeTab(value as "finance" | "budget")} className="gap-0">
         <div className="mb-[15px] flex items-center gap-2 border-b border-[var(--money-line)] max-lg:hidden">
           <TabsList variant="line" aria-label={t("tabs")} className="h-11 min-w-0 flex-1 justify-start gap-5 overflow-auto rounded-none bg-transparent p-0 max-lg:group-data-[orientation=horizontal]/tabs:my-0 max-lg:group-data-[orientation=horizontal]/tabs:h-11 max-lg:group-data-[orientation=horizontal]/tabs:py-0 max-lg:group-data-[orientation=horizontal]/tabs:rounded-none">
@@ -138,7 +141,8 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
           </TabsList>
         </div>
         {(["finance", "budget"] as const).map((value) => <TabsContent key={value} value={value} className="outline-none">
-      {project ? <>
+      {project ? <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div className="min-w-0">
         <div className="flex items-center justify-between max-lg:-mt-0.5">
           <label htmlFor="money-project" className="block text-xs uppercase text-[var(--money-muted)]">{t("project")}</label>
           <div className="-my-3 flex items-center lg:hidden">
@@ -166,6 +170,8 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
           </div>
         </section>
 
+        </div>
+        <div className="min-w-0">
         {budgetTab && <>
           <div className="flex items-center gap-2.5"><h2 className="flex-1 text-[15px] font-semibold">{t("budgetByCategory")}</h2>
             {recordable && <button type="button" className={link} onClick={() => setSheet({ kind: "plan" })}>{t("editPlan")}</button>}</div>
@@ -196,20 +202,14 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
               </button>; }) : <div className="p-[15px]">{t("noTransactions")}</div>}
           </div>
         </> : <p className="my-3 text-xs text-[var(--money-muted)]">{t("restricted")}</p>}
-      </> : <div className="space-y-3 py-6">
+        </div>
+      </div> : <div className="space-y-3 py-6">
         <p className="text-[var(--money-muted)]">{t("noProjects")}</p>
         {canCreate && <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>}
       </div>}
         </TabsContent>)}
       </Tabs>
     </main>
-
-    {recordable && <div className="pointer-events-none sticky bottom-3 z-30 mt-4 flex justify-center max-lg:hidden">
-      <div className="pointer-events-auto flex w-full max-w-[534px] gap-2.5 rounded-[30px] border border-[var(--money-line)] bg-[var(--money-pill)] p-[7px] shadow-[var(--money-shadow)] backdrop-blur-md" data-money-footer="">
-        <Button type="button" onClick={() => setSheet({ kind: "gift" })} className="min-h-11 flex-1 rounded-3xl border border-[var(--money-blue)] bg-[var(--money-blue)] px-1 text-[13px] font-semibold text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90"><Plus aria-hidden="true" className="size-4" />{t("recordGift")}</Button>
-        <Button type="button" variant="outline" onClick={() => setSheet({ kind: "expense" })} className="min-h-11 flex-1 rounded-3xl border-[var(--money-input)] bg-[var(--money-card)] px-1 text-[13px] font-semibold"><Plus aria-hidden="true" className="size-4" />{t("recordExpense")}</Button>
-      </div>
-    </div>}
 
     {sheet && <MoneySheet open onCloseAutoFocus={returnFocus} onOpenChange={(open) => { if (!open) setSheet(null); }} title={sheetTitle}>
       {sheet.kind === "gift" && <MoneyForm mode="gift" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} onSubmit={recordGift} />}
