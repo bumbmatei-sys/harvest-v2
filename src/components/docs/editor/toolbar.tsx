@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import { Toolbar as ToolbarPrimitive } from "radix-ui";
-import { IndentDecrease, IndentIncrease, Plus, X, AlignCenter, Ellipsis, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Code2, Columns2, Highlighter, Italic, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered, Minus, Palette, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2, Unlink } from "lucide-react";
+import { IndentDecrease, IndentIncrease, Plus, X, AlignCenter, Ellipsis, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Code2, Columns2, Highlighter, Image as ImageIcon, Italic, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered, Minus, Palette, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -40,7 +40,8 @@ export type ToolbarExtra = { label: string; icon: typeof Bold; onSelect: () => v
  * `keyboard`: the phone row docked above the on-screen keyboard (founder's reference): Insert (+), text style, bold, italic, indent and outdent, undo, redo and
  * Close (hides the keyboard). The same commands, Toggle and DropdownMenu as the full bar; 44px targets; one row that scrolls sideways if it must.
  */
-export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose, basic = false }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void;
+export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose, onPicture, basic = false }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void;
+  /** The keyboard row's picture button, where the host can take one. */ onPicture?: () => void;
   /** Only the formatting plain Markdown keeps (personal notes): no colours, alignment, toggle lists, tables or columns. */ basic?: boolean }) {
   const t = useTranslations("Docs.toolbar"), c = useTranslations("Docs");
   const s = useEditorState({ editor, selector: ({ editor: e }) => ({
@@ -80,6 +81,13 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
           <DropdownMenuItem className="min-h-11" aria-current={s.level === 0 || undefined} onSelect={() => run().setParagraph().run()}>{t("normal")}</DropdownMenuItem>
           {[1, 2, 3, 4].map((l) => <DropdownMenuItem key={l} className="min-h-11" aria-current={s.level === l || undefined} onSelect={() => run().setHeading({ level: l as 1 }).run()}>{t(`h${l}` as "h1")}</DropdownMenuItem>)}
         </DropdownMenuContent></DropdownMenu>;
+  /** Link or unlink, the same control in both rows. */
+  const link = s.link
+    ? <Tool label={t("unlink")}><Toggle size="sm" className={target} pressed aria-label={t("unlink")} onPressedChange={() => run().unsetLink().run()}><Unlink aria-hidden="true" /></Toggle></Tool>
+    : <Popover open={linkOpen} onOpenChange={setLinkOpen}><Tool label={t("link")} shortcut="Ctrl+K"><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("link")}><LinkIcon aria-hidden="true" /></Button></PopoverTrigger></Tool>
+      <PopoverContent className="w-80 space-y-2" data-docs-link="" onCloseAutoFocus={(e) => { e.preventDefault(); editor.commands.focus(); }}>
+        <Input className="min-h-11" value={href} placeholder={t("linkPlaceholder")} aria-label={t("linkAddress")} onChange={(e) => setHref(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyLink(); } }} />
+        <Button type="button" className="min-h-11 w-full" disabled={!href.trim()} onClick={applyLink}>{t("addLink")}</Button></PopoverContent></Popover>;
   const keep = (e: React.MouseEvent<HTMLElement>) => { if (e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).closest("input")) e.preventDefault(); };
   if (variant === "keyboard") {
     const item = s.task ? "taskItem" : "listItem";
@@ -90,6 +98,11 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
         {textStyle}
         {([["bold", s.bold, Bold, () => run().toggleBold().run()], ["italic", s.italic, Italic, () => run().toggleItalic().run()]] as const).map(([mark, pressed, Icon, action]) =>
           <Tool key={mark} label={t(mark)}><Toggle size="sm" className={target} pressed={pressed} onPressedChange={action} aria-label={t(mark)}><Icon aria-hidden="true" /></Toggle></Tool>)}
+        {link}
+        {([["bulletList", s.bullet, List, () => run().toggleBulletList().run()], ["numberedList", s.ordered, ListOrdered, () => run().toggleOrderedList().run()],
+          ["checklist", s.task, ListChecks, () => run().toggleTaskList().run()], ["quote", s.quote, Quote, () => run().toggleBlockquote().run()]] as const).map(([block, pressed, Icon, action]) =>
+          <Tool key={block} label={t(block)}><Toggle size="sm" className={target} pressed={pressed} onPressedChange={action} aria-label={t(block)}><Icon aria-hidden="true" /></Toggle></Tool>)}
+        {onPicture && button(t("picture"), ImageIcon, onPicture)}
         {button(t("indent"), IndentIncrease, () => run().sinkListItem(item).run(), !s.list)}
         {button(t("outdent"), IndentDecrease, () => run().liftListItem(item).run(), !s.list)}
         <Sep />
@@ -132,12 +145,7 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
       {!basic && toggle(t("toggleList"), s.details, ListCollapse, () => { if (s.details) run().unsetDetails().run(); else run().setDetails().run(); })}
       </div>
       <Sep />
-      {s.link
-        ? <Tool label={t("unlink")}><Toggle size="sm" pressed aria-label={t("unlink")} onPressedChange={() => run().unsetLink().run()}><Unlink aria-hidden="true" /></Toggle></Tool>
-        : <Popover open={linkOpen} onOpenChange={setLinkOpen}><Tool label={t("link")} shortcut="Ctrl+K"><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("link")}><LinkIcon aria-hidden="true" /></Button></PopoverTrigger></Tool>
-          <PopoverContent className="w-80 space-y-2" onCloseAutoFocus={(e) => { e.preventDefault(); editor.commands.focus(); }}>
-            <Input className="min-h-11" value={href} placeholder={t("linkPlaceholder")} aria-label={t("linkAddress")} onChange={(e) => setHref(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyLink(); } }} />
-            <Button type="button" className="min-h-11 w-full" disabled={!href.trim()} onClick={applyLink}>{t("addLink")}</Button></PopoverContent></Popover>}
+      {link}
       <div className="hidden lg:contents">
       {toggle(t("quote"), s.quote, Quote, () => run().toggleBlockquote().run())}
       {toggle(t("codeBlock"), s.codeBlock, Code2, () => run().toggleCodeBlock().run())}

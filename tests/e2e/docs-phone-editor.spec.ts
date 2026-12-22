@@ -130,6 +130,15 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await expect(keys.getByRole("button", { name: "Undo" })).toBeVisible();
     await targets(page, "[data-docs-keyboard-bar]");
     await check(page, "11-keyboard-toolbar", scheme);
+    // A doc cannot place a picture, so its row offers none.
+    await expect(keys.getByRole("button", { name: "Picture", exact: true })).toHaveCount(0);
+    // The whole formatting row, in one line that scrolls inside itself; the link field keeps the row open while it is typed in.
+    for (const name of ["Bold", "Italic", "Link", "Bulleted list", "Numbered list", "Checklist", "Block quote"]) await expect(keys.getByRole("button", { name, exact: true })).toHaveCount(1);
+    await keys.getByRole("button", { name: "Link", exact: true }).click();
+    await page.getByRole("textbox", { name: "Link address" }).fill("example.org");
+    await expect(keys).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(keys).toBeVisible();
     await keys.getByRole("button", { name: "Insert" }).click();
     const insert = page.getByRole("dialog", { name: "Insert" });
     for (const group of ["Attachments", "Text", "Lists", "Rich blocks", "Media"]) await expect(insert.getByText(group, { exact: true })).toBeVisible();
@@ -175,6 +184,7 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await check(page, "14-blog-menu", scheme);
     await page.keyboard.press("Escape");
     await page.locator("[data-blog-body] .ProseMirror").click();
+    await expect(page.locator("[data-docs-keyboard-bar]").getByRole("button", { name: "Picture", exact: true })).toHaveCount(1);
     await page.locator("[data-docs-keyboard-bar]").getByRole("button", { name: "Insert" }).click();
     await expect(page.getByRole("dialog", { name: "Insert" }).getByRole("option", { name: /Picture/ })).toBeVisible();
     await check(page, "15-blog-insert", scheme);
