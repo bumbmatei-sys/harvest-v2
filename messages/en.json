@@ -6818,7 +6818,6 @@
         "logo": "profile image",
         "cover": "cover image",
         "tradition": "denomination",
-        "place": "address and services",
         "pastor": "pastor",
         "website": "website",
         "email": "email",
@@ -6842,7 +6841,13 @@
         "cover": "Change cover image",
         "logo": "Change profile image"
       },
-      "changeShort": "Change"
+      "changeShort": "Change",
+      "addShort": {
+        "cover": "Add cover",
+        "logo": "Add image"
+      },
+      "showPlace": "Show address and services",
+      "placeHidden": "Not shown on your profile yet"
     }
   },
   "SettingsDialog": {

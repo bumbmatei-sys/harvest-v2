@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect as check, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -283,11 +284,33 @@ test("church profile: what is switched on is on the church page, what is off is 
   await open(page, tenant, "ministry");
   await content(page).getByRole("button", { name: "Church profile" }).click();
   await expect(content(page).getByRole("button", { name: /Main campus/ })).toContainText("1 Church Street");
+  // A service changes nothing about what is shown: the address stays off until the person switches it on.
+  const place = content(page).getByRole("switch", { name: "Show address and services" });
+  await expect(place).not.toBeChecked();
   await content(page).getByRole("button", { name: "Add service" }).click();
   await content(page).getByLabel("Service name").fill("Sunday service");
-  await expect(content(page).getByRole("switch", { name: "Show on profile: address and services" })).toBeChecked();
+  await expect(content(page).getByText("Not shown on your profile yet")).toBeVisible();
+  await expect(place).not.toBeChecked();
+  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.published, p.locations?.[0]?.visibility, p.locations?.[0]?.services?.length]; }).toEqual([true, "staff", 1]);
+  await page.goto(`/account/churches/${tenant}`);
+  await expect(page.locator("[data-church-page]")).toBeVisible();
+  for (const hidden of ["Sunday service", "1 Church Street"]) await expect(page.locator("[data-church-page]").getByText(hidden)).toHaveCount(0);
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).published).toBe(false);
+  await content(page).getByRole("button", { name: "Show address and services" }).click();
+  await expect(place).toBeChecked();
+  await expect(content(page).getByText("Not shown on your profile yet")).toHaveCount(0);
+  // A switch the person set stays as set, also after the field is emptied and filled again.
+  const website = content(page).getByRole("switch", { name: "Show on profile: website" });
+  await content(page).getByLabel("Website", { exact: true }).fill("https://example.com");
+  await expect(website).toBeChecked();
+  await website.click();
+  await content(page).getByLabel("Website", { exact: true }).fill("");
   await content(page).getByLabel("Website", { exact: true }).fill("https://example.org");
-  await expect(content(page).getByRole("switch", { name: "Show on profile: website" })).toBeChecked();
+  await expect(website).not.toBeChecked();
+  await website.click();
   await addSocial(page, "WhatsApp");
   await content(page).getByLabel("WhatsApp", { exact: true }).fill("+40 700 000 000");
   await expect(content(page).getByRole("switch", { name: "Show on profile: social links" })).toBeChecked();
@@ -326,6 +349,30 @@ test("church profile: what is switched on is on the church page, what is off is 
   await page.goto(`/account/churches/${tenant}`);
   await expect(page.locator("[data-church-page]").getByText("Sunday service")).toBeVisible();
   await expect(page.locator("[data-church-page]").getByText("Daniel Brooks")).toHaveCount(0);
+});
+
+test("church profile: a picture is added from storage, shown as a thumbnail and changed", async ({ page }) => {
+  const tenant = await ministry(page);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  for (const name of ["first-cover.png", "second-cover.png"]) {
+    const created = await (await page.request.post(`/api/workspaces/${tenant}/files`, { headers, data: { name, mime: "image/png", size: png.length, checksum: createHash("sha256").update(png).digest("hex"), visibility: "private" } })).json();
+    expect((await page.request.put(created.upload.url, { headers: created.upload.headers, data: png })).ok()).toBe(true);
+    expect((await page.request.post(`/api/workspaces/${tenant}/files/${created.file.id}/confirm`, { headers })).status()).toBe(200);
+  }
+  await open(page, tenant, "ministry/church");
+  const card = content(page).locator('[data-church-picture="cover"]'), shown = content(page).getByRole("switch", { name: "Show on profile: cover image" });
+  await expect(shown).toHaveCount(0);
+  await card.getByRole("button", { name: "Add cover" }).click();
+  await page.getByRole("button", { name: "first-cover.png" }).click();
+  await expect(card.locator("img")).toBeVisible();
+  await expect.poll(async () => card.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(shown).toBeChecked();
+  await expect.poll(async () => Boolean((await profile(page, tenant)).settings?.cover?.value)).toBe(true);
+  const first = (await profile(page, tenant)).settings.cover.value;
+  await card.getByRole("button", { name: "Change cover image" }).click();
+  await page.getByRole("button", { name: "second-cover.png" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.cover?.value).not.toBe(first);
+  await audit(page, "church-profile-cover", "light");
 });
 
 for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
