@@ -13,3 +13,7 @@ export async function markPersonalNoticesRead(unreadSlugs: readonly string[]): P
   const done = new Set(results.filter((slug): slug is string => slug !== null));
   return { done, failed: done.size < slugs.length };
 }
+
+/** The communities with something unread, and how much in all: counted from each community's own total, so older notices that are not listed count too. */
+export const unreadSlugs = (unreadBySlug: Record<string, number>) => Object.keys(unreadBySlug).filter((slug) => unreadBySlug[slug]! > 0);
+export const unreadTotal = (unreadBySlug: Record<string, number>) => Object.values(unreadBySlug).reduce((sum, count) => sum + count, 0);

@@ -34,7 +34,7 @@ export function NotificationSheet({ open, onOpenChange, rows, unread, onMarkAll,
         {tools}
       </div>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      {onRetry && <Button type="button" variant="outline" className="min-h-11 w-fit shrink-0" onClick={onRetry}>{t("notificationRetry")}</Button>}
+      {onRetry && <Button type="button" variant="outline" className="mt-2 min-h-11 w-fit shrink-0" onClick={onRetry}>{t("notificationRetry")}</Button>}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {top}
         {rows && (rows.length ? <ul data-notification-rows="">

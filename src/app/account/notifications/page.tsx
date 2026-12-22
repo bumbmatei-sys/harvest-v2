@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { pageSession } from "@/server/page-session";
-import { listPersonalNotices } from "@/server/personal-notices";
+import { personalNoticeSummary } from "@/server/personal-notices";
 import { AccountScreen } from "@/components/account/account-screen";
 import { NotificationsScreen } from "@/components/account/notifications-screen";
 
@@ -17,8 +17,8 @@ const shownNotices = 60;
 export default async function Notifications() {
   if (!communitiesEnabled()) notFound();
   const session = await pageSession("personal"), t = await getTranslations("AccountScreens");
-  const items = await listPersonalNotices(getDb(), session.user.id, shownNotices);
+  const { items, unreadBySlug } = await personalNoticeSummary(getDb(), session.user.id, shownNotices);
   return <AccountScreen slot="notifications" title={t("notifications.title")} backHref="/account/welcome">
-    <NotificationsScreen initial={items} />
+    <NotificationsScreen initial={items} initialUnread={unreadBySlug} />
   </AccountScreen>;
 }

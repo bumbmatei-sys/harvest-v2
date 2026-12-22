@@ -7,23 +7,24 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { PersonalNotifications, type PersonalNotice } from "@/components/home/personal-notifications";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { markPersonalNoticesRead } from "@/lib/mark-notices-read";
+import { markPersonalNoticesRead, unreadSlugs, unreadTotal } from "@/lib/mark-notices-read";
 
 /**
  * The free app's Notifications (FA-4; prototype personal-account.js `notifications`): All and Unread chips, the unread count with Mark all read, and
  * the community notices as one card of rows. Only community notices exist today, so the prototype's Learning and Events chips are left out. Mark all
  * read uses each community's own read route, as the community bell does.
  */
-export function NotificationsScreen({ initial }: { initial: readonly PersonalNotice[] }) {
+export function NotificationsScreen({ initial, initialUnread }: { initial: readonly PersonalNotice[]; /** Each community's unread total, listed or not. */ initialUnread: Record<string, number> }) {
   const t = useTranslations("AccountScreens.notifications");
-  const [items, setItems] = useState(initial), [filter, setFilter] = useState<"all" | "unread">("all");
+  const [items, setItems] = useState(initial), [unreadBySlug, setUnreadBySlug] = useState(initialUnread), [filter, setFilter] = useState<"all" | "unread">("all");
   const [busy, setBusy] = useState(false), [error, setError] = useState(false);
-  const unread = items.filter((item) => !item.read).length;
+  const unread = unreadTotal(unreadBySlug);
   const shown = filter === "unread" ? items.filter((item) => !item.read) : items;
 
   async function markAllRead() {
     setBusy(true); setError(false);
-    const { done, failed } = await markPersonalNoticesRead(items.filter((item) => !item.read).map((item) => item.slug));
+    const { done, failed } = await markPersonalNoticesRead(unreadSlugs(unreadBySlug));
+    setUnreadBySlug((current) => Object.fromEntries(Object.entries(current).map(([slug, count]) => [slug, done.has(slug) ? 0 : count])));
     setItems((current) => current.map((item) => done.has(item.slug) ? { ...item, read: true } : item));
     setError(failed); setBusy(false);
   }

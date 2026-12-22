@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { AtSign, Bell, Heart, Megaphone, MessageCircle, MessagesSquare, ShieldCheck } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import type { PersonalNotice } from "@/components/home/personal-notifications";
-import { markPersonalNoticesRead } from "@/lib/mark-notices-read";
+import { markPersonalNoticesRead, unreadSlugs, unreadTotal } from "@/lib/mark-notices-read";
 import { notificationHref, summaryKey } from "@/lib/notifications";
 import { NotificationSheet, type NotificationRow } from "./notification-sheet";
 
@@ -36,11 +36,10 @@ export function PersonalNotificationsSheet({ open, onOpenChange, onUnread }: { o
   async function markAll() {
     if (!data) return;
     setBusy(true); setFailure(null);
-    const slugs = Object.keys(data.unreadBySlug).filter((slug) => data.unreadBySlug[slug]! > 0);
-    const { done, failed } = await markPersonalNoticesRead(slugs);
+    const { done, failed } = await markPersonalNoticesRead(unreadSlugs(data.unreadBySlug));
     const items = data.items.map((item) => done.has(item.slug) ? { ...item, read: true } : item);
     const unreadBySlug = Object.fromEntries(Object.entries(data.unreadBySlug).map(([slug, count]) => [slug, done.has(slug) ? 0 : count]));
-    const unread = Object.values(unreadBySlug).reduce((sum, count) => sum + count, 0);
+    const unread = unreadTotal(unreadBySlug);
     setData({ unread, items, unreadBySlug }); onUnread(unread); setFailure(failed ? "mark" : null); setBusy(false);
   }
 
