@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 type Lesson = { id: string; title: string; body: unknown; scripture?: string | null; outline?: string[] | null };
 type Note = { lessonId: string; body: string };
 type Modules = { groups: ModuleGroup[]; completedCount: number; totalCount: number };
-const top = "sticky top-0 z-30 -mx-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80";
+const top = "phone-header-curve sticky top-0 z-30 -mx-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80";
 const footer = "fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur";
 
 /** The kind line of a lesson: Video or Reading with its outline icon. */

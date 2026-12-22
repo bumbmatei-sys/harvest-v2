@@ -28,7 +28,8 @@ const toneClass: Record<PhoneCreateTone, string> = { 0: "text-accent-sage", 1: "
  * The + button and its bottom sheet: everything this viewer can create, from any tab, grouped like the founder's prototype (the current tab's
  * group first). The search field filters by group and label; each pill opens the existing create page or the list page's own create dialog.
  */
-export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, personal = false }: {
+export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, ministryName, personal = false }: {
+  ministryName?: string;
   /** Kinds the open screen suggests (phone sheet only): they carry a "Suggested" tag. */
   suggested?: ReadonlySet<string>;
   /** The personal sheet (missing-screens reference, `create()`): a "Personal" line over plain rows with a chevron, the open screen's row first; no search, description or tag. */
@@ -63,7 +64,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, p
     setPhoneSheet(document.querySelector("[data-unified-phone]") !== null && window.matchMedia("(max-width: 1023.98px)").matches);
   } }) : opener;
   return <>
-  <QuickCreateHost create={quick} onClose={() => setQuick(null)} />
+  <QuickCreateHost create={quick} ministryName={ministryName} onClose={() => setQuick(null)} />
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
     <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="pb-0" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       {/* shadcn Command (cmdk) draws the search and the list; the filtering is ours (group and label, `filterPhoneCreate`). */}
