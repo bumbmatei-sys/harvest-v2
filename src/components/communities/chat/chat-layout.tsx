@@ -258,7 +258,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   // own back button. The list beside the conversation starts at lg.
   const thread = showMobileThread && !!channel;
   // Founder mockup (docs/design/communities-phone): the community header and bar stay in an open channel too; the composer floats above the bar.
-  return <div data-community-chrome="" className="cp flex h-[calc(100dvh-4.125rem-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background max-lg:bg-[var(--cp-bg)] lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
+  return <div data-community-chrome="" className="cp flex h-[calc(100dvh-4.125rem-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background max-lg:bg-[var(--cp-bg)] lg:h-[calc(100dvh-4.5rem-20px-env(safe-area-inset-top))]">
     <section className={cn("min-h-0 w-full min-w-0 flex-col lg:flex lg:w-96 lg:shrink-0 lg:border-r", thread ? "hidden" : "flex")}>
       <div className="flex min-h-16 shrink-0 items-center gap-2 px-4 max-lg:sr-only">
         <h2 ref={listHeading} tabIndex={-1} className="min-w-0 flex-1 truncate text-lg font-semibold outline-none">{t("channels")}</h2>

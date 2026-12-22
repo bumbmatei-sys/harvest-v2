@@ -56,8 +56,8 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
 
   // Links point to real item screens.
   await expect(section.locator('[data-pin-row="note"] a')).toHaveAttribute("href", "/account/notes");
-  await expect(section.locator('[data-pin-row="prayer"] a')).toHaveAttribute("href", "/account/prayer");
-  await expect(section.locator('[data-pin-row="reminder"] a')).toHaveAttribute("href", "/account/calendar");
+  await expect(section.locator('[data-pin-row="prayer"] a')).toHaveAttribute("href", /^\/account\/prayer\?open=/);
+  await expect(section.locator('[data-pin-row="reminder"] a')).toHaveAttribute("href", /^\/account\/calendar\?open=[^&]+&day=\d{4}-\d{2}-\d{2}$/);
 
   // Filter chips narrow the list.
   const chips = section.getByRole("navigation", { name: "Filter pinned items" });

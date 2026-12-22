@@ -3,38 +3,37 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Ellipsis } from "lucide-react";
-
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
 
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
+import { ScrollFade } from "@/components/shell/scroll-fade";
+import { cn } from "@/lib/utils";
 
 export type RailItem = { id: string; icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>; soon?: true; href?: string; badge?: number };
-export type RailLabels = { navigation: string; /** The name of the pinned list when there is one. */ endNavigation?: string; comingSoon: string; /** The tooltip of a disabled item. */ soon: (name: string) => string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string; /** The button holding the items that do not fit. */ more: string };
+export type RailLabels = { navigation: string; /** The name of the pinned list when there is one. */ endNavigation?: string; comingSoon: string; /** The spoken name of a disabled item. */ soon: (name: string) => string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string };
 
-/** One rail button, the same everywhere: a 40px rounded square, no circle; the open page has one soft highlight. */
-export const railButton = "relative size-10 justify-center rounded-xl text-muted-foreground hover:bg-foreground/5 data-[active=true]:bg-foreground/10! data-[active=true]:text-foreground";
-/** A rail button and the 4px gap under it. */
-const railStep = 44;
+/** One rail entry: a round icon button with its name under it, the whole block one link (founder, 22 Dec 2026). The open one is filled. */
+export const railEntry = "group/rail h-auto w-full group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-auto! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:p-0! flex-col items-center gap-1 overflow-visible rounded-xl p-0 py-0.5 text-xs font-normal text-muted-foreground hover:bg-transparent hover:text-foreground active:bg-transparent data-[active=true]:bg-transparent! data-[active=true]:font-medium data-[active=true]:text-foreground";
+/** The round button and the name of an entry. */
+export function RailFace({ icon, name, active = false, children }: { icon: React.ReactNode; name: string; active?: boolean; children?: React.ReactNode }) {
+  return <>
+    <span className={cn("bg-background relative grid size-10 shrink-0 place-items-center rounded-full shadow-xs [&>svg]:size-5", active ? "bg-primary text-primary-foreground" : "text-muted-foreground group-hover/rail:text-foreground")}>
+      {icon}{children}
+    </span>
+    <span className="block max-w-full truncate! leading-4">{name}</span>
+  </>;
+}
 
-/** The kit's icon rail in an inset sidebar; shared by the community shell and the member shell. What does not fit sits under More, so nothing is cut off. */
-export function IconRailSidebar({ items, endItems = [], footer, isActive, label, home, labels, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail. */ endItems?: RailItem[]; /** Drawn under them (the account menu). */ footer?: React.ReactNode; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels }) {
-  const box = React.useRef<HTMLDivElement>(null), [room, setRoom] = React.useState(Number.POSITIVE_INFINITY);
-  React.useEffect(() => {
-    const node = box.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const measure = () => { if (node.clientHeight > 0) setRoom(Math.max(1, Math.floor((node.clientHeight + 4) / railStep))); };
-    const observer = new ResizeObserver(measure);
-    observer.observe(node); measure();
-    return () => observer.disconnect();
-  }, []);
-  const fit = items.length <= room;
-  const shown = fit ? items : items.slice(0, room - 1), rest = fit ? [] : items.slice(room - 1);
+/** The kit's icon rail (round buttons, the open one filled) in an inset sidebar; shared by the community shell and the member shell. */
+export function IconRailSidebar({ items, endItems = [], isActive, label, home, labels, footer, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels; /** Drawn under the pinned items. */ footer?: React.ReactNode }) {
+  const list = (rows: RailItem[], name: string) => <nav aria-label={name}>
+    <SidebarMenu className="items-stretch gap-0.5 px-0.5">
+      {rows.map((item) => <SidebarMenuItem key={item.id}><RailLink item={item} active={isActive(item)} label={label} labels={labels} /></SidebarMenuItem>)}
+    </SidebarMenu>
+  </nav>;
   return (
     <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader className="py-4 md:items-center">
+      <SidebarHeader className="py-3 md:items-center">
         <SidebarMenu className="items-center">
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -49,46 +48,22 @@ export function IconRailSidebar({ items, endItems = [], footer, isActive, label,
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent ref={box} className="justify-start overflow-hidden">
-        <nav aria-label={labels.navigation}>
-          <SidebarMenu className="items-center gap-1">
-            {shown.map((item) => <SidebarMenuItem key={item.id}><RailLink item={item} active={isActive(item)} label={label} labels={labels} /></SidebarMenuItem>)}
-            {rest.length > 0 && <SidebarMenuItem>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><SidebarMenuButton className={cn(railButton, rest.some(isActive) && "bg-foreground/10 text-foreground")} aria-label={labels.more} data-rail-more=""><Ellipsis className="size-5" aria-hidden="true" /></SidebarMenuButton></DropdownMenuTrigger>
-                <DropdownMenuContent side="right" align="start" className="max-h-[70dvh] min-w-52">
-                  {rest.map((item) => <DropdownMenuItem key={item.id} asChild={Boolean(item.href) && !item.soon} disabled={item.soon || !item.href} className="min-h-10 gap-3">
-                    {item.href && !item.soon ? <Link href={item.href} prefetch={false} aria-current={isActive(item) ? "page" : undefined}><item.icon className="size-4" aria-hidden="true" />{label(item)}{item.badge ? <span className="ms-auto text-xs tabular-nums">{labels.badge(item)}</span> : null}</Link>
-                      : <><item.icon className="size-4" aria-hidden="true" />{labels.soon(label(item))}</>}
-                  </DropdownMenuItem>)}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </SidebarMenuItem>}
-          </SidebarMenu>
-        </nav>
+      <SidebarContent className="overflow-hidden">
+        <ScrollFade current={items.find(isActive)?.id}>{list(items, labels.navigation)}</ScrollFade>
       </SidebarContent>
-      {(endItems.length > 0 || footer) && <SidebarFooter className="items-center pb-4">
-        {endItems.length > 0 && <nav aria-label={labels.endNavigation ?? labels.navigation}><SidebarMenu className="items-center gap-1">
-          {endItems.map((item) => <SidebarMenuItem key={item.id}><RailLink item={item} active={isActive(item)} label={label} labels={labels} /></SidebarMenuItem>)}
-        </SidebarMenu></nav>}
-        {footer}
-      </SidebarFooter>}
+      {(endItems.length > 0 || footer) && <SidebarFooter className="gap-0.5 px-0.5 pb-2">{endItems.length > 0 && list(endItems, labels.endNavigation ?? labels.navigation)}{footer}</SidebarFooter>}
     </Sidebar>
   );
 }
 
 function RailLink({ item, active, label, labels }: { item: RailItem; active: boolean; label: (item: RailItem) => string; labels: RailLabels }) {
-  const inner = <>
-    <item.icon className="size-5" aria-hidden="true" />
-    <span className="sr-only">
-      {label(item)}
-    </span>
-    <RailBadge item={item} labels={labels} />
-  </>;
-  return item.soon || !item.href ? <SidebarMenuButton asChild tooltip={labels.soon(label(item))} className={cn(railButton, "cursor-not-allowed hover:bg-transparent hover:text-muted-foreground opacity-60")}>
-    <span aria-disabled="true">{inner}<span className="sr-only">{labels.comingSoon}</span></span>
-  </SidebarMenuButton> : <SidebarMenuButton asChild tooltip={label(item)} isActive={active} className={railButton}>
-    <Link href={item.href} prefetch={false} aria-current={active ? "page" : undefined}>{inner}</Link>
+  if (item.soon || !item.href) return <SidebarMenuButton asChild className={cn(railEntry, "cursor-not-allowed opacity-60 hover:text-muted-foreground")}>
+    <span aria-disabled="true"><RailFace icon={<item.icon aria-hidden="true" />} name={label(item)} /><span className="sr-only">{labels.comingSoon}</span></span>
+  </SidebarMenuButton>;
+  return <SidebarMenuButton asChild isActive={active} className={railEntry}>
+    <Link href={item.href} prefetch={false} aria-current={active ? "page" : undefined}>
+      <RailFace icon={<item.icon aria-hidden="true" />} name={label(item)} active={active}><RailBadge item={item} labels={labels} /></RailFace>
+    </Link>
   </SidebarMenuButton>;
 }
 

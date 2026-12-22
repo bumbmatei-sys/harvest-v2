@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/empty-state";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { phoneAppPresentation } from "@/lib/phone-apps";
+import { personalItemHref } from "@/lib/personal-home";
 
 export type SavedPinType = "note" | "prayer" | "reminder";
 export type SavedPin = {
@@ -20,6 +21,7 @@ export type SavedPin = {
   itemId: string;
   title: string;
   createdAt: string;
+  dueOn?: string | null;
 };
 
 type Filter = "all" | SavedPinType;
@@ -143,7 +145,7 @@ export function SavedPins({
                 return (
                   <li key={pin.id} data-pin-row={pin.itemType} className="flex min-w-0 items-center gap-1 px-2 py-1">
                     <Link
-                      href={targetHref[pin.itemType]}
+                      href={pin.itemType === "note" ? targetHref.note : personalItemHref(pin.itemType, pin.itemId, pin.dueOn ?? null)}
                       prefetch={false}
                       className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-1 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >

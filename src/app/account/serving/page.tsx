@@ -23,10 +23,11 @@ export default async function MyServing() {
   const [shifts, create] = await Promise.all([listPersonalServing(db, session.user.id), freeCreateOptions(db, session.user.id)]);
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "serving", signedIn: true, name: session.user.name, returnTo: "/account/serving", create, title: (await getTranslations("MyServing"))("title") };
   const brand = (await getTranslations("Invitations"))("personalBrand");
-  const rows = shifts.map((shift) => ({ ...shift, startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() }));
-  return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+  const iso = <T extends { startsAt: Date; endsAt: Date }>(shift: T) => ({ ...shift, startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() });
+  return <DiscoverFrame signedIn tab="serving" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <ServingScreen shifts={rows} />
+    mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    {/* Invitations go here, above the list: `<MyServing invitationsOnly />` (@/components/serving/my-serving, with the invite server work). */}
+    <ServingScreen shifts={shifts.map(iso)} />
   </DiscoverFrame>;
 }

@@ -17,6 +17,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { forgetOpenItem, stillAsked } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import type { Prayer } from "@/server/personal-prayers";
 
@@ -28,12 +29,15 @@ const today = () => { const now = new Date(), pad = (n: number) => String(n).pad
  * Prayer (navigation reference, Personal → Prayer): a private list with today's progress, a Pray next shortcut, All, Active and Answered chips, and a sheet to read, mark
  * and edit one prayer. Only the signed-in person can read or write their prayers (`/api/account/prayers`, row-level security by user).
  */
-export function PrayerScreen({ initial }: { initial: Row[] }) {
+export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer to show at once (a link from Home, Saved or Activity). */ open?: string }) {
   const t = useTranslations("MyPrayers"), shell = useTranslations("ComponentsAppShell");
   const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all");
-  const [openId, setOpenId] = useState<string | null>(null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(open ?? null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day, known only in the browser: until then no prayer counts as prayed.
   const [day, setDay] = useState<string | null>(null);
+  useEffect(() => { if (openId === null) forgetOpenItem(); }, [openId]);
+  // Back to an address that no longer asks for the prayer (it was closed): do not reopen it. Read after the router has updated the address.
+  useEffect(() => { const check = () => { if (open && !stillAsked(open)) setOpenId(null); }; check(); }, [open]);
   useEffect(() => { const update = () => setDay(today()); update(); const timer = setInterval(update, 60_000); return () => clearInterval(timer); }, []);
   const active = useMemo(() => rows.filter((row) => !row.answeredAt), [rows]);
   const prayed = (row: Row) => day !== null && row.lastPrayedOn === day;
@@ -62,7 +66,7 @@ export function PrayerScreen({ initial }: { initial: Row[] }) {
   return <div className="space-y-4">
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
+        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         <PhoneRoundButton label={t("newPrayer")} data-list-add {...phoneListSlot("actions")} onClick={() => { setError(""); setForm("new"); }}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
       <section aria-label={t("todayTitle")} className="rounded-[17px] border border-[var(--hv-line)] bg-card p-4 shadow-soft" data-prayer-today>

@@ -53,18 +53,18 @@ describe("personal dock and grid", () => {
     const { fixed, apps } = personal("/account/welcome");
     expect(fixed.map((app) => [app.id, app.href])).toEqual([["home", "/account/welcome"], ["discover", "/discover"], ["connect", "/account/connect"]]);
     const href = Object.fromEntries(apps.map((app) => [app.id, app.href]));
-    expect(href).toMatchObject({ prayer: "/account/prayer", churches: "/account/churches", calendar: "/account/calendar", saved: "/account/saved", communities: "/account/communities", serving: "/account/serving" });
+    expect(href).toMatchObject({ prayer: "/account/prayer", churches: "/account/churches", calendar: "/account/calendar", saved: "/account/saved", communities: "/account/communities" });
     expect(apps.find((app) => app.id === "communities")?.label).toBe("communities");
   });
   it("keeps the reference's grid order, and pins only ids the profile accepts", () => {
     const { fixed, apps } = personal("/account/welcome");
     expect(apps.map((app) => app.id)).toEqual(personalAppIds.filter((id) => apps.some((app) => app.id === id)));
-    expect(apps.map((app) => app.id)).toEqual(["bible", "library", "learning", "notes", "saved", "events", "serving", "prayer", "churches", "communities", "calendar", "settings"]);
+    expect(apps.map((app) => app.id)).toEqual(["bible", "library", "learning", "notes", "saved", "events", "prayer", "churches", "communities", "calendar", "settings"]);
     for (const app of [...fixed, ...apps].filter((item) => item.pinnable)) expect(personalAppIds as readonly string[]).toContain(app.id);
     expect(fixed.find((app) => app.id === "connect")?.pinnable).toBe(false);
   });
   it("marks the open screen as active", () => {
-    for (const [path, id] of [["/account/prayer", "prayer"], ["/account/churches", "churches"], ["/account/calendar", "calendar"], ["/account/saved", "saved"], ["/account/serving", "serving"]] as const)
+    for (const [path, id] of [["/account/prayer", "prayer"], ["/account/churches", "churches"], ["/account/calendar", "calendar"], ["/account/saved", "saved"]] as const)
       expect(personal(path).apps.filter((app) => app.active).map((app) => app.id), path).toEqual([id]);
     expect(personal("/account/connect").fixed.find((app) => app.id === "connect")?.active).toBe(true);
     expect(personal("/account/welcome").fixed.find((app) => app.id === "connect")?.active).toBe(false);

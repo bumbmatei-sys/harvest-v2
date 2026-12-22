@@ -48,10 +48,10 @@ async function audit(page: Page, name: string) {
       expect(await smallTouchTargets(page, { heightOnly: true }), `${name} ${width} ${value} small targets`).toEqual([]);
       expect(await smallText(page), `${name} ${width} ${value} small text`).toEqual([]);
       // Viewport screenshots (what the phone shows), at the top and scrolled to the very end of the page and of any scrolling panel.
-      await page.screenshot({ path: `${shots}/${name}-${width}-${value}-top.png` });
+      await page.screenshot({ caret: "initial", path: `${shots}/${name}-${width}-${value}-top.png` });
       await page.evaluate(() => { for (const element of [document.scrollingElement!, ...document.querySelectorAll("[role=dialog] *")]) if (element.scrollHeight > element.clientHeight + 1) element.scrollTop = element.scrollHeight; });
       await settleForAxe(page);
-      await page.screenshot({ path: `${shots}/${name}-${width}-${value}-bottom.png` });
+      await page.screenshot({ caret: "initial", path: `${shots}/${name}-${width}-${value}-bottom.png` });
       await page.evaluate(() => { for (const element of [document.scrollingElement!, ...document.querySelectorAll("[role=dialog] *")]) element.scrollTop = 0; });
     }
   }
@@ -86,9 +86,9 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   // Before anything: every section shows, empty (founder rule, 4 Dec 2026).
   await member.goto("/account/welcome");
   const home = member.locator("[data-personal-home]");
-  await expect(home.locator("[data-home-empty=communities]")).toHaveText("No communities yet");
-  await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet");
-  if (!unifiedNavOn) await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up");
+  await expect(home.locator("[data-home-empty=communities]")).toHaveText("No communities yet", { useInnerText: true });
+  await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet", { useInnerText: true });
+  if (!unifiedNavOn) await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up", { useInnerText: true });
   await audit(member, "home-empty");
   // The + is on every signed-in screen (navigation reference, 19 Dec 2026): with no community yet it still creates a reminder and a prayer.
   await expect(member.locator("[data-phone-create]")).toHaveCount(unifiedNavOn ? 1 : 0);
@@ -146,7 +146,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
     await scheme(member, value);
     await member.evaluate(() => window.scrollTo(0, 0));
     await settleForAxe(member);
-    await member.screenshot({ path: `${shots}/home-390-${value}-viewport.png` });
+    await member.screenshot({ caret: "initial", path: `${shots}/home-390-${value}-viewport.png` });
     await member.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await settleForAxe(member);
     const layout = await member.evaluate(() => {
@@ -158,7 +158,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
     expect(layout.position, `dock ${value}`).toBe("fixed");
     expect(Math.abs(layout.dockBottom - layout.height), `dock pinned ${value}`).toBeLessThan(24);
     expect(layout.lastBottom, `last block clears the dock ${value}`).toBeLessThanOrEqual(layout.dockTop);
-    await member.screenshot({ path: `${shots}/home-390-${value}-bottom.png` });
+    await member.screenshot({ caret: "initial", path: `${shots}/home-390-${value}-bottom.png` });
   }
   await scheme(member, "light");
   await member.evaluate(() => window.scrollTo(0, 0));
@@ -209,7 +209,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
       await scheme(member, value);
       await member.evaluate(() => window.scrollTo(0, 0));
       await settleForAxe(member);
-      await member.screenshot({ path: `${shots}/shell-${name}-390-${value}-top.png` });
+      await member.screenshot({ caret: "initial", path: `${shots}/shell-${name}-390-${value}-top.png` });
       await member.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await settleForAxe(member);
       const layout = await member.evaluate(() => {
@@ -219,18 +219,23 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
       });
       expect(Math.abs(layout.dockBottom - layout.height), `${path} dock pinned ${value}`).toBeLessThan(24);
       expect(layout.last, `${path} content clears the dock ${value}`).toBeLessThanOrEqual(layout.dockTop + 1);
-      await member.screenshot({ path: `${shots}/shell-${name}-390-${value}-bottom.png` });
+      await member.screenshot({ caret: "initial", path: `${shots}/shell-${name}-390-${value}-bottom.png` });
     }
     await scheme(member, "light");
   }
 
-  // Desktop 1440 is unchanged: the welcome page with its buttons; no phone Home.
+  // Desktop 1440 (founder, 22 Dec 2026): the same Home inside the member shell, with the sidebar; no page of buttons.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/welcome");
-  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toBeVisible();
-  await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
-  await expect(member.locator("[data-personal-home]")).toBeHidden();
-  await member.screenshot({ path: `${shots}/desktop-1440.png`, fullPage: true });
+  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
+  if (unifiedNavOn) {
+    await expect(member.locator("[data-personal-home-body]")).toBeVisible();
+    await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Your profile", exact: true })).toBeVisible();
+  } else {
+    await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
+    await expect(member.locator("[data-personal-home]")).toBeHidden();
+  }
+  await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);
 });

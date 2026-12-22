@@ -9,7 +9,8 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 // R5-4 Connect (navigation reference, Personal → Connect): the person's chats across their communities: private messages and chat channels, with Direct, Unread and Community chips,
 // a new-chat button and rows that open the community's own screen. Synthetic data only. Screenshots go to R5_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+// A browser zone behind UTC: a row's time must be the viewer's own, not UTC's.
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", timezoneId: "America/New_York" });
 const dir = process.env.R5_SHOTS ?? "audit-shots", headers = { origin };
 
 async function person(page: Page, name: string) {
@@ -55,11 +56,26 @@ test("Connect: chats across communities, chips, new chat, and a row opens the co
 
     await page.goto("/account/connect");
     const rows = page.getByTestId("chat-row"), chips = page.getByRole("navigation", { name: "Chat filters" });
-    await expect(page.getByRole("heading", { name: "Chats", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Chats", exact: true })).toBeVisible();
+    // The header names the screen.
+    await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Connect");
+    await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toBeVisible();
     await expect(rows.filter({ hasText: "Ruth Lane" })).toContainText("I saved the lesson for you.");
     await expect(rows.filter({ hasText: "General" })).toContainText("in Young Adults");
     await expect(page.getByTestId("unread-badge")).toHaveCount(2);
+    const stamp = page.getByTestId("unread-badge").first().locator("time");
+    const sent = new Date((await stamp.getAttribute("dateTime"))!);
+    await expect(stamp).toHaveText(new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(sent));
+    await page.getByRole("searchbox", { name: "Search connect" }).fill("lesson");
+    await expect(rows).toHaveCount(1);
+    await page.getByRole("button", { name: "Clear search" }).click();
     await audit(page, "connect-all");
+    // Desktop: the same chats across the member shell's sheet.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(rows.first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `${dir}/connect-desktop-1440.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
     await chips.getByRole("button", { name: "Direct" }).click();
     await expect(rows).toHaveCount(1);
     await chips.getByRole("button", { name: "Community" }).click();
@@ -77,6 +93,12 @@ test("Connect: chats across communities, chips, new chat, and a row opens the co
     await dialog.getByRole("button", { name: "Send" }).click();
     await expect(page).toHaveURL(new RegExp(`/communities/${slug}/messages\\?c=`));
     await page.goBack();
+
+    // Mark all read, from •••, through the communities' own read routes.
+    await page.locator("[data-phone-more]").click();
+    await page.getByRole("button", { name: "Mark all read" }).click();
+    await expect(page.getByTestId("unread-badge")).toHaveCount(0);
+    await audit(page, "connect-read");
 
     // A row opens the community's own screen.
     await rows.filter({ hasText: "General" }).click();

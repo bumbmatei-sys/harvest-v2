@@ -4308,12 +4308,12 @@
     }
   },
   "FreeShell": {
-    "more": "More",
     "home": "Harvest home",
     "navigation": "Harvest",
     "account": "Account",
     "comingSoon": "Coming soon",
-    "soon": "{name}: coming soon"
+    "soon": "{name}: coming soon",
+    "apps": "Apps"
   },
   "CommunityShelf": {
     "classroomTitle": "Classroom",
@@ -6459,6 +6459,8 @@
     }
   },
   "MyCalendar": {
+    "saveChanges": "Save changes",
+    "editReminder": "Edit reminder",
     "event": "Event",
     "reminder": "Reminder",
     "prayer": "Prayed",
@@ -11945,6 +11947,19 @@
     },
     "activeFilters": "Active filters",
     "phone": {
+      "discoverPlaceholder": "Search discover…",
+      "options": "View options",
+      "nothingHere": "Nothing here yet",
+      "when": "{day} · {time}",
+      "sections": {
+        "events": "Events"
+      },
+      "viewAll": {
+        "community": "View all communities",
+        "course": "View all courses",
+        "product": "View all products",
+        "events": "View all events"
+      },
       "searchPlaceholder": "Search Discover",
       "filterButton": "Filter discoveries",
       "showSaved": "Show saved discoveries",
@@ -11962,7 +11977,8 @@
       },
       "save": "Save {name}",
       "signInToSave": "Sign in to save {name}",
-      "saveFailed": "Could not save. Try again."
+      "saveFailed": "Could not save. Try again.",
+      "groupFailed": "These could not be loaded."
     },
     "removeFilter": "Remove filter {name}",
     "categories": {
@@ -14706,7 +14722,13 @@
         "community": "Community",
         "course": "Course",
         "product": "Product"
-      }
+      },
+      "findChurch": "Find a church",
+      "yourServing": "Your serving",
+      "yourServingNext": "Your serving: {line}",
+      "servingLine": "{team} · {day} · {time}",
+      "servingNow": "{team} · Now",
+      "progressShort": "{done} of {total}"
     },
     "apps": {
       "bible": "Bible",
@@ -14759,7 +14781,11 @@
       "member": "A community you belong to",
       "untitled": "Untitled lesson",
       "empty": "Nothing here yet"
-    }
+    },
+    "discoverCourses": "Discover courses",
+    "findCommunity": "Find a community",
+    "discoverEvents": "Discover events",
+    "openBible": "Open the Bible"
   },
   "ComponentsPhoneDrawer": {
     "back": "Back",
@@ -16995,6 +17021,13 @@
     }
   },
   "MyConnect": {
+    "pageTitle": "Connect",
+    "search": "Search connect",
+    "searchPlaceholder": "Search connect…",
+    "clearSearch": "Clear search",
+    "yesterday": "Yesterday",
+    "markAllRead": "Mark all read",
+    "markFailed": "Some chats could not be marked read. Try again.",
     "title": "Chats",
     "newChat": "New chat",
     "chipsLabel": "Chat filters",
@@ -17241,6 +17274,15 @@
     "emptyFiltered": "No church matches"
   },
   "MyServing": {
+    "requestSent": "Request sent",
+    "swapPending": "Waiting for your swap to be answered",
+    "onNow": "{ministry} · {time}",
+    "cantServe": "I can’t serve",
+    "cantServeTitle": "Ask to step back from this shift?",
+    "cantServeDescription": "Your ministry is asked to take you off. You stay on the shift until they answer.",
+    "cantServeConfirm": "Send request",
+    "cancel": "Cancel",
+    "declinePending": "Waiting for your ministry to reply",
     "title": "Serving",
     "search": "Search serving",
     "searchPlaceholder": "Search serving…",

@@ -17,9 +17,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
  * The round filter button of the Discover search row (prototype `filters()`): Price, Category, Language and Sort by, then a full-width Show results pill.
  * A bottom sheet on a phone, the same fields in a popover from 1024px. The choices apply together on Show results, so the page URL (the state) changes once.
  */
-export function FilterPopover({ filters, onChange, active = false }: { filters: DiscoverFilters; onChange: (next: DiscoverFilters) => void; /** A filter is on: the button shows a dot. */ active?: boolean }) {
+export function FilterPopover({ filters, onChange, active = false, openState }: { filters: DiscoverFilters; onChange: (next: DiscoverFilters) => void; /** A filter is on: the button shows a dot. */ active?: boolean;
+  /** Opened from elsewhere (the phone's ••• sheet): no button of its own. */ openState?: [boolean, (open: boolean) => void] }) {
   const t = useTranslations("DiscoverScreens"), desktop = useMediaQuery("(min-width: 1024px)");
-  const [open, setOpen] = useState(false), [draft, setDraft] = useState(filters);
+  const [own, setOwn] = useState(false), [draft, setDraft] = useState(filters);
+  const [open, setOpen] = openState ?? [own, setOwn];
+  // A sheet opened from outside starts from the current filters.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) { setWasOpen(open); if (open) setDraft(filters); }
   const openChange = (next: boolean) => { if (next) setDraft(filters); setOpen(next); };
   const apply = () => { setOpen(false); onChange(draft); };
   const trigger = <PhoneRoundButton label={t("phone.filterButton")} data-discover-filters="" data-active={active ? "" : undefined}>
@@ -28,7 +33,7 @@ export function FilterPopover({ filters, onChange, active = false }: { filters: 
   </PhoneRoundButton>;
   const fields = <FilterFields draft={draft} setDraft={setDraft} />;
   const done = <Button type="button" size="responsive" className="w-full rounded-full" onClick={apply}>{t("phone.showResults")}</Button>;
-  if (desktop) return <Popover open={open} onOpenChange={openChange}>
+  if (desktop && !openState) return <Popover open={open} onOpenChange={openChange}>
     <PopoverTrigger asChild>{trigger}</PopoverTrigger>
     <PopoverContent align="end" role="dialog" aria-labelledby="discover-filter-title" className="w-[min(22rem,calc(100vw-2rem))] space-y-4">
       <p id="discover-filter-title" className="text-sm font-semibold">{t("phone.sheetTitle")}</p>
@@ -37,7 +42,7 @@ export function FilterPopover({ filters, onChange, active = false }: { filters: 
     </PopoverContent>
   </Popover>;
   return <Sheet open={open} onOpenChange={openChange}>
-    <SheetTrigger asChild>{trigger}</SheetTrigger>
+    {!openState && <SheetTrigger asChild>{trigger}</SheetTrigger>}
     <SheetContent side="bottom" className="rounded-t-[25px]" aria-describedby={undefined} data-discover-filter-sheet="">
       <SheetHeader><SheetTitle className="text-[17px]">{t("phone.sheetTitle")}</SheetTitle></SheetHeader>
       <div className="px-4">{fields}</div>

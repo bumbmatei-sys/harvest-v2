@@ -32,10 +32,10 @@ async function get(query = "", actor = "owner", status = 200) {
 
 it("returns only safe metadata in timestamp, type and ID order, isolated even from a ministry admin", async () => {
   expect(await get()).toEqual({ activity: [
-    { type: "reminder", id: first, occurredAt: late, href: "/account/calendar" },
+    { type: "reminder", id: first, occurredAt: late, href: `/account/calendar?open=${first}&day=2026-05-01` },
     { type: "note", id: first, occurredAt: at, href: "/account/notes" },
     { type: "note", id: second, occurredAt: at, href: "/account/notes" },
-    { type: "prayer", id: first, occurredAt: at, href: "/account/prayer" },
+    { type: "prayer", id: first, occurredAt: at, href: `/account/prayer?open=${first}` },
     { type: "church", id: fixture.people.tenant, occurredAt: "2026-03-01T12:00:00.000Z", href: "/account/churches" },
   ] });
   expect(await get("", "admin")).toEqual({ activity: [] });

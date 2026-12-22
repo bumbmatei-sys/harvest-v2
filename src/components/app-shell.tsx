@@ -1,12 +1,15 @@
 /** Derived from Shadcn UI Kit item dashboard-shell8 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 2); its Quick Create button (nav-main) retrieved and approved 2026-12-04 for the desktop Create button. Local changes: docs/ui-sources.md. */
 "use client";
+import { RailFace, railEntry } from "@/components/shell/icon-rail";
+import { ScrollFade } from "@/components/shell/scroll-fade";
+import { DiscoverIcon, GridIcon, HomeIcon, InboxMark, OrganizationIcon, PeopleIcon, PlusIcon, SocialIcon } from "@/lib/phone-icons";
 import { ProfileAvatar } from "@/components/phone-nav/phone-header";
 import { AppFrame } from "@/components/shell/app-frame";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Building2, ChevronRight, CirclePlusIcon, type LucideIcon } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup, withMessageCreate } from "@/lib/navigation";
 import { resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, type UnifiedDestination, type UnifiedNavigation } from "@/lib/unified-navigation";
 import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
@@ -54,7 +57,9 @@ type Workspace = { tenantId: string; name: string; role: string; audience?: Audi
 /** Optional header composition: page actions and a page-level search field. Both are empty unless a page supplies them. */
 export type AppShellHeaderSlots = { actions?: React.ReactNode; search?: React.ReactNode };
 function NavigationLink({ href, label, icon, active }: { href: string; label: string; icon: React.ReactNode; active: boolean }) {
-  const { setOpenMobile, isMobile } = useSidebar();
+  const { setOpenMobile, isMobile, state } = useSidebar();
+  // The collapsed sidebar is the labelled rail of both apps: a round icon with its name under it.
+  if (state === "collapsed" && !isMobile) return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} className={railEntry}><IntentLink href={href} aria-current={active ? "page" : undefined}><RailFace icon={icon} name={label} active={active} /></IntentLink></SidebarMenuButton></SidebarMenuItem>;
   return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={isMobile ? undefined : label} className={menuButton}><IntentLink href={href} aria-current={active ? "page" : undefined} onClick={() => setOpenMobile(false)}>{icon}<span className="group-data-[collapsible=icon]:sr-only">{label}</span></IntentLink></SidebarMenuButton></SidebarMenuItem>;
 }
 function NavigationGroup({ label, icon, children }: { label: string; icon?: React.ReactNode; children: React.ReactNode }) {
@@ -86,7 +91,7 @@ function SectionGroup({ label, icon: Icon, items }: { label: string; icon?: Luci
   const icon = Icon ? <Icon aria-hidden="true" /> : null;
   if (state === "collapsed") return <SidebarMenuItem data-nav-section={label}>
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild><SidebarMenuButton tooltip={label} isActive={active} className={menuButton}>{icon}<span className="sr-only">{label}</span></SidebarMenuButton></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><SidebarMenuButton isActive={active} className={railEntry}><RailFace icon={icon} name={label} active={active} /></SidebarMenuButton></DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-48 rounded-[12px]">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{label}</DropdownMenuLabel>
         {items.map((item) => <DropdownMenuItem key={item.id} asChild className={cn("gap-2.5", item.active && "bg-accent text-accent-foreground")}>
@@ -122,6 +127,8 @@ function SectionDot({ active, className }: { active: boolean; className?: string
  * dot each), but the header is a link that opens the destination's remembered section, and the chevron beside it opens and closes the list. In the icon
  * rail the destination is its icon and opens a flyout of its sections. One level of sections; deeper pages are the page title's dropdown.
  */
+/** The phone dock's icon for each destination, so both sizes draw one thing the same way. */
+const destinationIcons: Partial<Record<string, React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>>> = { home: HomeIcon, connect: PeopleIcon, people: PeopleIcon, inbox: InboxMark, publish: SocialIcon, manage: GridIcon };
 function DestinationGroup({ destination, label, sections }: { destination: UnifiedDestination; label: string; sections: { id: string; label: string; href: string; active: boolean }[] }) {
   const t = useTranslations("ComponentsAppShell");
   const { state, setOpenMobile, isMobile } = useSidebar();
@@ -129,11 +136,11 @@ function DestinationGroup({ destination, label, sections }: { destination: Unifi
   const [manual, setManual] = useState<boolean | null>(null);
   const open = manual ?? destination.active;
   const setOpen = setManual;
-  const Icon = destination.icon;
+  const Icon = destinationIcons[destination.id] ?? destination.icon;
   const icon = <Icon aria-hidden="true" />;
   if (state === "collapsed" && !isMobile) return <SidebarMenuItem data-nav-section={label} data-nav-destination={destination.id}>
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild><SidebarMenuButton tooltip={label} isActive={destination.active} className={menuButton}>{icon}<span className="sr-only">{label}</span></SidebarMenuButton></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><SidebarMenuButton isActive={destination.active} className={railEntry}><RailFace icon={icon} name={label} active={destination.active} /></SidebarMenuButton></DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-48 rounded-[12px]">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{label}</DropdownMenuLabel>
         {sections.map((section) => <DropdownMenuItem key={section.id} asChild className={cn("gap-2.5", section.active && "bg-accent text-accent-foreground")}>
@@ -168,7 +175,7 @@ function DestinationGroup({ destination, label, sections }: { destination: Unifi
  */
 function SidebarCreate({ groups }: { groups: PhoneCreateGroup[] }) {
   const t = useTranslations("ComponentsAppShell");
-  const { isMobile } = useSidebar();
+  const { isMobile, state } = useSidebar();
   if (isMobile || !groups.length) return null;
   return (
     <SidebarGroup className="px-[13px] pt-1 pb-2 group-data-[collapsible=icon]:px-0">
@@ -176,12 +183,12 @@ function SidebarCreate({ groups }: { groups: PhoneCreateGroup[] }) {
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center gap-2">
             <PhoneCreateMenu groups={groups} side="left" trigger={
-            <SidebarMenuButton
+            state === "collapsed" ? <SidebarMenuButton data-sidebar-create="" className={railEntry}><RailFace icon={<PlusIcon aria-hidden="true" />} name={t("phoneCreate")} active /></SidebarMenuButton> : <SidebarMenuButton
               tooltip={t("phoneCreate")}
               data-sidebar-create=""
               className={cn(menuButton, "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground min-w-8 duration-200 ease-linear", "font-medium data-[state=open]:bg-primary data-[state=open]:hover:bg-primary data-[state=open]:hover:text-primary-foreground")}
             >
-              <CirclePlusIcon aria-hidden="true" />
+              <PlusIcon aria-hidden="true" />
               <span className="group-data-[collapsible=icon]:sr-only">{t("phoneCreate")}</span>
             </SidebarMenuButton>} />
           </SidebarMenuItem>
@@ -269,7 +276,7 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
       </SidebarMenu></SidebarGroup>}
       <div data-mode-entries="">
       {mode === "operations" && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-        <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
+        <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
       </SidebarGroup>}
       {!isMobile && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-1 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
         {groups.filter((group) => !group.pinned).map((group) => <SectionGroup key={group.id} label={t(group.label)} icon={group.icon} items={group.items.map((item) => ({ ...item, label: t(item.label) }))} />)}
@@ -309,14 +316,14 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
     <SidebarCreate groups={create} />
     <div data-mode-entries="">
       <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-        <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
+        <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
       </SidebarGroup>
       <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-1 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
         {nav.destinations.map((destination) => <DestinationGroup key={destination.id} destination={destination} label={t(destination.label)} sections={destination.sections.map((section) => ({ id: section.id, label: t(section.label), href: section.href, active: section.active }))} />)}
       </SidebarMenu></SidebarGroup>
     </div>
     {nav.discover && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px" data-sidebar-top="">
-      <NavigationLink href={nav.discover.href} active={nav.discover.active} label={t(nav.discover.label)} icon={<nav.discover.icon aria-hidden="true" />} />
+      <NavigationLink href={nav.discover.href} active={nav.discover.active} label={t(nav.discover.label)} icon={<DiscoverIcon aria-hidden="true" />} />
     </SidebarMenu></SidebarGroup>}
   </nav>;
   return <>
@@ -328,8 +335,8 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
         </IntentLink>
       </div>
     </SidebarHeader>}
-    <SidebarContent className="gap-0 pt-1">{editing && editor ? <EditingSidebar context={editor} id={modeNavId} />
-      : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : entries}</SidebarContent>
+    <SidebarContent className="gap-0 overflow-hidden pt-1">{editing && editor ? <EditingSidebar context={editor} id={modeNavId} />
+      : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : <ScrollFade current={nav.destinations.find((destination) => destination.active)?.id}>{entries}</ScrollFade>}</SidebarContent>
   </>;
 }
 /** The breadcrumb separator between the destination and the open page (a machine value, not copy). */
@@ -415,7 +422,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
     finally { setBusy(false); }
   }
-  const shell = <AppFrame scroll="pane" defaultOpen={defaultOpen} data-hydrated={hydrated} className="h-dvh min-h-0 overflow-hidden bg-shell-canvas pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] has-data-[variant=inset]:bg-shell-canvas" style={{ "--sidebar-width": "272px", "--sidebar-width-icon": "48px" } as React.CSSProperties}>
+  const shell = <AppFrame scroll="pane" defaultOpen={defaultOpen} data-hydrated={hydrated} className="h-dvh min-h-0 overflow-hidden bg-shell-canvas pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] has-data-[variant=inset]:bg-shell-canvas" style={{ "--sidebar-width": "272px", "--sidebar-width-icon": "96px" } as React.CSSProperties}>
     <WorkspaceTheme brandTheme={brandTheme} />
     {/* Not role=status: pages own that role for their own feedback, and the announcement is only for mode changes. */}
     {modeSwitcher && !unified && <div aria-live="polite" aria-atomic="true" data-mode-announcer className="sr-only">{announcement}</div>}
@@ -432,7 +439,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         : modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
         : <SidebarContent className="gap-0 pt-1"><nav aria-label={t("workspaceNavigation")}>
           <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-            <SidebarMenu className="gap-px"><NavigationLink href="/" active={!selected} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
+            <SidebarMenu className="gap-px"><NavigationLink href="/" active={!selected} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
           </SidebarGroup>
           {selected && resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }).map((group) => <NavigationGroup key={group.id} label={t(group.label)} icon={group.icon ? <group.icon aria-hidden="true" className="size-3.5" /> : undefined}>
             {group.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}

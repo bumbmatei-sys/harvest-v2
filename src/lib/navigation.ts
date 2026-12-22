@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
 import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
@@ -550,18 +550,29 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
   ] }] },
 ];
 /**
- * The desktop rail of the signed-in member shell (founder, 5 Dec 2026): the free app's tabs plus My communities, with the profile pinned at the bottom. A
- * `null` href has no page yet and is shown disabled (coming soon), never invented. Search and Activity have no desktop page and are left out.
+ * The desktop navigation of the signed-in member shell, as data in one place (the sidebar draws it; a new sidebar can read the same list): everything
+ * the phone's dock and app grid reach (founder, 22 Dec 2026: the desktop follows the phone), with the profile pinned at the bottom. A `gate` names the
+ * deployment switch that must be open (`personalAppGates`); `serving` shows only for a person with a shift. A `null` href has no page yet and is shown
+ * disabled (coming soon), never invented.
  */
-export type FreeRailId = FreeTabId | "communities" | "profile";
-export type FreeRailItem = { id: FreeRailId; label: NavLabelKey; icon: LucideIcon; href: string | null; /** Pinned to the bottom of the rail. */ end?: true };
+export type FreeRailId = FreeTabId | "communities" | "profile" | "connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings";
+export type FreeRailItem = { id: FreeRailId; label: NavLabelKey | `phoneApps.${"connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings"}`; icon: LucideIcon; href: string | null; /** Pinned to the bottom. */ end?: true; gate?: "connect" | "saved" | "churches" | "communities" | "tools" | "serving" };
 export const freeRail: readonly FreeRailItem[] = [
   { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
-  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
+  { id: "connect", label: "phoneApps.connect", icon: MessageSquareText, href: "/account/connect", gate: "connect" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
+  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/resources", gate: "tools" },
+  { id: "learning", label: "phoneApps.learning", icon: GraduationCap, href: "/account/learning", gate: "tools" },
+  { id: "notes", label: "phoneApps.notes", icon: NotebookPen, href: "/account/notes", gate: "tools" },
+  { id: "saved", label: "phoneApps.saved", icon: Bookmark, href: "/account/saved", gate: "saved" },
   { id: "events", label: "events", icon: CalendarCheck, href: "/account/events" },
-  { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities" },
+  { id: "prayer", label: "phoneApps.prayer", icon: HandHeart, href: "/account/prayer", gate: "tools" },
+  { id: "churches", label: "phoneApps.churches", icon: Church, href: "/account/churches", gate: "churches" },
+  { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities", gate: "communities" },
+  { id: "calendar", label: "phoneApps.calendar", icon: Calendar, href: "/account/calendar", gate: "tools" },
+  { id: "serving", label: "phoneApps.serving", icon: HeartHandshake, href: "/account/serving", gate: "serving" },
+  { id: "settings", label: "phoneApps.settings", icon: Settings, href: "/account/preferences" },
   { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", end: true },
 ];
 export const freeTabIds: readonly FreeTabId[] = freeTabs.map((tab) => tab.id);

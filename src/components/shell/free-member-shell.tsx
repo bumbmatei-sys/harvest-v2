@@ -2,52 +2,57 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { LogOut, UserRound } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SidebarInset, SidebarMenuButton } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { AppFrame } from "@/components/shell/app-frame";
-import { IconRailSidebar, railButton, type RailItem } from "@/components/shell/icon-rail";
-import { BibleIcon, CommunitiesIcon, DiscoverIcon, EventsIcon, LibraryIcon } from "@/lib/phone-icons";
-import { signOut as signOutDevice } from "@/lib/sign-out";
-import { cn } from "@/lib/utils";
-import { freeRail, type FreeRailId } from "@/lib/navigation";
+import { IconRailSidebar, RailFace, railEntry, type RailItem } from "@/components/shell/icon-rail";
+import { phoneAppPresentation } from "@/lib/phone-apps";
+import { ProfileIcon, SignOutIcon } from "@/lib/phone-icons";
+import { signOut } from "@/lib/sign-out";
+import { freeRail, type FreeRailId, type FreeRailItem } from "@/lib/navigation";
 
-/** The phone's rounded monochrome icons for the rail (Home already is one). */
-const railIcons: Partial<Record<FreeRailId, RailItem["icon"]>> = { discover: DiscoverIcon, library: LibraryIcon, bible: BibleIcon, events: EventsIcon, communities: CommunitiesIcon };
+/** Which switched-off screens stay out of the rail (`personalAppGates`, read on the server). */
+export type FreeRailGates = Readonly<Record<"connect" | "saved" | "churches" | "communities" | "tools", boolean>>;
 
 /**
- * The signed-in member shell on desktop: the community shell's icon rail with the free app's tabs, My communities and the profile (`freeRail` in the navigation registry). An item with no built page is shown disabled, as coming soon. Below 1024px the rail is hidden and the page keeps the phone's
- * top pill and bottom dock, so this wraps a page and adds nothing on a phone.
+ * The signed-in member shell on desktop: the community shell's icon rail with everything the phone's dock and app grid reach (`freeRail` in the
+ * navigation registry); each name is its tooltip. An item with no built page is shown disabled, as coming soon. Below 1024px the rail is hidden and the
+ * page keeps the phone's header and dock, so this adds nothing on a phone.
  */
-export function FreeMemberShell({ tab, children }: { tab: FreeRailId; children: React.ReactNode }) {
-  const t = useTranslations("FreeShell"), nav = useTranslations("ComponentsAppShell");
-  const rail = freeRail.filter((def) => !def.end).map((def): RailItem => def.href ? { id: def.id, icon: railIcons[def.id] ?? def.icon, href: def.href } : { id: def.id, icon: railIcons[def.id] ?? def.icon, soon: true as const });
-  const label = (item: RailItem) => nav(freeRail.find((def) => def.id === item.id)!.label);
-  return <AppFrame scroll="page" open persist={false} className="min-h-dvh max-lg:[&_[data-slot=sidebar]]:hidden" style={{ "--sidebar-width": "calc(var(--spacing) * 20)" } as React.CSSProperties}>
-    <IconRailSidebar variant="inset" items={rail} footer={<RailAccount active={tab === "profile"} />} isActive={(item) => item.id === tab} label={label} home={{ href: "/account/welcome", label: t("home") }}
-      labels={{ navigation: t("navigation"), endNavigation: t("account"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: "99+", badge: () => "", more: t("more") }} />
-    <SidebarInset className="min-w-0 max-lg:overflow-x-clip lg:overflow-hidden">{children}</SidebarInset>
-  </AppFrame>;
+/** Sign out, under the profile at the foot of the rail. */
+function RailSignOut() {
+  const t = useTranslations("Invitations"), [busy, setBusy] = React.useState(false);
+  async function leave() {
+    setBusy(true);
+    try {
+      const result = await signOut();
+      if (result === null || result.error) return;
+      window.location.replace("/resources/start");
+    } catch { /* The button stays, so the person can try again. */ } finally { setBusy(false); }
+  }
+  return <SidebarMenu className="items-stretch px-0"><SidebarMenuItem>
+    <SidebarMenuButton disabled={busy} onClick={() => void leave()} data-rail-sign-out="" className={railEntry}><RailFace icon={<SignOutIcon aria-hidden="true" />} name={t("signOut")} /></SidebarMenuButton>
+  </SidebarMenuItem></SidebarMenu>;
 }
 
-/** The account button at the foot of the rail: the person's profile and Sign out. */
-function RailAccount({ active }: { active: boolean }) {
-  const t = useTranslations("FreeApp"), [failed, setFailed] = React.useState(false), [busy, setBusy] = React.useState(false);
-  async function signOut() {
-    setBusy(true); setFailed(false);
-    try { const result = await signOutDevice(); if (result && !result.error) { window.location.replace("/discover"); return; } } catch { /* stays signed in */ }
-    setBusy(false); setFailed(true);
-  }
-  return <>
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><SidebarMenuButton className={cn(railButton, active && "bg-foreground/10 text-foreground")} aria-label={t("account")} disabled={busy} data-rail-account=""><UserRound className="size-5" aria-hidden="true" /></SidebarMenuButton></DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="end" className="min-w-48">
-        <DropdownMenuItem asChild className="min-h-10 gap-3"><Link href="/account/profile" prefetch={false}><UserRound aria-hidden="true" />{t("profile")}</Link></DropdownMenuItem>
-        <DropdownMenuItem className="min-h-10 gap-3" onSelect={() => void signOut()}><LogOut aria-hidden="true" />{t("signOut")}</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-    {failed && <p role="alert" className="sr-only">{t("signOutFailed")}</p>}
-  </>;
+export function FreeMemberShell({ tab, gates, serves, children }: { tab: FreeRailId; gates: FreeRailGates; /** Has a shift now or ahead (read on the server). */ serves: boolean; children: React.ReactNode }) {
+  const t = useTranslations("FreeShell"), nav = useTranslations("ComponentsAppShell");
+  const pathname = usePathname();
+  const shown = freeRail.filter((def: FreeRailItem) => !def.gate || (def.gate === "serving" ? serves : gates[def.gate]));
+  // The page's own address decides what is open; a page outside the list (a course, a creator) marks the tab it was opened under.
+  const active = shown.find((def) => def.href && (pathname === def.href || pathname.startsWith(`${def.href}/`)))?.id ?? tab;
+  // Each entry is drawn with the phone's icon for the same thing (the app grid's one map); the profile has its own.
+  const rail = (end: boolean) => shown.filter((def) => Boolean(def.end) === end).map((def): RailItem => {
+    const icon = def.id === "profile" ? ProfileIcon : phoneAppPresentation(def.id).icon;
+    return def.href ? { id: def.id, icon, href: def.href } : { id: def.id, icon, soon: true as const };
+  });
+  const free = useTranslations("FreeApp");
+  // One short name each; "Your profile" is just Profile under its icon.
+  const label = (item: RailItem) => item.id === "profile" ? free("profile") : nav(freeRail.find((def) => def.id === item.id)!.label as never) as string;
+  return <AppFrame scroll="page" open persist={false} className="min-h-dvh max-lg:[&_[data-slot=sidebar]]:hidden" style={{ "--sidebar-width": "calc(var(--spacing) * 24)" } as React.CSSProperties}>
+    <IconRailSidebar variant="inset" items={rail(false)} endItems={rail(true)} isActive={(item) => item.id === active} label={label} home={{ href: "/account/welcome", label: t("home") }}
+      footer={<RailSignOut />} labels={{ navigation: t("navigation"), endNavigation: t("account"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: "99+", badge: () => "" }} />
+    <SidebarInset className="min-w-0 overflow-hidden">{children}</SidebarInset>
+  </AppFrame>;
 }
