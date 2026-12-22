@@ -28,13 +28,14 @@ import { memberInitials } from "@/lib/community-members";
 import { languageName } from "@/lib/discover-ui";
 import { countryCodes, languageCodes, ministerRoles } from "@/lib/minister-profile";
 import { ministerReportReasons, type MinisterListing } from "@/lib/minister-search";
+import { denominations } from "@/lib/ministry-profile";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { regionName } from "@/lib/region-name";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-type Filters = { role: string; language: string; country: string; region: string; skill: string; travel: boolean; online: boolean; available: boolean; shortlisted: boolean };
-const none: Filters = { role: "", language: "", country: "", region: "", skill: "", travel: false, online: false, available: false, shortlisted: false };
+type Filters = { role: string; language: string; country: string; region: string; denomination: string; skill: string; travel: boolean; online: boolean; available: boolean; shortlisted: boolean };
+const none: Filters = { role: "", language: "", country: "", region: "", denomination: "", skill: "", travel: false, online: false, available: false, shortlisted: false };
 type Page = { items: MinisterListing[]; next: { after: string; afterName: string } | null };
 
 function query(name: string, filters: Filters, next: Page["next"]) {
@@ -169,6 +170,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
           {select("language", t("language"), sorted(languageCodes, (code) => languageName(code, locale)))}
           {select("country", profile("country"), sorted(countryCodes, (code) => regionName(code, locale)))}
           {words("region", profile("region"))}
+          {select("denomination", profile("denomination"), denominations.map((value) => [value, value] as const))}
           {words("skill", t("skill"))}
           <div>{check("available", t("availableNow"))}{check("travel", profile("travel"))}{check("online", profile("online"))}</div>
           <div className="grid grid-cols-2 gap-3">

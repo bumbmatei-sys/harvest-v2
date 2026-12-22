@@ -25,6 +25,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { languageName } from "@/lib/discover-ui";
 import { availabilityDays, blankMinisterProfile, countryCodes, dayAfter, languageCodes, listingProblems, ministerAvailabilities, ministerLimits, ministerProfileInput,
   ministerRoles, ministerTerms, ministerVisibilities, type MinisterProfile, type MinisterProfileInput } from "@/lib/minister-profile";
+import { denominations } from "@/lib/ministry-profile";
 import { regionName } from "@/lib/region-name";
 
 function toInput(profile: MinisterProfile): MinisterProfileInput {
@@ -45,7 +46,7 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
   // The age question is asked until it has been saved once.
   const [confirmed, setConfirmed] = useState(initial?.adult ?? false), [done, setDone] = useState(false);
   const set = (patch: Partial<MinisterProfileInput>) => { setError(""); setDone(false); setDraft((current) => ({ ...current, ...patch })); };
-  const current = (): MinisterProfileInput => ({ ...draft, skills: [...new Set(skills.split(",").map((skill) => skill.trim()).filter(Boolean))], region: draft.region?.trim() || null });
+  const current = (): MinisterProfileInput => ({ ...draft, skills: [...new Set(skills.split(",").map((skill) => skill.trim()).filter(Boolean))], region: draft.region?.trim() || null, denominationOther: draft.denomination === "Other" ? draft.denominationOther?.trim() || null : null });
   // The server and the browser name and order places differently: the long lists are drawn in the browser only.
   const sorted = <T extends string>(codes: readonly T[], label: (code: T) => string) => (hydrated ? codes : []).map((code) => [code, label(code)] as const).sort((a, b) => a[1].localeCompare(b[1], locale));
   const language = (code: string) => hydrated ? languageName(code, locale) : code;
@@ -113,6 +114,13 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
               {language(code)}<X aria-hidden="true" /></Button></li>)}</ul>}
         </Field>
         {area("about")}{area("experience")}
+        <Field><FieldLabel htmlFor="minister-denomination">{t("denomination")}</FieldLabel>
+          <NativeSelect id="minister-denomination" className="min-h-11" value={draft.denomination ?? ""} onChange={(event) => set({ denomination: (event.target.value || null) as MinisterProfileInput["denomination"] })}>
+            <NativeSelectOption value="">{t("notSaid")}</NativeSelectOption>
+            {denominations.map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
+          </NativeSelect></Field>
+        {draft.denomination === "Other" && <Field><FieldLabel htmlFor="minister-denomination-other">{t("denominationOther")}</FieldLabel>
+          <Input id="minister-denomination-other" className="min-h-11" maxLength={ministerLimits.denomination} value={draft.denominationOther ?? ""} onChange={(event) => set({ denominationOther: event.target.value })} /></Field>}
       </>)}
       {section(t("whereAndWhen"), <>
         <Field><FieldLabel htmlFor="minister-country">{t("country")}</FieldLabel>

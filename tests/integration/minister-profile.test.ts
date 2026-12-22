@@ -45,6 +45,13 @@ it("lists only adults with a role and a current availability date, and never pub
   const saved = (await save(listed)).profile;
   expect(saved).toMatchObject({ visibility: "churches", adult: true, availableUntil: "2027-03-01" });
   expect((await save({ ...listed, availability: "not_accepting" })).profile.availableUntil).toBeNull();
+  // Denomination is optional, from the shared list; the free text is kept only with "Other" and carries no contact details.
+  expect((await save(listed)).profile).toMatchObject({ denomination: null, denominationOther: null });
+  expect((await save({ ...listed, denomination: "Other", denominationOther: "House church" })).profile).toMatchObject({ denomination: "Other", denominationOther: "House church" });
+  expect((await save({ ...listed, denomination: "Baptist", denominationOther: "House church" })).profile).toMatchObject({ denomination: "Baptist", denominationOther: null });
+  expect(await reason({ ...listed, denomination: "Other", denominationOther: "Call 0721 000 000" })).toBe("contact");
+  expect(await reason({ ...listed, denomination: "Anything" })).toBe("ZodError");
+  await expect(f.admin.query("update minister_profiles set denomination = 'Anything' where user_id = $1", [person])).rejects.toMatchObject({ code: "23514" });
   // The database holds the adult rule for any writer.
   await expect(f.admin.query("update minister_profiles set adult_confirmed_at = null where user_id = $1", [person])).rejects.toMatchObject({ code: "23514" });
 });
@@ -66,14 +73,14 @@ it("can always be hidden or paused, even with a passed date, and is checked agai
 it("keeps a takedown through remove and a new profile, until the account itself is deleted", async () => {
   const user = "minister-taken-down";
   await f.db.insert(users).values({ id: user, name: user, email: `${user}@example.invalid` });
-  await save(listed, user);
+  await save({ ...listed, denomination: "Other", denominationOther: "House church" }, user);
   await f.admin.query("update minister_profiles set suspended_at = now() where user_id = $1", [user]);
   // Not even a direct delete removes the marked row.
   await withUser(f.db, user, tx => tx.execute(sql`delete from minister_profiles`));
   expect((await f.admin.query("select count(*)::int as n from minister_profiles where user_id = $1 and suspended_at is not null", [user])).rows[0].n).toBe(1);
   await removeMinisterProfile(f.db, user);
   const emptied = (await f.admin.query("select * from minister_profiles where user_id = $1", [user])).rows[0];
-  expect(emptied).toMatchObject({ display_name: "", about: "", experience: "", roles: [], skills: [], languages: [], country: null, region: null, visibility: "hidden", show_photo: false, adult_confirmed_at: null });
+  expect(emptied).toMatchObject({ display_name: "", about: "", experience: "", roles: [], skills: [], languages: [], country: null, region: null, denomination: null, denomination_other: null, visibility: "hidden", show_photo: false, adult_confirmed_at: null });
   expect(emptied.suspended_at).not.toBeNull();
   expect((await save(listed, user)).profile.suspended).toBe(true);
   await withUser(f.db, user, tx => tx.execute(sql`select public.account_delete('DELETE')`));

@@ -44,7 +44,7 @@ beforeAll(async () => {
   nonprofit = await ministry(viewer, "ministry_nonprofit", true);
   await putMember(f.db, pastor, church, `${member}@example.invalid`, "member");
   await putMember(f.db, pastor, church, `${looker}@example.invalid`, "viewer");
-  await add("public", listing("Public Person", { languages: ["ro"], skills: ["Youth work"], country: "RO", region: "North", travel: true }));
+  await add("public", listing("Public Person", { languages: ["ro"], skills: ["Youth work"], country: "RO", region: "North", travel: true, denomination: "Baptist" }));
   await add("churchonly", listing("Church Only", { visibility: "churches", online: true }));
   await add("hidden", listing("Hidden Person", { visibility: "hidden" }));
   await add("paused", listing("Paused Person", { paused: true }));
@@ -87,14 +87,14 @@ it("answers a guessed id of a hidden, paused or churches-only profile like an un
 
 it("returns only public-safe fields and no passed date", async () => {
   const [first] = (await searchMinisters(f.db, anyone, { name: "public" })).items;
-  expect(Object.keys(first).sort()).toEqual(["about", "availability", "availableUntil", "country", "displayName", "experience", "hasPhoto", "id", "languages", "online", "region", "roles", "shortlisted", "skills", "terms", "travel"]);
+  expect(Object.keys(first).sort()).toEqual(["about", "availability", "availableUntil", "country", "denomination", "denominationOther", "displayName", "experience", "hasPhoto", "id", "languages", "online", "region", "roles", "shortlisted", "skills", "terms", "travel"]);
   expect(JSON.stringify(first)).not.toMatch(/md-|example\.invalid/);
   expect(await directoryMinister(f.db, anyone, ids.stale)).toMatchObject({ availability: null, availableUntil: null });
 });
 
 it("filters by what people wrote, and pages by name", async () => {
   const who = { userId: pastor, tenantId: church };
-  for (const filters of <Record<string, string>[]>[{ language: "ro" }, { skill: "youth" }, { country: "RO" }, { region: "nor" }, { travel: "1" }]) expect(await names(who, filters)).toEqual(["Public Person"]);
+  for (const filters of <Record<string, string>[]>[{ language: "ro" }, { skill: "youth" }, { country: "RO" }, { region: "nor" }, { travel: "1" }, { denomination: "Baptist" }]) expect(await names(who, filters)).toEqual(["Public Person"]);
   expect(await names(who, { online: "1" })).toEqual(["Church Only"]);
   expect(await names(who, { available: "1" })).toEqual(["Church Only", "Public Person"]);
   expect(await names(who, { role: "musician" })).toEqual([]);

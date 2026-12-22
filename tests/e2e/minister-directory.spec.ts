@@ -28,8 +28,8 @@ async function audit(page: Page, name: string, scheme: string) {
 
 // Made-up people with drawn portraits: nothing here is a real person or a real photo.
 const people = [
-  { name: "Ana Verde", visibility: "public", roles: ["teacher"], skills: ["Youth work"], country: "RO", about: "I teach and help with young people.", colour: "#7c9a83" },
-  { name: "Ben Carter", visibility: "churches", roles: ["pastor"], skills: ["Preaching"], country: "GB", about: "I serve small congregations that are between pastors.", colour: "#8a86b0" },
+  { name: "Ana Verde", visibility: "public", roles: ["teacher"], skills: ["Youth work"], denomination: "Baptist", country: "RO", about: "I teach and help with young people.", colour: "#7c9a83" },
+  { name: "Ben Carter", visibility: "churches", roles: ["pastor"], skills: ["Preaching"], denomination: "Pentecostal", country: "GB", about: "I serve small congregations that are between pastors.", colour: "#8a86b0" },
   { name: "Clara Mihai", visibility: "public", roles: ["worship_leader"], skills: ["Choir"], country: "RO", about: "I lead worship and train new singers.", colour: "#b98b6b" },
   { name: "Daniel Okoro", visibility: "public", roles: ["evangelist"], skills: ["Outreach"], country: "NG", about: "I run street and campus outreach.", colour: "#6f93a8" },
   { name: "Elena Novak", visibility: "public", roles: ["volunteer"], skills: ["Family care"], country: "PL", about: "I walk with couples and families.", colour: "#a87f92" },
@@ -46,7 +46,7 @@ async function ministers(browser: Browser) {
     const context = await browser.newContext({ baseURL: origin });
     const page = await context.newPage(), email = `md-${randomUUID()}@example.invalid`;
     await signIn(page, email);
-    const body = { ...blankMinisterProfile(person.name), visibility: person.visibility, adult: true, showPhoto: true, roles: [...person.roles], skills: [...person.skills], languages: ["ro", "en"], country: person.country, about: person.about, availability: "available" as const, availableUntil: new Date(Date.now() + 120 * 86_400_000).toISOString().slice(0, 10) };
+    const body = { ...blankMinisterProfile(person.name), visibility: person.visibility, adult: true, showPhoto: true, roles: [...person.roles], skills: [...person.skills], languages: ["ro", "en"], country: person.country, denomination: "denomination" in person ? person.denomination : null, about: person.about, availability: "available" as const, availableUntil: new Date(Date.now() + 120 * 86_400_000).toISOString().slice(0, 10) };
     const saved = await page.request.put("/api/account/minister-profile", { headers, data: body });
     expect(saved.ok(), await saved.text()).toBe(true);
     await context.close();
@@ -92,6 +92,16 @@ for (const scheme of ["light", "dark"] as const) {
     // Portraits of the five public ones are in before any picture is taken.
     await expect(directory.locator("[data-slot=item] img")).toHaveCount(5);
     await audit(page, "ministers-person", scheme);
+    await directory.getByRole("button", { name: "Filters" }).click();
+    const panel = page.locator("[data-minister-filters]");
+    await panel.getByLabel("Denomination").selectOption("Baptist");
+    await audit(page, "ministers-filters", scheme);
+    await panel.getByRole("button", { name: "Done" }).click();
+    await expect(directory.locator("[data-slot=item]")).toHaveCount(1);
+    await directory.getByRole("button", { name: /Filters/ }).click();
+    await panel.getByRole("button", { name: "Reset" }).click();
+    await panel.getByRole("button", { name: "Done" }).click();
+    await expect(directory.locator("[data-slot=item] img")).toHaveCount(5);
     await directory.getByRole("button", { name: new RegExp(open) }).click();
     const detail = page.locator("[data-minister-detail]");
     await expect(detail).toContainText("I teach and help with young people.");
@@ -108,6 +118,15 @@ for (const scheme of ["light", "dark"] as const) {
     await owner.page.goto(`/workspaces/${owner.tenant}/ministers`);
     const list = owner.page.locator("[data-minister-directory]");
     await expect(list.locator("[data-slot=item] img")).toHaveCount(6);
+    // Nothing shortlisted yet says so in its own words.
+    await list.getByRole("button", { name: "Filters" }).click();
+    await owner.page.locator("[data-minister-filters]").getByRole("switch", { name: "Shortlisted only" }).click();
+    await owner.page.locator("[data-minister-filters]").getByRole("button", { name: "Done" }).click();
+    await expect(list.getByText("No one shortlisted yet")).toBeVisible();
+    await audit(owner.page, "ministers-shortlist-empty", scheme);
+    await list.getByRole("button", { name: /Filters/ }).click();
+    await owner.page.locator("[data-minister-filters]").getByRole("button", { name: "Reset" }).click();
+    await owner.page.locator("[data-minister-filters]").getByRole("button", { name: "Done" }).click();
     await list.getByRole("button", { name: new RegExp(closed) }).click();
     const shortlist = owner.page.locator("[data-minister-detail]").getByRole("button", { name: "Shortlist" });
     expect((await shortlist.boundingBox())!.height).toBeGreaterThanOrEqual(44);
