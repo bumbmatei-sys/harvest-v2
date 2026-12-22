@@ -5381,7 +5381,7 @@ export const ministryProfileFields = pgTable("ministry_profile_fields", {
   visibility: text("visibility", { enum: ["public", "members", "staff"] }).notNull().default("staff"),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.field] }),
-  check("ministry_profile_field_name", sql`${t.field} in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes')`),
+  check("ministry_profile_field_name", sql`${t.field} in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes','pastor')`),
   check("ministry_profile_field_visibility", sql`${t.visibility} in ('public','members','staff')`),
 ]);
 
@@ -5396,6 +5396,8 @@ export const ministryLocations = pgTable("ministry_locations", {
   postalCode: text("postal_code"),
   country: text("country").notNull(),
   serviceTimes: jsonb("service_times").$type<string[]>().notNull().default([]),
+  // Services with a day (1 Monday to 7 Sunday), a local time and a name (0284). The free lines above stay readable.
+  services: jsonb("services").$type<{ day: number; time: string; name: string }[]>().notNull().default([]),
   primary: boolean("is_primary").notNull().default(false),
   visibility: text("visibility", { enum: ["public", "members", "staff"] }).notNull().default("staff"),
   // The pin the ministry owner placed on a map (0274). Both or neither; never derived from the address.
@@ -5408,6 +5410,7 @@ export const ministryLocations = pgTable("ministry_locations", {
   primaryKey({ columns: [t.tenantId, t.id] }),
   uniqueIndex("ministry_locations_one_primary").on(t.tenantId).where(sql`${t.primary}`),
   check("ministry_location_visibility", sql`${t.visibility} in ('public','members','staff')`),
+  check("ministry_location_services", sql`jsonb_typeof(${t.services}) = 'array' and jsonb_array_length(${t.services}) <= 20`),
   check("ministry_location_pin", sql`(${t.latitude} is null) = (${t.longitude} is null) and coalesce(${t.latitude} between -90 and 90, true) and coalesce(${t.longitude} between -180 and 180, true) and (not ${t.pinCheck} or ${t.latitude} is not null)`),
   index("ministry_locations_public_pin").on(t.latitude, t.longitude).where(sql`${t.latitude} is not null and ${t.visibility} = 'public'`),
 ]);
@@ -6005,7 +6008,7 @@ export const ministerReports = pgTable("minister_reports", {
   uniqueIndex("minister_reports_one_open").on(t.reporterId, t.ministerId).where(sql`${t.resolvedAt} is null`),
 ]);
 
-/** A message asking for contact or service: to a listed church, or from a verified church to a listed minister (0310). Definer access only. */
+/** A message asking for contact or service: to a listed church, or from a verified church to a listed minister (0287). Definer access only. */
 export const inquiries = pgTable("inquiries", {
   id: uuid("id").primaryKey().defaultRandom(),
   churchId: uuid("church_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
@@ -6039,7 +6042,7 @@ export const inquiries = pgTable("inquiries", {
   index("inquiries_sender").on(t.senderId),
 ]);
 
-/** A recipient blocking a sender (0310): a minister blocks a church, a church blocks a person. */
+/** A recipient blocking a sender (0287): a minister blocks a church, a church blocks a person. */
 export const inquiryBlocks = pgTable("inquiry_blocks", {
   id: uuid("id").primaryKey().defaultRandom(),
   blockerUserId: text("blocker_user_id").references(() => users.id, { onDelete: "cascade" }),

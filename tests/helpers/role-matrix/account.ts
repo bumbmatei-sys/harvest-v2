@@ -22,6 +22,9 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/calendar", method: "GET", ...account,
     prepare: () => ({ query: new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" }) }),
     verify: text => expect(JSON.parse(text)).toEqual({ reminders: [], prayers: [], events: [] }) },
+  { path: "/api/account/places", method: "GET", ...account,
+    prepare: () => ({ query: new URLSearchParams({ city: "Exampleton", country: "Testland" }) }),
+    verify: text => expect(JSON.parse(text)).toEqual({ place: null }) },
   { path: "/api/account/reminders", method: "POST", ...account, tables: [personalReminders],
     prepare: () => ({ body: { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24" } }),
     verify: text => expect(JSON.parse(text)).toMatchObject({ title: "Synthetic reminder", dueOn: "2026-12-24", dueTime: null, version: 1 }) },
@@ -63,7 +66,7 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/ministers/[ministerId]/report", method: "POST", ...account, tables: [ministerProfiles],
     prepare: async fixture => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
     verify: text => expect(JSON.parse(text)).toEqual({ reported: true }) },
-  // Contact and invitations (0310). The matrix ministry is not a listed church, and nobody has an invitation; behaviour is in inquiries.test.ts.
+  // Contact and invitations (0287). The matrix ministry is not a listed church, and nobody has an invitation; behaviour is in inquiries.test.ts.
   { path: "/api/account/inquiries", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ received: [], sent: [] }) },
   { path: "/api/account/inquiries/[inquiryId]", method: "POST", ...account, status: 404, tables: [inquiries, inquiryBlocks],

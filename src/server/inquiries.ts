@@ -9,7 +9,7 @@ import { ministerDirectoryEnabled } from "./minister-profile";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
 
-// Contact and invitations between churches and people (0310). The database decides who is asking; nothing is emailed or pushed.
+// Contact and invitations between churches and people (0287). The database decides who is asking; nothing is emailed or pushed.
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const open = (enabled: boolean) => { if (!enabled) throw missing(); };
 const uuid = (raw: string) => { const id = z.uuid().safeParse(raw); if (!id.success) throw missing(); return id.data; };

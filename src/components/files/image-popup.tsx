@@ -83,10 +83,10 @@ function ImagePopup({ image, className, imageClassName, children }: { image: Ima
           </div>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <ButtonGroup className="pointer-events-auto rounded-full shadow-sm" aria-label={t("zoom")}>
-              <Button type="button" variant="secondary" className="size-11 rounded-l-full" aria-label={t("zoomOut")} disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
+              <Button type="button" variant="secondary" className="size-11 rounded-l-[22px]" aria-label={t("zoomOut")} disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
                 <ZoomOutIcon aria-hidden="true" />
               </Button>
-              <Button type="button" variant="secondary" className="size-11 rounded-r-full" aria-label={t("zoomIn")} disabled={zoom === zooms.length - 1} onClick={() => setZoom(zoom + 1)}>
+              <Button type="button" variant="secondary" className="size-11 rounded-r-[22px]" aria-label={t("zoomIn")} disabled={zoom === zooms.length - 1} onClick={() => setZoom(zoom + 1)}>
                 <ZoomInIcon aria-hidden="true" />
               </Button>
             </ButtonGroup>

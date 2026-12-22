@@ -136,7 +136,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/shortlist", method: "PUT", ...p("contacts:write", 403), tables: [ministerShortlists],
     prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { shortlisted: true } }),
     verify: (text) => expect(JSON.parse(text)).toEqual({ shortlisted: true }) },
-  // Invitations and contact requests (0310): the matrix ministry is not a verified church, so an allowed role is told there is nothing.
+  // Invitations and contact requests (0287): the matrix ministry is not a verified church, so an allowed role is told there is nothing.
   { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "GET", ...p("contacts:read", 403), status: 404,
     prepare: async (fixture) => ({ params: await seedMinister(fixture) }) },
   { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "POST", ...p("contacts:read", 403), status: 404, tables: [inquiries],

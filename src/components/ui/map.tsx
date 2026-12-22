@@ -34,6 +34,8 @@ type MapProps = {
   style: MapLibreGL.StyleSpecification;
   /** Called if the map cannot be shown (no WebGL, worker refused, or the tile file fails before anything was read): the screen keeps working without it. */
   onError?: () => void;
+  /** A small preview starts with the credit folded into its (i): the words would cover much of it. */
+  creditFolded?: boolean;
 } & Omit<MapLibreGL.MapOptions, "container" | "style">;
 
 /** Tiles are read by range from one PMTiles file; the library asks this handler for `pmtiles://` addresses. Registered once. */
@@ -47,7 +49,7 @@ function readTiles() {
 /** The credit is shown open, then folds into its (i) button after five seconds (the library already folds it on the first drag). */
 const creditSeconds = 5;
 
-function Map({ children, className, style, onError, ...props }: MapProps) {
+function Map({ children, className, style, onError, creditFolded, ...props }: MapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<MapLibreGL.Map | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -83,7 +85,7 @@ function Map({ children, className, style, onError, ...props }: MapProps) {
         const credit = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
         credit?.classList.remove("maplibregl-compact-show");
         credit?.removeAttribute("open");
-      }, creditSeconds * 1000);
+      }, creditFolded ? 0 : creditSeconds * 1000);
     });
     setMapInstance(map);
     return () => {
@@ -138,6 +140,8 @@ function MapMarker({ longitude, latitude, children, onDragEnd, ...options }: Map
     const stop = (event: MouseEvent) => event.stopPropagation();
     marker.on("dragend", moved);
     marker.addTo(map);
+    // A pin with its own button inside: the wrapper must not announce itself as a second control around it.
+    if (!marker.isDraggable()) for (const name of ["role", "aria-label", "tabindex"]) marker.getElement().removeAttribute(name);
     marker.getElement().addEventListener("click", stop);
     return () => {
       marker.off("dragend", moved);

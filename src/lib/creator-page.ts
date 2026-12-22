@@ -49,7 +49,7 @@ export function creatorTabs(counts: Record<CreatorType, number>, tenant: string)
 
 const networkHosts: [BioNetwork, RegExp][] = [["instagram", /(^|\.)instagram\.com$/], ["facebook", /(^|\.)facebook\.com$|(^|\.)fb\.com$/], ["youtube", /(^|\.)youtube\.com$|(^|\.)youtu\.be$/],
   ["x", /(^|\.)x\.com$|(^|\.)twitter\.com$/], ["tiktok", /(^|\.)tiktok\.com$/], ["linkedin", /(^|\.)linkedin\.com$/], ["threads", /(^|\.)threads\.(net|com)$/], ["whatsapp", /(^|\.)wa\.me$|(^|\.)whatsapp\.com$/]];
-const networkOf = (url: string): BioNetwork => { try { const host = new URL(url).hostname; return networkHosts.find(([, pattern]) => pattern.test(host))?.[0] ?? "website"; } catch { return "website"; } };
+export const networkOf = (url: string): BioNetwork => { try { const host = new URL(url).hostname; return networkHosts.find(([, pattern]) => pattern.test(host))?.[0] ?? "website"; } catch { return "website"; } };
 
 /** The values the link in bio header (BioHeader) draws for a creator page: the website and the published links as one row of icons, one per network. */
 export function creatorBioView(view: CreatorProfileView): BioView {

@@ -19,7 +19,7 @@ async function audit(page: Page, name: string, scope = "main") {
     expect.soft(await smallTouchTargets(page, { scope, heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
     const result = await new AxeBuilder({ page }).include(scope).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
-    await page.screenshot({ path: `${dir}/${name}-390-${mode}.png` });
+    await page.screenshot({ path: `${dir}/personal-${name}-390-${mode}.png` });
   }
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.evaluate(() => { const root = document.documentElement; root.dataset.theme = "light"; root.classList.remove("dark"); });
@@ -39,12 +39,12 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await audit(page, "calendar-empty");
 
   // A reminder for today at 09:30, through the sheet.
-  await page.getByRole("button", { name: "New reminder" }).click();
+  await page.getByRole("button", { name: "New event" }).click();
   const form = page.locator("[data-calendar-form]");
-  await form.getByLabel("Reminder", { exact: true }).fill("Call Paul Grant");
+  await form.getByLabel("Event name").fill("Call Paul Grant");
   await form.getByLabel("Time").fill("09:30");
   await audit(page, "calendar-form", "[data-calendar-form]");
-  await form.getByRole("button", { name: "Add reminder" }).click();
+  await form.getByRole("button", { name: "Add to calendar" }).click();
   await expect(form).toBeHidden();
   const rows = page.getByTestId("calendar-row");
   await expect(rows).toHaveCount(1);
@@ -63,10 +63,10 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
 
   // A second one without a time, for tomorrow: Week shows both; Day shows the open day only.
   const tomorrow = await page.evaluate((day) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + 1); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }, today);
-  await page.getByRole("button", { name: "New reminder" }).click();
-  await form.getByLabel("Reminder", { exact: true }).fill("Prepare Sunday notes");
+  await page.getByRole("button", { name: "New event" }).click();
+  await form.getByLabel("Event name").fill("Prepare Sunday notes");
   await form.getByLabel("Date").fill(tomorrow);
-  await form.getByRole("button", { name: "Add reminder" }).click();
+  await form.getByRole("button", { name: "Add to calendar" }).click();
   await expect(form).toBeHidden();
   await expect(page.locator(`[data-day="${tomorrow}"]`)).toHaveAttribute("aria-pressed", "true");
   await expect(rows).toHaveCount(1);
@@ -76,10 +76,22 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await audit(page, "calendar-week");
   await page.getByRole("navigation", { name: "View" }).getByRole("button", { name: "Day" }).click();
 
+  // The header search finds items on any read day; the ••• sheet holds New reminder.
+  await page.getByRole("searchbox", { name: "Search calendar" }).fill("paul");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Call Paul Grant");
+  await page.getByRole("searchbox", { name: "Search calendar" }).fill("");
+  await page.locator("[data-phone-more]").click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "New event" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
   // Mark done, kept after a reload; then delete.
   await rows.first().click();
   const detail = page.locator("[data-calendar-detail]");
   await audit(page, "calendar-detail", "[data-calendar-detail]");
+  await detail.getByRole("button", { name: "Save bookmark" }).click();
+  await expect(detail.getByRole("button", { name: "Remove from Saved" })).toBeVisible();
+  expect(((await (await page.request.get("/api/account/pins")).json()) as { pins: { itemType: string }[] }).pins.map((row) => row.itemType)).toEqual(["reminder"]);
   await detail.getByRole("button", { name: "Mark done" }).click();
   await expect(detail).toBeHidden();
   await expect(rows.first().getByRole("img", { name: "Done" })).toBeVisible();
@@ -87,8 +99,8 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await page.locator(`[data-day="${tomorrow}"]`).click();
   await expect(page.getByTestId("calendar-row").first().getByRole("img", { name: "Done" })).toBeVisible();
   await page.getByTestId("calendar-row").first().click();
-  await page.locator("[data-calendar-detail]").getByRole("button", { name: "Delete reminder" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete reminder" }).click();
+  await page.locator("[data-calendar-detail]").getByRole("button", { name: "Remove from calendar" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove from calendar" }).click();
   await expect(page.getByText("A free day")).toBeVisible();
   const api = await page.request.get(`/api/account/calendar?from=${today}&to=${tomorrow}`);
   expect(((await api.json()) as { reminders: { title: string }[] }).reminders.map((row) => row.title)).toEqual(["Call Paul Grant"]);
