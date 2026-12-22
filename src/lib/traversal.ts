@@ -4,9 +4,13 @@
  */
 const WINDOW_MS = 3000;
 let at = Number.NEGATIVE_INFINITY;
+let spent = false;
 export const markTraversal = () => { at = performance.now(); };
+/** The screen itself moved on (Next, a chapter picked): what follows is no longer the return, however soon it is. */
+export const clearTraversal = () => { at = Number.NEGATIVE_INFINITY; spent = true; };
 export function justTraversed() {
   if (performance.now() - at < WINDOW_MS) return true;
+  if (spent) return false;
   const entry = typeof performance !== "undefined" ? performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined : undefined;
   return entry?.type === "back_forward" && performance.now() < WINDOW_MS * 2;
 }

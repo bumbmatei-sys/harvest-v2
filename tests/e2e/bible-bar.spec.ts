@@ -235,6 +235,34 @@ test("Back returns to the place where the person was reading", async ({ page }) 
   }
 });
 
+test("Next right after Back opens the next chapter at its start, not where it was left earlier", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await page.context().newCDPSession(page);
+  const next = async () => {
+    await page.waitForFunction(() => Object.keys(document.querySelector('[data-reader-step="next"]') ?? {}).some((key) => key.startsWith("__reactProps")));
+    await page.locator('[data-reader-step="next"]').filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/ref=JHN\.2/);
+  };
+  await page.goto("/bible?ref=JHN.1");
+  await expect(page.locator('[data-chapter="JHN.1"]')).toBeAttached();
+  await next();
+  await expect(page.locator('[data-chapter="JHN.2"] [data-verse="1"]')).toBeInViewport();
+  await still(page);
+  for (let fling = 0; fling < 2; fling++) await drag(cdp, -420);
+  await still(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/ref=JHN\.1/);
+  await next();
+  await expect(page.locator('[data-chapter="JHN.2"] [data-verse="1"]')).toBeInViewport();
+});
+
+test("the reader works where storage is blocked", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError"); } }));
+  await page.goto("/bible?ref=JHN.1");
+  await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeVisible();
+});
+
 test("the browser's own icon request is answered", async ({ request }) => {
   const icon = await request.get("/favicon.ico", { maxRedirects: 0 });
   expect(icon.status()).toBe(200);
