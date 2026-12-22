@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Check, ChevronRight, HeartHandshake, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -69,7 +70,7 @@ export function PrayerScreen({ initial }: { initial: Row[] }) {
       <section aria-label={t("todayTitle")} className="rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px] shadow-soft" data-prayer-today>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[17px] font-semibold">{t("todayTitle")}</h2>
-          <Badge variant="secondary" className="rounded-[8px]">{t("progress", { done, total: active.length })}</Badge>
+          <Badge variant="secondary" data-prayer-progress="" className="rounded-[8px] bg-selected text-[color-mix(in_oklab,var(--primary)_45%,var(--foreground))]">{t("progress", { done, total: active.length })}</Badge>
         </div>
         <Progress className="mt-3 h-[5px] bg-[var(--hv-line)] [&>*]:bg-[var(--primary)]" value={active.length ? Math.round(100 * done / active.length) : 0} aria-label={t("todayTitle")} />
         <p className="text-muted-foreground mt-3 text-xs">{t("private")}</p>
@@ -81,7 +82,7 @@ export function PrayerScreen({ initial }: { initial: Row[] }) {
         {shown.length === 0 ? <EmptyState icon={HeartHandshake} size="compact" title={t(rows.length ? "emptyFiltered" : "empty")} description={rows.length ? undefined : t("emptyDescription")} />
           : <ToolRows label={t("listTitle")}>{shown.map((row) => <ToolRow key={row.id} app={tile} title={row.title} subtitle={row.body || t("noDetails")}
             onOpen={() => { setError(""); setOpenId(row.id); }} data={{ "data-testid": "prayer-row", "data-answered": !!row.answeredAt }}
-            end={row.answeredAt ? <Badge variant="secondary" className="h-5 rounded-[8px] px-2 text-xs">{t("answered")}</Badge>
+            end={row.answeredAt ? <StatusBadge tone="success" label={t("answered")} />
               : prayed(row) ? <Check className="size-4" aria-label={t("prayedToday")} role="img" /> : <ChevronRight className="size-4" aria-hidden="true" />} />)}</ToolRows>}
       </ToolGroup>
     </ToolScreen>

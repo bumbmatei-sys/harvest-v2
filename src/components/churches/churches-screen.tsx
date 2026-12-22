@@ -16,6 +16,20 @@ import { request } from "@/hooks/use-request";
 import type { PersonalChurch } from "@/server/personal-churches";
 
 const tile = { icon: Church, tone: "teal" as const };
+const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+/** The person's own today and next Sunday (today when it is one). */
+const visitDays = () => { const now = new Date(); return { today: isoDay(now), sunday: isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - now.getDay()) % 7)) }; };
+/** The Sunday service's time as HH:MM, when a service time names Sunday (or no day) and reads as a clock time; else empty. */
+function sundayTime(church: PersonalChurch) {
+  for (const entry of times(church)) {
+    if (/(mon|tue|wed|thu|fri|sat)/i.test(entry) && !/sun/i.test(entry)) continue;
+    const clock = /(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/i.exec(entry) ?? /(\d{1,2})[:.](\d{2})/.exec(entry);
+    if (!clock) continue;
+    const half = clock[3]?.toLowerCase(), hour = half ? Number(clock[1]) % 12 + (half === "pm" ? 12 : 0) : Number(clock[1]), minute = Number(clock[2] ?? 0);
+    if (hour < 24 && minute < 60) return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  }
+  return "";
+}
 const place = (church: PersonalChurch) => { const first = church.locations[0]; return first ? [first.city, first.region].filter(Boolean).join(", ") : ""; };
 const times = (church: PersonalChurch) => church.locations.flatMap((location) => location.serviceTimes).filter(Boolean);
 
@@ -41,7 +55,7 @@ export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
   }
   async function planVisit(church: PersonalChurch, form: FormData) {
     setBusy(true); setError("");
-    const result = await request("/api/account/reminders", { method: "POST", body: { action: "create", title: t("visitTitle", { name: church.name }), dueOn: String(form.get("date") ?? ""), dueTime: String(form.get("time") ?? "") || null } });
+    const result = await request("/api/account/reminders", { method: "POST", body: { action: "create", title: String(form.get("title") ?? "").trim(), dueOn: String(form.get("date") ?? ""), dueTime: String(form.get("time") ?? "") || null } });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
     setVisit(false); setPlanned(true);
@@ -66,30 +80,37 @@ export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
       </ToolGroup>
     </ToolScreen>
 
-    <PhoneSheet open={!!current} onOpenChange={(open) => { if (!open) { setOpenId(null); setError(""); } }}>
+    <PhoneSheet open={!!current && !visit} onOpenChange={(open) => { if (!open) { setOpenId(null); setError(""); } }}>
       {current && <PhoneSheetContent title={t("detailsTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-church-detail>
         <div className="flex flex-col gap-3 pb-2">
           <SheetPanel>
             <AppTile app={tile} className="size-10 rounded-[12px] [&_svg]:size-6" />
             <h2 className="pt-1.5 text-[17px] font-semibold break-words">{current.name}</h2>
-            {current.locations.map((location, index) => <p key={index} className="text-muted-foreground text-xs">{[location.name, [location.city, location.region].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>)}
-            {times(current).length > 0 && <p className="text-sm">{t("serviceTimes", { times: times(current).join(" · ") })}</p>}
-            {typeof current.fields.tradition === "string" && current.fields.tradition && <p className="text-sm">{current.fields.tradition}</p>}
-            {typeof current.fields.description === "string" && current.fields.description && <p className="whitespace-pre-line break-words text-sm leading-relaxed">{current.fields.description}</p>}
+            {current.locations.map((location, index) => <p key={index} className="text-muted-foreground text-[13px]">{[location.name, [location.city, location.region].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>)}
+            {times(current).length > 0 && <p className="text-muted-foreground text-[13px]">{t("serviceTimes", { times: times(current).join(" · ") })}</p>}
+            {typeof current.fields.tradition === "string" && current.fields.tradition && <p className="text-muted-foreground text-[13px]">{current.fields.tradition}</p>}
+            {typeof current.fields.description === "string" && current.fields.description && <p className="text-muted-foreground whitespace-pre-line break-words text-[13px] leading-relaxed">{current.fields.description}</p>}
             {typeof current.fields.website === "string" && /^https:\/\//.test(current.fields.website) && <a className="text-primary block min-h-11 content-center break-all text-sm underline" href={current.fields.website} target="_blank" rel="noopener noreferrer">{t("website")}</a>}
           </SheetPanel>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           {planned && <p role="status" className="text-sm">{t("visitAdded")}</p>}
           <Button type="button" disabled={busy} variant={current.following ? "secondary" : "default"} className={current.following ? sheetSecondary : sheetPrimary}
             onClick={() => void toggle(current)}>{current.following ? t("unfollow") : t("follow")}</Button>
-          {visit ? <form className="flex flex-col gap-3 [&_input]:h-11" data-church-visit="" onSubmit={(event) => { event.preventDefault(); void planVisit(current, new FormData(event.currentTarget)); }}>
-            <div className="grid grid-cols-2 gap-2.5">
-              <Field className="gap-1.5"><FieldLabel htmlFor="visit-date">{t("visitDate")}</FieldLabel><Input id="visit-date" name="date" type="date" required /></Field>
-              <Field className="gap-1.5"><FieldLabel htmlFor="visit-time">{t("visitTime")}</FieldLabel><Input id="visit-time" name="time" type="time" /></Field>
-            </div>
-            <Button type="submit" disabled={busy} variant="secondary" className={sheetSecondary}>{t("visitSave")}</Button>
-          </form> : <Button type="button" variant="secondary" className={sheetSecondary} onClick={() => { setError(""); setPlanned(false); setVisit(true); }}>{t("planVisit")}</Button>}
+          <Button type="button" variant="secondary" className={sheetSecondary} onClick={() => { setError(""); setPlanned(false); setVisit(true); }}>{t("planVisit")}</Button>
         </div>
+      </PhoneSheetContent>}
+    </PhoneSheet>
+    <PhoneSheet open={!!current && visit} onOpenChange={(open) => { if (!open && !busy) { setVisit(false); setError(""); } }}>
+      {current && visit && <PhoneSheetContent title={t("visitSheetTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]">
+        <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" data-church-visit="" onSubmit={(event) => { event.preventDefault(); void planVisit(current, new FormData(event.currentTarget)); }}>
+          <Field className="gap-1.5"><FieldLabel htmlFor="visit-title">{t("visitName")}</FieldLabel><Input id="visit-title" name="title" required maxLength={200} autoComplete="off" defaultValue={current.name.slice(0, 200)} /></Field>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Field className="gap-1.5"><FieldLabel htmlFor="visit-date">{t("visitDate")}</FieldLabel><Input id="visit-date" name="date" type="date" required min={visitDays().today} defaultValue={visitDays().sunday} /></Field>
+            <Field className="gap-1.5"><FieldLabel htmlFor="visit-time">{t("visitTime")}</FieldLabel><Input id="visit-time" name="time" type="time" defaultValue={sundayTime(current)} /></Field>
+          </div>
+          {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+          <Button type="submit" disabled={busy} className={sheetPrimary}>{t("visitSave")}</Button>
+        </form>
       </PhoneSheetContent>}
     </PhoneSheet>
   </div>;
