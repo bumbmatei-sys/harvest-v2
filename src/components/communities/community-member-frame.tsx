@@ -16,6 +16,8 @@ import { CommunityShell, type CommunityEmbed } from "@/components/communities/co
 import { communityShareLink } from "@/lib/site-address";
 import { communityPhone } from "@/server/community-phone";
 import { PublicFrame } from "@/components/connect/public-frame";
+import { pageSession } from "@/server/page-session";
+import { unifiedNavEnabled } from "@/server/unified-nav";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 /**
@@ -41,6 +43,8 @@ export async function CommunityMemberFrame({ user, slug, embed, children }: { us
   // Community Live: the Live tab shows while a stream is in the member window (24 hours before until 7 days after) or a replay is up; never in production.
   const live = communityLiveEnabled() && (await listLiveEvents(getDb(), user, ctx.slug)).some((event) => memberLiveStates.includes(event.state));
   const phone = await communityPhone(getDb(), user, ctx.slug);
+  // The ministry app's view has no account button of its own.
+  const account = { name: embed ? "" : (await pageSession("personal")).user.name, unified: unifiedNavEnabled() };
   return <CommunityShell phone={phone} canManage={["owner", "admin"].includes(ctx.role)} live={live} slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} points={points} moderation={moderation}
-    notifications={{ unread, prefs: ctx.prefs }} embed={embed} link={communityShareLink(ctx.slug)} canLeave={ctx.role !== "owner"} invite={ctx.memberInvites}>{children}</CommunityShell>;
+    notifications={{ unread, prefs: ctx.prefs }} account={account} embed={embed} link={communityShareLink(ctx.slug)} canLeave={ctx.role !== "owner"} invite={ctx.memberInvites}>{children}</CommunityShell>;
 }

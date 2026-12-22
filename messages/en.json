@@ -431,6 +431,11 @@
     "phoneSwitcherFooter": "One account · Two experiences",
     "phoneStartMinistry": "Start a ministry",
     "phoneStartMinistryDetail": "Set up another ministry",
+    "phoneStartFirstMinistryDetail": "Set up a ministry",
+    "ministriesLoading": "Loading your ministries",
+    "ministriesFailed": "Could not load your ministries.",
+    "ministriesRetry": "Try again",
+    "phonePersonalAccount": "Personal account",
     "phoneSwitcherMinistries": "Ministries",
     "phoneYourAccount": "Your account",
     "phoneSwitchDetail": "Personal or ministry",
@@ -15633,7 +15638,12 @@
       "language": "Language",
       "email": "Email",
       "deleteAccount": "Delete account",
-      "calendarSync": "Calendar sync"
+      "calendarSync": "Calendar sync",
+      "profile": "Profile",
+      "groupActivity": "Your activity",
+      "purchases": "Purchases and receipts",
+      "groupSupport": "Support",
+      "resources": "Free resources"
     },
     "notifications": {
       "title": "Notifications",

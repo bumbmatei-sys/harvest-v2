@@ -2027,3 +2027,8 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 ### Personal Create sheet (22 Dec 2026)
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
+
+**Personal "Your account" sheet (22 Dec 2026, navigation reference `Your account`).** With the unified menu the personal app's profile button (`free-account-menu.tsx`) opens the ministry app's own `AccountSheet` and `SwitcherSheet` (`phone-header.tsx`), so there is one account sheet: name, Switch ministry, Settings (`/account/preferences`), Customize Home, Notifications, Help and support, Sign out. Settings gained Profile, Purchases and receipts and Free resources; the other old rows are in the app grid or the switcher. The earlier menu keeps its full-screen list. No new kit item.
+
+**Account sheet icons (22 Dec 2026, founder).** Settings wears the gear (`SettingsIcon`, the Settings tile's) and Customize Home the sliders, on the account sheet and Home's Customize Home button; the sheet's other rows use `phone-icons` (people, bell, chat bubble) where one exists. Sign out keeps its Lucide glyph.
+
