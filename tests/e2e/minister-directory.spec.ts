@@ -89,10 +89,13 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(search).toBeVisible();
     await expect(directory.getByRole("button", { name: new RegExp(open) })).toBeVisible();
     await expect(directory.getByRole("button", { name: new RegExp(closed) })).toHaveCount(0);
+    // Portraits of the five public ones are in before any picture is taken.
+    await expect(directory.locator("[data-slot=item] img")).toHaveCount(5);
     await audit(page, "ministers-person", scheme);
     await directory.getByRole("button", { name: new RegExp(open) }).click();
     const detail = page.locator("[data-minister-detail]");
     await expect(detail).toContainText("I teach and help with young people.");
+    await expect(detail.locator("img")).toHaveCount(1);
     await expect(detail.getByRole("button", { name: "Shortlist" })).toHaveCount(0);
     await audit(page, "ministers-profile", scheme);
     await detail.getByRole("button", { name: "Report" }).click();
@@ -104,7 +107,7 @@ for (const scheme of ["light", "dark"] as const) {
     await owner.page.emulateMedia({ colorScheme: scheme });
     await owner.page.goto(`/workspaces/${owner.tenant}/ministers`);
     const list = owner.page.locator("[data-minister-directory]");
-    await expect(list.getByRole("button", { name: new RegExp(open) })).toBeVisible();
+    await expect(list.locator("[data-slot=item] img")).toHaveCount(6);
     await list.getByRole("button", { name: new RegExp(closed) }).click();
     const shortlist = owner.page.locator("[data-minister-detail]").getByRole("button", { name: "Shortlist" });
     expect((await shortlist.boundingBox())!.height).toBeGreaterThanOrEqual(44);
