@@ -1,8 +1,10 @@
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { uploadBibleSaved } from "@/server/personal-bible";
+import { bibleScreensEnabled } from "@/server/bible-mode";
 
 export async function POST(request: Request) {
+  if (!bibleScreensEnabled()) return new Response(null, { status: 404 });
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);

@@ -3,6 +3,7 @@ import { message } from "@/i18n/messages";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { listBibleSaved, removeBibleSaved, saveBibleItem } from "@/server/personal-bible";
 import { AccessError } from "@/server/permissions";
+import { bibleScreensEnabled } from "@/server/bible-mode";
 
 const headers = { "Cache-Control": "private, no-store" };
 function failure(error: unknown) {
@@ -12,6 +13,7 @@ function failure(error: unknown) {
 }
 
 export async function GET(request: Request) {
+  if (!bibleScreensEnabled()) return new Response(null, { status: 404 });
   try {
     const user = await verifiedUser(request), params = new URL(request.url).searchParams;
     if (new Set(params.keys()).size !== params.size) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
@@ -20,6 +22,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!bibleScreensEnabled()) return new Response(null, { status: 404 });
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
@@ -28,6 +31,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!bibleScreensEnabled()) return new Response(null, { status: 404 });
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
