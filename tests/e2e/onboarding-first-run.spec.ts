@@ -62,6 +62,10 @@ async function verifyEmail(page: Page, email: string, name: string) {
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Resend code in \d+s/ })).toBeDisabled();
   await shot(page, `${name}-verify-empty`);
+  // A narrow phone: the code boxes stay a full tap target.
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect((await page.locator(".ob-codebox").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 390, height: 844 });
   const input = page.getByLabel("Six-digit verification code");
   await input.fill("000000");
   await expect(page.getByText("Incorrect code. Please try again.")).toBeVisible();
@@ -189,6 +193,9 @@ test("Ministry path: tour, profile, type, name, goal, plan, then the ministry's 
   for (const label of ["Church", "Evangelist", "Missionary", "Ministry / nonprofit", "Christian creator", "Other"]) await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await shot(page, "09-type-empty");
+  // The mockup's icon sizes survive the shared Button, and the base text is its 16px.
+  expect((await page.locator(".ob-option .ob-tile svg").first().boundingBox())!.width).toBe(18);
+  expect(await page.locator(".ob").evaluate((node) => getComputedStyle(node).fontSize)).toBe("16px");
   await page.getByRole("button", { name: "Church", exact: true }).click();
   await shot(page, "09-type-selected");
   await page.getByRole("button", { name: "Continue" }).click();
