@@ -3,6 +3,7 @@
 
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useFirstPaint } from "@/hooks/use-first-paint";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -124,6 +125,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
   const [query, setQuery] = React.useState(""), phoneList = usePhoneList();
   const unifiedPhone = useUnifiedPhone();
+  const firstPaint = useFirstPaint();
   const [creating, setCreating] = React.useState(false);
   useCreateIntent("fundraiser", () => setCreating(true), canManage);
   const [statusFilter, setStatusFilter] = React.useState<Status[]>([]), [recent, setRecent] = React.useState(false);
@@ -243,7 +245,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
       {(canManage || unifiedPhone) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
         <PhoneMoreSheet title={t("title")} actions={fundraisingStatuses.map((status) => ({ id: status, label: label(status), icon: statusIcon[status], checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
         {canManage && <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}</div>}
-      <div {...phoneListSlot("chips")}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
+      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
         { id: "all", label: t("chipAll"), active: !statusFilter.length && !recent, onSelect: () => { setStatusFilter([]); setRecent(false); } },
         { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
         // The statuses picked from •••, so they are visible; tapping one clears it.
@@ -251,7 +253,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
       ] : phoneChips} /></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: rows.length })}</span></p>
     </div>
-    <div className="hidden phone-list:block" data-fundraising-phone="">
+    <div className={`hidden phone-list:block ${firstPaint}`} data-fundraising-phone="">
       {unifiedPhone ? (
         rows.length ? (
           <ItemGroup className="gap-0 divide-y divide-[var(--hv-row-line)]" role="list" aria-label={t("listLabel")} data-fundraising-phone-rows="">

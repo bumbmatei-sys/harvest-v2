@@ -76,7 +76,7 @@ describe("personal dock and grid", () => {
     for (const id of ["churches", "saved", "communities", "notes", "prayer", "calendar", "serving"]) expect(ids).not.toContain(id);
     expect(ids).toContain("settings");
     const noTools = personal("/account/welcome", { ...open, tools: false }).apps.map((app) => app.id);
-    for (const id of ["notes", "prayer", "calendar"]) expect(noTools).not.toContain(id);
+    for (const id of ["notes", "prayer", "calendar", "serving"]) expect(noTools).not.toContain(id);
     for (const gate of ["connect", "churches", "saved", "communities"] as const) {
       const one = personal("/account/welcome", { ...open, [gate]: false });
       expect([...one.fixed, ...one.apps].map((app) => app.id), gate).not.toContain(gate);

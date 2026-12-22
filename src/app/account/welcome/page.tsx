@@ -125,7 +125,8 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const path=courses?.find((course)=>course.lessons>0&&course.completed<course.lessons);
   const unread=await Promise.all(joined.slice(0,5).map((community)=>unreadCount(db,userId,community.slug).catch(()=>0)));
   // Recently saved: the person's pins (newest first), then their Discover saves, two rows as in the reference.
-  const pins=await listPersonalPins(db,userId).catch(()=>[]);
+  // Pins open Notes, Prayer and Calendar, so none are listed where those are closed.
+  const pins=catalog?await listPersonalPins(db,userId).catch(()=>[]):[];
   const discovered=discoverGateOpen()?await searchDiscover(db,new URLSearchParams({saved:"1"}),discoverRouteDeps(),userId).then((page)=>page.items).catch(()=>[]):[];
   const pinHref={note:"/account/notes",prayer:"/account/prayer",reminder:"/account/calendar"} as const;
   const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pinHref[pin.itemType as keyof typeof pinHref],title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
