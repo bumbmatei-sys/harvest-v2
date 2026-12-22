@@ -137,7 +137,7 @@ test("Giving tool lists on unified phone: Fundraising and Recurring flat rows, c
   // The first HTML on a phone (scripts off, so nothing hydrates): the chips and rows the unified phone draws differently are not shown in their old form.
   const still = await page.context().browser()!.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false, storageState: await page.context().storageState() });
   const first = await still.newPage();
-  for (const [path, slot] of [["giving/fundraisers", "[data-fundraising-phone]"], ["giving/recurring", "[data-recurring-expected]"]] as const) {
+  for (const [path, slot] of [["giving/fundraising", "[data-fundraising-phone]"], ["giving/recurring", "[data-recurring-expected]"]] as const) {
     await first.goto(`${new URL(page.url()).origin}${root}/${path}`);
     await expect(first.locator("main")).toBeVisible();
     await expect(first.locator(slot).first()).toBeHidden();
