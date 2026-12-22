@@ -13,6 +13,8 @@
 
 **Neon migrations** never runs PR code with the Neon key. It runs only on `main`: after a merge that changes `drizzle/`, or by hand for a PR. For a PR, open Actions → CI → Run workflow on `main` and give `pr_number` and `expected_sha` (the reviewed head). The job checks out trusted `main`, checks that the PR's head is still `expected_sha`, copies only the PR's `drizzle/` in (refusing symlinks), and applies it to a disposable Neon branch, which is always deleted. `NEON_API_KEY` and `NEON_PROJECT_ID` are scoped to the two Neon API steps. PR runs, including forks, never receive these secrets.
 
+**Draft PRs run only the quality jobs** (lint, typecheck, unit tests, build). Marking a PR ready for review starts the full suite on that head, and later pushes run it again. GitHub refuses to merge a draft, and a PR merges only when every job has *succeeded* on its exact head: a skipped browser, database, PWA or Worker job does not count as passed.
+
 PR runs are cancelled by a newer push to the same branch; runs on `main` are never cancelled. Every job has a time limit. Browser shards retain a JSON Playwright report as `browser-results-<run>-<shard>` for seven days. A failing shard also retains its HTML report and test results as `browser-failures-<run>-<shard>`. Traces are off in CI.
 
 Playwright splits whole spec files, so one very large spec file limits how much sharding helps; split such files when one dominates, or raise the shard count in `ci.yml`.

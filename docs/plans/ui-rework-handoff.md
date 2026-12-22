@@ -18,6 +18,7 @@ The founder approved a new phone navigation and layout on 19 Dec 2026. All of it
 - Reuse existing screens and data. Most tool screens already exist; R4 restyles their list/landing level and keeps the detail screens, data and permissions.
 - Only real data and permissions. Show only settings that work; hide the ones whose feature doesn't exist yet. Access levels are View/Manage only.
 - **8 builders coding at once** (founder, 22 Dec; was 2). Areas and steps: `docs/plans/ui-rework-session-brief.md`. Each PR needs both reviewers' MERGE-OK at the exact head (senior + UI) and green CI. The orchestrator also runs a 390px side-by-side against the mockup before review.
+- PRs stay draft while they are built and reviewed (quick checks only). The orchestrator marks one ready when both reviewers approve its head; the full suite then runs, and it merges only when all jobs succeeded (none of the browser, database, PWA or Worker jobs skipped).
 - Requirements in every PR: 44px tap targets, no text under 12px (`tests/unit/min-text-size.test.ts`), axe in light and dark, no sideways scroll, mapped specs that keep their protective checks, and synthetic data only.
 - Migrations: the next free number follows the last journal entry on `ui-rework`. Announce a number before pushing it. Never renumber merged migrations. Run the Neon migration check by hand for PRs with migrations (`ci.yml` dispatch from main with `pr_number` and `expected_sha`).
 
