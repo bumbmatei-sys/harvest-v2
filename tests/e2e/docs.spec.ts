@@ -562,7 +562,8 @@ test("editor: the change sent on leaving is not lost when the server handles it 
   await panel.getByRole("switch", { name: "Outline" }).click();
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
   await expect.poll(() => answers.length).toBeGreaterThanOrEqual(2);
-  expect(answers.slice(0, 2)).toEqual([200, 200]);
+  // The exit save is taken; the late one, whose changes it carried, is then stale.
+  expect(answers.slice(0, 2)).toEqual([200, 409]);
   await page.unrouteAll({ behavior: "wait" });
   await page.reload();
   await page.getByRole("button", { name: "Page styles" }).click();
