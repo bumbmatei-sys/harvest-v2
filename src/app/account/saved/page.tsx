@@ -34,6 +34,6 @@ export default async function Saved() {
     createdAt: new Date(pin.createdAt).toISOString(),
   }));
   return <AccountScreen slot="saved" title={t("saved.title")} backHref="/account/welcome">
-    <SavedItems items={page.items} more={page.next !== null} pins={serializedPins} discoverOpen={discoverOpen} />
+    <SavedItems items={page.items} more={page.next !== null} pins={serializedPins} discoverOpen={discoverOpen} notes={freeCatalogEnabled()} />
   </AccountScreen>;
 }

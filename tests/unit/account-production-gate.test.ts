@@ -30,7 +30,6 @@ const open: Record<string, string> = {
   "src/app/api/account/photo/[userId]/route.ts": "profile photos",
   "src/app/api/account/photo/route.ts": "profile photo",
   "src/app/api/account/profile/route.ts": "the person's profile",
-  "src/app/api/account/serving/route.ts": "the person's own serving schedule in their ministries",
 };
 
 const root = process.cwd();
