@@ -174,7 +174,7 @@ test("community screens: member list, moderation queue, Discover and feed cards,
       await tall(p.locator("[data-slot=listing-card]").filter({ has: p.getByRole("link", { name: "Kit Youth Group", exact: true }) }));
       await audit(p, "discover");
       await p.goto("/discover?q=zzzz-none");
-      await expect(p.getByText("No results")).toBeVisible();
+      await expect(p.getByText("No results").filter({ visible: true })).toBeVisible();
     });
 
     await test.step("role matrix: each role sees only what the server allows", async () => {

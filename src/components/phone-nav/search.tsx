@@ -24,6 +24,8 @@ import type { PhoneSearchHit, PhoneSearchKind } from "@/server/phone-search";
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
 const recordIcon: Record<PhoneSearchKind, AppIcon> = { person: phoneAppPresentation("people").icon, organization: OrganizationIcon, task: phoneAppPresentation("tasks").icon, doc: phoneAppPresentation("docs").icon, file: phoneAppPresentation("files").icon };
+/** Not listed in the personal Search (founder, 22 Dec 2026): churches and serving are reached from Home and the home church. */
+const notPersonalSearch = new Set(["churches", "serving"]);
 /** No row is highlighted until there is hover or keyboard focus (cmdk selects the first row by itself; its highlight shows only after a key press). */
 const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]";
 
@@ -47,15 +49,15 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: 
   }, [tenantId, open, wanted]);
   // The compact model's apps (People, Inbox, Projects ...): the open screen's first; with no query a short suggestion list. A query also matches the pages inside the apps.
   const apps = useMemo(() => {
-    const sorted = [...appList].filter((app) => app.href).sort((a, b) => Number(b.active) - Number(a.active));
+    const sorted = [...appList].filter((app) => app.href && (tenantId || !notPersonalSearch.has(app.id))).sort((a, b) => Number(b.active) - Number(a.active));
     const named = wanted ? sorted.filter((app) => t(`phoneApps.${app.label}` as never).toLocaleLowerCase().includes(wanted.toLocaleLowerCase())) : sorted;
     return wanted ? named : named.slice(0, 8);
-  }, [appList, wanted, t]);
+  }, [appList, tenantId, wanted, t]);
   const pages = useMemo(() => {
     if (!wanted) return [];
     const groups = filterPhoneSearch(tabs, query, (key) => t(key));
-    return groups.flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })));
-  }, [tabs, query, wanted, t]);
+    return groups.flatMap((group) => group.items.filter((item) => tenantId || !/^\/account\/(?:churches|serving)/.test(item.href)).map((item) => ({ ...item, group: group.label })));
+  }, [tabs, tenantId, query, wanted, t]);
   const records = found && found.q === wanted ? found.hits : [];
   const empty = apps.length === 0 && records.length === 0 && pages.length === 0;
   const done = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setFound(null); setKeyboard(false); } };

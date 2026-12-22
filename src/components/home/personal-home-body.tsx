@@ -10,10 +10,12 @@ import { BibleClientProvider, useBibleClient } from "@/lib/bible/client";
 import type { VerseOfTheDay } from "@/lib/bible/verse-of-the-day";
 import type { PersonalAppId, PersonalGroupId } from "@/lib/phone-apps";
 import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
-import { HomeGroup, HomeTile } from "./home-group";
+import { HomeGroup, HomeLine, HomeTile } from "./home-group";
 import { savePersonalHomePrefs, type PersonalPrefs } from "./home-prefs";
 
 export type PersonalApp = { id: string; label: string; href: string };
+/** The person's home church for the row above Favorites; `null` while they have none. */
+export type HomeChurch = { name: string; href: string; logoUrl?: string | null };
 export type PersonalGroup = { id: Exclude<PersonalGroupId, "favorites">; title: string; action?: { label: string; href: string }; node: React.ReactNode };
 
 /** The verse of the day: the reference's gradient card, the verse in a serif, the reference as a link and a save that uses the Bible's own bookmarks. */
@@ -45,7 +47,7 @@ function VerseCard({ verse }: { verse: VerseOfTheDay }) {
       <div className="flex items-center justify-between">
         <Link href={verse.href} prefetch={false} className="flex min-h-11 items-center gap-1 rounded-lg text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{reference}<ChevronRight aria-hidden="true" className="size-[13px] rtl:rotate-180" /></Link>
         <button type="button" disabled={!ready} aria-pressed={bookmark !== null} aria-label={bookmark ? t("unsaveVerse") : t("saveVerse")} onClick={() => void toggle()}
-          className={cn("flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", bookmark && "text-primary")}>
+          className={cn("-me-[13px] flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", bookmark && "text-primary")}>
           <Bookmark aria-hidden="true" className="size-5" fill={bookmark ? "currentColor" : "none"} /></button>
       </div>
       {failed && <p role="alert" className="text-destructive text-sm">{t("couldNotSave")}</p>}
@@ -57,8 +59,12 @@ function VerseCard({ verse }: { verse: VerseOfTheDay }) {
  * The personal Home body on phones (UI rework R2, the founder's navigation reference): the verse of the day, then collapsible Favorites, Continue learning,
  * My communities, Upcoming events and Recently saved, and Customize Home. The groups' contents are server-rendered and passed in; every tap opens the real screen.
  */
-export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavorites, collapsed: initialCollapsed, apps }: {
+export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavorites, collapsed: initialCollapsed, apps, church, serving }: {
   owner: string; verse: VerseOfTheDay | null; groups: PersonalGroup[]; favorites: PersonalAppId[]; collapsed: PersonalGroupId[]; apps: PersonalApp[];
+  /** Undefined while the church directory is off (no row), `null` with no home church ("Find a church"), otherwise that church. */
+  church?: HomeChurch | null;
+  /** The next shift (or what waits for an answer), only for a person who has one: nobody else sees serving on Home. */
+  serving?: { line: string } | null;
 }) {
   const t = useTranslations("PersonalHome.body");
   const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed), [customizeSheet, setCustomizing] = React.useState(false), [askClosed, setAskClosed] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
@@ -76,6 +82,16 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
       <div data-personal-home-body className="flex flex-col gap-1.5">
         {verse && <VerseCard verse={verse} />}
         {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
+        {church !== undefined && <div data-home-church="" className="-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5">
+          <HomeLine href={church?.href ?? "/account/churches"} title={church?.name ?? t("findChurch")}
+            left={church?.logoUrl
+              // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
+              ? <img src={church.logoUrl} alt="" className="size-8 shrink-0 rounded-[9px] object-cover" />
+              : <HomeTile app="churches" />} />
+        </div>}
+        {serving && <div data-home-serving="" className="-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5">
+          <HomeLine href="/account/serving" title={t("yourServing")} subtitle={serving.line} left={<HomeTile app="serving" />} />
+        </div>}
         <HomeGroup id="favorites" title={t("favorites")} open={open("favorites")} onOpenChange={(show) => toggle("favorites", show)} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
           {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1">{shown.map((app) => <li key={app.id}>
             <Link href={app.href} prefetch={false} data-home-favorite={app.id} className="flex min-h-[66px] min-w-[60px] flex-col items-center gap-[7px] rounded-xl px-1 py-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">

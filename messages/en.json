@@ -11908,6 +11908,19 @@
     },
     "activeFilters": "Active filters",
     "phone": {
+      "discoverPlaceholder": "Search discover…",
+      "options": "View options",
+      "nothingHere": "Nothing here yet",
+      "when": "{day} · {time}",
+      "sections": {
+        "events": "Events"
+      },
+      "viewAll": {
+        "community": "View all communities",
+        "course": "View all courses",
+        "product": "View all products",
+        "events": "View all events"
+      },
       "searchPlaceholder": "Search Discover",
       "filterButton": "Filter discoveries",
       "showSaved": "Show saved discoveries",
@@ -11925,7 +11938,8 @@
       },
       "save": "Save {name}",
       "signInToSave": "Sign in to save {name}",
-      "saveFailed": "Could not save. Try again."
+      "saveFailed": "Could not save. Try again.",
+      "groupFailed": "These could not be loaded."
     },
     "removeFilter": "Remove filter {name}",
     "categories": {
@@ -14575,7 +14589,12 @@
         "community": "Community",
         "course": "Course",
         "product": "Product"
-      }
+      },
+      "findChurch": "Find a church",
+      "yourServing": "Your serving",
+      "yourServingNext": "Your serving: {line}",
+      "servingLine": "{team} · {day} · {time}",
+      "servingNow": "{team} · Now"
     },
     "apps": {
       "bible": "Bible",
@@ -16859,6 +16878,13 @@
     }
   },
   "MyConnect": {
+    "pageTitle": "Connect",
+    "search": "Search connect",
+    "searchPlaceholder": "Search connect…",
+    "clearSearch": "Clear search",
+    "yesterday": "Yesterday",
+    "markAllRead": "Mark all read",
+    "markFailed": "Some chats could not be marked read. Try again.",
     "title": "Chats",
     "newChat": "New chat",
     "chipsLabel": "Chat filters",
@@ -17022,6 +17048,15 @@
     "emptyFiltered": "No church matches"
   },
   "MyServing": {
+    "requestSent": "Request sent",
+    "swapPending": "Waiting for your swap to be answered",
+    "onNow": "{ministry} · {time}",
+    "cantServe": "I can’t serve",
+    "cantServeTitle": "Ask to step back from this shift?",
+    "cantServeDescription": "Your ministry is asked to take you off. You stay on the shift until they answer.",
+    "cantServeConfirm": "Send request",
+    "cancel": "Cancel",
+    "declinePending": "Waiting for your ministry to reply",
     "title": "Serving",
     "search": "Search serving",
     "searchPlaceholder": "Search serving…",
