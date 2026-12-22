@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Inbox } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
@@ -7,6 +9,9 @@ import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { ministryPageManage, type MinistryPageRead } from "@/lib/ministry-page";
 import { AccessState } from "@/components/access-state";
+import { Button } from "@/components/ui/button";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
+import { churchInquiries } from "@/server/inquiries";
 import { MinistryPageEditor } from "@/components/ministry-page/ministry-page-editor";
 
 export const dynamic = "force-dynamic";
@@ -21,5 +26,13 @@ export default async function MinistryPage({ params }: { params: Promise<{ tenan
   if (!workspace || !can(workspace.role, ministryPageManage)) return <AccessState />;
   const initial = await readMinistryProfile(db, user, tenantId).catch(denied) as MinistryPageRead | null;
   if (!initial || !("settings" in initial)) return <AccessState />;
-  return <MinistryPageEditor tenantId={tenantId} initial={initial} owner={workspace.role === "owner"} />;
+  // The way to the contact and visit requests, only for a church that is verified and listed (the database decides).
+  const requests = churchDirectoryListingEnabled() && await churchInquiries(db, user, tenantId).then((found) => found.items.filter((item) => item.status === "sent").length, denied);
+  const editor = <MinistryPageEditor tenantId={tenantId} initial={initial} owner={workspace.role === "owner"} />;
+  if (requests === false || requests === null) return editor;
+  const t = await getTranslations("Requests");
+  return <>
+    <div className="mb-4 flex justify-end"><Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/church-profile/requests`} prefetch={false} data-requests-link=""><Inbox aria-hidden="true" />{requests > 0 ? t("waiting", { count: requests }) : t("title")}</Link></Button></div>
+    {editor}
+  </>;
 }

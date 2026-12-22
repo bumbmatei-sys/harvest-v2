@@ -13348,6 +13348,34 @@
     "findChurch": "Find a church",
     "findMinisters": "Find ministers"
   },
+  "Requests": {
+    "title": "Requests",
+    "waiting": "Requests ({count})",
+    "empty": "No requests yet",
+    "mine": "Your requests",
+    "aChurch": "A church",
+    "aPerson": "A person",
+    "block": "Block this person",
+    "retry": "Try again",
+    "purposes": {
+      "contact": "Asks to be contacted",
+      "visit": "Asks to visit"
+    }
+  },
+  "DirectoryReports": {
+    "title": "Directory reports",
+    "skip": "Skip to content",
+    "role": "Admin",
+    "loading": "Loading",
+    "empty": "No open reports",
+    "failed": "That did not work. Sign in again and retry.",
+    "profiles": "Minister profiles",
+    "invitations": "Invitations",
+    "keep": "Keep listed",
+    "takeDown": "Take down",
+    "decided": "Mark decided",
+    "more": "Show more"
+  },
   "Inquiries": {
     "invite": "Invite to serve",
     "invitation": "Invitation",

@@ -13,6 +13,7 @@ import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { DirectorySwitch } from "@/components/directory-switch";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
+import { MyRequests } from "@/components/inquiries/my-requests";
 import { ChurchesScreen } from "@/components/churches/churches-screen";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export default async function Churches() {
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     {ministerDirectoryEnabled() && <div className="mx-auto mb-4 w-full max-w-5xl"><DirectorySwitch current="churches" /></div>}
+    <MyRequests names={Object.fromEntries(list.items.map((church) => [church.ministryId, church.name]))} />
     <ChurchesScreen initial={list.items} />
   </DiscoverFrame>;
 }
