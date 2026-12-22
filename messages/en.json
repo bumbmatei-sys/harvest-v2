@@ -457,7 +457,12 @@
     "navNewsletterAnalytics": "Newsletter analytics",
     "createReminder": "Reminder",
     "createInvite": "Invite someone",
-    "createQr": "QR code"
+    "createQr": "QR code",
+    "phoneSwitcherPersonalDetail": "Personal · Free",
+    "createPrayer": "Prayer",
+    "createNewMessage": "New message",
+    "createPostIn": "Post in {community}",
+    "createPersonal": "Personal"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -2077,19 +2082,36 @@
     "taskOverdue": "<task></task> is overdue",
     "notifyDue": "Task due",
     "notifyOverdue": "Task overdue",
-    "loadingTasks": "Loading tasks"
+    "loadingTasks": "Loading tasks",
+    "searchTasksPhone": "Search tasks…",
+    "phoneTomorrow": "Tomorrow",
+    "phoneToday": "Today",
+    "phoneHighPriority": "High priority",
+    "task": "Task",
+    "openTaskNamed": "Open task {task}",
+    "completeAction": "Complete task",
+    "markIncomplete": "Mark incomplete",
+    "close": "Close"
   },
   "CrmReports": {
     "phone": {
       "periodButton": "Reporting period: {period}",
       "more": "More actions",
       "exports": "Download as CSV",
-      "search": "Search reports",
+      "search": "Search reports…",
       "noMatch": "No matching reports",
       "summary": "Summary",
       "breakdowns": "Breakdowns",
       "expand": "Show details for {title}",
-      "collapse": "Hide details for {title}"
+      "collapse": "Hide details for {title}",
+      "searchLabel": "Search reports",
+      "overview": "Ministry overview",
+      "overviewDetail": "People and activity",
+      "givingReport": "Giving report",
+      "givingReportDetail": "Income and expenses",
+      "projects": "Project progress",
+      "projectsDetail": "Active projects",
+      "back": "Back"
     },
     "pageTitle": "Reports · Harvest",
     "title": "Reports",
@@ -2714,7 +2736,9 @@
     "noneInView": "No campaigns here",
     "moreActions": "More",
     "project": "Project",
-    "listRow": "{type} · {status}"
+    "listRow": "{type} · {status}",
+    "searchProjects": "Search projects…",
+    "listRowTasks": "{type} · {count, plural, one {# task} other {# tasks}}"
   },
   "Associations": {
     "permissionsTitle": "Contact permissions",
@@ -5171,7 +5195,10 @@
     "calendarSync": "Calendar sync",
     "publicListed": "Show on public page",
     "publicOnline": "Online event",
-    "publicLocation": "Show location publicly"
+    "publicLocation": "Show location publicly",
+    "searchPlaceholder": "Search events…",
+    "all": "All",
+    "recent": "Recent"
   },
   "SocialPublish": {
     "nav": {
@@ -13022,7 +13049,8 @@
     },
     "phoneCount": "{count, plural, =0 {No ways to give yet} one {# way to give · {live} shown} other {# ways to give · {live} shown}}",
     "noMatches": "No ways to give match",
-    "resetFilters": "Reset filters"
+    "resetFilters": "Reset filters",
+    "chipRecent": "Recent"
   },
   "Fundraising": {
     "title": "Fundraising campaigns",
@@ -13219,7 +13247,13 @@
     "phoneKind": "Fundraiser",
     "moreActions": "More actions",
     "phoneAll": "All",
-    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
+    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
+    "phoneRaised": "{amount} raised",
+    "chipAll": "All",
+    "chipRecent": "Recent",
+    "phoneRaisedOfGoal": "{raised} of {goal}",
+    "phoneGoal": "Goal {goal}",
+    "phoneSearch": "Search giving…"
   },
   "Volunteers": {
     "title": "Volunteers",
@@ -13561,7 +13595,7 @@
     "title": "Income and expenses",
     "moneyIn": "+{amount}",
     "search": "Search entries",
-    "phoneSearch": "Search entries",
+    "phoneSearch": "Search finance…",
     "phoneCount": "{count, plural, one {# entry} other {# entries}}",
     "listLabel": "Income and expenses",
     "typeTabs": "Entry type",
@@ -13664,7 +13698,8 @@
     "balance": {
       "label": "Available balance · {currency}"
     },
-    "transactions": "Transactions"
+    "transactions": "Transactions",
+    "byProject": "By project"
   },
   "CampaignEvents": {
     "title": "Events",
@@ -14471,7 +14506,7 @@
       "addEvent": "+ Event",
       "addEventLabel": "Add event",
       "connect": "Connect calendar",
-      "empty": "Nothing scheduled today",
+      "empty": "Nothing scheduled",
       "search": "Search schedule",
       "filterLabel": "Show schedule",
       "all": "All",
@@ -14480,7 +14515,10 @@
       "overdue": "Overdue",
       "noMatch": "No matching items",
       "noneInView": "Nothing in this view",
-      "count": "{count, plural, one {# item} other {# items}}"
+      "count": "{count, plural, one {# item} other {# items}}",
+      "searchPlaceholder": "Search calendar…",
+      "tomorrow": "Tomorrow",
+      "recent": "Recent"
     },
     "todaysSchedule": "Today’s schedule",
     "noScheduleToday": "Nothing scheduled today",
@@ -14751,7 +14789,15 @@
         "community": "Community",
         "course": "Course",
         "product": "Product"
-      }
+      },
+      "members": "{count} members",
+      "savedPin": {
+        "note": "Note",
+        "prayer": "Prayer",
+        "reminder": "Reminder"
+      },
+      "untitled": "Untitled",
+      "eventLine": "{day} · {time}"
     },
     "apps": {
       "bible": "Bible",
@@ -14797,7 +14843,13 @@
       "lessons": "{count, plural, one {# lesson completed} other {# lessons completed}}",
       "member": "A community you belong to",
       "untitled": "Untitled lesson",
-      "empty": "Nothing here yet"
+      "empty": "Nothing here yet",
+      "own": {
+        "ownNote": "Note",
+        "prayer": "Prayer",
+        "reminder": "Reminder",
+        "church": "Followed church"
+      }
     }
   },
   "ComponentsPhoneDrawer": {
@@ -15168,7 +15220,11 @@
       "recordGift": "Record gift",
       "withDate": " · {date}"
     },
-    "receiptAction": "Receipt"
+    "receiptAction": "Receipt",
+    "showList": "Show",
+    "chipAll": "All",
+    "chipRecent": "Recent",
+    "phoneSearch": "Search giving…"
   },
   "CommunityLive": {
     "back": "Back",
@@ -17115,7 +17171,17 @@
     "tryAgain": "Try again",
     "followUpRowNote": "Set a reminder",
     "giftRow": "Record gift",
-    "giftRowNote": "Add to Finance"
+    "giftRowNote": "Add to Finance",
+    "personalMessage": "Personal · Direct message",
+    "personalNoteOnlyYou": "Personal · Only you",
+    "personalNoteSaved": "Note saved",
+    "prayerTitle": "New prayer",
+    "prayerFor": "Prayer for",
+    "details": "Details",
+    "prayerOnlyYou": "Only you can see this prayer.",
+    "savePrayer": "Save prayer",
+    "prayerSaved": "Prayer saved",
+    "personalReminderTitle": "Reminder"
   },
   "MyPrayers": {
     "title": "Prayer",
@@ -17182,5 +17248,25 @@
     "noImages": "No uploaded images yet.",
     "noFiles": "No uploaded files yet.",
     "openStorage": "Open Harvest Storage"
+  },
+  "MyServing": {
+    "title": "Serving",
+    "search": "Search serving",
+    "searchPlaceholder": "Search serving…",
+    "clearSearch": "Clear search",
+    "chipsLabel": "Show shifts",
+    "chips": {
+      "all": "All",
+      "weekend": "Weekend"
+    },
+    "yourShifts": "Your shifts",
+    "pastShifts": "Past 30 days",
+    "now": "Now",
+    "empty": "No shifts yet",
+    "emptyDescription": "Shifts your ministry schedules you for appear here.",
+    "emptyFiltered": "No matching shifts",
+    "detailsTitle": "Shift details",
+    "timeRange": "{start} – {end}",
+    "meta": "{ministry} · {day}, {time}"
   }
 }

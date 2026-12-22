@@ -129,6 +129,10 @@ export const phoneDock = (page: Page) => page.locator("[data-app-dock]");
 /** Opens an app from the dock's grid the way a person does: the tools button, then the app. */
 export async function openDockApp(page: Page, name: string) {
   const tools = phoneDock(page).getByRole("button", { name: "Open applications" });
-  if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
+  // A click before the page has hydrated does nothing on a slow (dev) server, so the open is retried.
+  await expect(async () => {
+    if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
+    await expect(page.locator("[data-app-grid]")).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await page.locator("[data-app-grid]").getByRole("link", { name, exact: true }).click();
 }

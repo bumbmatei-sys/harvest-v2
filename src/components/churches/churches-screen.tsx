@@ -53,10 +53,10 @@ export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
     </PhoneListHead>
     {shown.length === 0 ? <EmptyState icon={Church} title={t(churches.length === 0 ? "empty" : filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")} description={churches.length === 0 ? t("emptyDescription") : undefined} />
       : <ul aria-label={t("title")} className="flex flex-col">{shown.map((church) => <ChatListRow key={church.ministryId} active={null} onSelect={() => { setError(""); setOpenId(church.ministryId); }}
-        className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "church-row", "data-following": church.following }}
+        className="pe-0" flush buttonProps={{ "data-testid": "church-row", "data-following": church.following }}
         avatar={<AppTile app={tile} />} name={church.name}
         preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{[place(church), times(church)[0]].filter(Boolean).join(" · ") || t("noDetails")}</span>}
-        trailing={church.following ? <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("following")}</Badge> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} />)}</ul>}
+        end={church.following ? <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("following")}</Badge> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} />)}</ul>}
 
     <PhoneSheet open={!!current} onOpenChange={(open) => { if (!open) { setOpenId(null); setError(""); } }}>
       {current && <PhoneSheetContent title={t("detailsTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-church-detail>

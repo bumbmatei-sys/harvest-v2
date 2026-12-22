@@ -15,7 +15,7 @@ import type { CampaignOverview } from "@/server/campaign-overview";
  */
 const digitsOf = (currency: string) => { try { return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; } };
 
-export async function CampaignDashboard({ overview, connectHref, formHref }: { overview: CampaignOverview; connectHref: string; formHref: string | null }) {
+export async function CampaignDashboard({ overview, connectHref, formHref }: { overview: CampaignOverview; /** Null on an archived project: its links page answers not found. */ connectHref: string | null; formHref: string | null }) {
   const t = await getTranslations("CampaignDashboard"), tw = await getTranslations("CampaignWizard"), tb = await getTranslations("CampaignBoards.dashboard");
   const config = overview.configuration;
   const staffed = config ? config.departments.filter((department) => department.leaders.length > 0).length : 0;
@@ -58,7 +58,7 @@ export async function CampaignDashboard({ overview, connectHref, formHref }: { o
         {config.connect.includes("registration") && (config.registrationFormId
           ? (formHref ? <Button asChild variant="outline" className="min-h-11"><Link href={`${formHref}/${config.registrationFormId}`}>{t("openForm")}</Link></Button> : <p className="text-sm text-muted-foreground">{t("formCreated")}</p>)
           : <p className="text-sm text-muted-foreground">{t("noForm")}</p>)}
-        {config.connect.includes("qrResponse") && <Button asChild variant="outline" className="min-h-11"><Link href={connectHref}>{t("openLinks")}</Link></Button>}</CardContent></Card>}
+        {config.connect.includes("qrResponse") && connectHref && <Button asChild variant="outline" className="min-h-11"><Link href={connectHref}>{t("openLinks")}</Link></Button>}</CardContent></Card>}
     {work.tasks.overdue > 0 && <p className="text-sm text-destructive">{tb("overdue", { count: work.tasks.overdue })}</p>}
   </section>;
 }
