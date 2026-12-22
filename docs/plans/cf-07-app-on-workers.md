@@ -14,7 +14,7 @@ Status 26 Nov 2026: **local workerd check and hosted staging run pass**. Nothing
 ```sh
 # tooling outside the repo (CF-01 pins): @opennextjs/cloudflare@1.20.18 wrangler@4.166.0 → $T/node_modules
 cp cloudflare/open-next.config.ts.in open-next.config.ts
-$T/node_modules/.bin/opennextjs-cloudflare build && node scripts/cf-patch-opennext.mjs && node scripts/cf-split-server.mjs
+$T/node_modules/.bin/opennextjs-cloudflare build && node scripts/cf-patch-opennext.mjs && node scripts/cf-share-manifests.mjs && node scripts/cf-split-server.mjs
 $T/node_modules/.bin/wrangler deploy --dry-run --outdir "$OUT" -c cloudflare/wrangler.local.json
 SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt CF07_MINIFLARE_MODULE=$T/node_modules/miniflare/dist/src/index.js \
   CF07_SCRIPT=$OUT/app-worker.js CF07_ASSETS=$PWD/.open-next/assets node --import tsx tests/cf07/run-local.ts
