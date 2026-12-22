@@ -153,7 +153,9 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { padding-right: 46px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1 / -1; grid-row: 2; order: -3; margin: 14px 0 18px; padding-right: 76px; }
   /* A screen whose chips slot opens with count cards (Tasks) keeps them full width: the right padding only reserves room for a count overlay. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-phone-quick]) { padding-right: 0; margin-top: 28px; margin-bottom: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-phone-quick]) { padding-right: 0; margin-top: 0; margin-bottom: 0; }
+  /* Finance: the chips close the slot, so they keep the same 16px above the Transactions line as under the band. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-ledger-balance]) { margin-bottom: 16px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { grid-column: 1 / -1; grid-row: 2; order: -3; justify-self: end; align-self: center; z-index: 2; pointer-events: none; margin: 14px 0 18px; padding-left: 28px; background: linear-gradient(to right, transparent, var(--background) 28px); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] [data-phone-count] { margin: 0; font-size: 12px; color: var(--hv-count); }
   /* The search is the reference's 45px field: radius 13, 1px border, white fill, 19px icon, 15px input. */
