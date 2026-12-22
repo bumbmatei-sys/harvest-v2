@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
-// Invite to serve, the invited person's side (0286), with made-up people: see the invitation, accept it, and look after only their own serving.
+// Invite to serve, the invited person's side (0294), with made-up people: see the invitation, accept it, and look after only their own serving.
 const views = async (page: Page, name: string) => {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -59,6 +59,8 @@ test("an invited person accepts and looks after only their own serving", async (
     const row = helper.locator('[data-serving-shift="Sunday welcome"]');
     await expect(row).toBeVisible();
     await expect(card).toHaveCount(0);
+    // A church that is not listed, served without membership, is not the person's to choose: no question is asked.
+    await expect(helper.locator("[data-serving-home-church]")).toHaveCount(0);
 
     await row.getByRole("button", { name: "Can't serve" }).click();
     await expect(row.getByText("Can't serve requested")).toBeVisible();
@@ -81,6 +83,20 @@ test("an invited person accepts and looks after only their own serving", async (
     await helper.getByRole("menuitem", { name: "Leave team" }).click();
     await helper.getByRole("alertdialog").getByRole("button", { name: "Leave team" }).click();
     await expect(helper.locator("[data-my-serving]")).toHaveCount(0);
+
+    // Where the church can be chosen (its page answers), accepting asks once whether it is the home church.
+    await post(`${api}/invitations`, { roleId: team.id, email, slotIds: [shift.id] });
+    await helper.route(`**/api/account/churches/${tenant}`, (route) => route.fulfill({ json: { church: { home: false, name: "Grace Community Church" } } }));
+    let chosen: unknown = null;
+    await helper.route("**/api/account/home-church", (route) => { chosen = route.request().postDataJSON(); return route.fulfill({ json: { homeChurch: { id: tenant, name: "Grace Community Church", logo: null } } }); });
+    await helper.goto("/account/serving");
+    await helper.getByRole("checkbox").check();
+    await helper.getByRole("button", { name: "Accept", exact: true }).click();
+    const ask = helper.locator("[data-serving-home-church]");
+    await expect(ask).toContainText("Set Grace Community Church as your home church?");
+    await ask.getByRole("button", { name: "Set as home church" }).click();
+    await expect(ask).toHaveCount(0);
+    expect(chosen).toEqual({ tenantId: tenant });
   } finally {
     await context.close();
   }

@@ -14,7 +14,7 @@ import { chargeRateLimit } from "./request-rate-limit";
 import { withTenant, withUser } from "./tenancy";
 import { workerSettings } from "./worker-settings";
 
-// Invite to serve (0286). Leaders (volunteers:manage) invite an address or a member to a team; the person sees it in the app under their own
+// Invite to serve (0294). Leaders (volunteers:manage) invite an address or a member to a team; the person sees it in the app under their own
 // verified address and accepts there. Accepting opens only their own serving. Nothing is looked up when an invitation is made, so a leader's answer,
 // timing and list are the same whether or not an account exists.
 export type ServingMail = { to: string; url: string };

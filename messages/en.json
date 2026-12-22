@@ -17152,6 +17152,10 @@
     "meta": "{ministry} · {day}, {time}"
   },
   "ServingInvites": {
+    "homeChurchAsk": "Set {name} as your home church?",
+    "homeChurchYes": "Set as home church",
+    "homeChurchNo": "Not now",
+    "homeChurchSet": "Home church set",
     "loadFailed": "Serving could not load",
     "invitedTo": "Invitation to serve: {team}",
     "from": "{ministry} · invited by {name}",

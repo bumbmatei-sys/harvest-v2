@@ -30,6 +30,7 @@ type Ministry = ServingMine["ministries"][number];
 export function MyServing({ ministryId, invitationsOnly = false, withOutside = false }: { ministryId?: string; invitationsOnly?: boolean; withOutside?: boolean }) {
   const t = useTranslations("ServingInvites"), screen = useTranslations("MyServing"), request = useRequest();
   const [data, setData] = useState<ServingMine | null>(null), [failed, setFailed] = useState(false), [version, setVersion] = useState(0), [busy, setBusy] = useState(false);
+  const [offer, setOffer] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
     let current = true;
     void request<ServingMine>(api, { method: "GET" }).then((result) => { if (!current) return; if (result.ok) setData(result.data); setFailed(!result.ok); });
@@ -46,14 +47,35 @@ export function MyServing({ ministryId, invitationsOnly = false, withOutside = f
   }
 
   // On Home and in the bell a read that fails shows nothing.
+  // After accepting: offer the church as the home church, only where the person may choose it (the church page answers) and has not already.
+  async function answered(invitation: Invitation, action: string) {
+    if (action !== "accept") return;
+    const page = await request<{ church: { home: boolean; name: string } }>(`/api/account/churches/${invitation.ministryId}`, { method: "GET" });
+    if (page.ok && !page.data.church.home) setOffer({ id: invitation.ministryId, name: page.data.church.name });
+  }
+  async function makeHome(church: { id: string; name: string }) {
+    setBusy(true);
+    const result = await request("/api/account/home-church", { method: "PUT", body: { tenantId: church.id } });
+    setBusy(false);
+    if (result.ok) { notify.success(t("homeChurchSet")); setOffer(null); } else notify.error(result.error);
+  }
+  const homeOffer = offer && <Card className="gap-3 p-4" data-serving-home-church="">
+    <h2 className="text-sm font-semibold">{t("homeChurchAsk", { name: offer.name })}</h2>
+    <div className="flex gap-2">
+      <Button className="min-h-11 flex-1 lg:min-h-9 lg:flex-none" disabled={busy} onClick={() => void makeHome(offer)}>{t("homeChurchYes")}</Button>
+      <Button variant="outline" className="min-h-11 flex-1 lg:min-h-9 lg:flex-none" onClick={() => setOffer(null)}>{t("homeChurchNo")}</Button>
+    </div>
+  </Card>;
+
   if (failed) return invitationsOnly ? null : <p className="text-sm text-muted-foreground" role="alert">{t("loadFailed")}</p>;
-  if (!data) return null;
+  if (!data) return homeOffer;
   const invitations = data.invitations.filter((item) => !ministryId || item.ministryId === ministryId);
   const ministries = data.ministries.filter((item) => (!ministryId || item.ministryId === ministryId) && (!invitationsOnly || (withOutside && !item.member)));
-  if (!invitations.length && !ministries.length) return invitationsOnly || ministryId ? null : <EmptyState icon={HeartHandshake} title={screen("empty")} size="compact" />;
+  if (!invitations.length && !ministries.length) return homeOffer || invitationsOnly || ministryId ? homeOffer : <EmptyState icon={HeartHandshake} title={screen("empty")} size="compact" />;
 
   return <div className="space-y-6" data-my-serving="">
-    {invitations.map((invitation) => <InvitationCard key={invitation.id} invitation={invitation} busy={busy} change={change} />)}
+    {homeOffer}
+    {invitations.map((invitation) => <InvitationCard key={invitation.id} invitation={invitation} busy={busy} change={change} answered={answered} />)}
     {ministries.map((ministry) => <MinistryServing key={ministry.ministryId} ministry={ministry} heading={!ministryId} busy={busy} change={change} />)}
   </div>;
 }
@@ -66,10 +88,10 @@ function useShiftTime() {
   return (startsAt: string, endsAt: string, timeZone: string) => `${format.dateTime(new Date(startsAt), { weekday: "short", day: "numeric", month: "short", timeZone })}, ${format.dateTime(new Date(startsAt), { hour: "numeric", minute: "2-digit", timeZone })} – ${format.dateTime(new Date(endsAt), { hour: "numeric", minute: "2-digit", timeZone })}`;
 }
 
-function InvitationCard({ invitation, busy, change }: { invitation: Invitation; busy: boolean; change: Change }) {
+function InvitationCard({ invitation, busy, change, answered }: { invitation: Invitation; busy: boolean; change: Change; answered: (invitation: Invitation, action: string) => Promise<void> }) {
   const t = useTranslations("ServingInvites"), when = useShiftTime();
   const [adult, setAdult] = useState(false), [blocking, setBlocking] = useState(false);
-  const answer = (action: "accept" | "decline" | "block") => change("POST", { id: invitation.id, action, adult }, t(action === "accept" ? "accepted" : "declined"));
+  const answer = (action: "accept" | "decline" | "block") => change("POST", { id: invitation.id, action, adult }, t(action === "accept" ? "accepted" : "declined")).then((ok) => { if (ok) void answered(invitation, action); });
   return <Card className="gap-4 p-4" data-serving-invitation={invitation.team}>
     <div className="flex items-start gap-3">
       <AppTile app={{ icon: HeartHandshake, tone: "blue" }} className="size-10 rounded-xl" />

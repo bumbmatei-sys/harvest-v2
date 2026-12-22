@@ -57,7 +57,7 @@ const exported = {
     volunteer_assignments: "user_id",
     volunteer_availability: "user_id",
     volunteer_requests: "replacement_user_id user_id",
-    // An invited person's records name their account; the invitations they accepted or are waiting on are in the download (0286).
+    // An invited person's records name their account; the invitations they accepted or are waiting on are in the download (0294).
     volunteers: "account_id user_id",
     volunteer_invitations: "accepted_by",
     volunteer_invite_blocks: "account_id",

@@ -155,7 +155,7 @@ it("keeps the older record as history when both notes do not fit, and cuts neith
   expect(await rows("select volunteer_id from volunteer_assignments where slot_id=$1", [slot])).toEqual([{ volunteer_id: newer }]);
 });
 
-// Both started today, so the record kept as history ends the day before it began: allowed by 0284, which this migration follows.
+// Both started today, so the record kept as history ends the day before it began: allowed by 0292, which this migration follows.
 it("keeps a record that started today as history, without an error, when both notes do not fit", async () => {
   const source = await person("Synthetic today one"), target = await person("Synthetic today two");
   const team = (await roster({ action: "role", name: "Synthetic today team" })).id!;

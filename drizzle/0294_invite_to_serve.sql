@@ -71,7 +71,7 @@ CREATE UNIQUE INDEX "volunteers_open_contact" ON "volunteers" USING btree ("tena
 CREATE UNIQUE INDEX "volunteers_open_account" ON "volunteers" USING btree ("tenant_id","role_id","account_id") WHERE "volunteers"."end_date" is null and "volunteers"."account_id" is not null;--> statement-breakpoint
 ALTER TABLE "volunteers" ADD CONSTRAINT "volunteer_person" CHECK (num_nonnulls("volunteers"."user_id", "volunteers"."contact_id", "volunteers"."account_id") = 1);
 --> statement-breakpoint
--- 0286: invite to serve. Someone invited by address sees only their own serving and never becomes a ministry member. Invitees have no table access
+-- 0294: invite to serve. Someone invited by address sees only their own serving and never becomes a ministry member. Invitees have no table access
 -- at all: they act through the definer functions below, each of which takes the person from app.user_id and answers "missing" for anything else.
 -- Lock order everywhere: the account row, then the ministry's roster lock, then the invitation, then records and shifts.
 ALTER TABLE public.volunteer_invitations ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

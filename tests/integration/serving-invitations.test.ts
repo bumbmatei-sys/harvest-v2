@@ -14,7 +14,7 @@ import { withUser } from "../../src/server/tenancy";
 import { changeVolunteerRoster, getVolunteerRoster } from "../../src/server/volunteer-roster";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 
-// Invite to serve (0286), with made-up people. Migrations run as a non-superuser owner, as on staging and production.
+// Invite to serve (0294), with made-up people. Migrations run as a non-superuser owner, as on staging and production.
 process.env.BETTER_AUTH_SECRET ||= "synthetic-serving-test-secret-0123456789";
 process.env.BETTER_AUTH_URL ||= "http://localhost:3000";
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, other: string, team: string, otherTeam: string;
