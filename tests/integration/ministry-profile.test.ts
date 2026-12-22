@@ -12,7 +12,7 @@ import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
-import { ministryProfileImage, publicMinistryProfile, readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
+import { ministryProfileImage, publicMinistryProfile, readMinistryDetails, readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
@@ -203,4 +203,26 @@ it("fills empty draft facts once without overwriting a name or copying staff med
   expect(rows).toMatchObject([{ draft: { name: "Keep", bio: "Public text",
     socials: [{ network: "facebook", url: "https://example.invalid/social" }] },
     profile_logo_id: expect.any(String), profile_cover_id: null }]);
+});
+
+it("tells the page editor which facts are not on the public page, so hidden stays visibly hidden", async () => {
+  const creator = "hidden-owner";
+  await f.db.insert(users).values({ id: creator, name: creator, email: `${creator}@example.invalid`, emailVerified: true });
+  const ministry = (await createWorkspace(f.db, creator, "Hidden facts ministry", "church")).tenantId;
+  await saveMinistryProfile(f.db, creator, ministry, { version: 0, fields: {
+    website: { value: "https://ministry.example.invalid", visibility: "public" }, description: { value: "Old staff text" },
+    email: { value: "private@example.invalid" },
+  }, locations: [location, { ...location, primary: false, name: "Staff place", visibility: "staff" }] });
+  const read = await readMinistryDetails(f.db, creator, ministry);
+  const staffPlace = (read.details.locations as { id: string; name: string }[]).find((place) => place.name === "Staff place")!;
+  expect(read.hidden.sort()).toEqual(["description", `location:${staffPlace.id}`]);
+  expect(read.details).toMatchObject({ email: { showOnPublicPage: false } });
+});
+
+it("sends an admin no contacts or hidden facts, and says which of the two reads it is", async () => {
+  const read = await readMinistryDetails(f.db, admin, tenant);
+  expect(read.canEditContacts).toBe(false);
+  expect(read.details).not.toHaveProperty("email");
+  expect(read.details).not.toHaveProperty("phone");
+  expect(read.hidden).toEqual([]);
 });

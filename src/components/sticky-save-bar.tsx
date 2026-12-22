@@ -59,7 +59,7 @@ export function StickySaveBar({ dirty, busy = false, onSave, onDiscard, form, sa
   return <>
     <p role="status" aria-live="polite" className="sr-only">{status ? t(status) : ""}</p>
     {visible && <div ref={bar} data-slot="sticky-save-bar" data-keyboard={keyboard || undefined}
-      className={cn("z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-sm", keyboard ? "relative" : "sticky bottom-2", className)}>
+      className={cn("z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-sm", keyboard ? "relative" : "sticky bottom-2 [:root:has([data-phone-dock])_&]:max-lg:bottom-[calc(var(--phone-dock-space,9.5rem)+env(safe-area-inset-bottom))] [:root:has([data-phone-dock])_&]:max-lg:after:absolute [:root:has([data-phone-dock])_&]:max-lg:after:-inset-x-6 [:root:has([data-phone-dock])_&]:max-lg:after:top-full [:root:has([data-phone-dock])_&]:max-lg:after:h-40 [:root:has([data-phone-dock])_&]:max-lg:after:bg-background", className)}>
       <span className="text-sm text-muted-foreground">{t("unsaved")}</span>
       <div className="ml-auto flex items-center gap-2">
         <Button type="button" variant="outline" size="responsive" className="aria-disabled:opacity-70" {...aria} onClick={() => { if (!busy) onDiscard(); }}>{t("discard")}</Button>

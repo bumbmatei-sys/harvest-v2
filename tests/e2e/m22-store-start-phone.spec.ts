@@ -72,7 +72,7 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
     await expect(phone.locator("[data-store-step=payments] a")).toHaveCount(0);
     await expect(phone.locator("[data-store-step=payments] [aria-disabled=true]")).toContainText("After paid selling launches");
     await expect(phone.locator("[data-store-step=product] a")).toHaveAttribute("href", `${root}/products`);
-    await expect(phone.locator("[data-store-tool]")).toHaveText(["Products", "Courses", "Communities", "Newsletter", "Link in bio"]);
+    await expect(phone.locator("[data-store-tool]")).toHaveText(["Products", "Courses", "Communities", "Newsletter", "Your page"]);
     await audit(phone, `start-${width}`);
   }
   // Three tiles to a row, square.

@@ -129,6 +129,9 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("testimonials"), id: blockId, hidden: z.boolean(), tab, items: z.array(z.object({ id: blockId, quote: trimmed(bioLimits.quote), name: trimmed(bioLimits.personName),
     role: plain(bioLimits.personName).transform((value) => value.trim()) }).strict()).min(1).max(bioLimits.testimonials).refine((list) => new Set(list.map((x) => x.id)).size === list.length) }).strict(),
   ...bioPr3BlockSchemas,
+  // U05-04: facts kept once in Settings, shown where the owner adds them. Only what is public there ever appears.
+  z.object({ type: z.literal("about"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
+  z.object({ type: z.literal("services"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
 ]);
 /** Block types a visitor's click is counted for (the database's bio_record_click_scoped holds the same list). */
 export const bioClickTypes = ["link", "event", "community", "catalog", "files", "form", "video", "contact", "location", "live"] as const;
@@ -253,7 +256,23 @@ export type BioViewBlock =
   | { type: "testimonials"; id: string; items: { id: string; quote: string; name: string; role: string }[] }
   | { type: "gallery"; id: string; title: string; fileIds: string[] }
   | { type: "share"; id: string; title: string }
-  | { type: "countdown"; id: string; title: string; at: string; url: string };
+  | { type: "countdown"; id: string; title: string; at: string; url: string }
+  | { type: "about"; id: string; title: string; text: string; denomination: string }
+  | { type: "services"; id: string; title: string; groups: { place: string; times: string[] }[] };
+/** The ministry's public facts, as the About and Service times blocks read them. */
+export type BioFacts = { description?: unknown; denomination?: unknown; serviceTimes?: unknown; locations?: unknown };
+const lines = (value: unknown) => Array.isArray(value) ? value.filter((line): line is string => typeof line === "string" && line.trim() !== "") : [];
+/** An About or Service times block filled from the facts; nothing when there is nothing public to say. */
+export function factBlock(block: { type: "about" | "services"; id: string; title: string }, facts: BioFacts | null | undefined): BioViewBlock[] {
+  if (block.type === "about") {
+    const text = typeof facts?.description === "string" ? facts.description : "", denomination = typeof facts?.denomination === "string" ? facts.denomination : "";
+    return text || denomination ? [{ type: "about", id: block.id, title: block.title, text, denomination }] : [];
+  }
+  const places = (Array.isArray(facts?.locations) ? facts.locations : []) as { name?: unknown; serviceTimes?: unknown }[];
+  const groups = [{ place: "", times: lines(facts?.serviceTimes) }, ...places.map((place) => ({ place: typeof place.name === "string" ? place.name : "", times: lines(place.serviceTimes) }))]
+    .filter((group) => group.times.length > 0);
+  return groups.length ? [{ type: "services", id: block.id, title: block.title, groups }] : [];
+}
 /** A product or course as the public page shows it: only fields its own public page shows. */
 export type BioCatalogCard = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string };
 
