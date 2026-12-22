@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +10,10 @@ import { deleteMyAccount } from "@/server/account-deletion";
 import { enterCommunity } from "@/server/community-joining";
 import { moderateMember } from "@/server/community-moderation";
 import { createCommunity } from "@/server/communities";
+import { createCampaign } from "@/server/campaigns";
+import { publishIntakeForm, readIntakeManifest, submitIntake, applyIntakeRights } from "@/server/connect-intake";
+import { createConnectLink, transitionConnectLink } from "@/server/connect-links";
+import { eraseConnectResponse } from "@/server/connect-responses";
 import { createContact, eraseContact, recordConsent } from "@/server/contacts";
 import { mergeContacts } from "@/server/crm-merge";
 import { setContactRestriction } from "@/server/crm-restrictions";
@@ -27,6 +31,8 @@ vi.mock("server-only", () => ({}));
 const owner = "replay-owner", member = "replay-member", visitor = "replay-visitor", leaver = "replay-leaver", slug = "synthetic-replay";
 const key = randomBytes(32);
 let f: Awaited<ReturnType<typeof testDatabase>>, root: string, tenant: string, community: string;
+let spare: string, flip: string, subscriber: string, list: string, withdrawnResponse: string, erasedResponse: string;
+const withdrawnReferral = "11111111-1111-4111-8111-111111111111", erasedReferral = "22222222-2222-4222-8222-222222222222";
 // `copy` is the operator's login (the restricted owner); `look` reads everything, for the assertions.
 let copy: Pool, look: Pool, copyName: string, restorePoint: Date;
 let chained: string, gone: string, granted: string, limited: string, kept: string, noteId: string, sourceId: string, lateGrant: string;
@@ -35,10 +41,43 @@ let batches: JournalBatch[];
 const person = async (name: string) => (await createContact(f.db, owner, tenant, { name }));
 const consent = (contact: string, status: "granted" | "withdrawn") =>
   recordConsent(f.db, owner, tenant, contact, { purpose: "newsletter", channel: "email", status, noticeVersion: "notice-v1", source: "Synthetic", evidence: "Synthetic" });
+/** A synthetic Connect response with a granted newsletter choice, and what the person keeps to change it. */
+async function connectResponse(campaign: string, email: string) {
+  const form = await publishIntakeForm(f.db, owner, tenant, campaign, { name: "Synthetic form", notice: "Synthetic notice", retentionDays: 30,
+    purposes: ["newsletter"], definition: { kind: "connect-intake-v1", syntheticOnly: true, preferredName: false, followUpChannel: "email" } });
+  const link = await createConnectLink(f.db, owner, tenant, campaign, { formVersionId: form.id });
+  await transitionConnectLink(f.db, owner, tenant, campaign, link.id, { action: "publish" });
+  const manifest = (await readIntakeManifest(f.db, "qr", link.publicCode))!;
+  await submitIntake(f.db, "qr", link.publicCode, { submissionId: randomUUID(), receiptToken: manifest.receiptToken, stamp: manifest.stamp,
+    capability: manifest.capability, purposes: ["newsletter"], email });
+  const id = (await f.admin.query("select id from campaign_responses order by submitted_at desc, id limit 1")).rows[0].id as string;
+  return { id, receiptToken: manifest.receiptToken };
+}
+/** Rows whose parents these tests do not need: inserted with the superuser's foreign keys and triggers off. */
+async function raw(statements: [string, unknown[]][]) {
+  const client = await f.admin.connect();
+  try {
+    await client.query("set session_replication_role = replica");
+    for (const [statement, values] of statements) await client.query(statement, values);
+  } finally { await client.query("set session_replication_role = origin").catch(() => undefined); client.release(); }
+}
+async function copyOf(source: string, server: Pool) {
+  const name = `harvest_test_copy_${randomBytes(6).toString("hex")}`;
+  for (let attempt = 0; ; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    try { await server.query(`create database ${name} template ${source} owner ${f.migrationOwner}`); return name; }
+    catch (error) { if ((error as { code?: string }).code !== "55006" || attempt > 30) throw error; }
+  }
+}
+const urlOf = (name: string, from = f.admin.options.connectionString!) => { const url = new URL(from); url.pathname = `/${name}`; return url.toString(); };
 const inCopy = async <T extends Record<string, unknown>>(query: string, values: unknown[] = []) => (await look.query<T>(query, values)).rows;
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  vi.stubEnv("NODE_ENV", "test");
+  vi.stubEnv("HARVEST_CONNECT_INTAKE", "synthetic");
+  vi.stubEnv("HARVEST_CONNECT_TEST_KEY", "a".repeat(64));
+  vi.stubEnv("DATABASE_URL", f.appURL);
   root = await mkdtemp(join(tmpdir(), "harvest-replay-"));
   await f.db.insert(users).values([owner, member, visitor, leaver].map((id) => ({ id, name: "Synthetic " + id, email: id + "@example.invalid", emailVerified: true })));
   tenant = (await createWorkspace(f.db, owner, "Synthetic replay ministry", "church")).tenantId;
@@ -55,24 +94,49 @@ beforeAll(async () => {
   await consent(lateGrant, "granted");
   chained = (await person("Synthetic chained")).id;
   noteId = (await writeNote(f.db, leaver, { action: "note", title: "Synthetic", body: "Synthetic private note" }) as { id: string }).id;
+  // Withdrawn, then granted again the same day: the copy's newest word is "yes".
+  flip = (await person("Synthetic changes their mind")).id;
+  await consent(flip, "withdrawn");
+  await consent(flip, "granted");
+  // Daily community email, a newsletter subscription, two referrals and two Connect responses.
+  await f.admin.query("update community_memberships set email_frequency = 'daily' where user_id = $1", [visitor]);
+  subscriber = (await person("Synthetic subscriber")).id;
+  list = randomUUID();
+  const subscription = randomUUID(), audience = randomUUID();
+  await raw([
+    ["insert into newsletter_lists (tenant_id, id, audience_id, name, created_by) values ($1, $2, $3, 'Synthetic list', $4)", [tenant, list, audience, owner]],
+    ["insert into newsletter_subscribers (tenant_id, id, contact_id, created_by) values ($1, $2, $3, $4)", [tenant, subscription, subscriber, owner]],
+    ["insert into newsletter_subscriptions (tenant_id, list_id, subscriber_id, state, consent_id, purpose) values ($1, $2, $3, 'subscribed', $4, 'newsletter')", [tenant, list, subscription, randomUUID()]],
+    ...[withdrawnReferral, erasedReferral].map((id): [string, unknown[]] => [`insert into church_referrals (id, sending_tenant, receiving_tenant, sender_user_id, link_id, state, version, sent_at, expires_at)
+      values ($1, $2, $3, $4, $5, 'sent', 1, now(), now() + interval '2160 hours')`, [id, tenant, randomUUID(), owner, randomUUID()]]),
+  ]);
+  const campaign = (await createCampaign(f.db, owner, tenant, { name: "Synthetic campaign", type: "conference" }, "synthetic-replay-campaign")).id;
+  const toWithdraw = await connectResponse(campaign, "synthetic-one@example.test"), toErase = await connectResponse(campaign, "synthetic-two@example.test");
+  withdrawnResponse = toWithdraw.id;
+  erasedResponse = toErase.id;
   const earlier = directoryStore(join(root, "earlier"));
   await exportJournal(f.workerPool, earlier, key);
 
   // The earlier copy. Every pool lets its idle connections go after ten seconds; a template must have none.
   const source = (await f.admin.query("select current_database() as name")).rows[0].name as string;
   const server = new Pool({ connectionString: process.env.TEST_DATABASE_URL ?? f.admin.options.connectionString, max: 1 });
-  copyName = `harvest_test_copy_${randomBytes(6).toString("hex")}`;
-  for (let attempt = 0; ; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-    try { await server.query(`create database ${copyName} template ${source} owner ${f.migrationOwner}`); break; }
-    catch (error) { if ((error as { code?: string }).code !== "55006" || attempt > 30) throw error; }
-  }
+  // Two copies of the same moment: the second stands for restoring again later.
+  copyName = await copyOf(source, server);
+  spare = await copyOf(source, server);
   await server.end();
   restorePoint = new Date();
 
   // What happened afterwards.
   await eraseContact(f.db, owner, tenant, gone);
   await consent(granted, "withdrawn");
+  await consent(flip, "withdrawn");
+  await f.admin.query("update community_memberships set email_frequency = 'off' where user_id = $1", [visitor]);
+  await f.admin.query("update newsletter_subscriptions set state = 'unsubscribed' where list_id = $1", [list]);
+  await f.admin.query("update newsletter_subscribers set suppressed = true where contact_id = $1", [subscriber]);
+  await f.admin.query("update church_referrals set state = 'withdrawn', decided_at = now() where id = $1", [withdrawnReferral]);
+  await f.admin.query("delete from church_referrals where id = $1", [erasedReferral]);
+  await applyIntakeRights(f.db, { receiptToken: toWithdraw.receiptToken, action: "withdraw", purpose: "newsletter" });
+  await eraseConnectResponse(f.db, owner, tenant, erasedResponse);
   await setContactRestriction(f.db, owner, tenant, limited, { restricted: true });
   // A person new since the copy, restricted, then merged into one the copy knows.
   const fresh = await person("Synthetic newer");
@@ -95,22 +159,20 @@ beforeAll(async () => {
   await exportJournal(f.workerPool, later, key);
   batches = await Promise.all((await later.list()).map(async ({ name }) => openBatch(key, name, await later.get(name))));
 
-  const url = new URL(f.admin.options.connectionString!);
-  url.pathname = `/${copyName}`;
-  copy = new Pool({ connectionString: url.toString(), max: 1, options: `-c role=${f.migrationOwner}` });
-  look = new Pool({ connectionString: url.toString(), max: 1 });
+  copy = new Pool({ connectionString: urlOf(copyName), max: 1, options: `-c role=${f.migrationOwner}` });
+  look = new Pool({ connectionString: urlOf(copyName), max: 1 });
 }, 240_000);
 afterAll(async () => {
   await copy?.end();
   await look?.end();
-  if (copyName) await f.admin.query(`drop database ${copyName}`);
+  for (const name of [copyName, spare]) if (name) await f.admin.query(`drop database ${name}`);
   await f?.close();
   await rm(root, { recursive: true, force: true });
 });
 
 const onCopy = async <T>(run: (client: PoolClient) => Promise<T>) => { const client = await copy.connect(); try { return await run(client); } finally { client.release(); } };
-const mark = () => onCopy((client) => markRestoredCopy(client, restorePoint));
-const replay = () => onCopy((client) => replayJournal(client, batches));
+const mark = () => onCopy((client) => markRestoredCopy(client, copyName, restorePoint));
+const replay = () => onCopy((client) => replayJournal(client, copyName, batches));
 const forced = () => inCopy("select count(*)::int as n from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity and not relforcerowsecurity");
 
 it("the copy still holds everything that was done afterwards", async () => {
@@ -123,7 +185,20 @@ it("refuses a database that has not been marked as a restored copy, changing not
   await expect(replay()).rejects.toThrow("NOT_A_RESTORED_COPY");
   expect(await inCopy("select id from contacts where id = $1 and erased_at is null", [gone])).toHaveLength(1);
   // The live database is not marked either, and a moment in the future is not a restore point.
-  await expect(onCopy((client) => markRestoredCopy(client, new Date(Date.now() + 60_000)))).rejects.toThrow("RESTORE_POINT_INVALID");
+  await expect(onCopy((client) => markRestoredCopy(client, copyName, new Date(Date.now() + 60_000)))).rejects.toThrow("RESTORE_POINT_INVALID");
+});
+
+it("refuses a wrong database name and a database the application is connected to, before touching anything", async () => {
+  await expect(onCopy((client) => markRestoredCopy(client, "harvest", restorePoint))).rejects.toThrow("DATABASE_NAME_MISMATCH");
+  await mark();
+  await expect(onCopy((client) => replayJournal(client, "harvest", batches))).rejects.toThrow("DATABASE_NAME_MISMATCH");
+  const app = new Pool({ connectionString: urlOf(copyName, f.appURL), max: 1 });
+  try {
+    await app.query("select 1");
+    await expect(replay()).rejects.toThrow("APPLICATION_CONNECTED");
+    await expect(mark()).rejects.toThrow("APPLICATION_CONNECTED");
+  } finally { await app.end(); }
+  expect(await inCopy("select id from contacts where id = $1 and erased_at is null", [gone])).toHaveLength(1);
 });
 
 it("does every act again, blocks nothing and leaves row security as it was", async () => {
@@ -131,7 +206,9 @@ it("does every act again, blocks nothing and leaves row security as it was", asy
   await mark();
   const result = await replay();
   expect(result.blocked).toEqual({});
-  expect(result.applied).toMatchObject({ contact_erased: expect.any(Number), consent_withdrawn: 1, account_deleted: 1, community_member_banned: 1 });
+  expect(result.applied).toMatchObject({ contact_erased: expect.any(Number), consent_withdrawn: 2, account_deleted: 1, community_member_banned: 1,
+    community_email_off: 1, newsletter_list_unsubscribed: 1, newsletter_blocked: 1, referral_withdrawn: 1, referral_erased: 1,
+    connect_response_withdrawn: 1, connect_response_erased: 1 });
   // Counts and kinds only.
   expect(JSON.stringify({ ...result, fileKeys: [] })).not.toMatch(/replay-|Synthetic|[0-9a-f]{8}-[0-9a-f]{4}/);
   expect(await inCopy("select restored_to from restore_epoch")).toEqual([{ restored_to: null }]);
@@ -146,6 +223,16 @@ it("does every act again, blocks nothing and leaves row security as it was", asy
   expect(await inCopy("select 1 from workspace_members where user_id in ($1, 'restore-replay')", [member])).toEqual([]);
   expect(await inCopy("select 1 from personal_notes where id = $1", [noteId])).toEqual([]);
   expect(await inCopy("select name, email from users where id = $1", [leaver])).toEqual([{ name: "", email: expect.stringMatching(/^deleted-.*@deleted\.invalid$/) }]);
+  // Withdrawn again after a same-day grant: the newest word is "no".
+  expect(await inCopy("select status from contact_consents where contact_id = $1 order by recorded_at desc, occurred_at desc limit 1", [flip])).toEqual([{ status: "withdrawn" }]);
+  expect(await inCopy("select email_frequency from community_memberships where user_id = $1", [visitor])).toEqual([{ email_frequency: "off" }]);
+  expect(await inCopy("select state from newsletter_subscriptions where list_id = $1", [list])).toEqual([{ state: "unsubscribed" }]);
+  expect(await inCopy("select suppressed from newsletter_subscribers where contact_id = $1", [subscriber])).toEqual([{ suppressed: true }]);
+  expect(await inCopy("select id, state from church_referrals")).toEqual([{ id: withdrawnReferral, state: "withdrawn" }]);
+  // Erasing a response re-keys it, so nothing is left under the old id.
+  expect(await inCopy("select 1 from campaign_responses where id = $1", [erasedResponse])).toEqual([]);
+  expect(await inCopy("select count(*)::int as n from campaign_responses where status = 'erased'")).toEqual([{ n: 1 }]);
+  expect(await inCopy("select count(*)::int as n from campaign_response_consents where response_id = $1 and status = 'withdrawn'", [withdrawnResponse])).toEqual([{ n: 1 }]);
   // Untouched people are untouched.
   expect(await inCopy("select status from contact_consents where contact_id = $1", [lateGrant])).toEqual([{ status: "granted" }]);
   expect(await inCopy("select 1 from sessions")).toEqual([]);
@@ -167,6 +254,29 @@ it("changes nothing when run a second time", async () => {
   const result = await replay();
   expect(result.blocked).toEqual({});
   expect(await snapshot()).toEqual(before);
+});
+
+it("does it all again on a second restore, from the record the first restore wrote", async () => {
+  // The first restored copy exports its own record; the same earlier moment is then restored once more.
+  const again = directoryStore(join(root, "again"));
+  const password = new URL(f.workerURL);
+  const worker = new Pool({ connectionString: urlOf(copyName, password.toString()), max: 1 });
+  try { await exportJournal(worker, again, key); } finally { await worker.end(); }
+  const exported = await Promise.all((await again.list()).map(async ({ name }) => openBatch(key, name, await again.get(name))));
+  const second = new Pool({ connectionString: urlOf(spare), max: 1, options: `-c role=${f.migrationOwner}` });
+  const client = await second.connect();
+  try {
+    await markRestoredCopy(client, spare, restorePoint);
+    expect((await replayJournal(client, spare, exported)).blocked).toEqual({});
+  } finally { client.release(); await second.end(); }
+  const read = new Pool({ connectionString: urlOf(spare), max: 1 });
+  try {
+    expect((await read.query("select count(*)::int as n from contacts where name in ('Synthetic erased', 'Synthetic chained')")).rows).toEqual([{ n: 0 }]);
+    expect((await read.query("select name from users where id = $1", [leaver])).rows).toEqual([{ name: "" }]);
+    expect((await read.query("select status from community_memberships where user_id = $1", [visitor])).rows).toEqual([{ status: "banned" }]);
+    expect((await read.query("select 1 from campaign_responses where id = $1", [erasedResponse])).rows).toEqual([]);
+    expect((await read.query("select count(*)::int as n from campaign_response_consents where response_id = $1 and status = 'withdrawn'", [withdrawnResponse])).rows).toEqual([{ n: 1 }]);
+  } finally { await read.end(); }
 });
 
 it("skips objects exported before the restore point", () => {

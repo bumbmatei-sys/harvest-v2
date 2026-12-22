@@ -21,23 +21,35 @@ export function rowsToReplay(batches: readonly JournalBatch[], restorePoint: Dat
 
 // Counts by kind and reason only: no names, addresses or ids. `fileKeys` are the deleted accounts' stored files, still to be removed.
 export type ReplayResult = { applied: Record<string, number>; absent: Record<string, number>; blocked: Record<string, number>; fileKeys: string[] };
+type Scope = Pick<ReturnType<typeof drizzle<typeof schema>>, "execute">;
 type Outcome = "applied" | "absent" | "linked" | { blocked: string };
 type Held = (contact: string) => Promise<Outcome>;
 type Group = { ids: Set<string>; held: Held[] };
 
+/** Refuses a database the operator did not name, or one the application or the worker is connected to: that one is in use. */
+async function refuseLiveDatabase(tx: Scope, database: string) {
+  const [found] = (await tx.execute<{ name: string; connected: number }>(sql`select current_database() as name,
+    (select count(*)::int from pg_stat_activity where datname = current_database() and usename in ('harvest_app', 'harvest_worker')) as connected`)).rows;
+  if (found.name !== database) throw new Error("DATABASE_NAME_MISMATCH");
+  if (found.connected) throw new Error("APPLICATION_CONNECTED");
+}
+
 /** The operator's statement that this database is a copy restored to that moment. Never run against the live database. */
-export async function markRestoredCopy(client: PoolClient, restoredTo: Date) {
+export async function markRestoredCopy(client: PoolClient, database: string, restoredTo: Date) {
   if (!(restoredTo.getTime() <= Date.now())) throw new Error("RESTORE_POINT_INVALID");
   await drizzle(client, { schema }).transaction(async (tx) => {
+    await refuseLiveDatabase(tx, database);
     await tx.execute(sql`select set_config('app.restore_journal', 'on', true)`);
     await tx.execute(sql`update restore_epoch set restored_to = ${restoredTo.toISOString()}::timestamptz`);
     await tx.execute(sql`select set_config('app.restore_journal', '', true)`);
   });
 }
 
-export async function replayJournal(client: PoolClient, batches: readonly JournalBatch[], unexported: readonly JournalRow[] = []): Promise<ReplayResult> {
+export async function replayJournal(client: PoolClient, database: string, batches: readonly JournalBatch[], unexported: readonly JournalRow[] = []): Promise<ReplayResult> {
   const db = drizzle(client, { schema });
   return db.transaction(async (tx) => {
+    // Before any table is locked or any session ended.
+    await refuseLiveDatabase(tx, database);
     const all = async <T extends Record<string, unknown>>(query: SQL) => (await tx.execute<T>(query)).rows as T[];
     const changed = async (query: SQL) => (await tx.execute(query)).rowCount ?? 0;
     const done = (count: number): Outcome => count ? "applied" : "absent";
@@ -63,11 +75,12 @@ export async function replayJournal(client: PoolClient, batches: readonly Journa
     async function asAdmin<T>(tenant: string, run: () => Promise<T>) {
       await within(tenant, REPLAY_ACTOR);
       await tx.execute(sql`insert into workspace_members (tenant_id, user_id, role_id) values (${tenant}::uuid, ${REPLAY_ACTOR}, 'admin')`);
-      try { return await run(); }
-      finally {
-        await tx.execute(sql`delete from workspace_members where tenant_id = ${tenant}::uuid and user_id = ${REPLAY_ACTOR}`);
-        await within("", "");
-      }
+      // No `finally`: a failed row rolls its savepoint back, membership and scope included, and a cleanup on the aborted
+      // transaction would only replace the real error.
+      const result = await run();
+      await tx.execute(sql`delete from workspace_members where tenant_id = ${tenant}::uuid and user_id = ${REPLAY_ACTOR}`);
+      await within("", "");
+      return result;
     }
     const present = async (tenant: string, contact: string) =>
       (await all(sql`select 1 from contacts where tenant_id = ${tenant}::uuid and id = ${contact}::uuid and erased_at is null`)).length > 0;
@@ -118,18 +131,20 @@ export async function replayJournal(client: PoolClient, batches: readonly Journa
         case "contact_merged":
           return merge(tenant, subject, row.into_id!);
         case "consent_withdrawn":
-          // Same day counts as withdrawn; only a grant of a later day (both its times) keeps the person contactable.
+          // Same day counts as withdrawn. Skipped only when the newest record already says so, or a grant of a later day (both its times) exists:
+          // an earlier withdrawal of that day does not cover one given after a grant.
           return hold(tenant, subject, async (id) => done(await changed(sql`insert into contact_consents
               (tenant_id, contact_id, purpose, channel, status, notice_version, source, evidence, recorded_at, occurred_at)
             select ${tenant}::uuid, ${id}::uuid, ${purpose}, ${channel}, 'withdrawn', 'notice-v1', 'Restore replay', 'Withdrawn before the restore', now(), ${day}::date::timestamp at time zone 'UTC'
-            where not exists (select 1 from contact_consents c where c.tenant_id = ${tenant}::uuid and c.contact_id = ${id}::uuid and c.purpose = ${purpose} and c.channel = ${channel}
-              and c.redacted_at is null and ((c.status = 'withdrawn' and (c.occurred_at at time zone 'UTC')::date = ${day}::date)
-                or (c.status = 'granted' and (c.occurred_at at time zone 'UTC')::date > ${day}::date and (c.recorded_at at time zone 'UTC')::date > ${day}::date)))`)));
+            where coalesce((select c.status from contact_consents c where c.tenant_id = ${tenant}::uuid and c.contact_id = ${id}::uuid and c.purpose = ${purpose}
+                and c.channel = ${channel} and c.redacted_at is null order by c.recorded_at desc, c.occurred_at desc, c.id desc limit 1), '') <> 'withdrawn'
+              and not exists (select 1 from contact_consents c where c.tenant_id = ${tenant}::uuid and c.contact_id = ${id}::uuid and c.purpose = ${purpose} and c.channel = ${channel}
+                and c.redacted_at is null and c.status = 'granted' and (c.occurred_at at time zone 'UTC')::date > ${day}::date and (c.recorded_at at time zone 'UTC')::date > ${day}::date)`)));
         case "contact_restricted":
           return hold(tenant, subject, async (id) => done(await changed(sql`insert into crm_contact_restrictions (tenant_id, contact_id)
             values (${tenant}::uuid, ${id}::uuid) on conflict do nothing`)));
         case "newsletter_list_unsubscribed":
-          return hold(tenant, subject, async (id) => done(await changed(sql`update newsletter_subscriptions s set state = 'unsubscribed', consent_id = null, version = version + 1, updated_at = now()
+          return hold(tenant, subject, async (id) => done(await changed(sql`update newsletter_subscriptions s set state = 'unsubscribed', consent_id = null, version = s.version + 1, updated_at = now()
             from newsletter_subscribers p where p.tenant_id = s.tenant_id and p.id = s.subscriber_id and p.tenant_id = ${tenant}::uuid and p.contact_id = ${id}::uuid
               and s.list_id = ${scope}::uuid and s.state <> 'unsubscribed'`)));
         case "newsletter_blocked":
@@ -142,11 +157,12 @@ export async function replayJournal(client: PoolClient, batches: readonly Journa
           await tx.execute(sql`select public.connect_scrub_response(${tenant}::uuid, ${subject}::uuid)`);
           return "applied";
         case "connect_response_withdrawn":
+          // A withdrawal with no channel covers the purpose on every channel, as the live path stores it.
           await within(tenant, "");
           return done(await changed(sql`insert into campaign_response_consents (tenant_id, response_id, purpose, status, channel, form_version_id, notice_version_id, actor_kind, occurred_at)
-            select c.tenant_id, c.response_id, c.purpose, 'withdrawn', c.channel, c.form_version_id, c.notice_version_id, c.actor_kind, ${day}::date::timestamp at time zone 'UTC'
-            from campaign_response_consents c where c.tenant_id = ${tenant}::uuid and c.response_id = ${subject}::uuid and c.purpose = ${purpose} and c.channel = ${channel} and c.status = 'granted'
-              and not exists (select 1 from campaign_response_consents w where w.tenant_id = c.tenant_id and w.response_id = c.response_id and w.purpose = c.purpose and w.channel = c.channel and w.status = 'withdrawn')
+            select c.tenant_id, c.response_id, c.purpose, 'withdrawn', ${channel}, c.form_version_id, c.notice_version_id, c.actor_kind, ${day}::date::timestamp at time zone 'UTC'
+            from campaign_response_consents c where c.tenant_id = ${tenant}::uuid and c.response_id = ${subject}::uuid and c.purpose = ${purpose} and (${channel}::text is null or c.channel = ${channel}) and c.status = 'granted'
+              and not exists (select 1 from campaign_response_consents w where w.tenant_id = c.tenant_id and w.response_id = c.response_id and w.purpose = c.purpose and (w.channel is null or w.channel = ${channel}) and w.status = 'withdrawn')
             limit 1`));
         case "referral_withdrawn":
           return done(await changed(sql`update church_referrals set state = 'withdrawn', decided_at = coalesce(decided_at, now()), version = version + 1
