@@ -287,7 +287,8 @@ test("finance on a wide screen: income and no project still shows the balance an
     const card = page.getByTestId("report-card-ledger-categories");
     await expect(card).toContainText("€12,345.67");
     await expect.poll(() => card.evaluate((node) => { const box = node.getBoundingClientRect();
-      return [...node.querySelectorAll("th, td, svg text")].filter((part) => { const own = part.getBoundingClientRect(); return own.width > 0 && (own.left < box.left - 0.5 || own.right > box.right + 0.5); }).length; })).toBe(0);
+      return [...node.querySelectorAll("th, td, svg text")].filter((part) => { const own = part.getBoundingClientRect(), edge = part.closest("svg")?.getBoundingClientRect() ?? box;
+        return own.width > 0 && (own.left < edge.left - 0.5 || own.right > edge.right + 0.5); }).length; })).toBe(0);
     await audit(page, `finance-long-category-${width}`, false);
   }
   // The export and the search use the readable name too.

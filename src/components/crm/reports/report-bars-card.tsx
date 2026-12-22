@@ -61,7 +61,7 @@ export function ReportBarsCard({ id, title, description, caption, keyHeader, row
             <ChartContainer config={config} className="aspect-auto w-full" style={{ height: 28 + rows.length * (series.length > 1 || wrapLabels ? 44 : 32) }}>
               <BarChart accessibilityLayer={false} layout="vertical" data={data} margin={{ top: 0, right: 12, bottom: 0, left: 0 }} barGap={2}>
                 <XAxis type="number" hide allowDecimals={false} />
-                <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={wrapLabels ? 124 : 96} tickMargin={4} interval={wrapLabels ? 0 : undefined} {...(wrapLabels ? { tick: <WrappedTick /> } : { tickFormatter: tick })} />
+                <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={wrapLabels ? 148 : 96} tickMargin={4} interval={wrapLabels ? 0 : undefined} {...(wrapLabels ? { tick: <WrappedTick /> } : { tickFormatter: tick })} />
                 <ChartTooltip cursor={false} content={<ChartTooltipContent formatter={write ? (raw, name) => <div className="flex w-full items-center justify-between gap-4">
                   <span className="text-muted-foreground">{config[String(name)]?.label ?? name}</span><span className="font-medium tabular-nums text-foreground">{write(Number(raw))}</span></div> : undefined} />} />
                 {series.map((item) => <Bar key={item.key} dataKey={item.key} fill={`var(--color-${item.key})`} radius={4} barSize={series.length > 1 ? 12 : 18} isAnimationActive={false} />)}
