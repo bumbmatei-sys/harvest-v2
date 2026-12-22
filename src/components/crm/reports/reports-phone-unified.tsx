@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Briefcase,
   ChartColumn,
@@ -102,7 +103,15 @@ export function ReportsPhoneUnified({
 }) {
   const t = useTranslations("CrmReports");
   const format = useFormatter();
-  const [query, setQuery] = useState(""), [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  // The open report is in the address (?report=overview), so Back closes it and a reload keeps it.
+  const open = useSearchParams().get("report") === "overview", pushed = useRef(false);
+  const setOpen = (next: boolean) => {
+    const url = new URL(window.location.href);
+    if (next) { url.searchParams.set("report", "overview"); window.history.pushState(null, "", url); pushed.current = true; }
+    else if (pushed.current) { pushed.current = false; window.history.back(); }
+    else { url.searchParams.delete("report"); window.history.replaceState(null, "", url); }
+  };
   const [expanded, setExpanded] = useState<Partial<Record<BreakdownId, boolean>>>({});
   const { deals, tasks, contacts, stages } = report;
 

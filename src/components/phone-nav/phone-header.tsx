@@ -2,14 +2,16 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Bell, Check, SlidersHorizontal, ChevronRight, MessageSquare, LogOut, Plus, Star, UsersRound } from "lucide-react";
-import { ArrowDownIcon } from "@/lib/phone-icons";
+import { Check, SlidersHorizontal, ChevronRight, LogOut, Plus, type LucideIcon } from "lucide-react";
+import { ArrowDownIcon, BellIcon, ConnectIcon, PeopleIcon, SettingsIcon, type AppIcon } from "@/lib/phone-icons";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { useSettings } from "@/components/settings/settings-context";
 import { ownsMinistry, personalHomePath } from "@/lib/ministry-landing";
 import { ministryHref, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
 import { cn } from "@/lib/utils";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PhoneNotifications, requestNotifications } from "./notifications-button";
 import { PhoneHeaderActions } from "./header-actions";
 import { customizeHomeHref, requestCustomizeHome } from "@/components/home/customize-home-event";
@@ -84,38 +86,44 @@ function Row({ icon, title, detail, end, className }: { icon: ReactNode; title: 
 const optionClass = cn(phoneSheetOption, "h-auto min-h-[56px] py-2");
 
 /** "Switch account": the personal app, the ministries (the current one checked) and starting a ministry. */
-export function SwitcherSheet({ open, onClose, name, ministries, selected }: { open: boolean; onClose: () => void; name: string; ministries: readonly SwitcherMinistry[]; selected?: string }) {
+export function SwitcherSheet({ open, onClose, name, ministries, selected, failed = false, onRetry }: { open: boolean; onClose: () => void; name: string; /** Null: not known yet (loading, or `failed`). */ ministries: readonly SwitcherMinistry[] | null; selected?: string; failed?: boolean; onRetry?: () => void }) {
   const t = useTranslations("ComponentsAppShell");
   const roleDetail = (item: SwitcherMinistry) => { const key = switcherRoleKey(item.role); const role = key ? t(`roles.${key}`) : item.role; return item.memberCount === undefined ? role : t("roleAndMembers", { role, members: t("memberCount", { count: item.memberCount }) }); };
-  const inMinistry = ministries.some((item) => item.tenantId === selected);
+  const inMinistry = ministries?.some((item) => item.tenantId === selected) ?? false;
+  const person = name || t("phoneSwitcherPersonal");
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
     <PhoneSheetContent fit title={t("phoneSwitchAccountTitle")} closeLabel={t("phoneBack")} data-phone-switcher="">
       <p className="mt-4 mb-1 text-xs font-medium text-[var(--hv-count)]">{t("phoneSwitcherPersonal")}</p>
       <Link href={personalHomePath} onClick={onClose} aria-current={!inMinistry ? "true" : undefined} className={optionClass}>
-        <Row icon={<ProfileAvatar name={name} size="header" />} title={name} detail={t("phoneSwitcherPersonalDetail")} end={!inMinistry ? <Check aria-hidden="true" className="size-5 text-[var(--hv-count)]" /> : undefined} />
+        <Row icon={<ProfileAvatar name={person} size="header" />} title={person} detail={t("phoneSwitcherPersonalDetail")} end={!inMinistry ? <Check aria-hidden="true" className="size-5 text-[var(--hv-count)]" /> : undefined} />
       </Link>
       <p className="mt-4 mb-1 text-xs font-medium text-[var(--hv-count)]">{t("phoneSwitcherMinistries")}</p>
-      {ministries.map((item) => <Link key={item.tenantId} href={ministryHref(item.tenantId)} onClick={onClose} aria-current={item.tenantId === selected ? "true" : undefined} className={optionClass}>
-        <Row icon={<MinistryMark logoUrl={item.logoUrl} />} title={item.name} detail={roleDetail(item)} end={item.tenantId === selected ? <Check aria-hidden="true" className="size-5 text-[var(--hv-count)]" /> : undefined} />
-      </Link>)}
-      {ministries.length === 0 && <p role="status" className="py-3 text-sm text-[var(--hv-count)]">{t("noMinistries")}</p>}
-      {/* One owned ministry per account (17 Dec 2026): an owner is not offered another one. */}
-      {!ownsMinistry(ministries) && <Link href="/workspaces/new" onClick={onClose} className={optionClass}><Row icon={<span aria-hidden="true" className={logoTile}><Plus className="size-4" /></span>} title={t("phoneStartMinistry")} detail={t("phoneStartMinistryDetail")} /></Link>}
+      {ministries === null ? (failed
+        ? <div className="flex flex-col items-start gap-2 py-3"><p role="alert" className="text-sm text-destructive">{t("ministriesFailed")}</p><Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>{t("ministriesRetry")}</Button></div>
+        : <div role="status" className="space-y-3 py-3" data-switcher-loading=""><span className="sr-only">{t("ministriesLoading")}</span><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>) : <>
+        {ministries.map((item) => <Link key={item.tenantId} href={ministryHref(item.tenantId)} onClick={onClose} aria-current={item.tenantId === selected ? "true" : undefined} className={optionClass}>
+          <Row icon={<MinistryMark logoUrl={item.logoUrl} />} title={item.name} detail={roleDetail(item)} end={item.tenantId === selected ? <Check aria-hidden="true" className="size-5 text-[var(--hv-count)]" /> : undefined} />
+        </Link>)}
+        {ministries.length === 0 && <p role="status" className="py-3 text-sm text-[var(--hv-count)]">{t("noMinistries")}</p>}
+        {/* One owned ministry per account (17 Dec 2026): an owner is not offered another one. */}
+        {!ownsMinistry(ministries) && <Link href="/workspaces/new" onClick={onClose} className={optionClass}><Row icon={<span aria-hidden="true" className={logoTile}><Plus className="size-4" /></span>} title={t("phoneStartMinistry")} detail={t(ministries.length ? "phoneStartMinistryDetail" : "phoneStartFirstMinistryDetail")} /></Link>}
+      </>}
       <p className="my-4 text-center text-xs text-[var(--hv-count)]">{t("phoneSwitcherFooter")}</p>
     </PhoneSheetContent>
   </PhoneSheet>;
 }
 
 /** The account sheet: who is signed in and the account's own places, each an existing screen. */
-function AccountSheet({ open, onClose, onSwitch, name, email, ministries, selected, tenantId, busy, onSignOut }: {
-  open: boolean; onClose: () => void; onSwitch: () => void; name: string; email: string; ministries: readonly SwitcherMinistry[]; selected?: string; tenantId: string; busy: boolean; onSignOut: () => void;
+export function AccountSheet({ open, onClose, onSwitch, name, email = "", ministries = [], selected, tenantId, busy, error, onSignOut }: {
+  open: boolean; onClose: () => void; onSwitch: () => void; name: string; email?: string; ministries?: readonly SwitcherMinistry[]; selected?: string;
+  /** The open ministry; none: the personal app, whose Settings, Customize Home and Notifications are its own screens. */ tenantId?: string; busy: boolean; error?: string; onSignOut: () => void;
 }) {
-  const t = useTranslations("ComponentsAppShell"), menu = useTranslations("AccountMenu");
-  const settings = useSettings(), openCustomize = useCustomizeHome();
+  const t = useTranslations("ComponentsAppShell");
+  const settings = useSettings(), openCustomize = useCustomizeHome(), router = useRouter();
   const current = ministries.find((item) => item.tenantId === selected);
   const key = current ? switcherRoleKey(current.role) : null;
-  const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : menu("personalApp");
-  const icon = (Icon: typeof Bell) => <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" />;
+  const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : t("phonePersonalAccount");
+  const icon = (Icon: AppIcon | LucideIcon) => <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" />;
   const chevron = <ChevronRight aria-hidden="true" className="size-4 text-[var(--hv-count)]" />;
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
     <PhoneSheetContent fit title={t("phoneYourAccount")} closeLabel={t("phoneBack")} data-phone-account-sheet="">
@@ -123,11 +131,12 @@ function AccountSheet({ open, onClose, onSwitch, name, email, ministries, select
         <ProfileAvatar name={name} size="large" />
         <span className="min-w-0"><b className="block truncate text-[17px] tracking-tight">{name}</b><span className="block truncate text-xs text-[var(--hv-count)]" title={email}>{detail}</span></span>
       </div>
-      <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(UsersRound)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); settings?.open(undefined, null); }}><Row icon={icon(SlidersHorizontal)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); openCustomize(`/workspaces/${tenantId}/home`); }}><Row icon={icon(Star)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); requestNotifications(); }}><Row icon={icon(Bell)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
-      <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(MessageSquare)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
+      <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(PeopleIcon)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) settings?.open(undefined, null); else router.push("/account/preferences"); }}><Row icon={icon(SettingsIcon)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); openCustomize(tenantId ? `/workspaces/${tenantId}/home` : personalHomePath); }}><Row icon={icon(SlidersHorizontal)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) requestNotifications(); else router.push("/account/notifications"); }}><Row icon={icon(BellIcon)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
+      <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(ConnectIcon)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
+      {error && <p role="alert" className="py-2 text-sm text-destructive">{error}</p>}
       <button type="button" className={optionClass} disabled={busy} onClick={onSignOut}><Row icon={icon(LogOut)} title={t("signOut")} /></button>
     </PhoneSheetContent>
   </PhoneSheet>;
