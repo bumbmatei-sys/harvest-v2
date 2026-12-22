@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq, sql } from "drizzle-orm";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
 import { z } from "zod";
 import type { Database } from "../src/db/request";
 import * as schema from "../src/db/schema";
+import neon from "../docs/setup/neon-project.json";
 
 const { bibleBooks, bibleChapters, bibleLanguages, bibleVersions, bibleVerses } = schema;
 
@@ -27,6 +29,8 @@ const bibleManifest = z.object({
   licenseReview: z.object({
     reference: label,
     globalPublicationApproved: z.boolean(),
+    /** Development, CI, preview and staging only, while global publication is still pending. */
+    previewPublicationApproved: z.boolean().optional(),
   }),
 });
 
@@ -46,9 +50,43 @@ const bundle = z.object({
     .refine((books) => new Set(books.map(({ code }) => code)).size === books.length, "Duplicate book code"),
 });
 
-export async function importBible(db: Database, metadata: unknown, source: Buffer, publish = false) {
+/** The normalized text of a local edition file, unpacked when it is gzipped. The manifest's digest is of this text. */
+export async function readBibleSource(path: string) {
+  const bytes = await readFile(path);
+  return path.endsWith(".gz") ? gunzipSync(bytes) : bytes;
+}
+
+const PREVIEW_HOSTS = { test: undefined, local: neon.devEndpointHost, preview: neon.previewEndpointHost, staging: neon.stagingEndpointHost };
+type Env = Record<string, string | undefined>;
+
+/** A preview publication fails closed: the environment must be named, and nothing may say production. */
+export function assertPreviewEnvironment(env: Env) {
+  if (["NODE_ENV", "VERCEL_ENV", "VERCEL_TARGET_ENV"].some((key) => env[key] === "production")) throw new Error("Preview publication is not allowed in production.");
+  if (!env.HARVEST_ENV || !Object.hasOwn(PREVIEW_HOSTS, env.HARVEST_ENV)) throw new Error("Preview publication needs HARVEST_ENV set to test, local, preview or staging.");
+}
+
+/** The database must be on this machine or be the one recorded for that environment in docs/setup/neon-project.json. */
+export function assertPreviewTarget(connectionString: string, env: Env) {
+  assertPreviewEnvironment(env);
+  const address = new URL(connectionString);
+  // Any other option can send the connection somewhere else (host, port, options=endpoint=...), so none is accepted.
+  if (!["postgres:", "postgresql:"].includes(address.protocol) || [...address.searchParams.keys()].some((key) => key !== "sslmode" && key !== "channel_binding")) {
+    throw new Error("Preview publication takes a postgres:// address with sslmode and channel_binding only.");
+  }
+  // The host the driver will really use; nothing connects here.
+  const { host } = new Client({ connectionString });
+  if (["localhost", "127.0.0.1", "::1", "[::1]"].includes(host)) return;
+  const recorded = PREVIEW_HOSTS[env.HARVEST_ENV as keyof typeof PREVIEW_HOSTS];
+  // Neon's pooled address is the direct one with "-pooler" after the endpoint name.
+  if (!recorded || host.replace(/^([^.]+)-pooler\./, "$1.") !== recorded) throw new Error("This database is not the one recorded for that environment.");
+}
+
+export async function importBible(db: Database, metadata: unknown, source: Buffer, publish: boolean | "preview" = false) {
   const { language, licenseReview, ...version } = bibleManifest.parse(metadata);
-  if (publish && !licenseReview.globalPublicationApproved) throw new Error("Global publication requires a recorded licence review.");
+  if (publish === "preview") {
+    if (!licenseReview.previewPublicationApproved) throw new Error("Preview publication requires a recorded licence review.");
+    assertPreviewEnvironment(process.env);
+  } else if (publish && !licenseReview.globalPublicationApproved) throw new Error("Global publication requires a recorded licence review.");
   if (createHash("sha256").update(source).digest("hex") !== version.sourceSha256) {
     throw new Error("File digest differs from the reviewed manifest.");
   }
@@ -90,15 +128,16 @@ export async function importBible(db: Database, metadata: unknown, source: Buffe
 
 async function main() {
   const [manifestPath, sourcePath, flag, ...rest] = process.argv.slice(2);
-  if (!manifestPath || !sourcePath || (flag && flag !== "--publish") || rest.length) {
-    throw new Error("Usage: npx tsx scripts/import-bible.ts <manifest.json> <local-text.json> [--publish]");
+  if (!manifestPath || !sourcePath || (flag && flag !== "--publish" && flag !== "--publish-preview") || rest.length) {
+    throw new Error("Usage: npx tsx scripts/import-bible.ts <manifest.json> <local-text.json[.gz]> [--publish | --publish-preview]");
   }
   const connectionString = process.env.DATABASE_URL_UNPOOLED;
   if (!connectionString) throw new Error("Set DATABASE_URL_UNPOOLED to the migration-owner connection.");
-  const [manifest, source] = await Promise.all([readFile(manifestPath, "utf8"), readFile(sourcePath)]);
+  if (flag === "--publish-preview") assertPreviewTarget(connectionString, process.env);
+  const [manifest, source] = await Promise.all([readFile(manifestPath, "utf8"), readBibleSource(sourcePath)]);
   const pool = new Pool({ connectionString, max: 1 });
   try {
-    const { code, status } = await importBible(drizzle(pool, { schema }), JSON.parse(manifest), source, flag === "--publish");
+    const { code, status } = await importBible(drizzle(pool, { schema }), JSON.parse(manifest), source, flag === "--publish-preview" ? "preview" : flag === "--publish");
     console.log(`Bible version ${code} is ${status}.`);
   } finally {
     await pool.end();
