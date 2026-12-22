@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Archive, Building2, CheckCircle2, CircleDot, ClipboardList, Handshake, History, Kanban, Link2, Link2Off, ListChecks, Merge, MessageCircle, Pencil, PencilLine, RotateCcw, ShieldCheck, Sparkles, StickyNote, UserRoundCheck } from "lucide-react";
 import { CRM_TIME_ZONE } from "@/lib/crm-deals";
 import type { TimelineAssociation, TimelineEvent, TimelineItem, TimelineNote } from "@/server/activity";
@@ -151,13 +151,17 @@ function NoteEntry({ note, actor, editable, tenantId }: { note: TimelineNote; ac
   const format = useFormatter();
   const router = useRouter();
   const crmRequest = useCrmRequest();
-  const [editing, setEditing] = useState(false), [draft, setDraft] = useState(note.body), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [editing, setEditing] = useState(false), [draft, setDraft] = useState(note.body), [sending, setSending] = useState(false), [error, setError] = useState("");
+  const [refreshing, startRefresh] = useTransition();
+  // Busy until the refreshed note arrives: until then this one carries the old version, and another write with it is refused (409).
+  const busy = sending || refreshing;
   async function send(body: Record<string, unknown>) {
-    setBusy(true); setError("");
+    setSending(true); setError("");
     const result = await crmRequest(`/api/workspaces/${tenantId}/crm/notes/${note.id}`, { method: "PATCH", body: { ...body, version: note.version } });
-    setBusy(false);
+    setSending(false);
     if (!result.ok) { setError(result.error); return; }
-    setEditing(false); router.refresh();
+    // The editor closes together with the new text, never back to the old one.
+    startRefresh(() => { setEditing(false); router.refresh(); });
   }
   const id = `note-edit-${note.id}`;
   return <div className="min-w-0 flex-1 pt-1 text-sm">
@@ -172,7 +176,7 @@ function NoteEntry({ note, actor, editable, tenantId }: { note: TimelineNote; ac
       <div className="flex gap-2"><Button size="sm" disabled={busy || !draft.trim()}>{busy ? tl("saving") : tl("saveNote")}</Button><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setEditing(false); setDraft(note.body); }}>{tl("cancel")}</Button></div>
     </form> : <div className="mt-2 flex flex-col gap-2 rounded-lg border bg-muted/50 p-3"><p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground">{note.body}</p>
       {editable && <><Separator /><div className="-ml-2 flex items-center">
-        <Button size="icon-responsive" variant="ghost" className="text-muted-foreground lg:size-8" aria-label={tl("edit")} title={tl("edit")} onClick={() => { setDraft(note.body); setEditing(true); }}><Pencil aria-hidden="true" /></Button>
+        <Button size="icon-responsive" variant="ghost" className="text-muted-foreground lg:size-8" disabled={busy} aria-label={tl("edit")} title={tl("edit")} onClick={() => { setDraft(note.body); setEditing(true); }}><Pencil aria-hidden="true" /></Button>
         <Button size="icon-responsive" variant="ghost" className="text-muted-foreground lg:size-8" disabled={busy} aria-label={tl("deleteNote")} title={tl("deleteNote")} onClick={() => void send({ archived: true })}><Archive aria-hidden="true" /></Button>
       </div></>}</div>}
     {error && <Alert variant="destructive" className="mt-2"><AlertDescription>{error}</AlertDescription></Alert>}
