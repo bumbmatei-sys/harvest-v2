@@ -9,7 +9,7 @@ import { formatReference } from "@/lib/bible/reference";
 import { BibleClientProvider, useBibleClient } from "@/lib/bible/client";
 import type { VerseOfTheDay } from "@/lib/bible/verse-of-the-day";
 import type { PersonalAppId, PersonalGroupId } from "@/lib/phone-apps";
-import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { PhoneSheet, PhoneSheetClose, PhoneSheetOrDialog, PhoneSheetTrigger, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { HomeGroup, HomeTile } from "./home-group";
 import { savePersonalHomePrefs, type PersonalPrefs } from "./home-prefs";
 
@@ -86,7 +86,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
         <PhoneSheet open={customizing} onOpenChange={(value) => { setCustomizing(value); if (!value) setAskClosed(true); }}>
           <PhoneSheetTrigger asChild><button type="button" className="bg-muted text-foreground mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <SlidersHorizontal aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
-          <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")}>
+          <PhoneSheetOrDialog title={t("customizeHome")} closeLabel={t("close")}>
             <p className="text-muted-foreground mb-3 text-sm">{t("chooseFavorites")}</p>
             <ul>{apps.map((app) => {
               const chosen = favorites.includes(app.id as PersonalAppId);
@@ -95,7 +95,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
                 {chosen ? <PhoneSheetCheck show /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
             })}</ul>
             <PhoneSheetClose asChild><button type="button" className="bg-[var(--hv-blue)] text-primary-foreground mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-[600]">{t("done")}</button></PhoneSheetClose>
-          </PhoneSheetContent>
+          </PhoneSheetOrDialog>
         </PhoneSheet>
       </div>
     </BibleClientProvider>

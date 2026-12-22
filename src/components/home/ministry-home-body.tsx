@@ -10,7 +10,7 @@ import { maxFavorites, type HomeGroupId } from "@/lib/home-layout";
 import type { MinistryAppId, PhoneTone } from "@/lib/phone-apps";
 import { CalendarIcon, ConnectIcon, PeopleIcon, TaskAddIcon } from "@/lib/phone-icons";
 import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
-import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { PhoneSheet, PhoneSheetClose, PhoneSheetOrDialog, PhoneSheetTrigger, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { completeTask } from "./home-focus";
 import { HomeGroup, HomeLine, HomeTile } from "./home-group";
 import { saveMinistryHomePrefs, type MinistryPrefs } from "./home-prefs";
@@ -103,7 +103,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
       <PhoneSheet open={customizing} onOpenChange={(value) => { setCustomizing(value); if (!value) setAskClosed(true); }}>
         <PhoneSheetTrigger asChild><button type="button" data-home-customize className="bg-muted text-foreground mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <SlidersHorizontal aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
-        <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")}>
+        <PhoneSheetOrDialog title={t("customizeHome")} closeLabel={t("close")}>
           <p className="text-muted-foreground mb-3 text-sm">{t("chooseFavorites")}</p>
           <ul>{apps.map((app) => {
             const chosen = favorites.includes(app.id as MinistryAppId), full = !chosen && favorites.length >= maxFavorites;
@@ -113,7 +113,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
               {chosen ? <Check aria-hidden="true" className="text-muted-foreground ms-auto size-[19px]" /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
           })}</ul>
           <PhoneSheetClose asChild><button type="button" className="bg-foreground text-background mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-[600]">{t("done")}</button></PhoneSheetClose>
-        </PhoneSheetContent>
+        </PhoneSheetOrDialog>
       </PhoneSheet>
     </div>
   );

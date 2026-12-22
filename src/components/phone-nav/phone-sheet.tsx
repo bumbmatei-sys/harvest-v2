@@ -2,6 +2,8 @@
 import * as React from "react";
 import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 /**
@@ -30,6 +32,19 @@ export function PhoneSheetContent({ title, closeLabel, className, children, ...p
     </div>
     {children}
   </SheetContent>;
+}
+
+/**
+ * A phone sheet that is a centred dialog from 1024px (founder, 22 Dec 2026: Customize Home on desktop). Inside `PhoneSheet`, whose root the shadcn
+ * Dialog shares, so the trigger and `PhoneSheetClose` work in both.
+ */
+export function PhoneSheetOrDialog({ title, closeLabel, children }: { title: string; closeLabel: string; children: React.ReactNode }) {
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  if (!desktop) return <PhoneSheetContent title={title} closeLabel={closeLabel}>{children}</PhoneSheetContent>;
+  return <DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+    <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+    <div>{children}</div>
+  </DialogContent>;
 }
 
 /** One 56px option, no divider: an icon, the label, and a blue check at the end when chosen. Works as a button or (with asChild) a link. */
