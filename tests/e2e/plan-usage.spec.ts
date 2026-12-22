@@ -90,9 +90,16 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
 
   // Phone, 390: full-screen rows; a plan opens its own view and goes back to the list.
   await page.setViewportSize({ width: 390, height: 844 });
+  // The row is there for the owner whatever the plan read does; the plan's name joins it once the read answers, so it is found by its id, not its whole name.
+  const planRow = settings(page).locator('[data-settings-row="plan"]');
+  await page.route(`**${api}/plan`, (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "unavailable" }) }));
   await page.goto(`${base}/crm/people?settings=home`);
   await expect(settings(page)).toBeVisible();
-  await settings(page).getByRole("button", { name: "Plan and usage", exact: true }).click();
+  await expect(planRow).toContainText("Plan and usage");
+  await page.unroute(`**${api}/plan`);
+  await page.goto(`${base}/crm/people?settings=home`);
+  await expect(planRow).toContainText("Free");
+  await planRow.click();
   await expect(page.locator("[data-plan-phone]")).toBeVisible();
   await expect(page.locator('[data-plan-phone] [data-settings-row="contacts"]')).toContainText("81 of 100");
   await expect(page.locator('[data-plan-phone] [data-settings-row="communities"]')).toContainText("Full");
