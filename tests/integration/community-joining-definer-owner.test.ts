@@ -39,7 +39,7 @@ let roleCreated = false;
 const copied: { table: string; name: string }[] = [];
 
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(["o-owner", "o-joiner", "o-invited"].map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(fixture.db, "o-owner", "Owner test", "church")).tenantId;
   open = (await createCommunity(fixture.db, "o-owner", tenant, { name: "Open", slug: "owner-open" })).id;
