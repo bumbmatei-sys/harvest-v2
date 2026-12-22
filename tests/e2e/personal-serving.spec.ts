@@ -34,6 +34,11 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await page.goto("/account/serving");
   await expect(page.getByRole("heading", { name: "Serving", level: 1 })).toBeVisible();
   await expect(page.getByText("No shifts yet")).toBeVisible();
+  // Home says nothing about serving to a person with no shift.
+  await page.goto("/account/welcome");
+  await expect(page.locator('[data-home-group="favorites"]:visible')).toBeVisible();
+  await expect(page.locator('a[href="/account/serving"]')).toHaveCount(0);
+  await page.goto("/account/serving");
   await expect(page.getByRole("searchbox", { name: "Search serving" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Your shifts" })).toBeVisible();
   await audit(page, "serving-empty");
@@ -108,6 +113,17 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(rows).toHaveCount(4);
   await expect(page.getByText("Parking help")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sign up" })).toHaveCount(0);
+  // With a shift, Home is the way there, on the phone and on desktop.
+  await page.goto("/account/welcome");
+  const row = page.locator("[data-home-serving] a:visible");
+  await expect(row).toContainText("Your serving");
+  await expect(row).toContainText("Welcome team");
+  await expect(row).toHaveAttribute("href", "/account/serving");
+  await page.screenshot({ path: `${dir}/home-serving-390-light.png` });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("[data-welcome-serving]:visible")).toContainText("Welcome team");
+  await page.screenshot({ path: `${dir}/home-serving-desktop-1440.png` });
+  await page.goto("/account/serving");
   // Desktop keeps the same rules: only the person's own shifts.
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByText("Parking help")).toHaveCount(0);

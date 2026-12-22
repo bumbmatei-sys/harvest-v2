@@ -11846,7 +11846,8 @@
       },
       "save": "Save {name}",
       "signInToSave": "Sign in to save {name}",
-      "saveFailed": "Could not save. Try again."
+      "saveFailed": "Could not save. Try again.",
+      "groupFailed": "These could not be loaded."
     },
     "removeFilter": "Remove filter {name}",
     "categories": {
@@ -14497,7 +14498,10 @@
         "course": "Course",
         "product": "Product"
       },
-      "findChurch": "Find a church"
+      "findChurch": "Find a church",
+      "yourServing": "Your serving",
+      "yourServingNext": "Your serving: {line}",
+      "servingLine": "{team} · {day} · {time}"
     },
     "apps": {
       "bible": "Bible",

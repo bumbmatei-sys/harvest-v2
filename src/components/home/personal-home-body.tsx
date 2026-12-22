@@ -59,10 +59,12 @@ function VerseCard({ verse }: { verse: VerseOfTheDay }) {
  * The personal Home body on phones (UI rework R2, the founder's navigation reference): the verse of the day, then collapsible Favorites, Continue learning,
  * My communities, Upcoming events and Recently saved, and Customize Home. The groups' contents are server-rendered and passed in; every tap opens the real screen.
  */
-export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavorites, collapsed: initialCollapsed, apps, church }: {
+export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavorites, collapsed: initialCollapsed, apps, church, serving }: {
   owner: string; verse: VerseOfTheDay | null; groups: PersonalGroup[]; favorites: PersonalAppId[]; collapsed: PersonalGroupId[]; apps: PersonalApp[];
   /** Undefined while the church directory is off (no row), `null` with no home church ("Find a church"), otherwise that church. */
   church?: HomeChurch | null;
+  /** The next shift (or what waits for an answer), only for a person who has one: nobody else sees serving on Home. */
+  serving?: { line: string } | null;
 }) {
   const t = useTranslations("PersonalHome.body");
   const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed), [customizeSheet, setCustomizing] = React.useState(false), [askClosed, setAskClosed] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
@@ -86,6 +88,9 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
               // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
               ? <img src={church.logoUrl} alt="" className="size-8 shrink-0 rounded-[9px] object-cover" />
               : <HomeTile app="churches" />} />
+        </div>}
+        {serving && <div data-home-serving="" className="-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5">
+          <HomeLine href="/account/serving" title={t("yourServing")} subtitle={serving.line} left={<HomeTile app="serving" />} />
         </div>}
         <HomeGroup id="favorites" title={t("favorites")} open={open("favorites")} onOpenChange={(show) => toggle("favorites", show)} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
           {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1">{shown.map((app) => <li key={app.id}>

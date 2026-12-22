@@ -55,7 +55,7 @@ export default async function DiscoverPage(props: Props) {
   const section = !filters.type && !listingFilters && (query as { section?: string }).section === "events" ? "events" as const : undefined;
   const typed = filters.type ? [filters.type] : discoverTypes;
   const pages = unified && !limited && !section ? Object.fromEntries(await Promise.all(typed.map(async (type) => [type,
-    filters.type ? initial : await searchDiscover(getDb(), filtersToParams({ ...filters, type }), discoverRouteDeps(), user).catch(() => ({ ...initial, items: [], next: null }))] as const))) : {};
+    filters.type ? initial : await searchDiscover(getDb(), filtersToParams({ ...filters, type }), discoverRouteDeps(), user).catch(() => null)] as const))) : {};
   const events = unified && !limited && user && !filters.type && !listingFilters ? await discoverEventRows(getDb(), user, serverNow()) : undefined;
   return <DiscoverFrame signedIn={session !== null} tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}

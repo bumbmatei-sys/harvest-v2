@@ -40,8 +40,8 @@ const saveEdge = "[&_[data-slot=item-actions]]:-me-[13px]";
 const viewAll = "my-2 h-12 w-full rounded-[13px] border border-border bg-muted text-sm font-semibold";
 
 export function DiscoverPhone({ filters, section, pages, events, signedIn, savedKeys, failed }: {
-  filters: DiscoverFilters; section?: "events"; /** The first listing page of each type being shown. */ pages: Partial<Record<DiscoverType, DiscoverPage>>;
-  /** Undefined when there is nothing to read them for, or the read failed. */ events?: DiscoverExtraRow[]; signedIn: boolean; savedKeys: readonly string[]; failed: boolean }) {
+  filters: DiscoverFilters; section?: "events"; /** The first listing page of each type being shown. */ pages: Partial<Record<DiscoverType, DiscoverPage | null>>;
+  /** Undefined when there is nothing to read them for, or the read failed. */ events?: DiscoverExtraRow[] | null; signedIn: boolean; savedKeys: readonly string[]; failed: boolean }) {
   const t = useTranslations("DiscoverScreens"), router = useRouter(), [, start] = useTransition();
   const hrefFor = (to: DiscoverFilters, part?: "events") => { const params = filtersToParams(to); if (part) params.set("section", part); return `/discover?${params}`.replace(/\?$/, ""); };
   const go = (to: DiscoverFilters) => start(() => router.replace(hrefFor(to, section), { scroll: false }));
@@ -68,8 +68,13 @@ export function DiscoverPhone({ filters, section, pages, events, signedIn, saved
       : { id: "saved", label: t("phone.signInSaved"), icon: Bookmark, href: `/sign-in?next=${encodeURIComponent(hrefFor({ ...filters, saved: true }))}` },
   ];
   const groups = order.filter((id) => (filters.type ? id === filters.type : section ? id === section : true));
+  const failedGroup = (id: DiscoverType | "events", title: string) => <HomeGroup key={id} id={`discover-${id}`} title={title} open={!folded.has(id)} onOpenChange={(open) => fold(id, open)}>
+    <Alert variant="destructive" role="alert" data-discover-group-failed={id}><AlertDescription className="flex flex-wrap items-center gap-3">{t("phone.groupFailed")}
+      <Button type="button" variant="outline" size="responsive" onClick={() => start(() => router.refresh())}>{t("retry")}</Button></AlertDescription></Alert>
+  </HomeGroup>;
   const shown = groups.map((id) => {
     if (id === "events") {
+      if (events === null) return failedGroup(id, t("phone.sections.events"));
       if (!events) return null;
       const all = matching(events), list = section === id ? all : all.slice(0, onAll);
       if (!all.length && section !== id) return null;
@@ -81,6 +86,8 @@ export function DiscoverPhone({ filters, section, pages, events, signedIn, saved
       </HomeGroup>;
     }
     const page = pages[id];
+    // A kind that could not be read says so in its own group; it is never dropped as if it were empty.
+    if (page === null) return failedGroup(id, t(`types.${id}`));
     if (!page || (!page.items.length && !filters.type)) return null;
     return <ListingGroup key={`${id}-${filtersToParams(filters)}`} type={id} page={page} filters={filters} limit={filters.type ? undefined : onAll} control={control}
       open={!folded.has(id)} onOpenChange={(open) => fold(id, open)} seeAll={filters.type ? undefined : hrefFor({ ...filters, type: id })} />;
