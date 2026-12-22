@@ -15667,8 +15667,6 @@
     "loading": "Loading",
     "unavailable": "{reference} isn't available in {version} yet",
     "chooseAnother": "Choose another chapter",
-    "loadFailed": "Couldn't load the Bible",
-    "tryAgain": "Try again",
     "textSize": "Text size",
     "smaller": "Smaller text",
     "larger": "Larger text",
@@ -15775,7 +15773,9 @@
     "pillRead": "Read",
     "pillPlans": "Plans",
     "pillSaved": "Saved",
-    "biblePages": "Bible pages"
+    "biblePages": "Bible pages",
+    "loadFailed": "Couldn't load the Bible",
+    "tryAgain": "Try again"
   },
   "AccountMenu": {
     "harvestAccount": "Harvest account",
