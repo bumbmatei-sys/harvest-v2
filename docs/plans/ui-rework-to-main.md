@@ -41,7 +41,7 @@ Run at a quiet time.
 ## Open questions for the founder
 
 - [ ] Signed-out visitors on `/` will land on `/welcome`. This needs the founder's OK at the merge into `main`.
-- [ ] "The personal account is designed to remain free." appears in the design reference (`docs/design/reference/settings/settings-reference.html`), not in the app. May the app say it?
+- [ ] Settings → Help will say "Yes. The personal account is designed to remain free." (`messages/en.json`, arriving with #720). May we promise that, or should it say only that it is free today?
 
 ## Rule for new migrations
 
