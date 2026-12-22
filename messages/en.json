@@ -8072,10 +8072,21 @@
     "more": "More",
     "connect": "Connect your calendar",
     "today": "Today",
-    "previous": { "month": "Previous month", "week": "Previous week" },
-    "next": { "month": "Next month", "week": "Next week" },
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week"
+    },
     "filter": "Show",
-    "kinds": { "all": "All", "event": "Events", "task": "Tasks", "post": "Posts" },
+    "kinds": {
+      "all": "All",
+      "event": "Events",
+      "task": "Tasks",
+      "post": "Posts"
+    },
     "view": "View",
     "month": "Month",
     "week": "Week",
@@ -13421,7 +13432,9 @@
     "cannotReceive": "This church cannot receive requests right now",
     "withdrawTitle": "Withdraw this request?",
     "withdrawDescription": "Your message and email are removed.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "signedOut": "You were signed out.",
+    "signIn": "Sign in again"
   },
   "DirectoryReports": {
     "title": "Directory reports",
@@ -17472,7 +17485,7 @@
     "cluster": "{count, plural, one {# church here} other {# churches here}}",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "planVisit": "Plan a visit",
+    "planVisit": "Add to my calendar",
     "visitDate": "Date",
     "visitTime": "Time (optional)",
     "visitSave": "Add to calendar",

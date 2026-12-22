@@ -35,8 +35,8 @@ export function ChurchRequests({ base }: { base: string }) {
   if (items === "loading") return <div aria-busy="true" className="space-y-3">{[0, 1].map((row) => <Skeleton key={row} className="h-32 w-full" />)}</div>;
   if (items === "failed") return <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{shared("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load()}>{t("retry")}</Button></AlertDescription></Alert>;
   if (!items.length) return <EmptyState icon={Inbox} title={t("empty")} />;
-  // The person's name; their address when they gave no name but shared it.
-  const who = (item: ChurchInquiry) => item.name || item.email || t("aPerson");
+  // The person's name; a shared address is its own link under the title.
+  const who = (item: ChurchInquiry) => item.name || t("aPerson");
   return <ul className="space-y-3" data-church-requests="">{items.map((item) => <li key={item.id}><Card className="gap-3 px-4 py-4" data-request="">
     <div className="flex items-center gap-2">
       <h2 className="min-w-0 flex-1 truncate font-medium">{who(item)}</h2>
@@ -48,7 +48,7 @@ export function ChurchRequests({ base }: { base: string }) {
     </div>
     <p className="text-sm text-muted-foreground">{[t(`purposes.${item.purpose}`), item.visitOn ? requestDay(item.visitOn, locale) : new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(item.createdAt))].join(" · ")}</p>
     <p className="text-sm whitespace-pre-line break-words">{item.message}</p>
-    {item.email && item.email !== who(item) && <a href={`mailto:${item.email}`} className="flex min-h-11 items-center text-sm break-all underline underline-offset-2">{item.email}</a>}
+    {item.email && <a href={`mailto:${item.email}`} className="flex min-h-11 items-center text-sm break-all underline underline-offset-2">{item.email}</a>}
     {item.reply && <p className="rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-line break-words">{item.reply}</p>}
     {item.status === "sent" && <>
       <Textarea aria-label={shared("reply")} placeholder={shared("reply")} rows={2} maxLength={1000} value={replies[item.id] ?? ""} onChange={(event) => setReplies({ ...replies, [item.id]: event.target.value })} />

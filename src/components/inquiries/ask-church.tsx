@@ -20,13 +20,15 @@ export type AskPurpose = "visit" | "contact";
 export function AskChurch({ churchId, churchName, purpose, onClose, onSent }: { churchId: string; churchName: string; /** null: closed. */ purpose: AskPurpose | null; onClose: () => void; onSent: () => void }) {
   const t = useTranslations("Requests"), shared = useTranslations("Inquiries"), locale = useLocale();
   const [text, setText] = useState(""), [day, setDay] = useState(""), [share, setShare] = useState(false);
-  const [review, setReview] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
+  const [review, setReview] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState(""), [signedOut, setSignedOut] = useState(false);
   const close = () => { setReview(false); setProblem(""); onClose(); };
   async function send() {
-    setBusy(true); setProblem("");
+    setBusy(true); setProblem(""); setSignedOut(false);
     const response = await fetch(`/api/account/churches/${churchId}/inquiry`, { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ purpose, message: text.trim(), shareEmail: share, visitOn: purpose === "visit" && day ? day : null }) }).catch(() => null);
     setBusy(false);
+    // Signed out meanwhile: sign in in another tab; what was typed stays here.
+    if (response?.status === 401) { setSignedOut(true); return; }
     if (!response?.ok) { setProblem(response?.status === 429 ? shared("limited") : response?.status === 404 ? t("cannotReceive") : shared("failed")); return; }
     const { outcome } = await response.json() as { outcome: SendOutcome };
     if (outcome !== "sent") { setProblem(t("alreadySent")); onSent(); return; }
@@ -34,6 +36,7 @@ export function AskChurch({ churchId, churchName, purpose, onClose, onSent }: { 
   }
   const title = review ? shared("check") : t(purpose === "visit" ? "askVisit" : "contact");
   return <ResponsivePanel open={purpose !== null} onOpenChange={(open) => { if (!open && !busy) close(); }} title={title} name="data-ask-church">
+    {signedOut && <Alert className="mb-4" role="alert"><AlertDescription className="flex flex-wrap items-center justify-between gap-3">{t("signedOut")}<Button asChild variant="outline" className="min-h-11"><a href="/sign-in?personal=1" target="_blank" rel="noopener">{t("signIn")}</a></Button></AlertDescription></Alert>}
     {problem && <Alert variant="destructive" role="alert" className="mb-4"><AlertDescription>{problem}</AlertDescription></Alert>}
     {review ? <div className="space-y-4">
       <p className="text-sm font-medium">{churchName}</p>

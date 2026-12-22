@@ -138,7 +138,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const hasServices = services.length > 0 || lines.length > 0, hasContact = contact.length > 0 || links.length > 0, hasServing = serving.canAssign || serving.shifts.length > 0;
   // Two columns on a wide screen only when both have something; otherwise one centred column. On a phone the order classes give one list.
   const two = (hasServices || !!about || !!pastor || hasServing || communities.length > 0 || !!eventsHandle) && (hasContact || !!destination?.pin);
-  const column = cn("max-lg:contents", two && "lg:flex lg:min-w-0 lg:flex-col lg:gap-6");
+  const column = cn("max-lg:contents lg:flex lg:min-w-0 lg:flex-col", two ? "lg:gap-6" : "lg:gap-5");
 
   return <div className="space-y-5" data-church-page="">
     <div>

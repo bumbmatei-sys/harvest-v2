@@ -79,7 +79,7 @@ export function personalExtraApps(pathname: string, gates: PersonalAppGates = cl
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
     gates.tools && extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
     gates.tools && extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
-    gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches"), true),
+    gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches") || under(pathname, "/account/ministers"), true),
     gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
     extra("settings", "/account/preferences", under(pathname, "/account/preferences", "/account/profile"), true),
   ].filter((app): app is PhoneApp => app !== false);

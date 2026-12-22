@@ -7,7 +7,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
 // U06: a person asks a listed church to visit, the church answers, the person takes it back; staff see reports. Screenshots go to audit-shots/.
-test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.HARVEST_SHOTS_SCALE ?? 1) });
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const headers = { origin };
@@ -20,7 +20,7 @@ async function audit(page: Page, name: string, scheme: string, widths = [390, 14
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${scheme} ${width}`).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${scheme} ${width} horizontal scroll`).toBe(true);
     mkdirSync(shots, { recursive: true });
-    await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, animations: "disabled" });
+    await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, animations: "disabled", scale: "device" });
   }
   await page.setViewportSize({ width: 390, height: 844 });
 }
@@ -31,12 +31,13 @@ for (const scheme of ["light", "dark"] as const) {
     const church = `Harbor Chapel ${randomUUID().slice(0, 4)}`;
     await page.emulateMedia({ colorScheme: scheme });
     await signIn(page, `cr-${randomUUID()}@example.invalid`);
+    expect((await page.request.put("/api/account/profile", { headers, data: { name: "Ruth Lane", locale: null, cityRegion: null } })).ok()).toBe(true);
     const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: church, audience: "church" } })).json()).tenantId as string;
     expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: true, fields: { name: { value: church, visibility: "public" }, phone: { value: "555-0100", visibility: "public" } },
       locations: [{ name: "Hall", address1: "1 Example Road", city: "Exampleton", country: "Testland", primary: true, visibility: "public" }] } })).ok()).toBe(true);
     expect((await page.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true } })).ok()).toBe(true);
     const admin = await discoverAdmin();
-    const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+    const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce", deviceScaleFactor: Number(process.env.HARVEST_SHOTS_SCALE ?? 1) });
     try {
       // Not verified yet: the ministry receives nothing, so Inbox has no Requests row.
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -50,6 +51,7 @@ for (const scheme of ["light", "dark"] as const) {
       const person = await context.newPage();
       await person.emulateMedia({ colorScheme: scheme });
       await signIn(person, `cr-${randomUUID()}@example.invalid`);
+      expect((await person.request.put("/api/account/profile", { headers, data: { name: "Daniel Okoro", locale: null, cityRegion: null } })).ok()).toBe(true);
       // Sent through the church's page: the menu, the form, a check, then Send.
       await person.goto(`/account/churches/${tenant}`);
       const profile = person.locator("[data-church-page]");
@@ -102,7 +104,7 @@ for (const scheme of ["light", "dark"] as const) {
 
       // Staff: an invitation reported by a minister is listed and can be marked decided.
       const staff = `cr-staff-${randomUUID()}@example.invalid`;
-      const staffContext = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+      const staffContext = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce", deviceScaleFactor: Number(process.env.HARVEST_SHOTS_SCALE ?? 1) });
       const reviewer = await staffContext.newPage();
       await reviewer.emulateMedia({ colorScheme: scheme });
       await signIn(reviewer, staff);

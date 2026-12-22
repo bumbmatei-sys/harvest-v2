@@ -9,7 +9,7 @@ import { settleForAxe } from "./helpers/settle";
 import { blankMinisterProfile } from "../../src/lib/minister-profile";
 
 // U06 step 5: the ministers directory for a person and for a verified church. Screenshots at 390 and 1440 px go to audit-shots/.
-test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.HARVEST_SHOTS_SCALE ?? 1) });
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const headers = { origin };
@@ -21,7 +21,7 @@ async function audit(page: Page, name: string, scheme: string) {
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${scheme} ${width}`).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${scheme} ${width} horizontal scroll`).toBe(true);
     mkdirSync(shots, { recursive: true });
-    await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, animations: "disabled" });
+    await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, animations: "disabled", scale: "device" });
   }
   await page.setViewportSize({ width: 390, height: 844 });
 }
@@ -61,7 +61,7 @@ async function ministers(browser: Browser) {
 
 /** A verified, listed church owned by a new person; returns that owner's page. */
 async function church(browser: Browser) {
-  const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce", deviceScaleFactor: Number(process.env.HARVEST_SHOTS_SCALE ?? 1) });
   const page = await context.newPage();
   await signIn(page, `md-${randomUUID()}@example.invalid`);
   const name = `Grace Chapel ${randomUUID().slice(0, 4)}`;
@@ -100,20 +100,20 @@ for (const scheme of ["light", "dark"] as const) {
     await switcher.getByRole("link", { name: "Ministers" }).click();
     await expect(page).toHaveURL(/\/account\/ministers/);
     await expect(switcher.getByRole("link", { name: "Ministers" })).toHaveAttribute("aria-current", "page");
-    const directory = page.locator("[data-minister-directory]"), search = directory.getByRole("searchbox", { name: /Search/ });
+    const directory = page.locator("[data-minister-directory]"), search = page.getByRole("searchbox", { name: /Search/ }).filter({ visible: true });
     await expect(search).toBeVisible();
     await expect(directory.getByRole("button", { name: new RegExp(open) })).toBeVisible();
     await expect(directory.getByRole("button", { name: new RegExp(closed) })).toHaveCount(0);
     // Portraits of the five public ones are in before any picture is taken.
     await expect(directory.locator("[data-slot=item] img")).toHaveCount(5);
     await audit(page, "ministers-person", scheme);
-    await directory.getByRole("button", { name: "Filters" }).click();
+    await page.getByRole("button", { name: "Filters" }).filter({ visible: true }).click();
     const panel = page.locator("[data-minister-filters]");
     await panel.getByLabel("Denomination").selectOption("Baptist");
     await audit(page, "ministers-filters", scheme);
     await panel.getByRole("button", { name: "Done" }).click();
     await expect(directory.locator("[data-slot=item]")).toHaveCount(1);
-    await directory.getByRole("button", { name: /Filters/ }).click();
+    await page.getByRole("button", { name: /Filters/ }).filter({ visible: true }).click();
     await panel.getByRole("button", { name: "Reset" }).click();
     await panel.getByRole("button", { name: "Done" }).click();
     await expect(directory.locator("[data-slot=item] img")).toHaveCount(5);

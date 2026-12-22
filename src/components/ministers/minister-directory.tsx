@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/empty-state";
 import { InvitePanel } from "@/components/ministers/invitations";
 import { MinisterCard } from "@/components/ministers/minister-card";
 import { ResponsivePanel } from "@/components/responsive-panel";
+import { ToolScreen } from "@/components/personal/tool-screen";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -52,7 +53,7 @@ function query(name: string, filters: Filters, next: Page["next"]) {
  * The ministers directory, for a person (public profiles) or a ministry (`canShortlist`; a verified church also sees "churches only" profiles:
  * the server decides). A list beside the profile on a desktop; on a phone the profile opens full screen. No scores and no sort: by name.
  */
-export function MinisterDirectory({ base, canShortlist = false, signInHref, fill }: { base: string; canShortlist?: boolean; signInHref: string; fill: string }) {
+export function MinisterDirectory({ base, canShortlist = false, signInHref, fill, personal }: { base: string; canShortlist?: boolean; signInHref: string; fill: string; /** The personal app: the same screen as Churches, search and filters in the phone header. */ personal?: { title: string; switcher: React.ReactNode } }) {
   const t = useTranslations("Ministers"), shell = useTranslations("ComponentsAppShell"), profile = useTranslations("MinisterProfile"), locale = useLocale(), router = useRouter(), hydrated = useHydrated();
   const desktop = useMediaQuery("(min-width: 1024px)");
   const [name, setName] = useState(""), [filters, setFilters] = useState(none), [filtering, setFiltering] = useState(false);
@@ -130,14 +131,15 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
   const check = (id: "travel" | "online" | "available", label: string) => <label htmlFor={`ministers-${id}`} className="flex min-h-11 items-center gap-3 text-sm">
     <Checkbox id={`ministers-${id}`} checked={filters[id]} onCheckedChange={(on) => setFilters({ ...filters, [id]: on === true })} />{label}</label>;
 
-  return <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6" data-minister-directory="">
+  const filterButton = <Button type="button" variant={active ? "default" : "outline"} size="icon" className="size-11 shrink-0" aria-label={active ? t("filtersActive", { count: active }) : t("filters")} onClick={() => setFiltering(true)}><SlidersHorizontal aria-hidden="true" /></Button>;
+  const screen = <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6" data-minister-directory="">
     <section aria-label={t("title")} className={cn("space-y-3 lg:border-e lg:pe-4", fill)}>
-      <div className="flex items-center gap-2">
+      <div className={cn("flex items-center gap-2", personal && "max-lg:hidden")}>
         <InputGroup className="h-11 flex-1">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
         </InputGroup>
-        <Button type="button" variant={active ? "default" : "outline"} size="icon" className="size-11 shrink-0" aria-label={active ? t("filtersActive", { count: active }) : t("filters")} onClick={() => setFiltering(true)}><SlidersHorizontal aria-hidden="true" /></Button>
+        {filterButton}
       </div>
       {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
         : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>
@@ -193,4 +195,12 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
       </PhoneSheetContent>
     </PhoneSheet>}
   </div>;
+  if (!personal) return screen;
+  return <ToolScreen search={{ value: name, onChange: setName, label: t("search"), placeholder: t("search") }} moreTitle={personal.title} trailing={filterButton}>
+    <div className="flex items-center justify-between gap-3">
+      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{personal.title}</h1>
+      {personal.switcher}
+    </div>
+    {screen}
+  </ToolScreen>;
 }

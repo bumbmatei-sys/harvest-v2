@@ -27,7 +27,7 @@ export default async function Churches() {
   const [list, create] = await Promise.all([listChurches(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "discover", page: "churches", signedIn: true, name: session.user.name, returnTo: "/account/churches", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
-  return <DiscoverFrame signedIn tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+  return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 lg:!pb-0 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <ChurchesScreen switcher={ministerDirectoryEnabled() ? <DirectorySwitch current="churches" /> : null} initial={list.items.map((church) => ({

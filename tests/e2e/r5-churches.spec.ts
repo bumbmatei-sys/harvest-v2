@@ -170,7 +170,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
 
     // Plan a visit opens its own sheet, filled in with the church, the person's next Sunday and the Sunday service time.
     await more.click();
-    await page.getByRole("menuitem", { name: "Plan a visit" }).click();
+    await page.getByRole("menuitem", { name: "Add to my calendar" }).click();
     const visit = page.locator("[data-church-visit]");
     const [today, sunday] = await page.evaluate(() => {
       const now = new Date(), iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
