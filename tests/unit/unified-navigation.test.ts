@@ -102,7 +102,8 @@ describe("unified navigation: coverage (a page reachable in the old menu has a p
   it.each(screens)("shows nothing the earlier %s menu hid (role, area, audience and switch rules are the registry's own)", (screen) => {
     // The Home activity feed was phone-only; the desktop now lists it under Home (founder direction).
     // The phone also lists the Volunteers views (teams, requests, availability) as pages of the Volunteers dropdown.
-    const added = screen === "desktop" ? ["homeActivity"] : ["volunteersTeams", "volunteersRequests", "volunteersAvailability"];
+    // Publish's Content list is new in the unified menu on both screens (founder's U03-06); it shows nothing its sources' own pages would not.
+    const added = screen === "desktop" ? ["homeActivity", "content"] : ["volunteersTeams", "volunteersRequests", "volunteersAvailability", "content"];
     for (const role of roles) for (const features of featureSets) {
       const before = new Set(oldIds(role, features, screen));
       const extra = newIds(role, features, screen).filter((id) => !before.has(id) && !added.includes(id));

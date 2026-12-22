@@ -10585,6 +10585,27 @@
     "views": "Website views",
     "noMatch": "Nothing matches."
   },
+  "ContentList": {
+    "title": "Content",
+    "search": "Search content…",
+    "filter": "Show",
+    "status": { "all": "All", "drafts": "Drafts", "scheduled": "Scheduled", "published": "Published" },
+    "states": { "draft": "Draft", "scheduled": "Scheduled", "sending": "Sending", "published": "Published", "partial": "Partly sent", "failed": "Failed", "cancelled": "Cancelled" },
+    "sources": { "post": "Social post", "email": "Newsletter", "article": "Article" },
+    "columns": { "title": "Title", "type": "Type", "status": "Status", "date": "Date" },
+    "failed": { "post": "Social posts couldn't be loaded.", "email": "Newsletters couldn't be loaded.", "article": "Articles couldn't be loaded." },
+    "loadFailed": "The list couldn't be loaded.",
+    "retry": "Try again",
+    "create": "Create",
+    "newPost": "New social post",
+    "newEmail": "New newsletter",
+    "newArticle": "New article",
+    "untitled": "Untitled",
+    "empty": "Nothing yet.",
+    "noMatch": "Nothing matches.",
+    "loadMore": "Load more",
+    "back": "Back"
+  },
   "Catalog": {
     "coursesTitle": "Courses",
     "phoneCaption": "{kind} · {visibility}",

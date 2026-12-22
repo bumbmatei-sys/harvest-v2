@@ -1989,3 +1989,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 ### Website screen (22 Dec 2026)
 
 No new kit item. Layout source: `nav-reference.html` (the Website tool screen). `src/components/website/website-hub.tsx` composes `PhoneListHead`, the shadcn `Input`, `ChipRow`, `ToolRows`, `PhoneMoreSheet` and `EmptyState`.
+
+### Publish Content list (22 Dec 2026)
+
+No new kit item and no new visual piece. `src/components/content/content-list.tsx` composes `PhoneListHead`, `ToolRows` with `AppTile`, `ChipRow`, `PhoneMoreSheet` and `PhoneSheet` on phones, and the shared `DataTable` (its status tabs), `StatusBadge` and `DropdownMenu` from 1024px.
