@@ -3785,7 +3785,8 @@
   "CommunityPage": {
     "rules": "Community rules",
     "closed": "Joining is by invitation only.",
-    "busy": "Too many requests. Try again in a minute."
+    "busy": "Too many requests. Try again in a minute.",
+    "open": "Open"
   },
   "JoinDialog": {
     "join": "Join",
@@ -15959,7 +15960,9 @@
         "product": "Resources",
         "note": "Notes",
         "prayer": "Prayers",
-        "reminder": "Reminders"
+        "reminder": "Reminders",
+        "bookmark": "Bookmarks",
+        "highlight": "Highlights"
       },
       "kind": {
         "course": "Course",
@@ -15967,7 +15970,9 @@
         "product": "Resource",
         "note": "Note",
         "prayer": "Prayer",
-        "reminder": "Reminder"
+        "reminder": "Reminder",
+        "bookmark": "Bookmark",
+        "highlight": "Highlight"
       },
       "continueLesson": "Continue lesson",
       "lessons": "{done} of {total} lessons",
@@ -16007,7 +16012,9 @@
         "unpinFailed": "Could not remove that pin. Try again.",
         "noMatch": "No matching pinned items",
         "listLabel": "Pinned items"
-      }
+      },
+      "fromBible": "Bible · {version}",
+      "bible": "From the Bible"
     },
     "help": {
       "title": "Help",

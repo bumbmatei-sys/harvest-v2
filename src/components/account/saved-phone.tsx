@@ -18,13 +18,14 @@ import { useApplicationSettings } from "@/components/personal/application-settin
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import type { SavedPin } from "@/components/account/saved-pins";
+import type { SavedVerse } from "@/lib/saved-verses";
 
 /** The course the person is part way through, for the "Continue lesson" card. */
 export type SavedResume = { slug: string; title: string; completed: number; lessons: number };
 
-const kinds = ["course", "community", "product", "note", "prayer", "reminder"] as const;
+const kinds = ["course", "community", "product", "bookmark", "highlight", "note", "prayer", "reminder"] as const;
 type Kind = (typeof kinds)[number];
-const tiles: Record<Kind, string> = { course: "learning", community: "communities", product: "docs", note: "notes", prayer: "prayer", reminder: "calendar" };
+const tiles: Record<Kind, string> = { course: "learning", community: "communities", product: "docs", bookmark: "bible", highlight: "bible", note: "notes", prayer: "prayer", reminder: "calendar" };
 const pinHref = { note: "/account/notes", prayer: "/account/prayer", reminder: "/account/calendar" } as const;
 type Entry = { key: string; kind: Kind; title: string; detail: string; text?: string; href: string; url: string; body: Record<string, string> };
 
@@ -32,7 +33,7 @@ type Entry = { key: string; kind: Kind; title: string; detail: string; text?: st
  * Saved on phones: the search, a chip per kind the person has saved, the lesson to continue, then every bookmark in one list. A row opens a sheet
  * with the item, a way to open it and Remove from Saved (the existing pins and saves routes; nothing is removed from the item itself).
  */
-export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items: readonly DiscoverRowItem[]; more: boolean; pins: readonly SavedPin[]; resume: SavedResume | null; discoverOpen: boolean }) {
+export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpen }: { verses?: readonly SavedVerse[]; items: readonly DiscoverRowItem[]; more: boolean; pins: readonly SavedPin[]; resume: SavedResume | null; discoverOpen: boolean }) {
   const t = useTranslations("AccountScreens.saved"), shell = useTranslations("ComponentsAppShell"), hrefOf = useListingHref();
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set()), [filter, setFilter] = useState<Kind | "all">("all"), [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(false);
@@ -41,6 +42,8 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
       href: hrefOf(item), url: "/api/discover/saves", body: { type: item.type, id: item.id } })),
     ...pins.map((pin): Entry => ({ key: `${pin.itemType}:${pin.itemId}`, kind: pin.itemType, title: pin.title.trim() || t("pins.untitled"), detail: t(`kind.${pin.itemType}`), text: pin.text?.trim() || undefined,
       href: pin.itemType === "note" ? pinHref.note : personalItemHref(pin.itemType, pin.itemId, pin.dueOn ?? null), url: "/api/account/pins", body: { itemType: pin.itemType, itemId: pin.itemId } })),
+    ...verses.map((verse): Entry => ({ key: `verse:${verse.id}`, kind: verse.kind, title: verse.title, detail: t("fromBible", { version: verse.version }), text: verse.text,
+      href: verse.href, url: "/api/account/bible/saved", body: { id: verse.id } })),
   ].filter((entry) => !removed.has(entry.key));
   const present = kinds.filter((kind) => entries.some((entry) => entry.kind === kind) || (kind === "course" && !!resume));
   const active = filter !== "all" && present.includes(filter) ? filter : "all";

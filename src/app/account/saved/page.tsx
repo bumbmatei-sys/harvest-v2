@@ -1,5 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
+import { bibleScreensEnabled } from "@/server/bible-mode";
+import { listBibleSaved } from "@/server/personal-bible";
+import { savedVerses } from "@/lib/saved-verses";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { searchDiscover } from "@/server/discover/public";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
@@ -30,7 +33,9 @@ export default async function Saved() {
   const session = await pageSession("personal"), t = await getTranslations("AccountScreens");
   const discoverOpen = discoverGateOpen();
   const db = getDb();
-  const [pins, page, courses, create] = await Promise.all([
+  const [verses, pins, page, courses, create] = await Promise.all([
+    // The Bible's bookmarks, highlights and reflections: the same records its own Saved tab reads.
+    bibleScreensEnabled() ? listBibleSaved(db, session.user.id) : Promise.resolve([]),
     // Pins point at notes, prayers and reminders: none are shown where those screens are closed.
     freeCatalogEnabled() ? listPersonalPins(db, session.user.id) : Promise.resolve([]),
     discoverOpen
@@ -56,7 +61,7 @@ export default async function Saved() {
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="mx-auto w-full max-w-2xl lg:max-w-none lg:space-y-6" data-account-screen="saved">
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("saved.title")}</h1>
-      <SavedItems items={page.items} more={page.next !== null} pins={serializedPins} discoverOpen={discoverOpen} notes={freeCatalogEnabled()}
+      <SavedItems verses={savedVerses(verses)} items={page.items} more={page.next !== null} pins={serializedPins} discoverOpen={discoverOpen} notes={freeCatalogEnabled()}
         resume={next ? { slug: next.slug, title: next.title, completed: next.completed, lessons: next.lessons } : null} />
     </div>
   </DiscoverFrame>;

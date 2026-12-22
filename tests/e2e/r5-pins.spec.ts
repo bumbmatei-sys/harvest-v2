@@ -139,4 +139,20 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await expect(pinned).toHaveCount(1);
   await expect(desktop.locator('[data-pin-row="prayer"]')).toBeVisible();
   await page.unroute("**/api/account/pins");
+
+  // A verse saved in the Bible is on Saved too: the same record, under its own chip.
+  const verse = await page.request.post("/api/account/bible/saved", { headers: { origin }, data: { kind: "highlight", version: "KJV", range: { book: "JHN", chapter: 3, verse: 16 }, color: "sage" } });
+  expect(verse.ok()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  const phone = page.locator("[data-saved-phone]");
+  await phone.getByRole("navigation", { name: "Saved filters" }).getByRole("button", { name: "Highlights" }).click();
+  await expect(phone.locator("[data-saved-row]")).toHaveCount(1);
+  await expect(phone.locator('[data-saved-row="highlight"]')).toContainText("John 3:16");
+  await phone.locator('[data-saved-row="highlight"]').click();
+  const sheet = page.locator("[data-saved-detail]");
+  await expect(sheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/bible?v=KJV&ref=JHN.3&verse=16");
+  await sheet.getByRole("button", { name: "Remove from Saved" }).click();
+  await expect(sheet).toBeHidden();
+  expect(((await (await page.request.get("/api/account/bible/saved")).json()) as { saved: unknown[] }).saved).toEqual([]);
 });

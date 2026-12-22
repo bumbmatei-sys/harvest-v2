@@ -15,3 +15,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 ## Staff review of reading plans
 
 No new kit items. `src/components/bible/staff-plan-review.tsx` composes the parts of the Discover staff review (DataTable, side panel on shadcn Sheet, ConfirmDialog, Field, EmptyState) in the shared StaffPageFrame.
+
+## Saved shows the Bible
+
+No new kit items: verse rows use the Saved screen rows and chips; desktop uses `SettingsList` link rows.
