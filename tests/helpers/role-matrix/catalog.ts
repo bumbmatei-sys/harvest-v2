@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  catalogItems, catalogLandings, catalogLessonAttachments, catalogLessons, catalogLevels, catalogReviews, catalogSections,
+  catalogItems, catalogLandings, catalogLessonAttachments, catalogLessons, catalogLevels, catalogReviews, catalogSections, readingPlans,
   discoverControls, discoverListings,
 } from "@/db/schema";
 import { saveLanding, saveReview } from "@/server/catalog-landing";
+import { createReadingPlan } from "@/server/reading-plans";
 import { createCatalogItem, enrolInCatalogItem, setCatalogState } from "@/server/free-catalog";
 import { areaCases, managers, readers, type MatrixCase, type MatrixFixture } from "./cases";
 
@@ -130,3 +131,18 @@ export const catalogCases: MatrixCase<Records>[] = [...areaCases<Records>("/cata
     },
   })),
 ];
+
+const planBody = { title: "Synthetic plan", description: "", days: [{ passages: [{ book: "JHN", chapter: 1 }] }] };
+const planManage = { staff: managers, grants: ["catalog", "manage"], denied: 403 } as const;
+const seededPlan = async ({ db, people }: MatrixFixture) => createReadingPlan(db, people.owner, people.tenant, planBody);
+// Reading plans share the Courses area.
+catalogCases.push(
+  { path: "/api/workspaces/[tenantId]/reading-plans", method: "GET", ...planManage, verify: (text) => expect(JSON.parse(text)).toHaveProperty("plans") },
+  { path: "/api/workspaces/[tenantId]/reading-plans", method: "POST", ...planManage, status: 201, tables: [readingPlans], prepare: () => ({ body: planBody }) },
+  { path: "/api/workspaces/[tenantId]/reading-plans/[planId]", method: "PUT", ...planManage, tables: [readingPlans],
+    prepare: async (fixture) => { const plan = await seededPlan(fixture); return { params: { planId: plan.id }, body: { ...planBody, version: plan.version } }; } },
+  { path: "/api/workspaces/[tenantId]/reading-plans/[planId]", method: "PATCH", ...planManage, tables: [readingPlans],
+    prepare: async (fixture) => { const plan = await seededPlan(fixture); return { params: { planId: plan.id }, body: { action: "submit", version: plan.version } }; } },
+  { path: "/api/workspaces/[tenantId]/reading-plans/[planId]", method: "DELETE", ...planManage, tables: [readingPlans],
+    prepare: async (fixture) => ({ params: { planId: (await seededPlan(fixture)).id } }) },
+);

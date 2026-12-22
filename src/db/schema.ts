@@ -5931,3 +5931,34 @@ export const ministryPlanChanges = pgTable("ministry_plan_changes", {
 }, (t) => [index("ministry_plan_changes_tenant_idx").on(t.tenantId, t.createdAt),
   check("ministry_plan_change_from", sql`${t.fromPlan} in ('free', 'starter', 'pro', 'organization')`),
   check("ministry_plan_change_to", sql`${t.toPlan} in ('free', 'starter', 'pro', 'organization')`)]);
+
+/** A ministry's reading plan (0275): the ministry edits `draft`; readers see `published`, set only by Harvest staff approval. Passage references only. */
+export const readingPlans = pgTable("reading_plans", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").defaultRandom().notNull(),
+  draft: jsonb("draft").notNull(),
+  status: text("status", { enum: ["draft", "submitted", "approved", "rejected", "suspended"] }).default("draft").notNull(),
+  published: jsonb("published"),
+  reviewReason: text("review_reason"),
+  version: integer("version").default(1).notNull(),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  unique("reading_plans_id").on(t.id),
+  check("reading_plans_status", sql`${t.status} in ('draft', 'submitted', 'approved', 'rejected', 'suspended') and ${t.version} > 0`),
+  check("reading_plans_size", sql`jsonb_typeof(${t.draft}) = 'object' and pg_column_size(${t.draft}) <= 262144`),
+]);
+/** The plans a person follows and the days they have read. Owner-only; no scores or streaks. */
+export const personalReadingPlans = pgTable("personal_reading_plans", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  planId: uuid("plan_id").notNull().references(() => readingPlans.id, { onDelete: "cascade" }),
+  done: integer("done").array().default(sql`'{}'`).notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.userId, t.planId] }),
+  check("personal_reading_plans_done", sql`cardinality(${t.done}) <= 366`),
+  index("personal_reading_plans_plan_idx").on(t.planId),
+]);
