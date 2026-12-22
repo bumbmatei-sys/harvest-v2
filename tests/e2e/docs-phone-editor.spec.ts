@@ -76,6 +76,25 @@ test("the phone keyboard row: a pressed button looks pressed, the link box keeps
   await expect(page.locator(".ProseMirror li strong")).toHaveText("Bring bread");
 });
 
+test("writing an article on a phone: the Save bar stays out of the keyboard row's way", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tenant = await workspace(page);
+  const article = await (await post(page, `/api/workspaces/${tenant}/blog/posts`)).json() as { id: string };
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/workspaces/${tenant}/blog/${article.id}`);
+    await page.locator("[data-blog-body] .ProseMirror").click();
+    await page.keyboard.type("Seed time");
+    const keys = page.locator("[data-docs-keyboard-bar]"), save = page.locator('[data-slot="sticky-save-bar"]');
+    await expect(keys).toBeVisible();
+    await expect(save).toHaveCount(1);
+    await expect(save, `save bar at ${width}`).toBeHidden();
+    await keys.getByRole("button", { name: "Close keyboard" }).click();
+    await expect(save, `save bar at ${width}`).toBeVisible();
+  }
+});
+
 test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard toolbar and insert drawer; desktop Share / Export", async ({ page }) => {
   test.setTimeout(600000);
   if (shots) await mkdir(shots, { recursive: true });
