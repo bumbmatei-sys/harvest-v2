@@ -32,6 +32,8 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
   // The currency starts as the newest gift's (as on the Gifts screen); the choice stays in view until that is known, or when there is no gift yet.
   const [currency, setCurrency] = useState("USD"), [fromLast, setFromLast] = useState(false), chosen = useRef(false);
   const [fund, setFund] = useState(""), [check, setCheck] = useState(false);
+  // Which field is on top is settled by whether the project list had arrived when the person first typed there, so it never changes under their fingers.
+  const [typedFund, setTypedFund] = useState(false), projectsOnTop = campaigns.length > 0 && !typedFund;
   // The service stores the method as free text: the usual four are offered, anything else is typed under Other.
   const [method, setMethod] = useState<Method>("cash"), [otherMethod, setOtherMethod] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(today), key = useRef(crypto.randomUUID());
@@ -85,11 +87,11 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
       </div>
     </QuickField>
     {/* Words already typed stay when the project list arrives later. */}
-    {campaigns.length > 0 && !fund
+    {projectsOnTop
       ? <QuickField id="qg-campaign" label={t("fund")}><NativeSelect id="qg-campaign" name="campaignId" defaultValue="" className="w-full">
           <NativeSelectOption value="">{t("noFund")}</NativeSelectOption>{campaigns.map((campaign) => <NativeSelectOption key={campaign.id} value={campaign.id}>{campaign.name}</NativeSelectOption>)}
         </NativeSelect></QuickField>
-      : <QuickField id="qg-fund" label={t("fund")}><Input id="qg-fund" name="fundName" value={fund} onChange={(event) => setFund(event.target.value)} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
+      : <QuickField id="qg-fund" label={t("fund")}><Input id="qg-fund" name="fundName" value={fund} onChange={(event) => { setTypedFund(true); setFund(event.target.value); }} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
     <div className="grid grid-cols-2 gap-[10px]">
       <QuickField id="qg-date" label={t("received")}><Input id="qg-date" name="giftDate" type="date" required defaultValue={date} /></QuickField>
       <QuickField id="qg-method" label={t("method")}>
@@ -107,7 +109,7 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
     <div hidden={!more} className="flex flex-col gap-[15px]">
       {fromLast && currencyField}
       {!person && <QuickField id="qg-name" label={giving("fields.supporterName")}><Input id="qg-name" name="supporterName" maxLength={120} autoComplete="off" /></QuickField>}
-      {campaigns.length > 0 && !fund && <QuickField id="qg-other-fund" label={giving("fields.fund")}><Input id="qg-other-fund" value={fund} onChange={(event) => setFund(event.target.value)} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
+      {projectsOnTop && <QuickField id="qg-other-fund" label={giving("fields.fund")}><Input id="qg-other-fund" name="fundName" value={fund} onChange={(event) => setFund(event.target.value)} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
     </div>
     {check && <Link href={`/workspaces/${tenantId}/giving/gifts`} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{t("openGifts")}</Link>}
     <Field orientation="horizontal" className="min-h-11">

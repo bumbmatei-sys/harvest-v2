@@ -16830,7 +16830,7 @@
     "otherMethod": "Other method",
     "methods": {
       "cash": "Cash",
-      "transfer": "Transfer",
+      "transfer": "Bank transfer",
       "check": "Check",
       "card": "Card",
       "other": "Other"
