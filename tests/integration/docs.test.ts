@@ -135,6 +135,20 @@ describe("docs", () => {
     expect((await listDocs(db(), owner, tenant, { q: "quokka" })).docs.map((d) => d.id)).toEqual([atTop.id]);
   });
 
+  it("waits for the save before this one: a change sent while leaving can overtake it", async () => {
+    const d = await createDoc(db(), member, tenant, { title: "Overtaken" });
+    const page = await getPage(db(), member, tenant, d.id, d.pageId);
+    const save = (version: number, subtitle: string) => updatePage(db(), member, tenant, d.id, d.pageId, { version, subtitle });
+    const later = save(page.version + 1, "second");
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await save(page.version, "first");
+    await expect(later).resolves.toMatchObject({ version: page.version + 2 });
+    expect((await getPage(db(), member, tenant, d.id, d.pageId)).subtitle).toBe("second");
+    // An old version is refused at once, and a version whose predecessor never arrives is refused in the end.
+    expect(await status(save(page.version, "stale"))).toBe(409);
+    expect(await status(save(page.version + 3, "gap"))).toBe(409);
+  });
+
   it("archives, trashes and restores; favourites are private to each person", async () => {
     const d = await createDoc(db(), member, tenant, { title: "Lifecycle" });
     await setAccess(db(), member, tenant, d.id, { visibility: "ministry", ministryAccess: "view" });
