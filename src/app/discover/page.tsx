@@ -5,6 +5,8 @@ import { communitiesEnabled } from "@/server/communities-mode";
 import { discoverGateOpen } from "@/server/discover/gate";
 import { loadDiscoverBrowse } from "@/server/discover/browse";
 import { optionalSession } from "@/server/page-session";
+import { getDb } from "@/db/client";
+import { freeCreateOptions } from "@/server/free-create";
 import { publicReadCharge } from "@/server/public-read-limit";
 import { filtersToParams, parseFilters } from "@/lib/discover-ui";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
@@ -39,8 +41,9 @@ export default async function DiscoverPage(props: Props) {
   // Phone (Harvest Mobile free app, M2, founder 4 Dec 2026): the free app's top bar (profile, the Discover pill, app search) and its dock (the type
   // pills above the bottom tabs); no big title (the h1 stays for screen readers), the search row first. Desktop keeps the brand header.
   const discoverHref = (type?: typeof discoverTypes[number]) => `/discover?${filtersToParams({ ...filters, type })}`.replace(/\?$/, "");
+  const create = user && unifiedNavEnabled() ? await freeCreateOptions(getDb(), user) : undefined;
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "discover", signedIn: session !== null, name: session?.user.name, returnTo: discoverHref(filters.type),
-    discover: { hrefs: { all: discoverHref(), community: discoverHref("community"), course: discoverHref("course"), product: discoverHref("product") }, active: filters.type ?? "all" } };
+    discover: { hrefs: { all: discoverHref(), community: discoverHref("community"), course: discoverHref("course"), product: discoverHref("product") }, active: filters.type ?? "all" }, create };
   return <DiscoverFrame signedIn={session !== null} tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-1 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>

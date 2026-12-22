@@ -117,6 +117,45 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${mode} axe`).toEqual([]);
     await page.screenshot({ path: `${dir}/ministry-home-390-${mode}.png` });
+    // The shell over the Home: the app grid, the account switcher, the account sheet and Customize Home.
+    for (const [name, open] of [
+      ["app-grid", () => page.locator("[data-app-dock]").getByRole("button", { name: "Open applications" }).click()],
+      ["switch-account", () => page.locator("[data-phone-identity]").click()],
+      ["your-account", () => page.locator("[data-phone-account]").click()],
+      ["customize-home", () => body.getByRole("button", { name: "Customize Home" }).last().click()],
+    ] as const) {
+      await open();
+      if (name === "app-grid") await expect(page.locator("[data-app-grid]")).toBeVisible(); else await expect(page.getByRole("dialog")).toBeVisible();
+      await settleForAxe(page);
+      const sheetResult = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      expect(sheetResult.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${mode} ${name} axe`).toEqual([]);
+      await page.screenshot({ path: `${dir}/${name}-390-${mode}.png` });
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
   }
   expect(errors).toEqual([]);
+});
+
+test("ministry app grid: no name is cut at the narrowest phones", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await expect(page.locator("[data-ministry-home-body]")).toBeVisible();
+  const tools = page.locator("[data-app-dock]").getByRole("button", { name: "Open applications" }), grid = page.locator("[data-app-grid]");
+  // The dock is drawn by the server: a tap before React has attached it does nothing.
+  await expect.poll(() => tools.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  for (const width of [390, 375, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await tools.click();
+    const labels = grid.locator("[data-app-label]");
+    await expect(labels.filter({ hasText: "Communities" })).toBeVisible();
+    const cut = await labels.evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth + 0.5 || node.scrollHeight > node.clientHeight + 1).map((node) => node.textContent));
+    expect(cut, `cut names at ${width}`).toEqual([]);
+    expect(await grid.evaluate((el) => el.scrollWidth <= el.clientWidth), `grid scrolls sideways at ${width}`).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(grid).toHaveCount(0);
+  }
 });
