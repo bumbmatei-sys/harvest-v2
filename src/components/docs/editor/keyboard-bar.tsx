@@ -28,6 +28,25 @@ export function KeyboardBar({ editor, onPlus }: { editor: Editor; onPlus: () => 
     view.addEventListener("resize", place); view.addEventListener("scroll", place);
     return () => { view.removeEventListener("resize", place); view.removeEventListener("scroll", place); };
   }, []);
+  // The line being typed stays above the row: the page gets room for the keyboard and the row, and scrolls when the cursor would go under them.
+  useEffect(() => {
+    const scroller = focused ? editor.view.dom.closest<HTMLElement>("[data-docs-scroll]") : null;
+    if (!scroller) return;
+    scroller.style.paddingBottom = `${offset + (bar.current?.offsetHeight ?? 0)}px`;
+    let frame = 0;
+    const follow = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!bar.current || editor.isDestroyed) return;
+        const under = editor.view.coordsAtPos(editor.state.selection.head).bottom + 8 - bar.current.getBoundingClientRect().top;
+        if (under > 0) scroller.scrollTop += under;
+      });
+    };
+    follow();
+    editor.on("selectionUpdate", follow); editor.on("update", follow);
+    window.addEventListener("resize", follow);
+    return () => { cancelAnimationFrame(frame); editor.off("selectionUpdate", follow); editor.off("update", follow); window.removeEventListener("resize", follow); scroller.style.paddingBottom = ""; };
+  }, [editor, focused, offset]);
   if (!focused) return null;
   return <div ref={bar} data-docs-keyboard-bar className="fixed inset-x-0 z-40 border-t bg-card pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] shadow-[0_-2px_8px_color-mix(in_srgb,var(--shadow-color,black)_8%,transparent)] lg:hidden"
     style={{ bottom: offset ? offset : "env(safe-area-inset-bottom)" }}>

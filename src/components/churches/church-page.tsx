@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { BioCover } from "@/components/link-in-bio/bio-header";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { sundayTime, VisitSheet } from "@/components/churches/visit-sheet";
 import { LazyChurchMap } from "@/components/churches/church-map-preview-lazy";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import { cn } from "@/lib/utils";
 import type { ChurchPageCard } from "@/server/home-church";
 
 export type ChurchPageData = {
+  following: boolean;
   church: ChurchPageCard & { logo: string | null; cover: string | null };
   communities: { id: string; slug: string; name: string; summary: string | null }[];
   events: PublicEvent[]; eventsHandle: string | null;
@@ -65,8 +67,9 @@ function ListSection({ title, rows, className }: { title: string; rows: Row[]; c
  * person; choosing another one replaces it after a question), and Serving only when they have a shift there or may assign people. Empty things are not shown.
  */
 export function ChurchPage({ data, currentHome }: { data: ChurchPageData; currentHome: { id: string; name: string } | null }) {
-  const t = useTranslations("ChurchPage"), bio = useTranslations("LinkInBio.public"), locale = useLocale(), router = useRouter();
+  const t = useTranslations("ChurchPage"), list = useTranslations("MyChurches"), bio = useTranslations("LinkInBio.public"), locale = useLocale(), router = useRouter();
   const { church, communities, events, eventsHandle, serving } = data;
+  const [following, setFollowing] = useState(data.following), [visit, setVisit] = useState(false);
   const [home, setHome] = useState(currentHome), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [choosing, setChoosing] = useState(false);
   const mine = home?.id === church.ministryId;
 
@@ -80,13 +83,22 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
     return true;
   }
 
+  async function follow() {
+    setBusy(true);
+    const response = await fetch("/api/account/churches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tenantId: church.ministryId, follow: !following }) }).catch(() => null);
+    setBusy(false);
+    if (!response?.ok) { notify.error(t("failed")); return; }
+    setFollowing(!following);
+    router.refresh();
+  }
+
   const fields = church.fields, place = church.locations[0];
   const destination: Destination | null = place ? { name: church.name, address: addressLine(place),
     pin: place.latitude != null && place.longitude != null ? { latitude: place.latitude, longitude: place.longitude } : null } : null;
   function directions() {
     const platform = mapsPlatform(navigator.userAgent, navigator.maxTouchPoints);
     if (platform === "apple") setChoosing(true);
-    else if (platform === "android") window.location.href = geoLink(destination!);
+    else if (platform === "android") window.location.assign(geoLink(destination!));
     else window.open(googleMapsLink(destination!), "_blank", "noopener,noreferrer");
   }
 
@@ -131,18 +143,26 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
       </div>
     </div>
 
-    <div className="mx-auto w-full max-w-sm space-y-2">
+    {/* Stacked on a phone; from 1024px Directions and the home church choice sit side by side, equal widths, centred. */}
+    <div className={cn("mx-auto w-full max-w-sm space-y-2", destination && "lg:grid lg:max-w-xl lg:items-center lg:gap-2 lg:space-y-0 [&>*]:lg:min-w-0", destination && (church.listed || following || mine ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" : "lg:grid-cols-2"))} data-church-primary="">
       {destination && <Button type="button" className={tall} onClick={directions}><Navigation aria-hidden="true" />{t("directions")}</Button>}
-      {mine
-        ? <div className="flex items-center justify-center gap-1 text-sm text-muted-foreground">
-          <Check aria-hidden="true" className="size-4" /><p>{t("yourHome")}</p>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("more")} disabled={busy}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}>{t("removeHome")}</DropdownMenuItem></DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        : <Button type="button" variant="outline" className={tall} disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button>}
+      {/* The home church choice; following, a visit and removal are in the ••• menu. */}
+      <div className={cn("flex items-center justify-center gap-2", destination && "lg:contents")}>
+        {mine
+          ? <p className="flex min-h-12 flex-1 items-center justify-center gap-1.5 text-sm text-muted-foreground"><Check aria-hidden="true" className="size-4" />{t("yourHome")}</p>
+          : <Button type="button" variant="outline" className="min-h-12 flex-1" disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button>}
+        {/* Following is only for churches in the directory. */}
+        {(church.listed || following || mine) && <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="size-12 shrink-0" aria-label={t("more")} disabled={busy}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {(church.listed || following) && <DropdownMenuItem className="min-h-11" onSelect={() => void follow()}>{list(following ? "unfollow" : "follow")}</DropdownMenuItem>}
+            <DropdownMenuItem className="min-h-11" onSelect={() => setVisit(true)}>{list("planVisit")}</DropdownMenuItem>
+            {mine && <DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}>{t("removeHome")}</DropdownMenuItem>}
+          </DropdownMenuContent>
+        </DropdownMenu>}
+      </div>
     </div>
+    <VisitSheet open={visit} onOpenChange={setVisit} church={church.name} time={sundayTime(services, lines)} />
     <ConfirmDialog tone="neutral" open={asking} onOpenChange={setAsking} title={t("replaceTitle", { name: church.name })} description={t("replaceDescription", { current: home?.name ?? "" })}
       confirmLabel={t("replace")} cancelLabel={t("cancel")} onConfirm={async () => { if (!await send("PUT")) return t("failed"); }} />
     {destination && <PhoneSheet open={choosing} onOpenChange={setChoosing}>

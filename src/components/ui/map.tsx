@@ -140,6 +140,8 @@ function MapMarker({ longitude, latitude, children, onDragEnd, ...options }: Map
     const stop = (event: MouseEvent) => event.stopPropagation();
     marker.on("dragend", moved);
     marker.addTo(map);
+    // A pin with its own button inside: the wrapper must not announce itself as a second control around it.
+    if (!marker.isDraggable()) for (const name of ["role", "aria-label", "tabindex"]) marker.getElement().removeAttribute(name);
     marker.getElement().addEventListener("click", stop);
     return () => {
       marker.off("dragend", moved);

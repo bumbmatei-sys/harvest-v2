@@ -1,8 +1,8 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { homeChurches } from "../db/schema";
+import { churchFollows, homeChurches } from "../db/schema";
 import type { Service } from "../lib/ministry-profile";
 import { message } from "../i18n/messages";
 import { churchDirectoryListingEnabled } from "./church-directory";
@@ -73,5 +73,6 @@ export async function churchPage(db: Database, userId: string, rawTenant: string
     db.execute<{ handle: string | null }>(sql`select public.ministry_address(${tenant.data}::uuid) as handle`).then(({ rows }) => rows[0].handle),
   ]);
   const events = address ? await publicMinistryEvents(db, address).catch(nothing([])) : [];
-  return { church: { ...church, logo: logo(church), cover: church.hasCover ? image(church, "cover") : null }, communities, events, eventsHandle: events.length ? address : null, serving: await serving(db, userId, tenant.data) };
+  const following = (await withUser(db, userId, (tx) => tx.select({ id: churchFollows.tenantId }).from(churchFollows).where(and(eq(churchFollows.userId, userId), eq(churchFollows.tenantId, tenant.data))))).length > 0;
+  return { following, church: { ...church, logo: logo(church), cover: church.hasCover ? image(church, "cover") : null }, communities, events, eventsHandle: events.length ? address : null, serving: await serving(db, userId, tenant.data) };
 }

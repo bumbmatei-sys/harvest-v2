@@ -5422,7 +5422,7 @@ export const ministryLocations = pgTable("ministry_locations", {
   postalCode: text("postal_code"),
   country: text("country").notNull(),
   serviceTimes: jsonb("service_times").$type<string[]>().notNull().default([]),
-  // Services with a day (1 Monday to 7 Sunday), a local time and a name (0293). The free lines above stay readable.
+  // Services with a day (1 Monday to 7 Sunday), a local time and a name (0284). The free lines above stay readable.
   services: jsonb("services").$type<{ day: number; time: string; name: string }[]>().notNull().default([]),
   primary: boolean("is_primary").notNull().default(false),
   visibility: text("visibility", { enum: ["public", "members", "staff"] }).notNull().default("staff"),
@@ -6002,7 +6002,7 @@ export const ministerProfiles = pgTable("minister_profiles", {
   index("minister_profiles_listed").on(t.visibility, t.country).where(sql`${t.visibility} <> 'hidden' and not ${t.paused}`),
 ]);
 
-/** A person's one home church (0277): private to them. Rows are written only by `home_church_set()`, which checks they may choose that church. */
+/** A person's one home church (0283): private to them. Rows are written only by `home_church_set()`, which checks they may choose that church. */
 export const homeChurches = pgTable("home_churches", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),

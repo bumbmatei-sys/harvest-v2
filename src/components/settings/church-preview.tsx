@@ -19,7 +19,7 @@ function pageData(tenantId: string, name: string, draft: MinistryPageDraft, logo
       locations: draft.locations.filter((place) => place.visibility === "public").map((place) => ({ name: place.name, address1: place.address1, address2: place.address2 || null, city: place.city,
         region: place.region || null, postalCode: place.postalCode || null, country: place.country, serviceTimes: place.serviceTimes.filter((line) => line.trim()),
         services: place.services.filter(serviceReady).map(({ day, time, name: service }) => ({ day, time, name: service })), latitude: null, longitude: null })) },
-    communities: [], events: [], eventsHandle: null, serving: { shifts: [], canAssign: false },
+    communities: [], events: [], following: false, eventsHandle: null, serving: { shifts: [], canAssign: false },
   };
 }
 
