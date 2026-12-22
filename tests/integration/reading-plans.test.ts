@@ -12,7 +12,7 @@ import {
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let people: Awaited<ReturnType<typeof seedPeople>>;
-const staff = "rp-staff", reader = "rp-reader";
+const staff = "rp-staff", admin = "rp-platform-admin", reader = "rp-reader";
 const plan = (title = "Seven days in John", days = 2) => ({ title, description: "A synthetic plan.",
   days: Array.from({ length: days }, (_, index) => ({ passages: [{ book: "JHN", chapter: index + 1 }], note: index ? undefined : "Start here." })) });
 const status = (promise: Promise<unknown>) => promise.then(() => 200, (e: { status?: number; name?: string }) => e.status ?? (e.name === "ZodError" ? 400 : 500));
@@ -21,8 +21,9 @@ beforeAll(async () => {
   noNetwork();
   f = await testDatabase({ migrationOwner: true });
   people = await seedPeople(f, "rp");
-  for (const user of [staff, reader]) await f.admin.query("insert into users(id,name,email) values ($1,$1,$2)", [user, user + "@example.invalid"]);
+  for (const user of [staff, admin, reader]) await f.admin.query("insert into users(id,name,email) values ($1,$1,$2)", [user, user + "@example.invalid"]);
   await f.admin.query("select public.platform_staff_grant($1,'reviewer','test')", [staff]);
+    await f.admin.query("select public.platform_staff_grant($1,'admin','test')", [admin]);
 }, 240_000);
 afterAll(async () => { vi.restoreAllMocks(); await f?.close(); });
 
@@ -122,10 +123,13 @@ describe("moderation, followers and history", () => {
     expect(await status(submitReadingPlan(f.db, people.owner, people.tenant, made.id, { version: (await mine(made.id)).version }))).toBe(409);
     expect(await status(withdrawReadingPlan(f.db, people.owner, people.tenant, made.id))).toBe(409);
     expect(await status(decideReadingPlan(f.db, people.owner, made.id, { decision: "reinstate" }))).toBe(404);
-    expect(await decideReadingPlan(f.db, staff, made.id, { decision: "reinstate" })).toEqual({ status: "draft" });
+    // A reviewer may stop a plan at once; only an admin may lift that.
+    expect(await status(decideReadingPlan(f.db, staff, made.id, { decision: "reinstate" }))).toBe(404);
+    expect(await mine(made.id)).toMatchObject({ status: "suspended", published: null });
+    expect(await decideReadingPlan(f.db, admin, made.id, { decision: "reinstate" })).toEqual({ status: "draft" });
     expect(await status(getPublishedReadingPlan(f.db, made.id))).toBe(404);
     expect(await status(submitReadingPlan(f.db, people.owner, people.tenant, made.id, { version: (await mine(made.id)).version }))).toBe(200);
-    expect(await status(decideReadingPlan(f.db, staff, made.id, { decision: "reinstate" }))).toBe(409);
+    expect(await status(decideReadingPlan(f.db, admin, made.id, { decision: "reinstate" }))).toBe(409);
   });
 
   it("tells the ministry how many people follow, and writes each change to its audit log", async () => {
