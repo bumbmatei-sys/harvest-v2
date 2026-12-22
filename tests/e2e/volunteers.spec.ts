@@ -290,6 +290,10 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await expect(anaPhone.locator('[data-team-row="Welcome team"]')).toBeVisible();
   await expect(anaPhone.locator("[data-team-count]")).toHaveCount(0);
   await audit(anaPhone, "vol-390-member-teams", true);
+  // The phone rota's count is read out, not drawn across the search bar.
+  await anaPhone.goto(`${base}?tab=rota&day=${day}`);
+  await hydrated(anaPhone);
+  if (unifiedNavOn) expect((await anaPhone.locator("[data-phone-count] > span").boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
   await anaPhone.context().close();
 
   // A project's team shows here read only, with the way to its project.
