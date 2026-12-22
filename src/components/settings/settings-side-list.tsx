@@ -14,7 +14,9 @@ import { cn } from "@/lib/utils";
 export const rowKey = (row: { id: string; soon?: true; open?: string; href?: string; run?: () => void }) => row.soon ? `help/soon/${row.id}` : row.open ?? null;
 
 const line = "flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-start text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-9";
-const quiet = "text-muted-foreground hover:bg-muted/70 hover:text-foreground";
+const quiet = "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground";
+/** The open row takes the same darker fill as the open item in the app's own side menu. */
+const on = "bg-sidebar-accent text-sidebar-accent-foreground";
 
 /**
  * The desktop side list: the phone Settings list's own rows, grouped and in its order, so nothing is one level deeper on a wide screen. The arrow keys,
@@ -46,9 +48,9 @@ export function SettingsSideList({ sections, view, shell, current, onSelect }: {
         <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">{group.label}</p>
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {group.rows.map((row) => {
-            const key = rowKey(row), inside = <><row.icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{row.label}</span></>;
+            const key = rowKey(row), inside = <><row.icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{row.id === "locations" ? t("rootRows.locationsShort") : row.label}</span></>;
             return <li key={row.id}>
-              {key !== null ? <button type="button" data-section={key} tabIndex={key === stop ? 0 : -1} aria-current={key === marked ? "page" : undefined} onClick={() => onSelect(key)} className={cn(line, key === marked ? "bg-muted text-foreground" : quiet)}>{inside}</button>
+              {key !== null ? <button type="button" data-section={key} tabIndex={key === stop ? 0 : -1} aria-current={key === marked ? "page" : undefined} onClick={() => onSelect(key)} className={cn(line, key === marked ? on : quiet)}>{inside}</button>
                 : "href" in row ? <Link href={row.href} prefetch={false} className={cn(line, quiet)}>{inside}</Link>
                   : <button type="button" disabled={shell.signingOut} onClick={() => setLeaving(true)} className={cn(line, quiet)}>{inside}</button>}
             </li>;

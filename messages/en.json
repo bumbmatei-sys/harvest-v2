@@ -7096,7 +7096,8 @@
         "data/danger": "danger zone transfer ownership export delete",
         "help/soon": "coming soon",
         "ministry/church": "church profile pastor services denomination public"
-      }
+      },
+      "results": "Matching settings"
     },
     "panels": {
       "communityNotices": "Community notifications",
@@ -7192,7 +7193,8 @@
       "apps": "Connected applications",
       "purchases": "Purchases and receipts",
       "legal": "Terms and privacy",
-      "about": "About Harvest"
+      "about": "About Harvest",
+      "locationsShort": "Locations"
     },
     "linked": "{count} linked",
     "rootGroups": {
