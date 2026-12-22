@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, isNull, lte, or, sql } from "drizzle-orm";
 import { checkCapacity, checkNewCommunityMember } from "./plans";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -50,8 +50,12 @@ const revokeInput = z.object({}).strict();
 const addressLockViolation = (error: unknown) => [(error as { cause?: { constraint?: string } })?.cause?.constraint, (error as { constraint?: string })?.constraint].includes("community_address_locked");
 const uniqueViolation = (error: unknown) => (error as { cause?: { code?: string } })?.cause?.code === "23505" || (error as { code?: string })?.code === "23505";
 
+// Every column the owner-side reads and writes may return. memberCount (0268) stays out: the row holds the exact number, and a count of 1 to 4 is
+// withheld even from owners. Read it only through activeMemberCounts.
+const { memberCount, ...communityColumns } = getTableColumns(communities);
+void memberCount;
 async function ownCommunity(tx: Transaction, tenantId: string, communityId: string) {
-  const [row] = await tx.select().from(communities).where(and(eq(communities.tenantId, tenantId), eq(communities.id, communityId)));
+  const [row] = await tx.select(communityColumns).from(communities).where(and(eq(communities.tenantId, tenantId), eq(communities.id, communityId)));
   if (!row) throw new AccessError(404, message("Errors.communityNotFound"));
   return row;
 }
@@ -63,7 +67,7 @@ export async function createCommunity(db: Database, userId: string, workspace: s
       const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(communities).where(eq(communities.tenantId, tenantId));
       if (n >= communityLimit) throw new AccessError(409, message("Errors.communityDraftLimit"));
       await checkCapacity(tx, tenantId, "communities", 1);
-      const [row] = await tx.insert(communities).values({ tenantId, slug: input.slug, name: input.name, tagline: input.tagline ?? null, createdBy: userId }).returning();
+      const [row] = await tx.insert(communities).values({ tenantId, slug: input.slug, name: input.name, tagline: input.tagline ?? null, createdBy: userId }).returning(communityColumns);
       await checkNewCommunityMember(tx, tenantId, userId);
       await tx.insert(communityMemberships).values({ tenantId, communityId: row.id, userId, role: "owner", status: "active", joinedAt: new Date() });
       // Every community starts with a "General" forum category (PR 4b).
@@ -77,10 +81,10 @@ export async function createCommunity(db: Database, userId: string, workspace: s
   }
 }
 
-/** The ministry's communities with every column, memberCount (active members, 0268) included. */
+/** The ministry's communities. */
 export function listCommunities(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, z.uuid().parse(workspace), "communities:read", (tx, tenantId) =>
-    tx.select().from(communities).where(eq(communities.tenantId, tenantId)).orderBy(communities.createdAt));
+    tx.select(communityColumns).from(communities).where(eq(communities.tenantId, tenantId)).orderBy(communities.createdAt));
 }
 
 /**
@@ -125,7 +129,7 @@ export async function updateCommunity(db: Database, userId: string, workspace: s
     const bumps = { ...(changed(changes.rulesList, current.rulesList) ? { rulesVersion: current.rulesVersion + 1 } : {}),
       ...(changed(changes.joinQuestions, current.joinQuestions) ? { questionsVersion: current.questionsVersion + 1 } : {}) };
     const [row] = await tx.update(communities).set({ ...changes, ...bumps, version: version + 1, updatedAt: new Date() })
-      .where(and(eq(communities.tenantId, tenantId), eq(communities.id, id), eq(communities.version, version))).returning();
+      .where(and(eq(communities.tenantId, tenantId), eq(communities.id, id), eq(communities.version, version))).returning(communityColumns);
     if (!row) throw new AccessError(409, message("Errors.communityChanged"));
     await syncListing(tx, tenantId, id);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "community.update", targetId: id, metadata: { fields: Object.keys(changes).sort().join(",") } });
@@ -224,7 +228,7 @@ export async function publishCommunity(db: Database, userId: string, workspace: 
     if (current.version !== version) throw new AccessError(409, message("Errors.communityChanged"));
     if (current.status === "archived" || (published && !readyToPublish(current))) throw new AccessError(409, message("Errors.communityNotReady"));
     const [row] = await tx.update(communities).set({ status: published ? "published" : "draft", version: version + 1, updatedAt: new Date() })
-      .where(and(eq(communities.tenantId, tenantId), eq(communities.id, id), eq(communities.version, version))).returning();
+      .where(and(eq(communities.tenantId, tenantId), eq(communities.id, id), eq(communities.version, version))).returning(communityColumns);
     if (!row) throw new AccessError(409, message("Errors.communityChanged"));
     await syncListing(tx, tenantId, id);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: published ? "community.publish" : "community.unpublish", targetId: id });
