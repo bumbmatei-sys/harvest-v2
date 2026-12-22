@@ -1,0 +1,4 @@
+/* The attribution and its button follow the theme (the library draws them white). The extra selector outranks the library's own sheet, whichever loads last. */
+[data-map] .maplibregl-ctrl.maplibregl-ctrl-attrib { background-color: var(--card); color: var(--card-foreground); }
+[data-map] .maplibregl-ctrl.maplibregl-ctrl-attrib a { color: var(--card-foreground); }
+:root[data-theme="dark"] [data-map] .maplibregl-ctrl-attrib-button { filter: invert(1); }

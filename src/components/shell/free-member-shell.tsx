@@ -22,12 +22,20 @@ let servesThisVisit: boolean | null = null;
 function useServes(open: boolean) {
   const [serves, setServes] = React.useState(false);
   React.useEffect(() => {
-    if (!open || !window.matchMedia("(min-width: 1024px)").matches) return;
-    if (servesThisVisit !== null) { queueMicrotask(() => setServes(servesThisVisit === true)); return; }
-    const controller = new AbortController();
-    void fetch("/api/account/serving", { cache: "no-store", signal: controller.signal }).then((response) => (response.ok ? response.json() : null))
-      .then((shifts: { status: string }[] | null) => { if (!shifts) return; servesThisVisit = shifts.some((shift) => shift.status !== "recent"); setServes(servesThisVisit); }).catch(() => undefined);
-    return () => controller.abort();
+    if (!open) return;
+    const wide = window.matchMedia("(min-width: 1024px)"), controller = new AbortController();
+    let asked = false;
+    // A window widened to the rail's size asks then.
+    const ask = () => {
+      if (!wide.matches || asked) return;
+      asked = true;
+      if (servesThisVisit !== null) { setServes(servesThisVisit); return; }
+      void fetch("/api/account/serving", { cache: "no-store", signal: controller.signal }).then((response) => (response.ok ? response.json() : null))
+        .then((shifts: { status: string }[] | null) => { if (!shifts) return; servesThisVisit = shifts.some((shift) => shift.status !== "recent"); setServes(servesThisVisit); }).catch(() => undefined);
+    };
+    queueMicrotask(ask);
+    wide.addEventListener("change", ask);
+    return () => { wide.removeEventListener("change", ask); controller.abort(); };
   }, [open]);
   return serves;
 }
