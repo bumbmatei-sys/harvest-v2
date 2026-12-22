@@ -387,6 +387,13 @@
     "navSections": "In this section",
     "navChoosePage": "{page}, choose a page",
     "phoneMoreActions": "More actions",
+    "toolRows": {
+      "all": "All",
+      "recent": "Recent",
+      "favorites": "Favorites",
+      "filter": "Filter: {name}",
+      "options": "More options for {name}"
+    },
     "phoneApps": {
       "home": "Home",
       "inbox": "Inbox",
