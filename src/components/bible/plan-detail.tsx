@@ -1,15 +1,14 @@
-/** Harvest-owned composition, no kit code of its own: the shared PhoneDetailHeader, shadcn Item, Button, DropdownMenu, Toggle and Progress. Notes: docs/ui-sources.md. */
+/** Harvest-owned composition, no kit code of its own: the shared PhoneDetailHeader, shadcn Item, Button, Toggle and Progress, and the shared PhoneMoreSheet. Notes: docs/ui-sources.md. */
 "use client";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, CircleCheck, Ellipsis } from "lucide-react";
+import { Check, CircleCheck, CircleStop } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
 import { Toggle } from "@/components/ui/toggle";
@@ -46,10 +45,9 @@ export function PlanDetail({ planId, plan, signedIn, following, done: initial }:
     if (saved?.done) setDone(saved.done);
   }
 
-  const menu = followed ? <DropdownMenu modal={false}>
-    <DropdownMenuTrigger asChild><PhoneRoundButton label={t("options")} disabled={busy}><Ellipsis aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="min-w-52"><DropdownMenuItem className="min-h-11" onSelect={() => void follow(false)}>{t("stop")}</DropdownMenuItem></DropdownMenuContent>
-  </DropdownMenu> : null;
+  // The shared ••• sheet, here on every width (the reader pages have no list header to carry it).
+  const menu = followed ? <PhoneMoreSheet title={t("options")} label={t("options")} className="flex lg:flex"
+    actions={[{ id: "stop", label: t("stop"), icon: CircleStop, onSelect: () => { if (!busy) void follow(false); } }]} /> : null;
 
   return <div className="mx-auto w-full max-w-2xl space-y-4" data-reading-plan="">
     <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push("/bible/plans")} action={menu} /></div>
@@ -80,7 +78,7 @@ export function PlanDetail({ planId, plan, signedIn, following, done: initial }:
           </li>)}</ul>
         </ItemContent>
         {/* Read: filled in the primary colour with a tick. Open: an empty circle. */}
-        {followed && <Toggle variant="outline" className="size-11 shrink-0 rounded-full data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+        {followed && <Toggle variant="outline" className="size-11 shrink-0 rounded-full border-[1.5px] border-muted-foreground/80 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
           pressed={done.includes(index + 1)} disabled={busy} aria-label={t("dayRead", { number: index + 1 })} onPressedChange={(next) => void mark(index + 1, next)}>
           {done.includes(index + 1) && <Check aria-hidden="true" className="size-5" />}</Toggle>}
       </Item></li>)}

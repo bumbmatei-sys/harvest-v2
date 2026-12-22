@@ -102,7 +102,7 @@ test("reading plans: browse, follow, tick off a day and stop", async ({ page }) 
   await audit(page, "plans-following");
   await page.getByRole("link", { name: new RegExp(title) }).click();
   await page.getByRole("button", { name: "Plan options" }).click();
-  await page.getByRole("menuitem", { name: "Stop following" }).click();
+  await page.getByRole("button", { name: "Stop following" }).click();
   await expect(page.getByRole("button", { name: "Follow this plan" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Day \d read$/ })).toHaveCount(0);
 });

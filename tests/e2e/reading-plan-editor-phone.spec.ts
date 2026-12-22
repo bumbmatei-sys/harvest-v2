@@ -124,4 +124,7 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await page.goto(`/workspaces/${tenant}/reading-plans`);
   await expect(page.getByRole("link", { name: /Walk with John/ })).toBeVisible();
   await audit(page, "plan-admin-list");
+  // The count line sits below the header band, not on its edge.
+  const count = await page.locator("[data-phone-count]").boundingBox(), search = await page.getByRole("searchbox", { name: "Search plans" }).boundingBox();
+  expect(count!.y).toBeGreaterThan(search!.y + search!.height);
 });
