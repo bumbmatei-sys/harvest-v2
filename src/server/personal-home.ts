@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database } from "../db/client";
 import { userProfiles } from "../db/schema";
 import { personalAppIds, personalGroupIds, type PersonalAppId, type PersonalGroupId } from "../lib/phone-apps";
+import { requireAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
 /**
@@ -28,6 +29,7 @@ export async function getPersonalHome(db: Database, user: string): Promise<Perso
 export async function savePersonalHome(db: Database, user: string, body: unknown): Promise<PersonalHome> {
   const input = personalHomeInput.parse(body);
   return withUser(db, user, async (tx) => {
+    await requireAccount(tx, user);
     const set = { ...(input.favorites ? { personalFavorites: input.favorites } : {}), ...(input.collapsedGroups ? { personalCollapsedGroups: input.collapsedGroups } : {}), updatedAt: new Date() };
     await tx.insert(userProfiles).values({ userId: user, ...set }).onConflictDoUpdate({ target: userProfiles.userId, set });
     const [row] = await tx.select({ favorites: userProfiles.personalFavorites, collapsedGroups: userProfiles.personalCollapsedGroups }).from(userProfiles).where(eq(userProfiles.userId, user));
