@@ -42,7 +42,9 @@ export function FreePhoneHeader(props: FreePhoneProps) {
   const model = resolveCompactPhone({ mode: "personal", nav, search });
   const active = model.active ?? null, group = [...model.fixed, ...model.tools].find((item) => item.id === active);
   // The open app's own label (My communities, not the ministry grid's Communities).
-  const drawn = personalApps(model, props.returnTo, props.apps), label = [...drawn.fixed, ...drawn.apps].find((app) => app.id === active)?.label ?? active;
+  const drawn = personalApps(model, props.returnTo, props.apps);
+  // A screen outside the menu's own pages (Churches, Prayer, Calendar, Connect) is named by the app it belongs to, so the header is never just the arrow.
+  const label = [...drawn.fixed, ...drawn.apps].find((app) => app.id === active)?.label ?? active ?? [...drawn.fixed, ...drawn.apps].find((app) => app.active)?.label;
   const pages = group?.pages ?? [];
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
     <PersonalHeaderRow home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
