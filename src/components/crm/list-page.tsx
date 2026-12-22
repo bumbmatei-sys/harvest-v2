@@ -21,6 +21,7 @@ import { RecordGrid, type GridColumn, type GridRow } from "./record-grid";
 import { RecordPagination } from "./record-pagination";
 import { ListViewOptions, PhoneFilterRow, PhoneViewRows, type ViewSummary } from "./view-menu";
 import type { PeopleTag } from "@/lib/people-chips";
+import type { PersonPeekRights } from "./person-peek";
 
 /** False when a page passes only permission-filtered-out actions (a fragment of `false`), so the phone overflow button is not shown empty. */
 function hasContent(node: React.ReactNode): boolean {
@@ -29,7 +30,7 @@ function hasContent(node: React.ReactNode): boolean {
 }
 
 /** The shared People / Companies / Audience list (founder, 17 Dec 2026, "People screen layout"): one card with the header row, a toolbar (saved lists as tabs, search, filter, columns, sort), the table or the empty state inside the frame, and the page controls and privacy line in the footer. Below lg the phone list order applies (PhoneListHead). */
-export async function ListPage({ tenantId, objectType, title, total, page, create, actions, emptyImport, viewOnly, notice, state, viewId, query, parts, related, views, current, modified, writable, rows, copy, sourceAccess = false, basePath, lens, toolbarExtra, peopleTags, followUps }: {
+export async function ListPage({ tenantId, objectType, title, total, page, create, actions, emptyImport, viewOnly, notice, state, viewId, query, parts, related, views, current, modified, writable, rows, copy, sourceAccess = false, basePath, lens, toolbarExtra, peopleTags, followUps, personPeek }: {
   tenantId: string; objectType: ObjectType; title: string; total: number; page: number; create: React.ReactNode;
   /** Extra header actions (CRM-06 import and export), already permission-filtered by the page. */
   actions?: React.ReactNode;
@@ -37,6 +38,7 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
   emptyImport?: React.ReactNode;
   /** HC-06C: the caller may use source rules (owner/admin). */
   sourceAccess?: boolean;
+  /** People on the unified phone: rows open the person sheet. */ personPeek?: PersonPeekRights;
   /** A lens over the same list (the newsletter Audience): its own route, label, header strip and a toolbar slot inside the list state. */
   basePath?: string; lens?: React.ReactNode; toolbarExtra?: React.ReactNode;
   /** The People list (founder, 4 Dec 2026): the phone chips show All, these tags and Starred; the saved views move into the More menu. */
@@ -90,7 +92,7 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
             phoneCount={<span data-phone-count className="ms-1 whitespace-nowrap text-xs text-muted-foreground lg:hidden [[data-unified-phone]_&]:sr-only">{countLabel}</span>} />
         </div>
         <ListResults>
-          {rows.length ? <RecordGrid tenantId={tenantId} objectType={objectType} columns={parts.gridColumns} rows={rows} density={state.density} label={title} nameLabel={t("name")} writable={writable} />
+          {rows.length ? <RecordGrid tenantId={tenantId} objectType={objectType} columns={parts.gridColumns} rows={rows} density={state.density} label={title} nameLabel={t("name")} writable={writable} personPeek={personPeek} />
             : <div data-crm-empty=""><EmptyState solid className="min-h-[280px] lg:rounded-none lg:border-0 lg:border-t" illustration={filtered ? "emptySearch" : objectType === "person" ? "emptyPeople" : "emptyList"} headingLevel={2} title={filtered ? copy.noMatch : page > 1 ? copy.pageEmpty : copy.emptyTitle}
               description={filtered ? t("tryAnotherSearchOrRemoveFilters") : page > 1 ? t("returnToTheFirstPage") : copy.emptyDescription}
               action={filtered || page > 1 ? <Button variant="outline" asChild><Link href={base}>{t("resetView")}</Link></Button> : writable ? create : undefined}

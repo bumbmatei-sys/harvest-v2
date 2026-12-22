@@ -132,6 +132,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await expect(main.locator("[data-phone-rows] li", { hasText: "Andrei Pop" }).getByRole("button", { name: "Remove star from Andrei Pop" })).toBeVisible();
   // Consent stays on the person page.
   await main.locator("[data-phone-rows] li", { hasText: "Elena Radu" }).getByRole("link").click();
+  if (unifiedNavOn) await page.locator("[data-person-sheet] [data-person-card]").click();
   await expect(main.getByRole("heading", { level: 1, name: "Elena Radu" })).toBeVisible();
   const consent = main.getByRole("navigation", { name: "Record sections" }).getByRole("button", { name: "Consent history" });
   await consent.click();

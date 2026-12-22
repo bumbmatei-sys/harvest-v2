@@ -6274,6 +6274,7 @@
     },
     "thread": {
       "label": "Conversation",
+      "openFull": "Open full conversation",
       "back": "Back to conversations",
       "selectTitle": "Select a conversation",
       "select": "Choose one from the list to read it here.",
@@ -16764,6 +16765,9 @@
     "followUpRowNote": "Set a reminder",
     "giftRow": "Record gift",
     "giftRowNote": "Add to Finance",
+    "emailRow": "Send email",
+    "noteRow": "Add note",
+    "noteRowNote": "Record a conversation",
     "date": "Date",
     "time": "Time",
     "done": "Done",

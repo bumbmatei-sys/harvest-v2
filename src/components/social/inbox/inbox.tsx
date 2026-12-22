@@ -15,6 +15,10 @@ import { InboxFilters, type SidebarView } from "@/components/social/inbox/inbox-
 import { InboxList, type ListView } from "@/components/social/inbox/inbox-list";
 import { InboxSettings } from "@/components/social/inbox/inbox-settings";
 import { InboxThread } from "@/components/social/inbox/inbox-thread";
+import { platformLabels } from "@/lib/social/labels";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useSheetHistory } from "@/hooks/use-sheet-history";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PhoneInboxList } from "@/components/social/phone/phone-inbox-list";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -45,6 +49,11 @@ export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { ten
   const [list, setList] = useState<ListView>(emptyList), [sidebar, setSidebar] = useState<SidebarView>({ status: "loading", data: null });
   const [harvestRows, setHarvestRows] = useState<HarvestRow[] | null>(harvest), [harvestOnly, setHarvestOnly] = useState(false);
   const [paneOpen, setPaneOpen] = useState(false), [threadRefresh, setThreadRefresh] = useState(0);
+  // The unified phone opens a conversation in a sheet (navigation reference `chat()`); a direct link still opens the full conversation.
+  const unified = useUnifiedPhone();
+  const [peek, setPeek] = useState<{ id: string; open: boolean } | null>(null);
+  const sheetHistory = useSheetHistory(() => setPeek((current) => current && { ...current, open: false }));
+  const drafts = useRef(new Map<string, string>());
   const run = useRef(0), abort = useRef<AbortController | null>(null), etag = useRef<string | null>(null), revision = useRef<string | null>(null);
 
   // A list load never sets state before its request answers; the handlers that change filters or retry show the skeleton first.
@@ -164,11 +173,28 @@ export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { ten
   const hint = list.items.find((item) => item.id === selected);
   const filterPane = <InboxFilters tenantId={tenantId} view={sidebar} filters={filters} onFilters={(next) => { changeFilters(next); setPaneOpen(false); if (hosted) setOpenMobile(false); }} onRetry={() => void loadSidebar()} kinds={mobile}
     />;
+  const openConversation = (id: string) => {
+    if (!unified) { go({ item: id }); return; }
+    setPeek({ id, open: true });
+    sheetHistory.opened();
+  };
+  const peekHint = list.items.find((item) => item.id === peek?.id);
+  const openFull = (id: string) => { sheetHistory.leave(); setPeek(null); go({ item: id }); };
   // Phones (below 1024px, Harvest Mobile M7): the chat list, then the open conversation full screen over the page (bottom bar hidden, reply pinned).
   if (mobile) return <div className="space-y-4" data-testid="inbox">
     <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accountCount={accountCount}
       platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvest={harvestRows} harvestOnly={harvestOnly} onHarvestOnly={setHarvestOnly} settingsHref={`${pathname}?view=settings`} onMarkAllRead={() => void markAllRead()}
-      onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
+      onFilters={changeFilters} onSearch={changeSearch} onSelect={openConversation} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
+    <PhoneSheet open={!!peek?.open && !selected} onOpenChange={(open) => { if (!open) sheetHistory.close(); }}>
+      {peek && <PhoneSheetContent title={peekHint?.title ?? t("thread.label")} closeLabel={nav("phoneBack")} data-conversation-sheet="">
+        {peekHint && <p className="-mt-2 text-center text-xs text-muted-foreground">{platformLabels[peekHint.account.platform]}</p>}
+        <Button type="button" variant="ghost" className="mx-auto h-11 text-[13px] text-muted-foreground" onClick={() => openFull(peek.id)}>{t("thread.openFull")}</Button>
+        <div className="flex min-h-[45dvh] flex-1 flex-col overflow-hidden">
+          <InboxThread key={peek.id} phone sheet tenantId={tenantId} api={api} itemId={peek.id} hint={peekHint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh}
+            draft={drafts.current.get(peek.id)} onDraft={(text) => drafts.current.set(peek.id, text)} onBack={sheetHistory.close} onChanged={onChanged} />
+        </div>
+      </PhoneSheetContent>}
+    </PhoneSheet>
     <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
       <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]">
         <SheetHeader><SheetTitle className="text-[17px]">{t("filters")}</SheetTitle><SheetDescription className="sr-only">{t("filtersDescription")}</SheetDescription></SheetHeader>

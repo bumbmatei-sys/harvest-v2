@@ -23,6 +23,9 @@ import { RowSummary, type RowSummaryData } from "./list-row-summary";
 import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { useCrmRequest } from "./request";
 import { PersonStar } from "./person-star";
+import { PersonPeek, type PeekPerson, type PersonPeekRights } from "./person-peek";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useSheetHistory } from "@/hooks/use-sheet-history";
 
 export type EditSpec = { kind: "text" | "email" | "tel" | "number" | "date" | "boolean" | "select"; value: string; options?: { value: string; label: string }[]; target: "builtin" | "custom"; field: string; maxLength?: number };
 export type GridCell = { text: string; muted?: boolean; href?: string; external?: boolean; badge?: "granted" | "withdrawn" | "none"; more?: number; title?: string; label?: string; edit?: EditSpec;
@@ -49,8 +52,9 @@ function columnRules(gridId: string, columns: GridColumn[]) {
   }).join("");
 }
 
-export function RecordGrid({ tenantId, objectType, columns, rows, density, label, nameLabel, writable }: {
+export function RecordGrid({ tenantId, objectType, columns, rows, density, label, nameLabel, writable, personPeek }: {
   tenantId: string; objectType: ObjectType; columns: GridColumn[]; rows: GridRow[]; density: Density; label: string; nameLabel: string; writable: boolean;
+  /** The People list on the unified phone: a row opens the person sheet (with what this member may do) instead of the full page. */ personPeek?: PersonPeekRights;
 }) {
   const t = useTranslations("Crm");
   const router = useRouter();
@@ -61,6 +65,16 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [versions, setVersions] = useState<Record<string, number>>({});
   const [hiddenCount, setHiddenCount] = useState(0);
   const committing = useRef(false);
+  const unified = useUnifiedPhone();
+  const [peek, setPeek] = useState<{ person: PeekPerson; open: boolean } | null>(null);
+  const sheetHistory = useSheetHistory(() => setPeek((current) => current && { ...current, open: false }));
+  function openPeek(event: React.MouseEvent, row: GridRow) {
+    // Modified clicks and every other layout keep the plain link to the full page.
+    if (!personPeek || !unified || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setPeek({ open: true, person: { id: row.id, name: row.name, caption: row.caption ?? row.secondary, href: row.href, email: row.cells.email?.edit?.value ?? "" } });
+    sheetHistory.opened();
+  }
 
   useEffect(() => {
     const card = cardRef.current;
@@ -142,7 +156,7 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
   // People rows (founder, 4 Dec 2026) end with the viewer's star toggle beside the link instead of the chevron.
   const phoneRows = <ul aria-label={label} data-phone-rows className="hidden phone-list:block">
     {rows.map((row) => <li key={row.id} className="flex items-center gap-1 border-b last:border-b-0">
-      <Link href={row.href} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 outline-none [[data-unified-phone]_&]:min-h-14 [[data-unified-phone]_&]:py-2 focus-visible:ring-2 focus-visible:ring-ring">
+      <Link href={row.href} onClick={(event) => openPeek(event, row)} data-no-route-skeleton={personPeek && unified ? "" : undefined} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 outline-none [[data-unified-phone]_&]:min-h-14 [[data-unified-phone]_&]:py-2 focus-visible:ring-2 focus-visible:ring-ring">
         {objectType === "company" ? <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground"><Building2 className="size-[18px]" /></span>
           : <Avatar className="size-9 border bg-card" aria-hidden="true" data-avatar-tone={avatarTone(row.id)}><AvatarFallback className="bg-transparent text-xs text-foreground">{initials(row.name)}</AvatarFallback></Avatar>}
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span></span>
@@ -151,7 +165,7 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
       {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} />}</li>)}
   </ul>;
   // The list card (ListPage) frames the grid: on desktop this is the table only, with its own container for the column rules.
-  return <>{phoneRows}<div ref={cardRef} className="@container min-w-0 phone-list:hidden">
+  return <>{phoneRows}{personPeek && <PersonPeek tenantId={tenantId} person={peek?.person ?? null} open={peek?.open ?? false} rights={personPeek} onClose={sheetHistory.close} onLeave={sheetHistory.leave} />}<div ref={cardRef} className="@container min-w-0 phone-list:hidden">
     <style>{columnRules(gridId, columns)}</style>
     {hiddenCount > 0 && <p aria-live="polite" className="border-b px-4 py-1.5 text-xs text-muted-foreground max-lg:hidden">{t("columnsHiddenAtThisWidth", { count: hiddenCount })}</p>}
     {error && <p role="alert" className="border-b bg-destructive/5 px-4 py-1.5 text-xs text-destructive">{error}</p>}

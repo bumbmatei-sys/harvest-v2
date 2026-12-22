@@ -17,9 +17,9 @@ const paragraph = (line: string) => line ? { type: "paragraph", content: [{ type
  * Note (navigation reference `form()`): a title and the text. On its own it is a new Doc through the Docs service (create, then its first page's content); linked to a
  * person it is a CRM note on that person's record (`POST .../crm/notes`, notes:write), the title as its first line.
  */
-export function QuickNote({ tenantId, canLinkPerson, onClose }: { tenantId: string; canLinkPerson: boolean; onClose: () => void }) {
+export function QuickNote({ tenantId, canLinkPerson, person: preset, onClose }: { tenantId: string; canLinkPerson: boolean; /** The People sheet's Add note fills the person in. */ person?: PickerItem; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
-  const [person, setPerson] = useState<PickerItem | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [person, setPerson] = useState<PickerItem | null>(preset ?? null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function submit(form: FormData) {
     const title = String(form.get("title") ?? "").trim(), text = String(form.get("text") ?? "").trim();
     setBusy(true); setError("");

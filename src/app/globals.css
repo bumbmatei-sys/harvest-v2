@@ -173,6 +173,12 @@
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="2"] { background: var(--hv-avatar-2); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="3"] { background: var(--hv-avatar-3); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="4"] { background: var(--hv-avatar-4); }
+  /* The person sheet's avatar keeps the list row's gradient (the sheet is drawn outside the list). */
+  [data-person-card] [data-avatar-tone="1"] { background: var(--hv-avatar-1); }
+  [data-person-card] [data-avatar-tone="2"] { background: var(--hv-avatar-2); }
+  [data-person-card] [data-avatar-tone="3"] { background: var(--hv-avatar-3); }
+  [data-person-card] [data-avatar-tone="4"] { background: var(--hv-avatar-4); }
+  [data-person-card] [data-avatar-tone] [data-slot="avatar-fallback"] { background: transparent; color: var(--hv-avatar-fg, var(--hv-initial)); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 12px; font-weight: 600; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 14px; font-weight: 500; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 2px; font-size: 12px; color: var(--hv-chip); }

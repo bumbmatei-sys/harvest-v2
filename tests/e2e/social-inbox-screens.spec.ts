@@ -327,7 +327,33 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
   await page.goto(base); await listReady();
   await expect(page.getByTestId("thread-pane")).toBeHidden();
   for (const el of await page.locator('[data-testid="row"], [data-testid="list-pane"] button:not([data-chip]), [data-testid="list-pane"] [role="tab"]').all()) { if (!(await el.isVisible())) continue; const box = await el.boundingBox(); if (box) expect(box.height, "tap target").toBeGreaterThanOrEqual(43.5); }
-  await row("Priya Nair").click();
+  if (unifiedNavOn) {
+    // The row opens the conversation sheet (navigation reference `chat()`): messages and reply; Back closes it first.
+    const sheet = page.locator("[data-conversation-sheet]");
+    await row("Maria Santos").click();
+    await expect(sheet.getByRole("heading", { name: "Maria Santos" })).toBeVisible();
+    await expect(sheet.getByTestId("messages")).toBeVisible();
+    await expect(page.getByTestId("thread-pane")).toHaveCount(0);
+    // A typed reply survives closing the sheet.
+    const reply = sheet.getByLabel("Reply", { exact: true });
+    await expect(reply).toBeEnabled();
+    await reply.fill("See you on Sunday");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, scheme);
+      expect((await new AxeBuilder({ page }).include("[data-conversation-sheet]").analyze()).violations.map((v) => v.id), `conversation sheet ${scheme} axe`).toEqual([]);
+      await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/conversation-sheet-360-${scheme}.png` });
+    }
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId("list-pane")).toBeVisible();
+    await row("Maria Santos").click();
+    await expect(sheet.getByLabel("Reply", { exact: true })).toHaveValue("See you on Sunday");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await row("Priya Nair").click();
+    await sheet.getByRole("button", { name: "Open full conversation" }).click();
+  } else await row("Priya Nair").click();
   await expect(page.getByTestId("thread-title")).toHaveText("Priya Nair"); await expect(page.getByTestId("list-pane")).toBeHidden();
   await page.getByRole("button", { name: "Back to conversations" }).click();
   await expect(page.getByTestId("list-pane")).toBeVisible(); await expect(page.getByTestId("thread-pane")).toBeHidden();

@@ -113,6 +113,8 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
 
   // A person: back in the header, "Person" in the title pill, a centred profile with the name, Email, Call and Note, then pill tabs.
   await main.locator("[data-phone-rows] a", { hasText: "Maria Ionescu" }).click();
+  // The unified phone opens the person sheet first; its name card opens the full page.
+  if (unifiedNavOn) await page.locator("[data-person-sheet] [data-person-card]").click();
   await expect(page).toHaveURL(new RegExp(`/crm/people/${maria}$`));
   await expect(page.locator("[data-phone-title]")).toHaveText("Person");
   await expect(page.locator("[data-phone-back]")).toBeVisible();

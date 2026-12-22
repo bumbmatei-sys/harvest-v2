@@ -18,6 +18,7 @@ import { PhoneThreadHeader } from "@/components/social/phone/phone-thread-header
 import { accountProblem, kindAction, mergeMessages, type Conversation, type InboxApi, type InboxItem, type ItemChange, type ThreadMessage } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
 import { platformLabels } from "@/lib/social/labels";
+import { browserTimeZone } from "@/lib/social/time";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -28,11 +29,13 @@ type LocalItem = Conversation["item"];
  * The open conversation: header with the Harvest-only markers and actions, the messages exactly as the provider returns them right now (nothing is
  * stored, so a failure shows an error and never invented text), and the reply composer. Comment threads add per-comment actions.
  */
-export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged, phone = false }: {
+export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged, phone = false, sheet = false, draft, onDraft }: {
   tenantId: string; api: InboxApi; itemId: string; hint?: InboxItem; me: string; assignees: { id: string; name: string }[]; sendEnabled: boolean; refreshKey: number;
   onBack: () => void; onChanged: (id: string, version: number, fields: Partial<InboxItem>) => void;
   /** Phones (Harvest Mobile M7): the chat header with the actions in its More menu instead of the header and toolbar. */
   phone?: boolean;
+  /** The phone conversation sheet: messages and reply only; the actions stay in the full conversation. */
+  sheet?: boolean; draft?: string; onDraft?: (text: string) => void;
 }) {
   const t = useTranslations("SocialInbox"), format = useFormatter();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -89,7 +92,7 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
     }
   }
 
-  const bare = phone ? <PhoneThreadHeader title={hint?.title ?? t("thread.label")} meta={hint ? platformLabels[hint.account.platform] : ""} platform={hint?.account.platform ?? null} markers={null} me={me} assignees={assignees} busy={false} onBack={onBack} /> : <Header back={onBack} />;
+  const bare = sheet ? null : phone ? <PhoneThreadHeader title={hint?.title ?? t("thread.label")} meta={hint ? platformLabels[hint.account.platform] : ""} platform={hint?.account.platform ?? null} markers={null} me={me} assignees={assignees} busy={false} onBack={onBack} /> : <Header back={onBack} />;
   if (load.status === "loading") return <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="thread-loading">{bare}
     <div className="space-y-4 p-4" role="status" aria-label={t("thread.loading")}>{[0, 1, 2].map((row) => <div key={row} className={cn("flex gap-3", row === 1 && "justify-end")}><Skeleton className="size-10 shrink-0 rounded-full" /><Skeleton className={cn("h-14 rounded-xl", row === 1 ? "w-2/3" : "w-3/4")} /></div>)}</div></div>;
   if (load.status === "gone") return <div className="flex min-h-0 flex-1 flex-col">{bare}<div className="p-4"><EmptyState icon={ShieldAlert} title={t("thread.goneTitle")} description={t("thread.gone")} solid /></div></div>;
@@ -105,7 +108,7 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
 
   const assignedLabel = assigned === me ? t("row.assignedYou") : assignedName ? t("row.assignedTo", { name: assignedName }) : t("row.assigned");
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-state={data.state}>
-    {phone ? <PhoneThreadHeader title={title} meta={t("thread.meta", { platform: platformLabels[account.platform], account: accountName, kind: t(`kind.${kind}`) })} platform={account.platform}
+    {sheet ? null : phone ? <PhoneThreadHeader title={title} meta={t("thread.meta", { platform: platformLabels[account.platform], account: accountName, kind: t(`kind.${kind}`) })} platform={account.platform}
       markers={{ read: local.readInHarvest, starred: local.starred, done: local.status === "done", assigneeId: assigned }} me={me} assignees={assignees} busy={busy} assignedLabel={assignedLabel} onBack={onBack}
       onRead={() => void change({ action: "read", value: !local.readInHarvest }, { readInHarvest: !local.readInHarvest })}
       onStar={() => void change({ action: "star", value: !local.starred }, { starred: !local.starred })}
@@ -144,7 +147,7 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
       <Button type="button" variant="outline" size="responsive" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert></div>}
 
     {!problem && !delayed && <>
-      <div className={cn("min-h-0 flex-1 overflow-y-auto", phone ? "px-4 py-3" : "p-4")} data-testid="messages" role="region" aria-label={t("thread.messages")} tabIndex={0}>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto", sheet ? "py-2" : phone ? "px-4 py-3" : "p-4")} data-testid="messages" role="region" aria-label={t("thread.messages")} tabIndex={0}>
         {nextCursor && <div className="mb-4 flex justify-center"><Button type="button" variant="outline" size="responsive" disabled={more === "loading"} onClick={() => void loadMore()}>{more === "loading" ? t("loadingMore") : t("thread.loadMore")}</Button></div>}
         {more === "error" && <Alert variant="destructive" role="alert" className="mb-4"><AlertDescription>{t("thread.moreFailed")}</AlertDescription></Alert>}
         {messages.length === 0
@@ -156,7 +159,7 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
             </ol>}
       </div>
       {kind === "comment" && <p id="hide-note" className={phone ? "sr-only" : "border-t px-4 py-2 text-xs text-muted-foreground"} data-testid="hide-note">{t("comment.hideUnavailable")}</p>}
-      <InboxComposer key={`${itemId}`} api={api} itemId={itemId} kind={kind} data={data} target={target} onClearTarget={() => setTarget(null)} sendEnabled={sendEnabled} onSent={() => void read(true)} compact={phone} />
+      <InboxComposer key={`${itemId}`} api={api} itemId={itemId} kind={kind} data={data} target={target} onClearTarget={() => setTarget(null)} sendEnabled={sendEnabled} onSent={() => void read(true)} compact={phone && !sheet} stacked={sheet} draft={draft} onDraft={onDraft} />
     </>}
     {(problem || delayed) && <div className="min-h-0 flex-1" />}
   </div>;
@@ -170,7 +173,8 @@ function Header({ back, children }: { back: () => void; children?: React.ReactNo
   </header>;
 }
 
-const time = (value: string | null, format: ReturnType<typeof useFormatter>) => value ? format.dateTime(new Date(value), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+// Message times are read in the viewer's own zone, like the list's time column.
+const time = (value: string | null, format: ReturnType<typeof useFormatter>) => value ? format.dateTime(new Date(value), { timeZone: browserTimeZone(), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
 
 /** One direct message or story reply as a bubble (kit chat layout): incoming on the left with the person's initials, outgoing on the right. */
 function MessageRow({ message, name, format, phone = false }: { message: ThreadMessage; name: string; format: ReturnType<typeof useFormatter>; phone?: boolean }) {

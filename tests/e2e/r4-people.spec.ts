@@ -74,20 +74,42 @@ test("People on phones: chips with Follow-ups, flat rows, the filter behind â€¢â
   // Every row ends with the viewer's star (founder decision, 21 Dec 2026), never a chevron.
   await expect(main.locator("[data-phone-rows] li [data-person-star]")).toHaveCount(await main.locator("[data-phone-rows] li").count());
   await audit(page, "people");
-  // The person page offers the reference's two follow-on actions, each opening the quick-create form with this person filled in.
+  // A row opens the reference's person sheet: the name card and the action rows. Back closes it first.
   const first = main.locator("[data-phone-rows] li a").first(), name = (await first.locator("span.truncate").first().innerText()).trim();
+  const peek = page.locator("[data-person-sheet]");
   await first.click();
-  await expect(main.getByRole("heading", { level: 1, name })).toBeVisible();
-  await expect(main.getByRole("button", { name: /Schedule follow-up/ })).toBeVisible();
-  await expect(main.getByRole("button", { name: /Record gift/ })).toBeVisible();
-  await audit(page, "person");
-  await main.getByRole("button", { name: /Schedule follow-up/ }).click();
+  await expect(peek.getByRole("heading", { name })).toBeVisible();
+  // Opening the sheet is not a page change: the list stays behind it, never the route skeleton (which waits 120 ms).
+  await page.waitForTimeout(500);
+  await expect(page.locator("[data-route-skeleton]")).toHaveCount(0);
+  for (const row of ["Send email", "Add note", "Schedule follow-up", "Record gift"]) await expect(peek.getByText(row)).toBeVisible();
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    expect.soft((await new AxeBuilder({ page }).include("[data-person-sheet]").analyze()).violations.map((v) => v.id), `person sheet ${mode} axe`).toEqual([]);
+    expect.soft(await smallTouchTargets(page, { scope: "[data-person-sheet]", heightOnly: true }), `person sheet ${mode} targets`).toEqual([]);
+    await page.screenshot({ path: `${dir}/person-sheet-390-${mode}.png` });
+  }
+  await scheme(page, "light");
+  await page.goBack();
+  await expect(peek).toHaveCount(0);
+  await expect(page).toHaveURL(/crm\/people$/);
+  // A form opens in place of the sheet with this person filled in.
+  await first.click();
+  await peek.getByRole("button", { name: /Schedule follow-up/ }).click();
   await expect(page.getByRole("dialog", { name: "Follow-up" })).toContainText(name);
   await page.keyboard.press("Escape");
-  await main.getByRole("button", { name: /Record gift/ }).click();
+  await first.click();
+  await peek.getByRole("button", { name: /Record gift/ }).click();
   await expect(page.getByRole("dialog").locator("[data-gift-person]")).toHaveText(name);
   await page.keyboard.press("Escape");
-  await page.goto(`${root}/crm/people`);
+  // The name card opens the full page, and Back from there returns to the list.
+  await first.click();
+  await peek.locator("[data-person-card]").click();
+  await expect(main.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(main.getByRole("button", { name: /Schedule follow-up/ })).toBeVisible();
+  await audit(page, "person");
+  await page.goBack();
+  await expect(main.locator("[data-phone-rows]")).toBeVisible();
 
   await chips.getByRole("button", { name: "Follow-ups" }).click();
   await expect(page).toHaveURL(/follow_up(~|%7E)is(~|%7E)true/);

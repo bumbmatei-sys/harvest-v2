@@ -417,8 +417,9 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     expect(await filtersActive()).toBe(false);
     await expect(rows.and(page.locator('[data-platform="facebook"]')).first()).toBeVisible();
 
-    // Full-screen thread, then back.
+    // The row opens the conversation sheet; the full-screen thread is one tap further, then back.
     await rows.filter({ hasText: "Priya Nair" }).click();
+    if (unifiedNavOn) await page.locator("[data-conversation-sheet]").getByRole("button", { name: "Open full conversation" }).click();
     const thread = page.getByTestId("thread-pane");
     await expect(thread.getByTestId("thread-title")).toHaveText("Priya Nair");
     await expect(page.getByTestId("list-pane")).toBeHidden();
@@ -448,6 +449,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
 
   // Assign from the thread's menu: the marker shows on the thread and on the row.
   await rows.filter({ hasText: "Priya Nair" }).click();
+  if (unifiedNavOn) await page.locator("[data-conversation-sheet]").getByRole("button", { name: "Open full conversation" }).click();
   await page.getByTestId("thread-actions").click();
   // Each member is named; the viewer reads "Name (you)" (email when the member has no display name), never a bare "(you)".
   for (const option of await page.getByTestId("assign-option").allTextContents()) expect(option.trim()).toMatch(/^[^(\s]/);

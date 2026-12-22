@@ -20,16 +20,19 @@ const receiptTone: Record<string, StatusTone> = { queued: "pending", leased: "pe
  * it says no. Sending itself is hard-off (`sendEnabled`): the box then explains that and the Send button stays disabled. Each reply intent gets one UUID, so
  * a retry sends the same request, and an `unknown` outcome never offers to send the same text again.
  */
-export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, sendEnabled, onSent, compact = false }: {
+export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, sendEnabled, onSent, compact = false, stacked = false, draft = "", onDraft }: {
   /** Phones (Harvest Mobile M7): one growing input line with an icon Send; the rule and the turned-off note are read by screen readers only. */
   compact?: boolean;
+  /** The conversation sheet (navigation reference `chat()`): a tall reply field over a full-width Send. */ stacked?: boolean;
+  /** Text typed earlier for this conversation, and where to keep it, so closing the sheet never loses a reply. */ draft?: string; onDraft?: (text: string) => void;
   api: InboxApi; itemId: string; kind: InboxKind; data: Conversation; target: ReplyTarget | null; onClearTarget: () => void; sendEnabled: boolean; onSent: () => void;
 }) {
   const t = useTranslations("SocialInbox.composer"), reasons = useTranslations("SocialInbox.composer.reasons"), format = useFormatter();
   const mode: ReplyMode = target?.mode ?? kindAction(kind), needsTarget = mode !== "message";
-  const [text, setText] = useState(""), [checked, setChecked] = useState<{ key: string; result: Eligibility } | null>(null), [sentText, setSentText] = useState("");
+  const [text, setTextState] = useState(draft), [checked, setChecked] = useState<{ key: string; result: Eligibility } | null>(null), [sentText, setSentText] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null), [sending, setSending] = useState(false), [problem, setProblem] = useState<"off" | "failed" | null>(null);
   const intent = useRef<string | null>(null);
+  const setText = (value: string) => { setTextState(value); onDraft?.(value); };
   const key = target ? `${target.mode}:${target.ref}` : null, answer = checked && checked.key === key ? checked.result : null, checking = needsTarget && !!target && !answer;
   const eligibility: Eligibility | null = needsTarget ? (target ? answer : { allowed: false, reason: "select_target" }) : data.eligibility?.message ?? null;
 
@@ -68,6 +71,22 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
   const reason = eligibility && !eligibility.allowed ? reasons(replyReasonKey(eligibility.reason)) : null;
   const until = eligibility?.allowed && eligibility.expiresAt ? format.dateTime(new Date(eligibility.expiresAt), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
 
+  if (stacked) return <form className="pt-3" data-testid="composer" data-eligible={allowed ? "yes" : "no"} onSubmit={(event) => { event.preventDefault(); void send(); }}>
+    {target && <div className="mb-2 flex items-center justify-between gap-2 rounded-md bg-muted pl-3 text-xs" data-testid="reply-target">
+      <span>{t(`target.${target.mode}`)}</span>
+      <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("clearTarget")} onClick={onClearTarget}><X aria-hidden="true" /></Button></div>}
+    <label htmlFor="inbox-reply" className="sr-only">{t("label")}</label>
+    <Textarea id="inbox-reply" value={text} onChange={(event) => { setText(event.target.value); if (problem) setProblem(null); }} maxLength={10000} rows={3} className="max-h-40 min-h-24 rounded-[12px] text-base"
+      disabled={!allowed || checking} placeholder={allowed ? t("placeholder") : reason ?? t("checking")} aria-describedby="reply-status" />
+    <Button type="submit" size="lg" disabled={!canSend} aria-disabled={!canSend} className="mt-3 h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90">
+      {sending ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : !sendEnabled ? <Lock aria-hidden="true" /> : <Send aria-hidden="true" />}{t("send")}</Button>
+    <p id="reply-status" className="mt-2 text-center text-xs text-muted-foreground" role="status" data-testid="reply-status">
+      {checking ? t("checking") : reason ? <span data-testid="reply-reason" data-reason={eligibility && !eligibility.allowed ? eligibility.reason : undefined}>{reason}</span>
+        : !sendEnabled ? <span data-testid="send-off">{t("off")}</span> : until ? t("until", { time: until }) : null}</p>
+    {problem && <Alert variant="destructive" role="alert" className="mt-2"><AlertDescription>{problem === "off" ? t("off") : t("failed")}</AlertDescription></Alert>}
+    {receipt && <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs" data-testid="receipt" role="status"><StatusBadge tone={receiptTone[receipt.state] ?? "neutral"} dot label={t(`receipt.${receipt.state}`)} />
+      {receipt.state === "unknown" && <span className="text-muted-foreground">{t("receipt.unknownHelp")}</span>}</div>}
+  </form>;
   if (compact) return <form className="border-t bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="composer" data-eligible={allowed ? "yes" : "no"} onSubmit={(event) => { event.preventDefault(); void send(); }}>
     {target && <div className="mb-1.5 flex items-center justify-between gap-2 rounded-md bg-muted pl-3 text-xs" data-testid="reply-target">
       <span>{t(`target.${target.mode}`)}</span>

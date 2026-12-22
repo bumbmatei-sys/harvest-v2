@@ -1,3 +1,4 @@
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
@@ -25,6 +26,9 @@ test("returning to a long list by Back puts it back where it was", async ({ page
   const left = await top();
   const target = await rows.filter({ visible: true }).nth(8);
   await target.evaluate((element) => (element as HTMLElement).click());
+  // On the unified phone the row opens the person sheet first; its name card opens the full page.
+  const card = page.locator("[data-person-sheet] [data-person-card]");
+  if (await page.evaluate(() => window.innerWidth < 1024) && unifiedNavOn) await card.click();
   await expect(page).toHaveURL(/\/crm\/people\/[0-9a-f-]{36}/);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const started = Date.now();

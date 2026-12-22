@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { listContacts } from "@/server/contacts";
+import { fundraisingEnabled } from "@/server/fundraising";
 import { resolveListView } from "@/server/crm-list-view";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
@@ -47,5 +48,6 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
     create={<ContactForm tenantId={tenantId} />} viewOnly={writable ? null : t("viewOnlyPeople")} notice={notice} state={list.state} viewId={viewId} query={query}
     parts={parts} related={list.related} views={parts.summaries} current={parts.summaries.find((view) => view.id === current.id)!} modified={modified} writable={writable} rows={rows}
     sourceAccess={can(workspace.role, "contacts:sources_read")} peopleTags={list.tags} followUps={can(workspace.role, "followup:work")}
+    personPeek={{ note: can(workspace.role, "notes:write"), followUp: can(workspace.role, "tasks:write"), gift: fundraisingEnabled() && can(workspace.role, "giving:record") }}
     copy={{ searchLabel: t("searchPeople"), searchPlaceholder: t("searchPeoplePlaceholder"), noMatch: t("noMatchingPeople"), pageEmpty: t("noPeopleOnThisPage"), emptyTitle: t("everyConnectionStartsSomewhere"), emptyDescription: t("addYourFirstPerson"), pages: t("peoplePages"), privacy: t("privacyNote") }} />;
 }
