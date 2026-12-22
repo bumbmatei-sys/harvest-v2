@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -66,6 +67,7 @@ test("Forms on unified phones: flat rows, search, chips, Sort behind •••",
   await expect(chips.getByRole("button")).toHaveText(["All", "Recent", "Favorites"]);
 
   await audit(page, "forms");
+  await expectToolScreen(page, "Forms");
 
   // The state filter sits behind •••, shows as a chip while it is on, and that chip clears it.
   const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };

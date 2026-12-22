@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -63,10 +64,12 @@ test("Newsletter on phones: flat rows, search, chips, Create and Sort behind •
   await expect(rows).toHaveCount(2);
 
   const chips = main.getByRole("navigation", { name: "Show campaigns" });
-  await expect(chips.getByRole("button")).toHaveText(["All"]);
   await expect(main.locator("[data-phone-count]")).toHaveText("2 campaigns");
 
   await audit(page, "newsletter");
+  await expectToolScreen(page, "Newsletter");
+  // One choice is no choice: no chip row until a filter is on.
+  await expect(main.locator("[data-phone-slot=chips]")).toHaveCount(0);
 
   // The status filter sits behind •••, shows as a chip while it is on, and that chip clears it.
   const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
