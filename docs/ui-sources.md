@@ -1992,6 +1992,10 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 
 No new kit item. Layout source: `nav-reference.html` (the Website tool screen). `src/components/website/website-hub.tsx` composes `PhoneListHead`, the shadcn `Input`, `ChipRow`, `ToolRows`, `PhoneMoreSheet` and `EmptyState`.
 
+### Publish Content list (22 Dec 2026)
+
+No new kit item and no new visual piece. `src/components/content/content-list.tsx` composes `PhoneListHead`, `ToolRows` with `AppTile`, `ChipRow`, `PhoneMoreSheet` and `PhoneSheet` on phones, and the shared `DataTable` (its status tabs), `StatusBadge` and `DropdownMenu` from 1024px.
+
 ### U06 church map pin (22 Dec 2026)
 
 Kit item `map-view1` (premium, `@shadcnuikit`, preview https://shadcnuikit.com/blocks/application-ui/map-view#map-view-1): its `components/ui/map.tsx` became `src/components/ui/map.tsx`, trimmed; no block code, sample data or basemap URL is used. Approved by the founder, 22 Dec 2026 (together with `map-view7` for the church map's layout). `src/components/map/pin-picker.tsx` composes that map with the existing `ui/dialog` (full screen on a phone through `phoneFormDialog`), the Settings screen parts (`st-header` back button and title, `FieldCard`/`CardField`, `st-button`) and `ui/spinner`; the Settings row uses the shared `SettingsList`. `src/components/ui/map.css` colours the attribution from theme tokens.

@@ -73,6 +73,12 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     router.replace(`${pathname}?${next}`);
   }, [params, pathname, router, view]);
   const refresh = useCallback(() => { setReloadKey((value) => value + 1); data.reload(); }, [data]);
+  // A row of the Content list opens its post here (`?post=`), once it is among the loaded ones.
+  const asked = params.get("post"), answered = useRef<string | null>(null);
+  useEffect(() => {
+    const found = asked && answered.current !== asked ? items?.find((item) => item.id === asked) : undefined;
+    if (found) { answered.current = asked; setDetail(found); }
+  }, [asked, items]);
   const describe = useCallback((cause: unknown) => {
     if (cause instanceof SocialApiError) {
       if (cause.unavailable) return t("unavailable");
