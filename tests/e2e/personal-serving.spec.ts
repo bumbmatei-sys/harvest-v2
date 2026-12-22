@@ -34,6 +34,8 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await page.goto("/account/serving");
   await expect(page.getByRole("heading", { name: "Serving", level: 1 })).toBeVisible();
   await expect(page.getByText("No shifts yet")).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search serving" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your shifts" })).toBeVisible();
   await audit(page, "serving-empty");
 
   // Seed through the roster's own API: the person's ministry, a team, two shifts they sign themselves up for.
@@ -54,10 +56,35 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(rows.first()).toContainText(name);
   await audit(page, "serving-list");
 
+  // A shift in progress and one that ended: assigned by the owner (nobody can sign up for a shift that has started).
+  const userId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+  for (const [title, startHours] of [["Food pantry now", -0.5], ["Last week's welcome", -7 * 24]] as const) {
+    const startsAt = new Date(Date.now() + startHours * 3_600_000), endsAt = new Date(startsAt.getTime() + 3_600_000);
+    const slotId = (await (await page.request.post(api, { headers, data: { action: "slot", roleId, title, needed: 2, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } })).json()).id as string;
+    const assigned = await page.request.post(api, { headers, data: { action: "assign", slotId, userId } });
+    expect(assigned.ok(), await assigned.text()).toBe(true);
+  }
+  await page.reload();
+  const now = rows.filter({ hasText: "Now" });
+  await expect(now).toHaveCount(1);
+  await audit(page, "serving-now");
+  const past = page.locator('[data-home-group="serving-past"]');
+  await expect(past.getByTestId("serving-row")).toHaveCount(1);
+  await past.scrollIntoViewIfNeeded();
+  await audit(page, "serving-past");
+  const heading = past.getByRole("button", { name: "Past 30 days" });
+  await heading.click();
+  await expect(past.getByTestId("serving-row")).toHaveCount(0);
+  await heading.click();
+  await expect(past.getByTestId("serving-row")).toHaveCount(1);
+
   await page.getByRole("searchbox", { name: "Search serving" }).fill("nothing like this");
   await expect(page.getByText("No matching shifts")).toBeVisible();
+  await expect(page.locator('[data-home-group="serving-coming"]')).toBeVisible();
+  await audit(page, "serving-no-match");
   await page.getByRole("button", { name: "Clear search" }).click();
-  await rows.first().click();
+  // The shift in progress is first; the Sunday one follows it.
+  await page.locator('[data-home-group="serving-coming"]').getByTestId("serving-row").nth(1).click();
   const detail = page.locator("[data-serving-detail]");
   await expect(detail.getByRole("heading", { name: "Welcome team" })).toBeVisible();
   await expect(detail).toContainText("Sunday welcome");
