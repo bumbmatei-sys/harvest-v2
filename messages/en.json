@@ -15899,7 +15899,8 @@
         "product": "Resources",
         "note": "Notes",
         "prayer": "Prayers",
-        "reminder": "Reminders"
+        "reminder": "Reminders",
+        "post": "Posts"
       },
       "kind": {
         "course": "Course",
@@ -15907,7 +15908,8 @@
         "product": "Resource",
         "note": "Note",
         "prayer": "Prayer",
-        "reminder": "Reminder"
+        "reminder": "Reminder",
+        "post": "Post"
       },
       "continueLesson": "Continue lesson",
       "lessons": "{done} of {total} lessons",
@@ -15947,7 +15949,10 @@
         "unpinFailed": "Could not remove that pin. Try again.",
         "noMatch": "No matching pinned items",
         "listLabel": "Pinned items"
-      }
+      },
+      "unavailable": "No longer available",
+      "savedOn": "Saved {date}",
+      "showMore": "Show more"
     },
     "help": {
       "title": "Help",

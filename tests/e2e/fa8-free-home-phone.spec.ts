@@ -201,6 +201,32 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   await member.keyboard.press("Escape");
   expect((await (await member.request.get("/api/account/saved-posts")).json()).items).toMatchObject([{ available: true, title: "Camp registration is open" }]);
 
+  // Saved has a "Posts" chip; after losing access the row says so and carries none of the words.
+  const savedShots = async (name: string) => {
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+      await member.setViewportSize({ width, height });
+      await settleForAxe(member);
+      expect((await new AxeBuilder({ page: member }).withTags(axeTags).analyze()).violations, `${name} ${width}`).toEqual([]);
+      await member.screenshot({ path: `${shots}/${name}-${width}.png` });
+    }
+    await member.setViewportSize({ width: 390, height: 844 });
+  };
+  await member.goto("/account/saved");
+  await member.getByRole("navigation", { name: "Saved filters" }).getByRole("button", { name: "Posts", exact: true }).click();
+  const postRow = member.locator('[data-saved-row="post"]:visible');
+  await expect(postRow).toContainText("Camp registration is open");
+  await savedShots("saved-posts");
+  const ban = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await ban.connect();
+  try { await ban.query("update community_memberships set status = 'banned' where community_id = $1 and role = 'member'", [community.id]); } finally { await ban.end(); }
+  await member.reload();
+  await expect(postRow).toContainText("No longer available");
+  await expect(member.locator("body")).not.toContainText("Camp registration is open");
+  await savedShots("saved-post-unavailable");
+  await postRow.click();
+  await member.getByRole("dialog").getByRole("button", { name: "Remove from Saved" }).click();
+  await expect(member.locator('[data-saved-row="post"]')).toHaveCount(0);
+
   // Desktop 1440 is unchanged: the welcome page with its buttons; no phone Home.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/welcome");

@@ -6,8 +6,7 @@ Migration `0289_follow_and_saved_posts`. Synthetic data only; nothing is sent an
 
 - **Follow a ministry** from its public page (`/@name/ministry`) when signed in, or from the church sheet under Churches. There is one follow record,
   the existing church follow, now for any ministry with a public page. Churches > Following lists them with Unfollow.
-- **Save a community post** from the post's menu. `GET /api/account/saved-posts` lists them for the Saved "Posts" chip (the chip itself is built with
-  the Saved screen). Only a reference is kept: someone who leaves or loses access gets "no longer available" and no words; a deleted post leaves the list.
+- **Save a community post** from the post's menu. Saved lists them under a "Posts" chip (a section on desktop), 20 at a time, with Remove. Only a reference is kept: someone who leaves or loses access gets "no longer available" and no words; a deleted post leaves the list.
 - **Activity**: new public posts, events and courses from followed ministries and replies to them, with All, Ministries and Communities chips and
   "Mark all read". Computed from the public readers when the page opens; no copies, scores, streaks, emails or push.
 
@@ -20,7 +19,6 @@ how many follow (`ministryFollowerTotal`, nothing below five), never who. The li
 
 - Only things published after the follow began are in the feed. A followed ministry whose page goes offline or unlisted stays in Following as
   "No longer available", with Unfollow.
-- Saved posts come 20 at a time (`?offset=`).
 - The feed reads the 20 most recently followed ministries, five items of each kind, 50 entries in all.
 - A course appears only when the ministry's page lists it (published, opted in and approved for Discover).
 - Learning and Notes rows stay under All; their former chips are replaced by Ministries and Communities.

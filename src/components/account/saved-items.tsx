@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { SavedPins, type SavedPin } from "@/components/account/saved-pins";
 import { SavedPhone, type SavedResume } from "@/components/account/saved-phone";
+import { SavedPostList, useSavedPosts, type SavedPostPage } from "@/components/account/saved-community-posts";
 
 /**
  * The free app's Saved items (FA-4; prototype personal-account.js `saved`): the person's private pins (`note`, `prayer`, `reminder`),
@@ -25,7 +26,10 @@ export function SavedItems({
   discoverOpen = true,
   resume = null,
   notes = false,
+  posts: initialPosts = { items: [], next: null },
 }: {
+  /** Saved community posts, the first page. */
+  posts?: SavedPostPage;
   /** The Notes screen is open here. */
   notes?: boolean;
   items: readonly DiscoverRowItem[];
@@ -37,6 +41,7 @@ export function SavedItems({
   const t = useTranslations("AccountScreens.saved");
   const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(items.map(saveKey))), [error, setError] = useState(false);
   const [pinCount, setPinCount] = useState(pins.length);
+  const posts = useSavedPosts(initialPosts);
   async function toggle(item: DiscoverRowItem) {
     const key = saveKey(item), on = !saved.has(key);
     const flip = (value: boolean) => setSaved((current) => { const next = new Set(current); if (value) next.add(key); else next.delete(key); return next; });
@@ -48,11 +53,15 @@ export function SavedItems({
   }
   const control: SaveControl = { saved, signedIn: true, signInHref: "/sign-in?next=%2Faccount%2Fsaved", onToggle: (item) => void toggle(item) };
   const people = items.filter((item) => item.type === "community"), growth = items.filter((item) => item.type !== "community");
-  const empty = items.length === 0 && pinCount === 0;
+  const empty = items.length === 0 && pinCount === 0 && posts.items.length === 0;
   return <div className="min-w-0" data-saved-items="">
-    <div className="lg:hidden"><SavedPhone items={items} more={more} pins={pins} resume={resume} discoverOpen={discoverOpen} /></div>
+    <div className="lg:hidden"><SavedPhone items={items} more={more} pins={pins} resume={resume} discoverOpen={discoverOpen} posts={posts} /></div>
     <div className="min-w-0 space-y-5 max-lg:hidden" data-saved-desktop="">
     <SavedPins initial={pins} onCountChange={setPinCount} />
+    {posts.items.length > 0 && <section aria-labelledby="saved-posts" className="space-y-2">
+      <h2 id="saved-posts" className="px-1 text-xs font-medium text-muted-foreground">{t("chips.post")}</h2>
+      <SavedPostList posts={posts} bare />
+    </section>}
     {error && <p role="alert" className="text-xs text-destructive">{t("saveFailed")}</p>}
     {empty
       ? <EmptyState icon={Bookmark} illustration="emptyList" size="compact" headingLevel={2} title={t("empty")}

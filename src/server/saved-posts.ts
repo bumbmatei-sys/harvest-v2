@@ -21,17 +21,19 @@ export type SavedPost =
   | { postId: string; savedAt: string; available: true; title: string; excerpt: string; communityName: string; href: string }
   | { postId: string; savedAt: string; available: false };
 
-const input = z.strictObject({ community: communitySlug, postId: z.uuid(), saved: z.boolean() });
+// Saving names the community, so the post is checked under its rules. Removing needs only the post: someone who lost access can still clear it.
+const input = z.union([z.strictObject({ community: communitySlug, postId: z.uuid(), saved: z.literal(true) }), z.strictObject({ community: communitySlug.optional(), postId: z.uuid(), saved: z.literal(false) })]);
 
 export async function setSavedPost(db: Database, userId: string, raw: unknown): Promise<{ saved: boolean }> {
   open();
-  const { community, postId, saved } = input.parse(raw);
+  const command = input.parse(raw), { postId } = command;
   return withUser(db, userId, async (tx) => {
     await requireAccount(tx, userId);
-    if (!saved) {
+    if (!command.saved) {
       await tx.delete(communityPostSaves).where(and(eq(communityPostSaves.userId, userId), eq(communityPostSaves.postId, postId)));
       return { saved: false };
     }
+    const { community } = command;
     if (!(await readablePost(tx, userId, community, postId))) throw missing();
     const [{ n }] = await tx.select({ n: count() }).from(communityPostSaves).where(eq(communityPostSaves.userId, userId));
     if (n >= maxSavedPosts) throw new AccessError(429, message("Errors.somethingWentWrongPleaseTryAgain"));
