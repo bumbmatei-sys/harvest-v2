@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item kanban-board3 (premium), registry retrieved 2026-11-26, approved 2026-11-26 (campaign boards). Local changes: docs/ui-sources.md. */
 "use client";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 import { useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowRight, Circle, CircleCheck, Flag, Pencil, Plus, Trash2 } from "lucide-react";
@@ -77,6 +78,8 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
   }
 
   const openNew = (status: TaskStatus) => { setError(""); setEditing({ status, task: null }); };
+  // The phone project sheet's Add task (`?tab=tasks&create=campaignTask`).
+  useCreateIntent("campaignTask", () => openNew("todo"), writable);
   const openTask = (task: BoardTask) => { setError(""); setEditing({ status: task.status, task }); };
   const columns: KanbanColumn[] = taskStatuses.map((status) => {
     const count = tasks.filter((task) => task.status === status).length, name = t(`columns.${status}`);

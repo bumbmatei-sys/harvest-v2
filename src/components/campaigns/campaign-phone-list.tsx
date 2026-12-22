@@ -9,6 +9,9 @@ import { ChevronRight, Flag, Search } from "lucide-react";
 
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { phoneAppPresentation } from "@/lib/phone-apps";
+import { ProjectPeek, type PeekProject } from "@/components/campaigns/project-peek";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useSheetHistory } from "@/hooks/use-sheet-history";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -29,9 +32,19 @@ type ChipId = (typeof chips)[number];
  * Campaigns on a phone (Harvest Mobile M6): the phone list header's search, chips All / Active / Completed (navigation reference) and the count (placed by PhoneListHead), then one
  * card per campaign with its name, goal, status, the checklist bar ("64% complete") when the list sends progress, and its end date. Desktop never shows it.
  */
-export function CampaignPhoneList({ rows, root, total, completed = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Planning view from the ••• sheet (`?status=planning`), a page of its own too. */ planning?: boolean }) {
+export function CampaignPhoneList({ rows, root, total, completed = false, planning = false, writable = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Planning view from the ••• sheet (`?status=planning`), a page of its own too. */ planning?: boolean; /** campaigns:write: the project sheet offers Add task. */ writable?: boolean }) {
   const t = useTranslations("Campaigns");
   const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
+  const unified = useUnifiedPhone();
+  const [peek, setPeek] = useState<{ project: PeekProject; open: boolean } | null>(null);
+  const sheetHistory = useSheetHistory(() => setPeek((current) => current && { ...current, open: false }));
+  function openPeek(event: React.MouseEvent, project: PeekProject) {
+    // Modified clicks and the earlier phone menu keep the plain link to the project's page.
+    if (!unified || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setPeek({ open: true, project });
+    sheetHistory.opened();
+  }
   const needle = query.trim().toLowerCase();
   const visible = useMemo(() => rows.filter((row) => (completed || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed]);
 
@@ -46,7 +59,8 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
       {visible.map((campaign) => {
         const percent = campaign.progress && campaign.progress.total > 0 ? Math.round((campaign.progress.done / campaign.progress.total) * 100) : null;
         return <li key={campaign.id} data-campaign-card={campaign.name}>
-          <Link href={`${root}/${campaign.id}`} className="bg-card block rounded-[15px] border p-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <Link href={`${root}/${campaign.id}`} data-no-route-skeleton={unified ? "" : undefined}
+            onClick={(event) => openPeek(event, { id: campaign.id, name: campaign.name, percent, archived: completed && !campaign.progress, summary: t("listRowTasks", { type: t(`types.${campaign.type}`), count: campaign.tasks }) })} className="bg-card block rounded-[15px] border p-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <span className="flex min-h-11 items-center gap-3">
               <AppTile app={phoneAppPresentation("projects")} className="size-8 rounded-[9px] [&>svg]:size-[18px]" />
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-[550]">{campaign.name}</span>
@@ -61,5 +75,6 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
         </li>;
       })}
     </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("emptyTitle")} />}
+    <ProjectPeek root={root} project={peek?.project ?? null} open={peek?.open ?? false} writable={writable} onClose={sheetHistory.close} onLeave={sheetHistory.leave} />
   </div>;
 }

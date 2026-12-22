@@ -52,7 +52,28 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(chips.getByRole("link", { name: "Completed" })).toBeVisible();
   await expect(main.locator("[data-phone-count]")).toHaveText("2 campaigns");
   await audit(page, "projects");
+  // A card opens the reference's project sheet; its rows open that tab of the project's page, and Back closes the sheet first.
+  const sheet = page.locator("[data-project-peek]");
   await cards.first().getByRole("link").click();
+  await expect(sheet.getByText("Project progress")).toBeVisible();
+  for (const row of ["Overview", "Tasks", "Team", "Budget"]) await expect(sheet.getByRole("link", { name: row })).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Add task" })).toBeVisible();
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    expect.soft((await new AxeBuilder({ page }).include("[data-project-peek]").analyze()).violations.map((v) => v.id), `project sheet ${mode} axe`).toEqual([]);
+    await page.screenshot({ path: `${dir}/project-sheet-390-${mode}.png` });
+  }
+  await scheme(page, "light");
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await cards.first().getByRole("link").click();
+  await sheet.getByRole("link", { name: "Add task" }).click();
+  await expect(page).toHaveURL(/tab=tasks/);
+  await expect(page.getByRole("dialog").getByRole("textbox").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goBack();
+  await cards.first().getByRole("link").click();
+  await sheet.getByRole("link", { name: "Overview" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]+$/);
   await expect(main.getByText("Project details")).toBeVisible();
   await page.screenshot({ path: `${dir}/campaign-page-390-light.png` });
@@ -88,6 +109,8 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(cards).toHaveCount(2);
   // An archived project opens read only: its options offer no status change.
   await main.locator('[data-campaign-card="City outreach"] a').click();
+  await expect(page.locator("[data-project-peek]").getByRole("link", { name: /Tasks|Add task/ })).toHaveCount(0);
+  await page.locator("[data-project-peek]").getByRole("link", { name: "Overview" }).click();
   await expect(main.getByText("Project details")).toBeVisible();
   await page.locator("[data-project-options]").click();
   await expect(page.locator("[data-project-sheet]")).toContainText("Back to projects");

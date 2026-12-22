@@ -53,7 +53,8 @@ export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { ten
   const unified = useUnifiedPhone();
   const [peek, setPeek] = useState<{ id: string; open: boolean } | null>(null);
   const sheetHistory = useSheetHistory(() => setPeek((current) => current && { ...current, open: false }));
-  const drafts = useRef(new Map<string, string>());
+  // Typed replies by conversation, kept while the list is open (not state: typing must not re-render the inbox).
+  const [drafts] = useState(() => new Map<string, string>());
   const run = useRef(0), abort = useRef<AbortController | null>(null), etag = useRef<string | null>(null), revision = useRef<string | null>(null);
 
   // A list load never sets state before its request answers; the handlers that change filters or retry show the skeleton first.
@@ -186,12 +187,12 @@ export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { ten
       platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvest={harvestRows} harvestOnly={harvestOnly} onHarvestOnly={setHarvestOnly} settingsHref={`${pathname}?view=settings`} onMarkAllRead={() => void markAllRead()}
       onFilters={changeFilters} onSearch={changeSearch} onSelect={openConversation} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
     <PhoneSheet open={!!peek?.open && !selected} onOpenChange={(open) => { if (!open) sheetHistory.close(); }}>
-      {peek && <PhoneSheetContent title={peekHint?.title ?? t("thread.label")} closeLabel={nav("phoneBack")} data-conversation-sheet="">
+      {peek && <PhoneSheetContent title={peekHint?.title ?? t("thread.label")} closeLabel={nav("phoneBack")} dirty={false} data-conversation-sheet="">
         {peekHint && <p className="-mt-2 text-center text-xs text-muted-foreground">{platformLabels[peekHint.account.platform]}</p>}
         <Button type="button" variant="ghost" className="mx-auto h-11 text-[13px] text-muted-foreground" onClick={() => openFull(peek.id)}>{t("thread.openFull")}</Button>
         <div className="flex min-h-[45dvh] flex-1 flex-col overflow-hidden">
           <InboxThread key={peek.id} phone sheet tenantId={tenantId} api={api} itemId={peek.id} hint={peekHint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh}
-            draft={drafts.current.get(peek.id)} onDraft={(text) => drafts.current.set(peek.id, text)} onBack={sheetHistory.close} onChanged={onChanged} />
+            draft={drafts.get(peek.id)} onDraft={(text) => drafts.set(peek.id, text)} onBack={sheetHistory.close} onChanged={onChanged} />
         </div>
       </PhoneSheetContent>}
     </PhoneSheet>

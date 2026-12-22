@@ -70,7 +70,7 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <PhoneRoundButton asChild label={wizard("newCampaign")} data-list-add className="lg:hidden"><Link href={`${root}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       </div>
     </div>
-    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed} planning={planning} />
+    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed} planning={planning} writable={canStart} />
     <div className="space-y-4 phone-list:hidden">
     {result.campaigns.length ? <ItemGroup aria-label={t("title")} className="gap-2">
       {result.campaigns.map((campaign) => <div key={campaign.id} role="listitem" className="flex items-center gap-1"><Item variant="outline" asChild>
