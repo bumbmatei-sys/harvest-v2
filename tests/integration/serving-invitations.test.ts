@@ -250,6 +250,11 @@ it("keeps one record when an invited person joins the ministry, in either order,
   expect(await records(role)).toEqual([{ user_id: null, account_id: first.id, end: null }]);
   await putMember(f.db, owner, tenant, first.email, "member");
   expect(await records(role)).toEqual([{ user_id: first.id, account_id: null, end: null }]);
+  // As a member they read the same serving, marked as a member's: one team, one shift.
+  const shift = (await roster({ action: "slot", roleId: role, title: "Member shift", startsAt, endsAt, needed: 2 })).id!;
+  await roster({ action: "assign", slotId: shift, userId: first.id });
+  expect((await servingMine(f.db, first.id)).ministries).toEqual([expect.objectContaining({ member: true,
+    teams: [{ roleId: role, name: "Joining team" }], shifts: [expect.objectContaining({ slotId: shift })] })]);
   const second = await addUser("serve-member-first");
   await putMember(f.db, owner, tenant, second.email, "member");
   await roster({ action: "volunteer", roleId: role, userId: second.id, startDate: day });
