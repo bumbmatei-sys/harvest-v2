@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CardField, FieldCard } from "@/components/settings/field-card";
+import { FieldError } from "@/components/ui/field";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { SettingsList } from "@/components/settings/settings-list";
 import { OrgTile } from "@/components/settings/org-tile";
@@ -22,7 +23,7 @@ import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
-import { blankLocation, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { pageIssues, blankLocation, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -63,9 +64,13 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
   };
   const rename = useSettingsAutosave<string>(async (value) => { const ok = await send("name", { name: value }); if (ok) page.setText("name", { value }); return ok; });
   const type = useSettingsAutosave<Audience>((value) => send("audience", { audience: value }));
+  // A wrong website is named at its field after a short pause (an error appearing on blur would move the button being pressed).
+  const website = page.state.status === "ready" ? page.state.draft.text.website.value.trim() : "", [settled, setSettled] = useState("");
+  useEffect(() => { const timer = setTimeout(() => setSettled(website), 900); return () => clearTimeout(timer); }, [website]);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
   const { draft, conflict, imageUrls } = page.state;
+  const wrongWebsite = settled === website && pageIssues(draft, page.state.read.version).some((issue) => issue.at === "website") ? (website.startsWith("https://") ? "websiteInvalid" as const : "websiteNotHttps" as const) : null;
   const text = (field: "description" | "website" | "email" | "phone" | "tradition") => draft.text[field].value;
   const states = [rename.state, type.state, page.saving], saving = states.includes("incomplete") ? "incomplete" : states.includes("saving") ? "saving" : states.includes("error") ? "error" : states.includes("saved") ? "saved" : "idle";
   return <div className="max-w-xl" data-settings-screen="ministry">
@@ -95,7 +100,8 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
     <FieldCard title={t("contactInformation")}>
       <CardField label={t("email")}>{(id) => <Input id={id} type="email" dir="ltr" value={text("email")} maxLength={ministryPageLimits.email} placeholder={t("emailPlaceholder")} readOnly={!owner} onChange={(event) => page.setText("email", { value: event.target.value })} onBlur={page.flush} />}</CardField>
       <CardField label={t("phone")}>{(id) => <Input id={id} type="tel" dir="ltr" value={text("phone")} maxLength={ministryPageLimits.phone} readOnly={!owner} onChange={(event) => page.setText("phone", { value: event.target.value })} onBlur={page.flush} />}</CardField>
-      <CardField label={t("website")}>{(id) => <Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+      <CardField label={t("website")}>{(id) => <><Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} aria-invalid={wrongWebsite ? true : undefined} aria-describedby={wrongWebsite ? `${id}-error` : undefined} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />
+        {wrongWebsite && <FieldError id={`${id}-error`}>{t(wrongWebsite)}</FieldError>}</>}</CardField>
     </FieldCard>
     <p className="st-note" style={{ marginTop: -12 }}>{t(owner ? "contactNote" : "contactOwnerOnly")}</p>
     <SettingsList groups={[{ id: "regional", label: t("regional"), rows: [
@@ -175,10 +181,13 @@ export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }
  * location's details (`ministry/locations/<key>`): the Location details field card, Gatherings (service times, one per line), Show on public page, Make primary and Remove.
  * Everything saves with the page, by itself.
  */
-export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: MinistryShell; item: string | null; onOpen: (key: string) => void }) {
+export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { ministry: MinistryShell; item: string | null; onOpen: (key: string) => void; /** Goes without asking about unsaved changes (after a removal). */ onLeave: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.ministry.locations"), router = useRouter();
   const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
   const [removing, setRemoving] = useState(false);
+  // Leaving a location (after the pop-up asked, where something was unfinished) gives up what was unfinished, so it never stays behind in the list.
+  const shown = useRef(item), discard = page.discardLocation;
+  useEffect(() => { const left = shown.current; shown.current = item; if (left && left !== item) discard(left); }, [item, discard]);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
   const { draft, conflict } = page.state, locations = draft.locations, church = ministry.audience === "church";
@@ -203,7 +212,7 @@ export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: 
       </div>
       <SavedStatus state={page.saving} />
       <ConfirmDialog tone="destructive" open={removing} onOpenChange={setRemoving} title={t("removeTitle")} description={t("removeDescription")} cancelLabel={t("cancel")} confirmLabel={t("remove")}
-        onConfirm={() => { setRemoving(false); setLocations(withoutLocation(locations, current.key)); onOpen("ministry/locations"); router.refresh(); }} />
+        onConfirm={() => { setRemoving(false); setLocations(withoutLocation(locations, current.key)); onLeave("ministry/locations"); router.refresh(); }} />
     </div>;
   }
   const rows = locations.map((l) => ({ id: l.key, kind: "open" as const, icon: MapPin, label: l.name || t("unnamed"), detail: [l.city, l.country].filter(Boolean).join(", ") || undefined, value: l.primary ? t("primary") : undefined, onSelect: () => onOpen(`ministry/locations/${l.key}`) }));

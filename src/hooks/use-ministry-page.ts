@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { useUnsavedGuard } from "@/components/settings/settings-unsaved";
-import { sendableDraft } from "@/lib/ministry-page-sendable";
-import { pageIssues, saveBody, toDraft, type ImageField, type MinistryPageDraft, type MinistryPageRead, type TextField, type Visibility } from "@/lib/ministry-page";
+import { holdBackLocations, sendableDraft } from "@/lib/ministry-page-sendable";
+import { locationIssues, pageIssues, saveBody, toDraft, type ImageField, type MinistryPageDraft, type MinistryPageRead, type TextField, type Visibility } from "@/lib/ministry-page";
 
 export type MinistryPageState = { status: "loading" } | { status: "error" } | { status: "ready"; draft: MinistryPageDraft; read: MinistryPageRead; conflict: boolean; imageUrls: Record<ImageField, string | null> };
 const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fields[field] === "string" ? `${read.fields[field]}?v=${read.version}` : null;
@@ -34,9 +34,10 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     return () => { cancelled = true; };
   }, [endpoint, attempt, request, apply]);
 
-  const auto = useSettingsAutosave<MinistryPageDraft>(async (draft) => {
-    const read = readRef.current;
-    if (!read) return true;
+  // The queued value only says that something changed: what is sent is the draft as it is when the request leaves, so it never carries an id an earlier save replaced.
+  const auto = useSettingsAutosave<MinistryPageDraft>(async () => {
+    const read = readRef.current, draft = draftRef.current;
+    if (!read || !draft) return true;
     const sending = sendableDraft(draft, read);
     if (pageIssues(sending, versionRef.current).length) return true; // nothing sendable yet; the screen says it is not saved
     const unchanged = owner ? undefined : toDraft(read);
@@ -51,7 +52,8 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
       // The server may have re-created a location (a save sent without its id replaces it) and gives a new one its id only now: line every draft location up with what is
       // stored. One whose id still exists keeps it; a new or replaced one takes the stored location with the same name, street and city that no other draft location holds.
       const stored = new Set(fresh.data.locations.map((f) => f.id)), taken = new Set(draftRef.current?.locations.flatMap((l) => l.id && stored.has(l.id) ? [l.id] : []));
-      const claim = (l: MinistryPageDraft["locations"][number]) => fresh.data.locations.find((f) => !taken.has(f.id) && f.name === l.name.trim() && f.address1 === l.address1.trim() && f.city === l.city.trim());
+      // Matched on what was sent for it: more may have been typed since.
+      const claim = (now: MinistryPageDraft["locations"][number]) => { const l = sending.locations.find((sent) => sent.key === now.key) ?? now; return fresh.data.locations.find((f) => !taken.has(f.id) && f.name === l.name.trim() && f.address1 === l.address1.trim() && f.city === l.city.trim()); };
       if (draftRef.current) draftRef.current = { ...draftRef.current, locations: draftRef.current.locations.map((l) => {
         if (l.id && stored.has(l.id)) return l;
         const match = claim(l);
@@ -77,7 +79,13 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     edit((d) => ({ ...d, images: { ...d.images, [field]: { ...d.images[field], ...patch } } }), true);
     if (url !== undefined) setState((s) => s.status === "ready" ? { ...s, imageUrls: { ...s.imageUrls, [field]: url } } : s);
   }, [edit]);
+  /** Leaving a location unfinished gives up what was typed: a new one goes, a stored one reads as it is stored. */
+  const discardLocation = useCallback((key: string) => {
+    const read = readRef.current, current = draftRef.current?.locations.find((location) => location.key === key);
+    if (!read || !current || Object.keys(locationIssues(current)).length === 0) return;
+    edit((d) => ({ ...d, locations: holdBackLocations(d.locations, read, key) }), true);
+  }, [edit]);
   const incomplete = state.status === "ready" && pageIssues(state.draft, state.read.version).length > 0;
-  useUnsavedGuard(incomplete);
-  return { state, edit, setText, setImage, flush: auto.flush, saving: incomplete ? "incomplete" as const : auto.state, reload: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
+  useUnsavedGuard(incomplete || auto.state === "error");
+  return { state, edit, setText, setImage, discardLocation, flush: auto.flush, saving: incomplete ? "incomplete" as const : auto.state, reload: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
 }

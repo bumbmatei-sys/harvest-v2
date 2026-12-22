@@ -1,4 +1,20 @@
-import { pageIssues, toDraft, type MinistryPageDraft, type MinistryPageRead } from "./ministry-page";
+import { fromLocation, locationIssues, pageIssues, toDraft, withPrimary, type LocationDraft, type MinistryPageDraft, type MinistryPageRead } from "./ministry-page";
+
+/**
+ * Holds back the unfinished locations one by one: a stored one keeps its stored words (who can see it and whether it is primary stay as on screen), a new one is
+ * left out, and every other location (a removed one above all) goes as it is on screen. `only` limits this to one location.
+ */
+export function holdBackLocations(locations: LocationDraft[], read: MinistryPageRead, only?: string): LocationDraft[] {
+  const next = locations.flatMap((location) => {
+    if ((only && location.key !== only) || Object.keys(locationIssues(location)).length === 0) return [location];
+    const stored = read.locations.find((item) => item.id === location.id);
+    return stored ? [{ ...fromLocation(stored), key: location.key, primary: location.primary, visibility: location.visibility }] : [];
+  });
+  // There is always exactly one primary: if the one on screen was left out, the stored primary (else the first) stands in.
+  if (next.length === 0 || next.some((location) => location.primary)) return next;
+  const stored = next.find((location) => read.locations.some((item) => item.primary && item.id === location.id));
+  return withPrimary(next, (stored ?? next[0]).key);
+}
 
 /**
  * What may be saved while part of the page is unfinished: every unfinished value keeps what is stored, and everything else (who can see it above all) goes
@@ -13,6 +29,6 @@ export function sendableDraft(draft: MinistryPageDraft, read: MinistryPageRead):
   // One unfinished link or service time holds back the whole list's words, never its visibility.
   if (has("socialLinks")) next.socialLinks = { items: stored.socialLinks.items, visibility: draft.socialLinks.visibility };
   if (has("serviceTimes")) next.serviceTimes = { items: stored.serviceTimes.items, visibility: draft.serviceTimes.visibility };
-  if (has("locations")) next.locations = stored.locations.map((location) => ({ ...location, visibility: draft.locations.find((edited) => edited.id === location.id)?.visibility ?? location.visibility }));
+  if (has("locations")) next.locations = holdBackLocations(draft.locations, read);
   return next;
 }

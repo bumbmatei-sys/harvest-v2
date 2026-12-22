@@ -93,7 +93,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "account" && screen === "language" && <LanguageRegionScreen />}
           {section === "account" && screen === "purchases" && <PersonalLinksPanel kind="purchases" />}
           {section === "appearance" && <AppearanceScreen />}
-          {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} onLeave={onSection} />}
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersScreens ministry={{ tenantId: shell.tenantId, ministryName: shell.ministryName ?? "", role: shell.role ?? "", email: shell.email }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "connections" && shell.tenantId && <ConnectionsScreens shell={{ ...shell, tenantId: shell.tenantId }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
@@ -116,10 +116,10 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
   </Dialog></ReferenceChrome.Provider></SettingsUnsaved.Provider>;
 }
 
-function MinistryScreens({ ministry, screen, item, onOpen }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void }) {
+function MinistryScreens({ ministry, screen, item, onOpen, onLeave }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void; onLeave: (key: string) => void }) {
   if (screen === "public") return <MinistryPublicScreen ministry={ministry} />;
   if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
-  if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} />;
+  if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} onLeave={onLeave} />;
   if (screen === "general") return <MinistryGeneralScreen ministry={ministry} />;
   return <MinistryDetailsPage ministry={ministry} onOpen={onOpen} />;
 }

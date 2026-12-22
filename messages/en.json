@@ -6665,7 +6665,9 @@
         "phone": "Show phone number"
       },
       "handleNote": "Publishing locks your handle permanently. Unpublishing does not release it.",
-      "visibilityNote": "Contact details are private by default. Only an owner can make an email or phone public."
+      "visibilityNote": "Contact details are private by default. Only an owner can make an email or phone public.",
+      "websiteNotHttps": "The address must start with https://.",
+      "websiteInvalid": "Enter a valid address without spaces or sign-in details."
     },
     "appearance": {
       "mode": "Mode",
