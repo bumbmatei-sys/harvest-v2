@@ -3,6 +3,7 @@ import { expect } from "vitest";
 import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
+import { seedMinister } from "./ministers";
 import type { MatrixCase } from "./cases";
 
 type Ministries = { tenant: string; other: string };
@@ -54,6 +55,18 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: text => expect(JSON.parse(text)).toEqual({ homeChurch: null }) },
   { path: "/api/account/churches/[tenantId]", method: "GET", ...account, status: 404,
     prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" } }) },
+
+  { path: "/api/account/ministers", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ items: [], next: null }) },
+  { path: "/api/account/ministers/[ministerId]", method: "GET", ...account,
+    prepare: async fixture => ({ params: await seedMinister(fixture) }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ displayName: "Synthetic listed minister" }) },
+  { path: "/api/account/ministers/[ministerId]/photo", method: "GET", ...account,
+    prepare: async fixture => ({ params: await seedMinister(fixture) }),
+    verify: text => expect(text).toBe("synthetic") },
+  { path: "/api/account/ministers/[ministerId]/report", method: "POST", ...account, tables: [ministerProfiles],
+    prepare: async fixture => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ reported: true }) },
   { path: "/api/account/public-address", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ handle: null, locked: false, webPage: false }) },
   { path: "/api/account/public-address", method: "PUT", ...account, tables: [publicAddresses],

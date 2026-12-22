@@ -52,6 +52,8 @@ describe("one namespace of public addresses", () => {
   it("refuses look-alikes of every word Harvest reserves", async () => {
     const variants = ["har-vest", "h-arvest", "supp0rt", "sup-port", "he-lp", "adm-in", "harvest-admin", "harvest-help", "l0gin",
       ...bioReservedHandles.filter((word) => word.length >= 4 && !word.includes("-")).map((word) => `${word.slice(0, 2)}-${word.slice(2)}`)];
+    // Harvest's own names are refused inside a longer handle too.
+    variants.push("my-harvestos", "harvestapp-ro", "the-harvest-support", "harvest-team-2", "harvest0s-news");
     for (const handle of variants) expect([handle, (await checkBioHandle(db(), people.outsider, people.other, handle)).available]).toEqual([handle, false]);
   });
 

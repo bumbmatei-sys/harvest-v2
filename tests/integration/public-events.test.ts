@@ -58,7 +58,7 @@ describe("public ministry events", () => {
     expect(page.slug).toMatch(/^sunday-gathering-[0-9a-f]{6}$/);
     const events = await publicMinistryEvents(db(), handle);
     expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ slug: page.slug, title: "Sunday gathering", online: false, location: "12 Main Street, Orlando", capacity: 40, going: 0, timeZone: "America/New_York" });
+    expect(events[0]).toMatchObject({ slug: page.slug, title: "Sunday gathering", online: false, location: "12 Main Street, Orlando", capacity: 40, going: null, timeZone: "America/New_York" });
     expect(Object.keys(events[0]).sort()).toEqual(["capacity", "description", "endsAt", "going", "id", "location", "online", "slug", "startsAt", "timeZone", "title"]);
     expect((await publicMinistryEvent(db(), handle, page.slug!))?.title).toBe("Sunday gathering");
   });
@@ -91,7 +91,11 @@ describe("public ministry events", () => {
     const id = await event("Counted event");
     const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: true });
     await fixture.admin.query("insert into event_rsvps(tenant_id,event_id,user_id,state,sources) values($1,$2,$3,'going','{}'::jsonb)", [people.tenant, id, people.member]);
-    expect((await publicMinistryEvent(db(), handle, page.slug!))?.going).toBe(1);
+    // Under five, a visitor is not told: the number could point at who.
+    expect((await publicMinistryEvent(db(), handle, page.slug!))?.going).toBeNull();
+    for (const user of [people.owner, people.admin, people.viewer, people.outsider]) await fixture.admin.query("insert into event_rsvps(tenant_id,event_id,user_id,state,sources) values($1,$2,$3,'going','{}'::jsonb)", [people.tenant, id, user]);
+    expect((await publicMinistryEvent(db(), handle, page.slug!))?.going).toBe(5);
+    expect((await publicMinistryEvents(db(), handle)).find((item) => item.slug === page.slug)?.going).toBe(5);
   });
 
   it("answers the same nothing for an unknown, malformed or unpublished address", async () => {
@@ -156,14 +160,16 @@ describe("public ministry events", () => {
     // Capacity 2 is full for the next visitor, and repeating an existing "going" is not refused.
     expect(await rsvpPublicEvent(db(), people.viewer, handle, page.slug!, { state: "going" })).toEqual({ outcome: "full" });
     expect(await rsvpPublicEvent(db(), people.outsider, handle, page.slug!, { state: "going" })).toEqual({ outcome: "ok", rsvp: "going" });
-    expect((await publicMinistryEvent(db(), handle, page.slug!))?.going).toBe(2);
+    // The stored count: a visitor is not told a number under five.
+    const stored = async () => (await fixture.admin.query("select count(*)::int as n from event_rsvps where tenant_id=$1 and event_id=$2 and state='going'", [people.tenant, id])).rows[0].n;
+    expect(await stored()).toBe(2);
     // The generic routes stay closed to a visitor: no event read, no roster, no RSVP through the member path.
     expect(await status(getEvent(db(), people.outsider, people.tenant, id))).toBe(404);
     expect(await status(eventRoster(db(), people.outsider, people.tenant, id, null))).toBe(404);
     expect(await status(rsvpEvent(db(), people.outsider, people.tenant, id, { state: "going", expectedVersion: 1 }))).toBe(404);
     // Cancelling frees the seat; the host sees the visitor in the roster; only the caller's own row ever changes.
     expect(await rsvpPublicEvent(db(), people.outsider, handle, page.slug!, { state: "not_going" })).toEqual({ outcome: "ok", rsvp: "not_going" });
-    expect((await publicMinistryEvent(db(), handle, page.slug!))?.going).toBe(1);
+    expect(await stored()).toBe(1);
     expect((await eventRoster(db(), people.owner, people.tenant, id, null)).map((r) => r.userId)).toContain(people.outsider);
     expect((await fixture.admin.query("select user_id, state from event_rsvps where event_id=$1 order by user_id", [id])).rows.map((r) => `${r.user_id}:${r.state}`).sort())
       .toEqual([`${people.member}:going`, `${people.outsider}:not_going`].sort());

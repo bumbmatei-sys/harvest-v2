@@ -469,7 +469,8 @@
     "ministriesFailed": "Could not load your ministries.",
     "ministriesRetry": "Try again",
     "phonePersonalAccount": "Personal account",
-    "applicationSettings": "Application settings"
+    "applicationSettings": "Application settings",
+    "ministers": "Ministers"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -13613,6 +13614,21 @@
     "save": "Save pin"
   },
   "MinisterProfile": {
+    "web": {
+      "title": "Public web page",
+      "address": "Address",
+      "saveAddress": "Save address",
+      "on": "Show on the web",
+      "confirmTitle": "Put your profile on the web?",
+      "confirmBody": "Anyone with the link can see it without signing in. Your photo, email and phone are not shown.",
+      "confirm": "Turn on",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "locked": "This address can't change now.",
+      "taken": "That address isn't available.",
+      "invalid": "Use 3 to 30 letters, numbers or hyphens.",
+      "failed": "Couldn't save. Try again."
+    },
     "title": "Minister profile",
     "visibility": "Who can see it",
     "visibilities": {
@@ -13645,6 +13661,8 @@
     "about": "About",
     "experience": "Experience",
     "whereAndWhen": "Where and when",
+    "denomination": "Denomination",
+    "denominationOther": "Which one",
     "country": "Country",
     "notSaid": "Not said",
     "region": "Region or city",
@@ -13655,7 +13673,7 @@
     "availabilities": {
       "available": "Available",
       "limited": "Limited",
-      "not_accepting": "Not accepting"
+      "not_accepting": "Not accepting invitations"
     },
     "confirmUntil": "Confirmed until",
     "until": "{state} until {date}",
@@ -17744,5 +17762,43 @@
     "moreAt": "{count} more at this time",
     "more_count": "+{count}",
     "together": "At the same time"
+  },
+  "Ministers": {
+    "title": "Ministers",
+    "search": "Search by name",
+    "filters": "Filters",
+    "filtersActive": "Filters ({count} on)",
+    "results": "Ministers",
+    "profile": "Profile",
+    "empty": "No ministers found",
+    "choose": "Choose a minister",
+    "more": "Show more",
+    "role": "Role",
+    "language": "Language",
+    "skill": "Skill",
+    "any": "Any",
+    "availableNow": "Available now",
+    "noShortlist": "No one shortlisted yet",
+    "onlyShortlisted": "Shortlisted only",
+    "reset": "Reset",
+    "done": "Done",
+    "back": "Back",
+    "shortlist": "Shortlist",
+    "shortlisted": "Shortlisted",
+    "report": "Report",
+    "reason": "Reason",
+    "note": "Details",
+    "send": "Send report",
+    "cancel": "Cancel",
+    "reported": "Report sent",
+    "failed": "Something went wrong. Try again.",
+    "retry": "Try again",
+    "reasons": {
+      "impersonation": "Pretending to be someone else",
+      "false_information": "False information",
+      "inappropriate": "Inappropriate content",
+      "safety": "Safety concern",
+      "other": "Something else"
+    }
   }
 }
