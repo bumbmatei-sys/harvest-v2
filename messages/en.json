@@ -465,9 +465,10 @@
     "createQr": "QR code",
     "notificationClose": "Close",
     "notificationLoading": "Loading…",
-    "notificationDetail": "{detail} · {when}",
     "notificationUnreadOne": "Unread",
-    "notificationShowUnread": "Unread only"
+    "notificationShowUnread": "Unread only",
+    "notificationWhen": "· {when}",
+    "notificationRetry": "Try again"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",

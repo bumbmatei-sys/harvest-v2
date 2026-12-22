@@ -21,7 +21,7 @@ test("the personal bell opens the notifications sheet, marks all read and links 
   // Synthetic notices; the read call is answered here, nothing is sent.
   const items = [notice("n1", "reply", "Synthetic Daniel", 1, false), notice("n2", "announcement", null, 5, false), notice("n3", "like", "Synthetic Ruth", 30, true)];
   await page.route("**/api/account/notifications/unread", (route) => route.fulfill({ json: { unread: 2 } }));
-  await page.route("**/api/account/notifications", (route) => route.fulfill({ json: { unread: 2, items } }));
+  await page.route("**/api/account/notifications", (route) => route.fulfill({ json: { unread: 2, items, unreadBySlug: { "synthetic-community": 2 } } }));
   await page.route("**/api/communities/synthetic-community/notifications/read", (route) => route.fulfill({ json: { ok: true } }));
   expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
   await page.goto("/account/welcome");
@@ -46,4 +46,34 @@ test("the personal bell opens the notifications sheet, marks all read and links 
   // The header's bell drops its unread count with it.
   await expect(bell).toHaveAccessibleName("Notifications");
   expect(errors).toEqual([]);
+});
+
+test("mark all reaches communities whose unread notices are too old to be listed, and a failed read can be retried", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+  // Three old unread notices in one community, sixty newer read ones in another: only the newer ones are listed.
+  const items = Array.from({ length: 60 }, (_, index) => notice(`b${index}`, "like", "Synthetic Ruth With A Very Long Name Indeed", index + 1, true));
+  const marked: string[] = [];
+  let reads = 0;
+  await page.route("**/api/account/notifications/unread", (route) => route.fulfill({ json: { unread: 3 } }));
+  await page.route("**/api/account/notifications", (route) => ++reads === 1 ? route.fulfill({ status: 500, json: {} })
+    : route.fulfill({ json: { unread: 3, items: items.map((item) => ({ ...item, slug: "newer", community: "A community with a very long name that has to be shortened in the row" })), unreadBySlug: { older: 3, newer: 0 } } }));
+  await page.route("**/api/communities/*/notifications/read", (route) => { marked.push(new URL(route.request().url()).pathname); return route.fulfill({ json: { ok: true } }); });
+  await page.goto("/account/welcome");
+  const bell = page.locator("[data-phone-header-row] [data-phone-notifications]"), sheet = page.locator("[data-phone-notifications-page]");
+  await expect(async () => { await bell.click(); await expect(sheet).toBeVisible({ timeout: 2_000 }); }).toPass();
+  await expect(sheet.getByRole("alert")).toBeVisible();
+  await expect(sheet.locator("[data-phone-count]")).toHaveText("");
+  await sheet.getByRole("button", { name: "Try again" }).click();
+  await expect(sheet.locator("[data-notification-rows] li")).toHaveCount(60);
+  // The long community name is shortened, never the time.
+  const time = sheet.locator("[data-notification-rows] li").first().getByText(/ago$/);
+  expect(await time.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await sheet.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(sheet.locator("[data-phone-count]")).toHaveText("No unread notifications");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(bell).toHaveAccessibleName("Notifications");
+  expect(marked).toEqual(["/api/communities/older/notifications/read"]);
 });

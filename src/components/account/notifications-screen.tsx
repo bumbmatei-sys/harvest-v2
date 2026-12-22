@@ -23,7 +23,7 @@ export function NotificationsScreen({ initial }: { initial: readonly PersonalNot
 
   async function markAllRead() {
     setBusy(true); setError(false);
-    const { done, failed } = await markPersonalNoticesRead(items);
+    const { done, failed } = await markPersonalNoticesRead(items.filter((item) => !item.read).map((item) => item.slug));
     setItems((current) => current.map((item) => done.has(item.slug) ? { ...item, read: true } : item));
     setError(failed); setBusy(false);
   }

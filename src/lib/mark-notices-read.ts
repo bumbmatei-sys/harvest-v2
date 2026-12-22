@@ -1,6 +1,9 @@
-/** Marks every community with something unread as read, through each community's own read route (as its bell does). Reports which ones took. */
-export async function markPersonalNoticesRead(items: readonly { slug: string; read: boolean }[]): Promise<{ done: Set<string>; failed: boolean }> {
-  const slugs = [...new Set(items.filter((item) => !item.read).map((item) => item.slug))];
+/**
+ * Marks these communities' notices as read, through each community's own read route (as its bell does). Reports which ones took. Pass every community
+ * with something unread, not only those with a row on screen: older unread notices count too.
+ */
+export async function markPersonalNoticesRead(unreadSlugs: readonly string[]): Promise<{ done: Set<string>; failed: boolean }> {
+  const slugs = [...new Set(unreadSlugs)];
   const results = await Promise.all(slugs.map(async (slug) => {
     try {
       const response = await fetch(`/api/communities/${encodeURIComponent(slug)}/notifications/read`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ ids: null }) });

@@ -52,18 +52,18 @@ export function PhoneNotifications({ tenantId }: { tenantId: string }) {
     // A notice without a task is a recurring gift not recorded yet (manual giving): it opens Recurring gifts; a task notice opens my tasks.
     href: item.givingReminder || item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : `/workspaces/${tenantId}/crm/tasks?assignee=me&status=all`,
     ...look[item.givingReminder ? "giving_reminder" : item.kind],
-  })) : error ? [] : null;
+  })) : null;
 
   return <>
     <PhoneRoundButton plain label={unread ? t("notificationsUnread", { count: unread }) : t("notifications")} data-phone-notifications="" className="ms-auto lg:hidden"
       onClick={() => { setOpen(true); void load(); }}>
       <NotificationsBell unread={unread > 0} />
     </PhoneRoundButton>
-    <NotificationSheet open={open} onOpenChange={(value) => { setOpen(value); if (value) void load(); }} rows={rows} unread={unread} onMarkAll={() => void markAll()} error={error} tools={tools}
+    <NotificationSheet open={open} onOpenChange={(value) => { setOpen(value); if (value) void load(); }} rows={rows} unread={unread} onMarkAll={() => void markAll()} error={error} onRetry={error && !data ? () => void load() : undefined} tools={tools}
       top={overdue > 0 && <Link href={`/workspaces/${tenantId}/crm/tasks?due=overdue`} onClick={close} data-overdue-link="" className="flex min-h-14 items-center gap-[11px] py-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
         <AppTile app={{ icon: AlarmClock, tone: "rose" }} className="size-[37px] rounded-[11px]" /><span className="min-w-0 flex-1">{t("youHaveOverdue", { count: overdue })}</span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </Link>}
       footer={<div className="flex justify-center"><Button asChild variant="ghost" className="min-h-11 text-xs text-muted-foreground"><Link href={`/workspaces/${tenantId}/crm/tasks`} onClick={close}>{t("openMyTasks")}</Link></Button></div>}
-      empty={error ? null : <EmptyState icon={Bell} size="compact" title={t("noNotifications")} />} />
+      empty={<EmptyState icon={Bell} size="compact" title={t("noNotifications")} />} />
   </>;
 }

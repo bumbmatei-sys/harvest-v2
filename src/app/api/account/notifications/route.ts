@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   try {
     const user = await verifiedUser(request);
-    const summary = communitiesEnabled() ? await personalNoticeSummary(getDb(), user, shownNotices) : { unread: 0, items: [] };
-    return Response.json({ unread: summary.unread, items: summary.items }, { headers: { "Cache-Control": "private, no-store" } });
+    const summary = communitiesEnabled() ? await personalNoticeSummary(getDb(), user, shownNotices) : { unread: 0, items: [], unreadBySlug: {} };
+    return Response.json({ unread: summary.unread, items: summary.items, unreadBySlug: summary.unreadBySlug }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return errorResponse(error); }
 }
