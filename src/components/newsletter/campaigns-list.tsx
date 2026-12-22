@@ -107,7 +107,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
             <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}><DropdownMenuRadioItem value="name" className="min-h-11">{t("sortName")}</DropdownMenuRadioItem><DropdownMenuRadioItem value="status" className="min-h-11">{t("sortStatus")}</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
         <PhoneRoundButton label={t("newCampaign")} data-list-add="" onClick={() => setPicker(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
-      <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "draft", "scheduled", "sent"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>
+      {(!unified || tool.chips.length > 0) && <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "draft", "scheduled", "sent"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>}
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{tp("count", { count: rows.length })}</span></p>
     </div>
     {phone && <div className="hidden phone-list:block">{rows.length ? unified ? (
