@@ -56,3 +56,10 @@
 .docs-prose a[data-button] { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 0.5rem; background: var(--primary); color: var(--primary-foreground); font-weight: 500; text-decoration: none; }
 .docs-prose span[data-mention] { border-radius: 0.375rem; background: var(--accent); color: var(--accent-foreground); padding: 0 0.375rem; font-weight: 500; }
 .docs-prose [data-toc-block][data-sticky] { position: sticky; top: 0; z-index: 5; background: var(--card); }
+[data-note-editor] .docs-prose > :first-child { margin-top: 0; }
+/* Personal notes: a to-do lines up with the bullets above it; the box is small and its 44px tap area is not drawn. */
+[data-note-editor] .docs-prose ul[data-type="taskList"] { padding-inline-start: 0; }
+[data-note-editor] .docs-prose ul[data-type="taskList"] li { gap: 0; }
+[data-note-editor] .docs-prose ul[data-type="taskList"] li > label { position: relative; justify-content: flex-start; width: 1.5em; min-width: 1.5em; min-height: 1.7em; }
+[data-note-editor] .docs-prose ul[data-type="taskList"] li > label input { width: 1rem; height: 1rem; margin-inline-start: 0.125rem; }
+[data-note-editor] .docs-prose ul[data-type="taskList"] li > label::after { content: ""; position: absolute; top: 50%; inset-inline-start: -14px; width: 44px; height: 44px; transform: translateY(-50%); }

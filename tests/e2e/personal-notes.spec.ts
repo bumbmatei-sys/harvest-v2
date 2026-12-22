@@ -73,6 +73,17 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   await heading.fill("Sunday sermon notes about the love of the Father and walking by faith");
   await expect.poll(async () => (await heading.boundingBox())!.height).toBeGreaterThan(line);
   await heading.fill("Sunday sermon");
+  // The title and the first line read as one text, and the to-do lines up under the bullets.
+  const top = (await heading.boundingBox())!, first = (await body.getByRole("heading", { level: 1 }).boundingBox())!;
+  expect(first.y - (top.y + top.height), "gap under the title").toBeLessThanOrEqual(20);
+  const bullet = (await body.locator("ul li p").first().boundingBox())!, todo = (await body.locator('[data-type="taskList"] p').first().boundingBox())!;
+  expect(Math.abs(todo.x - bullet.x), "to-do text lines up with bullet text").toBeLessThanOrEqual(3);
+  const box = (await body.locator('[data-type="taskList"] input').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 18);
+  await expect(body.locator('[data-type="taskList"] input')).toBeChecked();
+  // The box itself sits under the label's larger tap area.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(body.locator('[data-type="taskList"] input')).not.toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
 
   // Pin it and file it; a reload keeps the text and its formatting.
@@ -128,10 +139,27 @@ test("Notes: a quick note keeps its exact text, and a conflict keeps both texts"
   // A key pressed just before choosing is kept too.
   await body.press("End");
   await body.pressSequentially("!");
+  // The first answer is lost after the copy was made; the words typed after it still reach that copy.
+  let cut = 1;
+  await page.route("**/api/account/notes", async (route) => {
+    if (route.request().method() !== "POST" || route.request().postDataJSON().action !== "note" || cut === 0) return route.continue();
+    cut -= 1;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
   await editor.getByRole("button", { name: "Keep both" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Keep both" }).click();
+  const choose = page.getByRole("alertdialog");
+  await choose.getByRole("button", { name: "Keep both" }).click();
+  await expect(choose).toContainText("Couldn't save the copy");
+  await choose.getByRole("button", { name: "Cancel" }).click();
+  await body.press("End");
+  await body.pressSequentially(" afterwards");
+  await editor.getByRole("button", { name: "Keep both" }).click();
+  await choose.getByRole("button", { name: "Keep both" }).click();
   await expect.poll(async () => (await notes(page)).notes.map((note) => note.body).sort()).toHaveLength(2);
   expect((await notes(page)).notes.map((note) => note.body)).toContain("Changed on the other device");
+  await expect.poll(async () => (await notes(page)).notes.some((note) => note.body.includes("afterwards"))).toBe(true);
+  expect((await notes(page)).notes).toHaveLength(2);
   expect((await notes(page)).notes.map((note) => note.body).find((text) => text.includes("!"))).toContain("-- signed, me");
 });
 

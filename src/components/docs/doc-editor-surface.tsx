@@ -109,7 +109,8 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
     <div className="min-h-0 flex-1 overflow-y-auto" data-docs-scroll>
       <div className={bodyClassName}>
         {header}
-        <div className={cn("relative mt-6 ps-0 sm:ps-10", focusBlock && "docs-focus-block")}>
+        {/* A note is one text with its title: a short gap (docs-prose.css drops the space above its first block). */}
+        <div className={cn("relative ps-0 sm:ps-10", basic ? "mt-2.5" : "mt-6", focusBlock && "docs-focus-block")}>
           {editor && !readOnly && <BlockHandles editor={editor} />}
           <EditorContent editor={editor} />
         </div>

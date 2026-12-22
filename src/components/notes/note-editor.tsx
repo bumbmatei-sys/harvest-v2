@@ -1,6 +1,6 @@
 /** Harvest-owned composition of the Docs editor surface (the one editor: toolbar, phone keyboard row, insert drawer, Markdown shortcuts) with shadcn parts and the phone sheet; no new kit code. Notes: docs/ui-sources.md. */
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, Ellipsis, Folder, Pin, PinOff, Trash2 } from "lucide-react";
@@ -104,6 +104,20 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
     // Typing without a pause is still saved every few seconds.
     longest.current ??= window.setTimeout(() => void flush(), 4000);
   }, [flush]);
+  // The title is as tall as its text (older iPhones have no `field-sizing`).
+  const heading = useRef<HTMLTextAreaElement | null>(null);
+  const fit = useCallback((element: HTMLTextAreaElement | null) => {
+    heading.current = element;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = `${element.scrollHeight}px`;
+  }, []);
+  useLayoutEffect(() => { fit(heading.current); }, [title, fit]);
+  useEffect(() => {
+    const again = () => fit(heading.current);
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, [fit]);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(unsaved);
   // Leaving within the app: save first, and ask only when that is not possible. Once for each destination (`leave` is new on every render).
   const goOn = useRef(leave);
@@ -132,9 +146,15 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
     take();
     const now = data.current;
     copy.current ??= crypto.randomUUID();
-    const response = await write({ action: "note", id: copy.current, title: now.title, body: now.body, pinned: now.pinned, folderId: now.folderId });
-    if (!response?.ok) return t("copyFailed");
-    const row = (await response.json()) as { id: string };
+    const fields = { title: now.title, body: now.body, pinned: now.pinned, folderId: now.folderId };
+    let response = await write({ action: "note", id: copy.current, ...fields });
+    let row = response?.ok ? ((await response.json().catch(() => null)) as (Fields & { id: string; version: number }) | null) : null;
+    // A first try whose answer was lost made the copy already, with older words: it takes these.
+    if (row && !matches(row, fields)) {
+      response = await write({ action: "save", id: row.id, version: row.version, ...fields });
+      if (!response?.ok) row = null;
+    }
+    if (!row) return t("copyFailed");
     dirty.current = false; removed.current = true; setUnsaved(false);
     router.push(`/account/notes/${row.id}`); router.refresh();
   }
@@ -169,10 +189,10 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
     {content && <DocEditorSurface content={content} readOnly={false} showToolbar basic pasteHtml={notePasteHtml} onPasteFiles={() => setNoFiles(true)} handleRef={surface} label={t("body")} mentions={false} slashExclude={excluded}
       mentionSource={async () => []} onNewPage={() => {}} onInsert={() => {}} onOutline={() => {}} onStats={() => {}}
       onChange={(reader) => { read.current = reader; changed(); }} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-24"
-      header={<textarea rows={1} aria-label={t("title")} placeholder={t("titlePlaceholder")} maxLength={300} value={title} autoComplete="off"
+      header={<textarea ref={fit} rows={1} aria-label={t("title")} placeholder={t("titlePlaceholder")} maxLength={300} value={title} autoComplete="off"
         onChange={(event) => { const next = event.target.value.replace(/\n/g, " "); setTitle(next); data.current.title = next; changed(); }}
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); surface.current?.focusStart(); } }}
-        className="mt-3 field-sizing-content min-h-11 w-full resize-none bg-transparent py-1.5 text-2xl font-semibold tracking-tight break-words outline-none placeholder:text-muted-foreground" />} />}
+        className="mt-3 min-h-11 w-full resize-none overflow-hidden bg-transparent py-1.5 text-2xl font-semibold tracking-tight break-words outline-none placeholder:text-muted-foreground" />} />}
     <PhoneSheet open={more} onOpenChange={setMore}>
       {more && <PhoneSheetContent title={t("noteActions")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-note-actions="">
         <div className="flex flex-col gap-1 pb-2">
