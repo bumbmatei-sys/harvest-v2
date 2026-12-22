@@ -196,7 +196,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(fresh).toHaveURL(/\/account\/preferences$/);
   await fresh.close();
 
-  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Save profile button, Your data and Back to your account; purchases keep the cards.
+  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Your data and Back to your account; purchases keep the cards.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/profile");
   await expect(member.locator("header").first()).toBeVisible();
