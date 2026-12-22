@@ -482,7 +482,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {/* Keeps the title pill centred when the page has no header actions (the prototype's 38px spacer). */}
         {/* No tabs and no dock on the account's own page, so its account menu sits in the header. */}
         {plainPhone && <div data-phone-account className="ms-auto flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
-        {phoneShell && !plainPhone && !pills && <span aria-hidden="true" className="size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
+        {phoneShell && !plainPhone && !pills && <span aria-hidden="true" className="-my-0.5 size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
       </header>
       <ScrollMemory user={email} />
       <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">
