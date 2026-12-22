@@ -492,7 +492,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       </main>
     </SidebarInset>
     <SidePane />
-    {dock && selected && workspace && <MinistryPhoneDock tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={[...createGroups, ...(dock.createExtra ?? []), ...withMessageCreate([], selected, messageCommunities)]} />}
+    {dock && selected && workspace && <MinistryPhoneDock ministryName={workspace.name} tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={[...createGroups, ...(dock.createExtra ?? []), ...withMessageCreate([], selected, messageCommunities)]} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
