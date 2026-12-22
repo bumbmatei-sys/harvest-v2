@@ -1,4 +1,31 @@
-
+CREATE TABLE "public_address_holds" (
+	"hash" text PRIMARY KEY NOT NULL,
+	"until" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "public_addresses" (
+	"handle" text PRIMARY KEY NOT NULL,
+	"skeleton" text NOT NULL,
+	"tenant_id" uuid,
+	"user_id" text,
+	"bio" boolean DEFAULT false NOT NULL,
+	"blog" boolean DEFAULT false NOT NULL,
+	"shared_blog_tenant_id" uuid,
+	"locked" boolean DEFAULT false NOT NULL,
+	"web_confirmed_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "public_addresses_owner" CHECK ("public_addresses"."tenant_id" is null or "public_addresses"."user_id" is null)
+);
+--> statement-breakpoint
+ALTER TABLE "bio_pages" ADD COLUMN "visibility" text DEFAULT 'public' NOT NULL;--> statement-breakpoint
+ALTER TABLE "public_addresses" ADD CONSTRAINT "public_addresses_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "public_addresses" ADD CONSTRAINT "public_addresses_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "public_addresses" ADD CONSTRAINT "public_addresses_shared_blog_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("shared_blog_tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "public_address_holds_until_idx" ON "public_address_holds" USING btree ("until");--> statement-breakpoint
+CREATE INDEX "public_addresses_skeleton_idx" ON "public_addresses" USING btree ("skeleton");--> statement-breakpoint
+CREATE INDEX "public_addresses_tenant_idx" ON "public_addresses" USING btree ("tenant_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "public_addresses_user_uq" ON "public_addresses" USING btree ("user_id");--> statement-breakpoint
+ALTER TABLE "bio_pages" ADD CONSTRAINT "bio_pages_visibility" CHECK ("bio_pages"."visibility" in ('public','unlisted'));
 --> statement-breakpoint
 GRANT UPDATE (visibility) ON public.bio_pages TO harvest_app;
 --> statement-breakpoint
