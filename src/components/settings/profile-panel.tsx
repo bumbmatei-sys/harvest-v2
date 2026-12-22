@@ -55,9 +55,9 @@ function CommunityProfileForm({ slug, communityName, userId, onDirtyChange }: { 
   const endpoint = `/api/communities/${encodeURIComponent(slug)}/profile`;
   const [state, setState] = useState<"loading" | "ready" | "error">("loading"), [attempt, setAttempt] = useState(0);
   const [saved, setSaved] = useState<ProfileDraft>(() => toDraft({ displayName: null, bio: null, language: null, links: [], visibility: "members", version: 0 }));
-  const [draft, setDraft] = useState<ProfileDraft>(saved), version = useRef(0), latest = useRef(draft);
+  const [draft, setDraft] = useState<ProfileDraft>(saved), version = useRef(0), latest = useRef(draft), stored = useRef(saved);
   const [conflict, setConflict] = useState(false), [tried, setTried] = useState(false);
-  const apply = useCallback((profile: Profile) => { const next = toDraft(profile); latest.current = next; version.current = profile.version; setSaved(next); setDraft(next); setConflict(false); setTried(false); }, []);
+  const apply = useCallback((profile: Profile) => { const next = toDraft(profile); latest.current = next; stored.current = next; version.current = profile.version; setSaved(next); setDraft(next); setConflict(false); setTried(false); }, []);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -70,11 +70,14 @@ function CommunityProfileForm({ slug, communityName, userId, onDirtyChange }: { 
   // The answer updates what is stored, never the fields: the person may have typed more meanwhile.
   const { state: saving, schedule, flush, settle } = useSettingsAutosave<ProfileDraft>(async (value) => {
     const result = await request<Profile>(endpoint, { method: "PUT", body: { version: version.current, ...normalizeDraft(value) } });
-    if (result.ok) { version.current = result.data.version; setSaved(toDraft(result.data)); return true; }
+    if (result.ok) { version.current = result.data.version; stored.current = toDraft(result.data); setSaved(stored.current); return true; }
     if (result.status === 409) setConflict(true); else notify.error(result.error);
     return false;
   });
-  const changed = state === "ready" && isDirty(saved, draft), issues = linkIssues(draft.links), stuck = changed && (conflict || hasLinkIssues(issues));
+  const changed = state === "ready" && isDirty(saved, draft), issues = linkIssues(draft.links);
+  // A link with something typed but not yet right: its row is named, and the stored links stay as they are until it is.
+  const unfinished = draft.links.some((link, at) => (link.label.trim() || link.url.trim()) && (issues[at]?.label || issues[at]?.url));
+  const stuck = changed && (conflict || unfinished || saving === "error");
   useEffect(() => { onDirtyChange(stuck); }, [stuck, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
   // Leaving the screen saves what is still waiting; leaving the page with something unsaved asks the browser.
@@ -86,19 +89,23 @@ function CommunityProfileForm({ slug, communityName, userId, onDirtyChange }: { 
     return () => window.removeEventListener("beforeunload", warn);
   }, [changed]);
 
-  // A half-typed link is named after a short pause, not the moment its field loses focus: an error appearing then would move the button being pressed.
-  const unfinished = draft.links.some((link, at) => (link.label.trim() || link.url.trim()) && (issues[at]?.label || issues[at]?.url));
+  // It is named after a short pause, not the moment its field loses focus: an error appearing then would move the button being pressed.
   useEffect(() => {
     if (!unfinished) return;
     const timer = setTimeout(() => setTried(true), 900);
     return () => clearTimeout(timer);
   }, [unfinished, draft.links]);
   const shown = tried ? issues : [];
+  /** What may be sent: empty rows left out, and while a link is unfinished the stored links, so every other change (visibility above all) still saves. */
+  const sendable = (value: ProfileDraft): ProfileDraft => {
+    const links = value.links.filter((link) => link.label.trim() || link.url.trim());
+    return { ...value, links: hasLinkIssues(linkIssues(links)) ? stored.current.links : links };
+  };
   const patch = (next: Partial<ProfileDraft>, now = false) => {
     const value = { ...latest.current, ...next };
     latest.current = value; setDraft(value);
-    if (conflict || hasLinkIssues(linkIssues(value.links))) return;
-    schedule(value);
+    if (conflict) return;
+    schedule(sendable(value));
     if (now) flush();
   };
   const setLink = (index: number, next: Partial<ProfileDraft["links"][number]>) => patch({ links: latest.current.links.map((link, at) => at === index ? { ...link, ...next } : link) });
@@ -112,6 +119,8 @@ function CommunityProfileForm({ slug, communityName, userId, onDirtyChange }: { 
       document.getElementById(`${uid}-link-${at}-${issues[at].label ? "label" : "url"}`)?.focus();
       return;
     }
+    // Enter also tries again after a save that failed.
+    if (!conflict && isDirty(stored.current, latest.current)) schedule(sendable(latest.current));
     flush();
   }
   /** Hide (withdraw) and Clear (erase) act on the stored profile; the form then shows what the server kept. */
@@ -182,6 +191,6 @@ function CommunityProfileForm({ slug, communityName, userId, onDirtyChange }: { 
       <ConfirmDialog title={t("clearTitle")} description={t("clearBody") + lostEdits} confirmLabel={t("clearConfirm")} cancelLabel={t("cancel")}
         trigger={<Button type="button" variant="outline" size="responsive" className="text-destructive hover:text-destructive">{t("clear")}</Button>} onConfirm={() => change("erase")} />
     </div>
-    <SavedStatus state={saving} />
+    <SavedStatus state={stuck ? "error" : saving} />
   </div>;
 }

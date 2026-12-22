@@ -129,8 +129,8 @@ test("profile editing in Settings: every field, links, visibility on the profile
     await expect(panel(ruth).getByLabel("Link 2 address")).toHaveValue("https://example.org");
 
     // ---- Link validation: nothing is sent; the field is flagged, described and focused; fixing it saves --------------------------------------------
-    let puts = 0;
-    await ruth.route("**/api/communities/*/profile", async (route) => { if (route.request().method() === "PUT") puts += 1; await route.continue(); });
+    const sent: string[] = [];
+    await ruth.route("**/api/communities/*/profile", async (route) => { if (route.request().method() === "PUT") sent.push(route.request().postData() ?? ""); await route.continue(); });
     await panel(ruth).getByLabel("Link 2 address").fill("http://example.org");
     await panel(ruth).getByLabel("Link 2 address").press("Enter");
     const urlField = panel(ruth).getByLabel("Link 2 address");
@@ -143,11 +143,29 @@ test("profile editing in Settings: every field, links, visibility on the profile
     await panel(ruth).getByLabel("Link 3 address").press("Enter");
     await expect(panel(ruth).getByRole("alert").filter({ hasText: "Add a label." })).toBeVisible();
     await expect(panel(ruth).getByRole("alert").filter({ hasText: "sign-in details" })).toBeVisible();
-    expect(puts, "invalid links are never sent").toBe(0);
+    expect(sent.filter((body) => body.includes("http://") || body.includes("secret")), "invalid links are never sent").toEqual([]);
+    await expect(panel(ruth).getByText("Changes not saved")).toBeVisible();
+    // Another change still saves while a link is unfinished: the stored links stay.
+    await radio(ruth, /^Private/).check();
+    await saved(ruth, slug, { visibility: "private", links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org" }] });
+    await expect(panel(ruth).getByText("Changes not saved")).toBeVisible();
+    await radio(ruth, /^Members/).check();
+    await saved(ruth, slug, { visibility: "members" });
     await scenes(ruth, "link-errors");
     await panel(ruth).getByRole("button", { name: "Remove link 3" }).click();
     await fillLink(ruth, 1, "Blog", "https://example.org/blog"); await panel(ruth).getByLabel("Link 2 address").fill("https://example.org");
     await saved(ruth, slug, { links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org" }] });
+    await ruth.unroute("**/api/communities/*/profile");
+
+    // ---- A save the server fails: the footer says so, closing asks, Enter tries again ------------------------------------------------------------
+    let fail = true;
+    await ruth.route("**/api/communities/*/profile", async (route) => { if (route.request().method() === "PUT" && fail) { fail = false; await route.fulfill({ status: 500, json: { error: "unavailable" } }); return; } await route.continue(); });
+    await panel(ruth).getByLabel("Bio").fill("Kept after a failed save.");
+    await expect(panel(ruth).getByText("Changes not saved")).toBeVisible();
+    await ruth.keyboard.press("Escape");
+    await asking(ruth, "Discard your changes?").getByRole("button", { name: "Keep editing", exact: true }).click();
+    await panel(ruth).getByLabel("Display name").press("Enter");
+    await saved(ruth, slug, { bio: "Kept after a failed save." });
     await ruth.unroute("**/api/communities/*/profile");
 
     // ---- Keyboard: Enter in a field saves at once; Tab reaches the reorder buttons -------------------------------------------------------------
