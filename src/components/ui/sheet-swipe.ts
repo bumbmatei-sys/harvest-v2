@@ -63,6 +63,8 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
       offset = to;
     };
     const touchStart = (event: TouchEvent) => {
+      // A second finger during a pull: let go of it and put the sheet back.
+      if (dragging) settle(0);
       start = null; dragging = false;
       const from = event.target;
       if (!enabled || event.touches.length !== 1 || !(from instanceof Element) || zoomed()) return;

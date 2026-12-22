@@ -144,6 +144,38 @@ test("a half-written reflection, which is not in a form, is asked about too", as
   await page.keyboard.press("Escape");
   await question.getByRole("button", { name: "Discard" }).tap();
   await expect(sheet).toHaveCount(0);
+
+  // Deleted or cancelled, there is nothing to lose.
+  await page.locator('[data-verse="1"]').first().tap();
+  await sheet.locator("[data-verse-reflect]").tap();
+  await sheet.locator("[data-reflection-input]").fill("Synthetic kept reflection");
+  await sheet.getByRole("button", { name: "Save", exact: true }).tap();
+  await sheet.getByRole("button", { name: "Delete reflection" }).tap();
+  await expect(sheet.locator("[data-reflection-text]")).toHaveCount(0);
+  await sheet.locator("[data-sheet-dismiss]").tap();
+  await expect(question).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  await page.locator('[data-verse="1"]').first().tap();
+  await sheet.locator("[data-verse-reflect]").tap();
+  await sheet.locator("[data-reflection-input]").fill("Synthetic dropped reflection");
+  await sheet.getByRole("button", { name: "Cancel" }).tap();
+  await sheet.locator("[data-sheet-dismiss]").tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+});
+
+test("a second finger during a pull puts the sheet back", async ({ page }) => {
+  test.setTimeout(180_000);
+  const cdp = await prayers(page), sheet = page.locator("[data-prayer-form]");
+  await page.getByRole("button", { name: "New prayer" }).tap();
+  const box = await still(sheet), x = 195, y = box.y + 14;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
+  for (let i = 1; i <= 5; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + i * 20, id: 1 }] });
+  await expect.poll(() => sheet.evaluate((node) => node.style.transform)).not.toBe("");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y + 100, id: 1 }, { x: 80, y: y + 100, id: 2 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => sheet.evaluate((node) => node.style.transform)).toBe("");
+  await expect(sheet).toBeVisible();
 });
 
 test("pinch zoomed, a drag moves around the page and leaves the sheet alone", async ({ page }) => {
