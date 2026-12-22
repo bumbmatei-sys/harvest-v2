@@ -20,7 +20,8 @@ for (const width of [390, 320]) {
   test(`fast flings hide the bar once, and the chapter pill never overlaps the dock at ${width}`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width, height: width === 390 ? 844 : 640 });
-    await page.goto("/bible");
+    // The last chapter of the Bible: nothing loads below it, so the page has an end to fling into.
+    await page.goto("/bible?ref=REV.22");
     await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeVisible();
     await still(page);
     const html = page.locator("html"), cdp = await page.context().newCDPSession(page);
@@ -116,18 +117,24 @@ test("coming back to a scrolled chapter, or opening a verse, shows the bar until
   await expect(html).not.toHaveAttribute("data-chrome-hidden");
 });
 
-test("a short chapter keeps the bar", async ({ page }) => {
+test("a short chapter keeps the bar while the next one loads below it", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  const cdp = await page.context().newCDPSession(page);
+  const html = page.locator("html"), cdp = await page.context().newCDPSession(page);
   for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode });
     await page.goto("/bible?ref=PSA.117");
     await expect(page.locator('[data-reader-text] [data-verse="2"]').first()).toBeVisible();
+    // The next chapter arrives by itself; that is not a person scrolling.
+    await expect(page.locator('[data-chapter="PSA.118"]')).toBeAttached();
     await still(page);
-    for (const dy of [-420, -420, 300, -60]) { await drag(cdp, dy); await still(page); }
-    await expect(page.locator("html")).not.toHaveAttribute("data-chrome-hidden");
+    await expect(html).not.toHaveAttribute("data-chrome-hidden");
     await expect(page.locator("[data-phone-tabs]")).toBeInViewport();
     await page.screenshot({ path: `audit-shots/bible-bar-short-${mode}.png` });
+    await drag(cdp, -420);
+    await expect(html).toHaveAttribute("data-chrome-hidden", "");
+    await still(page);
+    await drag(cdp, 200);
+    await expect(html).not.toHaveAttribute("data-chrome-hidden");
   }
 });
