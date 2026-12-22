@@ -9,7 +9,7 @@ import { settleForAxe } from "./helpers/settle";
 // Settings rework, part 1: Profile and Account (the reference pages, with their screens one level down), and Appearance. 390 px screenshots are written only when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
-const shots = process.env.HARVEST_SHOTS_DIR;
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const headers = { origin };
 // A one-pixel PNG: the browser crops it to 256 px and encodes WebP, which is what the upload sends.
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -45,7 +45,8 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(content(page).getByRole("button", { name: /^Community profiles/ })).toHaveCount(0);
     await audit(page, "profile-personal", scheme);
     await open(page, "account");
-    for (const name of ["Email address", "Language and region", "Purchases and receipts"]) await expect(content(page).getByRole("button", { name })).toBeVisible();
+    for (const name of ["Email address", "Language and region", "Security and devices"]) await expect(content(page).getByRole("button", { name })).toBeVisible();
+    await expect(content(page).getByRole("link", { name: "Purchases and receipts" })).toHaveAttribute("href", "/account/purchases");
     await audit(page, "account-list", scheme);
     await open(page, "account/email");
     await expect(content(page).getByLabel("New email address")).toBeVisible();

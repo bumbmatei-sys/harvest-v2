@@ -6430,7 +6430,10 @@
     "newReminderTitle": "New reminder",
     "weekLabel": "This week",
     "viewLabel": "View",
-    "chips": { "day": "Day", "week": "Week" },
+    "chips": {
+      "day": "Day",
+      "week": "Week"
+    },
     "thisWeek": "This week",
     "freeDay": "A free day",
     "freeDayDescription": "Add a reminder.",
@@ -6631,7 +6634,8 @@
         "public": "Public identity",
         "branding": "Branding",
         "locations": "Locations and service times",
-        "general": "General preferences"
+        "general": "General preferences",
+        "social": "Social media links"
       },
       "general": {
         "regionalPreferences": "Regional preferences",
@@ -6660,7 +6664,21 @@
         "phone": "Show phone number"
       },
       "handleNote": "Publishing locks your handle permanently. Unpublishing does not release it.",
-      "visibilityNote": "Contact details are private by default. Only an owner can make an email or phone public."
+      "visibilityNote": "Contact details are private by default. Only an owner can make an email or phone public.",
+      "administration": "Administration",
+      "owner": "Owner",
+      "created": "Created",
+      "privateByDefault": {
+        "email": "Your email is private by default.",
+        "phone": "Your phone is private by default."
+      },
+      "social": {
+        "intro": "These are public profile links. Account authorization is managed separately under Connections.",
+        "profiles": "Social profiles",
+        "other": "Other website",
+        "visibility": "Visibility",
+        "show": "Show social links on public page"
+      }
     },
     "appearance": {
       "mode": "Mode",
@@ -6704,6 +6722,9 @@
       "automatic": "Use browser language",
       "timeZone": "Time zone",
       "deviceTimeZone": "Use this device's time zone"
+    },
+    "connections": {
+      "intro": "Connect the services your ministry uses."
     }
   },
   "SettingsDialog": {
@@ -6747,7 +6768,8 @@
       "modules/crm": "People",
       "modules/social": "Inbox",
       "modules/newsletter": "Newsletter",
-      "modules/giving": "Giving"
+      "modules/giving": "Giving",
+      "ministry/social": "Social media links"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6925,7 +6947,8 @@
         "data": "export import csv records migration",
         "purchases": "receipts orders courses payments",
         "saved": "bookmarks saved posts",
-        "help": "support questions faq contact"
+        "help": "support questions faq contact",
+        "ministry/social": "social media links instagram facebook youtube tiktok threads website"
       }
     },
     "panels": {
@@ -13678,7 +13701,7 @@
     "updated": "Updated {date, date, medium}"
   },
   "Library": {
-    "views": "Library views",
+    "views": "Resource views",
     "viewAll": "All files",
     "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
@@ -13701,7 +13724,6 @@
     "back": "Back",
     "preview": "Preview",
     "details": "Details",
-    "views": "Resource views",
     "noPreview": "No preview for this file",
     "previewFailed": "The preview could not be loaded.",
     "loadingPreview": "Loading preview",
@@ -15305,7 +15327,7 @@
     },
     "liaisons": {
       "title": "Referral contacts",
-    "intro": "Choose who receives referrals from linked churches.",
+      "intro": "Choose who receives referrals from linked churches.",
       "find": "Find people",
       "noMatch": "No people match.",
       "chosen": "Chosen",

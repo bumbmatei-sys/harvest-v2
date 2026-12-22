@@ -2,8 +2,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, ChevronRight, Copy, Eye, Globe, ImagePlus, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CardField, FieldCard } from "@/components/settings/field-card";
@@ -22,7 +22,7 @@ import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
-import { blankLocation, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { blankLocation, draftKey, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -37,6 +37,25 @@ function useHandle(ministry: MinistryShell) {
     return () => { cancelled = true; };
   }, [ministry.tenantId, ministry.linkInBio, request]);
   return handle;
+}
+
+/** Who owns the ministry and when it was created, for the reference's Administration rows; a refused or failed read just leaves the row out. */
+function useAdministration(tenantId: string) {
+  const request = useRequest(), [admin, setAdmin] = useState<{ owner?: string; created?: string }>({});
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const [members, list] = await Promise.all([
+        request<{ role: string; name: string | null; email: string }[]>(`/api/workspaces/${tenantId}/access`, { method: "GET" }),
+        request<{ tenantId: string; createdAt: string }[]>("/api/workspaces", { method: "GET" }),
+      ]);
+      if (!live) return;
+      const owner = members.ok ? members.data.find((entry) => entry.role === "owner") : undefined;
+      setAdmin({ owner: owner ? owner.name || owner.email : undefined, created: list.ok ? list.data.find((entry) => entry.tenantId === tenantId)?.createdAt : undefined });
+    })();
+    return () => { live = false; };
+  }, [tenantId, request]);
+  return admin;
 }
 
 export type MinistryShell = { tenantId: string; name: string; role: string; audience: Audience | null; timeZone?: string; linkInBio: boolean };
@@ -54,6 +73,8 @@ function Problem({ reload, conflict, error }: { reload: () => void; conflict?: b
 export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistryShell; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.ministry"), kinds = useTranslations("ComponentsAudienceField"), router = useRouter(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
+  const admin = useAdministration(ministry.tenantId), format = useFormatter();
+  const created = admin.created ? format.dateTime(new Date(admin.created), { month: "long", year: "numeric" }) : undefined;
   const handle = useHandle(ministry), [preview, setPreview] = useState(false), [name, setName] = useState(ministry.name), [audience, setAudience] = useState(ministry.audience), [problem, setProblem] = useState<string | null>(null);
   const send = async (path: string, body: object) => {
     const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -97,11 +118,16 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
       <CardField label={t("phone")}>{(id) => <Input id={id} type="tel" dir="ltr" value={text("phone")} maxLength={ministryPageLimits.phone} readOnly={!owner} onChange={(event) => page.setText("phone", { value: event.target.value })} onBlur={page.flush} />}</CardField>
       <CardField label={t("website")}>{(id) => <Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />}</CardField>
     </FieldCard>
+    <SettingsList groups={[{ id: "social", rows: [{ id: "social", kind: "open", icon: Link2, label: t("screens.social"), value: draft.socialLinks.items.length ? String(draft.socialLinks.items.length) : undefined, onSelect: () => onOpen("ministry/social") }] }]} />
     <p className="st-note" style={{ marginTop: -12 }}>{t(owner ? "contactNote" : "contactOwnerOnly")}</p>
     <SettingsList groups={[{ id: "regional", label: t("regional"), rows: [
-      { id: "locations", kind: "open", icon: MapPin, label: t("screens.locations"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") },
+      { id: "locations", kind: "open", icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") },
       { id: "general", kind: "open", icon: Globe, label: t("screens.general"), value: ministry.timeZone ?? "UTC", onSelect: () => onOpen("ministry/general") },
     ] }]} />
+    {(admin.owner || created) && <SettingsList groups={[{ id: "administration", label: t("administration"), rows: [
+      ...(admin.owner ? [{ id: "owner", kind: "value" as const, icon: UserRound, label: t("owner"), value: admin.owner }] : []),
+      ...(created ? [{ id: "created", kind: "value" as const, icon: CalendarDays, label: t("created"), value: created }] : []),
+    ] }]} />}
     <SavedStatus state={saving} />
     <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />
   </div>;
@@ -261,7 +287,8 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
     }, 350);
   }
   const shown = check?.value === handle ? check : null, address = `${bio !== "error" ? bio.publicOrigin : ""}${bioPath(handle)}`;
-  const flag = (field: "description" | "website" | "email" | "phone") => ({ id: field, kind: "switch" as const, icon: field === "website" ? Globe : field === "description" ? Building2 : Eye, label: t(`show.${field}`),
+  const flag = (field: "description" | "website" | "email" | "phone") => ({ id: field, kind: "switch" as const, plain: true, icon: Eye, label: t(`show.${field}`),
+    detail: field === "email" || field === "phone" ? t(`privateByDefault.${field}`) : undefined,
     checked: draft.text[field].visibility === "public", disabled: (field === "email" || field === "phone") && !owner || !draft.text[field].value.trim(),
     onCheckedChange: (on: boolean) => page.setText(field, { visibility: on ? "public" : "staff" }, true) });
   return <div className="max-w-xl" data-settings-screen="ministry/public">
@@ -286,5 +313,36 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
     <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{bio !== "error" ? t("handleNote") : t("visibilityNote")}</p>
     <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={page.state.imageUrls.logo} cover={page.state.imageUrls.cover} />
     <SavedStatus state={[page.saving, handleSave.state].includes("saving") ? "saving" : [page.saving, handleSave.state].includes("error") ? "error" : [page.saving, handleSave.state].includes("saved") ? "saved" : "idle"} />
+  </div>;
+}
+
+/** The networks the reference lists as their own fields; a link saved under any other label keeps its own field, so nothing is dropped. */
+const socialNetworks = ["Instagram", "Facebook", "YouTube", "TikTok", "Threads", "Website"] as const;
+
+/** Ministry details → Social media links: the public profile addresses (the ministry page's own links) and whether the public page shows them. Saves by itself. */
+export function MinistrySocialScreen({ ministry }: { ministry: MinistryShell }) {
+  const t = useTranslations("SettingsScreens.ministry"), page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
+  if (page.state.status === "loading") return <Loading />;
+  if (page.state.status === "error") return <Problem reload={page.reload} />;
+  const { draft, conflict } = page.state, links = draft.socialLinks.items;
+  const extras = links.filter((link) => !(socialNetworks as readonly string[]).includes(link.label)).map((link) => link.label);
+  const set = (label: string, url: string) => page.edit((d: MinistryPageDraft) => {
+    const items = d.socialLinks.items, at = items.findIndex((link) => link.label === label);
+    const next = !url ? items.filter((_, index) => index !== at) : at < 0 ? [...items, { key: draftKey(), label, url }] : items.map((link, index) => index === at ? { ...link, url } : link);
+    return { ...d, socialLinks: { ...d.socialLinks, items: next } };
+  });
+  const full = links.length >= ministryPageLimits.socialLinks;
+  return <div className="max-w-xl" data-settings-screen="ministry/social">
+    {conflict && <Problem reload={page.reload} conflict />}
+    <p className="st-intro">{t("social.intro")}</p>
+    <FieldCard title={t("social.profiles")}>
+      {[...socialNetworks, ...extras].map((label) => <CardField key={label} label={label === "Website" ? t("social.other") : label}>{(id) => {
+        const link = links.find((item) => item.label === label);
+        return <Input id={id} type="url" dir="ltr" value={link?.url ?? ""} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} disabled={!link && full} onChange={(event) => set(label, event.target.value)} onBlur={page.flush} />;
+      }}</CardField>)}
+    </FieldCard>
+    <SettingsList groups={[{ id: "visibility", label: t("social.visibility"), rows: [{ id: "show", kind: "switch", plain: true, icon: Eye, label: t("social.show"), disabled: links.length === 0, checked: draft.socialLinks.visibility === "public",
+      onCheckedChange: (on) => { page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, visibility: on ? "public" : "staff" } }), true); } }] }]} />
+    <SavedStatus state={page.saving} />
   </div>;
 }

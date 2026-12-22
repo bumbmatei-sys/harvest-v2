@@ -22,7 +22,7 @@ import { platformLabels } from "@/lib/social/labels";
 import { ConnectionsScreens } from "@/components/settings/screens/connections-screens";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
-import { MinistryBrandingScreen, MinistryDetailsPage, MinistryGeneralScreen, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
+import { MinistryBrandingScreen, MinistryDetailsPage, MinistryGeneralScreen, MinistryLocationsScreen, MinistryPublicScreen, MinistrySocialScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
 import { HelpScreens } from "@/components/settings/screens/help-screens";
 import { CalendarScreen } from "@/components/settings/screens/calendar-screen";
 import { MinistriesScreens } from "@/components/settings/screens/ministries-screens";
@@ -108,6 +108,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
 }
 
 function MinistryScreens({ ministry, screen, item, onOpen }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void }) {
+  if (screen === "social") return <MinistrySocialScreen ministry={ministry} />;
   if (screen === "public") return <MinistryPublicScreen ministry={ministry} />;
   if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
   if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} />;

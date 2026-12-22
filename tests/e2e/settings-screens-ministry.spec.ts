@@ -7,7 +7,7 @@ import { settleForAxe } from "./helpers/settle";
 // Settings rework, part 2: Ministry profile (details with rename, public identity, branding, locations). 390 px screenshots when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
-const shots = process.env.HARVEST_SHOTS_DIR;
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const headers = { origin };
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
@@ -40,6 +40,7 @@ for (const scheme of ["light", "dark"] as const) {
       ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
       ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
       ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
+      ["ministry/social", "ministry-social", (p: Page) => content(p).getByLabel("Instagram")],
     ] as const) {
       await open(page, tenant, key);
       await expect(ready(page)).toBeVisible();
@@ -136,4 +137,19 @@ test("an admin sees the contact email and phone read-only, with the owner-only l
   await open(page, tenant, "ministry");
   await expect(content(page).getByLabel("Contact email")).not.toHaveAttribute("readonly", "");
   await context.close();
+});
+
+test("social media links save by themselves, keep other labels, and the details screen lists owner and creation month", async ({ page }) => {
+  const tenant = await ministry(page);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
+    fields: { socialLinks: { value: [{ label: "Podcast", url: "https://example.org/podcast" }], visibility: "staff" } } } })).status()).toBe(200);
+  await open(page, tenant, "ministry/social");
+  await expect(content(page).getByLabel("Podcast")).toHaveValue("https://example.org/podcast");
+  await content(page).getByLabel("Instagram").fill("https://instagram.com/grace");
+  await content(page).getByRole("switch", { name: "Show social links on public page" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Podcast", url: "https://example.org/podcast" }, { label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" });
+  await open(page, tenant, "ministry");
+  await expect(content(page).locator('[data-settings-row="social"] [data-settings-value]')).toHaveText("2");
+  await expect(content(page).locator('[data-settings-row="owner"]')).toBeVisible();
+  await expect(content(page).locator('[data-settings-row="created"] [data-settings-value]')).toHaveText(/\b20\d\d$/);
 });
