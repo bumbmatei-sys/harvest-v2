@@ -17,7 +17,7 @@ import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-
 /** The checklist progress a campaign list row may carry (a server read being added separately). The bar shows only when it is present. */
 export type CampaignListProgress = { done: number; total: number };
 export type CampaignPhoneRow = {
-  id: string; name: string; type: string; status: "draft" | "active"; mission: string | null; endDate: string | null;
+  id: string; name: string; type: string; status: "draft" | "active"; mission: string | null; endDate: string | null; tasks: number;
   progress?: CampaignListProgress | null;
 };
 
@@ -28,7 +28,7 @@ type ChipId = (typeof chips)[number];
  * Campaigns on a phone (Harvest Mobile M6): the phone list header's search, chips All / Active / Completed (navigation reference) and the count (placed by PhoneListHead), then one
  * card per campaign with its name, goal, status, the checklist bar ("64% complete") when the list sends progress, and its end date. Desktop never shows it.
  */
-export function CampaignPhoneList({ rows, root, total, completed = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean }) {
+export function CampaignPhoneList({ rows, root, total, completed = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Planning view from the ••• sheet (`?status=planning`), a page of its own too. */ planning?: boolean }) {
   const t = useTranslations("Campaigns");
   const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
   const needle = query.trim().toLowerCase();
@@ -38,7 +38,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false }: { ro
     <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchProjects")} placeholder={t("searchProjects")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
     <div {...phoneListSlot("chips")}><ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0"
-      chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && view === key, ...(completed ? { href: root } : { onSelect: () => setView(key) }) })),
+      chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && !planning && view === key, ...(completed || planning ? { href: root } : { onSelect: () => setView(key) }) })),
         { id: "completed", label: t("statuses.completed"), active: completed, href: `${root}?status=completed` }]} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("count", { count: (completed || view === "all") && !needle ? total : visible.length })}</span></p>
     {visible.length ? <ul className="grid gap-4" aria-label={t("title")}>
@@ -49,7 +49,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false }: { ro
             <span className="flex min-h-11 items-center gap-3">
               <AppTile app={{ icon: FolderKanban, tone: "blue" }} className="size-8 rounded-[9px] [&>svg]:size-[18px]" />
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-[550]">{campaign.name}</span>
-                <span className="text-muted-foreground block text-[13px]">{t("listRow", { type: t(`types.${campaign.type}`), status: t(`statuses.${campaign.status}`) })}</span></span>
+                <span className="text-muted-foreground block text-[13px]">{t("listRowTasks", { type: t(`types.${campaign.type}`), count: campaign.tasks })}</span></span>
               <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
             </span>
             {percent !== null && <span className="mt-3 flex flex-col gap-1.5">

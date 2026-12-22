@@ -9,7 +9,7 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
 // UI rework R4, Projects (the founder's navigation reference, the Projects page; the Projects app opens Campaigns): a card per campaign with the app tile, the name,
-// its type and status, and the checklist progress bar with "NN% complete"; chips All, Active, Completed (archived or ended campaigns, left out of All); Drafts behind •••. Synthetic campaigns only. Screenshots go to R4_SHOTS (default audit-shots/), never committed.
+// its type and task count, and the checklist progress bar with "NN% complete"; chips All, Active, Completed (archived or ended campaigns, left out of All); Planning and Drafts behind •••. Synthetic campaigns only. Screenshots go to R4_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
 test.skip(!unifiedNavOn, "the navigation reference pattern ships with the unified menu");
@@ -43,7 +43,7 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   const main = page.locator("main"), cards = main.locator("[data-campaign-card]");
   await expect(cards).toHaveCount(2);
   for (const name of ["Autumn Welcome", "City outreach"]) {
-    await expect(main.locator(`[data-campaign-card="${name}"]`)).toContainText(/ · /);
+    await expect(main.locator(`[data-campaign-card="${name}"]`)).toContainText(/ · 0 tasks/);
     await expect(main.locator(`[data-campaign-card="${name}"]`)).toContainText(/\d+% complete/);
     await expect(main.locator(`[data-campaign-card="${name}"] [data-slot="progress"]`)).toBeVisible();
   }
@@ -63,7 +63,9 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(cards).toHaveCount(2);
   await main.locator("[data-phone-more]").click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "Drafts" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").getByRole("link", { name: "Planning" }).click();
+  await expect(page).toHaveURL(/status=planning/);
+  await expect(cards).toHaveCount(2);
   // Completed: an archived campaign leaves the main list and appears under the Completed chip (the page's own URL state).
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
@@ -83,5 +85,24 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await page.goto(`/workspaces/${tenant}/campaigns`);
   await expect(cards).toHaveCount(0);
   await chips.getByRole("link", { name: "Completed" }).click();
+  await expect(cards).toHaveCount(2);
+  // An archived project opens read only: its options offer no status change.
+  await main.locator('[data-campaign-card="City outreach"] a').click();
+  await expect(main.getByText("Project details")).toBeVisible();
+  await page.locator("[data-project-options]").click();
+  await expect(page.locator("[data-project-sheet]")).toContainText("Back to projects");
+  await expect(page.locator("[data-project-sheet]")).not.toContainText("Change status");
+  await page.keyboard.press("Escape");
+  await expect(main.getByRole("button", { name: /Activate|Checklist/ })).toHaveCount(0);
+  // Page two of Completed stays in Completed (more than one page of archived campaigns).
+  for (let index = 0; index < 20; index += 1)
+    expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: `Old campaign ${index}`, type: "conference" } })).status()).toBe(201);
+  const last = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await last.connect();
+  try { await last.query("update campaigns set archived_at = now() where tenant_id = $1", [tenant]); } finally { await last.end(); }
+  await page.goto(`/workspaces/${tenant}/campaigns?status=completed`);
+  await expect(cards).toHaveCount(20);
+  await main.getByRole("link", { name: "Next" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/page=2&status=completed/);
   await expect(cards).toHaveCount(2);
 });

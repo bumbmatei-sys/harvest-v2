@@ -2715,6 +2715,7 @@
     "coverAlt": "Cover of {name}",
     "registrationFormTitle": "{name} registration",
     "searchProjects": "Search projects…",
+    "listRowTasks": "{type} · {count, plural, one {# task} other {# tasks}}",
     "search": "Search campaigns",
     "statusTabs": "Show campaigns",
     "all": "All",

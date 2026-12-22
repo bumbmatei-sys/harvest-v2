@@ -33,12 +33,12 @@ export default async function CampaignsPage({ params, searchParams }: {
 }) {
   const t = await getTranslations("Campaigns"), wizard = await getTranslations("CampaignWizard"), session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) notFound();
-  const query = await searchParams, completed = query.status === "completed";
+  const query = await searchParams, completed = query.status === "completed", planning = query.status === "planning";
   const page = campaignPage.safeParse(query.page);
-  const read = (options: { completed?: boolean; ongoing?: boolean }) => listCampaigns(getDb(), session.user.id, tenantId, page.success ? page.data : 1, options)
+  const read = (options: { completed?: boolean; ongoing?: boolean; planning?: boolean }) => listCampaigns(getDb(), session.user.id, tenantId, page.success ? page.data : 1, options)
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   // The phone All leaves ended campaigns out (they are under Completed); desktop, with no Completed view, still lists them.
-  const [result, phone] = await Promise.all([read({ completed }), completed ? null : read({ ongoing: true })]);
+  const [result, phone] = await Promise.all([read({ completed }), completed ? null : read({ ongoing: true, planning })]);
   const shown = phone ?? result;
   if (!result || !shown) notFound();
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
@@ -51,7 +51,7 @@ export default async function CampaignsPage({ params, searchParams }: {
     <PaginationItem><span className="px-3 text-sm text-muted-foreground">{t("page", { page: data.page })}</span></PaginationItem>
     {data.page * data.pageSize < data.total && <PaginationItem><Button variant="outline" className="h-11 lg:h-9" asChild><Link href={`${root}?page=${data.page + 1}${suffix}`}>{t("next")}</Link></Button></PaginationItem>}
   </PaginationContent></Pagination>;
-  const phoneRows = shown.campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name, type: campaign.type, status: campaign.status, mission: campaign.mission, endDate: campaign.endDate,
+  const phoneRows = shown.campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name, type: campaign.type, status: campaign.status, mission: campaign.mission, endDate: campaign.endDate, tasks: campaign.tasks,
     progress: (campaign as { progress?: { done: number; total: number } | null }).progress ?? null }));
   return <PhoneListHead className="space-y-4">
     <div {...phoneListFlat} className="flex flex-wrap items-start justify-between gap-3">
@@ -62,7 +62,7 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <Button variant="outline" asChild className="min-h-11"><Link href={`${root}/drafts`}>{wizard("drafts")}</Link></Button>}
         {canStart && <Button asChild className="min-h-11"><Link href={`${root}/new`}>{wizard("newCampaign")}</Link></Button>}
         </div>
-        {canStart && <PhoneLinksSheet title={t("title")} label={t("moreActions")} links={[{ id: "drafts", label: wizard("drafts"), href: `${root}/drafts` }]} />}
+        {canStart && <PhoneLinksSheet title={t("title")} label={t("moreActions")} links={[{ id: "planning", label: t("statuses.draft"), href: `${root}?status=planning` }, { id: "drafts", label: wizard("drafts"), href: `${root}/drafts` }]} />}
         {canStart && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden" data-campaigns-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuItem asChild className="min-h-11"><Link href={`${root}/drafts`}><FileText aria-hidden="true" />{wizard("drafts")}</Link></DropdownMenuItem>
@@ -70,7 +70,7 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <PhoneRoundButton asChild label={wizard("newCampaign")} data-list-add className="lg:hidden"><Link href={`${root}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       </div>
     </div>
-    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed} />
+    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed} planning={planning} />
     <div className="space-y-4 phone-list:hidden">
     {result.campaigns.length ? <ItemGroup aria-label={t("title")} className="gap-2">
       {result.campaigns.map((campaign) => <div key={campaign.id} role="listitem" className="flex items-center gap-1"><Item variant="outline" asChild>
@@ -89,7 +89,7 @@ export default async function CampaignsPage({ params, searchParams }: {
       </EmptyHeader>
     </Empty>}
     </div>
-    {phone ? <><div className="phone-list:hidden">{pager(result)}</div><div className="hidden phone-list:block">{pager(shown)}</div></> : pager(result, "&status=completed")}
+    {phone ? <><div className="phone-list:hidden">{pager(result)}</div><div className="hidden phone-list:block">{pager(shown, planning ? "&status=planning" : "")}</div></> : pager(result, "&status=completed")}
     <p className="flex items-center gap-1.5 text-xs text-muted-foreground [[data-unified-phone]_&]:max-lg:hidden"><LockKeyhole className="size-3.5" aria-hidden="true" />{t("private")}</p>
   </PhoneListHead>;
 }
