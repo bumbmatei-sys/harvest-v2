@@ -14650,7 +14650,11 @@
       "member": "A community you belong to",
       "untitled": "Untitled lesson",
       "empty": "Nothing here yet"
-    }
+    },
+    "discoverCourses": "Discover courses",
+    "findCommunity": "Find a community",
+    "discoverEvents": "Discover events",
+    "openBible": "Open the Bible"
   },
   "ComponentsPhoneDrawer": {
     "back": "Back",

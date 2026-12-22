@@ -25,7 +25,7 @@ export type PersonalGroup = { id: Exclude<PersonalGroupId, "favorites">; title: 
 const card = "lg:mx-0 lg:rounded-[17px] lg:border lg:bg-card lg:px-4 lg:shadow-soft";
 const columns = [
   "lg:grid lg:grid-cols-6 lg:gap-4",
-  "lg:[&>[data-home-verse]]:col-span-4 lg:[&>[data-home-verse]]:mb-0 lg:[&>[data-home-verse]:last-of-type:only-of-type]:col-span-6",
+  "lg:[&>[data-home-verse]]:col-span-4 lg:[&>[data-home-verse]]:mb-0 lg:[&:not(:has(>[data-home-side=stacked]))>[data-home-verse]]:col-span-6",
   "lg:[&>section]:col-span-3 lg:[&>section]:mx-0 lg:[&>section]:rounded-[17px] lg:[&>section]:border lg:[&>section]:bg-card lg:[&>section]:px-4 lg:[&>section]:shadow-soft",
   "lg:[&>section[data-home-group=favorites]]:col-span-6 lg:[&>section:last-of-type:nth-of-type(even)]:col-span-6 lg:[&_[data-home-group=favorites]_ul]:flex-wrap",
   "lg:[&>section_[data-slot=card]]:border-0 lg:[&>section_[data-slot=card]]:bg-transparent lg:[&>section_[data-slot=card]]:shadow-none",
@@ -89,13 +89,15 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
     const next = favorites.includes(id as PersonalAppId) ? favorites.filter((item) => item !== id) : [...favorites, id as PersonalAppId];
     setFavorites(next); save({ favorites: next });
   };
+  // Beside the verse only when there are two rows to stack; one alone is a normal row under it.
+  const stacked = Boolean(verse && serving && church !== undefined);
   const shown = favorites.flatMap((id) => apps.filter((app) => app.id === id));
   return (
     <BibleClientProvider owner={owner}>
       <div data-personal-home-body className={cn("flex flex-col gap-1.5", columns)}>
         {verse && <VerseCard verse={verse} />}
         {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
-        {(church !== undefined || serving) && <div data-home-side="" className={cn("contents lg:flex lg:flex-col lg:gap-4", verse ? "lg:col-span-2" : "lg:col-span-6")}>
+        {(church !== undefined || serving) && <div data-home-side={stacked ? "stacked" : "rows"} className={stacked ? "contents lg:col-span-2 lg:flex lg:flex-col lg:gap-4" : "contents lg:col-span-6 lg:flex lg:flex-col lg:gap-4"}>
         {church !== undefined && <div data-home-church="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:flex lg:flex-1 lg:items-center lg:py-3", card)}>
           <HomeLine href={church?.href ?? "/account/churches"} title={church?.name ?? t("findChurch")}
             left={church?.logoUrl

@@ -85,7 +85,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
     await expect(home.locator("[data-home-bell]")).toHaveAccessibleName("Notifications");
     await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeHidden();
   }
-  await expect(home.locator("[data-home-empty=events]")).toHaveText("Nothing coming up");
+  await expect(home.locator("[data-home-empty=events]")).toHaveText("Nothing coming up", { useInnerText: true });
   // Home has no page picker (founder's navigation reference): its other pages are reached from the grid and search.
   await member.locator("[data-phone-identity]").click();
   await expect(member.locator("[data-phone-switcher]")).toBeVisible();

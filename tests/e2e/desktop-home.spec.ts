@@ -14,7 +14,7 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 const dir = process.env.R5_SHOTS ?? "audit-shots", headers = { origin };
 
 async function audit(page: Page, name: string) {
-  for (const width of [1280, 1440]) for (const mode of ["light", "dark"] as const) {
+  for (const width of [1280, 1440, 1920]) for (const mode of ["light", "dark"] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
     await settleForAxe(page);
@@ -35,7 +35,7 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
 
   const home = page.locator("[data-personal-home-body]:visible");
   await expect(page.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
-  await expect(page.locator("[data-home-greeting]:visible")).toContainText("Paul");
+  await expect(page.locator("[data-home-header]")).toContainText("Paul");
   await expect(home.locator("[data-home-church] a")).toHaveText("Find a church");
   await expect(home.locator('[data-home-group="favorites"]')).toBeVisible();
   await expect(home.locator("[data-home-serving]")).toHaveCount(0);
@@ -50,16 +50,21 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   await expect(rail.locator("[data-rail-sign-out]")).toBeVisible();
   await expect(page.locator("main").getByRole("button", { name: "Sign out" })).toHaveCount(0);
   await expect(page.locator("main").getByRole("link", { name: "Continue to free resources" })).toHaveCount(0);
-  // The church row stands beside the verse, and the two are the same height.
-  const verseBox = (await home.locator("[data-home-verse]").boundingBox())!, side = (await home.locator("[data-home-side]").boundingBox())!;
-  expect(Math.abs(verseBox.height - side.height)).toBeLessThanOrEqual(2);
-  expect(side.x).toBeGreaterThan(verseBox.x + verseBox.width);
+  // Without a shift the verse takes the full width and the church row sits under it; with one the two rows stack beside the verse.
+  const verseBox = (await home.locator("[data-home-verse]").boundingBox())!, row = (await home.locator("[data-home-church]").boundingBox())!;
+  expect(row.y).toBeGreaterThan(verseBox.y + verseBox.height);
+  expect(Math.abs(row.width - verseBox.width)).toBeLessThanOrEqual(2);
+  // The bell and Customize Home are one size.
+  const bellBox = (await page.locator("[data-home-header-bell]").boundingBox())!, customizeBox = (await page.locator("[data-home-customize-button]").boundingBox())!;
+  expect([bellBox.width, bellBox.height]).toEqual([customizeBox.width, customizeBox.height]);
+  await expect(home.getByRole("link", { name: "Discover courses" })).toHaveAttribute("href", "/discover?type=course");
+  await expect(home.getByRole("link", { name: "Find a community" })).toHaveAttribute("href", "/discover?type=community");
   await audit(page, "desktop-home-empty");
 
   // Customize Home works at this width too.
   // Greeting first, then Customize beside the bell; nothing left over at the foot; sign out sits under the profile.
   // The words one, beside the bell (the other is the Favorites group's +).
-  await page.locator("[data-personal-home]").getByRole("button", { name: "Customize Home" }).filter({ visible: true, hasText: "Customize Home" }).click();
+  await page.locator("[data-home-customize-button]").click();
   const sheet = page.getByRole("dialog", { name: "Customize Home" });
   await sheet.locator('[data-home-customize-app="calendar"]').click();
   await sheet.getByRole("button", { name: "Done" }).click();
@@ -73,31 +78,51 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   const slotId = (await (await page.request.post(api, { headers, data: { action: "slot", roleId, title: "Sunday welcome", needed: 2, startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString() } })).json()).id as string;
   const userId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
   expect((await page.request.post(api, { headers, data: { action: "assign", slotId, userId } })).ok()).toBe(true);
-  // And a course, a community, an event and a saved item, all made up.
+  // And three each of courses, communities, events and saved items, all made up.
   const stamp = randomUUID().slice(0, 8), catalog = `/api/workspaces/${tenant}/catalog`, communities = `/api/workspaces/${tenant}/communities`;
-  const community = (await (await page.request.post(communities, { headers, data: { name: "Young Adults", slug: `home-${stamp}` } })).json()) as { id: string; version: number };
-  const settings = (await (await page.request.patch(`${communities}/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json()) as { version: number };
-  expect((await page.request.post(`${communities}/${community.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
-  expect((await page.request.post(`/api/communities/home-${stamp}/join`, { headers, data: { rulesVersion: 0, adult: true } })).ok()).toBe(true);
   const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Start here" }] }] };
-  const course = (await (await page.request.post(catalog, { headers, data: { kind: "course", slug: `walk-${stamp}`, title: "Walking with God", visibility: "unlisted", sections: [{ title: "Week one", lessons: [{ title: "Prayer", body, published: true }] }] } })).json()) as { id: string; version: number };
-  expect((await page.request.put(`${catalog}/${course.id}/state`, { headers, data: { version: course.version, state: "published" } })).ok()).toBe(true);
-  expect((await page.request.post(`/api/catalog/walk-${stamp}/enrolment`, { headers })).ok()).toBe(true);
-  const eventId = randomUUID(), starts = Date.now() + 2 * 86_400_000;
-  expect((await page.request.put(`/api/workspaces/${tenant}/events/${eventId}`, { headers, data: { version: 0, title: "Sunday gathering", description: "", timeZone: "UTC", capacity: null, reminderMinutes: null,
-    joinUrl: "https://meet.example.test/sunday", startsAt: new Date(starts).toISOString(), endsAt: new Date(starts + 3_600_000).toISOString() } })).ok()).toBe(true);
   const db = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await db.connect();
-  try { await db.query("insert into community_event_links(tenant_id,event_id,community_id) values ($1,$2,$3) on conflict do nothing", [tenant, eventId, community.id]); } finally { await db.end(); }
-  expect((await page.request.patch(`/api/workspaces/${tenant}/events/${eventId}`, { headers, data: { action: "publish", version: 1 } })).ok()).toBe(true);
-  const prayer = (await (await page.request.post("/api/account/prayers", { headers, data: { action: "create", title: "Peace for family", body: "" } })).json()) as { id: string };
-  expect((await page.request.post("/api/account/pins", { headers, data: { itemType: "prayer", itemId: prayer.id } })).ok()).toBe(true);
+  try {
+    for (const [index, name] of ["Young Adults", "Discipleship Group", "Prayer Circle"].entries()) {
+      const community = (await (await page.request.post(communities, { headers, data: { name, slug: `home-${index}-${stamp}` } })).json()) as { id: string; version: number };
+      const settings = (await (await page.request.patch(`${communities}/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json()) as { version: number };
+      expect((await page.request.post(`${communities}/${community.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
+      expect((await page.request.post(`/api/communities/home-${index}-${stamp}/join`, { headers, data: { rulesVersion: 0, adult: true } })).ok()).toBe(true);
+      const eventId = randomUUID(), starts = Date.now() + (index + 2) * 86_400_000;
+      expect((await page.request.put(`/api/workspaces/${tenant}/events/${eventId}`, { headers, data: { version: 0, title: ["Sunday gathering", "Midweek study", "Serve day"][index], description: "", timeZone: "UTC", capacity: null, reminderMinutes: null,
+        joinUrl: "https://meet.example.test/sunday", startsAt: new Date(starts).toISOString(), endsAt: new Date(starts + 3_600_000).toISOString() } })).ok()).toBe(true);
+      await db.query("insert into community_event_links(tenant_id,event_id,community_id) values ($1,$2,$3) on conflict do nothing", [tenant, eventId, community.id]);
+      expect((await page.request.patch(`/api/workspaces/${tenant}/events/${eventId}`, { headers, data: { action: "publish", version: 1 } })).ok()).toBe(true);
+    }
+  } finally { await db.end(); }
+  for (const [index, title] of ["Walking with God", "Learning to pray", "Reading the Gospels"].entries()) {
+    const slug = `walk-${index}-${stamp}`;
+    const course = (await (await page.request.post(catalog, { headers, data: { kind: "course", slug, title, visibility: "unlisted", sections: [{ title: "Week one", lessons: [{ title: "Prayer", body, published: true }] }] } })).json()) as { id: string; version: number };
+    expect((await page.request.put(`${catalog}/${course.id}/state`, { headers, data: { version: course.version, state: "published" } })).ok()).toBe(true);
+    expect((await page.request.post(`/api/catalog/${slug}/enrolment`, { headers })).ok()).toBe(true);
+  }
+  for (const title of ["Peace for family", "Wisdom for work", "Healing for a friend"]) {
+    const prayer = (await (await page.request.post("/api/account/prayers", { headers, data: { action: "create", title, body: "" } })).json()) as { id: string };
+    expect((await page.request.post("/api/account/pins", { headers, data: { itemType: "prayer", itemId: prayer.id } })).ok()).toBe(true);
+  }
   await page.goto("/account/welcome");
   await expect(home.locator("[data-home-serving] a")).toContainText("Welcome team");
-  await expect(home.locator('[data-home-group="myCommunities"]')).toContainText("Young Adults");
-  await expect(home.locator("[data-home-continue]")).toBeVisible();
-  await expect(home.locator('[data-home-group="upcomingEvents"]')).toContainText("Sunday gathering");
-  await expect(home.locator('[data-home-group="recentlySaved"]')).toContainText("Peace for family");
+  await expect(home.locator('[data-home-group="myCommunities"] li:visible')).toHaveCount(3);
+  await expect(home.locator("[data-home-continue]:visible")).toHaveCount(3);
+  await expect(home.locator('[data-home-group="upcomingEvents"] li:visible')).toHaveCount(3);
+  await expect(home.locator('[data-home-group="recentlySaved"] li:visible')).toHaveCount(3);
+  await expect(home.locator("[data-home-see-all]:visible")).toHaveCount(4);
+  const verse = (await home.locator("[data-home-verse]").boundingBox())!, side = (await home.locator('[data-home-side="stacked"]').boundingBox())!;
+  expect(side.x).toBeGreaterThan(verse.x + verse.width);
+  expect(Math.abs(verse.height - side.height)).toBeLessThanOrEqual(2);
+  // On the phone the counts stay as they were: two saved rows, two events, one course.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(home.locator('[data-home-group="recentlySaved"] li:visible')).toHaveCount(2);
+  await expect(home.locator('[data-home-group="upcomingEvents"] li:visible')).toHaveCount(2);
+  await expect(home.locator("[data-home-continue]:visible")).toHaveCount(1);
+  await expect(home.locator("[data-home-see-all]:visible")).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await audit(page, "desktop-home-filled");
   await rail.getByRole("link", { name: "Serving", exact: true }).click();
   await expect(page).toHaveURL(/\/account\/serving$/);

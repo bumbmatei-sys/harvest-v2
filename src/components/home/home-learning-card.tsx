@@ -13,7 +13,7 @@ import { HomeTile } from "./home-group";
 export function HomeLearningCard({ course }: { course: MyCourse }) {
   const t = useTranslations("PersonalHome.body"), percent = percentComplete(course.completed, course.lessons);
   return (
-    <Link href={continueHref(course)} prefetch={false} data-home-continue="" className="bg-card hover:bg-muted/40 my-1 block rounded-[15px] border p-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <Link href={continueHref(course)} prefetch={false} data-home-continue="" className="bg-card hover:bg-muted/40 my-1 block rounded-[15px] border p-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:my-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-2">
       <span className="flex items-center gap-[11px]">
         <HomeTile app="learning" size="lg" />
         <span className="min-w-0 flex-1">
