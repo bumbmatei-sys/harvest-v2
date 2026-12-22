@@ -20,6 +20,7 @@ import { useApplicationSettings } from "@/components/personal/application-settin
 import { PinButton } from "@/components/personal/pin-button";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
+import { forgetOpenItem, stillAsked } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import type { Prayer } from "@/server/personal-prayers";
 
@@ -31,12 +32,15 @@ const today = () => { const now = new Date(), pad = (n: number) => String(n).pad
  * Prayer (navigation reference, Personal → Prayer): a private list with today's progress, a Pray next shortcut, All, Active and Answered chips, and a sheet to read, mark
  * and edit one prayer. Only the signed-in person can read or write their prayers (`/api/account/prayers`, row-level security by user).
  */
-export function PrayerScreen({ initial }: { initial: Row[] }) {
+export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer to show at once (a link from Home, Saved or Activity). */ open?: string }) {
   const t = useTranslations("MyPrayers"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("prayer");
   const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all"), [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(open ?? null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day, known only in the browser: until then no prayer counts as prayed.
   const [day, setDay] = useState<string | null>(null);
+  useEffect(() => { if (openId === null) forgetOpenItem(); }, [openId]);
+  // Back to an address that no longer asks for the prayer (it was closed): do not reopen it. Read after the router has updated the address.
+  useEffect(() => { const check = () => { if (open && !stillAsked(open)) setOpenId(null); }; check(); }, [open]);
   useEffect(() => { const update = () => setDay(today()); update(); const timer = setInterval(update, 60_000); return () => clearInterval(timer); }, []);
   const active = useMemo(() => rows.filter((row) => !row.answeredAt), [rows]);
   const prayed = (row: Row) => day !== null && row.lastPrayedOn === day;

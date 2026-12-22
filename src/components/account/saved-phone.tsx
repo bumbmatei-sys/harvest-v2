@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Landscape } from "@/components/brand/landscape";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { useListingHref } from "@/components/discover/item-href";
+import { personalItemHref } from "@/lib/personal-home";
 import type { DiscoverRowItem } from "@/components/discover/discover-rows";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
@@ -39,7 +40,7 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
     ...items.map((item): Entry => ({ key: `${item.type}:${item.id}`, kind: item.type, title: item.name, detail: item.hostName ?? t(`kind.${item.type}`), text: item.summary ?? undefined,
       href: hrefOf(item), url: "/api/discover/saves", body: { type: item.type, id: item.id } })),
     ...pins.map((pin): Entry => ({ key: `${pin.itemType}:${pin.itemId}`, kind: pin.itemType, title: pin.title.trim() || t("pins.untitled"), detail: t(`kind.${pin.itemType}`), text: pin.text?.trim() || undefined,
-      href: pinHref[pin.itemType], url: "/api/account/pins", body: { itemType: pin.itemType, itemId: pin.itemId } })),
+      href: pin.itemType === "note" ? pinHref.note : personalItemHref(pin.itemType, pin.itemId, pin.dueOn ?? null), url: "/api/account/pins", body: { itemType: pin.itemType, itemId: pin.itemId } })),
   ].filter((entry) => !removed.has(entry.key));
   const present = kinds.filter((kind) => entries.some((entry) => entry.kind === kind) || (kind === "course" && !!resume));
   const active = filter !== "all" && present.includes(filter) ? filter : "all";

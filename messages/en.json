@@ -6467,6 +6467,8 @@
     }
   },
   "MyCalendar": {
+    "saveChanges": "Save changes",
+    "editReminder": "Edit reminder",
     "event": "Event",
     "reminder": "Reminder",
     "prayer": "Prayed",

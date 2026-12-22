@@ -69,3 +69,7 @@ export function seriesIndex(text: string): number {
 }
 /** Up to two initials of a name, for a tinted tile when there is no picture. */
 export const nameInitials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => [...part][0] ?? "").join("").slice(0, 2).toLocaleUpperCase();
+
+/** Where a person's own prayer or reminder opens: its sheet on Prayer, or its day and sheet on Calendar. */
+export const personalItemHref = (type: "prayer" | "reminder", id: string, dueOn: string | null) => type === "prayer" ? `/account/prayer?open=${encodeURIComponent(id)}`
+  : `/account/calendar?open=${encodeURIComponent(id)}${dueOn ? `&day=${dueOn}` : ""}`;

@@ -58,7 +58,7 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
 
   // Each row opens its sheet, which links to the item's real screen.
   const sheet = page.locator("[data-saved-detail]");
-  for (const [kind, href] of [["note", "/account/notes"], ["prayer", "/account/prayer"], ["reminder", "/account/calendar"]] as const) {
+  for (const [kind, href] of [["note", "/account/notes"], ["prayer", /^\/account\/prayer\?open=/], ["reminder", /^\/account\/calendar\?open=[^&]+&day=\d{4}-\d{2}-\d{2}$/]] as const) {
     await screen.locator(`[data-saved-row="${kind}"]`).click();
     await expect(sheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", href);
     if (kind === "note") await audit(page, "saved-detail", "[data-saved-detail]");

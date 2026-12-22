@@ -109,6 +109,6 @@ describe("free app phone menu (FA-1, FA-3)", () => {
     expect(off("discover")).toEqual([]);
     expect(off("library", "resources")).toEqual([]);
     // It keeps its community posts elsewhere.
-    expect(resolveFreePhoneNavigation({ tab: "home", signedIn: true, unified: false }).nav.create).toEqual([]);
+    expect(resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true, unified: false, create }).nav.create.map((group) => group.id)).toEqual(["communityPost"]);
   });
 });

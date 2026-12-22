@@ -18,6 +18,7 @@ const time = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), title, dueOn: day, dueTime: time.nullable().default(null), location: place }).strict(),
   z.object({ action: z.literal("done"), id, version, done: z.boolean() }).strict(),
+  z.object({ action: z.literal("save"), id, version, title, dueOn: day, dueTime: time.nullable().default(null) }).strict(),
   z.object({ action: z.literal("delete"), id, version }).strict(),
 ]);
 const stale = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
@@ -43,7 +44,8 @@ export function writeReminder(db: Database, userId: string, raw: unknown) {
       if (!row) throw stale();
       return row;
     }
-    const [row] = await tx.update(reminders).set({ doneAt: input.done ? sql`clock_timestamp()` : null, version: sql`${reminders.version} + 1`, updatedAt: sql`clock_timestamp()` }).where(match).returning(columns);
+    const changes = input.action === "save" ? { title: input.title, dueOn: input.dueOn, dueTime: input.dueTime } : { doneAt: input.done ? sql`clock_timestamp()` : null };
+    const [row] = await tx.update(reminders).set({ ...changes, version: sql`${reminders.version} + 1`, updatedAt: sql`clock_timestamp()` }).where(match).returning(columns);
     if (!row) throw stale();
     return row;
   });

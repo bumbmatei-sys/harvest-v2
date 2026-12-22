@@ -42,6 +42,7 @@ export default async function Saved() {
   const serializedPins = pins.map((pin) => ({
     id: pin.id,
     itemType: pin.itemType,
+    dueOn: pin.dueOn,
     itemId: pin.itemId,
     title: pin.title,
     text: pin.text,
