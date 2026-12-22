@@ -6,7 +6,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
 import { useRootRows } from "@/components/settings/settings-home";
 import type { SettingsShell } from "@/components/settings/settings-host";
-import { screensOf, type SettingsSection } from "@/lib/settings-sections";
+import type { NavFeature } from "@/lib/navigation";
+import { screenAllowed, screensOf, type SettingsSection } from "@/lib/settings-sections";
 
 /** Whether a section matches the typed text: its name or one of its keywords (all lower-cased), every typed word having to appear. */
 export function matchesSetting(query: string, name: string, keywords: string) {
@@ -15,12 +16,12 @@ export function matchesSetting(query: string, name: string, keywords: string) {
 }
 
 /** Find any setting: a bottom sheet with a text box and the matching sections (client only, over the same registry as the list). */
-export function SettingsSearch({ open, onOpenChange, sections, phoneShell, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; sections: readonly SettingsSection[]; /** On a phone: the shell behind the root list, so every row of it is found too. */ phoneShell: SettingsShell | null; onSelect: (key: string) => void }) {
+export function SettingsSearch({ open, onOpenChange, sections, role, features, phoneShell, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; sections: readonly SettingsSection[]; role?: string; features: readonly NavFeature[]; /** On a phone: the shell behind the root list, so every row of it is found too. */ phoneShell: SettingsShell | null; onSelect: (key: string) => void }) {
   const t = useTranslations("SettingsDialog"), [query, setQuery] = useState("");
   // Every section, and each of its screens (which open `section/screen`).
   const entries = sections.flatMap((section) => [
     { key: section.id as string, icon: section.icon, name: t(`sectionNames.${section.id}`), keywords: t(`search.keywords.${section.id}`) },
-    ...screensOf(section.id).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${t(`search.keywords.${section.id}/${screen}`)}` })),
+    ...screensOf(section.id).filter((screen) => screenAllowed(`${section.id}/${screen}`, role, features)).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${t(`search.keywords.${section.id}/${screen}`)}` })),
   ]);
   const found = entries.filter((entry) => matchesSetting(query, entry.name, entry.keywords));
   const close = () => { onOpenChange(false); setQuery(""); };

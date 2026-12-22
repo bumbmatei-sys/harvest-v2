@@ -48,7 +48,7 @@ async function openFromPhoneMenu(page: Page) {
 async function preferences(page: Page, tenant: string) {
   return (await (await page.request.get(`/api/workspaces/${tenant}/crm/notifications`)).json()).preferences as { due: boolean; overdue: boolean };
 }
-async function person(browser: Browser, owner: Page, tenant: string, role: "member") {
+async function person(browser: Browser, owner: Page, tenant: string, role: "member" | "admin") {
   const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }), page = await context.newPage();
   const email = await signIn(page);
   expect((await page.request.put("/api/account/profile", { headers, data: { name: "Ruth Member", locale: null, cityRegion: null } })).ok()).toBe(true);
@@ -201,6 +201,21 @@ test("phone settings list: groups and values, a section full screen with back, a
   await expect(home(page)).toHaveCount(0);
   await audit(page, "desktop", false);
   await page.keyboard.press("Escape");
+
+  // ---- An admin: no Danger zone or Church network, in the list, in search or by address ----------------------------------------------------
+  const admin2 = await person(browser, page, tenant, "admin");
+  await admin2.page.goto(`${root}/crm/people?settings=home`); await ready(admin2.page);
+  await expect(row(admin2.page, "data")).toBeVisible();
+  for (const id of ["danger", "network", "plan", "billing"]) await expect(row(admin2.page, id), id).toHaveCount(0);
+  await settings(admin2.page).getByRole("button", { name: "Search settings", exact: true }).click();
+  for (const query of ["danger", "church network"]) {
+    await admin2.page.getByPlaceholder("Find a setting").fill(query);
+    await expect(admin2.page.getByText("No matching settings")).toBeVisible();
+  }
+  await admin2.page.goto(`${root}/crm/people?settings=data/danger`); await ready(admin2.page);
+  await expect(settings(admin2.page).getByTestId("settings-back-bar")).toContainText("Data management");
+  await expect(row(admin2.page, "transfer-ownership")).toHaveCount(0);
+  await admin2.context.close();
 
   // ---- A plain member: You, reminders and Account; no Ministry group ------------------------------------------------------------------------
   const ruth = await person(browser, page, tenant, "member");
