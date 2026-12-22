@@ -85,7 +85,7 @@ export type PersonalAppId = typeof personalAppIds[number];
 export const personalGroupIds = ["favorites", "continueLearning", "myCommunities", "upcomingEvents", "recentlySaved"] as const;
 export type PersonalGroupId = typeof personalGroupIds[number];
 /** What a person pins before choosing: the reference's first tools that have a screen. */
-export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "events"];
+export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "prayer"];
 
 /**
  * The personal dock and grid (navigation reference: Home, Discover, Connect and the grid of Bible, Library, Learning, Notes, Saved, Events, Serving, Prayer,
