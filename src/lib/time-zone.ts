@@ -44,6 +44,10 @@ export function zonedIsoDate(date: Date, timeZone: string) {
   const { year, month, day } = zonedDate(date, timeZone);
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
+/** The last minute of a calendar day (YYYY-MM-DD) in the zone: how a whole-day date is stored, so it turns overdue when the day ends there. */
+export function zonedEndOfDay(day: string, timeZone: string): Date {
+  return new Date(zonedStartOfDay(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)) + 1, timeZone).getTime() - 60_000);
+}
 /** The browser's zone (sent when a ministry is created); empty if the browser cannot tell, which the server reads as UTC. */
 export function browserTimeZone(): string | undefined {
   try { const zone = Intl.DateTimeFormat().resolvedOptions().timeZone; return isValidTimeZone(zone) ? zone : undefined; } catch { return undefined; }

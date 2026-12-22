@@ -34,7 +34,7 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
   const session = await pageSession("personal"), db = getDb(), kind = parseActivityKind((await searchParams).kind);
   const t = await getTranslations("PersonalHome.activity"), brand = (await getTranslations("Invitations"))("personalBrand");
   const catalog = freeCatalogEnabled();
-  const [own, notes, courses, communities, create] = await Promise.all([listPersonalActivity(db, session.user.id),catalog ? listMyNotes(db, session.user.id) : [], catalog ? listMyLearning(db, session.user.id) : [],
+  const [own, notes, courses, communities, create] = await Promise.all([catalog ? listPersonalActivity(db, session.user.id) : [], catalog ? listMyNotes(db, session.user.id) : [], catalog ? listMyLearning(db, session.user.id) : [],
     communitiesEnabled() ? joinedCommunities(db, session.user.id) : [], freeCreateOptions(db, session.user.id)]);
   const rows = personalActivity({ notes, courses, communities, own }, kind), format = await getFormatter();
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "activity", signedIn: true, name: session.user.name, returnTo: "/account/activity", create };

@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
 import { auditLogs, socialConnections, socialInboxHours, socialInboxItemLabels, socialInboxItems, socialInboxLabels, socialInboxNotes,
   socialInboxReads, socialInboxSavedReplies, workspaceMembers } from "../../db/schema";
-import { taskInput } from "../../lib/crm-tasks";
+import { taskInputIn } from "../../lib/crm-tasks";
+import { ministryTimeZone } from "../ministry-time-zone";
 import { loadLiveContact } from "../contacts";
 import { createTaskInTenant } from "../crm-tasks";
 import { AccessError, requirePermission } from "../permissions";
@@ -242,10 +243,12 @@ export function saveInboxHours(db: Database, user: string, workspace: string, co
 }
 
 export function createInboxFollowUp(db: Database, user: string, workspace: string, id: string, body: unknown, deps = defaultSocialDeps()) {
-  const input = z.object({ version: versionInput, task: taskInput.omit({ contactId: true, companyId: true, opportunityId: true }) }).strict().parse(body);
+  const schema = (timeZone: string) => z.object({ version: versionInput, task: taskInputIn(timeZone).omit({ contactId: true, companyId: true, opportunityId: true }) }).strict();
+  schema("UTC").parse(body);
   return withInbox(db, user, workspace, deps, async (tx, tenant, _role, access) => {
     // The role token, not the inbox's effective role: a collaborator with Social at manage writes tasks only with the Tasks grant.
     requirePermission(access, "tasks:write");
+    const input = schema(await ministryTimeZone(tx, tenant)).parse(body);
     const item = await checkVersion(tx, tenant, id, input.version);
     // The task is authored explicitly. No participant identity or live message content enters CRM.
     const result = await createTaskInTenant(tx, user, tenant, { ...input.task, contactId: item.contactId }, access);
