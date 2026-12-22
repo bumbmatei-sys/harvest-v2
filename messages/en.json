@@ -16812,7 +16812,28 @@
     "qrLabel": "Label",
     "qrLabelPlaceholder": "Visit our website",
     "openEditor": "Open full editor",
-    "open": "Open"
+    "open": "Open",
+    "giftSheetTitle": "Record gift",
+    "amountPlaceholder": "0.00",
+    "giftContext": "{name} · Record a gift already received.",
+    "amountIn": "Amount · {currency}",
+    "donor": "Donor",
+    "anonymous": "Anonymous",
+    "fund": "Fund or project",
+    "noFund": "No campaign",
+    "received": "Received",
+    "method": "Method",
+    "methods": {
+      "cash": "Cash",
+      "transfer": "Transfer",
+      "check": "Check",
+      "card": "Card"
+    },
+    "reference": "Reference (optional)",
+    "moreDetails": "More details",
+    "giftConfirm": "Confirm that your ministry received this gift.",
+    "me": "Me",
+    "messageContext": "{name} · Inbox"
   },
   "MyPrayers": {
     "title": "Prayer",

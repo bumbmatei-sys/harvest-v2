@@ -50,6 +50,7 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   await expect(page).toHaveURL(/\/home/);
   await audit(page, "quick-gift");
   await gift.getByLabel("Amount").fill("150.00");
+  await gift.getByRole("button", { name: "More details" }).click();
   await gift.getByLabel(/^Name/).fill("Maria Santos");
   await gift.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
   await gift.getByRole("button", { name: "Record gift" }).click();
