@@ -97,10 +97,10 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
         {shown.length ? shown.map((group) => <section key={group.id} aria-labelledby={`${id}-${group.id}`} data-create-group={group.id}>
           <h3 id={`${id}-${group.id}`} className="mb-2 px-0.5 text-xs font-medium text-muted-foreground">{t(group.label)}</h3>
           <ul className="grid grid-cols-2 gap-2">
-            {group.items.map(({ id: kind, href, label, text, icon: Icon, tone }) => <li key={kind} className="min-w-0">
+            {group.items.map(({ id: kind, href, label, text, icon: Icon, tone, quick: draft }) => <li key={kind} className="min-w-0">
               {/* button-group15's outline round button (the + trigger's own styling), stretched into a 44px pill like the prototype. */}
               <Button asChild variant="outline" className="h-auto min-h-11 w-full min-w-0 justify-start gap-2 whitespace-normal rounded-full bg-card px-3 py-2 text-start">
-                <Link href={href} onClick={() => setOpen(false)} data-create-kind={kind}>
+                <Link href={href} onClick={(event) => { setOpen(false); if (draft) { event.preventDefault(); setQuick(draft); } }} data-create-kind={kind}>
                   <Icon aria-hidden="true" className={`size-[15px] shrink-0 ${toneClass[tone]}`} /><span className="min-w-0 [overflow-wrap:anywhere]">{text ?? t(label)}</span>
                 </Link>
               </Button>

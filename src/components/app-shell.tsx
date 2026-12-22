@@ -164,7 +164,7 @@ function DestinationGroup({ destination, label, sections }: { destination: Unifi
  * The desktop sidebar's Create button (Shadcn UI Kit dashboard-shell8's Quick Create button, approved 2026-12-04): it opens the same create menu as
  * the phone's + button, with the same role filtering, from the left. Hidden on phones, where the phone menu has its own.
  */
-function SidebarCreate({ groups }: { groups: PhoneCreateGroup[] }) {
+function SidebarCreate({ groups, ministryName }: { groups: PhoneCreateGroup[]; ministryName?: string }) {
   const t = useTranslations("ComponentsAppShell");
   const { isMobile } = useSidebar();
   if (isMobile || !groups.length) return null;
@@ -173,7 +173,7 @@ function SidebarCreate({ groups }: { groups: PhoneCreateGroup[] }) {
       <SidebarGroupContent className="flex flex-col gap-2">
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center gap-2">
-            <PhoneCreateMenu groups={groups} side="left" trigger={
+            <PhoneCreateMenu groups={groups} ministryName={ministryName} side="left" trigger={
             <SidebarMenuButton
               tooltip={t("phoneCreate")}
               data-sidebar-create=""
@@ -192,6 +192,15 @@ function SidebarCreate({ groups }: { groups: PhoneCreateGroup[] }) {
 function ShellAccountMenu(props: Omit<React.ComponentProps<typeof AccountMenu>, "onNavigate" | "ministries"> & { workspaces: Workspace[] }) {
   const { setOpenMobile } = useSidebar(), { workspaces, ...rest } = props;
   return <AccountMenu {...rest} ministries={workspaces} onNavigate={() => setOpenMobile(false)} />;
+}
+/** One section per group: the phone flattens its list, the desktop sheet draws sections. */
+function mergeCreateGroups(groups: readonly PhoneCreateGroup[]): PhoneCreateGroup[] {
+  const merged = new Map<string, PhoneCreateGroup>();
+  for (const group of groups) {
+    const known = merged.get(group.id);
+    merged.set(group.id, known ? { ...known, items: [...known.items, ...group.items.filter((item) => !known.items.some((kept) => kept.id === item.id))] } : group);
+  }
+  return [...merged.values()];
 }
 const modeNavId = "shell-mode-navigation";
 /**
@@ -300,11 +309,11 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
  * The unified menu's sidebar (founder direction, 17 Dec 2026): Create, the Discover shortcut, then the five destinations with their sections. It replaces
  * the three-mode switcher and its per-mode groups; the editor and page-owned contextual sidebars still take the list over exactly as they did.
  */
-function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create: PhoneCreateGroup[] }) {
+function UnifiedNavigationView({ nav, create, ministryName }: { nav: UnifiedNavigation; create: PhoneCreateGroup[]; ministryName?: string }) {
   const t = useTranslations("ComponentsAppShell");
   const { editor, editing, portal, contextual } = useSidebarSwap(true);
   const entries = <nav id={modeNavId} aria-label={t("workspaceNavigation")} data-unified-nav="">
-    <SidebarCreate groups={create} />
+    <SidebarCreate groups={create} ministryName={ministryName} />
     <div data-mode-entries="">
       <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
         <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
@@ -396,6 +405,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // The desktop sidebar's Create button offers the phone's create menu, with the same role filtering.
   const createGroups = useMemo(() => phone?.create ?? (selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname: navPath, features, last }) : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })).create : []),
     [phone, selected, unifiedNav, workspace?.role, workspace?.audience, pathname, navPath, features, last]);
+  // Every row the phone's Create offers, desktop included (founder, 22 Dec 2026: the same things everywhere).
+  const allCreate = dock && selected ? mergeCreateGroups([...createGroups, ...(dock.createExtra ?? []), ...withMessageCreate([], selected, messageCommunities)]) : createGroups;
   // Every screen's content is a compact density region (globals.css). The social inbox keeps its own sizes while it is rebuilt separately.
   const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.
@@ -423,7 +434,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             <span className="text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
           </Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
         </SidebarHeader>}
-        {unified ? <UnifiedNavigationView nav={unified} create={createGroups} />
+        {unified ? <UnifiedNavigationView nav={unified} create={allCreate} ministryName={workspace?.name} />
         : modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
         : <SidebarContent className="gap-0 pt-1"><nav aria-label={t("workspaceNavigation")}>
           <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
@@ -492,7 +503,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       </main>
     </SidebarInset>
     <SidePane />
-    {dock && selected && workspace && <MinistryPhoneDock ministryName={workspace.name} tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={[...createGroups, ...(dock.createExtra ?? []), ...withMessageCreate([], selected, messageCommunities)]} />}
+    {dock && selected && workspace && <MinistryPhoneDock ministryName={workspace.name} tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={allCreate} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
