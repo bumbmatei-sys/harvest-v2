@@ -20,6 +20,8 @@ import type { CalendarEntry } from "@/server/ministry-calendar";
 type Kind = "event" | "task" | "post";
 type Item = CalendarEntry | { id: string; kind: "post"; title: string; start: string; end: null; allDay: false; href: string; draft: false };
 const icons = { event: CalendarDays, task: ListChecks, post: Send } as const;
+// The chosen filter or view, clear in both themes; hover stays the toggle's own muted fill.
+const choice = "px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground";
 
 export function MinistryCalendar({ tenantId, entries, timeZone, view, day, from, to, posts, addEventHref }: {
   tenantId: string; entries: readonly CalendarEntry[]; timeZone: string; view: "month" | "week"; /** The chosen day, YYYY-MM-DD. */ day: string; from: string; to: string;
@@ -57,7 +59,11 @@ export function MinistryCalendar({ tenantId, entries, timeZone, view, day, from,
     : `${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(weekStart)} – ${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric" }).format(addDays(weekStart, 6))}`;
   const time = (event: CalendarEvent) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(event.start);
   const chip = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
-    return <><Icon aria-hidden="true" className="size-3 shrink-0" /><span className="truncate">{event.allDay ? "" : `${time(event)} `}{event.title || t("untitled")}</span></>; };
+    return <span className="flex min-w-0 items-center gap-1.5"><Icon aria-hidden="true" className="size-3 shrink-0" /><span className="truncate">{event.allDay ? "" : `${time(event)} `}{event.title || t("untitled")}</span></span>; };
+  // A week block has room: the time on its own line, the title over up to three, on the same tint as the month's entries in both themes.
+  const block = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
+    return <span className="bg-primary/10 -m-1 flex flex-1 flex-col gap-0.5 overflow-hidden p-1"><span className="flex items-center gap-1.5 text-muted-foreground"><Icon aria-hidden="true" className="size-3 shrink-0" />{time(event)}</span>
+      <span className="line-clamp-3 break-words font-medium">{event.title || t("untitled")}</span></span>; };
   const open = (event: CalendarEvent) => { const item = byKey.get(event.id); if (item) router.push(item.href); };
   const rowFor = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
     return <Link key={event.id} href={item.href} prefetch={false} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -90,10 +96,10 @@ export function MinistryCalendar({ tenantId, entries, timeZone, view, day, from,
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <ToggleGroup type="single" variant="outline" value={kind} onValueChange={(value) => { if (value) setKind(value as "all" | Kind); }} aria-label={t("filter")}>
-          {kinds.map((value) => <ToggleGroupItem key={value} value={value} className="px-3">{t(`kinds.${value}`)}</ToggleGroupItem>)}
+          {kinds.map((value) => <ToggleGroupItem key={value} value={value} className={choice}>{t(`kinds.${value}`)}</ToggleGroupItem>)}
         </ToggleGroup>
         <ToggleGroup type="single" variant="outline" value={view} onValueChange={(value) => { if (value) go({ view: value as "month" | "week" }); }} aria-label={t("view")}>
-          <ToggleGroupItem value="month" className="px-3">{t("month")}</ToggleGroupItem><ToggleGroupItem value="week" className="px-3">{t("week")}</ToggleGroupItem>
+          <ToggleGroupItem value="month" className={choice}>{t("month")}</ToggleGroupItem><ToggleGroupItem value="week" className={choice}>{t("week")}</ToggleGroupItem>
         </ToggleGroup>
       </div>
     </div>
@@ -105,7 +111,7 @@ export function MinistryCalendar({ tenantId, entries, timeZone, view, day, from,
         {dayList.length ? dayList.map(rowFor) : <EmptyState icon={CalendarDays} size="compact" title={t("emptyDay")} />}
       </section>
     </> : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("week")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <WeekView mode="week" openAt={8} currentDate={weekStart} events={list} label={t("week")} renderChip={chip} allDay={{ label: t("allDay"), render: chip }} onEventSelect={open}
+      <WeekView mode="week" openAt={8} currentDate={weekStart} events={list} label={t("week")} zoneLabel={timeZone.split("/").pop()!.replaceAll("_", " ")} renderChip={block} allDay={{ label: t("allDay"), render: chip }} onEventSelect={open}
         overlap={{ moreLabel: (count) => t("moreAt", { count }), moreText: (count) => t("more_count", { count }), title: t("together"), renderRow: rowFor }} /></div></div>}
   </div>;
 }

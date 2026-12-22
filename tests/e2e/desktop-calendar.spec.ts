@@ -16,6 +16,7 @@ async function shots(page: Page, name: string) {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
     await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+    await page.mouse.move(0, 0); // no hover fill left from the last click
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations, `${name} ${width} ${mode}`).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} sideways scroll`).toBe(true);
