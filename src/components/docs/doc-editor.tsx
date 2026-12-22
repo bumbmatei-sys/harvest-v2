@@ -150,11 +150,11 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     const send = (event?: PageTransitionEvent) => {
       if (!rights.write || locked) return;
       const content = surface.current?.getContent();
-      const write = async (base: number) => {
+      const write = async (overtakes: 0 | 1) => {
         const fields = fieldsToSave(content);
         if (!fields || conflict.current) return;
         const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
-        const body = JSON.stringify({ version: base, ...fields }), release = reserveKeepalive(body);
+        const body = JSON.stringify({ version: version.current, ...(overtakes ? { overtakes } : {}), ...fields }), release = reserveKeepalive(body);
         try {
           const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body, ...(release ? { keepalive: true } : {}) });
           if (response.ok) {
@@ -168,15 +168,14 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
         finally { release?.(); }
       };
       // Leaving for good: a write still queued (behind a save waiting for its answer) would never start, because the page is gone first, so a
-      // change made just before leaving was lost. Send the pending changes now instead. Saves already sent finish on their own (keepalive),
-      // so this write goes on the version they produce (each save adds exactly one); the server's version check refuses it if one of them
-      // did not land. A page kept in the back/forward cache resumes later and keeps the queue. A write too large for the keepalive budget goes
+      // change made just before leaving was lost. Send the pending changes now instead, on the last confirmed version. A save still on its way
+      // is said so (`overtakes`): these changes include its own, and the server takes this write whichever of the two arrives first. A page kept in the back/forward cache resumes later and keeps the queue. A write too large for the keepalive budget goes
       // through the queue as before: best effort, since a normal request can be cut off when the page closes.
       if (event?.type === "pagehide" && !event.persisted) {
-        const base = version.current + inFlight.current, fields = fieldsToSave(content);
-        if (fields && keepaliveFits(JSON.stringify({ version: base, ...fields }))) { void write(base); return; }
+        const overtakes = inFlight.current ? 1 : 0, fields = fieldsToSave(content);
+        if (fields && keepaliveFits(JSON.stringify({ version: version.current, overtakes, ...fields }))) { void write(overtakes); return; }
       }
-      void serialize(() => write(version.current));
+      void serialize(() => write(0));
     };
     const hide = () => { if (document.visibilityState === "hidden") void flush(); };
     window.addEventListener("pagehide", send);
