@@ -130,6 +130,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/photo` | PUT, DELETE | — |
 | `/api/account/photo/[userId]` | GET | — |
 | `/api/account/pins` | GET, POST, DELETE | GET, POST, DELETE |
+| `/api/account/places` | GET | GET |
 | `/api/account/prayers` | GET, POST | GET, POST |
 | `/api/account/profile` | GET, PUT | GET, PUT |
 | `/api/account/reminders` | POST | POST |

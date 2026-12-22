@@ -46,7 +46,7 @@ export async function MoneyPage({ params, searchParams, tab }: { params: Promise
   const phoneEntry = unifiedNavEnabled() && tab === "finance" && !query.view && !query.project && !query.campaign && !query.record && can(workspace.role, "giving:record");
   const money = <MoneyScreen tenantId={tenantId} projects={projects} initialId={initialId} initialTab={tab}
     initialData={initialData ?? { view: { raisedCents: null, currency: null, manage: false, lines: [], categories: [], totals: { plannedCents: "0", spentCents: "0", remainingCents: "0", expenseCount: 0 }, expenses: null }, transactions: null }}
-    initial={name.slice(0, 1).toUpperCase()} today={new Date().toISOString().slice(0, 10)} canExport={can(workspace.role, "giving:record")} initialRecord={query.record === "gift" || query.record === "expense" ? query.record : null} deferToPhone={phoneEntry} />;
+    initial={name.slice(0, 1).toUpperCase()} today={new Date().toISOString().slice(0, 10)} canExport={can(workspace.role, "giving:record")} canCreate={can(workspace.role, "campaigns:write")} initialRecord={query.record === "gift" || query.record === "expense" ? query.record : null} deferToPhone={phoneEntry} />;
   // The unified phone's Finance is the reference's screen; the project view is one step away (••• "By project", ?view=projects).
   return phoneEntry ? <PhoneFinance phone={<FullLedger tenantId={tenantId} />} wide={money} /> : money;
 }

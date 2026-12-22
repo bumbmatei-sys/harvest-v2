@@ -40417,6 +40417,13 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "services": {
+          "name": "services",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "is_primary": {
           "name": "is_primary",
           "type": "boolean",
@@ -40528,6 +40535,10 @@
         "ministry_location_visibility": {
           "name": "ministry_location_visibility",
           "value": "\"ministry_locations\".\"visibility\" in ('public','members','staff')"
+        },
+        "ministry_location_services": {
+          "name": "ministry_location_services",
+          "value": "jsonb_typeof(\"ministry_locations\".\"services\") = 'array' and jsonb_array_length(\"ministry_locations\".\"services\") <= 20"
         },
         "ministry_location_pin": {
           "name": "ministry_location_pin",
@@ -41463,7 +41474,7 @@
       "checkConstraints": {
         "ministry_profile_field_name": {
           "name": "ministry_profile_field_name",
-          "value": "\"ministry_profile_fields\".\"field\" in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes')"
+          "value": "\"ministry_profile_fields\".\"field\" in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes','pastor')"
         },
         "ministry_profile_field_visibility": {
           "name": "ministry_profile_field_visibility",

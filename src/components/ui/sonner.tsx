@@ -51,7 +51,8 @@ function Toaster({ ...props }: ToasterProps) {
       toastOptions={{
         closeButtonAriaLabel: t("close"),
         classNames: {
-          toast: "!shadow-lg !font-sans !text-sm !gap-3",
+          // On phones the 44px close button keeps sonner's corner place (nothing on the page sits under it there) and the toast's start is padded so it never covers the icon.
+          toast: "!shadow-lg !font-sans !text-sm !gap-3 max-lg:!ps-9",
           title: "!font-medium !text-popover-foreground",
           description: "!text-muted-foreground",
           // Action targets are 44px on phones, like every Harvest button.

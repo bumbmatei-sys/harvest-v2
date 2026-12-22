@@ -120,6 +120,8 @@ export type EventsFilter = typeof eventsFilters[number];
 export const parseEventsFilter = (value: string | undefined): EventsFilter => (eventsFilters as readonly string[]).includes(value ?? "") ? value as EventsFilter : "upcoming";
 /** The 99 days before now (the list API takes at most 100 days), for the Past chip and the past events under an empty upcoming list. */
 export const pastRange = (now: number) => ({ from: new Date(now - 99 * 86_400_000).toISOString(), to: new Date(now).toISOString() });
+/** The 99-day window `back` steps before the latest one, for loading older past events. */
+export const olderRange = (now: number, back: number) => pastRange(now - back * 99 * 86_400_000);
 /** The events a phone chip shows: drafts only, or the events that have ended, newest first; upcoming keeps the list as it is. */
 export function filterEvents<T extends Pick<EventItem, "status" | "startsAt" | "endsAt">>(events: readonly T[], filter: EventsFilter, now: number): T[] {
   if (filter === "drafts") return events.filter((event) => event.status === "draft");

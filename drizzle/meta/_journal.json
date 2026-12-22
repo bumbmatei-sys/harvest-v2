@@ -1879,16 +1879,23 @@
       "breakpoints": true
     },
     {
+      "idx": 284,
+      "version": "7",
+      "when": 1797966253184,
+      "tag": "0284_church_details",
+      "breakpoints": true
+    },
+    {
       "idx": 285,
       "version": "7",
-      "when": 1797964000000,
+      "when": 1797966254184,
       "tag": "0285_minister_directory",
       "breakpoints": true
     },
     {
       "idx": 286,
       "version": "7",
-      "when": 1797965000000,
+      "when": 1797966255184,
       "tag": "0310_inquiries",
       "breakpoints": true
     }

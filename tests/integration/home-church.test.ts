@@ -76,10 +76,10 @@ it("lets an active member of a church's community choose it, listed or not, but 
 it("shows public facts only, and Serving only when it applies", async () => {
   const page = await churchPage(f.db, person, listed);
   expect(page.church).toMatchObject({ name: "Church listed", listed: true, home: true, belongs: false, fields: { website: "https://church.example.invalid" } });
-  expect(page.church.locations).toEqual([{ name: "Hall", address1: "1 Example Road", address2: null, city: "Exampleton", region: null, postalCode: null, country: "Testland", serviceTimes: ["Sunday 10:00"] }]);
+  expect(page.church.locations).toEqual([{ name: "Hall", address1: "1 Example Road", address2: null, city: "Exampleton", region: null, postalCode: null, country: "Testland", serviceTimes: ["Sunday 10:00"], services: [], latitude: null, longitude: null }]);
   expect(JSON.stringify(page)).not.toMatch(/000 private|Hidden Road|hc-listed/);
-  expect(page.serving).toEqual({ assigned: false, canAssign: false });
-  expect((await churchPage(f.db, "hc-listed", listed)).serving).toEqual({ assigned: false, canAssign: true });
+  expect(page.serving).toEqual({ shifts: [], canAssign: false });
+  expect((await churchPage(f.db, "hc-listed", listed)).serving).toEqual({ shifts: [], canAssign: true });
 });
 
 it("is private: only the person reads or removes their row, and nothing else is created", async () => {
