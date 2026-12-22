@@ -16855,7 +16855,7 @@
       "picture": "Saved as a draft, but the picture was not added.",
       "project": "Saved as a draft, but the project was not linked."
     },
-    "eventTitle": "Event",
+    "eventTitle": "New event",
     "starts": "Starts",
     "ends": "Ends",
     "eventTimes": "The end must be after the start.",
@@ -16864,7 +16864,7 @@
     "capacity": "Capacity",
     "project": "Project",
     "noProject": "No project",
-    "communityTitle": "Community",
+    "communityTitle": "New community",
     "whoCanJoin": "Who can join",
     "join": {
       "invite": "By invitation",
@@ -16872,10 +16872,10 @@
       "open": "Anyone can join"
     },
     "picture": "Picture",
-    "courseTitle": "Course",
-    "fundraiserTitle": "Fundraiser",
+    "courseTitle": "New course",
+    "fundraiserTitle": "New fundraiser",
     "goal": "Goal",
-    "taskTitle": "Task",
+    "taskTitle": "New task",
     "saveTask": "Save task",
     "due": "Due date",
     "priority": "Priority",
