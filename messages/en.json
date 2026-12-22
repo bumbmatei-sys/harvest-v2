@@ -13169,8 +13169,7 @@
       "actions": "Actions for {name}",
       "since": "Since {date}",
       "stopName": "Stop serving: {name}",
-      "addContactShort": "People",
-      "addPersonShort": "Member"
+      "addContactShort": "People"
     },
     "roleForm": {
       "newTitle": "New team",

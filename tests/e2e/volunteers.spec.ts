@@ -292,6 +292,12 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await page.goto(`${base}?tab=teams`);
   await hydrated(page);
   await page.locator('[data-team-row="Welcome team"]').click();
+  // The phone names the button as the desktop does, and the three add buttons stay inside the screen.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(teamSheet.locator("[data-team-add]")).toHaveText("Add person");
+  expect(await teamSheet.locator("[data-team-add], [data-team-contact], [data-team-invite]").evaluateAll((buttons) => buttons.filter((button) => button.scrollWidth > button.clientWidth + 1 || button.getBoundingClientRect().right > window.innerWidth).length)).toBe(0);
+  await page.screenshot({ path: "audit-shots/serving-team-buttons-390.png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await teamSheet.locator("[data-team-invite]").click();
   const invite = page.getByRole("dialog", { name: "Invite" });
   await invite.getByRole("button", { name: "Invite", exact: true }).click();
