@@ -8,6 +8,7 @@ import { uuidInput } from "@/lib/contact-input";
 import { ministryPageManage, type MinistryPageRead } from "@/lib/ministry-page";
 import { AccessState } from "@/components/access-state";
 import { churchDirectoryListingEnabled, readChurchListing } from "@/server/church-directory";
+import { supportEmail } from "@/lib/support";
 import { ChurchListingCard } from "@/components/churches/church-listing-card";
 import { MinistryPageEditor } from "@/components/ministry-page/ministry-page-editor";
 
@@ -25,5 +26,5 @@ export default async function MinistryPage({ params }: { params: Promise<{ tenan
   if (!initial || !("settings" in initial)) return <AccessState />;
   const owner = workspace.role === "owner";
   const listing = workspace.audience === "church" && churchDirectoryListingEnabled() ? await readChurchListing(db, user, tenantId) : null;
-  return <MinistryPageEditor tenantId={tenantId} initial={initial} owner={owner} directory={listing && <ChurchListingCard tenantId={tenantId} initial={listing} owner={owner} />} />;
+  return <MinistryPageEditor tenantId={tenantId} initial={initial} owner={owner} directory={listing && <ChurchListingCard tenantId={tenantId} initial={listing} owner={owner} help={supportEmail()} />} />;
 }

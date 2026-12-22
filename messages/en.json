@@ -17660,7 +17660,10 @@
     "confirm": "Details are still correct",
     "withdraw": "Withdraw",
     "remove": "Remove listing",
-    "due": "Confirm the details are still correct. Without that the listing is hidden on {date}."
+    "due": "Confirm the details are still correct. Without that the listing is hidden on {date}.",
+    "publishFirst": "Publish your page first",
+    "changePending": "Listed. Your change is being checked",
+    "questions": "Questions? {email}"
   },
   "ChurchStaff": {
     "title": "Church listings",
@@ -17697,6 +17700,10 @@
     "reason": "Reason (the church sees it)",
     "cancel": "Cancel",
     "changed": "Changed",
-    "approve": "Approve change"
+    "approve": "Approve change",
+    "approved": "Approved",
+    "now": "New",
+    "rejectTitle": "Reject {name}",
+    "suspendTitle": "Suspend {name}"
   }
 }

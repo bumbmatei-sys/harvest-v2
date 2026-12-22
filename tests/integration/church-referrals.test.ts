@@ -169,6 +169,14 @@ it("requires a verified listing, active direct link and at least one current lia
   await expect(inviteToReferral(f.db, sender, sending, { receivingTenant: other })).rejects.toMatchObject(inaccessible);
 });
 
+it("does not invite a church whose listing has expired; a current one still works", async () => {
+  await f.admin.query("update church_directory_entries set verified_at = now() - interval '14 months' where tenant_id = $1", [receiving]);
+  expect((await referralDestinations(f.db, sender, sending)).items).toEqual([]);
+  await expect(inviteToReferral(f.db, sender, sending, { receivingTenant: receiving })).rejects.toMatchObject(inaccessible);
+  await f.admin.query("update church_directory_entries set verified_at = now() - interval '11 months' where tenant_id = $1", [receiving]);
+  await expect(inviteToReferral(f.db, sender, sending, { receivingTenant: receiving })).resolves.toMatchObject({ receivingTenant: receiving });
+});
+
 it("binds checked consent to a verified device, exact destination and fields; supports staff verbal consent and reserved test phones", async () => {
   const device = await prepare("device");
   await expect(quoteReferral(f.db, unverified, device.invite)).rejects.toMatchObject(inaccessible);

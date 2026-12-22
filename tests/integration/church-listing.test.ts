@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { users } from "../../src/db/schema";
-import { claimChurchListing, confirmChurchListing, readChurchListing, reportChurchListing, searchChurchDirectory, directoryChurch } from "../../src/server/church-directory";
+import { churchMapMarks, claimChurchListing, confirmChurchListing, setChurchDirectoryOptIn, readChurchListing, reportChurchListing, searchChurchDirectory, directoryChurch } from "../../src/server/church-directory";
 import { staffChurchDirectoryQueue, staffDecideChurch, staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
 import { ministryHomeOverview } from "../../src/server/home-overview";
@@ -89,4 +89,52 @@ it("takes reports without naming the reporter, and a suspended listing cannot br
   expect((await staffChurchDirectoryQueue(f.db, staffAdmin, "suspended")).items.map(i => i.ministryId)).toEqual([tenant]);
   await staffVerifyChurch(f.db, staffAdmin, tenant, { verified: true });
   expect(await listed()).toEqual([tenant]);
+});
+
+const save = async (address1: string, published = true) => {
+  const { version } = await readMinistryProfile(f.db, owner, tenant) as { version: number };
+  await saveMinistryProfile(f.db, owner, tenant, { version, published, locations: [{ name: "Chapel", address1, city: "Lincoln", region: "Midlands", country: "GB", primary: true, visibility: "public" }] });
+};
+const card = async () => (await f.admin.query("select public.church_directory_card($1) as card", [tenant])).rows[0].card;
+const everywhere = async () => ({ search: await listed(), card: await card() !== null,
+  map: JSON.stringify(await churchMapMarks(f.db, { area: { west: -180, south: -90, east: 180, north: 90 }, name: "Grace" })) });
+
+it("comes back at once after opting out only when nothing changed since staff approved it", async () => {
+  await setChurchDirectoryOptIn(f.db, owner, tenant, { optedIn: false });
+  expect(await claimChurchListing(f.db, owner, tenant, claim)).toMatchObject({ state: "listed", changePending: false });
+  expect(await listed()).toEqual([tenant]);
+});
+
+it("says a change of a listed church is being checked, and shows staff the old and the new facts", async () => {
+  await save("3 New Road");
+  expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "listed", changePending: true });
+  const item = (await staffChurchDirectoryQueue(f.db, staffAdmin, "pending")).items.find(i => i.ministryId === tenant)!;
+  expect(item.approved?.addresses.join()).toContain("2 Other Road");
+  expect(item.current).toMatchObject({ name: "Grace Chapel", addresses: ["3 New Road, Lincoln, Midlands, GB"] });
+  expect(item.locations).toMatchObject([{ address1: "3 New Road" }]);
+});
+
+it("waits for staff after opting out and coming back with another address, and is listed once approved", async () => {
+  await setChurchDirectoryOptIn(f.db, owner, tenant, { optedIn: false });
+  expect(await claimChurchListing(f.db, owner, tenant, claim)).toMatchObject({ state: "pending" });
+  const hidden = await everywhere();
+  expect(hidden).toMatchObject({ search: [], card: false });
+  expect(hidden.map).not.toContain(tenant);
+  await expect(directoryChurch(f.db, tenant)).rejects.toMatchObject({ status: 404 });
+  expect((await staffChurchDirectoryQueue(f.db, staffAdmin, "pending")).items.find(i => i.ministryId === tenant)).toMatchObject({ changed: true });
+  await staffVerifyChurch(f.db, staffAdmin, tenant, { verified: true });
+  expect(await listed()).toEqual([tenant]);
+  expect(await card()).not.toBeNull();
+});
+
+it("takes no claim before the page is published, and says so while a claim waits on an unpublished page", async () => {
+  await setChurchDirectoryOptIn(f.db, owner, tenant, { optedIn: false });
+  await save("4 Hidden Road", false);
+  expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "off", published: false });
+  await expect(claimChurchListing(f.db, owner, tenant, claim)).rejects.toMatchObject({ status: 409, message: "Publish your page first" });
+  expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "off" });
+  await save("4 Hidden Road");
+  expect(await claimChurchListing(f.db, owner, tenant, claim)).toMatchObject({ state: "pending", published: true });
+  await save("4 Hidden Road", false);
+  expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "pending", published: false });
 });

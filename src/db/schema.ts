@@ -5567,7 +5567,7 @@ export const churchDirectoryEntries = pgTable("church_directory_entries", {
   optedIn: boolean("opted_in").notNull().default(false),
   // When Harvest staff verified the listing, or its owner last confirmed the details. The listing shows for 12 months from then.
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
-  // The owner's claim (migration 0315): how staff can check it, and that every public meeting place is a public venue. Staff only.
+  // The owner's claim (migration 0288): how staff can check it, and that every public meeting place is a public venue. Staff only.
   claimMethod: text("claim_method"),
   claimEvidence: text("claim_evidence"),
   publicVenuesConfirmedAt: timestamp("public_venues_confirmed_at", { withTimezone: true }),
@@ -5575,10 +5575,10 @@ export const churchDirectoryEntries = pgTable("church_directory_entries", {
   rejectedReason: text("rejected_reason"),
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   // The public name and addresses staff approved (a hash): a later change queues the listing again.
-  verifiedFingerprint: text("verified_fingerprint"),
+  verifiedFacts: jsonb("verified_facts"),
 }, t => [check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
 
-// A signed-in person's report about one listing (migration 0315): private to them and Harvest staff.
+// A signed-in person's report about one listing (migration 0288): private to them and Harvest staff.
 export const churchListingReports = pgTable("church_listing_reports", {
   id: uuid("id").defaultRandom().primaryKey(),
   tenantId: uuid("tenant_id").notNull().references(() => churchDirectoryEntries.tenantId, { onDelete: "cascade" }),

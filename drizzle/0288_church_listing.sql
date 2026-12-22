@@ -15,7 +15,7 @@ ALTER TABLE "church_directory_entries" ADD COLUMN "public_venues_confirmed_at" t
 ALTER TABLE "church_directory_entries" ADD COLUMN "submitted_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "church_directory_entries" ADD COLUMN "rejected_reason" text;--> statement-breakpoint
 ALTER TABLE "church_directory_entries" ADD COLUMN "suspended_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "church_directory_entries" ADD COLUMN "verified_fingerprint" text;--> statement-breakpoint
+ALTER TABLE "church_directory_entries" ADD COLUMN "verified_facts" jsonb;--> statement-breakpoint
 ALTER TABLE "church_listing_reports" ADD CONSTRAINT "church_listing_reports_tenant_id_church_directory_entries_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."church_directory_entries"("tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "church_listing_reports" ADD CONSTRAINT "church_listing_reports_reporter_id_users_id_fk" FOREIGN KEY ("reporter_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "church_listing_report_open" ON "church_listing_reports" USING btree ("tenant_id","reporter_id") WHERE "church_listing_reports"."resolved_at" is null;--> statement-breakpoint
@@ -35,6 +35,10 @@ BEGIN
     patched := patched + 1;
   END LOOP;
   IF patched < 5 THEN RAISE EXCEPTION 'expected the directory functions to patch, found %', patched; END IF;
+  -- The referral connection (0222) writes the rule without the alias: an expired receiving church can't be invited either.
+  original := pg_catalog.pg_get_functiondef('public.church_referral_connection(uuid,uuid,uuid)'::regprocedure);
+  IF strpos(original, 'opted_in AND verified_at IS NOT NULL') = 0 THEN RAISE EXCEPTION 'missing referral anchor'; END IF;
+  EXECUTE pg_catalog.replace(original, 'opted_in AND verified_at IS NOT NULL', 'opted_in AND verified_at > now() - interval ''12 months 30 days''');
   ALTER POLICY church_directory_list ON public.church_directory_entries
     USING (current_setting('app.church_directory_read', true) = 'on' AND opted_in AND verified_at > now() - interval '12 months 30 days');
   ALTER TABLE public.church_listing_reports ENABLE ROW LEVEL SECURITY;
@@ -48,20 +52,20 @@ BEGIN
     WITH CHECK (current_setting('app.church_directory_staff', true) = 'on')$p$, current_user);
 END $$;
 --> statement-breakpoint
--- The public name and public addresses as they were when staff last approved the listing: a later change queues it again, still shown.
-CREATE FUNCTION public.church_listing_fingerprint(p_tenant uuid) RETURNS text
+-- The public name and public addresses: kept as they were when staff last approved the listing, so a later change is checked again.
+CREATE FUNCTION public.church_listing_facts(p_tenant uuid) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT md5(jsonb_build_array(
-    (SELECT f.value FROM public.ministry_profile_fields f WHERE f.tenant_id = p_tenant AND f.field = 'name' AND f.visibility = 'public'),
-    (SELECT coalesce(jsonb_agg(a.address ORDER BY a.address), '[]') FROM (
-      SELECT jsonb_build_array(l.address1, l.address2, l.city, l.region, l.postal_code, l.country) AS address
-      FROM public.ministry_locations l WHERE l.tenant_id = p_tenant AND l.visibility = 'public') a))::text)
+  SELECT jsonb_build_object(
+    'name', (SELECT f.value #>> '{}' FROM public.ministry_profile_fields f WHERE f.tenant_id = p_tenant AND f.field = 'name' AND f.visibility = 'public'),
+    'addresses', (SELECT coalesce(jsonb_agg(a.line ORDER BY a.line), '[]') FROM (
+      SELECT concat_ws(', ', nullif(l.address1, ''), nullif(l.address2, ''), nullif(l.city, ''), nullif(l.region, ''), nullif(l.postal_code, ''), nullif(l.country, '')) AS line
+      FROM public.ministry_locations l WHERE l.tenant_id = p_tenant AND l.visibility = 'public') a))
 $$;
 --> statement-breakpoint
 -- The ministry's own listing: owners and admins read it, only an owner claims or confirms. Null for anyone else.
 CREATE FUNCTION public.church_listing_owner(p_tenant uuid, p_action text, p_method text, p_evidence text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb;
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb; ready boolean; facts jsonb;
 BEGIN
   PERFORM public.blog_scope_clear();
   PERFORM public.account_self_reset();
@@ -72,18 +76,26 @@ BEGIN
   PERFORM 1 FROM public.workspace_members m
     WHERE m.tenant_id = p_tenant AND m.user_id = actor AND public.access_role(p_tenant, actor, 'settings', m.role_id) = ANY (CASE WHEN p_action = 'read' THEN ARRAY['owner','admin'] ELSE ARRAY['owner'] END) FOR SHARE;
   IF NOT FOUND THEN PERFORM set_config('app.access_tenant', '', true); RETURN NULL; END IF;
-  IF p_action = 'claim' THEN
+  -- Only a published page with a public name can be checked and shown.
+  PERFORM set_config('app.church_directory_read', 'on', true);
+  facts := public.church_listing_facts(p_tenant);
+  ready := facts->>'name' IS NOT NULL AND EXISTS (SELECT FROM public.ministry_profiles p WHERE p.tenant_id = p_tenant AND p.published);
+  PERFORM set_config('app.church_directory_read', '', true);
+  IF p_action = 'claim' AND ready THEN
     IF p_method IS NULL THEN RETURN NULL; END IF;
     INSERT INTO public.church_directory_entries AS e (tenant_id, opted_in, claim_method, claim_evidence, public_venues_confirmed_at, submitted_at)
     VALUES (p_tenant, true, p_method, p_evidence, now(), now())
     ON CONFLICT (tenant_id) DO UPDATE SET opted_in = true, claim_method = excluded.claim_method, claim_evidence = excluded.claim_evidence,
       public_venues_confirmed_at = excluded.public_venues_confirmed_at, submitted_at = excluded.submitted_at,
+      -- Coming back after opting out: listed at once only when nothing changed since staff last approved it.
+      verified_at = CASE WHEN e.opted_in OR e.verified_facts = facts THEN e.verified_at END,
       rejected_reason = CASE WHEN e.suspended_at IS NULL THEN NULL ELSE e.rejected_reason END;
   ELSIF p_action = 'confirm' THEN
     UPDATE public.church_directory_entries SET verified_at = now()
       WHERE tenant_id = p_tenant AND opted_in AND verified_at IS NOT NULL AND suspended_at IS NULL;
   END IF;
-  SELECT jsonb_build_object('optedIn', e.opted_in, 'method', e.claim_method, 'evidence', e.claim_evidence,
+  SELECT jsonb_build_object('optedIn', e.opted_in, 'published', ready,
+      'changePending', e.verified_at IS NOT NULL AND e.verified_facts IS NOT NULL AND e.verified_facts <> facts, 'method', e.claim_method, 'evidence', e.claim_evidence,
       'publicVenues', e.public_venues_confirmed_at IS NOT NULL, 'verifiedAt', e.verified_at, 'expiresAt', e.verified_at + interval '12 months',
       'hiddenAt', e.verified_at + interval '12 months 30 days',
       'reason', e.rejected_reason,
@@ -93,7 +105,7 @@ BEGIN
         WHEN e.rejected_reason IS NOT NULL THEN 'rejected' ELSE 'pending' END)
     INTO result FROM public.church_directory_entries e WHERE e.tenant_id = p_tenant;
   PERFORM set_config('app.access_tenant', '', true);
-  RETURN coalesce(result, jsonb_build_object('optedIn', false, 'state', 'off', 'publicVenues', false));
+  RETURN coalesce(result, jsonb_build_object('optedIn', false, 'state', 'off', 'publicVenues', false, 'published', ready, 'changePending', false));
 END $$;
 --> statement-breakpoint
 -- A signed-in person reports a listed church. One open report each per church (a second one replaces it), ten new ones a day.
@@ -131,7 +143,7 @@ BEGIN
   IF p_tenant IS NULL OR p_verified IS NULL THEN RETURN false; END IF;
   PERFORM set_config('app.church_directory_staff', 'on', true);
   PERFORM set_config('app.church_directory_read', 'on', true);
-  UPDATE public.church_directory_entries SET verified_fingerprint = CASE WHEN p_verified THEN public.church_listing_fingerprint(p_tenant) END, verified_at = CASE WHEN p_verified THEN CASE WHEN verified_at > now() - interval '12 months' THEN verified_at ELSE now() END END,
+  UPDATE public.church_directory_entries SET verified_facts = CASE WHEN p_verified THEN public.church_listing_facts(p_tenant) ELSE verified_facts END, verified_at = CASE WHEN p_verified THEN CASE WHEN verified_at > now() - interval '12 months' THEN verified_at ELSE now() END END,
       rejected_reason = CASE WHEN p_verified THEN NULL ELSE rejected_reason END, suspended_at = CASE WHEN p_verified THEN NULL ELSE suspended_at END
     WHERE tenant_id = p_tenant;
   GET DIAGNOSTICS changed = ROW_COUNT;
@@ -182,15 +194,15 @@ BEGIN
   PERFORM set_config('app.church_directory_read', 'on', true);
   WITH listings AS MATERIALIZED (
     SELECT e.*, n.value #>> '{}' AS name,
-      coalesce(e.verified_at IS NOT NULL AND e.verified_fingerprint IS DISTINCT FROM public.church_listing_fingerprint(e.tenant_id)
-        AND e.verified_fingerprint IS NOT NULL, false) AS changed
+      coalesce(e.verified_facts <> public.church_listing_facts(e.tenant_id)
+        AND (e.verified_at IS NOT NULL OR (e.rejected_reason IS NULL AND e.suspended_at IS NULL)), false) AS changed
     FROM public.church_directory_entries e
     JOIN public.ministry_profiles p ON p.tenant_id = e.tenant_id AND p.published
     JOIN public.ministry_profile_fields n ON n.tenant_id = e.tenant_id AND n.field = 'name' AND n.visibility = 'public'
     WHERE e.opted_in
   ), chosen AS (
     SELECT * FROM listings l WHERE CASE p_state
-      WHEN 'pending' THEN l.changed OR (l.verified_at IS NULL AND l.rejected_reason IS NULL AND l.suspended_at IS NULL)
+      WHEN 'pending' THEN (l.changed AND l.verified_at IS NOT NULL) OR (l.verified_at IS NULL AND l.rejected_reason IS NULL AND l.suspended_at IS NULL)
       WHEN 'verified' THEN l.verified_at IS NOT NULL
       WHEN 'suspended' THEN l.suspended_at IS NOT NULL
       ELSE EXISTS (SELECT FROM public.church_listing_reports r WHERE r.tenant_id = l.tenant_id AND r.resolved_at IS NULL) END
@@ -199,7 +211,8 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object('ministryId', q.tenant_id, 'name', q.name, 'verifiedAt', q.verified_at,
     'expired', coalesce(q.verified_at <= now() - interval '12 months 30 days', false), 'changed', q.changed, 'suspended', q.suspended_at IS NOT NULL, 'reason', q.rejected_reason,
     'method', q.claim_method, 'evidence', q.claim_evidence, 'publicVenues', q.public_venues_confirmed_at IS NOT NULL,
-    'locations', coalesce((SELECT jsonb_agg(jsonb_build_object('name', l.name, 'city', l.city, 'region', l.region, 'country', l.country)
+    'approved', CASE WHEN q.changed THEN q.verified_facts END, 'current', CASE WHEN q.changed THEN public.church_listing_facts(q.tenant_id) END,
+    'locations', coalesce((SELECT jsonb_agg(jsonb_build_object('name', l.name, 'address1', l.address1, 'address2', l.address2, 'city', l.city, 'region', l.region, 'postalCode', l.postal_code, 'country', l.country)
       ORDER BY l.is_primary DESC, l.name, l.id) FROM public.ministry_locations l WHERE l.tenant_id = q.tenant_id AND l.visibility = 'public'), '[]'),
     -- Never who reported.
     'reports', coalesce((SELECT jsonb_agg(jsonb_build_object('kind', r.kind, 'detail', r.detail, 'createdAt', r.created_at) ORDER BY r.created_at)

@@ -46,7 +46,7 @@ export async function setChurchDirectoryOptIn(db: Database, user: string, rawTen
   return { optedIn };
 }
 
-// U06-01: the owner claims the listing, confirms it stays current, and anyone signed in may report one (migration 0315).
+// U06-01: the owner claims the listing, confirms it stays current, and anyone signed in may report one (migration 0288).
 export const listingClaim = z.strictObject({
   method: z.enum(["website", "contact", "manual"]).default("manual"),
   evidence: z.string().trim().max(200).default(""),
@@ -57,7 +57,7 @@ const listingReport = z.strictObject({ kind: z.enum(listingReportKinds), detail:
 
 export type ChurchListing = {
   state: "off" | "pending" | "listed" | "due" | "expired" | "rejected" | "suspended";
-  optedIn: boolean; publicVenues: boolean; method?: "website" | "contact" | "manual" | null; evidence?: string | null;
+  optedIn: boolean; publicVenues: boolean; published: boolean; changePending: boolean; method?: "website" | "contact" | "manual" | null; evidence?: string | null;
   verifiedAt?: string | null; expiresAt?: string | null; hiddenAt?: string | null; reason?: string | null;
 };
 
@@ -74,7 +74,9 @@ export const readChurchListing = (db: Database, user: string, tenant: string) =>
 export const confirmChurchListing = (db: Database, user: string, tenant: string) => ownerListing(db, user, tenant, "confirm");
 export async function claimChurchListing(db: Database, user: string, tenant: string, input: unknown) {
   const { method, evidence } = listingClaim.parse(input);
-  return ownerListing(db, user, tenant, "claim", method, evidence);
+  const listing = await ownerListing(db, user, tenant, "claim", method, evidence);
+  if (!listing.published) throw new AccessError(409, message("ChurchListing.publishFirst"));
+  return listing;
 }
 
 export async function reportChurchListing(db: Database, user: string, rawTenant: string, input: unknown) {

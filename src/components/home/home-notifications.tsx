@@ -43,12 +43,12 @@ export function HomeNotifications({ tenantId, initial, sheets, listing }: { tena
       </ul>}
       <NotificationRows tenantId={tenantId} items={items} sheets={sheets} />
       {error && <p role="alert" className="text-destructive border-t px-3.5 py-2 text-xs">{error}</p>}
-      <div className={cn("flex justify-end px-1.5 [[data-unified-phone]_&]:max-lg:hidden", items.length > 0 && "border-t")}>
+      {!(listing && unread === 0) && <div className={cn("flex justify-end px-1.5 [[data-unified-phone]_&]:max-lg:hidden", items.length > 0 && "border-t")}>
         <Button variant="ghost" onClick={() => void markAllRead()} disabled={unread === 0 || busy} className="text-muted-foreground text-xs font-normal">
           {unread > 0 && <CheckCheck aria-hidden="true" />}
           {unread > 0 ? t("markAllRead") : t("allCaughtUp")}
         </Button>
-      </div>
+      </div>}
     </Card>
   );
 }

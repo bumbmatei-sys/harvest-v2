@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, Share2, UsersRound } from "lucide-react";
+import { Bell, BellOff, CalendarCheck, CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, Share2, Trash2, UsersRound } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
@@ -171,13 +171,13 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
         {(church.listed || following || mine) && <DropdownMenu>
           <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="size-12 shrink-0" aria-label={t("more")} disabled={busy}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {(church.listed || following) && <DropdownMenuItem className="min-h-11" onSelect={() => void follow()}>{list(following ? "unfollow" : "follow")}</DropdownMenuItem>}
-            {mayAsk && <DropdownMenuItem className="min-h-11" onSelect={() => setPurpose("visit")}>{requests("askVisit")}</DropdownMenuItem>}
-            {mayAsk && <DropdownMenuItem className="min-h-11" onSelect={() => setPurpose("contact")}>{requests("contact")}</DropdownMenuItem>}
-            <DropdownMenuItem className="min-h-11" onSelect={() => setVisit(true)}>{list("planVisit")}</DropdownMenuItem>
+            {(church.listed || following) && <DropdownMenuItem className="min-h-11" onSelect={() => void follow()}>{following ? <BellOff aria-hidden="true" /> : <Bell aria-hidden="true" />}{list(following ? "unfollow" : "follow")}</DropdownMenuItem>}
+            {mayAsk && <DropdownMenuItem className="min-h-11" onSelect={() => setPurpose("visit")}><CalendarCheck aria-hidden="true" />{requests("askVisit")}</DropdownMenuItem>}
+            {mayAsk && <DropdownMenuItem className="min-h-11" onSelect={() => setPurpose("contact")}><Mail aria-hidden="true" />{requests("contact")}</DropdownMenuItem>}
+            <DropdownMenuItem className="min-h-11" onSelect={() => setVisit(true)}><CalendarDays aria-hidden="true" />{list("planVisit")}</DropdownMenuItem>
             {church.listed && <DropdownMenuItem className="min-h-11" onSelect={() => void share()}><Share2 aria-hidden="true" />{t("share")}</DropdownMenuItem>}
             {church.listed && <DropdownMenuItem className="min-h-11" onSelect={() => setReporting(true)}><Flag aria-hidden="true" />{t("reportListing")}</DropdownMenuItem>}
-            {mine && <DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}>{t("removeHome")}</DropdownMenuItem>}
+            {mine && <DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}><Trash2 aria-hidden="true" />{t("removeHome")}</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>}
       </div>

@@ -12520,9 +12520,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "verified_fingerprint": {
-          "name": "verified_fingerprint",
-          "type": "text",
+        "verified_facts": {
+          "name": "verified_facts",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }

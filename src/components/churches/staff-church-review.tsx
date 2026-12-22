@@ -44,7 +44,11 @@ export function StaffChurchReview() {
             {item.changed && <Badge data-staff-church-changed="">{t("changed")}</Badge>}
         {item.expired && <Badge variant="outline">{t("expired")}</Badge>}
             {item.suspended && <Badge variant="destructive">{t("states.suspended")}</Badge>}</div>
-          <ul className="space-y-1 text-sm">{item.locations.map((place) => <li key={place.name} className="break-words">{[place.name, place.city, place.region, place.country].filter(Boolean).join(", ")}</li>)}</ul>
+          <ul className="space-y-1 text-sm">{item.locations.map((place) => <li key={place.name} className="break-words">{[place.name, place.address1, place.address2, place.city, place.region, place.postalCode, place.country].filter(Boolean).join(", ")}</li>)}</ul>
+          {item.approved && item.current && <dl className="grid gap-2 border-y py-3 text-sm" data-staff-church-change="">
+            {([["approved", item.approved], ["now", item.current]] as const).map(([label, facts]) => <div key={label} data-staff-church-facts={label}>
+              <dt className="text-muted-foreground">{t(label)}</dt><dd className="break-words">{facts.name}</dd>{facts.addresses.map((line) => <dd key={line} className="break-words">{line}</dd>)}</div>)}
+          </dl>}
           <dl className="grid gap-1 text-sm">
             {item.method && <div><dt className="text-muted-foreground">{t(`methods.${item.method}`)}</dt>{item.evidence && <dd className="break-all">{item.evidence}</dd>}</div>}
             <div><dd>{t(item.publicVenues ? "venuesConfirmed" : "venuesUnconfirmed")}</dd></div>
@@ -61,7 +65,7 @@ export function StaffChurchReview() {
           </div>
         </CardContent></Card></li>)}</ul>
     </div>
-    {deciding && <StaffHideDialog id="church-decision-reason" title={deciding.item.name} reasonLabel={t("reason")} cancelLabel={t("cancel")} hideLabel={t(deciding.action)}
+    {deciding && <StaffHideDialog id="church-decision-reason" title={t(`${deciding.action}Title`, { name: deciding.item.name })} reasonLabel={t("reason")} cancelLabel={t("cancel")} hideLabel={t(deciding.action)}
       onClose={() => setDeciding(null)} onHide={async (reason) => {
         const problem = await act(deciding.item, "decision", "POST", { action: deciding.action, reason });
         if (!problem) setDeciding(null);
