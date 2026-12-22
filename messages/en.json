@@ -16861,6 +16861,15 @@
     "emptyFiltered": "No church matches"
   },
   "MyServing": {
+    "openShifts": "Open shifts",
+    "onNow": "{ministry} · {time}",
+    "signUp": "Sign up",
+    "cantServe": "I can’t serve",
+    "cantServeTitle": "Ask to step back from this shift?",
+    "cantServeDescription": "Your ministry is asked to take you off. You stay on the shift until they answer.",
+    "cantServeConfirm": "Send request",
+    "cancel": "Cancel",
+    "declinePending": "Waiting for your ministry to reply",
     "title": "Serving",
     "search": "Search serving",
     "searchPlaceholder": "Search serving…",

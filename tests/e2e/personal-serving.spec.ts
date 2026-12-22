@@ -89,4 +89,27 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(detail.getByRole("heading", { name: "Welcome team" })).toBeVisible();
   await expect(detail).toContainText("Sunday welcome");
   await audit(page, "serving-detail", "[data-serving-detail]");
+
+  // "I can't serve" asks the ministry, after a confirm step.
+  await detail.getByRole("button", { name: "I can’t serve" }).click();
+  await page.getByRole("button", { name: "Send request" }).click();
+  await expect(detail).toHaveCount(0);
+  await page.locator('[data-home-group="serving-coming"]').getByTestId("serving-row").nth(1).click();
+  await expect(detail).toContainText("Waiting for your ministry to reply");
+  await expect(detail.getByRole("button", { name: "I can’t serve" })).toHaveCount(0);
+  await audit(page, "serving-decline-pending", "[data-serving-detail]");
+  await page.keyboard.press("Escape");
+
+  // An open shift: listed apart, signed up to from its sheet, then among the person's own.
+  const startsAt = new Date(Date.now() + 9 * 86_400_000), endsAt = new Date(startsAt.getTime() + 3_600_000);
+  expect((await page.request.post(api, { headers, data: { action: "slot", roleId, title: "Parking help", needed: 2, open: true, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } })).ok()).toBe(true);
+  await page.reload();
+  const openGroup = page.locator('[data-home-group="serving-open"]');
+  await expect(openGroup.getByTestId("serving-row")).toHaveCount(1);
+  await audit(page, "serving-open");
+  await openGroup.getByTestId("serving-row").click();
+  await expect(detail).toContainText("Parking help");
+  await detail.getByRole("button", { name: "Sign up" }).click();
+  await expect(openGroup).toHaveCount(0);
+  await expect(page.locator('[data-home-group="serving-coming"]').getByTestId("serving-row")).toHaveCount(4);
 });
