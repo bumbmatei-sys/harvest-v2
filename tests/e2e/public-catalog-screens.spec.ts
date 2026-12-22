@@ -238,11 +238,7 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
     await expect(rail.getByRole("link", { name: "Bible" })).toHaveAttribute("href", "/bible");
     await expect(rail.getByRole("link", { name: "Events" })).toHaveAttribute("href", "/account/events");
     await expect(rail.locator("[aria-disabled=true]")).toHaveCount(0);
-    // The account button at the foot of the rail holds Profile and Sign out (founder, 22 Dec 2026).
-    await page.getByRole("button", { name: "Your account", exact: true }).click();
-    await expect(page.getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/account/profile");
-    await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
-    await page.keyboard.press("Escape");
+    await expect(page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/account/profile");
     await expect(page.getByText("English", { exact: true })).toHaveCount(0);
     await visitor.goto(path);
     await hydrated(visitor);

@@ -43,7 +43,7 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   // The sidebar reaches what the phone's app grid reaches, by name (its tooltip); no Serving for a person with no shift.
   const rail = page.locator('[data-slot="sidebar"]:visible');
   for (const [name, href] of [["Home", "/account/welcome"], ["Discover", "/discover"], ["Bible", "/bible"], ["Library", "/account/resources"], ["Learning", "/account/learning"], ["Notes", "/account/notes"],
-    ["Events", "/account/events"], ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["Calendar", "/account/calendar"], ["Settings", "/account/preferences"], ["Your profile", "/account/profile"], ["Communities", "/account/communities"]] as const)
+    ["Events", "/account/events"], ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["Calendar", "/account/calendar"], ["Settings", "/account/preferences"], ["Profile", "/account/profile"], ["Communities", "/account/communities"]] as const)
     await expect(rail.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   await expect(rail.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(rail.getByRole("link", { name: "Serving", exact: true })).toHaveCount(0);

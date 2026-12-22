@@ -101,7 +101,7 @@ test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon
   await expect(nav(page).getByRole("link", { name: "Communities", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(nav(page).getByRole("button", { name: "Office", exact: true })).toHaveCount(0);
 
-  // Collapsed icon rail: Create, the top rows and one icon per section, each named by a tooltip; a section opens its pages in a flyout.
+  // Collapsed icon rail: Create, the top rows and one icon per section, each with its name under it; a section opens its pages in a flyout.
   await page.goto(`${root}/crm/people`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
@@ -109,11 +109,13 @@ test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon
   const rail = nav(page);
   await expect(rail.locator('[data-sidebar="menu-sub"]')).toHaveCount(0);
   for (const name of ["Create", "People", "Office"]) {
-    const box = (await rail.getByRole("button", { name, exact: true }).boundingBox())!;
-    expect(box.width, name).toBeLessThanOrEqual(40);
+    // A 40px round button with its name under it, and no tooltip that would say the name twice (founder, 22 Dec 2026).
+    const entry = rail.getByRole("button", { name, exact: true });
+    await expect(entry).toContainText(name);
+    expect((await entry.locator("span").first().boundingBox())!.width, name).toBe(40);
   }
   await rail.getByRole("button", { name: "Office", exact: true }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Office");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await rail.getByRole("button", { name: "People", exact: true }).click();
   const flyout = page.getByRole("menu");
   await expect(flyout.getByRole("menuitem", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
@@ -188,7 +190,7 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   // Destination headers carry the only icons; the sections under the open one have none, only a dot on the line, the open section's dot filled.
   const destinations = menu.locator("[data-nav-destination]");
   await expect(destinations).toHaveCount(5);
-  for (const destination of await destinations.all()) await expect(destination.locator(":scope > a > svg.lucide")).toHaveCount(1);
+  for (const destination of await destinations.all()) await expect(destination.locator(":scope > a > svg")).toHaveCount(1);
   const pages = menu.locator('[data-sidebar="menu-sub-button"]');
   expect(await pages.count()).toBe(4);
   await expect(pages.locator("svg")).toHaveCount(0);
@@ -230,7 +232,7 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   await expect(nav(page).getByRole("link", { name: "Communities", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(nav(page).getByRole("link", { name: "Imports", exact: true })).toHaveCount(0);
 
-  // Collapsed icon rail: Create and one icon per destination, each named by a tooltip; a destination opens its sections in a flyout.
+  // Collapsed icon rail: Create and one icon per destination, each with its name under it; a destination opens its sections in a flyout.
   await page.goto(`${root}/crm/people`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
@@ -238,11 +240,13 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   const rail = nav(page);
   await expect(rail.locator('[data-sidebar="menu-sub"]')).toHaveCount(0);
   for (const name of ["Create", "Connect", "Manage"]) {
-    const box = (await rail.getByRole("button", { name, exact: true }).boundingBox())!;
-    expect(box.width, name).toBeLessThanOrEqual(40);
+    // A 40px round button with its name under it, and no tooltip that would say the name twice (founder, 22 Dec 2026).
+    const entry = rail.getByRole("button", { name, exact: true });
+    await expect(entry).toContainText(name);
+    expect((await entry.locator("span").first().boundingBox())!.width, name).toBe(40);
   }
   await rail.getByRole("button", { name: "Manage", exact: true }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Manage");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await rail.getByRole("button", { name: "Connect", exact: true }).click();
   const flyout = page.getByRole("menu");
   await expect(flyout.getByRole("menuitem", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
