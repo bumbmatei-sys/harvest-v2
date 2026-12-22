@@ -188,4 +188,4 @@ const byDay = (timeZone: string) => {
   return (a: OverviewFocus, b: OverviewFocus) => Number(b.overdue) - Number(a.overdue) || key(a).localeCompare(key(b));
 };
 
-const campaignDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;
+export const campaignDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;

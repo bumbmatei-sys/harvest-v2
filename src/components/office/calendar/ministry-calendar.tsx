@@ -1,0 +1,111 @@
+/** Composition only, no new kit code: the shared derived MonthCalendar and WeekView, the Office calendar's toolbar pattern, shadcn Button, ToggleGroup and DropdownMenu. */
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { addDays, addMinutes, addMonths, addWeeks, endOfDay, isSameDay, startOfDay, startOfMonth, startOfWeek } from "date-fns";
+import { CalendarDays, ChevronLeft, ChevronRight, Ellipsis, ListChecks, Plus, Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/empty-state";
+import { MonthCalendar } from "@/components/events/month-calendar";
+import { WeekView } from "@/components/calendar/week-view";
+import { dayKey, wallClock, type CalendarEvent } from "@/lib/event-view";
+import { socialApi } from "@/lib/social/api";
+import { overlayStatuses, plannerHref } from "@/lib/office/calendar";
+import type { CalendarEntry } from "@/server/ministry-calendar";
+
+type Kind = "event" | "task" | "post";
+type Item = CalendarEntry | { id: string; kind: "post"; title: string; start: string; end: null; allDay: false; href: string; draft: false };
+const icons = { event: CalendarDays, task: ListChecks, post: Send } as const;
+
+export function MinistryCalendar({ tenantId, entries, timeZone, view, day, from, to, posts, addEventHref }: {
+  tenantId: string; entries: readonly CalendarEntry[]; timeZone: string; view: "month" | "week"; /** The chosen day, YYYY-MM-DD. */ day: string; from: string; to: string;
+  /** Scheduled posts are read only while the person may use the planner. */ posts: boolean; addEventHref: string | null;
+}) {
+  const t = useTranslations("MinistryCalendar"), locale = useLocale(), router = useRouter(), pathname = usePathname();
+  const [kind, setKind] = useState<"all" | Kind>("all"), [scheduled, setScheduled] = useState<Item[]>([]), [postsFailed, setPostsFailed] = useState(false);
+  const date = useMemo(() => new Date(`${day}T00:00:00`), [day]);
+  useEffect(() => {
+    if (!posts) return;
+    const controller = new AbortController();
+    void socialApi(tenantId).planner({ from, to, timezone: timeZone, limit: "100" }, controller.signal).then((page) => {
+      setPostsFailed(false);
+      setScheduled(Object.values(page.days).flat().filter((item) => overlayStatuses.has(item.status) && item.platform !== null)
+        .map((item) => ({ id: item.id, kind: "post", title: item.summary.trim().slice(0, 60) || "", start: item.at, end: null, allDay: false, href: plannerHref(tenantId, item), draft: false })));
+    }).catch(() => { if (!controller.signal.aborted) setPostsFailed(true); });
+    return () => controller.abort();
+  }, [tenantId, posts, from, to, timeZone]);
+
+  const items = useMemo(() => [...entries, ...scheduled].filter((item) => kind === "all" || item.kind === kind), [entries, scheduled, kind]);
+  const byKey = useMemo(() => new Map(items.map((item) => [`${item.kind}:${item.id}`, item])), [items]);
+  const list = useMemo<CalendarEvent[]>(() => items.map((item) => {
+    const start = item.allDay ? startOfDay(new Date(`${item.start}T00:00:00`)) : wallClock(item.start, timeZone);
+    const end = item.allDay ? endOfDay(start) : item.end ? wallClock(item.end, timeZone) : addMinutes(start, 60);
+    return { id: `${item.kind}:${item.id}`, title: item.title, start, end, allDay: item.allDay, status: item.draft ? "draft" as const : "published" as const, ended: false };
+  }).sort((a, b) => a.start.getTime() - b.start.getTime()), [items, timeZone]);
+
+  const go = (next: { view?: "month" | "week"; date?: Date }) => {
+    const query = new URLSearchParams({ show: next.view ?? view, date: dayKey((next.date ?? date).toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone) });
+    router.replace(`${pathname}?${query}`, { scroll: false });
+  };
+  const step = (by: 1 | -1) => go({ date: view === "month" ? addMonths(startOfMonth(date), by) : addWeeks(date, by) });
+  const weekStart = startOfWeek(date, { weekStartsOn: 1 });
+  const title = view === "month" ? new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(date)
+    : `${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(weekStart)} – ${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric" }).format(addDays(weekStart, 6))}`;
+  const time = (event: CalendarEvent) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(event.start);
+  const chip = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
+    return <><Icon aria-hidden="true" className="size-3 shrink-0" /><span className="truncate">{event.allDay ? "" : `${time(event)} `}{event.title || t("untitled")}</span></>; };
+  const open = (event: CalendarEvent) => { const item = byKey.get(event.id); if (item) router.push(item.href); };
+  const rowFor = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
+    return <Link key={event.id} href={item.href} prefetch={false} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{item.draft ? t("draftTitle", { title: event.title }) : event.title || t("untitled")}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{event.allDay ? t("allDay") : time(event)}</span></Link>; };
+  const dayList = list.filter((event) => isSameDay(event.start, date));
+  const kinds = ["all", "event", "task", ...(posts ? ["post" as const] : [])] as const;
+
+  return <div className="space-y-4" data-ministry-calendar="" data-view={view}>
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
+      <div className="flex items-center gap-2">
+        <DropdownMenu><DropdownMenuTrigger asChild><Button type="button"><Plus aria-hidden="true" />{t("new")}</Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            {addEventHref && <DropdownMenuItem asChild className="min-h-11"><Link href={addEventHref}><CalendarDays aria-hidden="true" />{t("event")}</Link></DropdownMenuItem>}
+            <DropdownMenuItem asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/crm/tasks?create=task`}><ListChecks aria-hidden="true" />{t("task")}</Link></DropdownMenuItem>
+          </DropdownMenuContent></DropdownMenu>
+        <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem asChild className="min-h-11"><Link href={`${pathname}?connect=1`}>{t("connect")}</Link></DropdownMenuItem>
+          </DropdownMenuContent></DropdownMenu>
+      </div>
+    </header>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-1">
+        <Button type="button" variant="outline" size="icon" aria-label={t(`previous.${view}`)} onClick={() => step(-1)}><ChevronLeft aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" onClick={() => go({ date: new Date() })}>{t("today")}</Button>
+        <Button type="button" variant="outline" size="icon" aria-label={t(`next.${view}`)} onClick={() => step(1)}><ChevronRight aria-hidden="true" /></Button>
+        <h2 className="ms-3 text-base font-semibold" aria-live="polite">{title}</h2>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <ToggleGroup type="single" variant="outline" value={kind} onValueChange={(value) => { if (value) setKind(value as "all" | Kind); }} aria-label={t("filter")}>
+          {kinds.map((value) => <ToggleGroupItem key={value} value={value} className="px-3">{t(`kinds.${value}`)}</ToggleGroupItem>)}
+        </ToggleGroup>
+        <ToggleGroup type="single" variant="outline" value={view} onValueChange={(value) => { if (value) go({ view: value as "month" | "week" }); }} aria-label={t("view")}>
+          <ToggleGroupItem value="month" className="px-3">{t("month")}</ToggleGroupItem><ToggleGroupItem value="week" className="px-3">{t("week")}</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+    </div>
+    {postsFailed && <p role="status" className="text-sm text-muted-foreground">{t("postsFailed")}</p>}
+    {view === "month" ? <>
+      <div className="overflow-hidden rounded-xl border bg-card"><MonthCalendar hideHeader weekStartsOn={1} namespace="OfficeCalendar.month" currentDate={date} events={list} selectedDay={date} renderChip={chip} monthHref={() => pathname} onDaySelect={(next) => go({ date: next })} /></div>
+      <section aria-labelledby="ministry-day" className="rounded-xl border bg-card p-2">
+        <h3 id="ministry-day" className="px-3 py-2 text-sm font-medium">{new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(date)}</h3>
+        {dayList.length ? dayList.map(rowFor) : <EmptyState icon={CalendarDays} size="compact" title={t("emptyDay")} />}
+      </section>
+    </> : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("week")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <WeekView mode="week" openAt={8} currentDate={weekStart} events={list} label={t("week")} renderChip={chip} allDay={{ label: t("allDay"), render: chip }} onEventSelect={open}
+        overlap={{ moreLabel: (count) => t("moreAt", { count }), moreText: (count) => t("more_count", { count }), title: t("together"), renderRow: rowFor }} /></div></div>}
+  </div>;
+}

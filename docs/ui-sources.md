@@ -2027,3 +2027,5 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 ### Personal Create sheet (22 Dec 2026)
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
+
+**Desktop ministry Calendar (22 Dec 2026).** Without a connected account the Calendar from 1024px shows the ministry's own events, the person's dated tasks and scheduled posts (`ministry-calendar.tsx`): the shared derived `MonthCalendar` and `WeekView`, shadcn `Button`, `ToggleGroup` and `DropdownMenu`; "Connect your calendar" moves to •••. A connected account keeps the Office calendar. No new kit item.
