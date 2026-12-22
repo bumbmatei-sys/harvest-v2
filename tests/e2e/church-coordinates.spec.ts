@@ -4,10 +4,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// U06 step 1: the owner places a location's pin. 390 px screenshots when HARVEST_SHOTS_DIR is set.
+// U06 step 1: the owner places a location's pin. 390 px screenshots go to audit-shots/
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
-const shots = process.env.HARVEST_SHOTS_DIR;
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const headers = { origin };
 
 const picker = (page: Page) => page.locator("[data-pin-picker]");
@@ -27,7 +27,7 @@ async function audit(page: Page, name: string, scheme: string) {
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).exclude(".maplibregl-canvas").analyze()).violations, `${name} ${scheme}`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${scheme} horizontal scroll`).toBe(true);
-  if (shots) { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: `${shots}/${name}-390-${scheme}.png`, animations: "disabled" }); }
+  { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: `${shots}/${name}-390-${scheme}.png`, animations: "disabled" }); }
 }
 async function openLocation(page: Page, tenant: string) {
   await page.goto(`/workspaces/${tenant}/crm/people?settings=ministry/locations`);
