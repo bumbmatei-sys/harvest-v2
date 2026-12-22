@@ -304,6 +304,7 @@ ORDER BY 1
 // Every current base table must have an explicit entry. Classifications refer
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
+    "public_address_holds",
   // Account, credentials and abuse-control metadata.
   "otp_cooldowns",
   "rate_limits",

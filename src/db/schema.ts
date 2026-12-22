@@ -4306,6 +4306,8 @@ export const publicAddresses = pgTable("public_addresses", {
   userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
   bio: boolean("bio").notNull().default(false),
   blog: boolean("blog").notNull().default(false),
+  /** Another ministry whose blog already used this handle before the registry: it takes the address over if the holder leaves it. */
+  sharedBlogTenantId: uuid("shared_blog_tenant_id").references(() => workspaces.tenantId, { onDelete: "set null" }),
   /** A person's address once their web page was on with it: it can no longer change. */
   locked: boolean("locked").notNull().default(false),
   /** When a person confirmed their public web page; null while it is off (the default). */
@@ -4313,6 +4315,11 @@ export const publicAddresses = pgTable("public_addresses", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("public_addresses_skeleton_idx").on(t.skeleton), index("public_addresses_tenant_idx").on(t.tenantId),
   uniqueIndex("public_addresses_user_uq").on(t.userId), check("public_addresses_owner", sql`${t.tenantId} is null or ${t.userId} is null`)]);
+// A deleted person's address, blocked for 90 days: a hash of its folded form and an end date, nothing that names them. Removed by retention.
+export const publicAddressHolds = pgTable("public_address_holds", {
+  hash: text("hash").primaryKey(),
+  until: timestamp("until", { withTimezone: true }).notNull(),
+}, (t) => [index("public_address_holds_until_idx").on(t.until)]);
 export const bioFiles = pgTable("bio_files", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(), pageId: uuid("page_id").notNull(),

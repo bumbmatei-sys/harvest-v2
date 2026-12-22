@@ -1,3 +1,8 @@
+CREATE TABLE "public_address_holds" (
+	"hash" text PRIMARY KEY NOT NULL,
+	"until" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "public_addresses" (
 	"handle" text PRIMARY KEY NOT NULL,
 	"skeleton" text NOT NULL,
@@ -5,6 +10,7 @@ CREATE TABLE "public_addresses" (
 	"user_id" text,
 	"bio" boolean DEFAULT false NOT NULL,
 	"blog" boolean DEFAULT false NOT NULL,
+	"shared_blog_tenant_id" uuid,
 	"locked" boolean DEFAULT false NOT NULL,
 	"web_confirmed_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -14,10 +20,13 @@ CREATE TABLE "public_addresses" (
 ALTER TABLE "bio_pages" ADD COLUMN "visibility" text DEFAULT 'public' NOT NULL;--> statement-breakpoint
 ALTER TABLE "public_addresses" ADD CONSTRAINT "public_addresses_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "public_addresses" ADD CONSTRAINT "public_addresses_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "public_addresses" ADD CONSTRAINT "public_addresses_shared_blog_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("shared_blog_tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "public_address_holds_until_idx" ON "public_address_holds" USING btree ("until");--> statement-breakpoint
 CREATE INDEX "public_addresses_skeleton_idx" ON "public_addresses" USING btree ("skeleton");--> statement-breakpoint
 CREATE INDEX "public_addresses_tenant_idx" ON "public_addresses" USING btree ("tenant_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "public_addresses_user_uq" ON "public_addresses" USING btree ("user_id");--> statement-breakpoint
-ALTER TABLE "bio_pages" ADD CONSTRAINT "bio_pages_visibility" CHECK ("bio_pages"."visibility" in ('public','unlisted'));--> statement-breakpoint
+ALTER TABLE "bio_pages" ADD CONSTRAINT "bio_pages_visibility" CHECK ("bio_pages"."visibility" in ('public','unlisted'));
+--> statement-breakpoint
 GRANT UPDATE (visibility) ON public.bio_pages TO harvest_app;
 --> statement-breakpoint
 -- Only the database writes the registry: the app has no grant, and the definers and triggers below run as the migration owner.
@@ -26,7 +35,8 @@ DO $$ BEGIN
   ALTER TABLE public.public_addresses FORCE ROW LEVEL SECURITY;
   REVOKE ALL ON public.public_addresses FROM PUBLIC, harvest_app;
   IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_worker') THEN REVOKE ALL ON public.public_addresses FROM harvest_worker; END IF;
-  -- Open only inside the functions below (their SET clause, undone on return), and to a person for their own row (export and deletion).
+  -- Open only while one of the functions below has set the flag (each clears it before returning), and to a person for their own row (export
+  -- and deletion).
   EXECUTE format($p$CREATE POLICY address_owner ON public.public_addresses TO %I
     USING (current_setting('app.address_registry', true) = 'on' OR user_id = nullif(current_setting('app.user_id', true), ''))
     WITH CHECK (current_setting('app.address_registry', true) = 'on' OR user_id = nullif(current_setting('app.user_id', true), ''))$p$, current_user);
@@ -47,6 +57,18 @@ BEGIN
   END LOOP;
 END $$;
 --> statement-breakpoint
+-- Deleted people's addresses are held for a while: a hash and an end date, nothing else.
+DO $$ BEGIN
+  ALTER TABLE public.public_address_holds ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.public_address_holds FORCE ROW LEVEL SECURITY;
+  REVOKE ALL ON public.public_address_holds FROM PUBLIC, harvest_app;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_worker') THEN REVOKE ALL ON public.public_address_holds FROM harvest_worker; END IF;
+  EXECUTE format($p$CREATE POLICY address_owner ON public.public_address_holds TO %I
+    USING (current_setting('app.address_registry', true) = 'on') WITH CHECK (current_setting('app.address_registry', true) = 'on')$p$, current_user);
+  EXECUTE format($p$CREATE POLICY address_hold_retention ON public.public_address_holds TO %I
+    USING (session_user = 'harvest_worker' AND current_setting('app.retention_jobs', true) = 'on') WITH CHECK (false)$p$, current_user);
+END $$;
+--> statement-breakpoint
 -- Characters that read alike are folded: two owners may not hold addresses that differ only in them.
 CREATE FUNCTION public.public_address_skeleton(value text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$
@@ -64,9 +86,14 @@ BEGIN
     IF (found_row.tenant_id, found_row.user_id) IS NOT DISTINCT FROM (p_tenant, p_user) THEN RETURN NULL; END IF;
     RETURN 'taken';
   END IF;
-  IF EXISTS (SELECT FROM unnest(ARRAY['abuse','billing','donate','giving','harvest-official','harvest-staff','harvest-support','harvest-team',
-      'harvestapp','harvestos','legal','moderator','official','payments','privacy','root','security','staff','system','team','theharvest',
-      'theharvestos','verified','verify']) AS protected(name) WHERE public.public_address_skeleton(protected.name) = folded) THEN RETURN 'reserved'; END IF;
+  -- The reserved words of valid_bio_handle are refused exactly there; here their look-alikes are too, with the names of Harvest's staff.
+  IF EXISTS (SELECT FROM unnest(ARRAY['abuse','billing','donate','giving','harvest-admin','harvest-help','harvest-official','harvest-staff',
+      'harvest-support','harvest-team','harvestapp','harvestos','legal','moderator','official','payments','privacy','root','security','staff','system',
+      'team','theharvest','theharvestos','verified','verify',
+      'account','admin','api','app','assets','auth','bio','click','communities','connect','discover','edit','harvest','health','help','link','links',
+      'login','message','messages','new','newsletter','photo','preview','profile','resources','settings','sign-in','subscribe','support','workspace',
+      'workspaces','www']) AS protected(name) WHERE public.public_address_skeleton(protected.name) = folded) THEN RETURN 'reserved'; END IF;
+  IF EXISTS (SELECT FROM public.public_address_holds WHERE hash = encode(sha256(convert_to(folded, 'UTF8')), 'hex') AND until > now()) THEN RETURN 'taken'; END IF;
   IF EXISTS (SELECT FROM public.public_addresses WHERE skeleton = folded AND (tenant_id, user_id) IS DISTINCT FROM (p_tenant, p_user)) THEN RETURN 'similar'; END IF;
   RETURN NULL;
 END $$;
@@ -84,14 +111,19 @@ BEGIN
   ON CONFLICT (handle) DO UPDATE SET bio = a.bio OR excluded.bio, blog = a.blog OR excluded.blog;
 END $$;
 --> statement-breakpoint
-CREATE FUNCTION public.public_address_release(p_handle text, p_bio boolean, p_blog boolean) RETURNS void
+CREATE FUNCTION public.public_address_release(p_handle text, p_tenant uuid, p_bio boolean, p_blog boolean) RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  UPDATE public.public_addresses SET bio = bio AND NOT p_bio, blog = blog AND NOT p_blog WHERE handle = p_handle AND user_id IS NULL;
-  DELETE FROM public.public_addresses WHERE handle = p_handle AND user_id IS NULL AND tenant_id IS NOT NULL AND NOT bio AND NOT blog;
+  -- Another ministry's blog that held the same address before the registry (see the backfill) stops sharing it when it leaves.
+  IF p_blog THEN UPDATE public.public_addresses SET shared_blog_tenant_id = NULL WHERE handle = p_handle AND shared_blog_tenant_id = p_tenant; END IF;
+  UPDATE public.public_addresses SET bio = bio AND NOT p_bio, blog = blog AND NOT p_blog WHERE handle = p_handle AND tenant_id = p_tenant;
+  -- Such a blog is live at this address: it becomes the holder rather than the address becoming free.
+  UPDATE public.public_addresses SET tenant_id = shared_blog_tenant_id, shared_blog_tenant_id = NULL, blog = true
+    WHERE handle = p_handle AND tenant_id = p_tenant AND NOT bio AND NOT blog AND shared_blog_tenant_id IS NOT NULL;
+  DELETE FROM public.public_addresses WHERE handle = p_handle AND tenant_id = p_tenant AND NOT bio AND NOT blog;
 END $$;
 REVOKE ALL ON FUNCTION public.public_address_problem(text, uuid, text), public.public_address_claim(text, uuid, text, boolean, boolean),
-  public.public_address_release(text, boolean, boolean) FROM PUBLIC, harvest_app;
+  public.public_address_release(text, uuid, boolean, boolean) FROM PUBLIC, harvest_app;
 --> statement-breakpoint
 -- A page deleted after its address was published keeps the address: links already shared must not start opening someone else's page.
 CREATE FUNCTION public.address_of_bio_page() RETURNS trigger
@@ -99,10 +131,10 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   PERFORM set_config('app.address_registry', 'on', true);
   IF TG_OP = 'DELETE' THEN
-    IF NOT OLD.handle_locked THEN PERFORM public.public_address_release(OLD.handle, true, false); END IF;
+    IF NOT OLD.handle_locked THEN PERFORM public.public_address_release(OLD.handle, OLD.tenant_id, true, false); END IF;
     PERFORM set_config('app.address_registry', '', true); RETURN OLD;
   END IF;
-  IF TG_OP = 'UPDATE' THEN PERFORM public.public_address_release(OLD.handle, true, false); END IF;
+  IF TG_OP = 'UPDATE' THEN PERFORM public.public_address_release(OLD.handle, OLD.tenant_id, true, false); END IF;
   PERFORM public.public_address_claim(NEW.handle, NEW.tenant_id, NULL, true, false);
   PERFORM set_config('app.address_registry', '', true); RETURN NEW;
 END $$;
@@ -115,10 +147,10 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   PERFORM set_config('app.address_registry', 'on', true);
   IF TG_OP = 'DELETE' THEN
-    IF OLD.first_published_at IS NULL THEN PERFORM public.public_address_release(OLD.handle, false, true); END IF;
+    IF OLD.first_published_at IS NULL THEN PERFORM public.public_address_release(OLD.handle, OLD.tenant_id, false, true); END IF;
     PERFORM set_config('app.address_registry', '', true); RETURN OLD;
   END IF;
-  IF TG_OP = 'UPDATE' THEN PERFORM public.public_address_release(OLD.handle, false, true); END IF;
+  IF TG_OP = 'UPDATE' THEN PERFORM public.public_address_release(OLD.handle, OLD.tenant_id, false, true); END IF;
   PERFORM public.public_address_claim(NEW.handle, NEW.tenant_id, NULL, false, true);
   PERFORM set_config('app.address_registry', '', true); RETURN NEW;
 END $$;
@@ -230,18 +262,32 @@ BEGIN
   PERFORM set_config('app.address_registry', '', true); RETURN 'ok';
 END $$;
 --> statement-breakpoint
--- A profile that stops being public takes the web page down with it: coming back needs the person's confirmation again.
+-- A profile that stops being public, or is deleted, takes the web page down with it: coming back needs the person's confirmation again.
 CREATE FUNCTION public.person_web_page_off() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   PERFORM set_config('app.address_registry', 'on', true);
-  UPDATE public.public_addresses SET web_confirmed_at = NULL WHERE user_id = NEW.user_id AND web_confirmed_at IS NOT NULL;
+  UPDATE public.public_addresses SET web_confirmed_at = NULL WHERE user_id = OLD.user_id AND web_confirmed_at IS NOT NULL;
   PERFORM set_config('app.address_registry', '', true); RETURN NULL;
 END $$;
 CREATE TRIGGER person_web_page_off AFTER UPDATE OF visibility ON public.minister_profiles FOR EACH ROW
   WHEN (NEW.visibility <> 'public') EXECUTE FUNCTION public.person_web_page_off();
+CREATE TRIGGER person_web_page_gone AFTER DELETE ON public.minister_profiles FOR EACH ROW EXECUTE FUNCTION public.person_web_page_off();
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.person_web_page_off() FROM PUBLIC, harvest_app;
+--> statement-breakpoint
+-- Links to a deleted person's page must not open somebody else's for a while. The handle is usually their name, so only a hash is kept.
+CREATE FUNCTION public.person_address_hold() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  PERFORM set_config('app.address_registry', 'on', true);
+  INSERT INTO public.public_address_holds (hash, until) VALUES (encode(sha256(convert_to(OLD.skeleton, 'UTF8')), 'hex'), now() + interval '90 days')
+    ON CONFLICT (hash) DO UPDATE SET until = excluded.until;
+  PERFORM set_config('app.address_registry', '', true); RETURN NULL;
+END $$;
+CREATE TRIGGER person_address_hold AFTER DELETE ON public.public_addresses FOR EACH ROW
+  WHEN (OLD.user_id IS NOT NULL AND OLD.locked) EXECUTE FUNCTION public.person_address_hold();
+REVOKE ALL ON FUNCTION public.person_address_hold() FROM PUBLIC, harvest_app;
 --> statement-breakpoint
 -- What a signed-out visitor may read of a person: the fields of the directory card, and only with the web page on and a public, unpaused,
 -- adult profile Harvest has not taken down. Never a user id, an email, a phone or an exact place.
@@ -273,7 +319,12 @@ INSERT INTO public.public_addresses (handle, skeleton, tenant_id, bio)
   SELECT handle, public.public_address_skeleton(handle), tenant_id, true FROM public.bio_pages;
 INSERT INTO public.public_addresses AS a (handle, skeleton, tenant_id, blog)
   SELECT handle, public.public_address_skeleton(handle), tenant_id, true FROM public.blog_settings
-  ON CONFLICT (handle) DO UPDATE SET blog = true WHERE a.tenant_id = excluded.tenant_id;
+  ON CONFLICT (handle) DO UPDATE SET blog = a.blog OR a.tenant_id = excluded.tenant_id,
+    shared_blog_tenant_id = CASE WHEN a.tenant_id <> excluded.tenant_id THEN excluded.tenant_id END;
+DO $$ BEGIN
+  RAISE NOTICE 'public addresses shared by one ministry''s link in bio and another''s blog: %',
+    (SELECT count(*) FROM public.public_addresses WHERE shared_blog_tenant_id IS NOT NULL);
+END $$;
 DROP POLICY address_backfill ON public.bio_pages;
 DROP POLICY address_backfill ON public.blog_settings;
 SELECT set_config('app.address_registry', '', true);
@@ -294,4 +345,29 @@ DO $$ DECLARE definition text; patched text; BEGIN
   IF to_regprocedure('public.account_guard_table(regclass,text)') IS NOT NULL THEN
     EXECUTE $p$SELECT public.account_guard_table('public.public_addresses', 'user_id')$p$;
   END IF;
+END $$;
+--> statement-breakpoint
+-- Ended holds are removed by the existing retention worker.
+DO $$
+DECLARE
+  prior text := current_setting('app.retention_jobs', true);
+  definition text := pg_get_functiondef('public.retention_rule_batch(text,integer)'::regprocedure);
+  anchor constant text := $anchor$WHEN 'retention_run_logs' THEN$anchor$;
+  addition constant text := $sql$WHEN 'public_address_holds' THEN
+    PERFORM set_config('app.address_registry', 'on', true);
+    WITH candidates AS (
+      SELECT hash FROM public.public_address_holds WHERE until <= now() ORDER BY until, hash LIMIT p_limit FOR UPDATE SKIP LOCKED
+    )
+    DELETE FROM public.public_address_holds h USING candidates c WHERE h.hash = c.hash;
+    GET DIAGNOSTICS deleted = ROW_COUNT;
+    PERFORM set_config('app.address_registry', '', true);
+  $sql$;
+BEGIN
+  IF length(definition) - length(replace(definition, anchor, '')) <> length(anchor) THEN
+    RAISE EXCEPTION 'public address holds: expected one retention rule anchor';
+  END IF;
+  EXECUTE replace(definition, anchor, addition || anchor);
+  PERFORM set_config('app.retention_jobs', 'on', true);
+  INSERT INTO public.retention_rule_status(rule, interval_hours) VALUES ('public_address_holds', 24);
+  PERFORM set_config('app.retention_jobs', coalesce(prior, ''), true);
 END $$;
