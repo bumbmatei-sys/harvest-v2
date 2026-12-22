@@ -1,5 +1,6 @@
 "use client";
 import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -44,6 +45,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
 }) {
   const t = useTranslations("Tasks");
   const timeZone = useMinistryTimeZone();
+  // Below 1024px the form is the shared drawer (title and close stay, swipe closes, Save at the bottom), like every other form.
+  const phone = useIsMobile();
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const { remove } = useTaskUndo(tenantId);
@@ -129,15 +132,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
       </PhoneSheetContent>
     </PhoneSheet> : null;
   if (readOnly) return peekSheet;
-  return <Dialog open={open} onOpenChange={change}>
-    <DialogTrigger asChild>{task
-      ? <Button type="button" size="icon-sm" variant="ghost" aria-label={t("editTaskNamed", { task: task.title })} className={rowCover ? "phone-list:hidden" : undefined}><Pencil aria-hidden="true" /></Button>
-      : <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
-    {peekSheet}
-    {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
-    <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-xl sm:max-w-[520px]">
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription", { zone: timeZone })}</DialogDescription></DialogHeader>
-      {/* Phones: every field and button is a 44px target (the dialog sits outside the compact content region). */}
+  const form = (
       <form onSubmit={submit} className="space-y-4 max-lg:[&_input]:h-11 max-lg:[&_select]:h-11 max-lg:[&_button]:min-h-11">
         {error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">{error}{stale && <Button type="button" size="sm" variant="outline" onClick={() => { setOpen(false); router.refresh(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="task-title">{t("title")}</FieldLabel><Input id="task-title" name="title" required maxLength={200} defaultValue={task?.title ?? ""} autoFocus /></Field>
@@ -169,8 +164,27 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
           {picker("contact", links.contact)}{picker("company", links.company)}
           <p className="text-xs text-muted-foreground">{t("linkedToHelp")}</p>
         </fieldset>
-        <DialogFooter>{task && <Button type="button" variant="ghost" disabled={busy} onClick={() => void destroy()} className="text-destructive hover:text-destructive sm:me-auto">{t("deleteTask")}</Button>}<DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : task ? t("saveTask") : t("createTask")}</Button></DialogFooter>
+        {phone ? <div className="flex flex-col gap-2 pb-2">
+          {task && <Button type="button" variant="ghost" disabled={busy} onClick={() => void destroy()} className="text-destructive hover:text-destructive">{t("deleteTask")}</Button>}
+          <Button type="submit" size="lg" className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy}>{busy ? t("saving") : task ? t("saveTask") : t("createTask")}</Button>
+        </div>
+          : <DialogFooter>{task && <Button type="button" variant="ghost" disabled={busy} onClick={() => void destroy()} className="text-destructive hover:text-destructive sm:me-auto">{t("deleteTask")}</Button>}<DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : task ? t("saveTask") : t("createTask")}</Button></DialogFooter>}
       </form>
-    </DialogContent>
+  );
+  return <Dialog open={open} onOpenChange={change}>
+    <DialogTrigger asChild>{task
+      ? <Button type="button" size="icon-sm" variant="ghost" aria-label={t("editTaskNamed", { task: task.title })} className={rowCover ? "phone-list:hidden" : undefined}><Pencil aria-hidden="true" /></Button>
+      : <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
+    {peekSheet}
+    {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
+    {phone ? <PhoneSheet open={open} onOpenChange={change}>
+      <PhoneSheetContent title={title} closeLabel={t("close")} data-task-form="" className="max-h-[80dvh] overflow-y-auto">
+        <p className="pb-3 text-center text-xs text-muted-foreground">{t("taskDialogDescription", { zone: timeZone })}</p>
+        {form}
+      </PhoneSheetContent>
+    </PhoneSheet> : <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-xl sm:max-w-[520px]">
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription", { zone: timeZone })}</DialogDescription></DialogHeader>
+      {form}
+    </DialogContent>}
   </Dialog>;
 }
