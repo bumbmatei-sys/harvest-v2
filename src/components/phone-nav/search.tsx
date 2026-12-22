@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Building2, ChevronRight, FileText, FolderOpen, ListChecks, Search, UserRound, type LucideIcon } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
+import { OrganizationIcon, type AppIcon } from "@/lib/phone-icons";
 import { cn } from "@/lib/utils";
 import { filterPhoneSearch, type PhoneTab } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ import type { PhoneSearchHit, PhoneSearchKind } from "@/server/phone-search";
  * The phone header's search button and its bottom sheet (founder's prototype "Search Harvest"): every page this viewer can open from the phone
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
-const recordIcon: Record<PhoneSearchKind, LucideIcon> = { person: UserRound, organization: Building2, task: ListChecks, doc: FileText, file: FolderOpen };
+const recordIcon: Record<PhoneSearchKind, AppIcon> = { person: phoneAppPresentation("people").icon, organization: OrganizationIcon, task: phoneAppPresentation("tasks").icon, doc: phoneAppPresentation("docs").icon, file: phoneAppPresentation("files").icon };
 /** No row is highlighted until there is hover or keyboard focus (cmdk selects the first row by itself; its highlight shows only after a key press). */
 const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]";
 
