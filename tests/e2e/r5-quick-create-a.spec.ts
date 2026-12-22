@@ -52,6 +52,11 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   // No gift yet: the currency is asked for in view.
   await gift.getByLabel("Currency").selectOption("RON");
   await gift.getByLabel("Amount").fill("150.00");
+  // The amount is the sheet's main field (mockup: about 70px); the method is a list that starts on Cash, with Other typed.
+  expect((await gift.getByLabel("Amount").boundingBox())!.height).toBeGreaterThanOrEqual(68);
+  await expect(gift.getByLabel("Method", { exact: true })).toHaveValue("cash");
+  await gift.getByLabel("Method", { exact: true }).selectOption("other");
+  await gift.getByLabel("Other method").fill("Mobile money");
   await gift.getByRole("button", { name: "More details" }).click();
   await gift.getByLabel(/^Name/).fill("Maria Santos");
   await gift.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
@@ -66,8 +71,8 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   await expect(gift.getByRole("link", { name: "Open Gifts" })).toBeVisible();
   await gift.getByRole("button", { name: "Record gift" }).click();
   await expect(gift).toBeHidden();
-  const gifts = await (await page.request.get(`${api}/giving/gifts`)).json() as { entries: { amountCents: string; currency: string }[] };
-  expect(gifts.entries.map((entry) => [String(entry.amountCents), entry.currency])).toEqual([["15000", "RON"]]);
+  const gifts = await (await page.request.get(`${api}/giving/gifts`)).json() as { entries: { amountCents: string; currency: string; methodLabel: string | null }[] };
+  expect(gifts.entries.map((entry) => [String(entry.amountCents), entry.currency, entry.methodLabel])).toEqual([["15000", "RON", "Mobile money"]]);
   // The next gift opens in the newest gift's currency.
   await openCreate(page, "gift");
   await expect(page.getByRole("dialog").getByLabel("Amount · RON")).toBeVisible();

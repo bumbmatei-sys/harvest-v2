@@ -18,6 +18,7 @@ import { QuickField, QuickSheet } from "./quick-form";
 const pad = (value: number) => String(value).padStart(2, "0");
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
 const methods = ["cash", "transfer", "check", "card"] as const;
+type Method = (typeof methods)[number] | "other";
 
 /**
  * Record gift (navigation reference `form()`): the short sheet over the Gifts service (`POST .../giving/gifts`), with that screen's rules: a valid amount and date,
@@ -31,6 +32,8 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
   // The currency starts as the newest gift's (as on the Gifts screen); the choice stays in view until that is known, or when there is no gift yet.
   const [currency, setCurrency] = useState("USD"), [fromLast, setFromLast] = useState(false), chosen = useRef(false);
   const [fund, setFund] = useState(""), [check, setCheck] = useState(false);
+  // The service stores the method as free text: the usual four are offered, anything else is typed under Other.
+  const [method, setMethod] = useState<Method>("cash"), [otherMethod, setOtherMethod] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(today), key = useRef(crypto.randomUUID());
   useEffect(() => {
     let live = true;
@@ -48,13 +51,14 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
     if (!amountCents) return setError(f("invalidAmount"));
     if (!value("giftDate")) return setError(f("dateRequired"));
     const campaignId = value("campaignId"), fundName = value("fundName");
+    const methodLabel = method === "other" ? otherMethod.trim() || null : t(`methods.${method}`);
     if (campaignId && fundName) { setMore(true); return setError(giving("campaignOrFund")); }
-    if (looksLikeAccountNumber(value("methodLabel")) || looksLikeAccountNumber(value("reference"))) return setError(f("accountNumber"));
+    if (looksLikeAccountNumber(methodLabel) || looksLikeAccountNumber(value("reference"))) return setError(f("accountNumber"));
     if (!agreed) return setError(t("giftConfirm"));
     setBusy(true); setError(""); setCheck(false);
     const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": key.current }, body: {
       amountCents, currency, giftDate: value("giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : value("supporterName"),
-      methodLabel: value("methodLabel"), reference: value("reference"), confirmed: true } });
+      methodLabel, reference: value("reference"), confirmed: true } });
     setBusy(false);
     if (!result.ok) {
       // No usable answer: the gift may be there. The same key makes saving again safe; a conflict means an earlier try arrived with other details.
@@ -68,7 +72,7 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
     {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
   </NativeSelect></QuickField>;
   return <QuickSheet formId="gift" title={t("giftSheetTitle")} context={ministryName && t("giftContext", { name: ministryName })} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
-    <QuickField id="qg-amount" label={t("amountIn", { currency })}><Input id="qg-amount" name="amount" inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="text-[29px] font-semibold" /></QuickField>
+    <QuickField id="qg-amount" label={t("amountIn", { currency })}><Input id="qg-amount" name="amount" inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="!h-[70px] text-[29px] font-semibold" /></QuickField>
     {!fromLast && currencyField}
     <QuickField id="qg-donor" label={t("donor")}>
       <div className="flex h-12 items-center gap-2 rounded-[12px] border bg-[var(--hv-field)] px-3">
@@ -89,10 +93,12 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
     <div className="grid grid-cols-2 gap-[10px]">
       <QuickField id="qg-date" label={t("received")}><Input id="qg-date" name="giftDate" type="date" required defaultValue={date} /></QuickField>
       <QuickField id="qg-method" label={t("method")}>
-        <Input id="qg-method" name="methodLabel" maxLength={80} autoComplete="off" list="qg-methods" />
-        <datalist id="qg-methods">{methods.map((method) => <option key={method} value={t(`methods.${method}`)} />)}</datalist>
+        <NativeSelect id="qg-method" value={method} className="w-full" onChange={(event) => setMethod(event.target.value as Method)}>
+          {[...methods, "other" as const].map((key) => <NativeSelectOption key={key} value={key}>{t(`methods.${key}`)}</NativeSelectOption>)}
+        </NativeSelect>
       </QuickField>
     </div>
+    {method === "other" && <QuickField id="qg-other-method" label={t("otherMethod")}><Input id="qg-other-method" value={otherMethod} onChange={(event) => setOtherMethod(event.target.value)} maxLength={80} autoComplete="off" /></QuickField>}
     <QuickField id="qg-reference" label={t("reference")}><Input id="qg-reference" name="reference" maxLength={120} autoComplete="off" /></QuickField>
     <Button type="button" variant="ghost" className="min-h-11 justify-start px-0 text-sm" aria-expanded={more} onClick={() => setMore((open) => !open)}>
       {t("moreDetails")}{more ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
