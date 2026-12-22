@@ -12,12 +12,14 @@ import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { ServingScreen } from "@/components/serving/serving-screen";
+import { MyServing as Invitations } from "@/components/serving/my-serving";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 
 /** The signed-in person's own volunteer shifts across their ministries, read from the ministries' rosters (no personal serving data of its own). */
 export default async function MyServing() {
+  // Closed in production with the other personal tools until they are switched on.
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), db = getDb();
   const [shifts, create] = await Promise.all([listPersonalServing(db, session.user.id), freeCreateOptions(db, session.user.id)]);
@@ -27,6 +29,7 @@ export default async function MyServing() {
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <ServingScreen shifts={rows} />
+    {/* An invitation mail lands here: what waits for an answer comes first, then, for a ministry the person is not a member of, their own serving there. */}
+    <ServingScreen shifts={rows} intro={<div className="empty:hidden"><Invitations invitationsOnly withOutside /></div>} />
   </DiscoverFrame>;
 }

@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 824 |
-| Role matrix | 726 |
+| Explicit API methods | 830 |
+| Role matrix | 732 |
 | Not covered by ministry roles | 98 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -128,6 +128,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/reminders` | POST | POST |
 | `/api/account/resources` | GET | GET |
 | `/api/account/serving` | GET | GET |
+| `/api/account/serving/invitations` | GET, POST, PUT | GET, POST, PUT |
 | `/api/auth/[...all]` | GET, POST | — |
 | `/api/bible/books` | GET | — |
 | `/api/bible/chapter` | GET | — |
@@ -692,6 +693,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/social/summary` | GET | GET |
 | `/api/workspaces/[tenantId]/time-zone` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/volunteers` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/volunteers/invitations` | GET, POST, PUT | GET, POST, PUT |
 | `/api/workspaces/[tenantId]/volunteers/notifications` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/webhook-events` | GET | GET |
 

@@ -556,7 +556,7 @@
     "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
     "eraseContact": "Erase contact",
     "eraseThisContact": "Erase this contact?",
-    "thisPermanentlyRemovesTheirNameIdentifiersNotesAnd": "This permanently removes their name, identifiers, notes and consent evidence. Only anonymous consent facts remain. This cannot be undone.",
+    "thisPermanentlyRemovesTheirNameIdentifiersNotesAnd": "This permanently removes their name, identifiers, notes, team places and consent evidence. Only anonymous consent facts remain. Messages stay on the social platform. This cannot be undone.",
     "cancel": "Cancel",
     "erasing": "Erasing…",
     "erasePersonalData": "Erase personal data"
@@ -1204,7 +1204,8 @@
     "rightsRefusalReasonRequired": "Choose a reason when refusing a request, and only then.",
     "rightsExportNotReady": "Export needs an open, verified access or portability request linked to a person who is not erased.",
     "oneOwnedMinistryPerAccount": "You already own a ministry. Each account can own one ministry.",
-    "ownedMinistryElsewhere": "This account already owns a ministry, so it can’t take ownership of another one."
+    "ownedMinistryElsewhere": "This account already owns a ministry, so it can’t take ownership of another one.",
+    "servingInviteLimited": "Too many invitations today. Try again tomorrow."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -13095,27 +13096,20 @@
     "you": "You",
     "peopleLabel": "{count, plural, =0 {Nobody assigned} one {# person} other {# people}}",
     "mine": {
-      "title": "My shifts",
-      "askedYou": "{name} asked you to take this shift"
+      "title": "My shifts"
     },
     "shift": {
       "actions": "Actions for {name}",
       "view": "View",
       "edit": "Edit",
       "assign": "Assign people",
-      "signup": "Sign up",
       "decline": "Can't serve",
-      "swap": "Ask for a swap",
       "withdraw": "Withdraw request",
-      "accept": "Accept swap",
-      "refuse": "Decline swap",
-      "pendingSwap": "Swap requested",
       "pendingDecline": "Can't serve requested",
       "assigned": "You're on this shift",
       "remove": "Remove {name}",
       "people": "People",
       "nobody": "Nobody assigned yet",
-      "signedUp": "You're signed up",
       "full": "Full",
       "when": "When",
       "team": "Team"
@@ -13128,7 +13122,6 @@
       "start": "Starts",
       "end": "Ends",
       "needed": "People needed",
-      "open": "Open sign-up",
       "save": "Save",
       "saving": "Saving…",
       "cancel": "Cancel",
@@ -13153,19 +13146,15 @@
       "on": "Assigned",
       "button": "Assign"
     },
-    "swapDialog": {
-      "title": "Ask for a swap",
-      "replacement": "Who takes your place",
-      "choose": "Choose a member",
-      "send": "Ask",
-      "cancel": "Cancel",
-      "none": "No other members to ask"
-    },
     "teams": {
       "next": "Next serving",
       "nextAt": "{day}, {time}",
       "noneThisWeek": "Nothing this week",
       "listLabel": "Teams",
+      "search": "Search teams",
+      "openProject": "Open project",
+      "noMatches": "No teams match",
+      "removeName": "Remove: {name}",
       "empty": "No teams yet",
       "count": "{count, plural, =0 {No volunteers} one {# volunteer} other {# volunteers}}",
       "archived": "Archived",
@@ -13182,7 +13171,8 @@
       "noVolunteers": "No volunteers in this team yet",
       "actions": "Actions for {name}",
       "since": "Since {date}",
-      "stopName": "Stop serving: {name}"
+      "stopName": "Stop serving: {name}",
+      "addContactShort": "People"
     },
     "roleForm": {
       "newTitle": "New team",
@@ -13247,7 +13237,32 @@
     "saved": "Saved",
     "warned": "Saved with a warning: {warning}",
     "morePeople": "+{count}",
-    "youTag": "(you)"
+    "youTag": "(you)",
+    "invite": {
+      "open": "Invite",
+      "title": "Invitations",
+      "email": "Email",
+      "badEmail": "Enter an email address",
+      "member": "Or choose a member",
+      "noMember": "No member chosen",
+      "shifts": "Shifts",
+      "cancel": "Cancel",
+      "send": "Send invitation",
+      "sent": "Invitation sent",
+      "withdrawn": "Invitation withdrawn",
+      "pending": "Invited",
+      "notAccepted": "Not accepted",
+      "resend": "Send again",
+      "withdraw": "Withdraw",
+      "actions": "Actions for {name}",
+      "invited": "Invited. They see it when they sign in with this email.",
+      "shareNote": "No email is sent. You share the link yourself.",
+      "link": "Invitation link",
+      "copyLink": "Copy link",
+      "copied": "Copied",
+      "copyFailed": "Could not copy",
+      "done": "Done"
+    }
   },
   "MapPin": {
     "section": "Map",
@@ -17135,5 +17150,32 @@
     "detailsTitle": "Shift details",
     "timeRange": "{start} – {end}",
     "meta": "{ministry} · {day}, {time}"
+  },
+  "ServingInvites": {
+    "loadFailed": "Serving could not load",
+    "invitedTo": "Invitation to serve: {team}",
+    "from": "{ministry} · invited by {name}",
+    "leadersSee": "Leaders of this ministry will see your name and the dates you mark away.",
+    "adult": "I am 18 or older",
+    "accept": "Accept",
+    "decline": "Decline",
+    "block": "Don't invite me again",
+    "accepted": "You're on the team",
+    "declined": "Invitation declined",
+    "actions": "Actions for {name}",
+    "asked": "Can't serve requested",
+    "shiftLine": "{when} · {team}",
+    "cannot": "Can't serve",
+    "withdraw": "Withdraw",
+    "saved": "Saved",
+    "teams": "Teams",
+    "leave": "Leave team",
+    "leaveTitle": "Leave {team}?",
+    "cancel": "Cancel",
+    "away": "Away dates",
+    "awayDate": "Date you are away",
+    "addDate": "Add",
+    "removeDate": "Remove {day}",
+    "blockTitle": "Stop invitations from {ministry}?"
   }
 }

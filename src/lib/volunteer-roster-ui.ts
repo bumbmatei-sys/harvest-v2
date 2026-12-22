@@ -1,12 +1,12 @@
 /** Pure helpers for the Volunteers screen (roles, the rota by day or week, requests and availability). No data fetching; the roster API decides who may do what. */
 import { fromLocalInput, toLocalInput } from "./event-view";
 
-export type RosterRole = { id: string; name: string; description: string; department: string | null; archived: boolean };
+export type RosterRole = { id: string; name: string; description: string; department: string | null; archived: boolean; campaignId?: string | null };
 export type RosterSlot = { id: string; roleId: string; eventId: string | null; title: string; serviceDate: string; startsAt: string; endsAt: string; needed: number; open: boolean; filled: number };
 export type RosterAssignment = { id: string; slotId: string; roleId: string; userId: string | null; volunteerId: string | null };
 export type RosterRequest = { id: string; slotId: string; userId: string; replacementUserId: string | null; kind: "swap" | "decline"; state: "pending" | "approved" | "rejected" | "cancelled" | "declined"; replacementAcceptedAt: string | null; createdAt: string };
 export type RosterAvailability = { userId: string; unavailableDate: string };
-export type RosterVolunteer = { id: string; roleId: string; userId: string | null; contactId: string | null; startDate: string; endDate: string | null; note: string | null };
+export type RosterVolunteer = { id: string; roleId: string; userId: string | null; contactId: string | null; startDate: string; endDate: string | null; note: string | null; invited?: boolean; displayName?: string | null };
 /** GET /api/workspaces/{tenantId}/volunteers. `volunteers` (the role directory) is only sent to staff. */
 export type Roster = { roles: RosterRole[]; slots: RosterSlot[]; assignments: RosterAssignment[]; requests: RosterRequest[]; availability: RosterAvailability[]; volunteers?: RosterVolunteer[] };
 export type RosterRange = { from: string; to: string };
@@ -74,23 +74,24 @@ export function initials(name: string | null): string {
 
 /** The volunteers of one role who are still serving on `today` (no end date, or one not yet passed). */
 export const activeVolunteers = (directory: readonly RosterVolunteer[], roleId: string, today: string) =>
-  directory.filter((volunteer) => volunteer.roleId === roleId && (!volunteer.endDate || volunteer.endDate >= today));
+  directory.filter((volunteer) => volunteer.roleId === roleId && (!volunteer.endDate || (volunteer.endDate >= today && volunteer.endDate >= volunteer.startDate)));
+/** A team's people now: each person once, however many records they have. */
+export function teamPeople(directory: readonly RosterVolunteer[], roleId: string, today: string): RosterVolunteer[] {
+  return [...new Map(activeVolunteers(directory, roleId, today).map((volunteer) => [volunteer.userId ?? volunteer.contactId ?? volunteer.id, volunteer])).values()];
+}
+/** The last day served when staff stop someone today: yesterday, so they leave the team at once (before a later start, the day before it). */
+export const stopDate = (startDate: string, today: string) => addDays(startDate > today ? startDate : today, -1);
 
-/** The viewer's own place on a shift, a pending request of theirs on it, and a swap waiting for their answer. */
+/** The viewer's own place on a shift and a pending request of theirs on it. */
 export function myShift(roster: Roster, slotId: string, me: string) {
   const assignment = roster.assignments.find((item) => item.slotId === slotId && item.userId === me) ?? null;
   const request = roster.requests.find((item) => item.slotId === slotId && item.userId === me && item.state === "pending") ?? null;
-  const toAnswer = roster.requests.find((item) => item.slotId === slotId && item.replacementUserId === me && item.state === "pending" && !item.replacementAcceptedAt) ?? null;
-  return { assignment, request, toAnswer };
+  return { assignment, request };
 }
-/** What a member can do on a shift: sign up (an open shift with room that they are not on), decline or ask for a swap (their own place, nothing pending), withdraw (a pending request of theirs). */
+/** What a person can do about their own place: say they can't serve (nothing pending), or withdraw that request. Only a leader assigns. */
 export function memberActions(roster: Roster, slot: RosterSlot, me: string) {
-  const { assignment, request, toAnswer } = myShift(roster, slot.id, me);
-  return {
-    signup: !assignment && slot.open && slot.filled < slot.needed,
-    decline: Boolean(assignment) && !request, swap: Boolean(assignment) && !request,
-    withdraw: request, answer: toAnswer,
-  };
+  const { assignment, request } = myShift(roster, slot.id, me);
+  return { decline: Boolean(assignment) && !request, withdraw: request };
 }
 
 export type ShiftDraft = { id?: string; title: string; roleId: string; startsAt: string; endsAt: string; needed: string; open: boolean };

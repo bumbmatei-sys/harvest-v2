@@ -1877,6 +1877,27 @@
       "when": 1797952800000,
       "tag": "0283_home_church",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1797953001000,
+      "tag": "0284_volunteer_stop_before_start",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1797953002000,
+      "tag": "0285_contact_links_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1797953003000,
+      "tag": "0286_invite_to_serve",
+      "breakpoints": true
     }
   ]
 }
