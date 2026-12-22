@@ -4,7 +4,7 @@ import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Cable, FileText, FolderOpen, Home, LayoutGrid, List, RotateCw, Search, TriangleAlert, X } from "lucide-react";
+import { Cable, FileText, FolderOpen, Home, LayoutGrid, List, RotateCw, Search, TriangleAlert, X, Upload } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,6 +77,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
   const shownDrives = shown.filter((source) => source.kind !== "harvest");
   const explorer = nav !== null || search !== "" || browseAll;
 
+  const [uploadOpen, setUploadOpen] = useState(false);
   const harvestFiles = useMemo<HarvestFile[]>(() => files.map((file) => ({ ...file, canConfirm: file.canConfirm && canUpload })), [files, canUpload]);
   const harvestEntries = useMemo(() => harvestFiles.map((file) => harvestEntry(file)), [harvestFiles]);
 
@@ -170,7 +171,8 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
     </div>;
   });
 
-  const noneYet = <EmptyState icon={FileText} size="compact" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")} />;
+  const noneYet = <EmptyState icon={FileText} size="compact" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
+    action={canUpload ? <Button type="button" className="min-h-11 lg:hidden" onClick={() => setUploadOpen(true)}><Upload aria-hidden="true" />{t("upload.open")}</Button> : undefined} />;
   const tableProps = { marked, busyId, onOpenFolder: openFolder, onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void harvestAction(entry, action), onPreview: (entry: FileEntry) => void preview(entry) };
 
   // Breadcrumbs: Files, then (with marks) the source, then the folder path or the current search.
@@ -191,7 +193,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       <div data-list-actions {...phoneListSlot("actions")} className="flex flex-wrap items-center gap-2 phone-list:flex-nowrap phone-list:gap-1">
         {officeEnabled && overview && <SourcesDialog api={api} connections={connections} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} onChanged={() => void refreshOverview()} open={sourcesOpen} onOpenChange={setSourcesOpen} hideTrigger={flatPhone} />}
-        <UploadDialog tenantId={tenantId} canUpload={canUpload} />
+        <UploadDialog tenantId={tenantId} canUpload={canUpload} open={uploadOpen} onOpenChange={setUploadOpen} />
         <PhoneMoreSheet title={t("title")} actions={[
           { id: "sources", label: t("sources.open"), icon: Cable, hidden: !(flatPhone && officeEnabled && overview), onSelect: () => setSourcesOpen(true) },
           { id: "list", label: t("detail.list"), icon: List, checked: phoneView === "list", hidden: !flatPhone, onSelect: () => setPhoneView("list") },

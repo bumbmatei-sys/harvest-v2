@@ -107,17 +107,20 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   const create = canManage ? <Button asChild className="min-h-11 lg:min-h-9"><Link href={newHref}><Plus aria-hidden="true" />{t(kind === "course" ? "newCourse" : "newProduct")}</Link></Button> : null;
   const loadMoreButton = more && !recent ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>{loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
   const none = rows.length === 0;
+  const searchLead = (className: string) => <div {...phoneListSlot("lead")} className={className}><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={unifiedPhone ? phoneSearch : t("search")} placeholder={unifiedPhone ? phoneSearch : t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-10 dark:bg-card" /></div>;
   return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {(canManage || kind === "all") && actions}
-    {none && start && <div className="hidden phone-list:block">{start}</div>}
+    {/* The search stays on phones with nothing listed yet, as in the other tools. */}
+    {none && searchLead("relative hidden phone-list:block")}
+    {none && start && <div className="hidden pb-4 phone-list:block">{start}</div>}
     {none
       ? <EmptyState illustration="emptyCourses" title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} solid />
       : <><div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
         {/* Phone list (prototype, founder 3 Dec 2026): the search (with the page's round add button on its right), the type chips, the page's
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}
-        <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={unifiedPhone ? phoneSearch : t("search")} placeholder={unifiedPhone ? phoneSearch : t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-10 dark:bg-card" /></div>
+        {searchLead("relative")}
         {(unifiedPhone || kind === "all") && <div {...phoneListSlot("chips")}><ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? tool.chips : (["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
         {phoneRows.length ? unifiedPhone
           ? <><ToolRows app={kind === "course" ? "courses" : "store"} label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-catalog-phone-unified="" rows={phoneRows.map((row) => ({

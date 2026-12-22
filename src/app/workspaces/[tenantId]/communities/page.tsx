@@ -36,7 +36,7 @@ export default async function CommunitiesPage({ params, searchParams }: { params
     <JoinedCommunitiesTable communities={(await myCommunities(getDb(), session.user.id)).joined} explore={`/workspaces/${tenantId}/discover?type=community`} openBase={`${root}/joined`} views={phoneViews} /></PhoneListHead>;
   const communities = await listCommunities(getDb(), session.user.id, tenantId);
   // Member counts are read on the manage path only, with groups of 1 to 4 already withheld; others see no count.
-  const counts: Record<string, number | null> = manage && communities.length ? await activeMemberCounts(getDb(), session.user.id, tenantId, communities.map(({ id }) => id)) : {};
+  const counts: Record<string, number | null> = manage && communities.length ? await activeMemberCounts(getDb(), session.user.id, tenantId, communities.map(({ id }) => id)).catch(() => ({})) : {};
   return <PhoneListHead className="min-w-0 space-y-6">
     {head}{views}
     <CommunitiesTable tenantId={tenantId} manage={manage} views={phoneViews} communities={communities.map(({ id, name, status, visibility, pictureFileId, updatedAt }) => ({ id, name, status, visibility, memberCount: counts[id] ?? null, updatedAt: updatedAt.toISOString(), picture: communityPictureSrc(tenantId, id, pictureFileId) }))} />
