@@ -178,7 +178,7 @@ test("desktop screenshots: each destination's first screen, light and dark, with
     await link.click();
     // Each destination must really navigate: its own address, its destination marked, a page that differs from the last one.
     await expect(page).toHaveURL(new RegExp(`${href.replace(/[/.]/g, "\\$&")}$`));
-    await expect(menu.locator(`[data-nav-destination="${name.toLowerCase()}"] [data-nav-destination-link]`)).toHaveAttribute("data-active", "true");
+    await expect(menu.locator(`[data-nav-destination="${name.toLowerCase()}"] [data-nav-destination-link]`)).toHaveAttribute("data-current-section", "true");
     expect(seen.has(href), `${name} opens its own page`).toBe(false);
     seen.add(href);
     await expectScreen(page);

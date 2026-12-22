@@ -155,7 +155,7 @@ function DestinationGroup({ destination, label, sections }: { destination: Unifi
     <SidebarMenuItem data-nav-section={label} data-nav-destination={destination.id}>
       {/* One soft highlight, on the open page; the section that holds it is only bold (founder, 22 Dec 2026). */}
       <SidebarMenuButton asChild isActive={destination.active && !sections.some((section) => section.active)} tooltip={isMobile ? undefined : label} className={cn(menuButton, "pr-9", destination.active && "font-semibold")}>
-        <IntentLink href={destination.href} data-nav-destination-link="" onClick={() => setOpenMobile(false)}>{icon}<span className="min-w-0 flex-1 truncate">{label}</span></IntentLink>
+        <IntentLink href={destination.href} data-nav-destination-link="" data-current-section={destination.active || undefined} onClick={() => setOpenMobile(false)}>{icon}<span className="min-w-0 flex-1 truncate">{label}</span></IntentLink>
       </SidebarMenuButton>
       <CollapsibleTrigger asChild><SidebarMenuAction aria-label={t(open ? "navCollapse" : "navExpand", { section: label })} className="top-1.5 size-8 lg:size-6">
         <ChevronRight aria-hidden="true" className="size-[13px]! text-sidebar-foreground/60 transition-transform group-data-[state=open]/collapsible:rotate-90" /></SidebarMenuAction></CollapsibleTrigger>
