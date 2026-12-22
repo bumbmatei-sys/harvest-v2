@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { pageSession } from "@/server/page-session";
 import { getDb } from "@/db/client";
@@ -10,6 +11,7 @@ import { YourData } from "@/components/your-data";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { memberInitials } from "@/lib/community-members";
+import { ministerDirectoryEnabled } from "@/server/minister-profile";
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -32,6 +34,8 @@ export default async function PersonalProfile() {
       </div>
       <p className="max-lg:hidden">{profile.email}</p>
       <div className="max-w-xl"><AccountProfileForm mode="profile" initial={{ name: profile.name, locale: profile.locale, cityRegion: profile.cityRegion }} /></div>
+      {ministerDirectoryEnabled() && <Button asChild variant="outline" className="min-h-11 w-full max-w-xl justify-between">
+        <Link href="/account/minister">{(await getTranslations("MinisterProfile"))("title")}<ChevronRight aria-hidden="true" className="rtl:rotate-180" /></Link></Button>}
       <div className="max-w-xl max-lg:hidden"><YourData /></div>
       <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href="/account/welcome">{t("accountHome")}</Link></Button>
     </div>

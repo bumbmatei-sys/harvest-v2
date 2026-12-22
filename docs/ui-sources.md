@@ -1980,15 +1980,19 @@ No new kit item. Layout follows the unified phone tool list pattern (`title · s
 
 No new kit item. Layout source: the R4 unified phone tool pattern (`title · search · chips · flat list · •••`). `src/components/home/home-calendar-phone.tsx`, `src/components/office/calendar/agenda-view.tsx` (behind `unifiedPhone`), and `src/components/office/calendar/calendar-workspace.tsx` (behind `useUnifiedPhone()`) compose existing shadcn and shared phone-nav components only: `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `Input`, and `EmptyState`. Desktop and legacy phone layouts remain unchanged.
 
-### Personal Home groups and Activity (22 Dec 2026)
-
-No new kit item. Layout source: the personal Home in `docs/design/reference/navigation/nav-reference.html`. My communities, Upcoming events and Recently saved are the existing `HomeLine` rows with `HomeTile`; Activity keeps `PhoneItemList`.
-
-
 ### Area 4 match: People and Inbox on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
 
+### U06 church map pin (22 Dec 2026)
+
+Kit item `map-view1` (premium, `@shadcnuikit`, preview https://shadcnuikit.com/blocks/application-ui/map-view#map-view-1): its `components/ui/map.tsx` became `src/components/ui/map.tsx`, trimmed; no block code, sample data or basemap URL is used. Approved by the founder, 22 Dec 2026 (together with `map-view7` for the church map's layout). `src/components/map/pin-picker.tsx` composes that map with the existing `ui/dialog` (full screen on a phone through `phoneFormDialog`), the Settings screen parts (`st-header` back button and title, `FieldCard`/`CardField`, `st-button`) and `ui/spinner`; the Settings row uses the shared `SettingsList`. `src/components/ui/map.css` colours the attribution from theme tokens.
+
+Map data: no outside map service or key. The outline comes from the `world-atlas` package (ISC; Natural Earth data, public domain) converted with `topojson-client` (ISC); the library is `maplibre-gl` (BSD-3-Clause). All three load only when a map opens.
+
+### U06 minister profile (22 Dec 2026)
+
+No new kit item. `/account/minister` follows the personal profile page (`PublicFrame`, `AccountPhoneHeader`). `src/components/ministers/minister-profile-form.tsx` composes `ui/card`, `radio-group`, `switch`, `checkbox`, `field`, `input`, `textarea`, `native-select`, `toggle-group` (filled), `dialog` (full screen on a phone), `alert`, `button` and the shared `ConfirmDialog`. `minister-card.tsx` (the preview, later the directory detail) composes `ui/avatar` and `ui/badge`.
 ## Phone shell and list pattern match (22 Dec 2026)
 
 No new kit or registry code. Existing shadcn-derived pieces were restyled to the founder's navigation reference. The one new drawing is the dock's Home mark: `createLucideIcon` with the two paths of the mockup's own `home` icon (`src/lib/phone-apps.ts`).
@@ -2005,10 +2009,9 @@ Used by the dock, app grid, Home favourites and quick cards, tool list tiles, Cr
 
 The dock's accent (`dockAccent`, `theme-registry.ts`) is now one formula over each theme's `--primary`, Original included.
 
-
 ### Personal Serving (22 Dec 2026)
 
-No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Serving and its `serve()` sheet). `src/components/serving/serving-screen.tsx` is composed from existing parts only: shared `PhoneListHead`, the shadcn `InputGroup` search, `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent`, `HomeGroup` (the foldable headings), `Badge`, `Button`, `Alert`, `ConfirmDialog` (ask not to serve) and `EmptyState`. The reference's public opportunities ("near Orlando"), Interested chip, "I'm interested", "Save bookmark" and header More menu are not drawn: nothing behind them exists.
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Serving and its `serve()` sheet). `src/components/serving/serving-screen.tsx` is composed from existing parts only: shared `PhoneListHead`, the shadcn `InputGroup` search, `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent`, `HomeGroup` (the foldable headings), `Badge` and `EmptyState`. The reference's public opportunities ("near Orlando"), Interested chip, "I'm interested", "Save bookmark" and header More menu are not drawn: nothing behind them exists.
 
 ### Personal Home groups and Activity (22 Dec 2026)
 
@@ -2034,15 +2037,6 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
 
-### Area 4 match: People and Inbox on phones (22 Dec 2026)
+### Area 4: organization People rows on phones (22 Dec 2026)
 
-No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
-
-### Personal Discover on phones (22 Dec 2026)
-
-No new kit item. Layout source: the personal Discover in `docs/design/reference/navigation/missing-screens-reference.html`, changed by the founder on 22 Dec 2026: courses, communities, products and events only (coaching once it has real listings), no churches, serving or ministers. `src/components/discover/discover-phone.tsx` composes the shadcn `InputGroup` search, the shared `PhoneMoreSheet` (Filters and Saved), the shared `PhoneListHead` header places, `ChipRow` (drawn small, as in the list screens), `HomeGroup` and `PhoneItemList` with app tiles (a listing with its own picture shows it). Events show the person's joined communities' events until the public event discovery lands. The personal Discover app icon is Hugeicons `DiscoverCircleIcon` (stroke rounded, MIT), the classic compass.
-
-### Home church row (22 Dec 2026)
-
-No new kit item. The personal Home draws the existing `HomeLine` with the churches `HomeTile` above Favorites: "Find a church", or the home church's logo and name once that read exists (founder, 22 Dec 2026).
-
+No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.

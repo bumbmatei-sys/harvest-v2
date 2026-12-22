@@ -39,6 +39,7 @@ import { eventPhase } from "@/lib/event-view";
 import { formatCents } from "@/lib/fundraising";
 import { initials } from "@/lib/volunteer-roster-ui";
 import { uuidInput } from "@/lib/contact-input";
+import { timeZoneOrDefault, zonedIsoDate } from "@/lib/time-zone";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -140,7 +141,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     </CardContent></Card>}
     {campaign.status === "draft" && <p className="text-xs text-muted-foreground">{t("draftNote")}</p>}
   </>;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = zonedIsoDate(new Date(), timeZoneOrDefault(workspace?.timeZone));
   const panels: Record<string, React.ReactNode> = {
     overview,
     ...(boardsView ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
