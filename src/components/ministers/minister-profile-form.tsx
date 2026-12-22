@@ -7,11 +7,11 @@ import { Eye, X } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { MinisterCard } from "@/components/ministers/minister-card";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -24,9 +24,6 @@ import { languageName } from "@/lib/discover-ui";
 import { availabilityDays, blankMinisterProfile, countryCodes, dayAfter, languageCodes, listingProblems, ministerAvailabilities, ministerLimits, ministerProfileInput,
   ministerRoles, ministerTerms, ministerVisibilities, type MinisterProfile, type MinisterProfileInput } from "@/lib/minister-profile";
 import { regionName } from "@/lib/region-name";
-import { notify } from "@/lib/toast";
-import { phoneFormDialog } from "@/lib/phone-form";
-import { cn } from "@/lib/utils";
 
 function toInput(profile: MinisterProfile): MinisterProfileInput {
   // Only the fields the save route accepts.
@@ -39,11 +36,13 @@ const chips = "flex w-full flex-wrap justify-start";
  * fields others get. There is no field for a phone, email, address or calendar.
  */
 export function MinisterProfileForm({ initial, name, photo, today }: { initial: MinisterProfile | null; name: string; photo: string | null; today: string }) {
-  const t = useTranslations("MinisterProfile"), locale = useLocale(), router = useRouter(), hydrated = useHydrated();
+  const t = useTranslations("MinisterProfile"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter(), hydrated = useHydrated();
   const [draft, setDraft] = useState<MinisterProfileInput>(() => initial ? toInput(initial) : blankMinisterProfile(name));
   const [exists, setExists] = useState(initial !== null), [skills, setSkills] = useState(draft.skills.join(", "));
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [preview, setPreview] = useState(false);
-  const set = (patch: Partial<MinisterProfileInput>) => { setError(""); setDraft((current) => ({ ...current, ...patch })); };
+  // The age question is asked until it has been saved once.
+  const [confirmed, setConfirmed] = useState(initial?.adult ?? false), [done, setDone] = useState(false);
+  const set = (patch: Partial<MinisterProfileInput>) => { setError(""); setDone(false); setDraft((current) => ({ ...current, ...patch })); };
   const current = (): MinisterProfileInput => ({ ...draft, skills: [...new Set(skills.split(",").map((skill) => skill.trim()).filter(Boolean))], region: draft.region?.trim() || null });
   // The server and the browser name and order places differently: the long lists are drawn in the browser only.
   const sorted = <T extends string>(codes: readonly T[], label: (code: T) => string) => (hydrated ? codes : []).map((code) => [code, label(code)] as const).sort((a, b) => a[1].localeCompare(b[1], locale));
@@ -65,11 +64,11 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
     const [problem] = listingProblems(body, today);
     if (problem) { setError(t(`problems.${problem}`)); return; }
     if (!parsed.success) { setError(t("problems.invalid")); return; }
-    if (await send("PUT", parsed.data)) { setExists(true); notify.success(t("saved")); router.refresh(); }
+    if (await send("PUT", parsed.data)) { setExists(true); setConfirmed(parsed.data.adult); setDone(true); router.refresh(); }
   }
   async function remove() {
     if (!await send("DELETE")) return t("saveFailed");
-    setDraft(blankMinisterProfile(name)); setSkills(""); setExists(false); router.refresh();
+    setDraft(blankMinisterProfile(name)); setSkills(""); setExists(false); setConfirmed(false); setDone(false); router.refresh();
   }
 
   const section = (title: string, children: React.ReactNode) => <Card className="py-4"><CardContent className="space-y-4 px-4">
@@ -84,11 +83,10 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
     <fieldset disabled={!hydrated || busy} className="space-y-4">
       {section(t("visibility"), <>
         <RadioGroup value={draft.visibility} onValueChange={(visibility) => set({ visibility: visibility as MinisterProfileInput["visibility"] })} aria-label={t("visibility")}>
-          {ministerVisibilities.map((value) => <label key={value} htmlFor={`visibility-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3">
+          {ministerVisibilities.map((value) => <label key={value} htmlFor={`visibility-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50">
             <RadioGroupItem id={`visibility-${value}`} value={value} /><span>{t(`visibilities.${value}`)}</span></label>)}
         </RadioGroup>
-        {toggle("minister-paused", t("paused"), draft.paused, (paused) => set({ paused }))}
-        <label htmlFor="minister-adult" className="flex min-h-11 items-center gap-3 text-sm"><Checkbox id="minister-adult" checked={draft.adult} onCheckedChange={(adult) => set({ adult: adult === true })} />{t("adult")}</label>
+        {draft.visibility !== "hidden" && toggle("minister-paused", t("paused"), draft.paused, (paused) => set({ paused }))}
       </>)}
       {section(t("profile"), <>
         <Field><FieldLabel htmlFor="minister-name">{t("displayName")}</FieldLabel>
@@ -100,7 +98,7 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
           </ToggleGroup>
         </fieldset>
         <Field><FieldLabel htmlFor="minister-skills">{t("skills")}</FieldLabel>
-          <Input id="minister-skills" className="min-h-11" value={skills} placeholder={t("skillsPlaceholder")} onChange={(event) => { setError(""); setSkills(event.target.value); }} /></Field>
+          <Input id="minister-skills" className="min-h-11" value={skills} placeholder={t("skillsPlaceholder")} onChange={(event) => { setError(""); setDone(false); setSkills(event.target.value); }} /></Field>
         <Field><FieldLabel htmlFor="minister-language">{t("languages")}</FieldLabel>
           <NativeSelect id="minister-language" className="min-h-11" value="" onChange={(event) => { if (event.target.value && draft.languages.length < ministerLimits.languages) set({ languages: [...draft.languages, event.target.value] }); }}>
             <NativeSelectOption value="">{t("addLanguage")}</NativeSelectOption>
@@ -134,19 +132,23 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
           </ToggleGroup>
         </fieldset>
       </>)}
-      {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-      <div className="grid grid-cols-2 gap-3">
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => setPreview(true)}><Eye aria-hidden="true" />{t("preview")}</Button>
-        <Button type="submit" className="min-h-11">{t("save")}</Button>
-      </div>
       {exists && <ConfirmDialog trigger={<Button type="button" variant="ghost" className="min-h-11 w-full text-destructive">{t("remove")}</Button>}
         title={t("removeTitle")} description={t("removeDescription")} confirmLabel={t("remove")} cancelLabel={t("cancel")} onConfirm={remove} />}
+      {/* Preview and Save stay in reach; what happened on saving is said here, over no field. */}
+      <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" data-minister-actions="">
+        {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        <p role="status" className="text-center text-sm text-muted-foreground empty:hidden">{done ? t("saved") : ""}</p>
+        {!confirmed && <label htmlFor="minister-adult" className="flex min-h-11 items-center gap-3 text-sm"><Checkbox id="minister-adult" checked={draft.adult} onCheckedChange={(adult) => set({ adult: adult === true })} />{t("adult")}</label>}
+        <div className="grid grid-cols-2 gap-3">
+          <Button type="button" variant="outline" className="min-h-11" onClick={() => setPreview(true)}><Eye aria-hidden="true" />{t("preview")}</Button>
+          <Button type="submit" className="min-h-11">{t("save")}</Button>
+        </div>
+      </div>
     </fieldset>
-    <Dialog open={preview} onOpenChange={setPreview}>
-      <DialogContent className={cn("max-h-[90dvh] overflow-y-auto sm:max-w-md", phoneFormDialog)} aria-describedby={undefined} data-minister-preview="">
-        <DialogHeader><DialogTitle>{t("preview")}</DialogTitle></DialogHeader>
-        <MinisterCard minister={{ ...current(), displayName: draft.displayName || name, photo: draft.showPhoto ? photo : null }} />
-      </DialogContent>
-    </Dialog>
+    <PhoneSheet open={preview} onOpenChange={setPreview}>
+      <PhoneSheetContent title={t("preview")} closeLabel={shell("phoneBack")} className="mx-auto max-h-[90dvh] max-w-md" data-minister-preview="">
+        <div className="min-h-0 overflow-y-auto pb-2"><MinisterCard minister={{ ...current(), displayName: draft.displayName || name, photo: draft.showPhoto ? photo : null }} /></div>
+      </PhoneSheetContent>
+    </PhoneSheet>
   </form>;
 }
