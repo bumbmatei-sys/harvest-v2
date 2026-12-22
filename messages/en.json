@@ -16964,5 +16964,33 @@
     "emptyDescription": "Verified churches that choose to be listed appear here.",
     "emptyFollowing": "You are not following any church",
     "emptyFiltered": "No church matches"
+  },
+  "MyServing": {
+    "title": "Serving",
+    "empty": "No serving yet",
+    "loadFailed": "Serving could not load",
+    "invitedTo": "Invitation to serve: {team}",
+    "from": "{ministry} · invited by {name}",
+    "leadersSee": "Leaders of this ministry will see your name and the dates you mark away.",
+    "adult": "I am 18 or older",
+    "accept": "Accept",
+    "decline": "Decline",
+    "block": "Don't invite me again",
+    "accepted": "You're on the team",
+    "declined": "Invitation declined",
+    "actions": "Actions for {name}",
+    "asked": "Can't serve requested",
+    "shiftLine": "{when} · {team}",
+    "cannot": "Can't serve",
+    "withdraw": "Withdraw",
+    "saved": "Saved",
+    "teams": "Teams",
+    "leave": "Leave team",
+    "leaveTitle": "Leave {team}?",
+    "cancel": "Cancel",
+    "away": "Away dates",
+    "awayDate": "Date you are away",
+    "addDate": "Add",
+    "removeDate": "Remove {day}"
   }
 }

@@ -122,7 +122,7 @@ $$;--> statement-breakpoint
 -- coming shifts and unavailable dates. No other volunteer, no note, no count of places, no contact data.
 CREATE FUNCTION public.serving_mine() RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); previous text := current_setting('app.tenant_id', true);
-  prior jsonb; me record; tenant uuid; today date; ministry text; member boolean; teams jsonb; shifts jsonb; dates jsonb; found jsonb;
+  prior jsonb; me record; tenant uuid; today date; ministry text; zone text; member boolean; teams jsonb; shifts jsonb; dates jsonb; found jsonb;
   invitations jsonb := '[]'; ministries jsonb := '[]';
 BEGIN
   prior := public.blog_scope_clear(); PERFORM public.account_self_reset(); PERFORM set_config('app.user_id', coalesce(actor, ''), true);
@@ -134,7 +134,7 @@ BEGIN
       ORDER BY 1 LOOP
       PERFORM public.serving_enter(tenant, false);
       today := public.serving_today(tenant);
-      SELECT w.name INTO ministry FROM public.workspaces w WHERE w.tenant_id = tenant;
+      SELECT w.name, w.time_zone INTO ministry, zone FROM public.workspaces w WHERE w.tenant_id = tenant;
       member := EXISTS (SELECT 1 FROM public.workspace_members m WHERE m.tenant_id = tenant AND m.user_id = me.id);
       SELECT coalesce(jsonb_agg(jsonb_build_object('roleId', r.id, 'name', r.name) ORDER BY r.name, r.id), '[]') INTO teams FROM public.volunteer_roles r
         WHERE r.tenant_id = tenant AND NOT r.archived AND EXISTS (SELECT 1 FROM public.volunteers v WHERE v.tenant_id = tenant AND v.role_id = r.id
@@ -151,10 +151,10 @@ BEGIN
       SELECT coalesce(jsonb_agg(x.unavailable_date ORDER BY x.unavailable_date), '[]') INTO dates FROM public.volunteer_availability x
         WHERE x.tenant_id = tenant AND x.user_id = me.id AND x.unavailable_date >= today;
       IF teams <> '[]'::jsonb OR shifts <> '[]'::jsonb THEN
-        ministries := ministries || jsonb_build_array(jsonb_build_object('ministryId', tenant, 'ministryName', ministry, 'teams', teams, 'shifts', shifts, 'unavailable', dates));
+        ministries := ministries || jsonb_build_array(jsonb_build_object('ministryId', tenant, 'ministryName', ministry, 'timeZone', zone, 'teams', teams, 'shifts', shifts, 'unavailable', dates));
       END IF;
       -- An address invitation and a by-member one for the same team show as one, with the shifts of both.
-      SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'ministryId', tenant, 'ministryName', ministry, 'team', r.name,
+      SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'ministryId', tenant, 'ministryName', ministry, 'timeZone', zone, 'team', r.name,
           'invitedBy', coalesce((SELECT nullif(u.name, '') FROM public.users u WHERE u.id = n.created_by), ''), 'expiresAt', n.expires_at,
           'shifts', (SELECT coalesce(jsonb_agg(jsonb_build_object('slotId', s.id, 'title', s.title, 'startsAt', s.starts_at, 'endsAt', s.ends_at) ORDER BY s.starts_at), '[]')
             FROM public.volunteer_slots s WHERE s.tenant_id = tenant AND s.role_id = n.role_id AND s.starts_at > now() AND EXISTS (SELECT 1 FROM public.volunteer_invitations x

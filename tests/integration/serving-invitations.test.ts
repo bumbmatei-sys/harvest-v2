@@ -67,10 +67,10 @@ it("invites an address, shows it only to its verified owner, and opens only thei
   await roster({ action: "assign", slotId, userId: member });
   const sent = mails.length;
   const { id } = await invite("  SERVE.ana@example.invalid ", { slotIds: [slotId] });
-  expect(mails.slice(sent)).toEqual([{ to: person.email, url: expect.stringContaining("/account/notifications#invitation=") }]);
+  expect(mails.slice(sent)).toEqual([{ to: person.email, url: expect.stringContaining("/account/serving#invitation=") }]);
 
   const mine = await servingMine(f.db, person.id);
-  expect(mine).toEqual({ ministries: [], invitations: [{ id, ministryId: tenant, ministryName: "Serving ministry", team: "Welcome team",
+  expect(mine).toEqual({ ministries: [], invitations: [{ id, ministryId: tenant, ministryName: "Serving ministry", timeZone: expect.any(String), team: "Welcome team",
     invitedBy: `Name ${owner}`, expiresAt: expect.any(String), shifts: [{ slotId, title: "Front door", startsAt: expect.any(String), endsAt: expect.any(String) }] }] });
   // Looking changes nothing, and a stranger holding the link sees and can do nothing.
   expect(await records(team)).toHaveLength(1);
@@ -84,7 +84,7 @@ it("invites an address, shows it only to its verified owner, and opens only thei
   await expect(accept(person.id, id)).rejects.toMatchObject(missing);
   await expect(respondToServing(f.db, person.id, { id, action: "decline" })).rejects.toMatchObject(missing);
   const after = await servingMine(f.db, person.id);
-  expect(after).toEqual({ invitations: [], ministries: [{ ministryId: tenant, ministryName: "Serving ministry", teams: [{ roleId: team, name: "Welcome team" }],
+  expect(after).toEqual({ invitations: [], ministries: [{ ministryId: tenant, ministryName: "Serving ministry", timeZone: expect.any(String), teams: [{ roleId: team, name: "Welcome team" }],
     shifts: [expect.objectContaining({ slotId, team: "Welcome team", title: "Front door", declineRequested: false })], unavailable: [] }] });
   expect(JSON.stringify(after)).not.toMatch(/Staff note|Synthetic person|serve-member/);
   // No membership and no way into the ministry's records.

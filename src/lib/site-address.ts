@@ -124,7 +124,7 @@ export const signInLink = (returnTo?: string) => appLink("/sign-in", returnTo ? 
 export const campaignInvitationLink = (token: string) => appLink(`/campaign-invitations/${segment(token)}`);
 /** The ministry invitation page. The token stays in the fragment: browsers never send it to the server, a log or a Referer. */
 export const workspaceInvitationLink = (token: string) => `${appLink("/invitations/accept")}#${new URLSearchParams({ token })}`;
-export const servingLink = (token: string) => `${appLink("/account/notifications")}#${new URLSearchParams({ invitation: token })}`;
+export const servingLink = (token: string) => `${appLink("/account/serving")}#${new URLSearchParams({ invitation: token })}`;
 export const connectClaimLink = (token: string) => `${appLink("/connect/claim")}#${new URLSearchParams({ token })}`;
 export const connectLinks = (link: Parameters<typeof publicLinkUrls>[1]) => publicLinkUrls(appOrigin(), link);
 export const blogLink = (handle: string, slug?: string) => appLink(blogPath(handle, slug));
