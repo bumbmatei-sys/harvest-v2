@@ -63,6 +63,9 @@ test("a missing ministry page keeps the shell, and looks the same to someone wit
   const heading = () => expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   await check(page, missing, "ministry-not-found", async () => {
     await heading();
+    // The phone shell hides page titles and their subtitles; this screen's must stay (a 1px clipped heading would still count as visible).
+    await expect(page.getByText("It may have moved, or you may not have access.")).toBeVisible();
+    expect((await page.getByRole("heading", { level: 1, name: "Page not found" }).boundingBox())!.width).toBeGreaterThan(100);
     // A detail address: the shell's phone header with Back (the dock is hidden on detail screens by design).
     await expect(page.getByRole("banner").getByRole("button", { name: "Back" })).toBeVisible();
   });

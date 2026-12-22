@@ -11,7 +11,7 @@ export default async function WorkspaceNotFound() {
   const t = await getTranslations("AppNotFound"), errors = await getTranslations("AppWorkspacesError");
   return <div className="flex flex-col items-center gap-4 py-6 text-center">
     <Illustration name="notFound" className="block" />
-    <div className="space-y-1"><h1 className="text-lg font-semibold">{t("title")}</h1><p className="text-sm text-muted-foreground">{t("body")}</p></div>
-    <Button asChild variant="outline" className="min-h-11"><Link href="/">{errors("goHome")}</Link></Button>
+    <div className="space-y-1"><h1 data-phone-keep="" className="text-lg font-semibold">{t("title")}</h1><p data-phone-keep="" className="text-sm text-muted-foreground">{t("body")}</p></div>
+    <Button asChild className="min-h-11"><Link href="/">{errors("goHome")}</Link></Button>
   </div>;
 }
