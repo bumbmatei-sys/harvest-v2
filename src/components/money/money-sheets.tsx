@@ -12,9 +12,9 @@ import { giftMethods, wholeMoney, raisedAfterGift, remainingAfterExpense, type M
 import { dayDate } from "@/lib/ministry-ledger";
 
 /** The mockup's sheet: a bottom sheet on a phone, a dialog beside the desktop shell. */
-export function MoneySheet({ open, onOpenChange, title, children, onCloseAutoFocus }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode; onCloseAutoFocus: (event: Event) => void }) {
+export function MoneySheet({ open, onOpenChange, title, children, onCloseAutoFocus, busy }: { /** A save is running. */ busy?: boolean; open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode; onCloseAutoFocus: (event: Event) => void }) {
   const phone = useMediaQuery("(max-width: 1023.98px)");
-  if (phone) return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={title} onCloseAutoFocus={onCloseAutoFocus} data-money-sheet="">{<div className="px-4 pb-6 pt-1">{children}</div>}</PhoneDrawer>;
+  if (phone) return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={title} onCloseAutoFocus={onCloseAutoFocus} busy={busy} data-money-sheet="">{<div className="px-4 pb-6 pt-1">{children}</div>}</PhoneDrawer>;
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent data-money-sheet="" onCloseAutoFocus={onCloseAutoFocus} className="max-h-[92dvh] max-w-[430px] overflow-y-auto rounded-[22px] border-0 p-5 [background:var(--money-card)] [color:var(--money-text)]">
       <DialogHeader><DialogTitle className="text-xl tracking-tight">{title}</DialogTitle></DialogHeader>{children}
@@ -95,7 +95,7 @@ export function PlanForm({ currency, planned, onSubmit }: { currency: string | n
     setBusy(false);
     if (failed) setError(failed);
   }
-  return <div>
+  return <div data-discard-guard="">
     {budgetCategories.map((category) => <div key={category}>
       <label htmlFor={`${id}${category}`} className={labelClass}>{currency ? t("plan.field", { category: t(`categories.${category}`), currency }) : t("plan.fieldPlain", { category: t(`categories.${category}`) })}</label>
       <input id={`${id}${category}`} className={fieldClass} inputMode="decimal" placeholder={t("amountPlaceholder")} autoComplete="off" value={values.get(category) ?? ""}

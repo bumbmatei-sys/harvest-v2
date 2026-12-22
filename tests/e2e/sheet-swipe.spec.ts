@@ -1,7 +1,7 @@
 import type { CDPSession } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as baseExpect, test, type Locator, type Page } from "./helpers/test";
-import { signIn } from "./helpers/session";
+import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
 // Bottom sheets (founder, 22 Dec 2026): 80% high, swipe down to close, scrolled content scrolls instead, and a half-filled form asks first.
@@ -97,4 +97,84 @@ test("a short menu is as tall as its rows and closes on a swipe from its content
   expect(box.height).toBeLessThan(844 * 0.7);
   await swipe(cdp, { x: 195, y: box.y + 90 }, { x: 195, y: box.y + 390 });
   await expect(sheet).toHaveCount(0);
+});
+
+test("nothing is asked about a field the app cleared or took away, and 'Keep editing' returns into the sheet", async ({ page }) => {
+  test.setTimeout(180_000);
+  await prayers(page);
+  const sheet = page.locator("[data-prayer-form]"), question = page.getByRole("alertdialog");
+  const open = async () => { await page.getByRole("button", { name: "New prayer" }).tap(); await still(sheet); };
+  await open();
+  const title = sheet.getByRole("textbox", { name: "Prayer for" });
+  await title.fill("Synthetic healing");
+  await page.keyboard.press("Escape");
+  await question.getByRole("button", { name: "Keep editing" }).tap();
+  await expect(question).toHaveCount(0);
+  await expect.poll(() => sheet.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect.poll(() => sheet.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  // As after a successful send: the app empties the field itself (no input event).
+  await title.evaluate((node: HTMLInputElement) => { node.value = ""; });
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  // As after a step is left: the field is no longer on screen.
+  await open();
+  await title.fill("Synthetic healing");
+  await title.evaluate((node) => node.remove());
+  await sheet.locator("[data-sheet-dismiss]").tap();
+  await expect(sheet).toHaveCount(0);
+});
+
+test("a half-written reflection, which is not in a form, is asked about too", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  await page.goto("/bible?v=KJV&ref=JHN.1");
+  await page.locator('[data-verse="1"]').first().tap();
+  const sheet = page.locator("[data-verse-actions]"), question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+  await sheet.locator("[data-verse-reflect]").tap();
+  await sheet.locator("[data-reflection-input]").fill("Synthetic reflection");
+  await sheet.locator("[data-sheet-dismiss]").tap();
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Keep editing" }).tap();
+  await expect(question).toHaveCount(0);
+  await expect(sheet.locator("[data-reflection-input]")).toHaveValue("Synthetic reflection");
+  await page.keyboard.press("Escape");
+  await question.getByRole("button", { name: "Discard" }).tap();
+  await expect(sheet).toHaveCount(0);
+});
+
+test("pinch zoomed, a drag moves around the page and leaves the sheet alone", async ({ page }) => {
+  test.setTimeout(180_000);
+  const cdp = await prayers(page), sheet = page.locator("[data-prayer-form]");
+  await page.getByRole("button", { name: "New prayer" }).tap();
+  const box = await still(sheet);
+  await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+  await swipe(cdp, { x: 100, y: (box.y + 14) / 2 }, { x: 100, y: (box.y + 14) / 2 + 200 });
+  await expect(sheet).toBeVisible();
+  expect(await sheet.evaluate((node) => node.style.transform)).toBe("");
+});
+
+test("on a small phone search and filters stay at 80%, and a long short-menu scrolls inside", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page);
+  const workspace = await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json();
+  const sheet = page.locator("[data-slot='phone-sheet']");
+  await page.goto(`/workspaces/${workspace.tenantId}/home`);
+  await page.getByRole("banner").getByRole("button", { name: "Search" }).tap();
+  expect(Math.round((await still(sheet)).height)).toBe(512);
+  await page.goto(`/workspaces/${workspace.tenantId}/crm/people`);
+  await page.locator("[data-phone-more]").tap();
+  expect((await still(sheet)).height).toBeLessThanOrEqual(512);
+});
+
+test("a desktop bottom sheet keeps its own height", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await prayers(page);
+  await page.getByRole("button", { name: "New prayer" }).click();
+  expect((await still(page.locator("[data-prayer-form]"))).height).toBeLessThan(900 * 0.7);
 });

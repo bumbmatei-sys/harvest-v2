@@ -32,7 +32,7 @@ export function CommentsPanel({ tenantId, docId, pageId, userId, canComment, can
   const when = (iso: string) => format.dateTime(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
   const mention = (p: Person) => { setText((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@${p.name} `); setMentions((m) => [...new Set([...m, p.userId])]); setPickerOpen(false); };
   const empty = tab === "open" ? t("commentsEmptyOpen") : tab === "assigned" ? t("commentsEmptyAssigned") : t("commentsEmptyResolved");
-  const composer = (parentId?: string) => <div className="space-y-2">
+  const composer = (parentId?: string) => <div className="space-y-2" data-discard-guard="">
     {!parentId && quote && <p className="flex items-start gap-2 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><span className="min-w-0 flex-1 break-words">{t("commentingOn", { text: quote })}</span><button type="button" className="shrink-0" aria-label={t("clearSelection")} onClick={() => setQuote("")}><X className="size-3" aria-hidden="true" /></button></p>}
     <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={parentId ? t("replyPlaceholder") : t("commentPlaceholder")} aria-label={parentId ? t("replyPlaceholder") : t("commentPlaceholder")} maxLength={2000} rows={parentId ? 2 : 3} className="min-h-16"
       onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(parentId); } }} />

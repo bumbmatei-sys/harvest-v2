@@ -51,14 +51,17 @@ export function VerseActions({ open, onOpenChange, version, chapterRef, verse, s
     highlight?.kind === "highlight" && highlight.color === color ? t("highlightRemoved") : t("highlighted"));
   const row = "h-auto min-h-12 w-full justify-start gap-3 rounded-none px-1 text-[15px] font-normal [&_svg]:size-5";
 
-  return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent fit side="bottom" showCloseButton={false} data-verse-actions="" className="max-h-[85dvh] gap-0 rounded-t-[25px] p-0 lg:mx-auto lg:max-w-xl">
+  const written = reflection?.kind === "reflection" ? reflection.text : "";
+  // Closing for good (after any "discard?" question) leaves nothing half written behind.
+  const close = (next: boolean) => { if (!next) { setWriting(false); setDraft(written); } onOpenChange(next); };
+  return <Sheet open={open} onOpenChange={close}>
+    <SheetContent busy={busy} dirty={draft.trim() !== written.trim()} fit side="bottom" showCloseButton={false} data-verse-actions="" className="max-h-[85dvh] gap-0 rounded-t-[25px] p-0 lg:mx-auto lg:max-w-xl">
       <SheetHeader className="flex-row items-center justify-between gap-3 px-5 pt-3 pb-2">
         <div className="min-w-0">
           <SheetTitle className="truncate text-lg">{reference}</SheetTitle>
           <SheetDescription className="sr-only">{version}</SheetDescription>
         </div>
-        <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 rounded-full" aria-label={t("close")} onClick={() => onOpenChange(false)}><X aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 rounded-full" aria-label={t("close")} data-sheet-dismiss="" onClick={() => close(false)}><X aria-hidden="true" /></Button>
       </SheetHeader>
       {writing ? <>
         <div className="no-scrollbar overflow-y-auto px-5 pb-3">

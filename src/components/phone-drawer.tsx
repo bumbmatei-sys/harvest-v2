@@ -20,7 +20,7 @@ export function PhoneDrawer({ open, onOpenChange, title, description, children, 
   const [grown, setGrown] = useState(false), full = size === "full" || grown;
   return <Sheet open={open} onOpenChange={(next) => { if (!next) setGrown(false); onOpenChange(next); }}>
     <SheetContent side="bottom" showCloseButton={false} showHandle={!full} fit={fit} busy={busy} dirty={dirty} {...(description ? {} : { "aria-describedby": undefined })} onCloseAutoFocus={onCloseAutoFocus} {...rest}
-      className={cn("gap-0 overflow-hidden rounded-t-[25px] p-0", full && "h-[100dvh] max-h-[100dvh] rounded-t-none pt-[env(safe-area-inset-top)]", className)}>
+      className={cn("gap-0 overflow-hidden rounded-t-[25px] p-0", full ? "h-[100dvh] max-h-[100dvh] rounded-t-none pt-[env(safe-area-inset-top)] max-lg:h-[100dvh] max-lg:max-h-[100dvh]" : "max-h-[85dvh]", className)}>
       <SheetHeader className="grid min-h-14 shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center gap-1 px-2 py-1">
         {onBack || size === "full" ? <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("back")} {...(onBack ? {} : { "data-sheet-dismiss": "" })} onClick={() => (onBack ?? (() => onOpenChange(false)))()}><ArrowLeft aria-hidden="true" /></Button>
           : expandable ? <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={grown ? t("shrink") : t("expand")} aria-pressed={grown} onClick={() => setGrown((g) => !g)}>{grown ? <ChevronsDown aria-hidden="true" /> : <ChevronsUp aria-hidden="true" />}</Button>

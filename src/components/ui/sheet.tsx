@@ -91,6 +91,7 @@ function SheetContent({
   const bottom = side === "bottom"
   const [asking, setAsking] = React.useState(false)
   const closer = React.useRef<HTMLButtonElement>(null)
+  const node = React.useRef<HTMLDivElement | null>(null), back = React.useRef<HTMLElement | null>(null)
   const { ref: swipeRef, changed, swipe } = useSheetSwipe(bottom, () => {
     if (mayLeave()) swipe.current?.slideOut(() => closer.current?.click())
     else swipe.current?.back()
@@ -100,13 +101,17 @@ function SheetContent({
     if (!bottom) return true
     if (busy) return false
     if (!(dirty ?? changed())) return true
+    // "Keep editing" returns to where the person was in the sheet.
+    const sheet = node.current, active = document.activeElement
+    back.current = sheet && active instanceof HTMLElement && sheet.contains(active) ? active : sheet
     setAsking(true)
     return false
   }
-  const content = React.useCallback((node: HTMLDivElement | null) => {
-    swipeRef(node)
-    if (typeof ref === "function") ref(node)
-    else if (ref) ref.current = node
+  const content = React.useCallback((element: HTMLDivElement | null) => {
+    node.current = element
+    swipeRef(element)
+    if (typeof ref === "function") ref(element)
+    else if (ref) ref.current = element
   }, [swipeRef, ref])
   return (
     <SheetPortal>
@@ -116,17 +121,23 @@ function SheetContent({
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-popover shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
           sheetSideClasses[side],
-          bottom && !fit && "h-[80dvh] max-h-[80dvh]",
+          // Phones and tablets only: a bottom sheet on a desktop keeps its own size.
+          bottom && (fit ? "max-lg:max-h-[80dvh]" : "max-lg:h-[80dvh] max-lg:max-h-[80dvh]"),
           bottom && "overscroll-contain",
           className
         )}
         {...props}
         ref={content}
-        onEscapeKeyDown={(event) => { onEscapeKeyDown?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
+        onEscapeKeyDown={(event) => {
+          // The sheet hears Escape even while the question is open over it: there it means "keep editing".
+          if (asking) { event.preventDefault(); setAsking(false); return }
+          onEscapeKeyDown?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault()
+        }}
         onInteractOutside={(event) => { onInteractOutside?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
         onClickCapture={(event) => {
           onClickCapture?.(event)
-          if ((event.target as Element).closest("[data-sheet-dismiss]") && !mayLeave()) { event.preventDefault(); event.stopPropagation() }
+          // React bubbles clicks out of portals too: only ones inside this sheet count.
+          if (event.currentTarget.contains(event.target as Node) && (event.target as Element).closest("[data-sheet-dismiss]") && !mayLeave()) { event.preventDefault(); event.stopPropagation() }
         }}
       >
         {side === "bottom" && showHandle && (
@@ -147,7 +158,7 @@ function SheetContent({
           <>
             <SheetPrimitive.Close ref={closer} data-sheet-closer="" tabIndex={-1} aria-hidden="true" className="hidden" />
             <ConfirmDialog open={asking} onOpenChange={setAsking} title={t("discardTitle")} description={t("discardBody")} confirmLabel={t("discard")} cancelLabel={t("keepEditing")}
-              onConfirm={() => { closer.current?.click() }} />
+              returnFocusRef={back} onConfirm={() => { back.current = null; closer.current?.click() }} />
           </>
         )}
       </SheetPrimitive.Content>

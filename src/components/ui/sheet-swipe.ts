@@ -30,6 +30,9 @@ const valueOf = (field: HTMLElement) => {
   return "value" in field ? (field as FormField).value : field.textContent ?? "";
 };
 
+/** Pinch zoomed: a drag moves around the page, so the sheet stays put. */
+const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+
 const scrolled = (from: Element, sheet: Element) => {
   for (let node: Element | null = from; node; node = node === sheet ? null : node.parentElement) if (node.scrollTop > 0) return true;
   return false;
@@ -38,7 +41,8 @@ const scrolled = (from: Element, sheet: Element) => {
 export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
   const away = useRef(onSwipeAway);
   useEffect(() => { away.current = onSwipeAway; });
-  const fields = useRef(new Map<HTMLElement, { before: string; now: string }>());
+  /** Each field typed into, with what it held before. */
+  const fields = useRef(new Map<HTMLElement, string>());
   const cleanup = useRef<(() => void) | null>(null);
 
   const ref = useCallback((node: HTMLElement | null) => {
@@ -46,12 +50,10 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
     if (!node) return;
     fields.current.clear();
     const seen = fields.current;
-    const note = (event: Event) => { const field = fieldFrom(event.target); if (field && !seen.has(field)) seen.set(field, { before: valueOf(field), now: valueOf(field) }); };
-    const change = (event: Event) => { const field = fieldFrom(event.target), entry = field && seen.get(field); if (field && entry) entry.now = valueOf(field); };
+    const note = (event: Event) => { const field = fieldFrom(event.target); if (field && !seen.has(field)) seen.set(field, valueOf(field)); };
     const reset = () => seen.clear();
-    const before = ["focusin", "pointerdown", "keydown", "beforeinput"], after = ["input", "change"];
+    const before = ["focusin", "pointerdown", "keydown", "beforeinput"];
     before.forEach((type) => node.addEventListener(type, note, true));
-    after.forEach((type) => node.addEventListener(type, change, true));
     node.addEventListener("reset", reset, true);
 
     let start: { x: number; y: number; from: Element } | null = null, dragging = false, offset = 0, last = { y: 0, at: 0 }, speed = 0;
@@ -63,7 +65,7 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
     const touchStart = (event: TouchEvent) => {
       start = null; dragging = false;
       const from = event.target;
-      if (!enabled || event.touches.length !== 1 || !(from instanceof Element)) return;
+      if (!enabled || event.touches.length !== 1 || !(from instanceof Element) || zoomed()) return;
       const onGrip = Boolean(from.closest(grip));
       if (!onGrip && (from.closest(ownsDrag) || scrolled(from, node) || from === document.activeElement)) return;
       const touch = event.touches[0];
@@ -107,7 +109,7 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
     // iOS lays the keyboard over the page: lift the sheet and cap it to what is still visible, so its main button can be reached.
     const viewport = window.visualViewport;
     const keyboard = () => {
-      if (!viewport || !enabled) return;
+      if (!viewport || !enabled || zoomed()) return;
       const covered = Math.round(window.innerHeight - viewport.height - viewport.offsetTop);
       node.style.bottom = covered > 80 ? `${covered}px` : "";
       node.style.maxHeight = covered > 80 ? `${Math.round(viewport.height - 8)}px` : "";
@@ -117,7 +119,6 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
 
     cleanup.current = () => {
       before.forEach((type) => node.removeEventListener(type, note, true));
-      after.forEach((type) => node.removeEventListener(type, change, true));
       node.removeEventListener("reset", reset, true);
       node.removeEventListener("touchstart", touchStart); node.removeEventListener("touchmove", touchMove);
       node.removeEventListener("touchend", touchEnd); node.removeEventListener("touchcancel", touchEnd);
@@ -125,6 +126,8 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
     };
   }, [enabled]);
   const swipe = useRef<{ slideOut: (close: () => void) => void; back: () => void } | null>(null);
-  const changed = useCallback(() => [...fields.current.values()].some(({ before, now }) => before !== now), []);
+  // Only what is still on screen and still differs: a field the app cleared after sending, or a step that was left, is nothing to lose. A sheet with
+  // steps that keeps what was typed passes `dirty` instead.
+  const changed = useCallback(() => [...fields.current].some(([field, before]) => field.isConnected && valueOf(field) !== before), []);
   return { ref, changed, swipe };
 }

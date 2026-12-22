@@ -16,7 +16,7 @@ export function QuickSheet({ title, submitLabel, busyLabel, busy, error, onClose
 }) {
   const t = useTranslations("ComponentsAppShell");
   return <PhoneSheet open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} busy={busy} data-quick-create={formId}>
+    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
       <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11 [&_select]:h-11" noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
