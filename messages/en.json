@@ -17470,5 +17470,59 @@
     "detailsTitle": "Shift details",
     "timeRange": "{start} – {end}",
     "meta": "{ministry} · {day}, {time}"
+  },
+  "ReadingPlanStaff": {
+    "title": "Reading plan review",
+    "skip": "Skip to the reading plans",
+    "roles": {
+      "reviewer": "Reviewer",
+      "admin": "Admin"
+    },
+    "tableLabel": "Reading plans",
+    "tabsLabel": "Reading plan lists",
+    "tabs": {
+      "pending": "Pending",
+      "published": "Published"
+    },
+    "columns": {
+      "plan": "Plan",
+      "ministry": "Ministry",
+      "days": "Days",
+      "submitted": "Submitted",
+      "actions": "Actions"
+    },
+    "review": "Review",
+    "reviewNamed": "Review {name}",
+    "refresh": "Refresh",
+    "retry": "Try again",
+    "loadFailed": "The reading plans could not load.",
+    "empty": {
+      "pending": "Nothing is waiting for review",
+      "published": "No published plans"
+    },
+    "previous": "Previous",
+    "next": "Next",
+    "daysLabel": "Days of the plan",
+    "day": "Day {number}",
+    "reasonLabel": "Reason (shown to the ministry)",
+    "reasonRequired": "Write a reason.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "takeDown": "Take down",
+    "cancel": "Cancel",
+    "confirmReject": "Reject this plan?",
+    "confirmRejectBody": "The ministry sees your reason and can change the plan and send it again.",
+    "confirmTakeDown": "Take this plan down?",
+    "confirmTakeDownBody": "It leaves the app at once. The ministry sees your reason.",
+    "decided": {
+      "approved": "The plan is published.",
+      "rejected": "The plan was rejected.",
+      "suspended": "The plan was taken down."
+    },
+    "stale": "This plan changed. Refresh and look again.",
+    "failed": "That didn't work. Try again.",
+    "reauthTitle": "Sign in again",
+    "reauthBody": "Staff review needs a sign-in from the last 15 minutes.",
+    "reauthAction": "Sign in again"
   }
 }
