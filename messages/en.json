@@ -5136,7 +5136,7 @@
     "rosterEmpty": "No responses yet.",
     "rosterNext": "Next page",
     "unnamed": "Unnamed member",
-    "previewTime": "{start} to {end}, {zone}",
+    "previewTime": "{range}, {zone}",
     "joinPlaceholder": "https://",
     "cover": {
       "label": "Cover image",
@@ -7756,8 +7756,6 @@
       "remove": "Remove: {label}",
       "removed": "Removed {label}",
       "edit": "Edit {label}",
-      "editing": "Close",
-      "editHint": "Edit",
       "mandatory": "Mandatory",
       "editConsent": "Edit consent",
       "fields": {
@@ -8058,10 +8056,21 @@
     "more": "More",
     "connect": "Connect your calendar",
     "today": "Today",
-    "previous": { "month": "Previous month", "week": "Previous week" },
-    "next": { "month": "Next month", "week": "Next week" },
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week"
+    },
     "filter": "Show",
-    "kinds": { "all": "All", "event": "Events", "task": "Tasks", "post": "Posts" },
+    "kinds": {
+      "all": "All",
+      "event": "Events",
+      "task": "Tasks",
+      "post": "Posts"
+    },
     "view": "View",
     "month": "Month",
     "week": "Week",
@@ -10764,6 +10773,7 @@
     "emptyCourses": "No courses yet",
     "emptyProducts": "No products yet",
     "emptyDescription": "Create a course or a download and share it for free.",
+    "emptyCoursesDescription": "Create a course and share it for free.",
     "types": {
       "label": "Product types",
       "heading": "What do you want to create?",
@@ -14007,7 +14017,7 @@
     "removed": "Removed from this device"
   },
   "MyLearning": {
-    "title": "Your learning",
+    "title": "Learning",
     "empty": "No courses yet",
     "explore": "Explore courses",
     "continueTitle": "Continue learning",
@@ -15687,9 +15697,9 @@
     "range": "Last 30 days",
     "enrolments": "Enrolments",
     "joins": "Community joins",
-    "withheld": "Hidden: includes a count under 5",
+    "withheld": "Shown from 5 people",
     "perDay": "Joins and enrolments",
-    "noDays": "Hidden: too few on some days to show.",
+    "noDays": "Shown from 5 people",
     "top": "Top products",
     "topRange": "Joins and enrolments in the last 30 days",
     "kinds": {

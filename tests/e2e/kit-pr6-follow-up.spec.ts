@@ -72,13 +72,14 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await expect(await pageLink(page, "Follow-up", { section: "Connections", tab: "Follow-up" })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1, name: "Follow-up" })).toBeVisible();
       await expect(caseLinks(page)).toHaveCount(5);
-      await expect(page.getByRole("main").getByRole("tab")).toHaveText(["All", "Requested", "Needs assignment", "Assigned", "Attempted", "No response", "Connected", "Closed", "Withdrawn"]);
+      const states = page.getByRole("navigation", { name: "Filter by state" });
+      await expect(states.getByRole("link")).toHaveText(["All", "Requested", "Needs assignment", "Assigned", "Attempted", "No response", "Connected", "Closed", "Withdrawn"]);
       await expect(page.getByRole("button", { name: "Open cases", exact: true })).toBeVisible();
-      await page.getByRole("tab", { name: "Needs assignment" }).click();
+      await states.getByRole("link", { name: "Needs assignment" }).click();
       await expect(page).toHaveURL(/state=awaiting_assignment/);
       await expect(caseLinks(page)).toHaveCount(1);
       await expect(page.getByRole("link", { name: `Case ${reference(c2.id)}`, exact: true })).toBeVisible();
-      await page.getByRole("tab", { name: "No response" }).click();
+      await states.getByRole("link", { name: "No response" }).click();
       await expect(page.getByText("No cases in this state").filter({ visible: true })).toBeVisible();
       await page.getByRole("link", { name: "Show all cases" }).click();
       await expect(caseLinks(page)).toHaveCount(5);

@@ -90,7 +90,8 @@ export function AnalyticsView({ tenantId, overview }: { tenantId: string; overvi
       <ReportPeriodTabs<`${AnalyticsPeriod}`> value={`${overview.period}`} periods={analyticsPeriods.map(String) as `${AnalyticsPeriod}`[]} ariaLabel={t("period")}
         labelOf={(period) => t("periods", { days: Number(period) })} onValueChange={(next) => router.push(`${base}/analytics?period=${next}`, { scroll: false })} />
     </header>
-    <ReportStatCards stats={stats} columns={4} />
+    {/* Seven figures do not fill four columns, so on desktop the last row's cards stretch instead of leaving a hole. */}
+    <div className="lg:[&>[data-testid=report-stats]]:flex lg:[&>[data-testid=report-stats]]:flex-wrap lg:[&>[data-testid=report-stats]>*]:flex-[1_1_13rem]"><ReportStatCards stats={stats} columns={4} /></div>
     {quiet ? <EmptyState icon={ChartLine} title={t("empty.title")} description={t("empty.description")} solid headingLevel={2} /> : <>
       <ReportTrendCard id="daily" title={t("daily.title")} caption={t("daily.caption")} dayHeader={t("daily.day")} points={points} series={series} />
       <Card data-testid="campaign-figures">

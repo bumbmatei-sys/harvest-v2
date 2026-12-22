@@ -53,7 +53,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const currentDate = new Date(year, monthIndex - 1, 1);
   const onDay = new Set(selected ? getAllEventsForDay(calendarEvents, selected).map((event) => event.id) : []);
   const dayList = events.filter((event) => onDay.has(event.id));
-  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} /></li>;
+  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} wide /></li>;
   const switcher = <nav aria-label={t("viewLabel")} className={cn(phone && "phone-list:hidden", "inline-flex max-w-full overflow-x-auto rounded-lg bg-muted p-[3px]")}>
     {eventsViews.map((item) => <Link key={item} href={href(item)} prefetch={false} aria-current={view === item ? "page" : undefined}
       className={cn("inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4 lg:min-h-9", view === item ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(item === "calendar" ? "month" : item)}</Link>)}

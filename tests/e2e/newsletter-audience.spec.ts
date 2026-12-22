@@ -45,7 +45,7 @@ test("audience: lens counts, filters, lists, saved groups, consent rules and the
 
   // Nav: Audience is live under Public > Newsletter and the operations Campaigns entry is not highlighted.
   await page.goto(base);
-  await expect(page.getByRole("heading", { name: /^All people/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Audience/ })).toBeVisible();
   if (unifiedNavOn) {
     // Unified menu: Audience is a tab of Connect's People section; Content (Campaigns) is not current.
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();

@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
 import { AccountProfileForm } from "@/components/account-profile-form";
 import { AccountPhoneHeader } from "@/components/account/account-phone-header";
-import { PublicFrame } from "@/components/connect/public-frame";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { YourData } from "@/components/your-data";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -23,8 +23,8 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
 export default async function PersonalProfile() {
   const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id), t = await getTranslations("Invitations");
   const screens = await getTranslations("AccountScreens");
-  return <PublicFrame personal notice={false} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pb-16 lg:py-16">
-    <div className="space-y-6 max-lg:mx-auto max-lg:max-w-xl max-lg:space-y-5" data-account-screen="profile">
+  return <DiscoverFrame signedIn tab="profile" titleAligned brand={t("personalBrand")} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pb-16 lg:py-16">
+    <div className="mx-auto max-w-xl space-y-6 max-lg:space-y-5 lg:max-w-2xl" data-account-screen="profile">
       <AccountPhoneHeader title={t("profileTitle")} backHref="/account/welcome" backLabel={screens("back")} />
       <h1 className="text-3xl font-semibold max-lg:sr-only">{t("profileTitle")}</h1>
       <div className="flex flex-col items-center gap-1 text-center lg:hidden" data-account-profile-card="">
@@ -39,5 +39,5 @@ export default async function PersonalProfile() {
       <div className="max-w-xl max-lg:hidden"><YourData /></div>
       <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href="/account/welcome">{t("accountHome")}</Link></Button>
     </div>
-  </PublicFrame>;
+  </DiscoverFrame>;
 }

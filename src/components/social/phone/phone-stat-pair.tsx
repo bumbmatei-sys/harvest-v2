@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/status-badge";
 import type { Delta, Reading, SeriesPoint } from "@/lib/social/analytics-view";
 
 export type PhoneStat = { key: string; label: string; reading: Reading; delta: Delta | null; points: readonly SeriesPoint[]; signed?: boolean; color: string;
+  /** Read in place of "Unavailable" when this figure is missing for a known reason (a withheld small count). */ missing?: string;
   /** Read in place of "No comparison" when there is no change to show (the ledger's "this month" figure). */ note?: string;
   /** This figure's own number format when the pair mixes kinds (money and a count, the phone Ads pair); otherwise the pair's `format`. */ format?: (value: number) => string };
 
@@ -35,7 +36,7 @@ export function PhoneStatPair({ stats, format: pairFormat, periodLabel }: { stat
               <dt className="text-muted-foreground truncate text-[13px]">{stat.label}</dt>
               <dd className="space-y-1">
                 {shown === null
-                  ? <span className="text-muted-foreground block text-xl font-semibold" data-testid="stat-unavailable">{t("unavailable")}</span>
+                  ? <span className="text-muted-foreground block text-xl font-semibold" data-testid="stat-unavailable">{stat.missing ?? t("unavailable")}</span>
                   : <span className="block text-[28px] leading-tight font-semibold tracking-tight tabular-nums" data-testid="stat-value">{shown}</span>}
                 <span className={cn("flex min-h-5 items-center gap-1.5 text-xs", stat.delta === null ? "text-muted-foreground" : stat.delta.direction === "down" ? "text-destructive" : stat.delta.direction === "up" ? "text-success" : "text-muted-foreground")}>
                   {change ? <><span className="tabular-nums">{change}</span><span className="sr-only">{t(stat.delta!.direction === "up" ? "increased" : stat.delta!.direction === "down" ? "decreased" : "unchanged", { period: periodLabel })}</span></> : stat.note ?? t("noComparison")}

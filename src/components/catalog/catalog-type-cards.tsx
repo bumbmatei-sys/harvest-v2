@@ -10,7 +10,7 @@ import { catalogKinds } from "@/lib/catalog";
  */
 export async function CatalogTypeCards({ tenantId }: { tenantId: string }) {
   const t = await getTranslations("Catalog.types");
-  return <ul aria-label={t("label")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+  return <ul aria-label={t("label")} className="grid gap-4 sm:grid-cols-2">
     {catalogKinds.map((kind) => <li key={kind} className="min-w-0">
       <Link href={`/workspaces/${tenantId}/products/new/${kind}`} data-catalog-type={kind}
         className="group flex h-full min-h-11 flex-col overflow-hidden rounded-xl border bg-card shadow-xs outline-none transition-colors hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50">

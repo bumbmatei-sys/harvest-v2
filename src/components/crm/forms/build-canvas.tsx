@@ -6,7 +6,7 @@ import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, 
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, GripVertical, ImageIcon, Lock, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronUp, GripVertical, ImageIcon, Lock, Pencil, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,13 +63,13 @@ function SortableBlock({ block, index, count, blocks, selected, onSelect, onChan
       {block.mapTo && !fixed && <Badge variant="outline">{t("savesTo", { field: t(`fields.${block.mapTo}`) })}</Badge>}
       {block.required && block.type !== "info" && <Badge variant="outline">{t("requiredBadge")}</Badge>}
       <span className="flex-1" />
+      <Button type="button" variant="ghost" size="icon" className="size-11" aria-expanded={selected} aria-label={t("edit", { label: block.label })} onClick={onSelect}>{selected ? <ChevronUp aria-hidden="true" /> : <Pencil aria-hidden="true" />}</Button>
       {!fixed && <>
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === 0} aria-label={t("moveUp", { label: block.label })} onClick={() => onMove(-1)}><ArrowUp aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === count - 1} aria-label={t("moveDown", { label: block.label })} onClick={() => onMove(1)}><ArrowDown aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("remove", { label: block.label })} onClick={onRemove}><Trash2 aria-hidden="true" /></Button></>}
     </div>
-    <div className="px-4 pb-4">
-      <button type="button" aria-expanded={selected} aria-label={t("edit", { label: block.label })} onClick={onSelect} className="mb-3 min-h-11 w-full rounded-md text-left text-xs text-muted-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">{selected ? t("editing") : t("editHint")}</button>
+    <div className="px-4 pt-1 pb-4">
       <div inert className="pointer-events-none"><FormField block={block} value={undefined} onChange={() => {}} idPrefix="canvas" disabled /></div>
     </div>
     {selected && <BlockEditor block={block} blocks={blocks} onChange={onChange} fixed={fixed} />}

@@ -73,7 +73,7 @@ export default async function AudiencePage({ params, searchParams }: { params: P
     }
   });
   const gridColumns = [{ key: "newsletter", label: t("newsletterColumn"), width: 150 }, ...(listLens ? [{ key: "membership", label: t("membershipColumn"), width: 150 }] : []), ...parts.gridColumns];
-  const title = lens.kind === "list" ? overview.lists.find((l) => l.id === lens.id)!.name : lens.kind === "group" ? overview.groups.find((g) => g.id === lens.id)!.name : t(`status.${lens.kind === "status" ? lens.status : "all"}`);
+  const title = lens.kind === "list" ? overview.lists.find((l) => l.id === lens.id)!.name : lens.kind === "group" ? overview.groups.find((g) => g.id === lens.id)!.name : lens.kind === "status" ? t(`status.${lens.status}`) : t("pageTitle");
   const path = `/workspaces/${tenantId}/newsletter/audience${lens.kind === "all" ? "" : lens.kind === "status" ? `/${lens.status}` : `/${lens.kind}/${lens.id}`}`;
   return <ListPage tenantId={tenantId} objectType="person" title={title} total={list.total} page={list.page}
     basePath={path}
