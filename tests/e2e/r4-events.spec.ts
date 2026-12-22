@@ -62,10 +62,13 @@ test("Events on unified phone: rows with tile, search, chips, views behind â€¢â€
   const pastId = await createEvent("Harvest supper", now + 2 * day, true);
   await createEvent("Sunday gathering", now + 3 * day, true);
   await createEvent("Youth night", now + 5 * day, false);
+  const oldId = await createEvent("Easter picnic", now + 4 * day, true);
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
   try {
     await admin.query("update events set starts_at = now() - interval '9 days', ends_at = now() - interval '9 days' + interval '2 hours' where id = $1", [pastId]);
+    // Older than the latest 99 days, with an empty window between: only "Load older" reaches it.
+    await admin.query("update events set starts_at = now() - interval '250 days', ends_at = now() - interval '250 days' + interval '2 hours' where id = $1", [oldId]);
   } finally {
     await admin.end();
   }
@@ -111,9 +114,21 @@ test("Events on unified phone: rows with tile, search, chips, views behind â€¢â€
   await expect(sheet.getByRole("link", { name: "Month" })).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // Older past events are loaded on request, and the button goes once there is nothing further.
+  await main.locator("[data-events-older]").click();
+  await expect(page).toHaveURL(/older=2/);
+  await expect(rows).toHaveText([/Harvest supper/, /Easter picnic/]);
+  await expect(main.locator("[data-events-older]")).toHaveCount(0);
+
   // Row links to existing event detail screen.
   await main.locator('[data-event-row="Harvest supper"]').getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/events/${pastId}$`));
+
+  // Duplicate opens a new event with the same details and a new date.
+  await page.getByRole("button", { name: "Event actions" }).click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(page).toHaveURL(new RegExp(`/events/new\\?from=${pastId}$`));
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Harvest supper");
 
   // Desktop stays unchanged.
   await page.setViewportSize({ width: 1440, height: 900 });
