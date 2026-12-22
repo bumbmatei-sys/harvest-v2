@@ -2032,3 +2032,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 ### Area 4 match: People and Inbox on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+### Personal Discover on phones (22 Dec 2026)
+
+No new kit item. Layout source: the personal Discover in `docs/design/reference/navigation/missing-screens-reference.html`. `src/components/discover/discover-phone.tsx` composes the shadcn `InputGroup` search, the shared `PhoneMoreSheet` (Filters and Saved), `ChipRow`, `HomeGroup` and `PhoneItemList` with app tiles (a listing with its own picture shows it). Products have no place in the reference and keep their own chip and group, so the store's listings stay reachable. Events show the person's joined communities' events until the public event discovery lands.

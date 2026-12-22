@@ -81,7 +81,7 @@ export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[
             avatar={<Avatar className="size-8" aria-hidden="true"><AvatarFallback className="text-xs font-semibold text-[var(--hv-avatar-fg)]" style={{ background: `var(--hv-avatar-${tone})` }}>{memberInitials(title)}</AvatarFallback></Avatar>}
             name={title}
             preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{row.preview ?? t(unread ? "channelUnread" : "channelIn", { count: row.unread, community: row.communityName })}</span>}
-            trailing={(unread || time) && <span className="ms-auto shrink-0 self-center">
+            end={(unread || time) && <span>
               {unread ? <Badge variant="secondary" className="h-5 rounded-[7px] border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium tabular-nums text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-badge">{time ? <time dateTime={row.at ?? undefined}>{time}</time> : <span aria-hidden="true">{row.unread}</span>}<span className="sr-only">{t("unreadCount", { count: row.unread })}</span></Badge>
                 : <time dateTime={row.at ?? undefined} className="text-muted-foreground text-xs tabular-nums" data-testid="row-caption">{time}</time>}
             </span>} />;

@@ -11816,6 +11816,23 @@
     },
     "activeFilters": "Active filters",
     "phone": {
+      "discoverPlaceholder": "Search discover…",
+      "options": "View options",
+      "nothingHere": "Nothing here yet",
+      "when": "{day} · {time}",
+      "meta": "{ministry} · {when}",
+      "sections": {
+        "churches": "Churches",
+        "serving": "Serving",
+        "events": "Events"
+      },
+      "viewAll": {
+        "churches": "View all churches",
+        "serving": "View all serving",
+        "community": "View all communities",
+        "course": "View all courses",
+        "product": "View all products"
+      },
       "searchPlaceholder": "Search Discover",
       "filterButton": "Filter discoveries",
       "showSaved": "Show saved discoveries",

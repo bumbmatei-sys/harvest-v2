@@ -17,15 +17,15 @@ export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 
 /** Verified churches from the Harvest directory, with the ones this person follows. The directory stays closed in production until the open-listing rules are decided. */
-export default async function Churches() {
+export default async function Churches({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   if (!churchDirectoryListingEnabled()) notFound();
-  const session = await pageSession("personal");
+  const session = await pageSession("personal"), { open } = await searchParams;
   const [list, create] = await Promise.all([listChurches(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "discover", page: "churches", signedIn: true, name: session.user.name, returnTo: "/account/churches", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <ChurchesScreen initial={list.items} />
+    <ChurchesScreen initial={list.items} show={typeof open === "string" ? open : undefined} />
   </DiscoverFrame>;
 }
