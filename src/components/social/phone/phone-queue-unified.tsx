@@ -224,7 +224,7 @@ export function PhoneQueueUnified({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={u("search")}
             aria-label={u("search")}
-            className="min-h-11 rounded-[13px] ps-9"
+            className="min-h-11 rounded-[13px] ps-10"
           />
         </div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
