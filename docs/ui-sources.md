@@ -2039,3 +2039,7 @@ No new kit item. Below 768px the organization's People list is the shared `Phone
 ### Area 4: U03 walk-through fixes on phones (22 Dec 2026)
 
 No new kit item. Truncating text sits in its own span where the link or button is a flex box; one pipeline shows no name and puts its stage chips on the header row; project tile labels wrap; the Projects list says "projects".
+
+### Area 4: subtasks and repeat on tasks (22 Dec 2026)
+
+No new kit item. `src/components/crm/tasks/task-subtasks.tsx` composes shadcn `Input`, `Checkbox`, `Button` and `Field` inside the existing task dialog and task sheet; the columns and server rules already existed.
