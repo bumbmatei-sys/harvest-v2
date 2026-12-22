@@ -1,4 +1,4 @@
-/** Harvest-owned composition of shadcn parts (Input, NativeSelect, Button, Dialog, Field) with ChipRow, ConfirmDialog and EmptyState; no new kit code. The desktop form of the Notes list. Notes: docs/ui-sources.md. */
+/** Harvest-owned composition of shadcn parts (Input, NativeSelect, Button, Dialog, Field) with ChipRow, ConfirmDialog and EmptyState; no new kit code. The desktop form of the Notes list. Notes: docs/ui-sources/833.md. */
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
