@@ -329,6 +329,34 @@ test("files: three sources, filter combinations, separate same-named folders, na
   expect(errors).toEqual([]);
 });
 
+// ---- Phones: the flat All list reaches a drive's later pages, and the folder chip goes one level up ------------------------------------------------------------
+test("files on a phone: All loads a drive's next page; the folder chip goes up one level", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the flat list ships with the unified menu");
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Grace Community Church");
+  const stub = stubState(connection(GOOGLE, "google"));
+  stub.pageSize[GOOGLE] = 2;
+  await stubOffice(page, stub);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspaces/${tenant}/files`);
+  const list = page.getByTestId("recent-files");
+  await expect(list.locator("[data-file-row]")).toHaveCount(2);
+  await expect(list.getByText("agenda.txt")).toHaveCount(0);
+  await page.getByTestId("load-more").click();
+  await expect(list.getByText("agenda.txt")).toBeVisible();
+  await expect(page.getByTestId("load-more")).toHaveCount(0);
+
+  await list.getByRole("button", { name: /Photos/ }).click();
+  const explorer = page.getByTestId("files-explorer");
+  await explorer.getByRole("button", { name: /2026/ }).click();
+  await expect(explorer.getByText("retreat.jpg")).toBeVisible();
+  await page.getByTestId("tool-filter").click();
+  await expect(explorer.getByText("team.png")).toBeVisible();
+  await page.getByTestId("tool-filter").click();
+  await expect(page.getByTestId("files-explorer")).toHaveCount(0);
+});
+
 // ---- Source states: paging, partial, failures, reconnect, attention -------------------------------------------------------------------------------------------
 test("files: load more, partial pages, a failing or reconnecting drive and a drive that needs attention", async ({ page }) => {
   test.setTimeout(300_000);
