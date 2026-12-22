@@ -2,12 +2,14 @@
 "use client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CalendarDays, CalendarRange, CalendarSync, Check, ChevronDown, Ellipsis, List, Rows3 } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarRange, CalendarSync, Check, ChevronDown, Ellipsis, History, List, PencilLine, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { eventsFilters, type EventsFilter } from "@/lib/event-view";
+
+const filterIcons = { upcoming: CalendarClock, drafts: PencilLine, past: History } as const;
 
 /** Phones only: the event views (list, month, week, day) in the list header's More menu; desktop keeps its view switcher. */
 export function EventsPhoneMenu({ base, month, date, filter }: { base: string; month: string; date: string; /** The unified phone's chosen list filter. */ filter?: EventsFilter }) {
@@ -19,7 +21,7 @@ export function EventsPhoneMenu({ base, month, date, filter }: { base: string; m
     { id: "day", href: `${base}?view=day&date=${date}`, icon: Rows3, label: t("day") },
   ];
   return <><PhoneMoreSheet title={t("title")} actions={[
-    ...eventsFilters.map((value) => ({ id: `filter-${value}`, label: t(`filters.${value}`), href: `${base}?filter=${value}`, checked: filter === value })),
+    ...eventsFilters.map((value) => ({ id: `filter-${value}`, label: t(`filters.${value}`), icon: filterIcons[value], href: `${base}?filter=${value}`, checked: filter === value })),
     ...views.map((view) => ({ id: view.id, label: view.label, icon: view.icon, href: view.href })),
   ]} /><DropdownMenu>
     <DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden" data-events-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
