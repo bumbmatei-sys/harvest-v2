@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, Plus, Settings2 } from "lucide-react";
+import { Check, Plus, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCustomizeHomeRequest } from "./customize-home-event";
 import { maxFavorites, type HomeGroupId } from "@/lib/home-layout";
@@ -102,7 +102,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
 
       <PhoneSheet open={customizing} onOpenChange={(value) => { setCustomizing(value); if (!value) setAskClosed(true); }}>
         <PhoneSheetTrigger asChild><button type="button" data-home-customize className="bg-muted text-foreground mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <Settings2 aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
+          <SlidersHorizontal aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
         <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")}>
           <p className="text-muted-foreground mb-3 text-sm">{t("chooseFavorites")}</p>
           <ul>{apps.map((app) => {

@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Bell, Check, SlidersHorizontal, ChevronRight, MessageSquare, LogOut, Plus, Star, UsersRound } from "lucide-react";
-import { ArrowDownIcon } from "@/lib/phone-icons";
+import { Check, SlidersHorizontal, ChevronRight, LogOut, Plus, type LucideIcon } from "lucide-react";
+import { ArrowDownIcon, BellIcon, ConnectIcon, PeopleIcon, SettingsIcon, type AppIcon } from "@/lib/phone-icons";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { useSettings } from "@/components/settings/settings-context";
 import { ownsMinistry, personalHomePath } from "@/lib/ministry-landing";
@@ -122,7 +122,7 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
   const current = ministries.find((item) => item.tenantId === selected);
   const key = current ? switcherRoleKey(current.role) : null;
   const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : t("phonePersonalAccount");
-  const icon = (Icon: typeof Bell) => <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" />;
+  const icon = (Icon: AppIcon | LucideIcon) => <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" />;
   const chevron = <ChevronRight aria-hidden="true" className="size-4 text-[var(--hv-count)]" />;
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
     <PhoneSheetContent title={t("phoneYourAccount")} closeLabel={t("phoneBack")} data-phone-account-sheet="">
@@ -130,11 +130,11 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
         <ProfileAvatar name={name} size="large" />
         <span className="min-w-0"><b className="block truncate text-[17px] tracking-tight">{name}</b><span className="block truncate text-xs text-[var(--hv-count)]" title={email}>{detail}</span></span>
       </div>
-      <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(UsersRound)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) settings?.open(undefined, null); else router.push("/account/preferences"); }}><Row icon={icon(SlidersHorizontal)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); openCustomize(tenantId ? `/workspaces/${tenantId}/home` : personalHomePath); }}><Row icon={icon(Star)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) requestNotifications(); else router.push("/account/notifications"); }}><Row icon={icon(Bell)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
-      <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(MessageSquare)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
+      <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(PeopleIcon)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) settings?.open(undefined, null); else router.push("/account/preferences"); }}><Row icon={icon(SettingsIcon)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); openCustomize(tenantId ? `/workspaces/${tenantId}/home` : personalHomePath); }}><Row icon={icon(SlidersHorizontal)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) requestNotifications(); else router.push("/account/notifications"); }}><Row icon={icon(BellIcon)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
+      <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(ConnectIcon)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
       {error && <p role="alert" className="py-2 text-sm text-destructive">{error}</p>}
       <button type="button" className={optionClass} disabled={busy} onClick={onSignOut}><Row icon={icon(LogOut)} title={t("signOut")} /></button>
     </PhoneSheetContent>
