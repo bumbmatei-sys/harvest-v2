@@ -388,3 +388,6 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-sheet-menu][data-account-menu] { padding-inline: 0; }
   [data-sheet-menu][data-account-menu] > [data-sheet-title] { padding-inline: 20px; }
 }
+
+/* A 44px touch height around the 26px switch (the library rounds to 43). */
+.lg-switch::before { top: -10px; bottom: -10px; }

@@ -75,7 +75,7 @@ export function ForumCategoriesEditor({ endpoint, initial, writable, title }: { 
                 <ItemMedia className="bg-muted size-8 self-start rounded-md border">
                   {c.emoji ? <span aria-hidden="true" className="text-base leading-none">{c.emoji}</span> : <Hash className="text-muted-foreground size-4" aria-hidden="true" />}
                 </ItemMedia>
-                <ItemContent className="min-w-0 gap-1">
+                <ItemContent className="min-w-24 gap-1">
                   {editing === c.id ? <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setEditing(null); if (c.name.trim()) void save(c, {}); else void load(); }}>
                     <Input className="min-h-11 w-16 lg:min-h-9" value={c.emoji ?? ""} maxLength={16} disabled={busy} aria-label={t("emojiFor", { name: c.name })}
                       onChange={(e) => edit(c.id, { emoji: e.target.value })} />
@@ -93,11 +93,11 @@ export function ForumCategoriesEditor({ endpoint, initial, writable, title }: { 
                       )}
                     </ItemTitle>
                     <ItemDescription className="flex items-center gap-3 text-xs">
-                      <span className="tabular-nums">{t("posts", { count: c.posts })}</span>
+                      <span className="whitespace-nowrap tabular-nums">{t("posts", { count: c.posts })}</span>
                     </ItemDescription>
                   </>}
                 </ItemContent>
-                <ItemActions>
+                <ItemActions className="ms-auto">
                   <label className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 lg:min-h-0 lg:min-w-0">
                     <Lock className="text-muted-foreground size-4" aria-hidden="true" />
                     <Switch

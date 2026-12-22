@@ -777,6 +777,12 @@ export const settingsMembersShadcnSources = {
   pieces: { rows: "SettingsList over ui/item", chips: "ChipRow", roleSelect: "ui/native-select", access: "ui/toggle-group via GrantRows", switch: "ui/switch", invite: "ui/dialog via InviteDialog", manageInvitation: "ui/dialog", confirmations: "ui/alert-dialog via ConfirmDialog", loading: "ui/skeleton" },
 } as const;
 
+/** Glisse (founder request 22 Dec 2026): an npm dependency, not copied code. See docs/ui-sources.md "Glisse switch". */
+export const glisseProvenance = {
+  source: "glisse", version: "1.0.2", license: "MIT", url: "https://github.com/0kzh/glisse", requestedBy: "founder", requestedOn: "2026-12-22",
+  door: "src/components/ui/glass.tsx", consumers: ["src/components/ui/switch.tsx"],
+} as const;
+
 /** The phone shell's icons (docs/ui-sources.md, "Rounded phone shell icons"): packages and the one attributed drawing. */
 export const iconProvenance = {
   file: "src/lib/phone-icons.tsx",
