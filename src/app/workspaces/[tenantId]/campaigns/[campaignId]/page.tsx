@@ -22,6 +22,7 @@ import { campaignFollowUpCounts, campaignFollowUpTeam } from "@/server/follow-up
 import { listAssignableMembers } from "@/server/follow-up-members";
 import { campaignFundraising, fundraisingEnabled } from "@/server/fundraising";
 import { CampaignFundraisingCard } from "@/components/fundraising/campaign-fundraising-card";
+import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { CampaignCover } from "@/components/campaigns/campaign-cover";
 import { CampaignChecklist } from "@/components/campaigns/campaign-checklist";
 import { CampaignStatusAction } from "@/components/campaigns/campaign-status-action";
@@ -128,6 +129,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     {summary && <CampaignCharts summary={summary} />}
     {campaignEvents && <CampaignEvents tenantId={tenantId} campaignId={campaignId} view={archived ? { ...campaignEvents, manage: false } : campaignEvents} candidates={eventCandidates} now={serverNow()} />}
     {followUp && <CampaignFollowUp tenantId={tenantId} campaignId={campaignId} {...followUp} />}
+    {!archived && workspace && <LinkedRecords tenantId={tenantId} campaignId={campaignId} />}
     {fundraising && <CampaignFundraisingCard tenantId={tenantId} campaignId={campaignId} campaignName={campaign.name} {...fundraising} canManage={!archived && can(workspace!.role, "fundraising:manage")} />}
     {checklist && <CampaignChecklist tenantId={tenantId} campaignId={campaignId} initial={checklist} />}
     <Card><CardHeader><CardTitle>{t("details")}</CardTitle></CardHeader><CardContent>

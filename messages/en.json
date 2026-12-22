@@ -2674,6 +2674,29 @@
     "qrPdfCaption": "Scan with your phone camera, or type this address:",
     "wizardLinkLabel": "Evangelistic response QR"
   },
+  "LinkedRecords": {
+    "title": "Linked",
+    "add": "Add",
+    "choose": "What to link",
+    "searchTitle": "Search records",
+    "search": "Search…",
+    "noMatches": "No matches",
+    "empty": "Nothing linked yet",
+    "actions": "Actions for {name}",
+    "remove": "Remove",
+    "removed": "Link removed",
+    "undo": "Undo",
+    "loadFailed": "Linked records did not load.",
+    "kinds": {
+      "course": "Course",
+      "file": "File",
+      "doc": "Document",
+      "article": "Article",
+      "form": "Form",
+      "person": "Person",
+      "project": "Project"
+    }
+  },
   "Campaigns": {
     "title": "Campaigns",
     "pageTitle": "Campaigns · Harvest",

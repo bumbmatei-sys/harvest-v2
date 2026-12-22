@@ -105,6 +105,8 @@ export const crmCases = areaCases<Records>("", [
       return { ...params(fixture, records), params: { contactId: row.id }, body: { version: row.version, name: "Synthetic contact edit" } };
     },
   },
+  // The person's projects need both people and Projects, so no single grant passes.
+  { path: contactPath + "/projects", method: "GET", ...personRead, grants: ["crm"], prepare: params, foreign: foreignContact },
   { path: contactPath + "/activity", method: "GET", ...personRead, prepare: params, verify: showsActivity("contact.create") },
   { path: contactPath + "/timeline", method: "GET", ...personRead, prepare: params, foreign: foreignContact, verify: showsActivity("contact.create") },
   {

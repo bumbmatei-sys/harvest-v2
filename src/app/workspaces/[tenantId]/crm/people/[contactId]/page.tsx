@@ -27,6 +27,7 @@ import { consentTone } from "@/lib/crm-consent-tone";
 import { consentControls } from "@/lib/consent-controls";
 import { EraseContact } from "@/components/erase-contact";
 import { ActivityTimeline, NoteComposer } from "@/components/crm/activity-timeline";
+import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { RelatedTasks } from "@/components/crm/tasks/related-tasks";
 import { ContactActions, PhoneContactActions } from "@/components/crm/contact-actions";
 import { CompanyLinks } from "@/components/crm/company-links";
@@ -115,6 +116,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
           <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("companies")}</CardTitle></CardHeader>
             <CardContent><CompanyLinks tenantId={tenantId} contactId={contactId} links={contact.companies} writable={writable} /></CardContent></Card>
           <RelatedTasks tenantId={tenantId} userId={session.user.id} role={workspace.role} type="person" record={{ id: contact.id, name: contact.name }} />
+          {can(workspace.role, "campaigns:read") && <LinkedRecords tenantId={tenantId} contactId={contact.id} />}
           {related && <RelatedDeals tenantId={tenantId} deals={related.deals} today={related.today}
             action={can(workspace.role, "opportunities:write") ? <DealForm tenantId={tenantId} members={related.members} person={{ id: contact.id, label: contact.name }} variant="outline" /> : undefined} />}
         </>}

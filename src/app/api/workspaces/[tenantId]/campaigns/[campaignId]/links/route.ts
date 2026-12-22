@@ -11,7 +11,7 @@ export async function GET(request: Request, context: Context) {
   try {
     const user = await verifiedUser(request), { tenantId, campaignId } = await context.params, query = new URL(request.url).searchParams;
     const kind = query.get("kind");
-    const data = kind ? { targets: await campaignLinkCandidates(getDb(), user, tenantId, campaignId, { kind, q: query.get("q") ?? "" }) }
+    const data = kind ? { rows: await campaignLinkCandidates(getDb(), user, tenantId, campaignId, { kind, q: query.get("q") ?? "" }) }
       : await listCampaignLinks(getDb(), user, tenantId, campaignId);
     return Response.json(data, { headers });
   } catch (error) { return errorResponse(error); }
