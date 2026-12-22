@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -69,6 +70,7 @@ test("Communities on unified phones: flat rows, search, chips, ••• sheet",
   await expect(main.locator("[data-phone-count]")).toHaveText("2 communities");
 
   await audit(page, "communities-created");
+  await expectToolScreen(page, "Communities");
 
   // Search filters rows and shows empty state when no community matches.
   const search = main.getByRole("searchbox", { name: "Search communities" });
