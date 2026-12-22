@@ -132,7 +132,9 @@ test("a half-written reflection, which is not in a form, is asked about too", as
   test.setTimeout(180_000);
   await signIn(page);
   await page.goto("/bible?v=KJV&ref=JHN.1");
-  await page.locator('[data-verse="1"]').first().tap();
+  // Verse 1 runs over several lines and Playwright's own scroll can leave it under the top row, so open its actions without aiming at it.
+  const openVerse = () => page.locator('[data-verse="1"]').first().dispatchEvent("click");
+  await openVerse();
   const sheet = page.locator("[data-verse-actions]"), question = page.getByRole("alertdialog", { name: "Discard your changes?" });
   await sheet.locator("[data-verse-reflect]").tap();
   await sheet.locator("[data-reflection-input]").fill("Synthetic reflection");
@@ -146,7 +148,7 @@ test("a half-written reflection, which is not in a form, is asked about too", as
   await expect(sheet).toHaveCount(0);
 
   // Deleted or cancelled, there is nothing to lose.
-  await page.locator('[data-verse="1"]').first().tap();
+  await openVerse();
   await sheet.locator("[data-verse-reflect]").tap();
   await sheet.locator("[data-reflection-input]").fill("Synthetic kept reflection");
   await sheet.getByRole("button", { name: "Save", exact: true }).tap();
@@ -155,7 +157,7 @@ test("a half-written reflection, which is not in a form, is asked about too", as
   await sheet.locator("[data-sheet-dismiss]").tap();
   await expect(question).toHaveCount(0);
   await expect(sheet).toHaveCount(0);
-  await page.locator('[data-verse="1"]').first().tap();
+  await openVerse();
   await sheet.locator("[data-verse-reflect]").tap();
   await sheet.locator("[data-reflection-input]").fill("Synthetic dropped reflection");
   await sheet.getByRole("button", { name: "Cancel" }).tap();
