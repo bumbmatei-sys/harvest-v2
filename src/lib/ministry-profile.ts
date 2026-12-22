@@ -45,6 +45,10 @@ export const locationInput = z.strictObject({
   // Left out keeps the stored pin; null removes it.
   latitude: coordinate(90).nullable().optional(),
   longitude: coordinate(180).nullable().optional(),
+  // The owner looked at the pin again after an address change.
+  confirmPin: z.boolean().optional(),
+  // Part of what a read returns, so a read can be saved back. The server decides it and ignores this.
+  pinCheck: z.boolean().optional(),
 });
 
 export const saveMinistryProfileInput = z.strictObject({

@@ -5401,12 +5401,14 @@ export const ministryLocations = pgTable("ministry_locations", {
   // The pin the ministry owner placed on a map (0277). Both or neither; never derived from the address.
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
+  // The address changed after the pin was placed: nobody is shown the pin until the owner confirms or moves it.
+  pinCheck: boolean("pin_check").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   uniqueIndex("ministry_locations_one_primary").on(t.tenantId).where(sql`${t.primary}`),
   check("ministry_location_visibility", sql`${t.visibility} in ('public','members','staff')`),
-  check("ministry_location_pin", sql`(${t.latitude} is null) = (${t.longitude} is null) and coalesce(${t.latitude} between -90 and 90, true) and coalesce(${t.longitude} between -180 and 180, true)`),
+  check("ministry_location_pin", sql`(${t.latitude} is null) = (${t.longitude} is null) and coalesce(${t.latitude} between -90 and 90, true) and coalesce(${t.longitude} between -180 and 180, true) and (not ${t.pinCheck} or ${t.latitude} is not null)`),
   index("ministry_locations_public_pin").on(t.latitude, t.longitude).where(sql`${t.latitude} is not null and ${t.visibility} = 'public'`),
 ]);
 

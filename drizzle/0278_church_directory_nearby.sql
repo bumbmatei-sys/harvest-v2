@@ -11,7 +11,8 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
         AND f.field IN ('description','tradition','website','email','phone','socialLinks','serviceTimes')), '{}'),
     'locations', coalesce((SELECT jsonb_agg(jsonb_build_object(
       'name', l.name, 'city', l.city, 'region', l.region, 'country', l.country, 'serviceTimes', l.service_times,
-      'latitude', l.latitude, 'longitude', l.longitude) ORDER BY l.is_primary DESC, l.name, l.id)
+      -- A pin waiting for its owner to check it after an address change is not given out.
+      'latitude', CASE WHEN NOT l.pin_check THEN l.latitude END, 'longitude', CASE WHEN NOT l.pin_check THEN l.longitude END) ORDER BY l.is_primary DESC, l.name, l.id)
       FROM public.ministry_locations l WHERE l.tenant_id = e.tenant_id AND l.visibility = 'public'), '[]'))
   FROM public.church_directory_entries e
   JOIN public.ministry_profiles p ON p.tenant_id = e.tenant_id AND p.published
@@ -72,7 +73,7 @@ BEGIN
         power(sin(radians(l.latitude - p_lat) / 2), 2) +
         cos(radians(p_lat)) * cos(radians(l.latitude)) * power(sin(radians(l.longitude - p_lng) / 2), 2)))) AS km
     FROM public.ministry_locations l
-    WHERE l.visibility = 'public' AND l.latitude IS NOT NULL AND l.latitude BETWEEN south AND north
+    WHERE l.visibility = 'public' AND NOT l.pin_check AND l.latitude IS NOT NULL AND l.latitude BETWEEN south AND north
       AND CASE WHEN west <= east THEN l.longitude BETWEEN west AND east ELSE l.longitude >= west OR l.longitude <= east END
   ), nearest AS (
     SELECT v.tenant_id, min(v.km) AS km FROM venues v
@@ -115,7 +116,7 @@ BEGIN
     JOIN public.church_directory_entries e ON e.tenant_id = l.tenant_id AND e.opted_in AND e.verified_at IS NOT NULL
     JOIN public.ministry_profiles p ON p.tenant_id = l.tenant_id AND p.published
     JOIN public.ministry_profile_fields n ON n.tenant_id = l.tenant_id AND n.field = 'name' AND n.visibility = 'public'
-    WHERE l.visibility = 'public' AND l.latitude IS NOT NULL AND l.latitude BETWEEN p_south AND p_north
+    WHERE l.visibility = 'public' AND NOT l.pin_check AND l.latitude IS NOT NULL AND l.latitude BETWEEN p_south AND p_north
       AND CASE WHEN p_west <= p_east THEN l.longitude BETWEEN p_west AND p_east ELSE l.longitude >= p_west OR l.longitude <= p_east END
       AND (p_name IS NULL OR strpos(lower(n.value #>> '{}'), lower(p_name)) > 0)
   ), few AS (SELECT count(*) <= 200 AS yes FROM venues)

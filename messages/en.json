@@ -13122,6 +13122,9 @@
     "row": "Map pin",
     "none": "Not placed",
     "placed": "Placed",
+    "check": "Check the pin",
+    "back": "Back",
+    "exactSpot": "Exact spot: your location or coordinates",
     "title": "Map pin",
     "titleFor": "Map pin: {name}",
     "useMyLocation": "Use my location",
@@ -13133,7 +13136,6 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "remove": "Remove pin",
-    "cancel": "Cancel",
     "save": "Save pin"
   },
   "MinistryPage": {

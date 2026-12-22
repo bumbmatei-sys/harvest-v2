@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { VisibilityMenu } from "@/components/ministry-page/visibility-menu";
-import { draftKey, locationIssues, ministryPageLimits as limits, type LocationDraft } from "@/lib/ministry-page";
+import { changedLocation, draftKey, locationIssues, pinChange, pinState, ministryPageLimits as limits, type LocationDraft } from "@/lib/ministry-page";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +32,7 @@ export function LocationDialog({ location, onlyLocation, canPin, onClose, onDone
   const [touched, setTouched] = React.useState(false);
   const current = { ...draft, serviceTimes: times.map((time) => time.value) };
   const issues = locationIssues(current);
-  const set = (patch: Partial<LocationDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<LocationDraft>) => setDraft((d) => changedLocation(d, patch));
 
   function field(key: TextKey, className?: string) {
     const issue = touched ? issues[key] : undefined;
@@ -77,10 +77,10 @@ export function LocationDialog({ location, onlyLocation, canPin, onClose, onDone
 
           {canPin && <Button type="button" variant="outline" className="min-h-11 justify-between" data-location-pin="" onClick={() => setPinning(true)}>
             <span className="flex items-center gap-2"><MapPin aria-hidden="true" />{pinText("row")}</span>
-            <span className="text-muted-foreground">{pinText(draft.latitude === null ? "none" : "placed")}</span>
+            <span className="text-muted-foreground">{pinText(pinState(draft))}</span>
           </Button>}
           {pinning && <LazyPinPicker name={draft.name} value={draft.latitude === null || draft.longitude === null ? null : { latitude: draft.latitude, longitude: draft.longitude }}
-            onClose={() => setPinning(false)} onSave={(pin) => { set({ latitude: pin?.latitude ?? null, longitude: pin?.longitude ?? null }); setPinning(false); }} />}
+            onClose={() => setPinning(false)} onSave={(pin) => { set(pinChange(pin)); setPinning(false); }} />}
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">{t("serviceTimes")}</legend>

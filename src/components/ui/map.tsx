@@ -1,4 +1,4 @@
-/** Derived from Shadcn UI Kit item map-view1 (premium), registry retrieved 2026-12-22 (its components/ui/map.tsx). Founder item approval pending. Kit code; local changes: docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item map-view1 (premium), registry retrieved 2026-12-22 (its components/ui/map.tsx). Approved by the founder, 2026-12-22. Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
 import MapLibreGL, { type MarkerOptions } from "maplibre-gl";

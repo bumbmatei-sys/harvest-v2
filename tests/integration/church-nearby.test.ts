@@ -114,10 +114,22 @@ it("validates the question and takes the position only in the body", async () =>
   expect((await send(mapRoute, { area: world })).status).toBe(200);
   expect((await send(nearbyRoute, "{\"point\":{\"latitude\":10.000123")).status).toBe(400);
   for (const spy of log) { expect(JSON.stringify(spy.mock.calls)).not.toContain("10.000123"); spy.mockRestore(); }
+  const huge = { point: { latitude: 10, longitude: 10 }, radiusKm: 100, name: "x".repeat(4000) };
+  expect((await send(nearbyRoute, huge)).status).toBe(413);
+  expect((await send(mapRoute, { area: world, name: "x".repeat(4000) })).status).toBe(413);
   // Nothing about the question is kept in the database.
   const stored = await f.admin.query("select count(*)::int as n from rate_limits where key like '%10.000%'");
   expect(stored.rows[0].n).toBe(0);
   expect((await getOne(new Request("https://app.example.invalid/"), { params: Promise.resolve({ tenantId: ids.unverified }) })).status).toBe(404);
+});
+
+it("stops showing a pin while it waits for its owner to check it", async () => {
+  await f.admin.query("update ministry_locations set address1 = '2 Moved Road' where tenant_id = $1 and visibility = 'public'", [ids.near]);
+  expect(names(await nearbyChurches(f.db, { area: world }))).not.toContain("near");
+  expect(JSON.stringify(await churchMapMarks(f.db, { area: world }))).not.toContain(ids.near);
+  expect(await directoryChurch(f.db, ids.near)).toMatchObject({ locations: [{ latitude: null, longitude: null }] });
+  await f.admin.query("update ministry_locations set pin_check = false where tenant_id = $1", [ids.near]);
+  expect(names(await nearbyChurches(f.db, { area: world }))).toContain("near");
 });
 
 it("is closed in production", async () => {

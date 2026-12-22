@@ -38,6 +38,9 @@ async function openLocation(page: Page, tenant: string) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`the owner places a pin by tap or typing, with no outside map service, ${scheme}`, async ({ page }) => {
+    // On a fresh dev server the first run compiles sign-in (about 6 s) and the Settings page (about 8 s) before anything is checked; the map
+    // itself loads in under 2 s. Measured 24 s locally, so the 30 s default is too tight for a cold CI runner.
+    test.setTimeout(90_000);
     await page.emulateMedia({ colorScheme: scheme });
     const outside: string[] = [];
     page.on("request", (request) => { const url = new URL(request.url()); if (url.protocol.startsWith("http") && url.origin !== new URL(origin).origin) outside.push(url.origin); });
@@ -57,11 +60,27 @@ for (const scheme of ["light", "dark"] as const) {
     for (const button of [picker(page).getByRole("button", { name: "Zoom in" }), picker(page).getByRole("button", { name: "Save pin" }), picker(page).getByRole("button", { name: "Use my location" })]) {
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
+    // The Settings look: back button and title, and the credit drawn in the theme.
+    await expect(picker(page).getByRole("heading", { name: "Main hall" })).toBeVisible();
+    await expect(picker(page).getByRole("heading", { name: "Exact spot: your location or coordinates" })).toBeVisible();
+    await expect(picker(page).getByRole("button", { name: "Back" })).toBeVisible();
+    const credit = await picker(page).locator(".maplibregl-ctrl-attrib").evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(credit === "rgb(255, 255, 255)").toBe(scheme === "light");
     await audit(page, "map-pin-picker", scheme);
     await picker(page).getByRole("button", { name: "Save pin" }).click();
     await expect.poll(() => pinOf(page, tenant)).toEqual([45.5, 25.25]);
     await expect(page.getByRole("button", { name: /^Map pin/ })).toContainText("Placed");
     await audit(page, "map-pin-location", scheme);
+
+    // A new address hides the pin until the owner saves it again.
+    await page.getByLabel("City").fill("Elsewhere");
+    await page.getByLabel("Street address").click();
+    await expect(page.getByRole("button", { name: /^Map pin/ })).toContainText("Check the pin");
+    await expect.poll(async () => (await profile(page, tenant)).locations[0].pinCheck).toBe(true);
+    await page.getByRole("button", { name: /^Map pin/ }).click();
+    await picker(page).getByRole("button", { name: "Save pin" }).click();
+    await expect.poll(async () => (await profile(page, tenant)).locations[0].pinCheck).toBe(false);
+    await expect(page.getByRole("button", { name: /^Map pin/ })).toContainText("Placed");
 
     await page.getByRole("button", { name: /^Map pin/ }).click();
     await picker(page).getByRole("button", { name: "Remove pin" }).click();

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { parsePin } from "../../src/lib/map-pin";
 import { locationInput } from "../../src/lib/ministry-profile";
-import { blankLocation, saveBody, toDraft } from "../../src/lib/ministry-page";
+import { blankLocation, changedLocation, pinChange, pinState, saveBody, toDraft } from "../../src/lib/ministry-page";
 
 it("reads typed coordinates and refuses anything off the globe or unfinished", () => {
   expect(parsePin(" 53,23 ", "-0.5")).toEqual({ latitude: 53.23, longitude: -0.5 });
@@ -17,4 +17,15 @@ it("sends coordinates for the owner only", () => {
   expect(others).not.toHaveProperty("latitude");
   expect(others).not.toHaveProperty("longitude");
   expect(locationInput.safeParse(others).success).toBe(true);
+});
+
+it("marks an existing pin for checking when the address changes, until it is saved again", () => {
+  const placed = { ...blankLocation(true), latitude: 1, longitude: 2 };
+  expect(pinState(placed)).toBe("placed");
+  expect(pinState(changedLocation(placed, { name: "New name" }))).toBe("placed");
+  const moved = changedLocation(placed, { city: "Elsewhere" });
+  expect(pinState(moved)).toBe("check");
+  expect(pinState({ ...moved, ...pinChange({ latitude: 1, longitude: 2 }) })).toBe("placed");
+  expect(pinState({ ...moved, ...pinChange(null) })).toBe("none");
+  expect(pinState(changedLocation(blankLocation(true), { city: "Elsewhere" }))).toBe("none");
 });

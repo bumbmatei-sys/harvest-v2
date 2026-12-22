@@ -17,7 +17,7 @@ async function save(user: string, extra: Record<string, unknown> = {}) {
     locations: [{ ...location, ...(id ? { id } : {}), ...extra }],
   });
   version = result.version;
-  const read = await readMinistryProfile(f.db, owner, tenant) as unknown as { locations: { id: string; latitude: number | null; longitude: number | null }[] };
+  const read = await readMinistryProfile(f.db, owner, tenant) as unknown as { locations: { id: string; latitude: number | null; longitude: number | null; pinCheck: boolean }[] };
   id = read.locations[0].id;
   return read.locations[0];
 }
@@ -58,14 +58,27 @@ it("lets only the owner set or move a pin, in the service and in the database", 
   expect(await save(admin)).toMatchObject({ latitude: 10, longitude: 20 });
   expect(await save(admin, { latitude: 10, longitude: 20 })).toMatchObject({ latitude: 10, longitude: 20 });
   await expect(save(admin, { latitude: 10.5, longitude: 20 })).rejects.toMatchObject({ status: 404 });
-  // An admin who moves the address drops the old pin instead of leaving it on the previous place.
-  expect(await save(admin, { address1: "9 Moved Street", latitude: 10, longitude: 20 })).toMatchObject({ latitude: null, longitude: null });
+  await expect(save(admin, { confirmPin: true })).rejects.toMatchObject({ status: 404 });
+});
+
+it("hides the pin after a new address until the owner confirms or moves it", async () => {
+  expect(await save(owner, { latitude: 10, longitude: 20 })).toMatchObject({ pinCheck: false });
+  // Whoever changes the address, the old pin is flagged, not shown and not lost.
+  expect(await save(admin, { address1: "9 Moved Street" })).toMatchObject({ latitude: 10, longitude: 20, pinCheck: true });
+  await expect(withTenant(f.db, admin, tenant, "workspace:read", tx => tx.execute(
+    sql`update public.ministry_locations set pin_check = false where tenant_id = ${tenant}::uuid`))).rejects.toThrow();
+  // Saving again without looking changes nothing; confirming clears it.
+  expect(await save(owner, { address1: "9 Moved Street", latitude: 10, longitude: 20 })).toMatchObject({ pinCheck: true });
+  expect(await save(owner, { address1: "9 Moved Street", latitude: 10, longitude: 20, confirmPin: true })).toMatchObject({ pinCheck: false });
+  expect(await save(owner, { address1: "10 Moved Street", confirmPin: true })).toMatchObject({ pinCheck: false });
+  expect(await save(owner, { address1: "11 Moved Street" })).toMatchObject({ pinCheck: true });
+  expect(await save(owner, { address1: "12 Moved Street", latitude: 11, longitude: 21 })).toMatchObject({ pinCheck: false });
 });
 
 it("never puts coordinates on the public ministry page or in a member's read", async () => {
   await save(owner, { latitude: 10, longitude: 20 });
   const page = await publicMinistryProfile(f.db, tenant);
   expect(page.locations).toHaveLength(1);
-  expect(JSON.stringify(page)).not.toMatch(/latitude|longitude/);
+  expect(JSON.stringify(page)).not.toMatch(/latitude|longitude|pin_?check/i);
   expect(JSON.stringify(await readMinistryProfile(f.db, member, tenant))).not.toMatch(/latitude|longitude/);
 });
