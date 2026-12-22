@@ -13294,6 +13294,21 @@
     "save": "Save pin"
   },
   "MinisterProfile": {
+    "web": {
+      "title": "Public web page",
+      "address": "Address",
+      "saveAddress": "Save address",
+      "on": "Show on the web",
+      "confirmTitle": "Put your profile on the web?",
+      "confirmBody": "Anyone with the link can see it without signing in. Your photo, email and phone are not shown.",
+      "confirm": "Turn on",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "locked": "This address can't change now.",
+      "taken": "That address isn't available.",
+      "invalid": "Use 3 to 30 letters, numbers or hyphens.",
+      "failed": "Couldn't save. Try again."
+    },
     "title": "Minister profile",
     "visibility": "Who can see it",
     "visibilities": {
