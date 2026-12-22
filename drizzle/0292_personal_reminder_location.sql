@@ -1,0 +1,2 @@
+ALTER TABLE "personal_reminders" ADD COLUMN "location" text;--> statement-breakpoint
+ALTER TABLE "personal_reminders" ADD CONSTRAINT "personal_reminders_location" CHECK ("personal_reminders"."location" is null or char_length("personal_reminders"."location") between 1 and 200);

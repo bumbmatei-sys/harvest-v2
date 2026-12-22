@@ -64,7 +64,7 @@ export function PersonalCalendar() {
   const items = useMemo<CalendarItem[]>(() => data && data !== "error" ? sortItems([
     ...data.events.map((event): CalendarItem => ({ key: `event:${event.id}`, kind: "event", title: event.title, day: localDay(event.startsAt), time: localTime(event.startsAt), place: event.location, href: event.href })),
     ...data.prayers.map((prayer): CalendarItem => ({ key: `prayer:${prayer.id}`, kind: "prayer", title: prayer.title, day: prayer.day, time: null, place: null, href: "/account/prayer" })),
-    ...data.reminders.map((reminder): CalendarItem => ({ key: `reminder:${reminder.id}`, kind: "reminder", title: reminder.title, day: reminder.dueOn, time: reminder.dueTime, place: null, id: reminder.id, version: reminder.version, done: !!reminder.doneAt })),
+    ...data.reminders.map((reminder): CalendarItem => ({ key: `reminder:${reminder.id}`, kind: "reminder", title: reminder.title, day: reminder.dueOn, time: reminder.dueTime, place: reminder.location, id: reminder.id, version: reminder.version, done: !!reminder.doneAt })),
   ]) : [], [data]);
   if (!day || !today) return <div className="space-y-4" aria-busy="true"><Skeleton className="h-10 w-full" /><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
 
@@ -85,7 +85,7 @@ export function PersonalCalendar() {
   async function create(form: FormData) {
     const dueTime = String(form.get("time") ?? ""), dueOn = String(form.get("date") ?? "");
     if (!isDay(dueOn)) return;
-    if (await write({ action: "create", title: String(form.get("title") ?? "").trim(), dueOn, dueTime: dueTime || null })) { setDay(dueOn); setAdding(false); }
+    if (await write({ action: "create", title: String(form.get("title") ?? "").trim(), dueOn, dueTime: dueTime || null, location: String(form.get("location") ?? "") })) { setDay(dueOn); setAdding(false); }
   }
   const chips = (["day", "week"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: view === id, onSelect: () => setView(id) }));
   const round = "size-11 rounded-full text-muted-foreground";
@@ -144,7 +144,7 @@ export function PersonalCalendar() {
     <PhoneSheet open={!!open} onOpenChange={(next) => { if (!next && !busy) { setOpenKey(null); setError(""); } }}>
       {open && <PhoneSheetContent title={open.title} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-detail>
         <div className="flex flex-col gap-3 pb-2">
-          <SheetPanel><p className="text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), open.time].filter(Boolean).join(" · ")}</p></SheetPanel>
+          <SheetPanel><p className="text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), open.time].filter(Boolean).join(" · ")}</p>{open.place && <p className="text-muted-foreground break-words text-[13px]">{open.place}</p>}</SheetPanel>
           <p className="text-muted-foreground text-xs">{t("private")}</p>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="button" disabled={busy} className={sheetPrimary}
@@ -165,6 +165,7 @@ export function PersonalCalendar() {
             <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={day} /></Field>
             <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("timeOptional")}</FieldLabel><Input id="cal-time" name="time" type="time" /></Field>
           </div>
+          <Field className="gap-1.5"><FieldLabel htmlFor="cal-place">{t("locationOptional")}</FieldLabel><Input id="cal-place" name="location" maxLength={200} autoComplete="off" /></Field>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <p className="text-muted-foreground text-xs">{t("private")}</p>
           <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t("addToCalendar")}</Button>

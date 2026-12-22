@@ -59,7 +59,7 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: text => expect(JSON.parse(text)).toEqual({ reminders: [], prayers: [], events: [] }) },
   { path: "/api/account/reminders", method: "POST", ...account, tables: [personalReminders],
     prepare: () => ({ body: { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24" } }),
-    verify: text => expect(JSON.parse(text)).toMatchObject({ title: "Synthetic reminder", dueOn: "2026-12-24", dueTime: null, version: 1 }) },
+    verify: text => expect(JSON.parse(text)).toMatchObject({ title: "Synthetic reminder", dueOn: "2026-12-24", dueTime: null, location: null, version: 1 }) },
   { path: "/api/account/notes", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ folders: [], notes: [] }) },
   { path: "/api/account/notes", method: "POST", ...account, tables: [personalNotes],

@@ -5893,12 +5893,14 @@ export const personalReminders = pgTable("personal_reminders", {
   title: text("title").notNull(),
   dueOn: date("due_on", { mode: "string" }).notNull(),
   dueTime: text("due_time"),
+  location: text("location"),
   doneAt: timestamp("done_at", { withTimezone: true }),
   version: integer("version").default(1).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [primaryKey({ columns: [t.userId, t.id] }), index("personal_reminders_user_due_idx").on(t.userId, t.dueOn),
-  check("personal_reminders_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_reminders_time", sql`${t.dueTime} is null or ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`)]);
+  check("personal_reminders_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_reminders_time", sql`${t.dueTime} is null or ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("personal_reminders_location", sql`${t.location} is null or char_length(${t.location}) between 1 and 200`)]);
 // Saved personal items. Exactly one generated key links each pin to its owner's source row.
 export const personalPins = pgTable("personal_pins", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
