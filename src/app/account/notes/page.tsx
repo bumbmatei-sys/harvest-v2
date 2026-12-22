@@ -16,6 +16,8 @@ import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,8 +49,8 @@ export default async function MyNotes() {
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "notes", signedIn: true, name: session.user.name, returnTo: "/account/notes", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     {/* Phones: the reference's list with the person's own notes and lesson notes. */}
     <div className="lg:hidden" data-my-notes-phone=""><NotesList rows={rows} folders={own.folders} /></div>
     <div className="space-y-6 max-lg:hidden">
