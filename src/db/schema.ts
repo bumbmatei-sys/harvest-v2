@@ -5938,3 +5938,10 @@ export const ministryPlanChanges = pgTable("ministry_plan_changes", {
 }, (t) => [index("ministry_plan_changes_tenant_idx").on(t.tenantId, t.createdAt),
   check("ministry_plan_change_from", sql`${t.fromPlan} in ('free', 'starter', 'pro', 'organization')`),
   check("ministry_plan_change_to", sql`${t.toPlan} in ('free', 'starter', 'pro', 'organization')`)]);
+
+/** A person's one home church (0291): private to them. Rows are written only by `home_church_set()`, which checks they may choose that church. */
+export const homeChurches = pgTable("home_churches", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("home_churches_tenant_idx").on(t.tenantId)]);
