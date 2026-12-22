@@ -36,8 +36,8 @@ function ShowRow({ part, checked, disabled, onChange }: { part: string; checked:
 
 /**
  * Ministry details → Church profile: exactly what the public church profile shows, each part with its own "Show on profile" switch (the name is always shown
- * once published). A part filled for the first time starts shown, except the pastor, email and phone; a choice already stored is never changed for the
- * person. The address and its map pin are the primary location's, typed once there. Saves by itself.
+ * once published). Before publication a part filled for the first time starts shown, except the pastor, email and phone; after it, and for a choice already
+ * stored, nothing changes by itself. The address and its map pin are the primary location's, typed once there. Saves by itself.
  */
 export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId: string; name: string; role: string }; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.church"), shared = useTranslations("SettingsScreens.ministry"), images = useTranslations("MinistryPage.images"), router = useRouter(), request = useRequest(), owner = ministry.role === "owner";
@@ -52,8 +52,8 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
   if (page.state.status === "error") return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{shared("loadFailed")} <Button type="button" variant="link" onClick={page.reload}>{shared("retry")}</Button></AlertDescription></Alert>;
   const { draft, read, conflict, imageUrls } = page.state;
   const place = draft.locations.find((location) => location.primary) ?? draft.locations[0];
-  /** Never chosen before: the first value typed here starts shown. */
-  const fresh = (field: string) => !read.settings[field];
+  /** Never chosen before, on a profile that is not published: the first value here starts shown. On a published one nothing becomes public by itself. */
+  const fresh = (field: string) => !draft.published && !read.settings[field];
   const type = (field: "website" | "tradition", value: string, now = false) =>
     page.setText(field, { value, ...(fresh(field) && !draft.text[field].value.trim() && value.trim() ? { visibility: "public" as const } : {}) }, now);
   const visible = (field: TextField, on: boolean) => page.setText(field, { visibility: on ? "public" : "staff" }, true);

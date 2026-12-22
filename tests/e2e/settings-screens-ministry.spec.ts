@@ -314,6 +314,11 @@ test("church profile: what is switched on is on the church page, what is off is 
   await audit(page, "church-profile", "light");
   await page.goto(`/account/churches/${tenant}`);
   await shown(page.locator("[data-church-page]"));
+  // On a published profile a part filled for the first time stays off until it is switched on.
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("combobox", { name: "Denomination" }).selectOption("Baptist");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.tradition).toEqual({ value: "Baptist", visibility: "staff" });
+  await expect(content(page).getByRole("switch", { name: "Show on profile: denomination" })).not.toBeChecked();
   // Switching a part off takes it off the page.
   await open(page, tenant, "ministry/church");
   await content(page).getByRole("switch", { name: "Show on profile: pastor" }).click();
