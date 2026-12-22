@@ -1,14 +1,14 @@
 /** Harvest-owned composition, no kit code of its own. The unified menu opens the shared account and switcher bottom sheets (phone-header); the earlier menu keeps its full-screen list (profile-block2 head, list-block2 rows through SettingsList, PhoneDetailHeader). Notes: docs/ui-sources.md. */
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bell, BookOpen, Bookmark, Church, CircleHelp, GraduationCap, LogOut, MessagesSquare, NotebookPen, Plus, Receipt, Palette, ShieldCheck, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
 import { ownsMinistry } from "@/lib/ministry-landing";
-import type { SwitcherMinistry } from "@/lib/ministry-switcher";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { AccountSheet, ProfileAvatar, SwitcherSheet } from "./phone-header";
+import { useMyMinistries } from "./use-my-ministries";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SettingsList, type SettingsListGroup } from "@/components/settings/settings-list";
 import { PhoneDetailHeader } from "./detail-header";
@@ -23,16 +23,8 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) 
  */
 export function FreeAccountMenu({ signedIn, name, returnTo, initial = true }: { signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
   const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [open, setOpen] = useState(false), [error, setError] = useState(false), [switching, setSwitching] = useState(false);
-  // Which ministry rows to offer: asked once when the menu opens (the list is the person's own memberships). Owners are not offered a second ministry (17 Dec 2026).
-  const [places, setPlaces] = useState<SwitcherMinistry[] | null>(null);
-  useEffect(() => {
-    if (!(open || switching) || !signedIn || places) return;
-    let live = true;
-    fetch("/api/workspaces", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)).then((list: unknown) => {
-      if (live && Array.isArray(list)) setPlaces(list as SwitcherMinistry[]);
-    }).catch(() => undefined);
-    return () => { live = false; };
-  }, [open, switching, signedIn, places]);
+  // Which ministry rows to offer and the switcher's list: asked once, when a sheet first opens. Owners are not offered a second ministry (17 Dec 2026).
+  const { ministries: places, failed, retry } = useMyMinistries((open || switching) && signedIn);
   const icon = <UserRound aria-hidden="true" className="size-[18px]" />;
   if (!signedIn) return <PhoneRoundButton asChild label={t("signIn")} data-free-account="">
     <Link href={`/sign-in?next=${encodeURIComponent(returnTo)}`} prefetch={false}>{icon}</Link>
@@ -75,7 +67,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true }: { 
   if (initial) return <>
     <PhoneRoundButton plain label={t("account")} data-free-account="" aria-haspopup="dialog" onClick={() => setOpen(true)}>{name ? <ProfileAvatar name={name} size="header" online /> : icon}</PhoneRoundButton>
     <AccountSheet open={open} onClose={() => setOpen(false)} onSwitch={() => { setOpen(false); setSwitching(true); }} name={name || t("personalAccount")} busy={busy} error={error ? t("signOutFailed") : undefined} onSignOut={() => void signOut()} />
-    <SwitcherSheet open={switching} onClose={() => setSwitching(false)} name={name ?? ""} ministries={places ?? []} />
+    <SwitcherSheet open={switching} onClose={() => setSwitching(false)} name={name ?? ""} ministries={places} failed={failed} onRetry={retry} />
   </>;
   return <Sheet open={open} onOpenChange={setOpen}>
     <PhoneRoundButton plain label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{icon}</PhoneRoundButton>

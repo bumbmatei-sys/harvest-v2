@@ -41,7 +41,7 @@ export function FreePhoneHeader(props: FreePhoneProps) {
   </div>;
   const model = resolveCompactPhone({ mode: "personal", nav, search });
   const active = model.active ?? null, group = [...model.fixed, ...model.tools].find((item) => item.id === active);
-  // The open app's own label .
+  // The open app's own label.
   const drawn = personalApps(model, props.returnTo, props.apps);
   // A screen outside the menu's own pages (Churches, Prayer, Calendar, Connect) is named by the app it belongs to, so the header is never just the arrow.
   const label = [...drawn.fixed, ...drawn.apps].find((app) => app.id === active)?.label ?? active ?? [...drawn.fixed, ...drawn.apps].find((app) => app.active)?.label;

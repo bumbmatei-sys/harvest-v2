@@ -174,6 +174,19 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   const hub = member.locator("[data-preferences-hub]");
   for (const [name, href] of [["Profile", "/account/profile"], ["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Purchases and receipts", "/account/purchases"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"], ["Delete account", "/account/delete"]] as const)
     await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
+  // While the list of ministries fails, the switcher says so and claims nothing about having none; Try again reads it.
+  const before = errors.length;
+  await member.route("**/api/workspaces", (route) => route.fulfill({ status: 500, json: { error: "synthetic" } }));
+  await member.goto("/account/welcome");
+  await (await openAccountMenu(member)).getByRole("button", { name: /^Switch ministry/ }).click();
+  const failing = member.locator("[data-phone-switcher]");
+  await expect(failing.getByRole("alert")).toHaveText("Could not load your ministries.");
+  await expect(failing.getByRole("link", { name: /Start a ministry/ })).toHaveCount(0);
+  await member.unroute("**/api/workspaces");
+  // The browser logs the one failure made here; it is the only new entry, and it is taken out again.
+  expect(errors.splice(before)).toEqual([expect.stringContaining("500 (Internal Server Error)")]);
+  await failing.getByRole("button", { name: "Try again" }).click();
+  await expect(failing.getByRole("link", { name: /Start a ministry/ })).toBeVisible();
   await member.goto("/account/welcome");
   await (await openAccountMenu(member)).getByRole("button", { name: /^Switch ministry/ }).click();
   await expect(member.locator("[data-phone-switcher]").getByRole("link", { name: /Start a ministry/ })).toContainText("Set up a ministry");
