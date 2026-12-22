@@ -16,7 +16,7 @@ import { bioPath, handleProblem } from "@/lib/link-in-bio";
 type Address = { handle: string | null; locked: boolean; webPage: boolean };
 
 /** The person's own page on the open web: an address, and a switch that is off until they confirm it. */
-export function PublicWebPage({ initial, publicProfile }: { initial: Address; publicProfile: boolean }) {
+export function PublicWebPage({ initial, publicProfile, linkBase }: { initial: Address; publicProfile: boolean; linkBase: string }) {
   const t = useTranslations("MinisterProfile"), router = useRouter(), hydrated = useHydrated();
   const [address, setAddress] = useState(initial), [handle, setHandle] = useState(initial.handle ?? "");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [asking, setAsking] = useState(false), [copied, setCopied] = useState(false);
@@ -41,7 +41,7 @@ export function PublicWebPage({ initial, publicProfile }: { initial: Address; pu
     void send("/api/account/public-address", { handle: value });
   }
   async function copy() {
-    await navigator.clipboard.writeText(`${location.origin}${bioPath(address.handle!)}`);
+    await navigator.clipboard.writeText(`${linkBase}${encodeURIComponent(address.handle!)}`);
     setCopied(true);
   }
 
