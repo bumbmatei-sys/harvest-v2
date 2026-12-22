@@ -6,6 +6,7 @@ import { testDatabase } from "../database";
 import { changeMemberAccess, leaveMinistry } from "../../src/server/access";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { createWorkspace } from "../../src/server/workspaces";
+import { ownershipTransfer } from "../../src/server/ownership-transfer";
 
 vi.mock("server-only", () => ({}));
 // Last-owner protection under concurrency (U01-01). Migrations run as a non-superuser owner, as on staging and production, so definer row locks
@@ -30,6 +31,11 @@ async function twoOwners() {
 }
 const remove = (user: string) => deleteMyAccount(connection(), user, new Date(), { confirm: "DELETE" }, null);
 const owners = async (tenant: string) => (await f.admin.query("select user_id from workspace_members where tenant_id = $1 and role_id = 'owner'", [tenant])).rows.length;
+const failure = (result: PromiseSettledResult<unknown>) => {
+  let error = result.status === "rejected" ? result.reason as { code?: string; cause?: unknown } | undefined : undefined;
+  while (error?.cause) error = error.cause as { code?: string; cause?: unknown };
+  return error?.code ?? "";
+};
 const code = (result: PromiseSettledResult<unknown>) => result.status === "fulfilled" ? 200 : (result.reason as { status?: number }).status;
 
 it.each([
@@ -59,4 +65,28 @@ it.each([
   // The other gets an ordinary refusal (last owner, or no longer a member or an owner), never a database error.
   expect([403, 404, 409]).toContain(statuses.find((status) => status !== 200));
   expect(await owners(pair.tenant)).toBe(1);
+});
+
+// The other owner paths hold the ministry lock and then write rows that point at the deleting person's users row. Account deletion must take the
+// ministry lock before that row, or the two wait for each other (40P01). Repeated, because which one arrives first is not fixed.
+it("accepting an ownership offer while the sender deletes their account never deadlocks", async () => {
+  for (let round = 0; round < 10; round++) {
+    const pair = await twoOwners(), heir = `${pair.x}-heir`;
+    await f.admin.query("insert into users(id,name,email,email_verified) values ($1,$1,$2,true)", [heir, `${heir}@example.invalid`]);
+    await f.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values ($1,$2,'admin')", [pair.tenant, heir]);
+    const offer = await ownershipTransfer(connection(), pair.x, pair.tenant, { action: "offer", recipientUserId: heir });
+    const results = await Promise.allSettled([ownershipTransfer(connection(), heir, pair.tenant, { action: "accept", offerId: offer.id! }), remove(pair.x)]);
+    expect(results.map(failure), `round ${round}`).not.toContain("40P01");
+    expect(await owners(pair.tenant)).toBeGreaterThanOrEqual(1);
+  }
+});
+
+it("leaving a ministry while deleting the same account never deadlocks", async () => {
+  for (let round = 0; round < 10; round++) {
+    const pair = await twoOwners();
+    const results = await Promise.allSettled([leaveMinistry(connection(), pair.x, pair.tenant), remove(pair.x)]);
+    expect(results.map(failure), `round ${round}`).not.toContain("40P01");
+    expect(results[1].status).toBe("fulfilled");
+    expect(await owners(pair.tenant)).toBe(1);
+  }
 });
