@@ -12,6 +12,7 @@ import { SettingsUnsaved } from "@/components/settings/settings-unsaved";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
+import { navEntries, visibleTo } from "@/lib/navigation";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { ReferenceChrome } from "@/components/settings/settings-list";
@@ -105,7 +106,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "saved" && <PersonalLinksPanel kind="saved" />}
-          {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} onOpen={(key) => guard(() => onSection(key))} />}
+          {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} receiptsHref={receiptsHref(shell)} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "help" && !soon && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
@@ -123,4 +124,9 @@ function MinistryScreens({ ministry, screen, item, onOpen, onLeave }: { ministry
   if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} onLeave={onLeave} />;
   if (screen === "general") return <MinistryGeneralScreen ministry={ministry} />;
   return <MinistryDetailsPage ministry={ministry} onOpen={onOpen} />;
+}
+
+function receiptsHref(shell: SettingsShell) {
+  const entry = navEntries.find((item) => item.id === "receiptSettings");
+  return entry && shell.tenantId && visibleTo(entry, shell.role, shell.audience, shell.features) ? `/workspaces/${shell.tenantId}${entry.path}` : undefined;
 }

@@ -79,7 +79,7 @@ export const settingsScreens = {
   ministry: ["public", "branding", "locations", "general", "social"],
   help: ["faq", "start", "soon"],
   privacy: ["data"],
-  modules: ["crm", "social", "newsletter", "giving"],
+  modules: ["crm", "projects", "finance", "giving", "events", "communities", "courses", "store", "social", "publishing", "newsletter", "connect", "chat", "volunteers", "files", "website"],
   members: ["member", "invitations", "ownership"],
   ministries: ["membership"],
   connections: ["social", "network", "referrals"],

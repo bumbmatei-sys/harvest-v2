@@ -9,7 +9,7 @@ import { useRequest } from "@/hooks/use-request";
 type FileRow = { id: string; name: string; mime: string; size: number; status: string };
 /** Files already uploaded to the ministry's Harvest Storage (ready ones only). Used to attach a file to a doc and to choose a cover image. */
 export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = false, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; tenantId: string; title: string; imagesOnly?: boolean; onPick: (file: FileRow) => Promise<string | void> | void }) {
-  const t = useTranslations("Docs"), request = useRequest();
+  const t = useTranslations("FilePicker"), request = useRequest();
   const [rows, setRows] = useState<FileRow[] | null>(null), [error, setError] = useState("");
   useEffect(() => {
     if (!open) return;

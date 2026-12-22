@@ -328,11 +328,11 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
         { id: "preview", kind: "open" as const, icon: Eye, label: t("previewPage"), onSelect: () => setPreview(true) },
         ...(bio !== "error" ? [{ id: "editor", kind: "link" as const, icon: PenLine, label: t("editSections"), href: `/workspaces/${ministry.tenantId}/link-in-bio` }] : []),
       ] },
+      { id: "information", label: t("publicInformation"), rows: (["description", "website", ...(owner ? ["email", "phone"] as const : [])] as const).map(flag) },
       { id: "visible", label: t("visibleSections"), rows: soon(Eye, ["upcomingEvents", "giveButton", "coursesResources"]) },
       // Churches only, as in the reference: listing in a directory is not built; the locations are.
       ...(ministry.audience === "church" ? [{ id: "discovery", label: t("discovery"), rows: [...soon(Search, ["churchDirectory"]),
         { id: "locations", kind: "open" as const, icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") }] }] : []),
-      { id: "information", label: t("publicInformation"), rows: (["description", "website", ...(owner ? ["email", "phone"] as const : [])] as const).map(flag) },
     ]} />
     <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{bio !== "error" ? t("handleNote") : t("visibilityNote")}</p>
     <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={page.state.imageUrls.logo} cover={page.state.imageUrls.cover} />
