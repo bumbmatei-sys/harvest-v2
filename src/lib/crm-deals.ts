@@ -10,7 +10,6 @@ export const stageColors = ["neutral", "primary", "success", "warning", "destruc
 export type StageColor = typeof stageColors[number];
 export const STAGE_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 export const MAX_STAGES = 20;
-/** Stale deals and "today" are evaluated in this zone (the app has no per-workspace time zone yet). */
 
 export type Stage = { id: string; pipelineId: string; key: string; name: string; kind: StageKind; probability: number | null; color: StageColor; position: number; archivedAt: Date | string | null; version: number };
 export type Pipeline = { id: string; name: string; isDefault: boolean; position: number; archivedAt: Date | string | null; version: number; stages: Stage[] };

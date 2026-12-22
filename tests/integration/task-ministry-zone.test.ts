@@ -1,7 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
+vi.mock("server-only", () => ({}));
 import { users } from "../../src/db/schema";
-import { createWorkspace } from "../../src/server/workspaces";
+import { createWorkspace, updateWorkspaceTimeZone } from "../../src/server/workspaces";
+import { createCampaign } from "../../src/server/campaigns";
+import { createCampaignMilestone, createCampaignTask, getCampaignBoards } from "../../src/server/campaign-boards";
+import { getCampaignOverview } from "../../src/server/campaign-overview";
+import { zonedIsoDate } from "../../src/lib/time-zone";
 import { createTask, getTask, listTasks } from "../../src/server/crm-tasks";
 import { taskQuery, instantToZoned } from "../../src/lib/crm-tasks";
 
@@ -35,5 +40,26 @@ describe("tasks in the ministry's time zone", () => {
     expect(await titles("today")).toEqual(["Late"]);
     expect(await titles("overdue")).toEqual(["Early"]);
     expect(await titles("upcoming")).toEqual([]);
+  });
+});
+
+describe("campaign board dates are whole days of the ministry's", () => {
+  it("reads tasks and milestones back as the same day, counts overdue by the due time, and keeps the day when the zone changes", async () => {
+    const zone = "America/New_York", tenant = tenants[zone], me = owner(zone);
+    const campaign = (await createCampaign(fixture.db, me, tenant, { name: "Synthetic outreach", type: "local_outreach" }, `zone-${tenant}`)).id;
+    const today = zonedIsoDate(new Date(), zone);
+    await createCampaignTask(fixture.db, me, tenant, campaign, { board: "general", title: "Book the hall", dueDate: today });
+    const view = await createCampaignMilestone(fixture.db, me, tenant, campaign, { board: "general", title: "Launch", dueDate: "2027-12-30" });
+    expect(view.boards[0].tasks[0].dueDate).toBe(today);
+    expect(view.milestones[0].dueDate).toBe("2027-12-30");
+    // Due at the end of today in New York, so not overdue yet, whatever the UTC date is.
+    expect((await getCampaignOverview(fixture.db, me, tenant, campaign)).work.tasks.overdue).toBe(0);
+    for (const next of ["UTC", "Europe/Berlin"]) {
+      await updateWorkspaceTimeZone(fixture.db, me, tenant, { timeZone: next });
+      const moved = await getCampaignBoards(fixture.db, me, tenant, campaign);
+      expect(moved.milestones[0].dueDate, next).toBe("2027-12-30");
+      expect(moved.boards[0].tasks[0].dueDate, next).toBe(today);
+    }
+    await updateWorkspaceTimeZone(fixture.db, me, tenant, { timeZone: zone });
   });
 });

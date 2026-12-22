@@ -11,7 +11,7 @@ import {
 import { message, type MessageKey } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { ministryTimeZone } from "./ministry-time-zone";
-import { zonedStartOfDay } from "../lib/time-zone";
+import { zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
 import { withTenant } from "./tenancy";
 
 export type BoardTask = {
@@ -41,8 +41,9 @@ async function campaignBoardsOf(tx: Transaction, tenantId: string, campaignId: s
 
 const sharedStatus = (s: TaskStatus) => s === "todo" ? "open" : s;
 // A board date is a whole day of the ministry's: stored as its last minute there, so it turns overdue when the day ends and reads back as the same day.
-const dueAt = (day: string | null | undefined, timeZone: string) => day ? new Date(zonedStartOfDay(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)) + 1, timeZone).getTime() - 60_000) : null;
-const dueDay = (timeZone: string) => sql<string | null>`(${crmTasks.dueAt} at time zone ${sql.raw(`'${timeZone.replace(/[^A-Za-z0-9_+\-/]/g, "")}'`)})::date::text`;
+// Days are worked out here, never by name in the database, which may not know every zone name the runtime does.
+const dueAt = (day: string | null | undefined, timeZone: string) => day ? zonedEndOfDay(day, timeZone) : null;
+const dueDay = (at: Date | null, timeZone: string) => at ? zonedIsoDate(at, timeZone) : null;
 const activeWork = (milestone: boolean) => and(eq(crmTasks.isMilestone, milestone), isNull(crmTasks.archivedAt));
 
 /** The label the app shows for a board: "Whole campaign" for the campaign-wide board, otherwise the department's name. */
@@ -104,27 +105,27 @@ async function place(tx: Transaction, tenantId: string, board: string, status: T
 }
 
 async function viewOf(tx: Transaction, tenantId: string, campaignId: string, writable: boolean): Promise<CampaignBoardsView> {
-  const zoneDay = dueDay(await ministryTimeZone(tx, tenantId));
+  const timeZone = await ministryTimeZone(tx, tenantId);
   const allowed = await campaignBoardsOf(tx, tenantId, campaignId);
   const boards = await tx.select({ id: taskProjects.id, key: taskProjects.department }).from(taskProjects)
     .where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.campaignId, campaignId)));
   const keyOf = new Map(boards.map((board) => [board.id, board.key as BoardKey]));
   const tasks = await tx.select({
     id: crmTasks.id, boardId: crmTasks.projectId, status: crmTasks.status, position: crmTasks.boardPosition, title: crmTasks.title,
-    notes: crmTasks.body, assigneeId: crmTasks.assigneeUserId, assigneeName: users.name, dueDate: zoneDay, milestoneId: crmTasks.milestoneId,
+    notes: crmTasks.body, assigneeId: crmTasks.assigneeUserId, assigneeName: users.name, dueAt: crmTasks.dueAt, milestoneId: crmTasks.milestoneId,
     completedAt: crmTasks.completedAt, version: crmTasks.version, createdAt: crmTasks.createdAt, updatedAt: crmTasks.updatedAt,
   }).from(crmTasks).leftJoin(users, eq(users.id, crmTasks.assigneeUserId))
     .where(and(activeWork(false), eq(crmTasks.tenantId, tenantId), eq(crmTasks.campaignId, campaignId)))
     .orderBy(asc(crmTasks.boardPosition), asc(crmTasks.createdAt), asc(crmTasks.id));
   const view = (task: typeof tasks[number]): BoardTask => ({
     id: task.id, board: keyOf.get(task.boardId!) as BoardKey, status: task.status === "open" ? "todo" : task.status, position: task.position, title: task.title, notes: task.notes,
-    assigneeId: task.assigneeId, assigneeName: task.assigneeId ? (task.assigneeName?.trim() || null) : null, dueDate: task.dueDate, milestoneId: task.milestoneId,
+    assigneeId: task.assigneeId, assigneeName: task.assigneeId ? (task.assigneeName?.trim() || null) : null, dueDate: dueDay(task.dueAt, timeZone), milestoneId: task.milestoneId,
     completedAt: task.completedAt?.toISOString() ?? null, version: task.version, createdAt: task.createdAt.toISOString(), updatedAt: task.updatedAt.toISOString(),
   });
   const all = tasks.map(view).sort((a, b) => statusOrder(a.status) - statusOrder(b.status));
   const keys = boardKeys.filter((key) => allowed.includes(key) || boards.some((board) => board.key === key));
   const milestones = await tx.select().from(crmTasks).where(and(activeWork(true), eq(crmTasks.tenantId, tenantId), eq(crmTasks.campaignId, campaignId)))
-    .orderBy(sql`${zoneDay} asc nulls last`, asc(crmTasks.createdAt), asc(crmTasks.id));
+    .orderBy(sql`${crmTasks.dueAt} asc nulls last`, asc(crmTasks.createdAt), asc(crmTasks.id));
   const assignees = writable ? (await tx.execute<{ id: string; name: string }>(sql`select m.user_id as id, u.name from public.workspace_members m join public.users u on u.id = m.user_id
     where m.tenant_id = ${tenantId} and public.access_role(m.tenant_id, m.user_id, 'campaigns', m.role_id) in ('owner', 'admin', 'member') order by u.name, m.user_id`)).rows
     .map((row) => ({ id: row.id, name: row.name.trim() })) : [];
@@ -133,7 +134,7 @@ async function viewOf(tx: Transaction, tenantId: string, campaignId: string, wri
     boards: keys.map((key) => ({ key, tasks: all.filter((task) => task.board === key) })),
     milestones: milestones.map((row) => {
       const linked = all.filter((task) => task.milestoneId === row.id);
-      return { id: row.id, board: row.projectId ? keyOf.get(row.projectId) ?? null : null, title: row.title, dueDate: row.dueAt?.toISOString().slice(0, 10) ?? null, reached: row.completedAt !== null,
+      return { id: row.id, board: row.projectId ? keyOf.get(row.projectId) ?? null : null, title: row.title, dueDate: dueDay(row.dueAt, timeZone), reached: row.completedAt !== null,
         reachedAt: row.completedAt?.toISOString() ?? null, version: row.version, tasks: linked.length, tasksDone: linked.filter((task) => task.status === "done").length };
     }),
   };
@@ -269,12 +270,12 @@ export function deleteCampaignMilestone(db: Database, userId: string, workspace:
   });
 }
 
-/** Counts for the campaign dashboard. Overdue: not done and due before today (UTC). Progress is the share of tasks done, null with no tasks. */
+/** Counts for the campaign dashboard. Overdue: not done and past its due time (a whole-day date: once that day ends in the ministry's zone). Progress is the share of tasks done, null with no tasks. */
 export async function workSummaryOf(tx: Transaction, tenantId: string, campaignId: string): Promise<CampaignWorkSummary> {
   const [tasks] = await tx.select({
     total: count(), done: sql<number>`count(*) filter (where ${crmTasks.status} = 'done')`.mapWith(Number),
     inProgress: sql<number>`count(*) filter (where ${crmTasks.status} = 'in_progress')`.mapWith(Number),
-    overdue: sql<number>`count(*) filter (where ${crmTasks.status} <> 'done' and ${crmTasks.dueAt} < current_date)`.mapWith(Number),
+    overdue: sql<number>`count(*) filter (where ${crmTasks.status} <> 'done' and ${crmTasks.dueAt} < now())`.mapWith(Number),
   }).from(crmTasks).where(and(activeWork(false), eq(crmTasks.tenantId, tenantId), eq(crmTasks.campaignId, campaignId)));
   const [milestones] = await tx.select({ total: count(), reached: count(crmTasks.completedAt) }).from(crmTasks)
     .where(and(activeWork(true), eq(crmTasks.tenantId, tenantId), eq(crmTasks.campaignId, campaignId)));
