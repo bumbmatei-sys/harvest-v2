@@ -439,6 +439,8 @@ function dayBounds(now: Date, timeZone: string) {
   return { start: dayStart(today, timeZone), end: dayStart(dayAfter(today), timeZone) };
 }
 const notDone = ne(crmTasks.status, "done");
+/** A task of an archived project stays out of the lists, the calendar and reminders until the project is restored. */
+const liveProject = sql`not exists (select 1 from campaigns pc where pc.tenant_id = ${crmTasks.tenantId} and pc.id = ${crmTasks.campaignId} and pc.archived_at is not null)`;
 const prioritySort = sql`case ${crmTasks.priority} when 'high' then 3 when 'medium' then 2 when 'low' then 1 else 0 end`;
 const sortColumns = { due: crmTasks.dueAt, created: crmTasks.createdAt, updated: crmTasks.updatedAt, priority: prioritySort, title: sql`lower(${crmTasks.title})` };
 
@@ -474,7 +476,7 @@ function statusFilter(status: TaskQuery["status"]) {
 export function listTasks(db: Database, userId: string, workspace: string, query: TaskQuery, { limit = TASK_PAGE_SIZE }: { limit?: number } = {}) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const now = new Date(), members = await loadMembers(tx, tenantId);
-    const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt));
+    const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), liveProject);
     const where = and(base, statusFilter(query.status), ...await taskFilters(tx, userId, tenantId, query, members, now));
     const [{ total }] = await tx.select({ total: count() }).from(crmTasks).where(where);
     const [direction, key] = query.sort.startsWith("-") ? ["desc", query.sort.slice(1)] as const : ["asc", query.sort] as const;
@@ -493,7 +495,7 @@ export function listTasks(db: Database, userId: string, workspace: string, query
 export function taskBucketCounts(db: Database, userId: string, workspace: string, query: TaskQuery) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
     const now = new Date(), members = await loadMembers(tx, tenantId);
-    const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt));
+    const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), liveProject);
     const buckets = { today: { status: "open", due: "today" }, overdue: { status: "open", due: "overdue" }, upcoming: { status: "open", due: "upcoming" }, done: { status: "done", due: "" } } as const;
     const counts = { today: 0, overdue: 0, upcoming: 0, done: 0 };
     for (const key of Object.keys(buckets) as (keyof typeof buckets)[]) {
@@ -512,7 +514,7 @@ export function taskBucketCounts(db: Database, userId: string, workspace: string
 export function getTaskBoard(db: Database, userId: string, workspace: string, query: TaskBoardQuery) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const now = new Date(), members = await loadMembers(tx, tenantId);
-    const where = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), ...await taskFilters(tx, userId, tenantId, query, members, now));
+    const where = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), liveProject, ...await taskFilters(tx, userId, tenantId, query, members, now));
     const project = query.project !== "all" && query.project !== "none";
     const columns = [];
     for (const status of boardColumns) {
@@ -543,7 +545,7 @@ export function listTaskCalendar(db: Database, userId: string, workspace: string
     const rows = await tx.select({ id: crmTasks.id, title: crmTasks.title, status: crmTasks.status, dueAt: crmTasks.dueAt, priority: crmTasks.priority, repeat: crmTasks.repeat,
       campaignId: crmTasks.campaignId, isMilestone: crmTasks.isMilestone, projectId: crmTasks.projectId, projectColor: taskProjects.color })
       .from(crmTasks).leftJoin(taskProjects, and(eq(taskProjects.tenantId, crmTasks.tenantId), eq(taskProjects.id, crmTasks.projectId)))
-      .where(and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), gte(crmTasks.dueAt, start), lt(crmTasks.dueAt, end),
+      .where(and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), liveProject, gte(crmTasks.dueAt, start), lt(crmTasks.dueAt, end),
         query.scope === "mine" ? eq(crmTasks.assigneeUserId, userId) : undefined,
         query.campaign ? eq(crmTasks.campaignId, query.campaign) : undefined,
         query.project === "all" ? undefined : query.project === "none" ? isNull(crmTasks.projectId) : eq(crmTasks.projectId, query.project)))
@@ -648,7 +650,7 @@ async function generateDueNotifications(tx: Transaction, tenantId: string, userI
   ] as const) {
     if (!enabled) continue;
     const candidates = tx.select({ tenantId: crmTasks.tenantId, recipientUserId: crmTasks.assigneeUserId, taskId: crmTasks.id, dueAt: crmTasks.dueAt, kind: sql<string>`${kind}` })
-      .from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), sql`${crmTasks.status} <> 'done'`, isNull(crmTasks.archivedAt), window,
+      .from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), sql`${crmTasks.status} <> 'done'`, isNull(crmTasks.archivedAt), liveProject, window,
         // Skip tasks that already have this notice, so a backlog larger than the cap drains over repeated loads.
         sql`not exists (select 1 from crm_notifications n where n.tenant_id = ${crmTasks.tenantId} and n.task_id = ${crmTasks.id} and n.recipient_user_id = ${userId} and n.kind = ${kind} and n.due_at = ${crmTasks.dueAt})`))
       .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(200);
@@ -658,7 +660,7 @@ async function generateDueNotifications(tx: Transaction, tenantId: string, userI
 /** Due/overdue notices follow the task: completing, archiving, rescheduling or reassigning it hides them. */
 function visibleNotice(userId: string, preferences: NotificationPreferences) {
   const kinds = (["due", "overdue"] as const).filter((key) => preferences[key]).map((key) => `task_${key}` as const);
-  return or(eq(crmNotifications.kind, "task_assigned"), kinds.length ? and(inArray(crmNotifications.kind, kinds), notDone, isNull(crmTasks.archivedAt), eq(crmTasks.assigneeUserId, userId), eq(crmTasks.dueAt, crmNotifications.dueAt)) : undefined);
+  return and(liveProject, or(eq(crmNotifications.kind, "task_assigned"), kinds.length ? and(inArray(crmNotifications.kind, kinds), notDone, isNull(crmTasks.archivedAt), eq(crmTasks.assigneeUserId, userId), eq(crmTasks.dueAt, crmNotifications.dueAt)) : undefined));
 }
 const notificationTaskJoin = and(eq(crmTasks.tenantId, crmNotifications.tenantId), eq(crmTasks.id, crmNotifications.taskId));
 function ownVisibleNotifications(tenantId: string, userId: string, preferences: NotificationPreferences) {
@@ -697,7 +699,7 @@ export function listNotifications(db: Database, userId: string, workspace: strin
     const actors = actorIds.length ? await tx.select({ id: users.id, name: users.name, email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(and(eq(workspaceMembers.tenantId, tenantId), inArray(workspaceMembers.userId, actorIds))) : [];
     const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications).innerJoin(crmTasks, notificationTaskJoin).where(and(mine, isNull(crmNotifications.readAt)));
-    const [{ overdue }] = await tx.select({ overdue: count() }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), notDone, isNull(crmTasks.archivedAt), lt(crmTasks.dueAt, new Date())));
+    const [{ overdue }] = await tx.select({ overdue: count() }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), notDone, isNull(crmTasks.archivedAt), liveProject, lt(crmTasks.dueAt, new Date())));
     const taskItems = rows.map((row) => {
       const actor = actors.find((item) => item.id === row.actorUserId);
       return { ...row, actorName: actor ? actor.name || actor.email : null };
