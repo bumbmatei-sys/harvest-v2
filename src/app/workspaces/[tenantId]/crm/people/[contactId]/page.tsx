@@ -95,7 +95,8 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
             <ContactActions email={value("email")} phone={value("phone")} />
           </div>
         </div>
-        <div className="flex items-center gap-1 empty:hidden">
+        {/* Below lg both live elsewhere (the list star, the header •••), so the wrapper takes no space there. */}
+        <div className="flex items-center gap-1 max-lg:hidden">
           {/* The viewer's own star, as on the People list (wide screens; the phone stars from the list). */}
           <PersonStar tenantId={tenantId} contactId={contact.id} name={contact.name} starred={starred} className="max-lg:hidden" />
           {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu />}

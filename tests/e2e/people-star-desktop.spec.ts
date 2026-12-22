@@ -13,10 +13,31 @@ test("a person is starred from the desktop table and record", async ({ page }) =
   for (const name of ["Ana Dumitru", "Caleb Vasile"]) expect((await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers: { origin }, data: { name } })).ok()).toBe(true);
   await page.goto(`/workspaces/${tenant}/crm/people`);
   const table = page.getByRole("grid");
-  await table.getByRole("button", { name: "Star Ana Dumitru" }).click();
-  await expect(table.getByRole("button", { name: "Remove star from Ana Dumitru" })).toHaveAttribute("aria-pressed", "true");
+  // The star takes its own keys: Enter sets it and stays on the list (it does not open the record).
+  const reloaded = () => page.waitForResponse((response) => response.url().includes("/crm/people") && response.request().headers()["rsc"] === "1").then((response) => response.finished());
+  let refreshed = reloaded();
+  await table.getByRole("button", { name: "Star Ana Dumitru" }).press("Enter");
+  const star = table.getByRole("button", { name: "Remove star from Ana Dumitru" });
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await refreshed;
+  await expect(page).toHaveURL(/\/crm\/people$/);
+  refreshed = reloaded();
+  await star.press("Space");
+  await expect(table.getByRole("button", { name: "Star Ana Dumitru" })).toBeEnabled();
+  await refreshed;
+  refreshed = reloaded();
+  await table.getByRole("button", { name: "Star Ana Dumitru" }).press("Enter");
+  await expect(star).toBeEnabled();
+  // The page reloads its rows after a star; filtering before that would be undone by it.
+  await refreshed;
+  // The side pane button beside it keeps its keys too.
+  await table.getByRole("row", { name: /Caleb Vasile/ }).locator("[data-side-pane-open]").press("Enter");
+  await expect(page.locator("[data-side-pane]")).toContainText("Caleb Vasile");
+  await expect(page).toHaveURL(/\/crm\/people\?/);
+  await page.locator("[data-side-pane-close]").click();
   await page.screenshot({ path: `${dir}/desktop-star-list.png` });
   await page.getByRole("radio", { name: "Starred" }).click();
+  await expect(page).toHaveURL(/starred/);
   await expect(table).toContainText("Ana Dumitru");
   await expect(table).not.toContainText("Caleb Vasile");
   await table.getByRole("link", { name: /Ana Dumitru/ }).first().click();
