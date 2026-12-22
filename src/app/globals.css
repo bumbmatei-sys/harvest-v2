@@ -211,7 +211,8 @@
   /* The chip row scrolls sideways (so it clips vertically): its padding holds the 44px tap area of the 31px chips. */
   [data-unified-phone] nav:has(> [data-chip]) { padding-block: 7px; margin-block: -7px; }
   [data-unified-phone] [data-chip] { position: relative; }
-  [data-unified-phone] [data-chip]::after { content: ""; position: absolute; inset: -7px 0; }
+  /* -8px: the extension is measured inside the 1px border, so 31px + 14px would leave a 43px target. */
+  [data-unified-phone] [data-chip]::after { content: ""; position: absolute; inset: -8px 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { height: 31px; border-radius: 30px; padding: 0 12px; font-size: 12px; font-weight: 500; border: 1px solid var(--hv-chip-line); background: transparent; color: var(--hv-chip); box-shadow: none; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); }
   [data-unified-phone] nav:has(> [data-chip]) { column-gap: 7px; }

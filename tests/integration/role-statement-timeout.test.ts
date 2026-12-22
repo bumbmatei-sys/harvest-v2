@@ -6,7 +6,7 @@ import { testDatabase } from "../database";
 // describe sets up its database when it starts and closes it before the next one begins.
 describe("with a migrating role that can alter the logins", () => {
   let fixture: Awaited<ReturnType<typeof testDatabase>>;
-  beforeAll(async () => { fixture = await testDatabase(); }, 240_000);
+  beforeAll(async () => { fixture = await testDatabase({ migrationOwner: false }); }, 240_000);
   afterAll(async () => { await fixture?.close(); });
 
   it("bounds app statements at 20 s and worker statements at 60 s", async () => {

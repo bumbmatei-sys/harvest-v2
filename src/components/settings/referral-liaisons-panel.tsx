@@ -56,7 +56,7 @@ export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
     setData((current) => current && current !== "error" ? { ...current, liaisons: ids } : current); setChosen(new Set(ids));
     notify.success(t("saved"), { id: "referral-liaisons" });
   }
-  const names = candidates.filter((member) => chosen.has(member.userId)).map((member) => member.name ?? member.email);
+  const names = candidates.filter((member) => chosen.has(member.userId)).map((member) => member.name || member.email);
 
   return <div data-referral-liaisons-panel="">
     <p className="st-intro">{t("intro")}</p>
@@ -65,7 +65,7 @@ export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
       <div className="st-card">
         {candidates.length === 0 && <div className="st-empty"><h3>{t("noMatch")}</h3></div>}
         {candidates.map((member) => {
-          const on = chosen.has(member.userId), name = member.name ?? member.email;
+          const on = chosen.has(member.userId), name = member.name || member.email;
           return <button key={member.userId} type="button" className="st-item" aria-pressed={on} disabled={busy} data-liaison-candidate={member.email}
             onClick={() => setChosen((current) => { const next = new Set(current); if (on) next.delete(member.userId); else next.add(member.userId); return next; })}>
             <span className="st-tile"><span aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span></span>
