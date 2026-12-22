@@ -23,7 +23,7 @@ export function WebsiteHub({ rows, publicPage }: { rows: readonly WebsiteRow[]; 
     <h1 className="sr-only">{t("title")}</h1>
     <div {...phoneListSlot("lead")} className="relative min-w-0">
       <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-      <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[13px] ps-9" />
+      <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[13px] ps-10" />
     </div>
     {publicPage && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
       <PhoneMoreSheet title={t("title")} actions={[{ id: "view", label: t("viewPage"), icon: ExternalLink, href: publicPage, external: true }]} />
