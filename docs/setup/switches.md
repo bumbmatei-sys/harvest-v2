@@ -40,9 +40,15 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_UI_SHOWCASE` | unset | off unless `1` in development | off | off (refused by the code) | `/dev/ui` | – |
 | `HARVEST_WEB_VITALS` | unset | off | **on** | off | speed reports from real visits (`/api/vitals`) | a rate-limit rule before production |
 
+## Uploads
+
+| Switch | Local | Staging | Production | Effect |
+| --- | --- | --- | --- | --- |
+| `FILES_REQUIRE_SCAN_PRIVATE` | unset (tests set `false`) | unset (*founder to confirm*): private files whose scan was skipped are released | always required, whatever the variable says | when anything but `false`, a private file needs a clean scan before release. No malware scanner is wired |
+
 ## Intake, sending, money
 
-Each of these is also hard-off by a constant in the code where noted, so a variable alone cannot open it.
+Where live work is kept off by a constant, so that no variable can open it, the constant is named: `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `COMMUNITY_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK` (all `false`).
 
 | Switch | Local | Staging | Production | Opens | Waits for |
 | --- | --- | --- | --- | --- | --- |
@@ -55,8 +61,9 @@ Each of these is also hard-off by a constant in the code where noted, so a varia
 | `HARVEST_NEWSLETTER_WORKER_ENABLED`, `_AUTOMATIONS_WORKER_ENABLED`, `_CALLBACK_ENABLED`, `_DOMAIN_RECHECK_ENABLED`, `_RETENTION_ENABLED` | `1` in development or test | off (refused) | off (refused) | newsletter background jobs | newsletter activation |
 | `HARVEST_SOCIAL_PUBLISHER` | `test` | off | off | social publish, inbox and analytics jobs against the fake provider | provider activation |
 | `HARVEST_WEBHOOK_DELIVERY` + `HARVEST_WEBHOOK_SIGNING_KEY` | off | off (refused) | off unless `enabled` with a key (*founder to confirm absent*) | outgoing CRM webhooks | founder approval |
-| `HARVEST_SYNTHETIC_WEBHOOKS`, `HARVEST_SYNTHETIC_MINISTRY_PAYMENTS` | test only | off | off (refused) | fake callbacks and payments | payment provider choice |
-| `EMAIL_LIVE_STAGING` + `STAGING_REAL_EMAIL_ALLOWLIST` | – | real sign-in mail to listed addresses (*founder to confirm*) | ignored | staging sign-in mail | approved 12 Dec |
+| `HARVEST_SYNTHETIC_WEBHOOKS`, `HARVEST_SYNTHETIC_MINISTRY_PAYMENTS` | development or test only | off (refused) | off (refused) | fake callbacks and payments | payment provider choice |
+| `STAGING_REAL_EMAIL_ALLOWLIST` with `STAGING_REAL_EMAIL_FROM` and the `SEND_EMAIL` binding | – | real sign-in codes to the listed addresses (*founder to confirm* the list) | ignored | staging sign-in mail through Cloudflare | approved 12 Dec |
+| `EMAIL_LIVE_STAGING=1` with `EMAIL_STAGING_ALLOWLIST` | – | a second, separate transport to listed addresses (*founder to confirm* unset) | off (refused: staging only) | the staging email transport (`staging-email-transport.ts`) | founder approval |
 | `EMAIL_PROVIDER` | mock in browser tests | `resend` into the test mailbox by default | `resend` until set to `cloudflare` | who sends sign-in codes | founder, at cut-over |
 
 ## Background jobs and clean-ups (all off; nothing is scheduled)
@@ -77,11 +84,11 @@ Each of these is also hard-off by a constant in the code where noted, so a varia
 | `QA_PREVIEW_TOKEN` (test sign-in shortcut) | local test server, or a preview or staging Worker | the production Worker refuses to start |
 | `HARVEST_QA_SIGN_IN`, `QA_SIGN_IN_SECRET`, `QA_SIGN_IN_HELPER_SECRET` | a Vercel preview or a local test database | any Worker refuses to start; a production build answers 503 to sign-in |
 | `HARVEST_E2E_MOCK_EMAIL`, `HARVEST_E2E_MAILBOX` | browser tests | diagnostics and direct-add are closed |
-| `HARVEST_DEMO_SEED` (`npm run demo:seed`) | a loopback `harvest_test*` database | refused |
-| `npm run qa:preview-seed` | test, or the listed preview and staging database hosts | refused |
+| `HARVEST_DEMO_SEED` (`npm run demo:seed`; `HARVEST_DEMO_DEBUG` prints error detail) | a loopback `harvest_test*` database | refused |
+| `npm run qa:preview-seed` (`QA_PREVIEW_MEDIA=1` also uploads pictures to a loopback store) | test, or the listed preview and staging database hosts | refused |
 | `npm run qa:seed` | the listed preview database host | refused |
 
-Proven by `tests/unit/u01-production-refusals.test.ts`. Keys and secrets are not switches and are not listed here (`docs/setup/cloudflare-production.md`).
+Synthetic webhooks are refused the same way. Proven by `tests/unit/u01-production-refusals.test.ts`. Keys and secrets are not switches and are not listed here (`docs/setup/cloudflare-production.md`).
 
 ## Migrations
 

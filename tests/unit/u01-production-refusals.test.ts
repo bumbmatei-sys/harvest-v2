@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { demoSeedTarget } from "../../scripts/demo-ministry-gate";
-import { qaSeedDatabaseUrl } from "../../src/server/qa-database-allowlist";
+import { qaPreviewDatabases, qaSeedDatabaseUrl } from "../../src/server/qa-database-allowlist";
+import { readSyntheticConnections } from "../../src/server/webhooks/synthetic";
 import { qaPreviewTokenBinding, qaSeedTarget, qaShortcutNodeAccess } from "../../src/server/qa-preview-gate";
 import { assertQaSignInSafe, qaSignInMode, qaSignInSecrets } from "../../src/server/qa-sign-in-gate";
 import { e2eDiagnosticsOn } from "../../src/server/e2e-diagnostics";
@@ -26,8 +27,13 @@ describe("seed scripts refuse a production-like configuration", () => {
     expect(() => demoSeedTarget({ ...dev, ...change })).toThrow(/^(DEMO|QA)_SEED_/);
     expect(() => qaSeedTarget({ ...dev, ...change })).toThrow(/^QA_SEED_/);
   });
+  // The QA seed accepts only the listed preview database, so its accepted base is that one (no connection is made).
+  const preview = { ...dev, DATABASE_URL: `postgres://harvest_app:pw@${qaPreviewDatabases[0].directHost}/${qaPreviewDatabases[0].database}` };
+  it("the QA seed accepts its listed preview database without a production marker", () => {
+    expect(qaSeedDatabaseUrl(preview)).toBe(preview.DATABASE_URL);
+  });
   it.each(productionLike)("the QA seed refuses %o", (change) => {
-    expect(() => qaSeedDatabaseUrl({ ...dev, ...change })).toThrow("QA_SEED_INVALID_TARGET");
+    expect(() => qaSeedDatabaseUrl({ ...preview, ...change })).toThrow("QA_SEED_INVALID_TARGET");
   });
 });
 
@@ -58,5 +64,15 @@ describe("test sign-in refuses a production-like configuration", () => {
     for (const extra of [{ HARVEST_QA_SIGN_IN: "local" }, { QA_SIGN_IN_SECRET: "b".repeat(40) }, { QA_PREVIEW_TOKEN: "t".repeat(40) }]) {
       expect(() => readWorkerSettings({ ...base, ...extra })).toThrow("WORKER_CONFIGURATION_INVALID");
     }
+  });
+});
+
+describe("synthetic webhooks", () => {
+  const configured = { NODE_ENV: "test", HARVEST_SYNTHETIC_WEBHOOKS: JSON.stringify([{ id: "one", tenantId: "00000000-0000-4000-8000-000000000001", signingKey: "k".repeat(32) }]) };
+  it("are read by a test server, so the refusals below are not vacuous", () => {
+    expect(readSyntheticConnections(configured)).toHaveLength(1);
+  });
+  it.each([...productionLike.filter((change) => !("DATABASE_URL" in change)), { HARVEST_ENV: "staging" }])("are refused under %o", (change) => {
+    expect(readSyntheticConnections({ ...configured, ...change })).toEqual([]);
   });
 });
