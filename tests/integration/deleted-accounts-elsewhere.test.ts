@@ -9,22 +9,28 @@ import { acceptInvitation, inviteMember } from "@/server/access";
 import { deleteMyAccount } from "@/server/account-deletion";
 import { createDraft } from "@/server/campaign-wizard";
 import { acceptInvitation as acceptCampaignInvitation, inviteToDraft } from "@/server/campaign-wizard-invitations";
+import { createCampaign } from "@/server/campaigns";
+import { saveChatChannel, setChatChannelMembers } from "@/server/community-chat";
+import { publishIntakeForm, readIntakeManifest, submitIntake } from "@/server/connect-intake";
+import { consumeInvitation, dispatchInvitation, prepareInvitation } from "@/server/connect-invitations";
+import { createConnectLink, transitionConnectLink } from "@/server/connect-links";
 import { createCommunity, grantCommunityAccess } from "@/server/communities";
 import { rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "@/server/events";
 import { createCatalogItem, enrolInCatalogItem, setCatalogState } from "@/server/free-catalog";
 import { getBioPage, saveBioDraft, transitionBioPage } from "@/server/link-in-bio";
 import { rsvpPublicEvent, setEventPublicPage } from "@/server/public-events";
 import { withUser } from "@/server/tenancy";
-import { createWorkspace } from "@/server/workspaces";
+import { createWorkspace, putMember } from "@/server/workspaces";
 import { emptyBioDefinition } from "@/lib/link-in-bio";
 import { testDatabase } from "../database";
 
-// 0292. Accepting a ministry or campaign invitation, enrolling and answering an event could each wait for the person's account deletion and then write their row
+// 0292. Accepting a ministry or campaign invitation, a staff grant, a channel membership, enrolling and answering an event could each wait for the person's account deletion and then write their row
 // again. Restricted migration owner, separate connections. Synthetic data only.
 vi.mock("server-only", () => ({}));
 
 const owner = "elsewhere-owner", handle = "synthetic-elsewhere", course = "synthetic-elsewhere-course";
 let f: Awaited<ReturnType<typeof testDatabase>>;
+let ownerPool: Pool, campaign: string, channel: string;
 let pool: Pool, many: Awaited<ReturnType<typeof testDatabase>>["db"];
 let tenant: string, community: string, eventId: string, eventSlug: string, draftId: string, department: string;
 
@@ -32,6 +38,12 @@ beforeAll(async () => {
   vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
   vi.stubEnv("BETTER_AUTH_URL", "https://app.example.invalid");
   f = await testDatabase({ migrationOwner: true });
+  vi.stubEnv("NODE_ENV", "test");
+  vi.stubEnv("HARVEST_CONNECT_INTAKE", "synthetic");
+  vi.stubEnv("HARVEST_CONNECT_TEST_KEY", "a".repeat(64));
+  vi.stubEnv("DATABASE_URL", f.appURL);
+  // The operator's own connection for the staff grant: the shared admin client is busy holding the deletion's lock.
+  ownerPool = new Pool({ connectionString: f.admin.options.connectionString, max: 2 });
   pool = new Pool({ connectionString: f.appURL, max: 8 });
   many = drizzle(pool, { schema }) as typeof many;
   await f.db.insert(users).values({ id: owner, name: "Synthetic owner", email: owner + "@example.invalid", emailVerified: true });
@@ -60,15 +72,36 @@ beforeAll(async () => {
   const draft = (await createDraft(f.db, owner, tenant, { type: "conference" }, "synthetic-elsewhere-draft")).draft;
   draftId = draft.id;
   department = draft.departments[0];
+  campaign = (await createCampaign(f.db, owner, tenant, { name: "Synthetic campaign", type: "conference" }, "synthetic-elsewhere-campaign")).id;
+  await f.admin.query("update communities set chat_enabled = true where id = $1", [community]);
+  await saveChatChannel(f.db, owner, "synthetic-elsewhere-circle", null, { name: "Synthetic room" });
+  channel = (await f.admin.query("select id from community_channels where community_id = $1 and name = 'Synthetic room'", [community])).rows[0].id;
 }, 240_000);
 afterAll(async () => {
   await pool?.end();
+  await ownerPool?.end();
   vi.unstubAllEnvs();
   await f?.close();
 });
 
-const kinds = ["ministry invitation", "campaign invitation", "course enrolment", "public RSVP", "member RSVP"] as const;
+const kinds = ["ministry invitation", "campaign invitation", "staff grant", "channel membership", "account claim", "verified claim", "course enrolment", "public RSVP", "member RSVP"] as const;
 let serial = 0;
+const refused = (outcome: unknown) => { throw Object.assign(new Error(String(outcome)), { status: 409 }); };
+/** A verified guest with a sent account invitation, ready to claim it. The service already locks the account here; these cases keep it that way. Version 3 also links the response to a CRM person. */
+async function claim(person: string, email: string, version: "connect-intake-v2" | "connect-intake-v3") {
+  const form = await publishIntakeForm(f.db, owner, tenant, campaign, { name: "Synthetic form", notice: "Synthetic account invitation notice", retentionDays: 1,
+    purposes: ["account_communications"], definition: { kind: version, syntheticOnly: true, preferredName: false, followUpChannel: "email" } });
+  const link = await createConnectLink(f.db, owner, tenant, campaign, { formVersionId: form.id });
+  await transitionConnectLink(f.db, owner, tenant, campaign, link.id, { action: "publish" });
+  const manifest = (await readIntakeManifest(f.db, "qr", link.publicCode))!;
+  await f.admin.query("update connect_invitations set available_at = now() + interval '1 day' where status = 'queued'");
+  await submitIntake(f.db, "qr", link.publicCode, { submissionId: randomUUID(), receiptToken: manifest.receiptToken, stamp: manifest.stamp,
+    capability: manifest.capability, purposes: ["account_communications"], email });
+  let token = "";
+  await dispatchInvitation(f.db, async (mail) => { token = mail.token; });
+  const flow = await prepareInvitation(f.db, { token });
+  return { person, start: () => consumeInvitation(many, flow, { id: person, email, emailVerified: true }, { action: "confirm" }) };
+}
 /** A new person and the request of the given kind for them, ready to start. */
 async function prepare(kind: typeof kinds[number]): Promise<{ person: string; start: () => Promise<unknown> }> {
   const person = `elsewhere-person-${++serial}`, email = person + "@example.invalid";
@@ -83,6 +116,18 @@ async function prepare(kind: typeof kinds[number]): Promise<{ person: string; st
     await inviteToDraft(f.db, owner, tenant, draftId, { department, role: "member", email }, async (mail) => { link = mail.url; });
     return { person, start: () => acceptCampaignInvitation(many, person, { token: link.split("/").pop() }) };
   }
+  if (kind === "staff grant") return { person, start: async () => {
+    const { rows } = await ownerPool.query("select public.platform_staff_grant($1, 'reviewer', 'synthetic') as done", [person]);
+    if (!rows[0].done) refused("no account");
+  } };
+  if (kind === "channel membership") {
+    await grantCommunityAccess(f.db, owner, tenant, community, { userId: person });
+    return { person, start: async () => {
+      const result = await setChatChannelMembers(many, owner, "synthetic-elsewhere-circle", channel, { userIds: [person] });
+      if (result.outcome !== "ok") refused(result.outcome);
+    } };
+  }
+  if (kind === "account claim" || kind === "verified claim") return claim(person, email, kind === "account claim" ? "connect-intake-v2" : "connect-intake-v3");
   if (kind === "course enrolment") return { person, start: () => enrolInCatalogItem(many, person, course) };
   if (kind === "public RSVP") return { person, start: () => rsvpPublicEvent(many, person, handle, eventSlug, { state: "going" }) };
   await grantCommunityAccess(f.db, owner, tenant, community, { userId: person });
@@ -95,8 +140,12 @@ async function nothingLeft(person: string) {
     (select count(*)::int from campaign_draft_assignments where user_id = $1) as assignments,
     (select count(*)::int from catalog_enrolments where user_id = $1) as enrolments,
     (select count(*)::int from event_rsvps where user_id = $1) as rsvps,
+    (select count(*)::int from platform_staff where user_id = $1 and revoked_at is null) as staff,
+    (select count(*)::int from community_channel_members where user_id = $1) as channels,
+    (select count(*)::int from response_account_claims where user_id = $1) + (select count(*)::int from connect_response_subjects where user_id = $1)
+      + (select count(*)::int from connect_claim_completions where user_id = $1) as claims,
     (select count(*)::int from entitlements where user_id = $1 and revoked_at is null) as entitlements`, [person])).rows[0];
-  expect(row).toEqual({ members: 0, assignments: 0, enrolments: 0, rsvps: 0, entitlements: 0 });
+  expect(row).toEqual({ members: 0, assignments: 0, enrolments: 0, rsvps: 0, staff: 0, channels: 0, claims: 0, entitlements: 0 });
 }
 const faults = (results: PromiseSettledResult<unknown>[]) => results.flatMap((result) => {
   if (result.status === "fulfilled") return [];
@@ -140,5 +189,23 @@ it.each(kinds)("survives an account deletion at the same time as a %s", async (k
     const results = await Promise.allSettled(round < offsets.length ? [erase(), after(offset, start)] : [after(offset, erase), start()]);
     expect(faults(results), `round ${round}`).toEqual([]);
     await nothingLeft(person);
+  }
+});
+
+// The other person in an invitation: the inviter, whose account the acceptance's rows name.
+it("survives the inviter deleting their account while the invitation is accepted", async () => {
+  for (let round = 0; round < offsets.length * 2; round++) {
+    const inviter = `elsewhere-inviter-${++serial}`, person = `elsewhere-invitee-${serial}`;
+    await f.db.insert(users).values([inviter, person].map((id) => ({ id, name: "Synthetic " + id, email: id + "@example.invalid", emailVerified: true })));
+    await putMember(f.db, owner, tenant, inviter + "@example.invalid", "admin");
+    const invite = await inviteMember(f.db, inviter, tenant, { email: person + "@example.invalid", role: "collaborator", grants: { crm: "view" } });
+    const token = new URLSearchParams(new URL(invite.acceptUrl).hash.slice(1)).get("token")!;
+    const erase = () => deleteMyAccount(many, inviter, new Date(), { confirm: "DELETE" }, null);
+    const accept = () => acceptInvitation(many, person, token);
+    const offset = offsets[round % offsets.length];
+    const results = await Promise.allSettled(round < offsets.length ? [erase(), after(offset, accept)] : [after(offset, erase), accept()]);
+    expect(faults(results), `round ${round}`).toEqual([]);
+    expect(results[0].status, `round ${round}`).toBe("fulfilled");
+    await nothingLeft(inviter);
   }
 });
