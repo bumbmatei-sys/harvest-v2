@@ -96,8 +96,8 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await page.locator(`[data-day="${tomorrow}"]`).click();
   await expect(page.getByTestId("calendar-row").first().getByRole("img", { name: "Done" })).toBeVisible();
   await page.getByTestId("calendar-row").first().click();
-  await page.locator("[data-calendar-detail]").getByRole("button", { name: "Delete reminder" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete reminder" }).click();
+  await page.locator("[data-calendar-detail]").getByRole("button", { name: "Remove from calendar" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove from calendar" }).click();
   await expect(page.getByText("A free day")).toBeVisible();
   const api = await page.request.get(`/api/account/calendar?from=${today}&to=${tomorrow}`);
   expect(((await api.json()) as { reminders: { title: string }[] }).reminders.map((row) => row.title)).toEqual(["Call Paul Grant"]);

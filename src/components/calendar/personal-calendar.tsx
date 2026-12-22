@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
-import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary } from "@/components/personal/tool-screen";
+import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -103,11 +103,11 @@ export function PersonalCalendar() {
         {week.map((value) => {
           const has = items.some((item) => item.day === value), selected = value === day;
           return <button key={value} type="button" aria-pressed={selected} aria-label={fmt(value, { weekday: "long", month: "long", day: "numeric" })} data-day={value}
-            className={cn("flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-[13px] text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", selected ? "bg-[var(--hv-accent-text)] text-[var(--background)]" : "bg-[var(--hv-slot)]")}
+            className={cn("flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[13px] py-[9px] text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", selected ? "bg-[var(--hv-accent-text)] text-[var(--background)]" : "bg-[var(--hv-slot)]")}
             onClick={() => { setDay(value); setView("day"); }}>
             <span aria-hidden="true">{fmt(value, { weekday: "narrow" })}</span>
             <b className="text-sm" aria-hidden="true">{Number(value.slice(8))}</b>
-            <i aria-hidden="true" className={cn("size-[5px] rounded-full", has ? (selected ? "bg-[var(--background)]" : "bg-primary") : "bg-transparent")} />
+            <i aria-hidden="true" className={cn("size-[5px] rounded-full", has ? (selected ? "bg-[var(--background)]" : "bg-[color-mix(in_oklab,var(--primary)_65%,var(--hv-slot))]") : "bg-transparent")} />
           </button>;
         })}
       </div>
@@ -127,11 +127,12 @@ export function PersonalCalendar() {
       {open && <PhoneSheetContent title={open.title} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-detail>
         <div className="flex flex-col gap-3 pb-2">
           <SheetPanel><p className="text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), open.time].filter(Boolean).join(" · ")}</p></SheetPanel>
+          <p className="text-muted-foreground text-xs">{t("private")}</p>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="button" disabled={busy} className={sheetPrimary}
             onClick={async () => { if (await write({ action: "done", id: open.id, version: open.version, done: !open.done })) setOpenKey(null); }}>{open.done ? t("markNotDone") : t("markDone")}</Button>
-          <ConfirmDialog trigger={<Button type="button" variant="ghost" className="text-destructive h-12 w-full rounded-[13px] text-sm font-semibold">{t("deleteReminder")}</Button>}
-            title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("deleteReminder")} cancelLabel={t("cancel")}
+          <ConfirmDialog trigger={<Button type="button" variant="secondary" className={sheetSecondary}>{t("remove")}</Button>}
+            title={t("removeTitle")} description={t("removeDescription")} confirmLabel={t("remove")} cancelLabel={t("cancel")}
             onConfirm={async () => { if (!(await write({ action: "delete", id: open.id, version: open.version }))) return error || t("deleteFailed"); setOpenKey(null); }} />
         </div>
       </PhoneSheetContent>}
@@ -143,9 +144,10 @@ export function PersonalCalendar() {
           <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={day} /></Field>
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("time")}<span className="text-muted-foreground ms-1 text-xs font-normal">{t("optional")}</span></FieldLabel><Input id="cal-time" name="time" type="time" /></Field>
+            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("timeOptional")}</FieldLabel><Input id="cal-time" name="time" type="time" /></Field>
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+          <p className="text-muted-foreground text-xs">{t("private")}</p>
           <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t("addToCalendar")}</Button>
         </form>
       </PhoneSheetContent>}
