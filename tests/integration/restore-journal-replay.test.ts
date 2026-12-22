@@ -20,7 +20,7 @@ import { setContactRestriction } from "@/server/crm-restrictions";
 import { writeNote } from "@/server/personal-notes";
 import { openBatch } from "@/server/restore-journal/crypto";
 import { directoryStore, exportJournal } from "@/server/restore-journal/export";
-import { markRestoredCopy, replayJournal, rowsToReplay } from "@/server/restore-journal/replay";
+import { assertConnectionHost, markRestoredCopy, replayJournal, rowsToReplay } from "@/server/restore-journal/replay";
 import type { JournalBatch } from "@/server/restore-journal/crypto";
 import { createWorkspace, putMember } from "@/server/workspaces";
 import { testDatabase } from "../database";
@@ -186,6 +186,15 @@ it("refuses a database that has not been marked as a restored copy, changing not
   expect(await inCopy("select id from contacts where id = $1 and erased_at is null", [gone])).toHaveLength(1);
   // The live database is not marked either, and a moment in the future is not a restore point.
   await expect(onCopy((client) => markRestoredCopy(client, copyName, new Date(Date.now() + 60_000)))).rejects.toThrow("RESTORE_POINT_INVALID");
+});
+
+it("refuses a host that is not the one in the connection string: a restored branch keeps the database's name", () => {
+  const url = "postgresql://owner:secret@copy-host.example.invalid/neondb?sslmode=require";
+  expect(() => assertConnectionHost(url, "copy-host.example.invalid")).not.toThrow();
+  expect(() => assertConnectionHost(url, "COPY-HOST.example.invalid")).not.toThrow();
+  expect(() => assertConnectionHost(url, "live-host.example.invalid")).toThrow("WRONG_HOST");
+  // A query parameter can send the connection somewhere else than the address shows.
+  expect(() => assertConnectionHost(`${url}&host=live-host.example.invalid`, "copy-host.example.invalid")).toThrow("WRONG_HOST");
 });
 
 it("refuses a wrong database name and a database the application is connected to, before touching anything", async () => {

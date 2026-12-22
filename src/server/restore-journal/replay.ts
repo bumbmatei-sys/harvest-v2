@@ -26,6 +26,13 @@ type Outcome = "applied" | "absent" | "linked" | { blocked: string };
 type Held = (contact: string) => Promise<Outcome>;
 type Group = { ids: Set<string>; held: Held[] };
 
+/** A restored branch keeps the live database's name, so the operator also states the copy's host, read from where the copy
+ * was made, and it must be the one the connection string points at. */
+export function assertConnectionHost(connectionString: string, host: string) {
+  const url = new URL(connectionString);
+  if (url.searchParams.has("host") || url.hostname.toLowerCase() !== host.toLowerCase()) throw new Error("WRONG_HOST");
+}
+
 /** Refuses a database the operator did not name, or one the application or the worker is connected to: that one is in use. */
 async function refuseLiveDatabase(tx: Scope, database: string) {
   const [found] = (await tx.execute<{ name: string; connected: number }>(sql`select current_database() as name,
