@@ -775,6 +775,6 @@ export const settingsMembersShadcnSources = {
 
 /** Personal tool screens matched to the founder's navigation reference (22 Dec 2026): existing shadcn primitives and shared pieces only, no new kit item. */
 export const personalToolScreenShadcnSources = {
-  files: ["src/components/personal/tool-screen.tsx", "src/components/account/saved-phone.tsx", "src/components/prayer/prayer-screen.tsx", "src/components/churches/churches-screen.tsx", "src/components/calendar/personal-calendar.tsx"],
+  files: ["src/components/personal/tool-screen.tsx", "src/components/account/saved-phone.tsx", "src/components/prayer/prayer-screen.tsx", "src/components/churches/churches-screen.tsx", "src/components/calendar/personal-calendar.tsx", "src/components/notes/note-editor.tsx", "src/components/notes/notes-list.tsx"],
   pieces: { search: "ui/input-group", more: "PhoneMoreSheet", group: "ui/collapsible", rows: "AppTile over a plain list", sheet: "PhoneSheet over ui/sheet", resume: "ui/card", visit: "ui/field + ui/input", chips: "ChipRow" },
 } as const;

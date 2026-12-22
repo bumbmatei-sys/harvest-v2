@@ -1,0 +1,116 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+
+// Personal Notes: write on a full screen with the Docs editor, Markdown formats as it is typed, autosave, folders, pinning and delete. Synthetic data only.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+
+async function audit(page: Page, name: string, scope = "main") {
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+    await settleForAxe(page);
+    expect.soft(await smallTouchTargets(page, { scope, heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
+    const result = await new AxeBuilder({ page }).include(scope).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${mode} sideways`).toBe(true);
+    await page.screenshot({ path: `audit-shots/personal-${name}-390-${mode}.png`, caret: "initial" });
+  }
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.evaluate(() => { const root = document.documentElement; root.dataset.theme = "light"; root.classList.remove("dark"); });
+}
+type Note = { id: string; kind: string; title: string; body: string; pinned: boolean; folderId: string | null };
+const notes = async (page: Page) => (await (await page.request.get("/api/account/notes")).json()) as { notes: Note[]; folders: { id: string; name: string }[] };
+
+test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", async ({ page }) => {
+  test.setTimeout(600_000);
+  await mkdir("audit-shots", { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto("/account/notes");
+  const list = page.locator("[data-notes-list]");
+  await expect(list.getByText("No notes yet")).toBeVisible();
+
+  // A folder from the ••• sheet.
+  await list.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "New folder" }).click();
+  await page.getByLabel("Folder name").fill("Sermons");
+  await page.getByRole("button", { name: "Create folder" }).click();
+  await expect.poll(async () => (await notes(page)).folders.map((folder) => folder.name)).toEqual(["Sermons"]);
+
+  // Write: headings, lists, checklists and quotes format as they are typed.
+  await list.getByRole("button", { name: "New note" }).click();
+  const editor = page.locator("[data-note-editor]"), body = editor.getByRole("textbox", { name: "Note text" });
+  await editor.getByRole("textbox", { name: "Title" }).fill("Sunday sermon");
+  await editor.getByRole("textbox", { name: "Title" }).press("Enter");
+  await body.pressSequentially("# Faith\nHeard **today**.\n- first\nsecond\n\n[ ] pray\n\n> Walk by faith\n\nDone.");
+  await expect(body.getByRole("heading", { level: 1, name: "Faith" })).toBeVisible();
+  await expect(body.locator("strong")).toHaveText("today");
+  await expect(body.locator("ul li").first()).toContainText("first");
+  await expect(body.locator('[data-type="taskList"] li')).toContainText("pray");
+  await expect(body.locator("blockquote")).toContainText("Walk by faith");
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+  await expect.poll(async () => (await notes(page)).notes[0]?.body).toContain("Done.");
+  const saved = (await notes(page)).notes[0];
+  for (const part of ["# Faith", "**today**", "- first", "- second", "- [ ] pray", "> Walk by faith"]) expect(saved.body).toContain(part);
+  await expect(page).toHaveURL(new RegExp(`/account/notes/${saved.id}$`));
+  await audit(page, "note-editor");
+
+  // Pin it and file it; a reload keeps the text and its formatting.
+  await editor.getByRole("button", { name: "Note actions" }).click();
+  const actions = page.locator("[data-note-actions]");
+  await audit(page, "note-actions", "[data-note-actions]");
+  await actions.getByRole("button", { name: "Pin", exact: true }).click();
+  await editor.getByRole("button", { name: "Note actions" }).click();
+  await actions.getByRole("button", { name: "Sermons" }).click();
+  await expect.poll(async () => { const row = (await notes(page)).notes[0]; return [row.pinned, !!row.folderId]; }).toEqual([true, true]);
+  await page.reload();
+  await expect(body.getByRole("heading", { level: 1, name: "Faith" })).toBeVisible();
+  await expect(body.locator('[data-type="taskList"] li')).toContainText("pray");
+
+  // Back to the list: the row, Favorites and the folder; then delete.
+  await editor.getByRole("button", { name: "Back to notes" }).click();
+  await expect(page).toHaveURL(/\/account\/notes$/);
+  await list.getByRole("button", { name: "Favorites" }).click();
+  await expect(list.locator('[data-note-row="note"]')).toContainText("Sunday sermon");
+  await audit(page, "notes-list");
+  await list.locator('[data-note-row="note"]').click();
+  await editor.getByRole("button", { name: "Note actions" }).click();
+  await actions.getByRole("button", { name: "Delete note" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete note" }).click();
+  await expect(page).toHaveURL(/\/account\/notes$/);
+  await expect.poll(async () => (await notes(page)).notes.length).toBe(0);
+});
+
+test("Notes: a quick note keeps its exact text, and a conflict keeps both texts", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const post = async (data: object) => (await (await page.request.post("/api/account/notes", { data, headers: { Origin: new URL(page.url()).origin } })).json()) as { id: string; version: number };
+  await page.goto("/account/notes");
+  const typed = "* milk and *bread*\n-- signed, me\n# 1 priority\nsnake_case_name (two) <three>";
+  const quick = await post({ action: "note", title: "Quick", body: typed });
+  const editor = page.locator("[data-note-editor]"), body = editor.getByRole("textbox", { name: "Note text" });
+
+  // Pinning (a save without edits) leaves the text byte for byte.
+  await page.goto(`/account/notes/${quick.id}`);
+  await editor.getByRole("button", { name: "Note actions" }).click();
+  await page.locator("[data-note-actions]").getByRole("button", { name: "Pin", exact: true }).click();
+  await expect.poll(async () => (await notes(page)).notes[0]).toMatchObject({ pinned: true, body: typed });
+
+  // Another device saves first: this text is kept, and the person chooses.
+  await page.reload();
+  const current = (await notes(page)).notes[0] as Note & { version: number };
+  await post({ action: "save", id: quick.id, version: current.version, body: "Changed on the other device" });
+  await editor.getByRole("textbox", { name: "Title" }).fill("Mine");
+  await expect(editor.locator("[data-note-conflict]")).toBeVisible();
+  await audit(page, "note-conflict", "[data-note-editor]");
+  await expect(body).toContainText("milk");
+  await editor.getByRole("button", { name: "Keep both" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Keep both" }).click();
+  await expect.poll(async () => (await notes(page)).notes.map((note) => note.body).sort()).toEqual(["Changed on the other device", typed].sort());
+});
