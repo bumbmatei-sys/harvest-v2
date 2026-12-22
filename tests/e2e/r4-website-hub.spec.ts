@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
@@ -41,6 +42,7 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
   await expect(rows.nth(1)).toContainText("Link in BioDraft");
   await expect(rows.nth(2)).toContainText("Journal0 articles");
   await audit(page, "website");
+  await expectToolScreen(page, "Website");
 
   await main.getByRole("searchbox", { name: "Search website…" }).fill("journal");
   await expect(rows).toHaveCount(1);
