@@ -249,6 +249,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/feeds/communities/[file]` | GET | — |
 | `/api/feeds/social/[file]` | GET | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
+| `/api/health` | GET | — |
 | `/api/integrations/ads/webhook/[provider]` | POST | — |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | — |
 | `/api/integrations/social/posting-media/[token]` | GET, HEAD | — |
@@ -729,6 +730,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/feeds/communities/[file]` | GET | Private calendar addressed by a revocable bearer token |
 | `/api/feeds/social/[file]` | GET | Public feed file |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
+| `/api/health` | GET | Public, no sign-in: answers only whether the app reaches its database |
 | `/api/integrations/ads/webhook/[provider]` | POST | Signed provider callback |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | Published image visibility |
 | `/api/integrations/social/posting-media/[token]` | GET, HEAD | Signed provider media URL |
