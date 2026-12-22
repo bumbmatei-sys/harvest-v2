@@ -52,9 +52,9 @@ function PlanRow({ tenantId, onOpen }: { tenantId: string; onOpen: () => void })
  * Switch ministry (the person's ministries with a logo tile, role and member count, a check on the current one, then Personal app), in a ministry the plan row and a
  * disabled Upgrade, Settings and Sign out. On a phone a shade covers the page under the header; Escape and a tap outside close it.
  */
-export function AccountMenu({ email, name, ministries, selected, busy, container, onSignOut, onNavigate, side = "top", phone = false }: {
+export function AccountMenu({ email, name, ministries, selected, busy, container, onSignOut, onNavigate, side = "top", phone = false, face }: {
   email: string; name: string; ministries: readonly SwitcherMinistry[]; selected?: string; busy: boolean; container?: HTMLElement | null;
-  onSignOut: () => void; /** Runs before a navigation or Settings opens (closes the mobile sidebar). */ onNavigate?: () => void; side?: "top" | "bottom"; /** The phone header's avatar: round tile, shade under the header. */ phone?: boolean;
+  onSignOut: () => void; /** Runs before a navigation or Settings opens (closes the mobile sidebar). */ onNavigate?: () => void; side?: "top" | "bottom"; /** The phone header's avatar: round tile, shade under the header. */ phone?: boolean; /** Drawn in place of the plain initials (the phone headers' coloured avatar). */ face?: React.ReactNode;
 }) {
   const t = useTranslations("ComponentsAppShell"), menu = useTranslations("AccountMenu"), plans = useTranslations("Plans");
   const settings = useSettings();
@@ -77,7 +77,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className={cn("shrink-0 p-0", phone && "hover:bg-transparent aria-expanded:bg-transparent")}>
-          <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs [[data-unified-phone]_[data-phone-account]_&]:size-[34px] [[data-unified-phone]_[data-phone-account]_&]:border-0 [[data-unified-phone]_[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-unified-phone]_[data-phone-account]_&]:text-[15px] [[data-unified-phone]_[data-phone-account]_&]:font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
+          {face ?? <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs [[data-unified-phone]_[data-phone-account]_&]:size-[34px] [[data-unified-phone]_[data-phone-account]_&]:border-0 [[data-unified-phone]_[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-unified-phone]_[data-phone-account]_&]:text-[15px] [[data-unified-phone]_[data-phone-account]_&]:font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent sheetTitle={name} sheetSubtitle={menu("harvestAccount")} container={container ?? undefined} side={side} align="start" sideOffset={phone ? 4 : 8} collisionPadding={12} data-account-menu=""

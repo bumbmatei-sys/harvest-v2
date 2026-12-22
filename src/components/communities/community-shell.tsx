@@ -1,14 +1,16 @@
 /** Derived from Shadcn UI Kit item dashboard-shell4 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Community screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { ConnectIcon, CoursesIcon, EventsIcon, PeopleIcon, StoreIcon } from "@/lib/phone-icons";
+import { AppFrame } from "@/components/shell/app-frame";
 import * as React from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CalendarDays, Ellipsis, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, RadioTower, ShieldCheck, Trophy, Users } from "lucide-react";
+import { CalendarDays, Ellipsis, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, RadioTower, ShieldCheck, Trophy, Users, type LucideIcon } from "lucide-react";
 
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarInset } from "@/components/ui/sidebar";
 import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
 import { NotificationBell } from "@/components/communities/notification-bell";
 import { CommunityMenu } from "@/components/communities/community-menu";
@@ -31,6 +33,8 @@ import { HarvestLogo } from "@/components/brand/harvest-logo";
 const ChatUnreadContext = createContext<(count: number) => void>(() => {});
 export function useChatUnreadBadge() { return useContext(ChatUnreadContext); }
 
+/** The phone's rounded monochrome icons on the desktop rail, where the phone has one. */
+const railIcons: Partial<Record<string, React.ComponentType<{ className?: string }>>> = { chat: ConnectIcon, classroom: CoursesIcon, events: EventsIcon, products: StoreIcon, members: PeopleIcon };
 type Item = RailItem & { match?: string[] };
 /** Inside the ministry app (founder, 6 Dec 2026): the community's address under the ministry, where its member screens open in the ministry shell. */
 export type CommunityEmbed = { base: string };
@@ -85,7 +89,7 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
 
   if (embed) {
     // Chat and messages open in the community's own full-screen shell; the other sections are pills under the community's name.
-    const pills = items.filter((item) => item.href && !item.soon).map((item) => ({ id: item.id, href: item.href!, icon: item.icon, active: isActive(item),
+    const pills = items.filter((item) => item.href && !item.soon).map((item) => ({ id: item.id, href: item.href!, icon: item.icon as LucideIcon, active: isActive(item),
       label: item.badge && item.id !== "chat" ? `${label(item)} ${item.badge > 99 ? t("manyItems") : item.badge}` : label(item) }));
     return <CommunityEmbedScope slug={slug} base={embed.base}>
       <div className="space-y-4" data-community-embed-header="">
@@ -109,11 +113,11 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
   const sectionId = pathname.split("/")[3] ?? null;
   return (
     <CommunityPhoneProvider config={config}>
-    <SidebarProvider
+    <AppFrame
+      scroll={chatView ? false : "page"}
       open
       persist={false}
       data-community-dock=""
-      data-app-frame={chatView ? undefined : "page"}
       className={cn("min-h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] max-lg:[&:has([data-phone-fullscreen])_[data-community-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-phone-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-phone-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-inset]]:pb-0", chatView && "max-lg:[&:not(:has([data-community-chrome]))_[data-community-header]]:hidden [&:not(:has([data-community-chrome]))_[data-community-bar]]:hidden max-lg:[&:not(:has([data-community-chrome]))_[data-community-phone-header]]:hidden [&:not(:has([data-community-chrome]))_[data-community-phone-bar]]:hidden max-lg:[&:not(:has([data-community-chrome]))_[data-community-inset]]:pb-0")}
       style={
         {
@@ -124,8 +128,8 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
     >
       <a href="#community-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("skip")}</a>
       {/* The chat sizes itself to the screen under the header, so it keeps the plain rail without the inset margins. */}
-      <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: back.href, label: backLabel }}
-        labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
+      <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items.map((item) => ({ ...item, icon: railIcons[item.id] ?? item.icon }))} isActive={isActive} label={label} home={{ href: back.href, label: backLabel }}
+        labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), more: t("more"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
       <SidebarInset data-community-inset="" className="min-w-0 max-lg:overflow-x-clip lg:overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-surface=sunken]]:bg-muted lg:pb-0">
         {config && <PhoneHeader section={sectionId} />}
         <SiteHeader data-community-header="" className={config ? "max-lg:hidden" : undefined} title={name} subtitle={section ? label(section) : undefined}
@@ -147,7 +151,7 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
       </SidebarInset>
       {/* Phones (Eden 25; founder 11 Dec 2026, small like Instagram): a floating icon-only dock, Chat, Forum, Events, Messages and More for the other sections. */}
       {config ? <PhoneBar section={sectionId} /> : <CommunityDock items={items} isActive={isActive} label={label} />}
-    </SidebarProvider>
+    </AppFrame>
     </CommunityPhoneProvider>
   );
 }

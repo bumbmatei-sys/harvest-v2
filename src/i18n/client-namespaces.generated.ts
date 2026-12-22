@@ -14,7 +14,7 @@ export const scopeNamespaces = {
   "communities": ["CardPrice","CatalogPublic","CheckIn","CommunityChat","CommunityEditor.memberStatuses","CommunityEditor.roles","CommunityExtras","CommunityForum","CommunityJoinCard","CommunityLive","CommunityNotifications","CommunityPhone","CommunityPoints","CommunityProfile","CommunityScreens.members","CommunityScreens.moderation","CommunityShelf","CommunityShell","CommunitySupport","CommunityTakedown","CommunityUnsubscribe","ComponentsDataTable","EditHistory","Errors.communityQuestionsChanged","Errors.communityRulesChanged","Events","FreeApp","JoinDialog","Moderation","OfficeCalendar.month","Questions","Report","RichText","SocialPublish.planner","Volunteers.availability","Warnings","WaysToGive.public","WelcomeCard"],
   "connect": ["Intake","Invitations","SubjectRights"],
   "courses": ["Carousel","Catalog.structure","CatalogLanding","CatalogPhone","CatalogPublic","DiscoverScreens","FileViewer","FreeApp","FreeShell","ShareLink"],
-  "creators": ["Creator","DiscoverScreens","FreeShell","ShareLink"],
+  "creators": ["Creator","DiscoverScreens","FreeApp","FreeShell","ShareLink"],
   "dev": ["CommunityEditor.memberStatuses","CommunityEditor.roles","CommunityForum","CommunityProfile","CommunityScreens.members","CommunityTakedown","ComponentsCopyButton","ComponentsDataTable","ComponentsStatusTracker","Discover","Report","RichText","UiShowcase"],
   "discover": ["Carousel","Discover","DiscoverScreens","FreeApp","FreeShell"],
   "docs-print": [],

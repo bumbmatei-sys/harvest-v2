@@ -166,6 +166,8 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input::placeholder { color: var(--hv-search-ph); }
   /* The filter button inside the field and the ••• beside it are plain icons (no circle), 35px wide visually and 44px to tap. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round]::before { border-color: transparent; background: transparent; box-shadow: none; }
+  /* Header actions of a list (••• on Imports, the sources icon on Files) carry the same fill as every list's •••. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-round]::before { inset: 0; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
   /* The list as the reference's card: white, radius 15, the rows divided, a 40px tinted initial, 15px name and 12px caption. */
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] { background: transparent; border-radius: 0; }
@@ -400,6 +402,9 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-app-frame] [data-shell-header], [data-app-frame] [data-community-header] { border-bottom-width: 0; }
   [data-app-frame] [data-slot="sidebar-inset"] { margin: 10px 10px 10px 0; border: 0; border-radius: 20px; box-shadow: none; background: var(--background); }
   [data-app-frame="page"] [data-slot="sidebar-inset"] { overflow: clip; min-height: calc(100dvh - 20px); }
+  /* A page wrapper that asks for the whole screen fills the sheet instead, so a short page has no scrollbar. */
+  [data-app-frame="page"] [data-slot="sidebar-inset"] > * { min-height: 0; }
+  [data-app-frame="page"] [data-slot="sidebar-inset"] > div:only-child { flex: 1 0 auto; }
   [data-app-frame="page"]::after { content: ""; position: fixed; z-index: 30; top: 10px; right: 10px; bottom: 10px; left: var(--sidebar-width); border-radius: 20px;
     box-shadow: 0 0 0 20px var(--hv-header); clip-path: inset(-20px -20px -20px 0); pointer-events: none; }
 }
