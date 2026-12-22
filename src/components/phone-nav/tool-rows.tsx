@@ -26,7 +26,10 @@ export type ToolRow = {
   end?: ReactNode;
   /** A control of the row's own, in the chevron's place. */
   actions?: ReactNode;
-  /** The row's other actions: a long press (or the keyboard context key) opens them in the sheet, so the row itself ends in the chevron. */
+  /**
+   * The row's other actions: a long press (or the keyboard context key) opens them in the sheet, so the row itself ends in the chevron. A row that
+   * opens nothing (no `href`, no `onOpen`) opens them on a tap instead and ends in •••.
+   */
   options?: readonly PhoneAction[];
   /** The accessible name of the keyboard and screen reader button that opens `options`. */
   optionsLabel?: string;
@@ -67,9 +70,11 @@ export function ToolRows({ app, label, rows, className, ...props }: { app: strin
       {rows.map((row) => {
         const parts = (row.subtitle ?? []).filter((part) => part !== null && part !== undefined && part !== false && part !== "");
         const opens = Boolean(row.href || row.onOpen);
+        const menu = !opens && Boolean(row.options?.length);
         // The whole row is the link or the button, unless it holds a control of its own.
         const whole = !row.actions && !row.titleOnly && opens;
-        const title = whole || !opens ? <span className="min-w-0 truncate">{row.title}</span>
+        const title = menu ? <button type="button" data-row-options="" onClick={() => setOptionsFor(row.id)} aria-label={row.optionsLabel ?? t("toolRows.options", { name: row.title })} className={stretch}>{row.title}</button>
+          : whole || !opens ? <span className="min-w-0 truncate">{row.title}</span>
           : row.href ? <Link href={row.href} prefetch={false} onClick={row.onNavigate} aria-label={row.openLabel} className={stretch} {...row.linkData}>{row.title}</Link>
           : <button type="button" onClick={row.onOpen} aria-label={row.openLabel} className={stretch}>{row.title}</button>;
         const body = <>
@@ -81,7 +86,7 @@ export function ToolRows({ app, label, rows, className, ...props }: { app: strin
             </ItemDescription>}
           </ItemContent>
           {row.actions ? <ItemActions className="relative z-10 shrink-0 gap-0.5">{row.actions}</ItemActions>
-            : (row.end || opens) && <ItemActions className="shrink-0 gap-2 text-xs text-muted-foreground">{row.end ?? <ChevronRight aria-hidden="true" className="size-[15px] rtl:rotate-180" />}</ItemActions>}
+            : (row.end || opens || menu) && <ItemActions className="shrink-0 gap-2 text-xs text-muted-foreground">{row.end ?? (menu ? <Ellipsis aria-hidden="true" className="size-[15px]" /> : <ChevronRight aria-hidden="true" className="size-[15px] rtl:rotate-180" />)}</ItemActions>}
         </>;
         const shape = "relative min-h-[55px] w-full flex-nowrap gap-[11px] rounded-none border-0 px-0 py-2 text-start hover:bg-accent/40";
         return (
@@ -91,7 +96,7 @@ export function ToolRows({ app, label, rows, className, ...props }: { app: strin
                 {row.href ? <Link href={row.href} prefetch={false} onClick={row.onNavigate} aria-label={row.openLabel}>{body}</Link>
                   : <button type="button" onClick={row.onOpen} aria-label={row.openLabel}>{body}</button>}
               </Item>}
-            {!!row.options?.length && <button type="button" data-row-options="" aria-label={row.optionsLabel ?? t("toolRows.options", { name: row.title })} onClick={() => setOptionsFor(row.id)}
+            {!menu && !!row.options?.length && <button type="button" data-row-options="" aria-label={row.optionsLabel ?? t("toolRows.options", { name: row.title })} onClick={() => setOptionsFor(row.id)}
               className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:inset-y-0 focus-visible:end-6 focus-visible:z-20 focus-visible:my-auto focus-visible:grid focus-visible:size-11 focus-visible:place-items-center focus-visible:rounded-md focus-visible:bg-popover focus-visible:ring-[3px] focus-visible:ring-ring/50">
               <Ellipsis aria-hidden="true" className="size-5" />
             </button>}

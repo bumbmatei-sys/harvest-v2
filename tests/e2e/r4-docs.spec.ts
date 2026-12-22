@@ -88,6 +88,19 @@ test("Docs on unified phones: flat ItemGroup rows, folders, chips, search, and M
   await page.getByRole("dialog").getByRole("button", { name: "Filter: Trash" }).click();
   await expect(page).toHaveURL(/status=trash/);
   await chips.getByTestId("tool-filter").click();
+  // A trashed doc opens nothing, so its row opens its actions on a tap (it ends in •••), and Restore brings it back.
+  await main.getByRole("button", { name: "Actions for Sunday Order" }).press("Enter");
+  await page.locator("[data-row-options-sheet]").getByRole("button", { name: "Move to trash" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Move to trash" }).click();
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(1);
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Filter: Trash" }).click();
+  await expect(page).toHaveURL(/status=trash/);
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(1);
+  await main.locator("[data-docs-unified-rows] [data-doc-row]").click();
+  await page.locator("[data-row-options-sheet]").getByRole("button", { name: "Restore" }).click();
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(0);
+  await chips.getByTestId("tool-filter").click();
   await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
 
   // The ••• sheet still holds the sort options.
