@@ -16861,6 +16861,9 @@
     "emptyFiltered": "No church matches"
   },
   "MyServing": {
+    "signedUp": "You’re signed up",
+    "requestSent": "Request sent",
+    "swapPending": "Waiting for your swap to be answered",
     "openShifts": "Open shifts",
     "onNow": "{ministry} · {time}",
     "signUp": "Sign up",

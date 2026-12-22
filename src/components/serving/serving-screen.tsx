@@ -17,6 +17,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRequest } from "@/hooks/use-request";
+import { conflictKey, type RosterWarning } from "@/lib/volunteer-roster-ui";
+import { notify } from "@/lib/toast";
 import type { listOpenShifts, listPersonalServing } from "@/server/personal-serving";
 
 type Times = { startsAt: string; endsAt: string };
@@ -30,6 +32,9 @@ type OpenShift = Omit<Awaited<ReturnType<typeof listOpenShifts>>[number], keyof 
  */
 export function ServingScreen({ shifts, open }: { shifts: Shift[]; open: OpenShift[] }) {
   const router = useRouter(), request = useRequest(), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const roster = useTranslations("Volunteers");
+  // The open shift the sheet shows stays on screen (with its message) even when a refresh takes it off the list.
+  const [picked, setPicked] = useState<Shift | OpenShift | null>(null);
   const t = useTranslations("MyServing"), shell = useTranslations("ComponentsAppShell"), format = useFormatter();
   const [folded, setFolded] = useState({ coming: false, past: false, open: false });
   const [filter, setFilter] = useState<"all" | "weekend">("all"), [text, setText] = useState(""), [openId, setOpenId] = useState<string | null>(null);
@@ -41,23 +46,29 @@ export function ServingScreen({ shifts, open }: { shifts: Shift[]; open: OpenShi
     && (!wanted || [shift.roleName, shift.title, shift.ministryName].some((value) => value.toLocaleLowerCase().includes(wanted)));
   const shown = shifts.filter(matches), shownOpen = open.filter(matches);
   const coming = shown.filter((shift) => shift.status !== "recent"), past = shown.filter((shift) => shift.status === "recent").reverse();
-  const current = shifts.find((shift) => shift.id === openId) ?? open.find((shift) => shift.slotId === openId) ?? null;
   const assigned = shifts.find((shift) => shift.id === openId) ?? null;
+  const offered = open.find((shift) => shift.slotId === openId) ?? null;
+  const current = assigned ?? offered ?? (openId ? picked : null);
   // A shift on now says only its times: the date is today, and the row has its Now badge.
   const when = (shift: Shift | OpenShift) => "status" in shift && shift.status === "ongoing"
     ? t("onNow", { ministry: shift.ministryName, time: t("timeRange", { start: time(shift.startsAt, shift.timeZone), end: time(shift.endsAt, shift.timeZone) }) })
     : t("meta", { ministry: shift.ministryName, day: day(shift), time: time(shift.startsAt, shift.timeZone) });
   async function change(action: "signup" | "decline", shift: Shift | OpenShift) {
     setBusy(true); setError("");
-    const result = await request(`/api/workspaces/${shift.ministryId}/volunteers`, { method: "POST", body: { action, slotId: shift.slotId } });
+    const result = await request<{ warnings?: RosterWarning[] }>(`/api/workspaces/${shift.ministryId}/volunteers`, { method: "POST", body: { action, slotId: shift.slotId } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); router.refresh(); return result.error; }
+    if (!result.ok) {
+      const failed = result.status === 409 ? roster(`errors.${conflictKey(result.details?.code)}`) : result.error;
+      setError(failed); router.refresh(); return failed;
+    }
+    const warning = result.data.warnings?.[0];
+    if (warning) notify.info(roster("warned", { warning: roster(`warnings.${warning}`) })); else notify.success(action === "signup" ? t("signedUp") : t("requestSent"));
     setOpenId(null); router.refresh();
   }
   const tile = phoneAppPresentation("serving");
   // The Home's foldable group (chevron and divider); an empty list says why inside it, so search, chips and heading stay on screen.
   const list = (id: "coming" | "past" | "open", title: string, rows: (Shift | OpenShift)[]) => <HomeGroup id={`serving-${id}`} title={title} open={!folded[id]} onOpenChange={(open) => setFolded((now) => ({ ...now, [id]: !open }))}>
-    {rows.length === 0 ? <EmptyState icon={HandHeart} title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} description={shifts.length === 0 ? t("emptyDescription") : undefined} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => { const key = "id" in shift ? shift.id : shift.slotId, status = "status" in shift ? shift.status : "open"; return <ChatListRow key={key} active={null} onSelect={() => { setError(""); setOpenId(key); }}
+    {rows.length === 0 ? <EmptyState icon={HandHeart} title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} description={shifts.length === 0 ? t("emptyDescription") : undefined} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => { const key = "id" in shift ? shift.id : shift.slotId, status = "status" in shift ? shift.status : "open"; return <ChatListRow key={key} active={null} onSelect={() => { setError(""); setPicked(shift); setOpenId(key); }}
       className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "serving-row", "data-status": status }}
       avatar={<AppTile app={tile} />} name={shift.roleName}
       preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{when(shift)}</span>}
@@ -91,9 +102,9 @@ export function ServingScreen({ shifts, open }: { shifts: Shift[]; open: OpenShi
             {current.title && current.title !== current.roleName && <p className="text-muted-foreground mt-3 text-[13px] leading-relaxed break-words">{current.title}</p>}
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          {!assigned && <Button type="button" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90" onClick={() => void change("signup", current)}>{t("signUp")}</Button>}
-          {assigned?.declinePending && <p role="status" className="text-muted-foreground text-sm">{t("declinePending")}</p>}
-          {assigned && assigned.status === "upcoming" && !assigned.declinePending && <ConfirmDialog trigger={<Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold">{t("cantServe")}</Button>}
+          {!assigned && offered && <Button type="button" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90" onClick={() => void change("signup", current)}>{t("signUp")}</Button>}
+          {assigned?.pending && <p role="status" className="text-muted-foreground text-sm">{assigned.pending === "swap" ? t("swapPending") : t("declinePending")}</p>}
+          {assigned && assigned.status === "upcoming" && !assigned.pending && <ConfirmDialog trigger={<Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold">{t("cantServe")}</Button>}
             title={t("cantServeTitle")} description={t("cantServeDescription")} confirmLabel={t("cantServeConfirm")} cancelLabel={t("cancel")} onConfirm={() => change("decline", assigned)} />}
         </div>
       </PhoneSheetContent>}

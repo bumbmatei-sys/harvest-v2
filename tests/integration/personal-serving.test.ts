@@ -60,7 +60,7 @@ async function read(user: string | null, query = "", status = 200) {
 }
 
 it("returns only owned shifts across ministries, excluding follow-up cases, contact matches and private fields", async () => {
-  const common = { id: expect.any(String), slotId: expect.any(String), roleName: "Welcome", declinePending: false };
+  const common = { id: expect.any(String), slotId: expect.any(String), roleName: "Welcome", pending: null };
   expect(await read(member)).toEqual([
     { ...common, ministryId: ctx.tenantB, ministryName: "HC-13 B", title: "Earlier", ...times(past), status: "recent", timeZone: "UTC" },
     { ...common, ministryId: ctx.tenantA, ministryName: "HC-13 A", title: "Later", ...times(future), status: "upcoming", timeZone: "America/New_York" },
@@ -117,5 +117,11 @@ it("offers open shifts only where the roster lets the person sign up, and marks 
   await run(member, { action: "signup", slotId: free });
   expect(await listOpenShifts(ctx.f.db, member)).toEqual([]);
   await run(member, { action: "decline", slotId: free });
-  expect((await listPersonalServing(ctx.f.db, member, { status: "upcoming" })).filter((shift) => shift.slotId === free).map((shift) => shift.declinePending)).toEqual([true]);
+  expect((await listPersonalServing(ctx.f.db, member, { status: "upcoming" })).filter((shift) => shift.slotId === free).map((shift) => shift.pending)).toEqual(["decline"]);
+
+  // A pending swap request holds the shift too.
+  const swapped = await add("Swapped", day(6), true);
+  await run(member, { action: "signup", slotId: swapped });
+  await run(member, { action: "swap", slotId: swapped, replacementUserId: owner });
+  expect((await listPersonalServing(ctx.f.db, member, { status: "upcoming" })).find((shift) => shift.slotId === swapped)?.pending).toBe("swap");
 });

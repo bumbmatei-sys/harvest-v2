@@ -39,9 +39,9 @@ export async function listPersonalServing(db: Database, userId: string, opts: un
     const rows = await tx.select({
       id: assignments.id, slotId: slots.id, ministryId: workspaces.tenantId, ministryName: workspaces.name, timeZone: workspaces.timeZone,
       roleName: roles.name, title: slots.title, startsAt: slots.startsAt, endsAt: slots.endsAt,
-      // The person asked not to serve and the ministry has not answered yet.
-      declinePending: sql<boolean>`exists (select 1 from ${requests} where ${requests.tenantId} = ${assignments.tenantId} and ${requests.slotId} = ${assignments.slotId}
-        and ${requests.userId} = ${userId} and ${requests.kind} = 'decline' and ${requests.state} = 'pending')`,
+      // A swap or a can't-serve request of theirs the ministry has not answered (one pending request of either kind is allowed).
+      pending: sql<"swap" | "decline" | null>`(select ${requests.kind} from ${requests} where ${requests.tenantId} = ${assignments.tenantId} and ${requests.slotId} = ${assignments.slotId}
+        and ${requests.userId} = ${userId} and ${requests.state} = 'pending' limit 1)`,
     }).from(assignments)
       .innerJoin(workspaces, eq(workspaces.tenantId, assignments.tenantId))
       .innerJoin(slots, and(eq(slots.tenantId, assignments.tenantId), eq(slots.id, assignments.slotId)))
