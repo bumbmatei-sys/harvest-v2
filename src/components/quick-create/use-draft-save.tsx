@@ -9,19 +9,20 @@ import type { Result } from "@/lib/quick-note";
 import { notify } from "@/lib/toast";
 
 /** The state every draft drawer shares: busy, the error, the draft once it exists, and where to look after an unknown outcome. */
-export function useDraftSave({ listUrl, editorUrl, onClose }: { listUrl: string; editorUrl?: (id: string) => string; onClose: () => void }) {
+export function useDraftSave({ listUrl, editorUrl, keyed = false, onClose }: { listUrl: string; editorUrl?: (id: string) => string; /** The create repeats one id or idempotency key, so saving again is safe. */ keyed?: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), router = useRouter();
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [draft, setDraft] = useState<Draft | null>(null), [maybeSaved, setMaybeSaved] = useState(false);
   const unsure = useRef(false);
   const open = (id: string) => editorUrl?.(id) ?? listUrl;
   async function save(create: () => Promise<Result<{ id?: string; version?: number }>>, steps: readonly Step[], openEditor: boolean) {
     setBusy(true); setError(""); setMaybeSaved(false);
-    const result = await saveDraft(create, steps, draft, unsure.current);
+    // With a key, a conflict also means the thing is there (an earlier try with other details).
+    const result = await saveDraft(create, steps, draft, keyed || unsure.current);
     setBusy(false); setDraft(result.draft);
     if (!result.ok) {
       unsure.current = unsure.current || result.maybeSaved;
       setMaybeSaved(result.maybeSaved);
-      setError(result.maybeSaved ? t("draftMaybeSaved") : result.failed ? `${t(`stepFailed.${result.failed}`)} ${result.error}` : result.error);
+      setError(result.maybeSaved ? t(keyed ? "draftMaybeSavedSafe" : "draftMaybeSaved") : result.failed ? `${t(`stepFailed.${result.failed}`)} ${result.error}` : result.error);
       if (result.draft) router.refresh();
       return;
     }

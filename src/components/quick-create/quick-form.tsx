@@ -42,6 +42,7 @@ export function QuickMore({ children }: { children: React.ReactNode }) {
     <Button type="button" variant="ghost" className="min-h-11 justify-start px-0 text-sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
       {t("moreDetails")}{open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
     </Button>
-    <div hidden={!open} className="flex flex-col gap-[15px]">{children}</div>
+    {/* A folded field the browser refuses unfolds, so its message can be seen. */}
+    <div hidden={!open} onInvalidCapture={() => setOpen(true)} className="flex flex-col gap-[15px]">{children}</div>
   </>;
 }

@@ -26,7 +26,7 @@ export function QuickEvent({ tenantId, onClose }: { tenantId: string; onClose: (
   const base = `/api/workspaces/${tenantId}`;
   const [id] = useState(() => crypto.randomUUID()), [slot] = useState(nextSlot), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const typed = useRef<Values>({});
-  const state = useDraftSave({ listUrl: `/workspaces/${tenantId}/events`, editorUrl: (event) => `/workspaces/${tenantId}/events/${event}`, onClose });
+  const state = useDraftSave({ listUrl: `/workspaces/${tenantId}/events`, editorUrl: (event) => `/workspaces/${tenantId}/events/${event}`, keyed: true, onClose });
   useEffect(() => {
     let live = true;
     void request<{ campaigns: { id: string; name: string }[] }>(`${base}/campaigns`, { method: "GET" }).then((result) => { if (live && result.ok) setProjects(result.data.campaigns); });

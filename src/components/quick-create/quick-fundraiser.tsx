@@ -15,10 +15,16 @@ export function QuickFundraiser({ tenantId, onClose }: { tenantId: string; onClo
   const base = `/api/workspaces/${tenantId}`;
   const [key] = useState(() => crypto.randomUUID()), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const typed = useRef({ title: "", goal: "", currency: "USD", summary: "", project: "" });
-  const state = useDraftSave({ listUrl: `/workspaces/${tenantId}/giving/fundraising`, editorUrl: (id) => `/workspaces/${tenantId}/giving/fundraising/${id}`, onClose });
+  const state = useDraftSave({ listUrl: `/workspaces/${tenantId}/giving/fundraising`, editorUrl: (id) => `/workspaces/${tenantId}/giving/fundraising/${id}`, keyed: true, onClose });
+  // The currency starts as the newest gift's, when this person may read gifts; it stays in view either way.
+  const [currency, setCurrency] = useState("USD"), chosen = useRef(false);
   useEffect(() => {
     let live = true;
     void request<{ campaigns: { id: string; name: string }[] }>(`${base}/campaigns`, { method: "GET" }).then((result) => { if (live && result.ok) setProjects(result.data.campaigns); });
+    void request<{ entries: { currency: string }[] }>(`${base}/giving/gifts?limit=1`, { method: "GET" }).then((result) => {
+      const last = result.ok ? result.data.entries[0]?.currency : undefined;
+      if (live && last && !chosen.current) setCurrency(last);
+    });
     return () => { live = false; };
   }, [request, base]);
   function submit(form: FormData, openEditor: boolean) {
@@ -34,7 +40,7 @@ export function QuickFundraiser({ tenantId, onClose }: { tenantId: string; onClo
     <QuickField id="qf-title" label={t("name")}><Input id="qf-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
     <div className="grid grid-cols-[1fr_110px] gap-[10px]">
       <QuickField id="qf-goal" label={t("goal")}><Input id="qf-goal" name="goal" required inputMode="decimal" autoComplete="off" /></QuickField>
-      <QuickField id="qf-currency" label={f("fields.currency")}><NativeSelect id="qf-currency" name="currency" defaultValue="USD" className="w-full">
+      <QuickField id="qf-currency" label={f("fields.currency")}><NativeSelect id="qf-currency" name="currency" value={currency} className="w-full" onChange={(event) => { chosen.current = true; setCurrency(event.target.value); }}>
         {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
       </NativeSelect></QuickField>
     </div>
