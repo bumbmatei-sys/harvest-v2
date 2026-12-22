@@ -29,7 +29,7 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
     setLoading(true); setError("");
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
-      const result = await crmRequest<{ rows: Record<string, unknown>[] }>(`${endpoint}?${new URLSearchParams(value.trim() ? { q: value.trim() } : {})}`, { method: "GET" });
+      const result = await crmRequest<{ rows: Record<string, unknown>[] }>(`${endpoint}${endpoint.includes("?") ? "&" : "?"}${new URLSearchParams(value.trim() ? { q: value.trim() } : {})}`, { method: "GET" });
       if (ticket !== request.current) return;
       setLoading(false);
       if (!result.ok) { setError(result.error); setItems([]); return; }
