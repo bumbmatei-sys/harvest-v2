@@ -20,6 +20,8 @@ type Plan = { title: string; description: string; ministry: string; days: { pass
 export function PlanDetail({ planId, plan, signedIn, following, done: initial }: { planId: string; plan: Plan | null; signedIn: boolean; following: boolean; done: number[] }) {
   const t = useTranslations("ReadingPlans"), router = useRouter();
   const [done, setDone] = useState(initial), [followed, setFollowed] = useState(following), [busy, setBusy] = useState(false);
+  // Days a newer version dropped are not counted.
+  const read = plan ? done.filter((day) => day <= plan.days.length).length : 0;
   async function send(url: string, method: string, body?: unknown) {
     setBusy(true);
     try {
@@ -49,8 +51,8 @@ export function PlanDetail({ planId, plan, signedIn, following, done: initial }:
         {plan.description && <p className="text-sm">{plan.description}</p>}
       </div>
       {followed && <div className="space-y-2">
-        <p className="text-sm font-medium" role="status">{t("progress", { done: done.length, total: plan.days.length })}</p>
-        <Progress value={(done.length / plan.days.length) * 100} aria-label={t("progressLabel")} />
+        <p className="text-sm font-medium" role="status">{t("progress", { done: read, total: plan.days.length })}</p>
+        <Progress value={(read / plan.days.length) * 100} aria-label={t("progressLabel")} />
       </div>}
     </>}
     {!signedIn ? <Button asChild className="min-h-11 w-full"><Link href={`/sign-in?next=${encodeURIComponent(`/bible/plans/${planId}`)}`} prefetch={false}>{t("signIn")}</Link></Button>
