@@ -16,13 +16,8 @@ const query = z.object({
     .pipe(z.int().min(1).max(100)).default(50),
 }).strict().refine(({ from, to }) => !from || !to || from <= to);
 
-// User-written titles can themselves contain private content. Never fetch them for the feed.
-const details = {
-  note: { title: "Note", href: "/account/notes" },
-  prayer: { title: "Prayer", href: "/account/prayer" },
-  reminder: { title: "Reminder", href: "/account/calendar" },
-  church: { title: "Followed church", href: "/account/churches" },
-};
+// User-written titles can themselves contain private content. Never fetch them for the feed; screens name each entry by its type, from the message catalogue.
+const hrefs: Record<ActivityType, string> = { note: "/account/notes", prayer: "/account/prayer", reminder: "/account/calendar", church: "/account/churches" };
 
 /** One entry per current item, dated by last update or follow time. Bounds are inclusive UTC days. */
 export async function listPersonalActivity(db: Database, userId: string, opts: unknown = {}) {
@@ -46,7 +41,7 @@ export async function listPersonalActivity(db: Database, userId: string, opts: u
       limit ${limit}
     `);
     return rows.map(({ id, type, occurredAt }) => ({
-      id, type, ...details[type], occurredAt: new Date(occurredAt).toISOString(),
+      id, type, href: hrefs[type], occurredAt: new Date(occurredAt).toISOString(),
     }));
   });
 }

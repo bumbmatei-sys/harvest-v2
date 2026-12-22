@@ -10,7 +10,7 @@ import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 const proof = { channel: "email", status: "granted", purpose: "marketing", noticeVersion: "notice-v1", source: "Form", evidence: "Reference", occurredAt: "2026-10-01T12:30:00Z" } as const;
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values({ id: "audit-owner", name: "Owner", email: "audit-owner@example.test" });
 });
 afterAll(async () => { await fixture?.close(); });

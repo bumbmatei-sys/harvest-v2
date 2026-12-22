@@ -76,8 +76,11 @@ async function main() {
     contents = match ? contents.replace(pattern, line) : `${contents.trimEnd()}\n${line}\n`;
   }
   if (contents !== existing) await writeFile(".env.local", contents.trimStart(), { mode: 0o600 });
-  const metadata = { projectId: project.id, projectName: "harvest-v2", region: project.region_id,
-    branches: Object.fromEntries(branches.filter((b: { name: string }) => ["dev", "staging", "prod"].includes(b.name)).map((b: { name: string; id: string }) => [b.name, b.id])),
+  // Keys this script does not provision (the preview and staging hosts) are kept as they are.
+  const previous = JSON.parse(await readFile("docs/setup/neon-project.json", "utf8").catch(() => "{}"));
+  const metadata = { ...previous, projectId: project.id, projectName: "harvest-v2", region: project.region_id,
+    branches: { ...previous.branches, ...Object.fromEntries(branches.filter((b: { name: string }) => ["dev", "staging", "prod", "cf-staging", "vercel-preview"].includes(b.name))
+      .map((b: { name: string; id: string }) => [b.name, b.id])) },
     devEndpointHost: new URL(uri).hostname };
   await writeFile("docs/setup/neon-project.json", `${JSON.stringify(metadata, null, 2)}\n`);
   console.info(JSON.stringify({ projectId: project.id, branches: ["dev", "staging", "prod"], credentials: "dev only, stored in ignored .env.local" }));

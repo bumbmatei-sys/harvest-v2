@@ -5,7 +5,7 @@ import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { formatCents } from "@/lib/fundraising";
-import { dayDate, editable, signedCents, type LedgerEntry } from "@/lib/ministry-ledger";
+import { dayDate, editable, signedCents, withMinus, type LedgerEntry } from "@/lib/ministry-ledger";
 import { ReviewSummary } from "@/components/newsletter/review-summary";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -67,7 +67,7 @@ function EntryBody({ entry, title, campaign, state }: { entry: LedgerEntry; titl
     <SheetHeader className="items-center gap-1 px-0 pt-2 text-center">
       <span className="bg-muted text-muted-foreground mb-1 flex size-12 items-center justify-center rounded-xl border"><Icon aria-hidden="true" className="size-5" /></span>
       <SheetTitle className={cn("text-2xl font-semibold tracking-tight tabular-nums", incoming && !entry.voidedAt && "text-success", entry.voidedAt && "line-through")} data-ledger-entry-amount="">
-        {incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : formatCents(signed, entry.currency, locale)}
+        {incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : withMinus(formatCents(signed, entry.currency, locale))}
       </SheetTitle>
       <SheetDescription className="text-foreground">{title}</SheetDescription>
       {state ? <StatusBadge tone={state.tone} label={state.label} dot />

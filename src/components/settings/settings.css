@@ -24,7 +24,7 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-detail { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--st-muted); }
 .st-value { max-width: 43%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 13px; color: var(--st-muted); }
 .st-chev { display: flex; flex-shrink: 0; color: var(--st-sub); }
-.st-danger, .st-danger .st-title, .st-danger .st-tile { color: var(--st-red); }
+.st-danger, .st-danger .st-title, .st-danger .st-tile, .st-danger .st-chev { color: var(--st-red); }
 .st-danger .st-tile { background: color-mix(in srgb, var(--st-red) 8%, transparent); }
 .st-switch-row { cursor: pointer; }
 .st-switch-row [data-slot="switch"] { flex-shrink: 0; }
@@ -71,13 +71,17 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-identity { display: flex; align-items: center; gap: 13px; width: 100%; margin: 3px 0 15px; padding: 15px; border: 1px solid var(--st-line); border-radius: 17px; background: var(--st-card); }
 .st-identity h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.35px; }
 .st-identity p { margin: 3px 0 0; font-size: 13px; color: var(--st-muted); }
+.st-identity-title { display: block; font-size: 17px; font-weight: 600; letter-spacing: -0.35px; }
+.st-identity-sub { display: block; margin-top: 3px; font-size: 13px; color: var(--st-muted); }
+.st-role { flex-shrink: 0; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 550; background: color-mix(in srgb, var(--st-accent) 11%, transparent); color: var(--st-accent); }
+.st-role-personal { background: color-mix(in srgb, var(--st-green) 11%, transparent); color: color-mix(in srgb, var(--st-green) 70%, var(--st-text)); }
 @media (max-width: 350px) { .st-main { padding-inline: 12px; } .st-item { padding-inline: 11px; gap: 9px; } .st-title { font-size: 13px; } .st-value { max-width: 35%; } .st-tile { width: 30px; height: 30px; } }
 @media (prefers-reduced-motion: reduce) { .st-root * { animation: none !important; transition: none !important; } }
 /* Buttons and the empty card of the reference. */
 .st-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 11px 15px; border: 1px solid var(--st-line); border-radius: 12px; background: var(--st-card); color: var(--st-text); font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; transition: background 0.15s; }
 .st-button:hover { background: var(--st-hover); }
 .st-stack { display: flex; flex-direction: column; gap: 9px; margin: 15px 0; }
-.st-tag { display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; padding: 5px 9px; border-radius: 6px; background: color-mix(in srgb, var(--st-green) 12%, transparent); color: var(--st-green); font-size: 12px; font-weight: 550; }
+.st-tag { display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; padding: 5px 9px; border-radius: 6px; background: color-mix(in srgb, var(--st-green) 12%, transparent); color: color-mix(in srgb, var(--st-green) 72%, var(--foreground)); font-size: 12px; font-weight: 550; }
 .st-intro { margin: 1px 3px 20px; font-size: 14px; line-height: 1.55; color: var(--st-muted); }
 .st-empty { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 30px 19px; text-align: center; }
 .st-empty .st-tile { width: 50px; height: 50px; border-radius: 15px; margin-bottom: 5px; }

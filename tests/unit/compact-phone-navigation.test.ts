@@ -86,10 +86,11 @@ it("limits Personal creation to eligible community composers and preserves encod
     const model = resolveCompactPhone({ mode: "personal", ...result });
     expect(model.active).toBe("communities");
     expect(model.create.flatMap(group => group.items.map(item => item.href))).toEqual(
-      signedIn ? ["/communities/test%20team/forum?new=a%26b"] : [],
+      signedIn ? ["/account/notes", "/account/prayer", "/account/calendar", "/communities/test%20team/forum?new=a%26b"] : [],
     );
     const home = resolveFreePhoneNavigation({ tab: "home", signedIn, create });
-    expect(resolveCompactPhone({ mode: "personal", ...home }).create).toEqual([]);
+    // Elsewhere too (navigation reference, 19 Dec 2026): the person can always add a reminder or a prayer.
+    expect(resolveCompactPhone({ mode: "personal", ...home }).create.length > 0).toBe(signedIn);
   }
 });
 

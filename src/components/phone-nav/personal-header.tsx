@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronDown } from "lucide-react";
+import { ArrowDownIcon } from "@/lib/phone-icons";
 import type { SwitcherMinistry } from "@/lib/ministry-switcher";
 import { cn } from "@/lib/utils";
 import { FreeAccountMenu } from "./free-account-menu";
@@ -41,7 +41,7 @@ export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, ret
   const body = <>
     {home && <ProfileAvatar name={name ?? ""} size="header" />}
     <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{label}</span>
-    {(signedIn || picker) && <><ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{picker ? t("phonePages") : t("phoneSwitchAccountHint")}</span></>}
+    {(signedIn || picker) && <><ArrowDownIcon aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{picker ? t("phonePages") : t("phoneSwitchAccountHint")}</span></>}
   </>;
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
     {signedIn || picker

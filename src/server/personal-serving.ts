@@ -25,8 +25,8 @@ export async function listPersonalServing(db: Database, userId: string, opts: un
       return await withTenant(db, userId, tenantId, "volunteers:read", async (tx, scope) => {
         // volunteer_change resolves member volunteers to user_id. Contact-only assignments never prove account ownership.
         const rows = await tx.select({
-          id: assignments.id, ministryId: workspaces.tenantId, ministryName: workspaces.name,
-          roleName: roles.name, title: slots.title, startsAt: slots.startsAt, endsAt: slots.endsAt, eventId: slots.eventId,
+          id: assignments.id, ministryId: workspaces.tenantId, ministryName: workspaces.name, timeZone: workspaces.timeZone,
+          roleName: roles.name, title: slots.title, startsAt: slots.startsAt, endsAt: slots.endsAt,
         }).from(assignments)
           .innerJoin(workspaces, eq(workspaces.tenantId, assignments.tenantId))
           .innerJoin(slots, and(eq(slots.tenantId, assignments.tenantId), eq(slots.id, assignments.slotId)))
@@ -38,11 +38,7 @@ export async function listPersonalServing(db: Database, userId: string, opts: un
             status === "ongoing" ? and(lte(slots.startsAt, now), gt(slots.endsAt, now)) : undefined,
             status === "recent" ? lte(slots.endsAt, now) : undefined,
           )).orderBy(asc(slots.startsAt), asc(assignments.id)).limit(limit);
-        return rows.map(({ eventId, ...row }) => ({
-          ...row,
-          status: row.startsAt > now ? "upcoming" : row.endsAt > now ? "ongoing" : "recent",
-          linkPath: eventId ? `/workspaces/${scope}/events/${eventId}` : null,
-        }));
+        return rows.map((row) => ({ ...row, status: row.startsAt > now ? "upcoming" : row.endsAt > now ? "ongoing" : "recent" }));
       });
     } catch (error) {
       // Membership may have been revoked or may not grant roster access.
