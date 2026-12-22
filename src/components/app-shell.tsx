@@ -68,7 +68,7 @@ function NavigationGroup({ label, icon, children }: { label: string; icon?: Reac
   const { state, isMobile } = useSidebar();
   if (isMobile) return <SidebarGroup className="mt-6 px-[13px] py-0">
     <SidebarGroupLabel className="h-6 gap-1.5 px-2 text-[12px] font-normal text-sidebar-foreground/85">{icon}{label}</SidebarGroupLabel>
-    <SidebarGroupContent><SidebarMenu className="gap-px">{children}</SidebarMenu></SidebarGroupContent>
+    <SidebarGroupContent><SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5">{children}</SidebarMenu></SidebarGroupContent>
   </SidebarGroup>;
   return <Collapsible defaultOpen className="group/collapsible">
     <SidebarGroup className="mt-6 px-[13px] py-0 group-data-[collapsible=icon]:mt-3 group-data-[collapsible=icon]:px-0">
@@ -76,7 +76,7 @@ function NavigationGroup({ label, icon, children }: { label: string; icon?: Reac
         <CollapsibleTrigger>{icon}{label}<ChevronRight aria-hidden="true" className="size-[11px] transition-transform group-data-[state=open]/collapsible:rotate-90" /></CollapsibleTrigger>
       </SidebarGroupLabel>
       <CollapsibleContent forceMount={state === "collapsed" ? true : undefined}>
-        <SidebarGroupContent><SidebarMenu className="gap-px">{children}</SidebarMenu></SidebarGroupContent>
+        <SidebarGroupContent><SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5">{children}</SidebarMenu></SidebarGroupContent>
       </CollapsibleContent>
     </SidebarGroup>
   </Collapsible>;
@@ -153,7 +153,8 @@ function DestinationGroup({ destination, label, sections }: { destination: Unifi
   </SidebarMenuItem>;
   return <Collapsible open={open} onOpenChange={setOpen} asChild className="group/collapsible">
     <SidebarMenuItem data-nav-section={label} data-nav-destination={destination.id}>
-      <SidebarMenuButton asChild isActive={destination.active} tooltip={isMobile ? undefined : label} className={cn(menuButton, "pr-9")}>
+      {/* One soft highlight, on the open page; the section that holds it is only bold (founder, 22 Dec 2026). */}
+      <SidebarMenuButton asChild isActive={destination.active && !sections.some((section) => section.active)} tooltip={isMobile ? undefined : label} className={cn(menuButton, "pr-9", destination.active && "font-semibold")}>
         <IntentLink href={destination.href} data-nav-destination-link="" onClick={() => setOpenMobile(false)}>{icon}<span className="min-w-0 flex-1 truncate">{label}</span></IntentLink>
       </SidebarMenuButton>
       <CollapsibleTrigger asChild><SidebarMenuAction aria-label={t(open ? "navCollapse" : "navExpand", { section: label })} className="top-1.5 size-8 lg:size-6">
@@ -180,7 +181,7 @@ function SidebarCreate({ groups }: { groups: PhoneCreateGroup[] }) {
   const { isMobile, state } = useSidebar();
   if (isMobile || !groups.length) return null;
   return (
-    <SidebarGroup className="px-[13px] pt-1 pb-2 group-data-[collapsible=icon]:px-0">
+    <SidebarGroup className="px-[13px] pt-1 pb-2 group-data-[collapsible=icon]:p-0">
       <SidebarGroupContent className="flex flex-col gap-2">
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center gap-2">
@@ -273,18 +274,18 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
   const { editor, editing, portal, contextual, swapped } = useSidebarSwap(mode === derived);
   const entries = <nav ref={navRef} id={modeNavId} aria-label={t("workspaceNavigationMode", { mode: modeLabel })} data-shell-mode={mode}>
       <SidebarCreate groups={create} />
-      {top && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px" data-sidebar-top="">
+      {top && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5" data-sidebar-top="">
         {top.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}
       </SidebarMenu></SidebarGroup>}
       <div data-mode-entries="">
-      {mode === "operations" && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-        <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
+      {mode === "operations" && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0">
+        <SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
       </SidebarGroup>}
-      {!isMobile && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-1 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
+      {!isMobile && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
         {groups.filter((group) => !group.pinned).map((group) => <SectionGroup key={group.id} label={t(group.label)} icon={group.icon} items={group.items.map((item) => ({ ...item, label: t(item.label) }))} />)}
       </SidebarMenu></SidebarGroup>}
       {isMobile && shown.map((group) => group.pinned
-        ? <SidebarGroup key={group.id} className="px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px">
+        ? <SidebarGroup key={group.id} className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5">
           {group.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}
         </SidebarMenu></SidebarGroup>
         : <NavigationGroup key={group.id} label={t(group.label)} icon={group.icon ? <group.icon aria-hidden="true" className="size-3.5" /> : undefined}>
@@ -318,14 +319,14 @@ function UnifiedNavigationView({ nav, create, header, search }: { nav: UnifiedNa
     {search}
     <SidebarCreate groups={create} />
     <div data-mode-entries="">
-      <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-        <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
+      <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0">
+        <SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
       </SidebarGroup>
-      <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-1 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
+      <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
         {nav.destinations.map((destination) => <DestinationGroup key={destination.id} destination={destination} label={t(destination.label)} sections={destination.sections.map((section) => ({ id: section.id, label: t(section.label), href: section.href, active: section.active }))} />)}
       </SidebarMenu></SidebarGroup>
     </div>
-    {nav.discover && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px" data-sidebar-top="">
+    {nav.discover && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5" data-sidebar-top="">
       <NavigationLink href={nav.discover.href} active={nav.discover.active} label={t(nav.discover.label)} icon={<DiscoverIcon aria-hidden="true" />} />
     </SidebarMenu></SidebarGroup>}
   </nav>;
@@ -436,15 +437,15 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           search={phone ? <DesktopSearch tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : null} />
         : modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
         : <SidebarContent className="gap-0 pt-1"><nav aria-label={t("workspaceNavigation")}>
-          <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-            <SidebarMenu className="gap-px"><NavigationLink href="/" active={!selected} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
+          <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0">
+            <SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5"><NavigationLink href="/" active={!selected} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
           </SidebarGroup>
           {selected && resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }).map((group) => <NavigationGroup key={group.id} label={t(group.label)} icon={group.icon ? <group.icon aria-hidden="true" className="size-3.5" /> : undefined}>
             {group.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}
           </NavigationGroup>)}
         </nav></SidebarContent>}
         <SidebarFooter className="gap-1 border-t border-sidebar-border p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
-          <div className="flex h-[52px] items-center gap-1 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
+          <div className="flex h-[52px] items-center gap-1 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:gap-1.5 group-data-[collapsible=icon]:[&_button]:size-10 group-data-[collapsible=icon]:[&_button]:rounded-full group-data-[collapsible=icon]:[&_button]:bg-background group-data-[collapsible=icon]:[&_button]:shadow-xs">
             <div className="flex min-w-0 flex-1 items-center gap-2 group-data-[collapsible=icon]:flex-none">
             <ShellAccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={navigationContainer} onSignOut={() => void signOut()} />
             <span className="truncate text-[13px] font-medium text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{displayName}</span>

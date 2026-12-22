@@ -16,7 +16,7 @@ export function MinistryHeader({ ministries, selected, name, logoUrl }: { minist
   const [open, setOpen] = useState(false), [searchOpen, setSearchOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null), pending = useRef(false);
   const collapsed = state === "collapsed" && !isMobile;
-  return <SidebarHeader className="gap-0 px-[13px] pt-2 pb-1 group-data-[collapsible=icon]:px-0">
+  return <SidebarHeader className="gap-0 px-[13px] pt-2 pb-1 group-data-[collapsible=icon]:p-0">
     <SidebarMenu><SidebarMenuItem>
       <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>{collapsed

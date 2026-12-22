@@ -31,7 +31,7 @@ export function DesktopSearch({ tabs, tenantId, apps }: { tabs: PhoneTab[]; tena
   if (isMobile) return null;
   const icon = <Search aria-hidden="true" />, label = t("phoneSearchTitle");
   return <>
-    <SidebarGroup className="px-[13px] pt-1 pb-0 group-data-[collapsible=icon]:px-0"><SidebarMenu><SidebarMenuItem>
+    <SidebarGroup className="px-[13px] pt-1 pb-0 group-data-[collapsible=icon]:p-0"><SidebarMenu><SidebarMenuItem>
       {state === "collapsed"
         ? <SidebarMenuButton className={railEntry} onClick={() => setOpen(true)} data-desktop-search="" aria-keyshortcuts="Control+K Meta+K"><RailFace icon={icon} name={label} /></SidebarMenuButton>
         : <SidebarMenuButton onClick={() => setOpen(true)} data-desktop-search="" aria-keyshortcuts="Control+K Meta+K" className="h-9 rounded-[10px] bg-background text-muted-foreground shadow-xs">{icon}<span>{label}</span></SidebarMenuButton>}
