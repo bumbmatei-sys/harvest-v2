@@ -2044,3 +2044,9 @@ No new kit item. Layout source: the personal `create()` sheet in `docs/design/re
 ### Area 4: organization People rows on phones (22 Dec 2026)
 
 No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.
+
+### Credits for the About Harvest screen: maps
+
+- "© OpenStreetMap contributors" (ODbL), also shown on every map.
+- "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
+- **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
