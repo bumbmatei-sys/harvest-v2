@@ -131,7 +131,8 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
       </div>
     </div>}
     <div className={view === "week" && slots.length > 0 ? "lg:hidden" : undefined} data-rota-list="">
-      <DataTable label={t("listLabel")} columns={columns} rows={rows} groups={groups} empty={empty} />
+      {/* An empty week is the empty card alone, not one inside the table's. */}
+      <DataTable label={t("listLabel")} columns={columns} rows={rows} groups={groups} empty={empty} bordered={rows.length > 0} />
     </div>
 
     <ShiftSheet context={context} slot={byId(open)} role={byId(open) ? role(byId(open)!) : ""} when={byId(open) ? `${dayLabel(byId(open)!.serviceDate)}, ${time(byId(open)!)}` : ""}

@@ -44,6 +44,10 @@ test("an invited person accepts and looks after only their own serving", async (
     await expect(accept).toBeDisabled();
     expect((await accept.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await views(helper, "invitation");
+    // The page's title leads; the invitation sits between it and the list.
+    await helper.setViewportSize({ width: 1440, height: 900 });
+    expect((await card.boundingBox())!.y).toBeGreaterThan((await helper.getByRole("heading", { name: "Serving", level: 1 }).boundingBox())!.y);
+    await helper.setViewportSize({ width: 390, height: 844 });
     // "Don't invite me again" asks first.
     await card.getByRole("button", { name: "Actions for Welcome team" }).click();
     await helper.getByRole("menuitem", { name: "Don't invite me again" }).click();

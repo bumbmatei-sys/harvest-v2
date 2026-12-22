@@ -30,7 +30,6 @@ export default async function MyServing() {
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     {/* An invitation mail lands here: what waits for an answer comes first, then, for a ministry the person is not a member of, their own serving there. */}
-    <div className="mb-4 empty:hidden"><Invitations invitationsOnly withOutside /></div>
-    <ServingScreen shifts={rows} />
+    <ServingScreen shifts={rows} intro={<div className="empty:hidden"><Invitations invitationsOnly withOutside /></div>} />
   </DiscoverFrame>;
 }

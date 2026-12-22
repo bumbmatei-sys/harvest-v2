@@ -21,7 +21,7 @@ type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], "star
  * and a detail sheet. The reference's public opportunities, Interested and bookmark controls have no feature behind them and are left out. Times are shown in the
  * ministry's time zone.
  */
-export function ServingScreen({ shifts }: { shifts: Shift[] }) {
+export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What waits for an answer, above the list (an invitation to serve). */ intro?: React.ReactNode }) {
   const t = useTranslations("MyServing"), shell = useTranslations("ComponentsAppShell"), format = useFormatter();
   const [folded, setFolded] = useState({ coming: false, past: false });
   const [filter, setFilter] = useState<"all" | "weekend">("all"), [text, setText] = useState(""), [openId, setOpenId] = useState<string | null>(null);
@@ -55,6 +55,7 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
         </div>
         <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
+    {intro}
     <div>
       {(coming.length > 0 || past.length === 0) && list("coming", t("yourShifts"), coming)}
       {past.length > 0 && list("past", t("pastShifts"), past)}
