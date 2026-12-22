@@ -39,8 +39,9 @@ const same = (a: EventFields, b: EventFields) => (Object.keys(a) as (keyof Event
  * `initial` is null for a new event (its id comes from the page, so a retried save is the same event). Saving, publishing and
  * cancelling go to the Events API; the form never decides who may do what.
  */
-export function EventForm({ tenantId, eventId, initial, initialFields, listHref, rosterHref, now }: {
+export function EventForm({ tenantId, eventId, initial, initialFields, listHref, rosterHref, now, copiedJoinLink }: {
   tenantId: string; eventId: string; initial: EventItem | null; initialFields: EventFields; listHref: string; rosterHref: string | null; now: number;
+  /** Duplicate only: the join link carried over from the original, named above the form so it is noticed (it sits on a later step). */ copiedJoinLink?: string;
 }) {
   const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter(), hosted = useEditorHosted();
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
@@ -102,7 +103,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   </div>;
   const phoneMenu = (rosterHref || data) && <ShellHeaderPortal><div className="ms-auto lg:hidden" data-event-phone-actions="">
     <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("eventActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-52" sheetTitle={t("eventActions")}>
         {rosterHref && <DropdownMenuItem asChild className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("attendees")}</Link></DropdownMenuItem>}
         {data && <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></DropdownMenuItem>}
         {data && !cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => setConfirmCancel(true)}><Ban aria-hidden="true" />{t("cancelEvent")}</DropdownMenuItem>}
@@ -130,6 +131,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     {phoneMenu}
     {/* Phone (Eden 22): the date tile beside the title, the time and the badges, above the form. */}
     {data && <EventCard event={{ ...data, title: fields.title.trim() || data.title }} now={now} manage className="border-0 bg-transparent p-0 lg:hidden" />}
+    {copiedJoinLink && !data && fields.joinUrl === copiedJoinLink && <Alert role="status" data-event-copied-link=""><AlertDescription className="break-all">{t("copiedJoinLink", { link: copiedJoinLink })}</AlertDescription></Alert>}
     {cancelled && <Alert role="status"><AlertDescription>{t("readOnlyCancelled")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}

@@ -5205,6 +5205,7 @@
     "pastEvents": "Past events",
     "moreActions": "More",
     "eventActions": "Event actions",
+    "copiedJoinLink": "Join link copied from the original: {link}",
     "attendees": "Attendees",
     "calendarSync": "Calendar sync",
     "publicListed": "Show on public page",

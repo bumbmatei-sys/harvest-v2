@@ -124,11 +124,25 @@ test("Events on unified phone: rows with tile, search, chips, views behind â€¢â€
   await main.locator('[data-event-row="Harvest supper"]').getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/events/${pastId}$`));
 
-  // Duplicate opens a new event with the same details and a new date.
+  // Duplicate opens a new event with the same details and a new date; the copied join link is named above the form.
+  const link = "https://example.test/synthetic-room";
+  const current = await (await page.request.get(`/api/workspaces/${tenant}/events/${pastId}`)).json() as { version: number; title: string; startsAt: string; endsAt: string; capacity: number | null };
+  expect((await page.request.put(`/api/workspaces/${tenant}/events/${pastId}`, { headers: { origin }, data: { version: current.version, title: current.title, description: "", timeZone: "UTC", capacity: current.capacity, reminderMinutes: null, joinUrl: link, startsAt: current.startsAt, endsAt: current.endsAt } })).ok()).toBe(true);
   await page.getByRole("button", { name: "Event actions" }).click();
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
   await expect(page).toHaveURL(new RegExp(`/events/new\\?from=${pastId}$`));
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Harvest supper");
+  await expect(page.locator("[data-event-copied-link]")).toContainText(link);
+  // Saving it makes a draft of its own with nobody on the list.
+  const saved = page.waitForResponse((response) => response.request().method() === "PUT" && /\/events\/[0-9a-f-]{36}$/.test(response.url()));
+  await page.getByRole("textbox", { name: "Title" }).fill("Harvest supper again"); // the save bar appears once something is changed
+  await page.getByRole("button", { name: /^Save( draft)?$/ }).click();
+  const made = (await (await saved).json()) as { outcome: string; event: { id: string; status: string; goingCount?: number } };
+  expect(made.outcome).toBe("ok");
+  expect(made.event.id).not.toBe(pastId);
+  expect(made.event.status).toBe("draft");
+  const roster = await page.request.get(`/api/workspaces/${tenant}/events/${made.event.id}/roster`);
+  expect(await roster.json()).toEqual([]);
 
   // Desktop stays unchanged.
   await page.setViewportSize({ width: 1440, height: 900 });

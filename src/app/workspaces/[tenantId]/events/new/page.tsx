@@ -20,13 +20,14 @@ export default async function NewEventPage({ params, searchParams }: { params: P
   if (!workspace || !can(workspace.role, "communities:manage")) return <AccessState />;
   // ?title= is the name first-run onboarding carries here; it fills the title field and nothing else.
   const now = serverNow(), query = await searchParams, title = (query.title ?? "").trim().slice(0, 200);
-  let fields = { ...emptyFields("UTC", new Date(now)), title };
+  let fields = { ...emptyFields("UTC", new Date(now)), title }, copiedJoinLink: string | undefined;
   // ?from= is Duplicate: the other event's details with a new date and time (the cover and replies are not copied).
   if (uuidInput.safeParse(query.from).success) {
     const source = await orNotFound(getEvent(getDb(), session.user.id, tenantId, query.from!)) as EventItem;
     const link = await eventJoinLink(getDb(), session.user.id, tenantId, source.id, true).catch((error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
     const blank = emptyFields(source.timeZone, new Date(now));
     fields = { ...fieldsOf(source, link?.url ?? ""), startsAt: blank.startsAt, endsAt: blank.endsAt };
+    copiedJoinLink = link?.url;
   }
-  return <EventForm tenantId={tenantId} eventId={randomUUID()} initial={null} initialFields={fields} listHref={`/workspaces/${tenantId}/events`} rosterHref={null} now={now} />;
+  return <EventForm tenantId={tenantId} eventId={randomUUID()} initial={null} initialFields={fields} listHref={`/workspaces/${tenantId}/events`} rosterHref={null} now={now} copiedJoinLink={copiedJoinLink} />;
 }
