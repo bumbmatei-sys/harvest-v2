@@ -70,6 +70,12 @@ test("Connect: chats across communities, chips, new chat, and a row opens the co
     await expect(rows).toHaveCount(1);
     await page.getByRole("button", { name: "Clear search" }).click();
     await audit(page, "connect-all");
+    // Desktop: the same chats across the member shell's sheet.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(rows.first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `${dir}/connect-desktop-1440.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
     await chips.getByRole("button", { name: "Direct" }).click();
     await expect(rows).toHaveCount(1);
     await chips.getByRole("button", { name: "Community" }).click();

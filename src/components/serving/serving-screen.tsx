@@ -70,7 +70,7 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
       className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "serving-row", "data-status": status }}
       avatar={<AppTile app={tile} />} name={shift.roleName}
       preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{when(shift)}</span>}
-      trailing={<span className="flex items-center gap-1.5">{status === "ongoing" && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />; })}</ul>}
+      end={<span className="flex items-center gap-1.5">{status === "ongoing" && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />; })}</ul>}
   </HomeGroup>;
   const chips = (["all", "weekend"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
   // The list screens' header (founder rule), as on Discover: the search sits in the band under the title, the chips under it.
