@@ -35,7 +35,7 @@ let seen = 0;
 async function written(): Promise<Row[]> {
   const { rows } = await f.admin.query("select seq, kind, tenant_id, scope_id, subject_id, into_id, purpose, channel from restore_journal where seq > $1 order by seq", [seen]);
   if (rows.length) seen = Number(rows[rows.length - 1].seq);
-  return rows.map(({ seq: _seq, ...row }) => row);
+  return rows.map((found) => Object.fromEntries(Object.entries(found).filter(([name]) => name !== "seq")) as Row);
 }
 const row = (kind: string, values: Partial<Row>): Row => ({ kind, tenant_id: null, scope_id: null, subject_id: "", into_id: null, purpose: null, channel: null, ...values });
 const person = (name: string) => createContact(f.db, owner, tenant, { name });
