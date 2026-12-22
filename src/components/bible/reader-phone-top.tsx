@@ -10,7 +10,7 @@ import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 /** The reader's phone top, as every tool screen: "Bible ▾" with the bell and photo, then Search Scripture and •••. The title opens Read and Saved. */
 export function ReaderPhoneTop({ phone, searchHref, onSettings }: { phone: FreePhoneProps; searchHref: string; onSettings: () => void }) {
   const t = useTranslations("Bible");
-  return <div data-reader-phone-top="" data-unified-phone="" className="border-b border-[var(--hv-line)] bg-[var(--hv-header)] px-[17px] pt-[13px] pb-3 text-foreground lg:hidden">
+  return <div data-reader-phone-top="" data-unified-phone="" className="border-b border-[var(--hv-line)] bg-[var(--hv-header)] [:root[data-phone-curve]_&]:border-b-0 px-[17px] pt-[13px] pb-3 text-foreground lg:hidden">
     <FreePhoneHeader {...phone} />
     <div className="mt-1 flex items-center gap-[7px]">
       <Button asChild variant="secondary" className="h-[45px] min-w-0 flex-1 justify-start gap-2.5 rounded-[13px] bg-[var(--hv-search-fill,var(--muted))] px-3 text-[15px] font-normal text-muted-foreground shadow-none">

@@ -203,11 +203,11 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   return <div className={cn(readingFontVariables, "text-[var(--reading-fg,var(--foreground))] [&_[data-phone-dock]>*:not([data-phone-tabs-slot])]:hidden")} data-bible-reader="" data-reading-font={settings?.font}>
     {/* Phones: the top row is fixed at the top and slides away when scrolling down (immersive reading); desktop keeps it in the column. */}
     <div data-reader-top="" data-scroll-chrome="top" inert={immersive || undefined}
-      className="fixed inset-x-0 top-0 z-30 bg-[var(--hv-header)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:static lg:bg-transparent lg:p-0">
+      className="phone-header-curve fixed inset-x-0 top-0 z-30 bg-[var(--hv-header)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:static lg:bg-transparent lg:p-0">
       <ReaderPhoneTop phone={{ ...phone, returnTo: here }} searchHref={searchHref} onSettings={() => setSettingsOpen(true)} />
       <div className="max-lg:hidden"><ReaderToolbar version={version} signedIn={phone.signedIn} onSettings={() => setSettingsOpen(true)} searchHref={searchHref} versionsHref={versionsHref} /></div>
     </div>
-    <div aria-hidden="true" className="h-[124px] lg:hidden" />
+    <div aria-hidden="true" data-reader-spacer="" className="h-[124px] lg:hidden" />
     <h1 className="sr-only">{label || t("title")}</h1>
     <div className="mx-auto max-w-[40rem]"><ReaderPhoneReference label={label} chooseLabel={t("chooseChapter", { reference: label })} chapterHref={shown ? pick(shown) : "/bible/books"} version={version} versionsHref={versionsHref} /></div>
     <article className="mx-auto max-w-[40rem] pb-6 break-words" style={style} {...swipe} data-reader-text="">

@@ -34,7 +34,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   events: EventItem[]; view: EventsView; month: string; date?: string; base: string; detail: string; now: number; manage?: boolean; emptyAction?: React.ReactNode;
   /** The ministry list on phones (Harvest Mobile M6): search, chips Upcoming / Drafts / Past and the count in the phone list header (PhoneListHead), and the
    * latest past events under an empty upcoming list (Eden 24). Desktop is unchanged. */
-  phone?: { filter: EventsFilter | "all"; past: EventItem[]; /** The community Events tab (Eden 24): this small menu in place of the search, chips and count. */ menu?: React.ReactNode };
+  phone?: { filter: EventsFilter | "all"; past: EventItem[]; /** Past only: the address that also loads the next older events. */ olderHref?: string; /** The community Events tab (Eden 24): this small menu in place of the search, chips and count. */ menu?: React.ReactNode };
 }) {
   const t = useTranslations("Events"), locale = useLocale(), router = useRouter();
   const [selected, setSelected] = useState<Date | null>(null), hydrated = useHydrated();
@@ -129,6 +129,8 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
           {selected && (dayList.length === 0 ? <p className="text-sm text-muted-foreground">{t("emptyDay")}</p> : <ul className="space-y-2">{dayList.map(card)}</ul>)}
         </section>
       </div> : grid()}
+    {view === "list" && filter === "past" && phone?.olderHref && <Button asChild variant="outline" className="min-h-11 w-full lg:w-auto">
+      <Link href={phone.olderHref} scroll={false} data-events-older="">{t("loadOlder")}</Link></Button>}
   </div>;
 }
 
