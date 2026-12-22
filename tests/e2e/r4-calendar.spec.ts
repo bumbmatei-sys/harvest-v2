@@ -94,6 +94,7 @@ test("Ministry Calendar on unified phones: search, chips, flat list, Connect cal
 
   await phone.locator("[data-phone-more]").click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "Add event" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Add task" })).toHaveAttribute("href", `/workspaces/${tenant}/crm/tasks?create=task`);
   const connectAction = page.getByRole("dialog").getByRole("button", { name: "Connect calendar" });
   await expect(connectAction).toBeVisible();
   await connectAction.click();
