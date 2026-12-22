@@ -105,3 +105,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.church_page(uuid), public.home_church_set(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.church_page(uuid), public.home_church_set(uuid) TO harvest_app;
+--> statement-breakpoint
+-- A choice that waited for an account deletion is not written back (the guard of 0282).
+SELECT public.account_guard_table('public.home_churches', 'user_id');

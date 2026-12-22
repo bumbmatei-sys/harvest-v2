@@ -15,13 +15,13 @@ let tenantA: string, tenantB: string, personA: string, companyA: string, company
 const later = (fn: () => unknown) => Promise.resolve().then(fn);
 const query = (value: Record<string, unknown> = {}) => dealQuery.parse(value);
 const stage = (pipeline: Pipeline, key: string) => pipeline.stages.find((item) => item.key === key)!;
-const daysFromToday = (days: number) => { const date = new Date(`${crmToday()}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
+const daysFromToday = (days: number) => { const date = new Date(`${crmToday("Europe/Berlin")}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
 
 beforeAll(async () => {
   fixture = await testDatabase();
   await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "viewer-a", "owner-b", "outsider"].map((id) => ({ id, name: `Synthetic ${id}`, email: `${id}@example.test` })));
-  tenantA = (await createWorkspace(fixture.db, "owner-a", "Deals A")).tenantId;
-  tenantB = (await createWorkspace(fixture.db, "owner-b", "Deals B")).tenantId;
+  tenantA = (await createWorkspace(fixture.db, "owner-a", "Deals A", null, "Europe/Berlin")).tenantId;
+  tenantB = (await createWorkspace(fixture.db, "owner-b", "Deals B", null, "Europe/Berlin")).tenantId;
   for (const [email, role] of [["admin-a", "admin"], ["member-a", "member"], ["viewer-a", "viewer"]] as const) await putMember(fixture.db, "owner-a", tenantA, `${email}@example.test`, role);
   personA = (await createContact(fixture.db, "owner-a", tenantA, { name: "Synthetic Lydia" })).id;
   companyA = (await createCompany(fixture.db, "owner-a", tenantA, { name: "Thyatira Cloth" })).id;

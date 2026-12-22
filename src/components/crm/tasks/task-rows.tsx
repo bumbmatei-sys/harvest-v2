@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { CRM_TIME_ZONE } from "@/lib/crm-deals";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { isOverdue, zonedDay, type TaskPriority, type TaskStatus } from "@/lib/crm-tasks";
 import { Button } from "@/components/ui/button";
 import { defineStatusTones } from "@/lib/status-tone";
@@ -34,6 +34,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
 }) {
   const t = useTranslations("Tasks");
   const format = useFormatter();
+  const timeZone = useMinistryTimeZone();
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const [pending, setPending] = useState<Record<string, TaskStatus>>({}), [error, setError] = useState(""), [stale, setStale] = useState(false);
@@ -49,13 +50,13 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
     router.refresh();
   }
   const base = `/workspaces/${tenantId}/crm`;
-  const today = zonedDay(new Date(now)), tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const clock = (at: Date) => format.dateTime(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: CRM_TIME_ZONE });
-  const shortDay = (at: Date) => format.dateTime(at, { month: "short", day: "numeric", timeZone: CRM_TIME_ZONE });
+  const today = zonedDay(new Date(now), timeZone), tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const clock = (at: Date) => format.dateTime(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+  const shortDay = (at: Date) => format.dateTime(at, { month: "short", day: "numeric", timeZone });
   // The phone row's end (navigation reference): "Overdue", the time today, "Tomorrow", else the day. Days are the task time zone's, as the Due filters are.
   const dueEnd = (dueAt: TaskRowData["dueAt"], overdue: boolean) => {
     if (!dueAt) return null;
-    const at = new Date(dueAt), day = zonedDay(at);
+    const at = new Date(dueAt), day = zonedDay(at, timeZone);
     if (overdue) return t("overdue");
     if (day === today) return clock(at);
     if (day === tomorrow) return t("phoneTomorrow");
@@ -64,7 +65,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
   // The task sheet's due text keeps the day and the time; an overdue one still says when it was due.
   const dueFull = (dueAt: TaskRowData["dueAt"], overdue: boolean) => {
     if (!dueAt) return null;
-    const at = new Date(dueAt), day = zonedDay(at);
+    const at = new Date(dueAt), day = zonedDay(at, timeZone);
     if (overdue) return `${t("overdue")} · ${shortDay(at)}, ${clock(at)}`;
     return `${day === today ? t("phoneToday") : day === tomorrow ? t("phoneTomorrow") : shortDay(at)} · ${clock(at)}`;
   };
@@ -96,7 +97,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
           <p className={cn("text-sm font-medium [overflow-wrap:anywhere]", status === "done" && "text-muted-foreground line-through")}>{task.title}</p>
           {context && <p data-task-context className="mt-0.5 hidden truncate text-xs text-muted-foreground phone-list:block">{context}</p>}
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground phone-list:hidden">
-            {task.dueAt && <time dateTime={new Date(task.dueAt).toISOString()} className={cn(overdue && "text-warning")}>{t("dueOn", { date: format.dateTime(new Date(task.dueAt), { dateStyle: "medium", timeStyle: "short", timeZone: CRM_TIME_ZONE }) })}</time>}
+            {task.dueAt && <time dateTime={new Date(task.dueAt).toISOString()} className={cn(overdue && "text-warning")}>{t("dueOn", { date: format.dateTime(new Date(task.dueAt), { dateStyle: "medium", timeStyle: "short", timeZone }) })}</time>}
             {overdue && <StatusBadge tone="warning" label={t("overdue")} />}
             {task.priority !== "none" && <StatusBadge tone={priorityTone(task.priority)} label={t(`priorities.${task.priority}`)} dot />}
             <span>{task.assigneeUserId ? task.assigneeUserId === currentUserId ? t("assignedToYou") : t("assignedTo", { name: task.assigneeName ?? t("formerMember") }) : t("unassigned")}</span>
