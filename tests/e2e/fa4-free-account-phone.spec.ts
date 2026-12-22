@@ -67,7 +67,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   current = await send("patch", api, { version: current.version, visibility: "listed", allowOpen: true });
   await send("post", `${api}/publish`, { version: current.version, published: true });
   const news = await send("post", `${api}/categories`, { name: "Announcements", emoji: null, hostsOnly: true });
-  const created = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "course", slug: courseSlug, title: "Walking with God", summary: "Three short lessons.", visibility: "listed",
+  const created = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "course", slug: courseSlug, title: "Walking with God through every season of a long and faithful life", summary: "Three short lessons.", visibility: "listed",
     sections: [{ title: "Week one", lessons: ["Prayer", "Scripture", "Community"].map((name) => ({ title: name, body: doc(name), published: true })) }] });
   await send("put", `/api/workspaces/${tenant}/catalog/${created.id}/state`, { version: created.version, state: "published" });
   // The course is listed in Discover (owner opt-in, then the reviewer's approval), so the member can save it.
