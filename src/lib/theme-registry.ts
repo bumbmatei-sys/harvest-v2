@@ -2688,7 +2688,9 @@ export const homeHeroVars = (day: boolean) => ({ "--hv-hero": day ? "linear-grad
 /** The semantic mapping of the phone chrome: every colour comes from the theme's own tokens, so each of the other palettes recolours it (light and dark). */
 const phoneChromeThemed = { ...phoneChrome.dark,
   "--hv-avatar-grad": "linear-gradient(140deg, color-mix(in srgb, var(--primary) 55%, var(--card)), color-mix(in srgb, var(--primary) 18%, var(--card)))", "--hv-avatar-fg": "var(--foreground)", "--hv-logo-fg": "var(--foreground)", "--hv-logo-grad": "linear-gradient(145deg, color-mix(in srgb, var(--primary) 22%, var(--card)), var(--card))", "--hv-logo-line": "var(--border)",
-  "--hv-handle": "var(--border)", "--hv-sheet": "var(--popover)", "--hv-field": "var(--muted)", "--hv-sheet-line": "var(--border)", "--hv-close": "var(--accent)" } as const;
+  "--hv-handle": "var(--border)", "--hv-sheet": "var(--popover)", "--hv-field": "var(--muted)", "--hv-sheet-line": "var(--border)", "--hv-close": "var(--accent)",
+  // The phone header must read apart from the content in every palette; a card colour equals the background in some.
+  "--hv-header": "color-mix(in srgb, var(--foreground) 6%, var(--background))" } as const;
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
 /** The reference's `--bg`, `--card`, `--line`, search fill and header; muted text is a step lighter than its `#99999f` so it keeps 4.5:1 on a card even at 80% opacity. */
 const originalPhoneDark = { "--surface": "#111113", "--surface-card": "#202023", "--surface-raised": "#19191c", "--surface-sunken": "#29292d", "--surface-tint": "#2c2d31",
@@ -2700,7 +2702,7 @@ const phoneChromeCss = [
   // Original dark on the phone shell only: the reference's neutral near-black surfaces (founder's navigation reference). Desktop and the other palettes are unchanged.
   `@media (max-width: 1023.98px){:root[data-theme="dark"]:not([data-brand-theme]):has([data-unified-phone]),:root[data-theme="dark"][data-brand-theme="${DEFAULT_BRAND_THEME}"]:has([data-unified-phone]){${cssVars(originalPhoneDark)}}}`,
   ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => {
-    const light = mode === "light" ? { "--hv-header": phoneChrome.light["--hv-header"], "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"], "--hv-dock-shadow": phoneChrome.light["--hv-dock-shadow"] } : {};
+    const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"], "--hv-dock-shadow": phoneChrome.light["--hv-dock-shadow"] } : {};
     return `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars({ ...phoneChromeThemed, ...light })}}`;
   })),
 ].join("\n");

@@ -180,7 +180,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   return <div className={cn(readingFontVariables, "text-[var(--reading-fg,var(--foreground))] [&_[data-phone-dock]>*:not([data-phone-tabs-slot])]:hidden")} data-bible-reader="" data-reading-font={settings?.font}>
     {/* Phones: the top row is fixed at the top and slides away when scrolling down (immersive reading); desktop keeps it in the column. */}
     <div data-reader-top="" data-scroll-chrome="top" inert={immersive || undefined}
-      className="phone-header-curve fixed inset-x-0 top-0 z-30 [--phone-header-bg:var(--reading-surface,var(--hv-header))] lg:static lg:bg-transparent pt-[env(safe-area-inset-top)] pr-[calc(1rem+env(safe-area-inset-right))] pl-[calc(1rem+env(safe-area-inset-left))] lg:p-0">
+      className="phone-header-curve fixed inset-x-0 top-0 z-30 [--phone-header-bg:color-mix(in_srgb,var(--reading-fg,var(--foreground))_6%,var(--reading-bg,var(--background)))] lg:static lg:bg-transparent pt-[env(safe-area-inset-top)] pr-[calc(1rem+env(safe-area-inset-right))] pl-[calc(1rem+env(safe-area-inset-left))] lg:p-0">
       <ReaderToolbar version={version} signedIn={phone.signedIn} onSettings={() => setSettingsOpen(true)}
         searchHref={`/bible/search?v=${encodeURIComponent(version)}`} versionsHref={`/bible/versions?${new URLSearchParams({ v: version, ...(shown ? { ref: chapterKey(shown) } : {}) })}`} />
     </div>
