@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useRouter } from "next/navigation";
+import { cn } from "@/lib/utils";
 import { PhoneCreateButton } from "./create-button";
 import { AppTile } from "./app-dock";
 import { createKindApp, phoneAppPresentation, phoneCreateOrder, phoneCreateRows } from "@/lib/phone-apps";
@@ -47,7 +48,8 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, p
   const rows = useMemo(() => {
     const wanted = query.trim().toLocaleLowerCase();
     const order = (id: string) => { const at = (phoneCreateOrder as readonly string[]).indexOf(id); return at < 0 ? phoneCreateOrder.length : at; };
-    return groups.flatMap((group) => group.items.map((item) => ({ group, item, name: item.text ?? t((phoneCreateRows[item.id]?.label ?? item.label) as never) })))
+    // The personal sheet says what a community row does ("Post in Discipleship"), not just the community's name.
+    return groups.flatMap((group) => group.items.map((item) => ({ group, item, name: item.text ? (personal && group.id === "communityPost" ? t("createPostIn", { community: item.text }) : item.text) : t((phoneCreateRows[item.id]?.label ?? item.label) as never) })))
       .filter(({ group, name }) => !wanted || `${t(group.label)} ${name}`.toLocaleLowerCase().includes(wanted))
       .map((row, index) => ({ row, index })).sort((a, b) => (personal ? Number(suggested?.has(b.row.item.id) ?? false) - Number(suggested?.has(a.row.item.id) ?? false) : 0)
         || order(a.row.item.id) - order(b.row.item.id) || a.index - b.index).map(({ row }) => row);
@@ -71,10 +73,10 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, p
             wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />}
         <CommandList className="max-h-none flex-1 overflow-y-auto">
           {rows.map(({ group, item, name }) => { const kind = item.id, own = phoneCreateRows[kind]; return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
-            onSelect={() => { close(false); if (item.quick) setQuick(item.quick); else router.push(item.href); }} className="min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]">
+            onSelect={() => { close(false); if (item.quick) setQuick(item.quick); else router.push(item.href); }} className={cn("min-h-14 gap-3 rounded-[12px] py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]", personal ? "px-0" : "px-1")}>
             <Link href={item.href} onClick={(event) => { close(false); if (item.quick) { event.preventDefault(); setQuick(item.quick); } }} data-create-kind={kind} data-create-group={group.id} aria-label={name}>
-              <AppTile app={{ icon: own?.icon ?? item.icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className="size-[37px] rounded-[11px]" />
-              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium [overflow-wrap:anywhere]">{name}</span>
+              <AppTile app={{ icon: own?.icon ?? item.icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className={personal ? "size-8 rounded-[9px]" : "size-[37px] rounded-[11px]"} />
+              <span className="min-w-0 flex-1"><span className={cn("block truncate font-medium [overflow-wrap:anywhere]", personal ? "text-sm" : "text-[15px]")}>{name}</span>
                 {!personal && <span className="block truncate text-xs text-[var(--hv-count)]">{t.has(`createDescriptions.${kind}` as never) ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span>}</span>
               {personal && <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0 rtl:rotate-180" />}
               {!personal && suggested?.has(kind) && <Badge data-suggested="" variant="secondary" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</Badge>}

@@ -19,7 +19,7 @@ export function QuickCreateHost({ create, onClose }: { create: QuickCreate | nul
   if (kind === "invite") return <QuickInvite key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "note") return <QuickNote key={kind} tenantId={tenantId} canLinkPerson={create.canLinkPerson ?? false} onClose={onClose} />;
   if (kind === "qr") return <QuickQr key={kind} tenantId={tenantId} onClose={onClose} />;
-  if (kind === "message") return <QuickMessage key={kind} communities={create.communities ?? []} onClose={onClose} />;
+  if (kind === "message") return <QuickMessage key={kind} communities={create.communities ?? []} personal={tenantId === ""} onClose={onClose} />;
   if (kind === "myNote") return <QuickPersonalNote key={kind} onClose={onClose} />;
   if (kind === "prayer") return <QuickPrayer key={kind} onClose={onClose} />;
   if (kind === "myReminder") return <QuickReminder key={kind} onClose={onClose} />;
