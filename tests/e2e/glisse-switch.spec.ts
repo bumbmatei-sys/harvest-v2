@@ -56,6 +56,54 @@ test("if the chunk cannot load, the plain switch stays and works", async ({ page
   const was = await one.getAttribute("aria-checked");
   await one.tap();
   await expect(one).toHaveAttribute("aria-checked", was === "true" ? "false" : "true");
+  // The knob sits on the side of its state: right when on, left when off.
+  for (const state of [was === "true" ? "false" : "true", was!]) {
+    await expect(one).toHaveAttribute("aria-checked", state);
+    await expect.poll(async () => {
+      const track = (await one.boundingBox())!, knob = (await one.locator('[data-slot="switch-thumb"]').boundingBox())!;
+      return knob.x + knob.width / 2 > track.x + track.width / 2 ? "true" : "false";
+    }).toBe(state);
+    if (state !== was) await one.tap();
+  }
+});
+
+test("after a scroll or a drag that began on a switch, its label and the keyboard still work, and a disabled group stays off limits", async ({ page }) => {
+  test.setTimeout(180_000);
+  const url = await notifications(page);
+  await page.goto(url);
+  const one = first(page);
+  await expect(one).toHaveClass(/lg-switch/);
+  const cdp = await page.context().newCDPSession(page);
+  const gesture = async (dx: number, dy: number) => {
+    const at = (await one.boundingBox())!, x = at.x + at.width / 2, y = at.y + at.height / 2;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 6; step++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx * step / 6, y: y + dy * step / 6 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(400);
+  };
+  const state = async () => await one.getAttribute("aria-checked") === "true";
+  const flips = async (act: () => Promise<unknown>, how: string) => {
+    const before = await state();
+    await act();
+    await expect.poll(state, how).toBe(!before);
+  };
+  // The row's text is part of the switch's label.
+  const label = () => page.getByRole("dialog").getByText("Task due reminders", { exact: true }).tap();
+  await gesture(0, -200);
+  await flips(label, "label after a scroll");
+  await gesture(0, -200);
+  await flips(async () => { await one.focus(); await page.keyboard.press("Space"); }, "Space after a scroll");
+  await gesture(40, 0);
+  await flips(label, "label after a drag");
+  await flips(() => one.tap(), "tap");
+  // A disabled fieldset around it: neither touch, the label nor the keyboard changes it.
+  await one.evaluate((node) => { const group = document.createElement("fieldset"); node.before(group); group.append(node); group.disabled = true; });
+  const before = await state();
+  await one.tap({ force: true });
+  await gesture(40, 0);
+  await gesture(-40, 0);
+  await page.waitForTimeout(500);
+  expect(await state()).toBe(before);
 });
 
 test("the white knob shows on the accent of every theme, day and night", async ({ page }) => {

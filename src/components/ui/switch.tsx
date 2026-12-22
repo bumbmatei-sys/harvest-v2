@@ -27,6 +27,37 @@ function subscribe(notify: () => void) {
   return () => { waiting.delete(notify) }
 }
 
+/**
+ * The Glisse switch ignores "the next click" after a touch that turned into a scroll or a drag, and waits for a click that never comes: the next tap
+ * on its label, Space or a screen reader's click then does nothing. Clicks that did not start as a press on the switch itself are handled here.
+ */
+function handleOwnClicks(element: HTMLButtonElement, toggle: () => void) {
+  let pressing = false, forget: ReturnType<typeof setTimeout> | undefined
+  const down = () => { clearTimeout(forget); pressing = true }
+  const up = () => { clearTimeout(forget); forget = setTimeout(() => { pressing = false }, 300) } // after the click this press makes, if it makes one
+  const cancel = () => { pressing = false }
+  const click = (event: MouseEvent) => {
+    if (pressing) { pressing = false; return }
+    event.stopImmediatePropagation()
+    if (!element.matches(":disabled")) toggle()
+  }
+  element.addEventListener("pointerdown", down)
+  element.addEventListener("pointerup", up)
+  element.addEventListener("lostpointercapture", up) // a drag ends without a pointerup on the switch
+  element.addEventListener("pointercancel", cancel)
+  element.addEventListener("keydown", cancel)
+  element.addEventListener("click", click, true)
+  return () => {
+    clearTimeout(forget)
+    element.removeEventListener("pointerdown", down)
+    element.removeEventListener("pointerup", up)
+    element.removeEventListener("lostpointercapture", up)
+    element.removeEventListener("pointercancel", cancel)
+    element.removeEventListener("keydown", cancel)
+    element.removeEventListener("click", click, true)
+  }
+}
+
 function Switch({
   className,
   checked,
@@ -38,15 +69,24 @@ function Switch({
   onFocus,
   onBlur,
   ...props
-}: React.ComponentProps<typeof SwitchPrimitive.Root>) {
+}: Omit<React.ComponentProps<typeof SwitchPrimitive.Root>, "ref">) {
   const [own, setOwn] = React.useState(defaultChecked ?? false)
   const on = checked ?? own
-  const change = (next: boolean) => { setOwn(next); onCheckedChange?.(next) }
+  const node = React.useRef<HTMLButtonElement | null>(null)
+  const change = (next: boolean) => {
+    // Also off inside a disabled fieldset, which only `:disabled` sees.
+    if (node.current?.matches(":disabled")) return
+    setOwn(next); onCheckedChange?.(next)
+  }
+  const toggle = React.useRef(() => {})
+  React.useEffect(() => { toggle.current = () => change(!on) })
   const Loaded = React.useSyncExternalStore(subscribe, () => glass, () => null)
   const [pressed, setPressed] = React.useState(false), [focused, setFocused] = React.useState(false)
   const [Shown, setShown] = React.useState<Glass | null>(null)
   // Latched while rendering: once swapped, a switch stays swapped.
   if (Loaded && !Shown && !pressed && !focused) setShown(() => Loaded)
+  // An effect, not a callback ref: Glisse hands the ref over again on every render, which would forget a press half way through.
+  React.useEffect(() => (Shown && node.current ? handleOwnClicks(node.current, () => toggle.current()) : undefined), [Shown])
   // A drag on the knob moves the knob, never the sheet around it.
   const shared = { "data-slot": "switch", "data-state": on ? "checked" : "unchecked", "data-sheet-no-swipe": "" }
 
@@ -55,7 +95,7 @@ function Switch({
     const { name: _name, value: _value, required: _required, asChild: _asChild, ...rest } = props
     void _name; void _value; void _required; void _asChild
     return <Shown type="button" {...shared} checked={on} onCheckedChange={change} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onFocus={onFocus} onBlur={onBlur}
-      className={cn("peer disabled:cursor-not-allowed disabled:opacity-50", className)} {...rest} />
+      className={cn("peer disabled:cursor-not-allowed disabled:opacity-50", className)} {...rest} ref={node} />
   }
   return (
     <SwitchPrimitive.Root
@@ -68,6 +108,7 @@ function Switch({
       onPointerCancel={(event) => { setPressed(false); onPointerCancel?.(event) }}
       onFocus={(event) => { setFocused(true); onFocus?.(event) }}
       onBlur={(event) => { setFocused(false); onBlur?.(event) }}
+      ref={node}
       className={cn(
         "peer relative data-[state=checked]:bg-(--lg-on) data-[state=unchecked]:bg-(--lg-off) focus-visible:border-ring focus-visible:ring-ring/50 inline-flex h-[26px] w-[62px] shrink-0 items-center rounded-full border-2 border-transparent transition-all outline-none before:absolute before:-inset-x-2 before:-inset-y-[9px] before:content-[''] focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50",
         className
