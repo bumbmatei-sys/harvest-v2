@@ -17,7 +17,7 @@ import { chromeDuration, initialChrome, nextChrome, type ChromeState } from "@/l
  * The community shell's own bar (`CommunityDock`, `data-community-bar`) starts the same controller and hides the same way.
  *
  * Never hides while a dialog or sheet is open, while a field has focus (the virtual keyboard), or while keyboard focus (:focus-visible) is inside
- * the chrome; a tapped tab keeps focus without hiding being blocked. Always shows at the very top and bottom of the page and after a navigation.
+ * the chrome; a tapped tab keeps focus without hiding being blocked. Always shows at the very top of the page and after a navigation.
  */
 const phone = "(width < 64rem)";
 const chrome = "[data-phone-dock], [data-community-bar], [data-scroll-chrome]";
@@ -56,8 +56,8 @@ function attach() {
     if (!element) return;
     const y = element.scrollTop;
     // Another scroller than the last one (a page with its own) is measured from its own top.
-    if (event.target !== source) { if (source) state = { ...state, anchor: 0 }; source = event.target; }
-    apply(nextChrome(state, { y, max: element.scrollHeight - element.clientHeight, blocked: blocked() }));
+    if (event.target !== source) { if (source) state = { hidden: state.hidden, anchor: 0 }; source = event.target; }
+    apply(nextChrome(state, { y, max: element.scrollHeight - element.clientHeight, view: element.clientHeight, blocked: blocked() }));
   };
   const show = () => apply({ ...state, hidden: false });
   const onFocus = (event: FocusEvent) => { const target = event.target; if (target instanceof Element && ((target.closest(chrome) && target.matches(":focus-visible")) || target.matches(editable))) show(); };

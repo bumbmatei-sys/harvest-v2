@@ -52,7 +52,7 @@ async function immersive(page: Page, width: number, mode: string) {
   await expect(toolbar).not.toBeInViewport();
   await expect(chapter).toBeInViewport();
   // One movement: the chapter pill moves down by the tab bar's space only (no second shift on top of the dock's).
-  await expect.poll(async () => Math.round((await chapter.boundingBox())!.y - above)).toBe(52);
+  await expect.poll(async () => Math.round((await chapter.boundingBox())!.y - above)).toBe(71); // the dock's own height (founder, 22 Dec)
   const box = (await chapter.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   expect(box.y + box.height).toBeGreaterThan(tabTop);
