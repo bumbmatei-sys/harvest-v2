@@ -56,6 +56,16 @@ test("organization, person and deal screens keep long rows apart on phones", asy
       }
     }
   }
+  // The person screen: the email keeps to one line under its label, and Merge sits in the header's ••• instead of the page.
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`/workspaces/${tenant}/crm/people/${people[0]}`);
+  await expect(page.locator('main a[href^="mailto:"] span').filter({ hasText: "@northern-valley" })).toHaveCSS("text-overflow", "ellipsis");
+  expect((await page.locator('main a[href^="mailto:"]').filter({ hasText: "@northern-valley" }).boundingBox())!.width).toBeGreaterThan(150);
+  await expect(page.locator("main").getByRole("button", { name: "Merge…" })).toBeHidden();
+  await page.locator("[data-record-more]").click();
+  await page.getByRole("menuitem", { name: "Merge…" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Merge");
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/workspaces/${tenant}/crm/companies/${company}`);
   const rows = page.locator("main [data-phone-rows] > li");
