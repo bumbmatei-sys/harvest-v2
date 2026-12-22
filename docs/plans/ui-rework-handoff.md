@@ -1,4 +1,4 @@
-# UI rework: state and handoff (updated 21 Dec 2026, 10:30 UTC)
+# UI rework: state and handoff (updated 22 Dec 2026, 06:00 UTC)
 
 This file lets any agent take over the phone UI rework without the original session. Keep it current: update it when a PR merges or a decision is made.
 
@@ -17,7 +17,7 @@ The founder approved a new phone navigation and layout on 19 Dec 2026. All of it
 - From 20 Dec, every **new** visual piece is composed from shadcn: `src/components/ui` primitives, shadcn registry blocks, or `@shadcnuikit` kit items. Nothing hand-rolled. Each PR lists the shadcn source of each piece in `docs/ui-sources.md` and `src/lib/ui-provenance.ts`. Work merged before this rule stays as it is.
 - Reuse existing screens and data. Most tool screens already exist; R4 restyles their list/landing level and keeps the detail screens, data and permissions.
 - Only real data and permissions. Show only settings that work; hide the ones whose feature doesn't exist yet. Access levels are View/Manage only.
-- **2 builders coding at once** (founder, 21 Dec; was 3). The Settings builder waits until one of the other two finishes. Each PR needs both reviewers' MERGE-OK at the exact head (senior + UI) and green CI. The orchestrator also runs a 390px side-by-side against the mockup before review.
+- **8 builders coding at once** (founder, 22 Dec; was 2). Areas and steps: `docs/plans/ui-rework-session-brief.md`. Each PR needs both reviewers' MERGE-OK at the exact head (senior + UI) and green CI. The orchestrator also runs a 390px side-by-side against the mockup before review.
 - Requirements in every PR: 44px tap targets, no text under 12px (`tests/unit/min-text-size.test.ts`), axe in light and dark, no sideways scroll, mapped specs that keep their protective checks, and synthetic data only.
 - Migrations: the next free number follows the last journal entry on `ui-rework`. Announce a number before pushing it. Never renumber merged migrations. Run the Neon migration check by hand for PRs with migrations (`ci.yml` dispatch from main with `pr_number` and `expected_sha`).
 
@@ -26,7 +26,7 @@ The founder approved a new phone navigation and layout on 19 Dec 2026. All of it
 - **Serving** reuses the existing volunteer roster and shift assignments; no new serving data.
 - **Churches** omits distance and language (the directory has no such data).
 - Every default below ("Confirmed defaults") is confirmed.
-- **2 builders at a time**; Settings waits until one finishes.
+- 8 builders in parallel (22 Dec; replaces 2 at a time).
 - `ui-rework` does **not** merge to `main` until the whole rework is done and the founder approves.
 
 ## Confirmed defaults
@@ -38,39 +38,22 @@ The founder approved a new phone navigation and layout on 19 Dec 2026. All of it
 - People rows keep the star (4 Dec decision) instead of the mockup's chevron.
 - Missing data: Discover has no Church listing type; the Bible text has only John 1 and Psalm 23.
 
-## Merged into `ui-rework` (as of 21 Dec 2026, 09:27 UTC; head `b31f29a5`)
-- **Shell and Home:** #631 onboarding, #635 nav PRD, #637 dock and app grid (0263), #639 Home, #641 header and sheets, #643 Create sheet and search (old nav removed), #657, #661 and #662 search and page-sheet follow-ups.
-- **Settings:** #636 backend (0259–0262); phase 1: #642, #644, #646; phase 2: #652 Notifications, #655 Privacy, #658 My ministries, #659 Calendar sync, #660 Help; phase 3: #664 Plan and usage, #667 Connections, #669 Data and security, #672 Applications.
-- **R4 tool screens:** #645 People, #647 Inbox, #648 Tasks, #650 Finance, #651 Projects.
-- **Quick create:** #663 A (Record gift, Follow-up, Reminder), #665 B (Invite someone, Note, QR code), #666 C (New message).
-- **R5 personal app:** #670 shell parity, #671 Prayer (0264), #673 Events, #674 Churches (0265), #675 Personal calendar (0266 personal_reminders), #676 Connect, #677 Notes, #678 Learning, #679 Library.
-- **Test flake fixes:** #656, #668, #680, #681, #682, #683.
-
-Migrations on `ui-rework` end at **0266**. **0267** is owned by #685 (personal_pins). **0268** is planned for community member counts with a count-only unread read; the server helper for that read is in #687 (no migration).
-
-## Open PRs (checked 21 Dec 2026, 10:30 UTC)
-Merge rule: both reviewers' MERGE-OK at the exact head, and all Actions checks success. Tests-only PRs need the senior's OK only. Migration PRs also need a Neon run: dispatch `ci.yml` on `main` with `inputs[pr_number]` and `inputs[expected_sha]`, and check the job log shows "Applying drizzle/ from PR #N at <sha>" and "Drizzle migrations applied successfully". Before merging, mark the PR ready (`POST pulls/N/ccr/ready_for_review`), then `PUT pulls/N/merge -f sha=<head> -f merge_method=merge`.
-
-| PR | Head | State / next action |
-|---|---|---|
-| #654 R4 Tools A (Courses, Files) and shell audit | c9ee09ca | Draft. CI running at this head. Needs green CI and both reviewers' OK. The ads-manager contrast flake seen earlier did not reproduce |
-| #685 Personal pins (0267) | ba2dcb9b | Draft. CI green (15 success). Needs the Neon run and both reviewers' OK |
-| #686 Personal Serving across ministries | 70ce744f | Draft, owned by its builder. Reads the existing volunteer roster and shifts (founder decision) |
-| #687 Server follow-ups | cc862d52 | Draft. Archived campaigns open from the Completed tab for readers; count-only Harvest inbox unread helper. Needs the senior's OK |
-| #688 e2e flake fixes | c04929b4 | Draft, tests only. Pins the quick page change in `phone-feel.spec.ts` and the dashboard month in `home-dashboard-charts.spec.ts`. Needs green CI and the senior's OK |
-| #684 Handoff draft (05:30 UTC) | f3e1c17a | Superseded by this file's update; close it once this lands |
-
-**Push freeze:** builders push only fixes a reviewer requested, or merge-forwards the orchestrator authorises. Each push cancels the running CI. A rerun reuses the old merge ref, so a fix on the base needs a merge-forward push, not a rerun.
+## State (22 Dec 2026, 06:00 UTC; `ui-rework` head `456f7381`)
+Every planned screen is merged and no UI PR was open at this point. Migrations end at **0268**; the next free number is **0269**.
+- **Shell, Home, onboarding:** #631, #635, #637, #639, #641, #643, #657, #661, #662; personal grid links #697.
+- **Settings:** #636, #642, #644, #646, #652, #655, #658, #659, #660, #664, #667, #669, #672, #694 (Preferences).
+- **Ministry tools:** #645 People, #647 Inbox, #648 Tasks, #650 Finance, #651 Projects, #654 Courses and Files, #692 Events, #698 Newsletter, #699 Forms, #700 Store, #701 Communities, #702 Docs, #703 Calendar, #704 Giving, #705 Website, #706 Social, #707 Reports.
+- **Quick create:** #663, #665, #666.
+- **Personal app:** #670, #671, #673 to #679, #685 and #693 (Saved and pins, 0267), #695 (0268 member counts). Server only, not used by a screen yet or to be checked: #686 Serving, #690 Activity, #691 home counts, #696 calendar feed.
+- **Tests and server follow-ups:** #656, #668, #680 to #683, #687, #688.
 
 ## Still to do
-1. **R1 builder:** land #685 (0267 personal_pins, Favorites chip and Saved screen), then 0268 community member counts using the count-only unread read from #687. Then the shell PR that links Prayer, Churches, Calendar, Serving and Connect into the app grid and dock, and adds a "My communities" app. Then R5-9, the personal Create.
-2. **R4 builder:** #654 Tools A; the remaining generic list tools: Calendar, Giving, Social, Newsletter, Forms, Communities, Store, Events, Docs, Website, Reports. Open nits: the #663 account-load error; `canMessage` should reuse `messageCommunities`; for Projects, use the ministry time zone and drop ended campaigns from All.
-3. **Settings builder (waits for a free slot):** the Settings phase 3 remainder (Preferences) and the referral-liaisons provenance wording nit. Push notifications and Delete ministry stay hidden.
-4. **Helper:** the NoteEntry app fix and a static fallback `<title>` in the root layout.
-5. **Final:** a full 390px side-by-side against the mockups in light and dark, green CI on `ui-rework`, then ask the founder to approve merging `ui-rework` into `main`.
+1. Match every screen 1:1 with the mockups, by area (see the brief). The screens merged on 21 Dec had green CI, but their PRs give no evidence of a side-by-side against the mockup.
+2. Build what is missing: the Serving screen, the personal Create, home counts on the personal Home.
+3. Static fallback `<title>`, the NoteEntry fix, desktop regressions.
+4. Final side-by-side of the whole app, green CI on `ui-rework`, then ask the founder to approve merging into `main`.
 
-## Team structure
-One orchestrator (Chief of Staff), at most 2 builders coding at once out of three tracks (R1 and personal app; R4 tool screens and quick create; Settings, which waits for a free slot), one helper for test-flake fixes, and two independent reviewers (senior: code, security and migrations; UI: layout against the mockup, accessibility, shadcn). The writer is never the reviewer.
+Merge steps, the Neon check for migration PRs and the push rules: mark ready (`POST pulls/N/ccr/ready_for_review`), then `PUT pulls/N/merge -f sha=<head> -f merge_method=merge`. For a migration, dispatch `ci.yml` on `main` with `inputs[pr_number]` and `inputs[expected_sha]` and read the job log. A rerun reuses the old merge ref; a base fix needs a merge-forward push.
 
 ## Founder-only actions
 - Rotate the staging database password (it appeared in tool output once).
