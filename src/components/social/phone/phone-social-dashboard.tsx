@@ -28,12 +28,13 @@ import { platformLabels } from "@/lib/social/labels";
 import { browserTimeZone } from "@/lib/social/time";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useIsMobile } from "@/hooks/use-mobile";
+import type { DashboardFirst } from "@/server/social/dashboard-first";
 
 type Conversations = { status: "loading" | "ready" | "error"; items: InboxItem[] };
 
 /** The three latest conversations of every channel, from the inbox list route (live provider text, never stored). */
-function useLatestConversations(tenantId: string, enabled: boolean): Conversations {
-  const [state, setState] = useState<Conversations>({ status: "loading", items: [] });
+function useLatestConversations(tenantId: string, enabled: boolean, first: InboxItem[] | null): Conversations {
+  const [state, setState] = useState<Conversations>(() => first ? { status: "ready", items: first } : { status: "loading", items: [] });
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
@@ -50,12 +51,13 @@ function useLatestConversations(tenantId: string, enabled: boolean): Conversatio
  * "People reached" area chart and the latest conversations with See all. The figures come from the read-only Analytics route over the last 28 days
  * (stored snapshots; a missing measure reads Unavailable, never zero). The conversations need the inbox permission and are left out without it.
  */
-export function PhoneSocialDashboard({ tenantId, inbox }: { tenantId: string; inbox: boolean }) {
+export function PhoneSocialDashboard({ tenantId, inbox, first }: { tenantId: string; inbox: boolean; first?: DashboardFirst | null }) {
+  const hydrated = useHydrated();
   const t = useTranslations("SocialPhone.dashboard"), a = useTranslations("SocialAnalytics"), cards = useTranslations("SocialAnalytics.cards"), it = useTranslations("SocialInbox");
   const format = useNumberFormat(), when = useFormatter(), router = useRouter();
   const [timezone] = useState(() => browserTimeZone()), [range] = useState(() => presetRange(28, todayIn(timezone)));
-  const data = useAnalytics(tenantId, range, timezone, useMemo(() => ({ kind: "all" as const }), []));
-  const latest = useLatestConversations(tenantId, inbox);
+  const data = useAnalytics(tenantId, range, timezone, useMemo(() => ({ kind: "all" as const }), []), first);
+  const latest = useLatestConversations(tenantId, inbox, first?.conversations ?? null);
   const report = data.report, exposure = report?.summary.exposure.metric ?? "reach";
   const base = `/workspaces/${tenantId}/social`, period = a("range.previous", { days: daysInRange(range.from, range.to) });
   const stat = (key: SeriesMetric, label: string, reading: Reading, previous: Reading | undefined, color: string): PhoneStat =>
@@ -93,7 +95,7 @@ export function PhoneSocialDashboard({ tenantId, inbox }: { tenantId: string; in
         : latest.items.length === 0 ? <PhoneEmpty card testId="dashboard-conversations-empty" icon={MessageSquareText} title={t("noConversationsTitle")} body={t("noConversations")} action={t("openInbox")} href={`${base}/inbox`} />
         : <ul className="bg-card flex flex-col divide-y rounded-2xl border px-4" data-testid="dashboard-conversation-list">
           {latest.items.map((item) => {
-            const platform = platformLabels[item.account.platform], kind = it(`kind.${item.kind}`), title = item.title ?? it("row.untitled", { kind }), unread = !item.readInHarvest, at = time(item);
+            const platform = platformLabels[item.account.platform], kind = it(`kind.${item.kind}`), title = item.title ?? it("row.untitled", { kind }), unread = !item.readInHarvest, at = hydrated ? time(item) : null; // the reader's own clock and time zone
             return <ChatListRow key={item.id} active={null} onSelect={() => router.push(`${base}/inbox?item=${item.id}`)}
               className="-mx-4 px-4 pe-4" buttonClassName="min-h-[4.5rem] items-start gap-3 px-0 py-3" nameClassName={cn("text-sm", unread ? "font-semibold" : "font-medium")}
               buttonProps={{ "data-testid": "dashboard-conversation", "data-unread": unread }}
@@ -130,12 +132,12 @@ function PhoneSocialNoAccounts({ tenantId, inbox }: { tenantId: string; inbox: b
 }
 
 /** The /social/dashboard route: the phone dashboard below 1024px; desktop has no dashboard page, so a desktop visit shows the Analytics screen (as /social/publish shows the queue). */
-export function SocialDashboardScreen({ tenantId, inbox, noAccounts, desktop }: { tenantId: string; inbox: boolean; noAccounts: boolean; desktop: React.ReactNode }) {
+export function SocialDashboardScreen({ tenantId, inbox, noAccounts, first, desktop }: { tenantId: string; inbox: boolean; noAccounts: boolean; first: DashboardFirst | null; desktop: React.ReactNode }) {
   const mobile = useIsMobile(), hydrated = useHydrated();
-  if (!noAccounts) return mobile ? <PhoneSocialDashboard tenantId={tenantId} inbox={inbox} /> : <>{desktop}</>;
+  if (!noAccounts && !first) return mobile ? <PhoneSocialDashboard tenantId={tenantId} inbox={inbox} /> : <>{desktop}</>;
   // The server cannot know the width, so it sends both and CSS shows one; the keys keep the shown one mounted through hydration.
   return <>
-    {(!hydrated || mobile) && <div key="phone" className="lg:hidden"><PhoneSocialNoAccounts tenantId={tenantId} inbox={inbox} /></div>}
+    {(!hydrated || mobile) && <div key="phone" className="lg:hidden">{noAccounts ? <PhoneSocialNoAccounts tenantId={tenantId} inbox={inbox} /> : <PhoneSocialDashboard tenantId={tenantId} inbox={inbox} first={first} />}</div>}
     {(!hydrated || !mobile) && <div key="desktop" className={hydrated ? "contents" : "hidden lg:contents"}>{desktop}</div>}
   </>;
 }

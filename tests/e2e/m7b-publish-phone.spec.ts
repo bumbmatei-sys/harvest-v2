@@ -108,6 +108,20 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   await expect(dashboard.getByTestId("dashboard-conversation")).toHaveCount(3);
   await expect(page.locator("nav[aria-label=Breadcrumb]:visible")).toHaveCount(0);
   await checkPhone(page, "social-dashboard", dashboardReady);
+  // From a phone's browser the figures and conversations arrive with the page, and hydrate over it without a mismatch.
+  const mismatches: string[] = [];
+  page.on("console", (message) => { if (/hydrat/i.test(message.text())) mismatches.push(message.text().slice(0, 300)); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const browser = await page.context().newCDPSession(page), desktopAgent = await page.evaluate(() => navigator.userAgent);
+  await browser.send("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Mobile Safari/537.36" });
+  const served = await (await page.goto(`${root}/social/dashboard`))!.text();
+  expect(served).toContain('data-testid="stat-card"');
+  expect(served).toContain('data-testid="dashboard-conversation"');
+  await dashboardReady();
+  await expect(dashboard.getByTestId("dashboard-conversation")).toHaveCount(3);
+  expect(mismatches).toEqual([]);
+  expect(errors).toEqual([]);
+  await browser.send("Network.setUserAgentOverride", { userAgent: desktopAgent });
   // A conversation opens full screen in the inbox; See all opens the inbox list.
   await page.setViewportSize({ width: 390, height: 844 });
   await dashboard.getByTestId("dashboard-conversation").first().click();

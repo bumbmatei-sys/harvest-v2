@@ -1,6 +1,8 @@
+import { headers } from "next/headers";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
+import { socialDashboardFirst } from "@/server/social/dashboard-first";
 import { hasSocialAccounts } from "@/server/social/analytics";
 import { requireSocialScreens, socialRouteDeps } from "@/server/social-publish-gate";
 import { AccessError, can } from "@/server/permissions";
@@ -21,5 +23,9 @@ export default async function SocialDashboardPage({ params }: Props) {
   if (!workspace || !can(workspace.role, "social:analytics")) return <AccessState />;
   // A failed check leaves the screen to load and report its own state, as before.
   const noAccounts = await hasSocialAccounts(getDb(), session.user.id, tenantId, socialRouteDeps()).then((found) => !found, () => false);
-  return <SocialDashboardScreen tenantId={tenantId} noAccounts={noAccounts} inbox={can(workspace.role, "social:inbox")} desktop={<AnalyticsDashboard tenantId={tenantId} />} />;
+  const inbox = can(workspace.role, "social:inbox");
+  // Phones only: a desktop visit shows Analytics, which loads its own.
+  const phone = /Mobi/i.test((await headers()).get("user-agent") ?? "");
+  const first = phone && !noAccounts ? await socialDashboardFirst(getDb(), session.user.id, tenantId, socialRouteDeps(), inbox) : null;
+  return <SocialDashboardScreen tenantId={tenantId} noAccounts={noAccounts} first={first} inbox={inbox} desktop={<AnalyticsDashboard tenantId={tenantId} />} />;
 }
