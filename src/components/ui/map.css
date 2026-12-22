@@ -10,6 +10,7 @@
   --map-halo: var(--surface);
 }
 :root.dark {
+  --map-label: color-mix(in srgb, var(--text-strong) 82%, var(--surface));
   --map-water: color-mix(in srgb, var(--hv-tile-blue) 22%, var(--surface));
   --map-park: color-mix(in srgb, var(--hv-tile-green) 14%, var(--surface-sunken));
   --map-road: color-mix(in srgb, var(--text-muted) 32%, var(--surface-sunken));

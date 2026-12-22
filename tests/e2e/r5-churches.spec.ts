@@ -66,11 +66,15 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
 
     await page.setViewportSize({ width: 390, height: 844 });
     await serveTiles(page);
+    // One church has a picture, so the list shows what a row is made of.
+    await page.route(`**/api/public/ministries/${ids[names.grace]}/profile/images/logo`, (route) => route.fulfill({ contentType: "image/svg+xml", body: readFileSync("tests/fixtures/church/logo.svg", "utf8") }));
+    const sent: string[] = [];
+    page.on("request", (request) => { if (request.url().includes("/api/public/churches/")) sent.push(request.postData() ?? ""); });
     await signIn(page, `r5c-${randomUUID()}@example.invalid`);
     await page.addInitScript(() => {
       const state = window as unknown as { asked: number };
       state.asked = 0;
-      navigator.geolocation.getCurrentPosition = (ok) => { state.asked += 1; ok({ coords: { latitude: 35.899, longitude: 14.514 } } as GeolocationPosition); };
+      navigator.geolocation.getCurrentPosition = (ok) => { state.asked += 1; ok({ coords: { latitude: 35.89912345, longitude: 14.51398765 } } as GeolocationPosition); };
     });
     await page.goto("/account/churches");
     await expect(page.getByRole("heading", { name: "Churches", level: 1 })).toBeVisible();
@@ -98,6 +102,10 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await drawer.getByRole("button", { name: "Use my location" }).click();
     await expect(rows.first()).toContainText(names.grace);
     await expect(rows.first().locator("[data-church-distance]")).toHaveText(/km|mi/);
+    // The position leaves the device only to about 100 m: no number asked about has more than three decimals.
+    const bodies = sent.filter((body) => body.includes('"point"'));
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const body of bodies) expect(body).toContain('"point":{"latitude":35.899,"longitude":14.514}');
     await audit(page, "churches-drawer", "[data-church-drawer]");
     await page.keyboard.press("Escape");
 
@@ -133,6 +141,10 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await drawer.getByRole("searchbox", { name: "Search churches" }).fill("orlando");
     await expect(rows.filter({ hasText: names.grace })).toBeVisible();
     await expect(rows.filter({ hasText: names.hope })).toHaveCount(0);
+    // A town finds the church on the map too, not only in the list.
+    await page.keyboard.press("Escape");
+    await expect(map.getByRole("button", { name: `Open ${names.grace}` })).toBeVisible();
+    await expect(map.getByRole("button", { name: `Open ${names.hope}` })).toHaveCount(0);
 
     // Unfollow from the church page empties the Following list.
     await page.goto(`/account/churches/${ids[names.hope]}`);
@@ -172,6 +184,17 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       await settleForAxe(page);
       expect.soft((await new AxeBuilder({ page }).include("main").exclude(".maplibregl-canvas").analyze()).violations, `churches 1440 ${mode}`).toEqual([]);
       await page.screenshot({ path: `${dir}/churches-map-1440-${mode}.png` });
+    }
+    // The map reaches the foot of the window, and the list shows how far each church is once asked.
+    const box = (await map.boundingBox())!;
+    expect(900 - (box.y + box.height)).toBeGreaterThanOrEqual(0);
+    expect(900 - (box.y + box.height)).toBeLessThanOrEqual(40);
+    await page.locator("[data-church-list]").getByRole("button", { name: "Use my location" }).click();
+    await expect(page.locator("[data-church-list] [data-church-distance]")).toHaveCount(2);
+    for (const mode of ["light", "dark"] as const) {
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: `${dir}/churches-distance-1440-${mode}.png` });
     }
     await map.getByRole("button", { name: `Open ${names.grace}` }).click();
     await expect(page).toHaveURL(new RegExp(`/account/churches/${ids[names.grace]}$`));

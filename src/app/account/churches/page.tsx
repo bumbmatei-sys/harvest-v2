@@ -27,7 +27,11 @@ export default async function Churches() {
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <ChurchesScreen initial={list.items} />
+    mainClassName={`pt-6 pb-10 lg:py-16 lg:!pb-0 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <ChurchesScreen initial={list.items.map((church) => ({
+      ministryId: church.ministryId, name: church.name, following: church.following,
+      denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
+      places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
+    }))} />
   </DiscoverFrame>;
 }
