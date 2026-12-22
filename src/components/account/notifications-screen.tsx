@@ -7,6 +7,7 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { PersonalNotifications, type PersonalNotice } from "@/components/home/personal-notifications";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { markPersonalNoticesRead } from "@/lib/mark-notices-read";
 
 /**
  * The free app's Notifications (FA-4; prototype personal-account.js `notifications`): All and Unread chips, the unread count with Mark all read, and
@@ -22,16 +23,9 @@ export function NotificationsScreen({ initial }: { initial: readonly PersonalNot
 
   async function markAllRead() {
     setBusy(true); setError(false);
-    const slugs = [...new Set(items.filter((item) => !item.read).map((item) => item.slug))];
-    const results = await Promise.all(slugs.map(async (slug) => {
-      try {
-        const response = await fetch(`/api/communities/${encodeURIComponent(slug)}/notifications/read`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ ids: null }) });
-        return response.ok ? slug : null;
-      } catch { return null; }
-    }));
-    const done = new Set(results.filter((slug): slug is string => slug !== null));
+    const { done, failed } = await markPersonalNoticesRead(items);
     setItems((current) => current.map((item) => done.has(item.slug) ? { ...item, read: true } : item));
-    setError(done.size < slugs.length); setBusy(false);
+    setError(failed); setBusy(false);
   }
 
   return <div className="space-y-3" data-notifications-screen="">

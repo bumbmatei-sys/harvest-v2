@@ -38,7 +38,7 @@ test("due and overdue notices appear once, can be switched off per kind, and pas
   expect((await api(page, "post", `${apiRoot}/crm/tasks`, { title: "Synthetic send the welcome pack", assigneeUserId: assignee, dueAt: ago(6) })).status).toBe(201);
 
   // Below 1024px the phone menu is the layout (founder, 4 Dec 2026); since phone batch 1 (founder, 10 Dec 2026) its header has the round bell, which
-  // opens the same notices full screen (phone-batch1.spec covers it), so the popover is checked from 1024px.
+  // opens the same notices in a bottom sheet, so the popover is checked from 1024px.
   for (const width of [360, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${root}/crm/tasks`);
@@ -46,7 +46,7 @@ test("due and overdue notices appear once, can be switched off per kind, and pas
     await page.locator("[data-shell-header] [data-phone-notifications]").click();
     const full = page.locator("[data-phone-notifications-page]");
     await expect(full.getByText("Synthetic call about the tent")).toBeVisible();
-    await full.getByRole("button", { name: "Back" }).click();
+    await full.getByRole("button", { name: "Close" }).click();
     await expect(full).toBeHidden();
   }
   for (const width of [1024, 1280]) {

@@ -144,7 +144,7 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await expect(row.locator("[data-phone-destination]")).toHaveText("Personal");
   // The reference's header: the gradient avatar with the online dot, the Home mark as the same avatar, the bell with its count and dot, and the dock's Discover magnifier and Connect chat bubble.
   await expect(row.locator("[data-phone-account] [data-online]")).toBeVisible();
-  await expect(row.getByRole("link", { name: "Notifications, 2 unread" }).locator("[data-unread-dot]")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Notifications, 2 unread" }).locator("[data-unread-dot]")).toBeVisible();
   expect(await row.locator("[data-phone-account] span[aria-hidden='true']").first().evaluate((node) => getComputedStyle(node).backgroundImage)).toContain("linear-gradient");
   // The customize button beside the search pill opens the personal Home's own Customize sheet.
   await page.locator("[data-phone-customize]").click();
