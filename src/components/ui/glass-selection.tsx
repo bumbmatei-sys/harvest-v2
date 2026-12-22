@@ -1,0 +1,53 @@
+"use client"
+import * as React from "react"
+import { useGlass } from "@/components/ui/use-glass"
+
+/** What marks the chosen item in any option row or bottom bar. */
+const chosen = '[aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [data-state="on"]'
+
+/**
+ * The glass selection that glides from one choice to the next (founder, 22 Dec 2026). Put it as the first child of a `relative` row: it measures the
+ * chosen item and lies under it. It draws the item's own selected look (`className`, so text contrast is what it was) with a Glisse rim over it, and
+ * marks the row `data-glass-on` so the item stops drawing that fill itself. Until the chunk is there, or with no single chosen item, nothing is
+ * drawn and the row keeps its plain look. `target` picks the part of the item that carries the fill (a tab's inner pill).
+ */
+export function GlassSelection({ className, target, items = chosen, as: Tag = "span" }: { className?: string; target?: string; items?: string; /** `li` inside a list. */ as?: "span" | "li" }) {
+  const glass = useGlass()
+  const node = React.useRef<HTMLElement | null>(null)
+  const [box, setBox] = React.useState<{ x: number; y: number; width: number; height: number; radius: string; moved: boolean } | null>(null)
+  React.useEffect(() => {
+    const own = node.current, row = own?.parentElement
+    if (!glass || !own || !row) return
+    let frame = 0
+    const measure = () => {
+      const found = row.querySelectorAll<HTMLElement>(items)
+      const item = found.length === 1 ? found[0] : null
+      // An item whose fill is on an inner pill marks that pill `data-glass-target`.
+      const part = item ? item.querySelector<HTMLElement>(target ?? "[data-glass-target]") ?? item : item
+      if (!part || !part.offsetWidth) { row.removeAttribute("data-glass-on"); setBox(null); return }
+      const at = part.getBoundingClientRect(), from = row.getBoundingClientRect()
+      // Compact chips and toggle items draw their pill on ::before, smaller than the 44px target.
+      const pill = getComputedStyle(part, "::before"), drawn = pill.content !== "none" && pill.display !== "none" && pill.position === "absolute" && pill.borderRadius !== "0px"
+      const inset = (side: string) => (drawn ? parseFloat(side) || 0 : 0)
+      const next = { x: at.left - from.left + row.scrollLeft - row.clientLeft + inset(pill.left), y: at.top - from.top + row.scrollTop - row.clientTop + inset(pill.top),
+        width: at.width - inset(pill.left) - inset(pill.right), height: at.height - inset(pill.top) - inset(pill.bottom), radius: drawn ? pill.borderRadius : getComputedStyle(part).borderRadius }
+      row.setAttribute("data-glass-on", "")
+      setBox((was) => (was && was.x === next.x && was.y === next.y && was.width === next.width && was.height === next.height ? was : { ...next, moved: Boolean(was) }))
+    }
+    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
+    measure()
+    const changes = new MutationObserver(later)
+    changes.observe(row, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-current", "aria-pressed", "aria-selected", "aria-checked", "data-state", "data-dock-chosen"] })
+    const sizes = new ResizeObserver(later)
+    sizes.observe(row)
+    for (const child of row.children) if (child !== own) sizes.observe(child)
+    return () => { cancelAnimationFrame(frame); changes.disconnect(); sizes.disconnect(); row.removeAttribute("data-glass-on") }
+  }, [glass, items, target])
+  const Surface = glass?.GlassSurface
+  const keep = (element: HTMLElement | null) => { node.current = element }
+  return <Tag ref={keep} aria-hidden="true" data-glass-selection="" hidden={!box || !Surface}
+    className={className} style={box ? { position: "absolute", left: 0, top: 0, width: box.width, height: box.height, borderRadius: box.radius, transform: `translate(${box.x}px, ${box.y}px)`,
+      transition: box.moved ? "transform 320ms cubic-bezier(0.22, 1.2, 0.36, 1), width 320ms cubic-bezier(0.22, 1.2, 0.36, 1)" : "none", pointerEvents: "none", zIndex: 0 } : { position: "absolute" }}>
+    {box && Surface && <Surface variant="clear" style={{ position: "absolute", inset: 0, borderRadius: "inherit" }} />}
+  </Tag>
+}

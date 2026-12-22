@@ -4,3 +4,4 @@
  * (the `--lg-*` variables in globals.css) and it follows our `data-theme` for day and night.
  */
 export { Switch as GlassSwitch } from "glisse";
+export { Glass as GlassSurface } from "glisse";

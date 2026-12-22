@@ -1,0 +1,85 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
+
+// The gliding glass selection (founder, 22 Dec 2026): it lies under the chosen item of the bottom bar and of a switcher, follows the choice, adds no
+// layout jump, and with reduced motion nothing is drawn. Screenshots and the clip go to R4_SHOTS (default audit-shots/), never committed.
+const expect = base.configure({ timeout: 30_000 });
+const dir = process.env.R4_SHOTS ?? "audit-shots";
+
+const workspace = async (page: Page) => {
+  await signIn(page);
+  return (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+};
+/** Where the glass lies against the chosen item: the distance between their centres, sideways. */
+const offset = (page: Page, row: string, item: string) => page.locator(row).filter({ visible: true }).first().evaluate((node, selector) => {
+  const glass = node.querySelector<HTMLElement>(":scope > [data-glass-selection]"), chosen = node.querySelector<HTMLElement>(selector as string);
+  if (!glass || glass.hidden || !chosen) return 999;
+  const a = glass.getBoundingClientRect(), b = chosen.getBoundingClientRect();
+  return Math.abs(a.x + a.width / 2 - (b.x + b.width / 2));
+}, item);
+
+test.describe("with motion", () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  test("glass follows the bottom bar and a switcher", async ({ page }) => {
+    test.skip(!unifiedNavOn, "the bottom bar ships with the unified menu");
+    test.setTimeout(300_000);
+    await mkdir(dir, { recursive: true });
+    const tenant = await workspace(page);
+    await page.goto(`/workspaces/${tenant}/home`);
+    const bar = "[data-phone-tabs]";
+    await expect.poll(() => offset(page, bar, "[data-dock-chosen]"), { timeout: 60_000 }).toBeLessThan(1.5);
+    const size = await page.locator(bar).boundingBox();
+    const frames = async (name: string, act: () => Promise<unknown>) => {
+      await act();
+      for (let frame = 0; frame < 8; frame++) await page.screenshot({ path: `${dir}/clip-${name}-${frame}.png` });
+    };
+    await frames("bar", () => page.locator("[data-phone-tabs] a").nth(2).tap());
+    await expect(page).toHaveURL(/crm/);
+    await expect.poll(() => offset(page, bar, "[data-dock-chosen]")).toBeLessThan(1.5);
+    expect(await page.locator(bar).boundingBox()).toEqual(size);
+    await page.goto(`/workspaces/${tenant}/events`);
+    const chips = 'nav:has(> [data-chip])';
+    await expect.poll(() => offset(page, chips, '[aria-pressed="true"], [aria-current="page"]')).toBeLessThan(1.5);
+    await frames("switcher", () => page.locator(chips).first().locator("[data-chip]").nth(1).tap());
+    await expect.poll(() => offset(page, chips, '[aria-pressed="true"], [aria-current="page"]')).toBeLessThan(1.5);
+    for (const theme of ["original", "terracotta", "emerald"]) for (const mode of ["light", "dark"]) {
+      await page.evaluate(([brand, scheme]) => { const root = document.documentElement; root.dataset.brandTheme = brand; root.dataset.theme = scheme; root.classList.toggle("dark", scheme === "dark"); }, [theme, mode]);
+      await settleForAxe(page);
+      expect.soft((await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => n.target.join(" "))), `${theme} ${mode}`).toEqual([]);
+      await page.screenshot({ path: `${dir}/glass-${theme}-${mode}-390.png` });
+    }
+  });
+});
+
+test("with reduced motion the plain look stays", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tenant = await workspace(page);
+  await page.goto(`/workspaces/${tenant}/events`);
+  await expect(page.locator("main")).toBeVisible();
+  await page.waitForTimeout(3_000);
+  await expect(page.locator("[data-glass-on], [data-glass-rim]")).toHaveCount(0);
+});
+
+test("desktop switchers: the glass lies under the chosen chip and follows it, light and dark", async ({ page }) => {
+  test.setTimeout(240_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tenant = await workspace(page);
+  await page.goto(`/workspaces/${tenant}/events`);
+  const row = 'nav:has(> [data-chip])', on = '[aria-current="page"], [aria-pressed="true"]';
+  await expect.poll(() => offset(page, row, on), { timeout: 60_000 }).toBeLessThan(1.5);
+  await page.locator(row).filter({ visible: true }).first().getByText("Month").click();
+  await expect.poll(() => offset(page, row, on)).toBeLessThan(1.5);
+  for (const theme of ["original", "terracotta", "emerald"]) for (const mode of ["light", "dark"]) {
+    await page.evaluate(([brand, scheme]) => { const root = document.documentElement; root.dataset.brandTheme = brand; root.dataset.theme = scheme; root.classList.toggle("dark", scheme === "dark"); }, [theme, mode]);
+    await settleForAxe(page);
+    expect.soft((await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => n.target.join(" "))), `${theme} ${mode}`).toEqual([]);
+    await page.screenshot({ path: `${dir}/glass-${theme}-${mode}-1440.png` });
+  }
+});

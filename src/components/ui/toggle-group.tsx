@@ -3,6 +3,7 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
+import { GlassSelection } from "@/components/ui/glass-selection"
 
 // Each item is its own chip (founder, 22 Dec 2026; chip-look.ts). The visible pill is the ::before: 32px inside a 44px target below 1024px, 36px
 // from 1024px. An item with only an icon is a round button.
@@ -36,12 +37,16 @@ function ToggleGroup({
       data-variant={variant}
       data-size={size}
       data-spacing={spacing}
-      className={cn("group/toggle-group flex w-fit max-w-full flex-wrap items-center", className)}
+      className={cn("group/toggle-group relative flex w-fit max-w-full flex-wrap items-center", className)}
       {...props}
       // Items are never joined: there is always room between them.
       style={{ gap: `${Math.max(spacing, 1.5) * 0.25}rem`, ...props.style }}
     >
-      <ToggleGroupContext.Provider value={{ variant, size, spacing }}>{children}</ToggleGroupContext.Provider>
+      <ToggleGroupContext.Provider value={{ variant, size, spacing }}>
+        {/* One glides between single choices; several chosen, or a filled choice, keep their own fill. */}
+        {props.type === "single" && variant !== "filled" && <GlassSelection className="bg-foreground/10" />}
+        {children}
+      </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive.Root>
   )
 }

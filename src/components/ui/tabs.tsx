@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { GlassSelection } from "@/components/ui/glass-selection"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
 function Tabs({
@@ -26,10 +27,13 @@ function Tabs({
 // A row of tabs is a row of separate chips (founder, 22 Dec 2026; chip-look.ts): no box around it and no underline. Below 1024px each trigger is a
 // 44px tap target around a 32px pill (negative margin, so the row stays 32px tall); from 1024px the pill is 36px.
 const tabsListClass =
-  "group/tabs-list inline-flex w-fit max-w-full items-center justify-start gap-1 overflow-x-auto bg-transparent text-muted-foreground [scrollbar-width:none] lg:gap-1.5 [&::-webkit-scrollbar]:hidden group-data-[orientation=horizontal]/tabs:h-9 group-data-[orientation=horizontal]/tabs:flex-nowrap group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col group-data-[orientation=vertical]/tabs:overflow-visible max-lg:group-data-[orientation=horizontal]/tabs:-my-1.5 max-lg:group-data-[orientation=horizontal]/tabs:h-11"
+  "group/tabs-list relative inline-flex w-fit max-w-full items-center justify-start gap-1 overflow-x-auto bg-transparent text-muted-foreground [scrollbar-width:none] lg:gap-1.5 [&::-webkit-scrollbar]:hidden group-data-[orientation=horizontal]/tabs:h-9 group-data-[orientation=horizontal]/tabs:flex-nowrap group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col group-data-[orientation=vertical]/tabs:overflow-visible max-lg:group-data-[orientation=horizontal]/tabs:-my-1.5 max-lg:group-data-[orientation=horizontal]/tabs:h-11"
 
-function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
-  return <TabsPrimitive.List data-slot="tabs-list" className={cn(tabsListClass, className)} {...props} />
+function TabsList({ className, children, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+  return <TabsPrimitive.List data-slot="tabs-list" className={cn(tabsListClass, className)} {...props}>
+    <GlassSelection target='[data-slot="tabs-trigger-pill"]' className="bg-foreground/10" />
+    {children}
+  </TabsPrimitive.List>
 }
 
 function TabsTrigger({
