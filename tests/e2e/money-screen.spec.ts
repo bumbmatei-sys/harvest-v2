@@ -56,7 +56,8 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
 
   await page.goto(`/workspaces/${tenant}/giving/ledger?project=${project}`);
   await hydrated(page);
-  await expect(page.getByRole("heading", { name: "Finance", level: 1 })).toBeVisible();
+  // The project view is named after its project.
+  await expect(page.getByRole("heading", { name: "Tanzania outreach", level: 1 })).toBeVisible();
   // Raised 3,300; expenses 1,590; planned 10,000; remaining 8,410: the same in both views.
   const finance = await figures(page);
   expect(finance).toEqual(["$3,300", "$1,590", "$10,000", "$8,410"]);

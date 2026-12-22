@@ -125,7 +125,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
   return <div ref={mainRef} tabIndex={-1} className="mx-auto min-h-[60dvh] outline-none w-full max-w-[560px] bg-[var(--money-page)] pb-4 text-sm text-[var(--money-text)] lg:max-w-none lg:bg-transparent" data-money-screen="">
     <style>{moneyStyles}</style>
     <header className="flex flex-wrap items-center gap-2.5 pb-3 max-lg:hidden">
-      <h1 className="min-w-0 flex-1 truncate text-page-title font-semibold tracking-tight">{budgetTab ? t("title.budget") : t("title.finance")}</h1>
+      <h1 className="min-w-0 flex-1 truncate text-page-title font-semibold tracking-tight">{budgetTab ? t("title.budget") : project?.name ?? t("title.finance")}</h1>
       <button type="button" className={link} onClick={() => setSheet({ kind: "info" })}>{currency ? currency + t("symbols.dot") : ""}{t("howTotalsWork")}</button>
       {recordable && <div className="flex gap-2" data-money-footer="">
         <Button type="button" onClick={() => setSheet({ kind: "gift" })}><Plus aria-hidden="true" className="size-4" />{t("recordGift")}</Button>

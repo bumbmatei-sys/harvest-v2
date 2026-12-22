@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { LedgerFilterButton, LedgerFilterChips } from "./ledger-filters";
+import { useCategoryName } from "./use-category-name";
 import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
 import { LedgerCharts, LedgerPhoneStats } from "./ledger-charts";
@@ -58,7 +59,8 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
   const campaignName = useCallback((entry: LedgerEntry) => (entry.campaignId && campaignNames.get(entry.campaignId)) || null, [campaignNames]);
-  const title = useCallback((entry: LedgerEntry) => entry.kind === "expense" ? entry.category : t(`kinds.${entry.kind}`), [t]);
+  const categoryName = useCategoryName();
+  const title = useCallback((entry: LedgerEntry) => entry.kind === "expense" ? categoryName(entry.category) : t(`kinds.${entry.kind}`), [t, categoryName]);
   const caption = useCallback((entry: LedgerEntry) => [campaignName(entry), entry.note].filter(Boolean).join(" · ") || t(`types.${entry.type}`), [campaignName, t]);
   // Categories offered by the filter: those seen in the loaded rows, plus the one filtered on.
   const categories = useMemo(() => [...new Set([...page.entries.map((entry) => entry.category), ...(filters.category ? [filters.category] : [])])].sort(), [page.entries, filters.category]);
