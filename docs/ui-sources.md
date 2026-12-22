@@ -2009,3 +2009,7 @@ No new kit item. Layout source: the personal Home in `docs/design/reference/navi
 ### Area 4 match: Tasks and Projects on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`taskPage`, `taskLine`, `taskDetail`, the Projects page). The task sheet is the shared `PhoneSheet` (shadcn Sheet) with shadcn `Button`, inside the existing `TaskDialog`; rows stay the existing `TaskRows` (shadcn `Checkbox`); the count cards are the shared `PhoneQuickCards` with a two-column size; campaign cards keep `AppTile` and shadcn `Progress` at the reference's sizes.
+
+### Calendar and Events matched to the mockup (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (the tool screen: search and `•••`, chips, flat list of `line()` rows with the small app tile). Both lists are shadcn `Item` parts and the shared `AppTile`; `src/components/phone-nav/record-row.ts` only holds the row's class strings. `src/components/home/home-calendar-phone.tsx` keeps `PhoneListHead`, `ChipRow`, `Input`, `PhoneMoreSheet`, `HomeRowSheet` and `EmptyState`.

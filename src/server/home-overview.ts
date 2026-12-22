@@ -8,7 +8,8 @@ import { timeZoneOrDefault } from "../lib/time-zone";
 import { communitiesEnabled } from "./communities-mode";
 import { communityPictureSrc } from "./community-pictures";
 import { listNotifications } from "./crm-tasks";
-import { eventsEnabled } from "./events";
+import { eventsEnabled, listEvents } from "./events";
+import { upcomingRange } from "./event-page";
 import { canAccessFeature, featureAccessFor } from "./feature-access";
 import { fundraisingEnabled } from "./fundraising";
 import { withTenant } from "./tenancy";
@@ -53,7 +54,7 @@ export type OverviewCommunity = { id: string; name: string; picture: string | nu
  */
 export type OverviewTrend = { week: string; value: number | null }[];
 export type OverviewGiving = { currency: string; totalCents: string; gifts: number; trend: OverviewTrend };
-export type OverviewFocus = { id: string; kind: "task" | "campaignTask" | "event"; title: string; at: string | null; allDay: boolean; overdue: boolean; href: string; /** The task's project or campaign name, when it has one. */ context?: string };
+export type OverviewFocus = { id: string; kind: "task" | "campaignTask" | "event"; title: string; at: string | null; allDay: boolean; overdue: boolean; href: string; /** The task's project or campaign name, when it has one. */ context?: string; /** The phone Calendar only: when it was added or last edited. */ updatedAt?: string };
 export type OverviewNotification = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string | null; taskTitle: string; actorName: string | null; createdAt: string; unread: boolean };
 /** Absent keys are blocks this member may not see; an empty list or zero is shown as such (or hidden by the page when empty). */
 export type MinistryHomeOverview = {
@@ -66,7 +67,7 @@ export type MinistryHomeOverview = {
   notifications?: { items: OverviewNotification[]; unread: number };
   focus?: OverviewFocus[];
 };
-const focusLimit = 5, communityLimit = 8, noticeLimit = 3;
+const focusLimit = 5, scheduleLimit = 30, communityLimit = 8, noticeLimit = 3;
 /** Weeks in a figure card's trend line. */
 export const trendWeeks = 12;
 const moveDay = (day: string, by: number) => new Date(Date.parse(`${day}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
@@ -85,9 +86,10 @@ export function trendOf(weeks: readonly string[], firstWeek: string, values: Rea
 /**
  * Ministry Home overview (Harvest Mobile M3): one read for the phone Home's Overview section. Every figure runs in the member's own tenant
  * transaction (RLS) behind that module's read permission; nothing here writes except the existing CRM notification read, which tops up the
- * caller's own due-task notices as the bell does. No new tables.
+ * caller's own due-task notices as the bell does. No new tables. `schedule` (the phone Calendar) also takes what is coming: the member's later dated
+ * tasks and the next published events, read behind the same permissions, with a longer list.
  */
-export async function ministryHomeOverview(db: Database, actor: string, workspace: string, now = new Date()): Promise<MinistryHomeOverview> {
+export async function ministryHomeOverview(db: Database, actor: string, workspace: string, now = new Date(), { schedule = false } = {}): Promise<MinistryHomeOverview> {
   const tenantId = uuidInput.parse(workspace);
   const switches: OverviewSwitches = { communities: communitiesEnabled(), events: eventsEnabled(), giving: fundraisingEnabled() };
   const { home, blocks } = await withTenant(db, actor, tenantId, "workspace:read", async (tx, tenant, _role, access) => {
@@ -134,24 +136,25 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
     }
     const focus: OverviewFocus[] = [];
     if (blocks.crmTasks) {
-      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt, project: taskProjects.name }).from(crmTasks)
+      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt, updatedAt: crmTasks.updatedAt, project: taskProjects.name }).from(crmTasks)
         .leftJoin(taskProjects, and(eq(taskProjects.tenantId, crmTasks.tenantId), eq(taskProjects.id, crmTasks.projectId)))
         .where(and(eq(crmTasks.tenantId, tenant), isNull(crmTasks.campaignId), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt),
-          sql`(${crmTasks.dueAt} at time zone ${timeZone})::date <= ${today}::date`))
-        .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(focusLimit);
-      for (const row of due) focus.push({ id: row.id, kind: "task", title: row.title, at: row.due?.toISOString() ?? null, allDay: false,
+          schedule ? sql`${crmTasks.dueAt} is not null` : sql`(${crmTasks.dueAt} at time zone ${timeZone})::date <= ${today}::date`))
+        .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(schedule ? scheduleLimit : focusLimit);
+      for (const row of due) focus.push({ id: row.id, kind: "task", updatedAt: row.updatedAt.toISOString(), title: row.title, at: row.due?.toISOString() ?? null, allDay: false,
         overdue: row.due !== null && row.due.getTime() < now.getTime(), href: `${root}/crm/tasks?assignee=me`, context: row.project ?? undefined });
     }
     if (blocks.campaignTasks) {
-      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id }).from(crmTasks)
+      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, updatedAt: crmTasks.updatedAt, campaignId: campaigns.id }).from(crmTasks)
         .innerJoin(campaigns, and(eq(campaigns.tenantId, crmTasks.tenantId), eq(campaigns.id, crmTasks.campaignId)))
         .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt), isNull(campaigns.archivedAt),
-          sql`${campaignDay}::date <= ${today}::date`))
-        .orderBy(asc(campaignDay), asc(crmTasks.id)).limit(focusLimit);
-      for (const row of due) focus.push({ id: row.id, kind: "campaignTask", title: row.title, at: row.due, allDay: true, overdue: row.due !== null && row.due < today,
+          schedule ? sql`${campaignDay} is not null` : sql`${campaignDay}::date <= ${today}::date`))
+        .orderBy(asc(campaignDay), asc(crmTasks.id)).limit(schedule ? scheduleLimit : focusLimit);
+      for (const row of due) focus.push({ id: row.id, kind: "campaignTask", updatedAt: row.updatedAt.toISOString(), title: row.title, at: row.due, allDay: true, overdue: row.due !== null && row.due < today,
         href: `${root}/campaigns/${row.campaignId}` });
     }
-    if (blocks.events) {
+    // The phone Calendar reads the events list after this transaction: the chart holds only the next five.
+    if (blocks.events && !schedule) {
       const { rows: [row] } = await tx.execute<{ result: { id: string; title: string; startsAt: string; timeZone: string }[] | null }>(sql`
         select public.workspace_event_chart(${tenant}::uuid,null::uuid,${now.toISOString()}::timestamptz) as result`);
       for (const event of row?.result ?? []) if (dayKey(event.startsAt, timeZone) === today) {
@@ -159,11 +162,18 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
       }
     }
     if (blocks.crmTasks || blocks.campaignTasks || blocks.events) {
-      // Overdue first, then by time; at most five rows (the prototype's card stays short).
-      home.focus = focus.sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.at ?? "").localeCompare(b.at ?? "")).slice(0, focusLimit);
+      // At most five rows on Home (the prototype's card stays short); the phone Calendar keeps them all.
+      home.focus = schedule ? focus.sort(byDay(timeZone)) : focus.sort(byDay(timeZone)).slice(0, focusLimit);
     }
     return { home, blocks };
   });
+  if (schedule && blocks.events) {
+    // The events list answers for this person exactly as the chart does (drafts only for managers, left out here).
+    const coming = (await listEvents(db, actor, tenantId, upcomingRange(now.getTime()))).filter((event) => event.status === "published");
+    const rows: OverviewFocus[] = coming.map((event) => ({ id: event.id, kind: "event", title: event.title, at: event.startsAt, allDay: false, overdue: false, updatedAt: event.updatedAt,
+      href: `/workspaces/${tenantId}/events/${event.id}` }));
+    home.focus = [...(home.focus ?? []), ...rows].sort(byDay(home.timeZone));
+  }
   if (blocks.notifications) {
     const { items, unread } = await listNotifications(db, actor, tenantId);
     home.notifications = { unread, items: items.slice(0, noticeLimit).map((item) => ({ id: item.id, kind: item.kind as OverviewNotification["kind"], taskId: item.taskId,
@@ -171,5 +181,11 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
   }
   return home;
 }
+
+/** Overdue first, then the day in the ministry's zone, then the time (a campaign task has a day only and leads it). */
+const byDay = (timeZone: string) => {
+  const key = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? row.at : `${dayKey(row.at, timeZone)}T${row.at}`;
+  return (a: OverviewFocus, b: OverviewFocus) => Number(b.overdue) - Number(a.overdue) || key(a).localeCompare(key(b));
+};
 
 const campaignDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;
