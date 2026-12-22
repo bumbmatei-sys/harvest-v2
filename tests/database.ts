@@ -58,7 +58,10 @@ export async function testDatabase(options: { migrationOwner?: boolean; beforeCo
   // Roles are cluster-wide and provisioned outside the migrations; the worker role must exist before 0044 so its grants apply.
   await root.query("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='harvest_worker') THEN CREATE ROLE harvest_worker NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; END IF; EXCEPTION WHEN duplicate_object THEN NULL; END $$");
   const name = `harvest_test_${randomBytes(8).toString("hex")}`;
-  const migrationOwner = options.migrationOwner ? `hc06b_owner_${randomBytes(8).toString("hex")}` : null;
+  // Restricted by default: migrations run as a non-superuser owner, as on staging and production, so row security applies to definer functions.
+  // A superuser owner hid three faults (U01-01). `migrationOwner: false` is only for fixtures that write rows a guard trigger reserves for the
+  // function owner; tests/unit/restricted-owner-default.test.ts lists them.
+  const migrationOwner = (options.migrationOwner ?? true) ? `hc06b_owner_${randomBytes(8).toString("hex")}` : null;
   if (migrationOwner) {
     await root.query(`CREATE ROLE ${migrationOwner} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`);
     await root.query("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='harvest_app') THEN CREATE ROLE harvest_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; END IF; END $$");
