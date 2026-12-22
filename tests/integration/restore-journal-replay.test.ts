@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { users } from "@/db/schema";
 import { removeMember } from "@/server/access";
@@ -16,7 +16,8 @@ import { setContactRestriction } from "@/server/crm-restrictions";
 import { writeNote } from "@/server/personal-notes";
 import { openBatch } from "@/server/restore-journal/crypto";
 import { directoryStore, exportJournal } from "@/server/restore-journal/export";
-import { replayJournal, rowsToReplay } from "@/server/restore-journal/replay";
+import { markRestoredCopy, replayJournal, rowsToReplay } from "@/server/restore-journal/replay";
+import type { JournalBatch } from "@/server/restore-journal/crypto";
 import { createWorkspace, putMember } from "@/server/workspaces";
 import { testDatabase } from "../database";
 
@@ -29,7 +30,7 @@ let f: Awaited<ReturnType<typeof testDatabase>>, root: string, tenant: string, c
 // `copy` is the operator's login (the restricted owner); `look` reads everything, for the assertions.
 let copy: Pool, look: Pool, copyName: string, restorePoint: Date;
 let chained: string, gone: string, granted: string, limited: string, kept: string, noteId: string, sourceId: string, lateGrant: string;
-let rows: ReturnType<typeof rowsToReplay>;
+let batches: JournalBatch[];
 
 const person = async (name: string) => (await createContact(f.db, owner, tenant, { name }));
 const consent = (contact: string, status: "granted" | "withdrawn") =>
@@ -92,8 +93,7 @@ beforeAll(async () => {
 
   const later = directoryStore(join(root, "later"));
   await exportJournal(f.workerPool, later, key);
-  const batches = await Promise.all((await later.list()).map(async ({ name }) => openBatch(key, name, await later.get(name))));
-  rows = rowsToReplay(batches, restorePoint);
+  batches = await Promise.all((await later.list()).map(async ({ name }) => openBatch(key, name, await later.get(name))));
 
   const url = new URL(f.admin.options.connectionString!);
   url.pathname = `/${copyName}`;
@@ -108,7 +108,9 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const replay = async () => { const client = await copy.connect(); try { return await replayJournal(client, rows); } finally { client.release(); } };
+const onCopy = async <T>(run: (client: PoolClient) => Promise<T>) => { const client = await copy.connect(); try { return await run(client); } finally { client.release(); } };
+const mark = () => onCopy((client) => markRestoredCopy(client, restorePoint));
+const replay = () => onCopy((client) => replayJournal(client, batches));
 const forced = () => inCopy("select count(*)::int as n from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity and not relforcerowsecurity");
 
 it("the copy still holds everything that was done afterwards", async () => {
@@ -117,11 +119,22 @@ it("the copy still holds everything that was done afterwards", async () => {
   expect(await inCopy("select status from community_memberships where user_id = $1", [visitor])).toEqual([{ status: "active" }]);
 });
 
+it("refuses a database that has not been marked as a restored copy, changing nothing", async () => {
+  await expect(replay()).rejects.toThrow("NOT_A_RESTORED_COPY");
+  expect(await inCopy("select id from contacts where id = $1 and erased_at is null", [gone])).toHaveLength(1);
+  // The live database is not marked either, and a moment in the future is not a restore point.
+  await expect(onCopy((client) => markRestoredCopy(client, new Date(Date.now() + 60_000)))).rejects.toThrow("RESTORE_POINT_INVALID");
+});
+
 it("does every act again, blocks nothing and leaves row security as it was", async () => {
   const before = await forced();
+  await mark();
   const result = await replay();
-  expect(result.blocked).toEqual([]);
-  expect(result.applied).toBeGreaterThan(5);
+  expect(result.blocked).toEqual({});
+  expect(result.applied).toMatchObject({ contact_erased: expect.any(Number), consent_withdrawn: 1, account_deleted: 1, community_member_banned: 1 });
+  // Counts and kinds only.
+  expect(JSON.stringify({ ...result, fileKeys: [] })).not.toMatch(/replay-|Synthetic|[0-9a-f]{8}-[0-9a-f]{4}/);
+  expect(await inCopy("select restored_to from restore_epoch")).toEqual([{ restored_to: null }]);
 
   expect(await inCopy("select 1 from contacts where id in ($1, $2)", [gone, chained])).toEqual([]);
   expect(await inCopy("select 1 from contacts where name = 'Synthetic chained'")).toEqual([]);
@@ -140,7 +153,8 @@ it("does every act again, blocks nothing and leaves row security as it was", asy
   expect(await forced()).toEqual(before);
   expect(await inCopy("select tgenabled from pg_trigger where tgname = 'consent_provenance'")).toEqual([{ tgenabled: "O" }]);
   // The record is written again with its own day, so a later restore of this copy does it all once more; no mail was queued by any of it.
-  const written = await inCopy<{ kind: string }>("select kind from restore_journal where subject_id <> '' order by seq");
+  const rows = rowsToReplay(batches, restorePoint);
+  const written = await inCopy<{ kind: string }>("select kind from restore_journal order by seq");
   expect(written.map((row) => row.kind)).toEqual(expect.arrayContaining(rows.map((row) => row.kind)));
   expect(written.length).toBeGreaterThanOrEqual(rows.length);
 });
@@ -149,8 +163,9 @@ it("changes nothing when run a second time", async () => {
   const snapshot = async () => inCopy(`select (select count(*)::int from contacts) as contacts, (select count(*)::int from contact_consents) as consents,
     (select count(*)::int from crm_contact_restrictions) as restrictions, (select count(*)::int from users) as accounts`);
   const before = await snapshot();
+  await mark();
   const result = await replay();
-  expect(result.blocked).toEqual([]);
+  expect(result.blocked).toEqual({});
   expect(await snapshot()).toEqual(before);
 });
 
@@ -161,9 +176,12 @@ it("skips objects exported before the restore point", () => {
   expect(rowsToReplay([batch("2026-12-22T11:54:59.000Z", 1), batch("2026-12-22T11:55:00.000Z", 2), batch("2026-12-23T00:00:00.000Z", 3)], at).map((row) => row.seq)).toEqual([2, 3]);
 });
 
-it("reports an act it cannot do as blocked and still does the rest", async () => {
-  rows = [{ seq: 900_001, kind: "serving_ended", tenant_id: tenant, scope_id: null, subject_id: sourceId, into_id: null, purpose: null, channel: null, day: "2026-12-22" },
-    { seq: 900_002, kind: "account_deleted", tenant_id: null, scope_id: null, subject_id: owner, into_id: null, purpose: null, channel: null, day: "2026-12-22" }];
-  const result = await replay();
-  expect(result.blocked).toEqual([{ kind: "serving_ended", seq: 900_001, reason: "unknown_kind" }, { kind: "account_deleted", seq: 900_002, reason: "sole_owner" }]);
+it("reports an act it cannot do as blocked, keeps the mark, and still does the rest", async () => {
+  const act = (seq: number, kind: string, subject_id: string, tenant_id: string | null) =>
+    ({ seq, kind, tenant_id, scope_id: null, subject_id, into_id: null, purpose: null, channel: null, day: "2026-12-22" });
+  batches = [{ epoch: "00000000-0000-0000-0000-000000000001", exportedAt: new Date().toISOString(),
+    rows: [act(900_001, "serving_ended", sourceId, tenant), act(900_002, "account_deleted", owner, null)] }];
+  await mark();
+  expect((await replay()).blocked).toEqual({ "serving_ended:unknown_kind": 1, "account_deleted:sole_owner": 1 });
+  expect((await inCopy("select restored_to is not null as marked from restore_epoch"))).toEqual([{ marked: true }]);
 });

@@ -19,12 +19,23 @@ export function rowsToReplay(batches: readonly JournalBatch[], restorePoint: Dat
   return [...wanted.flatMap((batch) => batch.rows), ...unexported];
 }
 
-export type ReplayResult = { applied: number; absent: number; blocked: { kind: string; seq: number; reason: string }[]; fileKeys: string[] };
+// Counts by kind and reason only: no names, addresses or ids. `fileKeys` are the deleted accounts' stored files, still to be removed.
+export type ReplayResult = { applied: Record<string, number>; absent: Record<string, number>; blocked: Record<string, number>; fileKeys: string[] };
 type Outcome = "applied" | "absent" | "linked" | { blocked: string };
 type Held = (contact: string) => Promise<Outcome>;
 type Group = { ids: Set<string>; held: Held[] };
 
-export async function replayJournal(client: PoolClient, rows: readonly JournalRow[]): Promise<ReplayResult> {
+/** The operator's statement that this database is a copy restored to that moment. Never run against the live database. */
+export async function markRestoredCopy(client: PoolClient, restoredTo: Date) {
+  if (!(restoredTo.getTime() <= Date.now())) throw new Error("RESTORE_POINT_INVALID");
+  await drizzle(client, { schema }).transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.restore_journal', 'on', true)`);
+    await tx.execute(sql`update restore_epoch set restored_to = ${restoredTo.toISOString()}::timestamptz`);
+    await tx.execute(sql`select set_config('app.restore_journal', '', true)`);
+  });
+}
+
+export async function replayJournal(client: PoolClient, batches: readonly JournalBatch[], unexported: readonly JournalRow[] = []): Promise<ReplayResult> {
   const db = drizzle(client, { schema });
   return db.transaction(async (tx) => {
     const all = async <T extends Record<string, unknown>>(query: SQL) => (await tx.execute<T>(query)).rows as T[];
@@ -35,6 +46,10 @@ export async function replayJournal(client: PoolClient, rows: readonly JournalRo
     const forced = (await all<{ name: string }>(sql`select c.oid::regclass::text as name from pg_class c
       where c.relnamespace = 'public'::regnamespace and c.relforcerowsecurity order by 1`)).map((row) => row.name);
     for (const name of forced) await tx.execute(sql.raw(`alter table ${name} no force row level security`));
+    const [marker] = await all<{ restored_to: string | Date | null }>(sql`select restored_to from restore_epoch for update`);
+    // Thrown inside the transaction: nothing is changed.
+    if (!marker?.restored_to) throw new Error("NOT_A_RESTORED_COPY");
+    const rows = rowsToReplay(batches, new Date(marker.restored_to), unexported);
     // Stored as the app would refuse to write it (a withdrawal for nobody signed in); put back below.
     await tx.execute(sql`alter table contact_consents disable trigger consent_provenance`);
     const [{ mark }] = await all<{ mark: string }>(sql`select coalesce(max(seq), 0)::text as mark from restore_journal`);
@@ -171,14 +186,21 @@ export async function replayJournal(client: PoolClient, rows: readonly JournalRo
           return done(await changed(sql`delete from personal_notes where user_id = ${scope} and id = ${subject}::uuid`));
         case "own_prayer_deleted":
           return done(await changed(sql`delete from personal_prayers where user_id = ${scope} and id = ${subject}::uuid`));
-        // Invitations to serve (0289) are not on this branch yet: refuse rather than pass over them.
+        // Invitations to serve (0289). Until its tables exist, refuse rather than pass over them.
+        case "serving_ended":
+          if (!await exists("volunteer_invitations")) return { blocked: "unknown_kind" };
+          return done(await changed(sql`update volunteers set end_date = ${day}::date where tenant_id = ${tenant}::uuid and id = ${subject}::uuid and (end_date is null or end_date > ${day}::date)`));
+        case "invite_blocked":
+          if (!await exists("volunteer_invite_blocks")) return { blocked: "unknown_kind" };
+          return done(await changed(sql`insert into volunteer_invite_blocks (tenant_id, account_id) values (${tenant}::uuid, ${subject}) on conflict (tenant_id, account_id) do nothing`));
         default:
           return { blocked: "unknown_kind" };
       }
     }
 
     const fileKeys: string[] = [];
-    const result: ReplayResult = { applied: 0, absent: 0, blocked: [], fileKeys };
+    const result: ReplayResult = { applied: {}, absent: {}, blocked: {}, fileKeys };
+    const count = (into: Record<string, number>, name: string) => { into[name] = (into[name] ?? 0) + 1; };
     for (const row of rows) {
       let outcome: Outcome;
       try {
@@ -188,12 +210,13 @@ export async function replayJournal(client: PoolClient, rows: readonly JournalRo
         const code = (error as { cause?: { code?: string }; code?: string }).cause?.code ?? (error as { code?: string }).code;
         outcome = { blocked: code ?? "failed" };
       }
-      if (outcome === "applied" || outcome === "linked") result.applied++;
-      else if (outcome === "absent") result.absent++;
-      else result.blocked.push({ kind: row.kind, seq: row.seq, reason: outcome.blocked });
+      if (outcome === "applied" || outcome === "linked") count(result.applied, row.kind);
+      else if (outcome === "absent") count(result.absent, row.kind);
+      else count(result.blocked, `${row.kind}:${outcome.blocked}`);
     }
 
-    if (await exists("volunteer_invitations")) await tx.execute(sql`update volunteer_invitations set status = 'expired' where status = 'pending'`);
+    // Every pending invitation to serve ends at a restore (0289's constraints want the address and member cleared with it).
+    if (await exists("volunteer_invitations")) await tx.execute(sql`update volunteer_invitations set status = 'expired', email = null, invited_member_id = null where status = 'pending'`);
     // Nobody stays signed in on a copy that may hold access since taken away.
     await tx.execute(sql`delete from sessions`);
     await tx.execute(sql`delete from verifications`);
@@ -201,9 +224,11 @@ export async function replayJournal(client: PoolClient, rows: readonly JournalRo
     await tx.execute(sql`delete from restore_journal where seq > ${mark}::bigint`);
     for (const row of rows) await tx.execute(sql`insert into restore_journal (kind, tenant_id, scope_id, subject_id, into_id, purpose, channel, day)
       values (${row.kind}, ${row.tenant_id}::uuid, ${row.scope_id}, ${row.subject_id}, ${row.into_id}, ${row.purpose}, ${row.channel}, ${row.day}::date)`);
-    await tx.execute(sql`update restore_epoch set id = gen_random_uuid()`);
+    // A new life of the database; the mark goes once nothing is left to do, and stays while something is blocked so it can be run again.
+    await tx.execute(Object.keys(result.blocked).length ? sql`update restore_epoch set id = gen_random_uuid()`
+      : sql`update restore_epoch set id = gen_random_uuid(), restored_to = null`);
     await tx.execute(sql`insert into audit_logs (tenant_id, actor_id, action, target_id, metadata) values (null, ${REPLAY_ACTOR}, 'restore.replay', null,
-      ${JSON.stringify({ rows: String(rows.length), applied: String(result.applied), blocked: String(result.blocked.length) })}::jsonb)`);
+      ${JSON.stringify({ rows: String(rows.length), blocked: String(Object.values(result.blocked).reduce((sum, n) => sum + n, 0)) })}::jsonb)`);
 
     await tx.execute(sql`set constraints all immediate`);
     await tx.execute(sql`alter table contact_consents enable trigger consent_provenance`);
