@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { UserRound, X } from "lucide-react";
@@ -21,10 +22,12 @@ export function QuickNote({ tenantId, ministryName, canLinkPerson, onClose }: { 
   const [person, setPerson] = useState<PickerItem | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   // The doc a first try already created: a retry writes the text into it.
   const doc = useRef<NoteDoc | null>(null);
+  // Once a doc exists the note is that doc's: no linking it to a person any more.
+  const [hasDoc, setHasDoc] = useState(false), [maybeSaved, setMaybeSaved] = useState(false);
   const editorUrl = (id: string) => `/workspaces/${tenantId}/docs/${id}`;
   async function submit(form: FormData, openEditor = false) {
     const title = String(form.get("title") ?? "").trim(), text = String(form.get("text") ?? "").trim();
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setMaybeSaved(false);
     if (person) {
       const result = await request(`/api/workspaces/${tenantId}/crm/notes`, { method: "POST", body: { target: "person", targetId: person.id, body: `${title}\n\n${text}`.trim() } });
       setBusy(false);
@@ -33,9 +36,14 @@ export function QuickNote({ tenantId, ministryName, canLinkPerson, onClose }: { 
     }
     const saved = await saveNoteDoc(request, tenantId, { title, text }, doc.current);
     doc.current = saved.doc;
+    setHasDoc(saved.doc !== null);
     setBusy(false);
     // The sheet stays open with what was typed, so nothing is lost.
-    if (!saved.ok) { setError(saved.doc ? `${t("noteWithoutText")} ${saved.error}` : saved.error); if (saved.doc) router.refresh(); return; }
+    if (!saved.ok) {
+      setMaybeSaved(saved.maybeSaved === true);
+      setError(saved.maybeSaved ? t("noteMaybeSaved") : saved.doc ? `${t("noteWithoutText")} ${saved.error}` : saved.error);
+      if (saved.doc) router.refresh(); return;
+    }
     const url = editorUrl(saved.doc.id);
     onClose();
     if (openEditor) { router.push(url); return; }
@@ -45,11 +53,12 @@ export function QuickNote({ tenantId, ministryName, canLinkPerson, onClose }: { 
     const form = button.form;
     if (form?.reportValidity()) void submit(new FormData(form), true);
   }
-  return <QuickSheet formId="note" context={ministryName && t("noteContext", { name: ministryName })} secondary={person ? null : <Button type="button" variant="outline" className="h-12 w-full rounded-[13px] text-sm font-semibold" disabled={busy} onClick={(event) => openInEditor(event.currentTarget)}>{t("openEditor")}</Button>}
+  return <QuickSheet formId="note" context={ministryName && t("noteContext", { name: ministryName })} secondary={person && !hasDoc ? null : <Button type="button" variant="outline" className="h-12 w-full rounded-[13px] text-sm font-semibold" disabled={busy} onClick={(event) => openInEditor(event.currentTarget)}>{t("openEditor")}</Button>}
     title={t("noteTitle")} submitLabel={t("saveNote")} busyLabel={tasks("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     <QuickField id="qn-title" label={t("title")}><Input id="qn-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
     <QuickField id="qn-text" label={t("note")}><Textarea id="qn-text" name="text" required maxLength={5000} /></QuickField>
-    {canLinkPerson && <QuickField id="qn-link" label={t("linkTo")} optional={t("optional")}>
+    {maybeSaved && <Link href={`/workspaces/${tenantId}/docs`} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{t("openDocs")}</Link>}
+    {canLinkPerson && !hasDoc && <QuickField id="qn-link" label={t("linkTo")} optional={t("optional")}>
       <div className="flex h-11 items-center gap-2 rounded-md border px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
         <span id="qn-link" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("noLink")}</span>
