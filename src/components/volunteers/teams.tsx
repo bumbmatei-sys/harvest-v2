@@ -2,28 +2,28 @@
 "use client";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Archive, ArchiveRestore, CalendarClock, Contact, Ellipsis, Pencil, UserMinus, UserPlus, UsersRound } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarClock, Ellipsis, Pencil, Search, UserMinus, UsersRound } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { activeVolunteers, dayDate, initials, volunteerName, type RosterRole, type RosterVolunteer } from "@/lib/volunteer-roster-ui";
-import { RecordPicker } from "@/components/crm/record-picker";
+import { dayDate, initials, stopDate, teamPeople, volunteerName, type RosterRole, type RosterVolunteer } from "@/lib/volunteer-roster-ui";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { AddPeople } from "./add-people";
 import { PersonAvatars, PersonRow } from "./people";
 import { RoleDialog } from "./role-dialog";
 import type { RosterContext } from "./volunteers-screen";
 
 /**
- * Teams (volunteer roles) with their current volunteers. Staff add a member or a person from People, stop someone serving (the server keeps the history
+ * Teams (volunteer roles) with their current volunteers; the page search matches a team, its department or a person serving in it. Staff add a member or a person from People, stop someone serving (the server keeps the history
  * with an end date) and edit or archive a team; members see the teams and the people the roster shows them.
  */
-export function TeamsView({ context, onCreate }: { context: RosterContext; onCreate?: () => void }) {
+export function TeamsView({ context, query, onClearSearch, onCreate }: { context: RosterContext; query: string; onClearSearch: () => void; onCreate?: () => void }) {
   const t = useTranslations("Volunteers"), departments = useTranslations("CampaignWizard.departments"), format = useFormatter();
   const { roster, names, manage, today, act } = context;
   const [open, setOpen] = useState<string | null>(null), [editing, setEditing] = useState<RosterRole | null>(null);
@@ -31,19 +31,25 @@ export function TeamsView({ context, onCreate }: { context: RosterContext; onCre
   const directory = roster.volunteers ?? [];
   const roles = [...roster.roles].sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name));
   const role = roles.find((item) => item.id === open) ?? null;
-  const serving = (roleId: string) => activeVolunteers(directory, roleId, today);
+  const serving = (roleId: string) => teamPeople(directory, roleId, today);
+  // Only people who may read the volunteer directory get it; for anyone else a count would read as zero, so none is shown.
+  const counted = roster.volunteers !== undefined;
+  // A project's team is changed with its project (the roster API refuses it here).
+  const editable = manage && !role?.campaignId;
+  const needle = query.trim().toLowerCase();
+  const shown = !needle ? roles : roles.filter((item) => [item.name, item.department ? departments(item.department) : "", ...serving(item.id).map((volunteer) => volunteerName(volunteer, names) ?? "")]
+    .some((text) => text.toLowerCase().includes(needle)));
   // The team's next shift in the week the page shows (list-block4's labelled row in the team detail).
   const nextShift = (roleId: string) => roster.slots.filter((slot) => slot.roleId === roleId && slot.serviceDate >= today).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ?? null;
 
   const add = (roleId: string, person: { userId: string } | { contactId: string }) => act({ action: "volunteer", roleId, ...person, startDate: today, endDate: null, note: null });
   const stop = (volunteer: RosterVolunteer) => act({ action: "volunteer", id: volunteer.id, roleId: volunteer.roleId, ...(volunteer.userId ? { userId: volunteer.userId } : { contactId: volunteer.contactId }),
-    startDate: volunteer.startDate, endDate: volunteer.startDate > today ? volunteer.startDate : today, note: volunteer.note });
+    startDate: volunteer.startDate, endDate: stopDate(volunteer.startDate, today), note: volunteer.note });
   const archive = (item: RosterRole) => act({ action: "role", id: item.id, name: item.name, description: item.description, department: item.department, archived: !item.archived });
 
   if (!roles.length) return <EmptyState icon={UsersRound} title={t("teams.empty")} size="compact" action={onCreate ? <Button onClick={onCreate}>{t("newRole")}</Button> : undefined} />;
 
-  const members = role ? Object.entries(names.users).filter(([userId]) => !serving(role.id).some((volunteer) => volunteer.userId === userId)).sort((a, b) => a[1].localeCompare(b[1])) : [];
-  const menu = role && manage ? <DropdownMenu>
+  const menu = role && editable ? <DropdownMenu>
     <DropdownMenuTrigger asChild><PhoneRoundButton label={t("teams.actions", { name: role.name })}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-52">
       <DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => setEditing(role)}><Pencil aria-hidden="true" />{t("teams.edit")}</DropdownMenuItem>
@@ -52,9 +58,10 @@ export function TeamsView({ context, onCreate }: { context: RosterContext; onCre
   </DropdownMenu> : undefined;
 
   return <>
-    <Card className="gap-0 py-0" data-teams="">
+    {!shown.length && <EmptyState icon={Search} title={t("teams.noMatches")} size="compact" action={<Button variant="outline" onClick={onClearSearch}>{t("clearSearch")}</Button>} />}
+    {shown.length > 0 && <Card className="gap-0 py-0" data-teams="">
       <ItemGroup aria-label={t("teams.listLabel")} className="gap-0 has-data-[size=sm]:gap-0">
-        {roles.map((item) => {
+        {shown.map((item) => {
           const people = serving(item.id);
           return <div key={item.id} role="listitem" className="border-b last:border-b-0"><Item size="sm" variant="outline" className="min-h-14 w-full rounded-none border-0 px-4" asChild>
             <button type="button" onClick={() => setOpen(item.id)} data-team-row={item.name}>
@@ -62,7 +69,7 @@ export function TeamsView({ context, onCreate }: { context: RosterContext; onCre
               <ItemContent className="min-w-0 text-start">
                 <ItemTitle className="truncate">{item.name}</ItemTitle>
                 <ItemDescription className="flex items-center gap-2 text-xs">
-                  <span className="tabular-nums">{t("teams.count", { count: people.length })}</span>
+                  {counted && <span className="tabular-nums" data-team-count="">{t("teams.count", { count: people.length })}</span>}
                   {item.archived && <Badge variant="secondary" className="h-5 px-1.5 text-xs">{t("teams.archived")}</Badge>}
                 </ItemDescription>
               </ItemContent>
@@ -74,7 +81,7 @@ export function TeamsView({ context, onCreate }: { context: RosterContext; onCre
           </Item></div>;
         })}
       </ItemGroup>
-    </Card>
+    </Card>}
 
     <Sheet open={role !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
       <SheetContent side="right" showCloseButton={!phone} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} className="w-full gap-0 overflow-y-auto outline-none sm:max-w-md max-lg:pt-0" data-team-sheet="">
@@ -101,36 +108,25 @@ export function TeamsView({ context, onCreate }: { context: RosterContext; onCre
                 : t("teams.noneThisWeek")}</dd>
             </dl>;
           })()}
-          <section aria-label={t("teams.volunteers")} className="space-y-1 px-4 pb-6">
+          {counted && <section aria-label={t("teams.volunteers")} className="space-y-1 px-4 pb-6">
             <div className="flex min-h-11 items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{t("teams.volunteers")}</h3>
               <div className="flex flex-wrap items-center justify-end gap-1">
-              {manage && !role.archived && context.people && <RecordPicker endpoint={`/api/workspaces/${context.tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })}
-                exclude={serving(role.id).flatMap((volunteer) => volunteer.contactId ? [volunteer.contactId] : [])} align="end"
-                title={t("teams.addContact")} placeholder={t("teams.searchPeople")} emptyLabel={t("teams.noPeople")}
-                trigger={<Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" data-team-contact=""><Contact aria-hidden="true" />{t("teams.addContact")}</Button>}
-                onSelect={async (item) => (await add(role.id, { contactId: item.id })) ? null : t("loadFailed")} />}
-              {manage && !role.archived && <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" data-team-add=""><UserPlus aria-hidden="true" />{t("teams.addPerson")}</Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-h-72 w-56 overflow-y-auto">
-                  <DropdownMenuLabel>{t("teams.addMember")}</DropdownMenuLabel>
-                  {members.length ? members.map(([userId, name]) => <DropdownMenuItem key={userId} className="min-h-11 lg:min-h-8" onSelect={() => void add(role.id, { userId })}>{name}</DropdownMenuItem>)
-                    : <DropdownMenuItem disabled>{t("teams.noPeople")}</DropdownMenuItem>}
-                </DropdownMenuContent>
-              </DropdownMenu>}
+              {editable && !role.archived && <AddPeople context={context}
+                exclude={serving(role.id)} onAdd={async (person) => add(role.id, person)} />}
               </div>
             </div>
             {serving(role.id).length ? <ul className="divide-y">{serving(role.id).map((volunteer) => <li key={volunteer.id}>
               <PersonRow name={volunteerName(volunteer, names)} you={volunteer.userId === context.me}>
                 <span className="ms-auto shrink-0 text-xs text-muted-foreground max-sm:hidden">{t("teams.since", { date: format.dateTime(dayDate(volunteer.startDate), { day: "numeric", month: "short", year: "numeric" }) })}</span>
-                {manage && <Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("teams.stopName", { name: volunteerName(volunteer, names) ?? t("volunteer") })}
+                {editable && <Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("teams.stopName", { name: volunteerName(volunteer, names) ?? t("volunteer") })}
                   onClick={() => void stop(volunteer)}><UserMinus aria-hidden="true" /></Button>}
               </PersonRow>
             </li>)}</ul> : <p className="py-2 text-sm text-muted-foreground">{t("teams.noVolunteers")}</p>}
-          </section>
+          </section>}
         </>}
       </SheetContent>
     </Sheet>
-    {manage && <RoleDialog key={editing?.id ?? "none"} open={editing !== null} onOpenChange={(next) => { if (!next) setEditing(null); }} role={editing} act={act} />}
+    {manage && <RoleDialog key={editing?.id ?? "none"} open={editing !== null} onOpenChange={(next) => { if (!next) setEditing(null); }} role={editing} context={context} />}
   </>;
 }

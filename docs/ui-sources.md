@@ -999,6 +999,7 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 | Assign people, ask for a swap | dashboard-modal17 (premium, registry file modal-dialogs/21) | `src/components/volunteers/assign-dialog.tsx`, `swap-dialog.tsx` | 7 of 51 (13%) and 5 of 44 (11%). |
 | Teams list and team sheet, avatar group | list-block24 (premium) | `src/components/volunteers/teams.tsx`, `people.tsx` | 11 of 122 (9%) and 2 of 33 (6%). Add from People uses the CRM `RecordPicker`. |
 | Requests | tables7 (premium) on the shared `DataTable` | `src/components/volunteers/requests.tsx` | 7 of 60 (11%). Approve stays off until the replacement accepts. |
+| Add people (team sheet and new team form), team search (U02-03) | list-block24 (premium) controls, moved; the page search is the existing `InputGroup` | `src/components/volunteers/add-people.tsx`, `teams.tsx`, `role-dialog.tsx`, `volunteers-screen.tsx` | No new kit item: the two add controls already on the team sheet, the shared `RecordPicker`, `PersonRow` for the people chosen. |
 | Availability month | shared `MonthCalendar` (new "Volunteers.availability" label set) | `src/components/volunteers/availability.tsx` | Harvest-owned composition; the day row uses the dashboard-dropdown2 row style. |
 | Header, pills, phone list order | CRM list header, `PillRow` (scroll-shadow11), `PhoneListHead` | `src/components/volunteers/volunteers-screen.tsx` | Search, pills, count on a phone; nothing in the phone top bar. |
 

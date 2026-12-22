@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import {
@@ -20,14 +20,18 @@ const noticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_remin
 const notFound = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const staff = (role: string) => role === "owner" || role === "admin";
 const conflict = (code: string) => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { code });
+const person = z.union([z.strictObject({ userId }), z.strictObject({ contactId: uuid })]);
+const dayBefore = (value: string) => new Date(Date.parse(`${value}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 const fromTo = z.strictObject({ from: day, to: day }).refine(range => range.from <= range.to);
 
 const commandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("role"), id: uuid.optional(), name: label, description: z.string().trim().max(2000).default(""),
-    department: z.enum(departmentKeys).nullable().default(null), archived: z.boolean().default(false) }),
+    department: z.enum(departmentKeys).nullable().default(null), archived: z.boolean().default(false),
+    // Only while the team is created: its first people, saved with it.
+    people: z.array(person).max(50).optional() }).refine(p => !p.id || !p.people),
   z.strictObject({ action: z.literal("volunteer"), id: uuid.optional(), roleId: uuid, userId: userId.optional(), contactId: uuid.optional(),
     startDate: day, endDate: day.nullable().default(null), note: z.string().trim().max(2000).nullable().default(null) })
-    .refine(p => Boolean(p.userId) !== Boolean(p.contactId) && (!p.endDate || p.endDate >= p.startDate)),
+    .refine(p => Boolean(p.userId) !== Boolean(p.contactId) && (!p.endDate || p.endDate >= dayBefore(p.startDate))),
   z.strictObject({ action: z.literal("slot"), id: uuid.optional(), eventId: uuid.nullable().default(null), roleId: uuid,
     title: label, startsAt: time, endsAt: time, needed: z.number().int().min(1).max(500), open: z.boolean().default(false) })
     .refine(p => Date.parse(p.startsAt) < Date.parse(p.endsAt)),
@@ -50,6 +54,27 @@ const rosterOperationFields = {
   reject: ["requestState"], withdraw: ["requestState"], accept_swap: ["replacementAcceptedAt"],
   decline_swap: ["requestState"], reminder: ["reminders"],
 };
+
+/** A team takes only this ministry's own members and its own, not erased, People records. */
+async function checkPerson(tx: Transaction, tenant: string, who: { userId?: string; contactId?: string }) {
+  if (who.contactId) {
+    const [found] = await tx.select({ id: contacts.id }).from(contacts).where(and(
+      eq(contacts.tenantId, tenant), eq(contacts.id, who.contactId), isNull(contacts.erasedAt),
+    ));
+    if (!found) throw notFound();
+  } else if (who.userId) {
+    const [membership] = await tx.select({ role: workspaceMembers.roleId }).from(workspaceMembers).where(and(
+      eq(workspaceMembers.tenantId, tenant), eq(workspaceMembers.userId, who.userId),
+    ));
+    if (!membership || (!staff(membership.role) && membership.role !== "member")) throw notFound();
+  }
+}
+
+async function zoneOf(tx: Transaction, tenant: string) {
+  const [workspace] = await tx.select({ zone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenant));
+  return workspace.zone;
+}
+const dayIn = (zone: string, at: Date) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "short", timeZone: zone }).format(at);
 
 async function inRoster<T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenant: string, role: string) => Promise<T>,
   permission: Extract<Permission, `volunteers:${string}`> = "volunteers:participate") {
@@ -134,22 +159,30 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
         await tx.insert(volunteerRoles).values({ tenantId: scope, ...data }).returning();
       if (!saved) throw notFound();
       await record(saved.id, changedFields(data, previous));
+      // One transaction with the team: a refused person leaves no half-made team. Each person once.
+      const people = new Map((input.people ?? []).map(who => ["userId" in who ? `u:${who.userId}` : `c:${who.contactId}`, who]));
+      if (people.size) {
+        const startDate = dayIn(await zoneOf(tx, scope), new Date());
+        for (const who of people.values()) {
+          await checkPerson(tx, scope, who);
+          const [added] = await tx.insert(volunteers).values({ tenantId: scope, roleId: saved.id, ...who, startDate }).returning();
+          await audit(tx, scope, actor, "volunteers.volunteer", added.id, { fields: changedFields({ roleId: saved.id, ...who, startDate }) });
+        }
+      }
       return saved;
     }
     if (action === "volunteer") {
       const { id, roleId, userId, contactId, startDate, endDate, note } = input;
       const [active] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope), eq(volunteerRoles.id, roleId)));
       if (!active || active.campaignId || (!id && active.archived)) throw notFound();
-      if (contactId) {
-        const [person] = await tx.select({ id: contacts.id }).from(contacts).where(and(
-          eq(contacts.tenantId, scope), eq(contacts.id, contactId), isNull(contacts.erasedAt),
-        ));
-        if (!person) throw notFound();
-      } else if (userId) {
-        const [membership] = await tx.select({ role: workspaceMembers.roleId }).from(workspaceMembers).where(and(
-          eq(workspaceMembers.tenantId, scope), eq(workspaceMembers.userId, userId),
-        ));
-        if (!membership || (!staff(membership.role) && membership.role !== "member")) throw notFound();
+      await checkPerson(tx, scope, { userId, contactId });
+      // Adding someone who already serves answers with their record, so a double click or a retry never counts them twice.
+      if (!id) {
+        const [current] = await tx.select().from(volunteers).where(and(eq(volunteers.tenantId, scope), eq(volunteers.roleId, roleId),
+          userId ? eq(volunteers.userId, userId) : eq(volunteers.contactId, contactId!),
+          or(isNull(volunteers.endDate), and(gte(volunteers.endDate, startDate), gte(volunteers.endDate, volunteers.startDate))),
+        )).limit(1);
+        if (current) return current;
       }
       const data = { roleId, userId: userId ?? null, contactId: contactId ?? null, startDate, endDate, note };
       const edits = { startDate, endDate, note };
@@ -171,9 +204,8 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
           select public.events_operate(${scope}::uuid,${eventId}::uuid,'get','{}'::jsonb)->>'outcome' as outcome`);
         if (event?.outcome !== "ok") throw notFound();
       }
-      const [workspace] = await tx.select({ zone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, scope));
       const startsAt = new Date(input.startsAt), endsAt = new Date(input.endsAt);
-      const serviceDate = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short", timeZone: workspace.zone }).format(startsAt);
+      const serviceDate = dayIn(await zoneOf(tx, scope), startsAt);
       const data = { roleId, eventId, title, needed, open, startsAt, endsAt, serviceDate };
       if (!id) {
         const [saved] = await tx.insert(volunteerSlots).values({ tenantId: scope, ...data }).returning();

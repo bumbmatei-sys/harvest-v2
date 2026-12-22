@@ -63,6 +63,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const activeRoles = roster.roles.filter((role) => !role.archived);
   const add = tab === "teams" ? "role" : "shift";
   const canAdd = manage && (tab === "rota" || tab === "teams");
+  const searchable = tab === "rota" || tab === "teams", searchLabel = tab === "teams" ? t("teams.search") : t("search");
   const addLabel = add === "role" ? t("newRole") : t("newShift");
   const count = tab === "rota" ? t("phoneCount", { count: shown.length }) : null;
 
@@ -95,30 +96,31 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
     </div>
 
     {/* Phone: search (Rota) and the view pills, placed by PhoneListHead; desktop shows the pills under the header. */}
-    {tab === "rota" && <div {...phoneListSlot("lead")} className="hidden phone-list:block">
+    {searchable && <div {...phoneListSlot("lead")} className="hidden phone-list:block">
       <InputGroup className="phone-list:h-auto"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="h-11" /></InputGroup></div>}
+        <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} className="h-11" /></InputGroup></div>}
     <div {...phoneListSlot("chips")} className="min-w-0 [[data-unified-phone]_&]:max-lg:hidden" data-volunteers-tabs=""><PillRow id="volunteers" label={t("tabsLabel")} items={pills} className="w-fit max-w-full" /></div>
 
     <div className="flex flex-wrap items-center justify-between gap-2">
       {stepper}
-      {tab === "rota" && <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
+      {searchable && <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
         <InputGroup className="w-56"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} /></InputGroup>
-        <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(value) => value && setView(value as "list" | "week")} aria-label={t("viewLabel")} className="max-lg:hidden">
+          <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} /></InputGroup>
+        {tab === "rota" && <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(value) => value && setView(value as "list" | "week")} aria-label={t("viewLabel")} className="max-lg:hidden">
           <ToggleGroupItem value="list">{t("views.list")}</ToggleGroupItem><ToggleGroupItem value="week">{t("views.week")}</ToggleGroupItem>
-        </ToggleGroup>
+        </ToggleGroup>}
       </div>}
     </div>
 
     {tab === "rota" && <RotaView context={context} days={slotsByDay(shown)} view={view} from={range.from} filtered={Boolean(query.trim())} onClearSearch={() => setQuery("")}
       onCreate={manage ? () => setCreating("shift") : undefined} onEdit={setEditing} />}
-    {tab === "teams" && <TeamsView context={context} onCreate={manage ? () => setCreating("role") : undefined} />}
+    {/* Teams has no chips or count row under the phone search, so it keeps its own distance from the header. */}
+    {tab === "teams" && <div className="min-w-0 [[data-unified-phone]_&]:max-lg:pt-4"><TeamsView context={context} query={query} onClearSearch={() => setQuery("")} onCreate={manage ? () => setCreating("role") : undefined} /></div>}
     {tab === "requests" && manage && <RequestsView context={context} />}
     {tab === "availability" && <AvailabilityView context={context} month={range.from} />}
 
     {manage && <ShiftDialog key={editing?.id ?? "new"} open={creating === "shift" || editing !== null} onOpenChange={(open) => { if (!open) { setCreating(null); setEditing(null); } }}
       slot={editing} roles={activeRoles} day={day >= range.from && day <= range.to ? day : range.from} timeZone={timeZone} act={act} />}
-    {manage && <RoleDialog open={creating === "role"} onOpenChange={(open) => { if (!open) setCreating(null); }} role={null} act={act} />}
+    {manage && <RoleDialog open={creating === "role"} onOpenChange={(open) => { if (!open) setCreating(null); }} role={null} context={context} />}
   </PhoneListHead>;
 }

@@ -15,6 +15,7 @@ import { phoneListOrderProblems } from "./helpers/phone-list-order";
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
 const dir = process.env.VOL_SHOTS ?? "test-results/vol-shots";
+// CI uploads audit-shots/ for the review of the new team form and team search (390 and 1440, dark and light).
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("main [data-volunteers-tabs] a"); return !!field && Object.keys(field).some((key) => key.startsWith("__react")); });
 
@@ -96,6 +97,47 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await scheme(page, "light"); await page.screenshot({ path: `${dir}/vol-1280-team-light.png` });
   await page.keyboard.press("Escape");
   await audit(page, "vol-1280-teams", false);
+
+  // Staff: a second team made with its first person, found by search, then that person stopped: the count follows at once.
+  await page.locator("[data-volunteers-add]").click();
+  await roleDialog.getByLabel("Name").fill("Parking team");
+  await roleDialog.locator("[data-team-add]").click();
+  await page.getByRole("menuitem", { name: "Cara Lind" }).click();
+  await roleDialog.locator("[data-team-add]").click();
+  await expect(page.getByRole("menuitem", { name: "Cara Lind" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(roleDialog.locator("[data-new-team-people]").getByText("Cara Lind")).toBeVisible();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `audit-shots/volunteers-new-team-${width}-${mode}.png` }); }
+  }
+  await scheme(page, "light");
+  expect(await smallTouchTargets(page, { scope: "[data-role-dialog]", heightOnly: true })).toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await roleDialog.getByRole("button", { name: "Save" }).click();
+  await expect(roleDialog).toBeHidden();
+  const parking = page.locator('[data-team-row="Parking team"]'), welcome = page.locator('[data-team-row="Welcome team"]');
+  await expect(parking.locator("[data-team-count]")).toHaveText("1 volunteer");
+  const search = page.getByRole("searchbox", { name: "Search teams" });
+  await search.fill("cara");
+  await expect(parking).toBeVisible();
+  await expect(welcome).toHaveCount(0);
+  await search.fill("welc");
+  await expect(welcome).toBeVisible();
+  await expect(parking).toHaveCount(0);
+  await search.fill("nobody at all");
+  await expect(page.locator("main").getByText("No teams match")).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await audit(page, "vol-1440-teams", false);
+  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `audit-shots/volunteers-teams-1440-${mode}.png` }); }
+  await scheme(page, "light");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await parking.click();
+  await teamSheet.getByRole("button", { name: "Stop serving: Cara Lind" }).click();
+  await expect(teamSheet.getByText("No volunteers in this team yet")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(parking.locator("[data-team-count]")).toHaveText("No volunteers");
 
   // Staff: an open shift for three people, then Cara assigned although she marked the day unavailable (saved with a warning), then an edit.
   await page.goto(`${base}?tab=rota&day=${day}`);
@@ -231,6 +273,7 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
     await phone.goto(`${base}?tab=${tab}&day=${day}`);
     await hydrated(phone);
     await audit(phone, `vol-390-${tab}`, true);
+    if (tab === "teams") for (const mode of ["light", "dark"] as const) { await scheme(phone, mode); await phone.screenshot({ path: `audit-shots/volunteers-teams-390-${mode}.png` }); }
   }
   await phone.context().close();
 
@@ -241,6 +284,12 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   if (unifiedNavOn) expect((await tabNames(anaPhone)).filter((name) => ["Rota", "Teams", "Requests", "Availability"].includes(name))).toEqual(["Rota", "Teams", "Availability"]);
   else await expect(anaPhone.locator("[data-volunteers-tabs] a")).toHaveCount(3);
   await audit(anaPhone, "vol-390-member", true);
+  // A member may not read the volunteer directory: teams show no counts at all, never "No volunteers".
+  await anaPhone.goto(`${base}?tab=teams`);
+  await hydrated(anaPhone);
+  await expect(anaPhone.locator('[data-team-row="Welcome team"]')).toBeVisible();
+  await expect(anaPhone.locator("[data-team-count]")).toHaveCount(0);
+  await audit(anaPhone, "vol-390-member-teams", true);
   await anaPhone.context().close();
 
   // A viewer: no menu entry, the neutral access state and a refused change.

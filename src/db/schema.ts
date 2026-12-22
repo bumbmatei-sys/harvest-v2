@@ -5448,7 +5448,8 @@ export const volunteers = pgTable("volunteers", {
   // CRM inactivity review (0175): a volunteer role is activity for its person.
   index("volunteers_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("volunteer_person", sql`num_nonnulls(${t.userId}, ${t.contactId}) = 1`),
-  check("volunteer_dates", sql`${t.endDate} >= ${t.startDate} and length(${t.note}) <= 2000`),
+  // One day before the start (0286): stopped before serving, so it never counts.
+  check("volunteer_dates", sql`${t.endDate} >= ${t.startDate} - 1 and length(${t.note}) <= 2000`),
 ]);
 
 export const volunteerSlots = pgTable("volunteer_slots", {

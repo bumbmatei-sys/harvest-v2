@@ -285,3 +285,34 @@ it("records one tenant-scoped audit event for each roster command that writes", 
     tx.execute(sql`select id from audit_logs where tenant_id = ${tenant} and action like 'volunteers.%'`));
   expect(outside.rows).toEqual([]);
 });
+
+const serving = async (role: string) => (await f.admin.query(
+  "select coalesce(user_id, contact_id::text) as person, start_date::text, end_date::text from volunteers where tenant_id=$1 and role_id=$2 order by person", [tenant, role])).rows;
+
+it("creates a team with its people in one step, all or nothing", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic hosting team", people: [{ userId: member }, { contactId }, { userId: member }] });
+  expect((await serving(team.id!)).map((row) => row.person).sort()).toEqual([contactId, member].sort());
+  const before = (await roster(admin)).roles.length;
+  for (const person of [{ userId: viewer }, { userId: outsider }, { contactId: randomUUID() }]) {
+    await expect(run(admin, { action: "role", name: "Synthetic refused team", people: [{ userId: third }, person] })).rejects.toMatchObject(missing);
+  }
+  expect((await roster(admin)).roles).toHaveLength(before);
+  await expect(run(member, { action: "role", name: "Synthetic member team", people: [{ userId: member }] })).rejects.toMatchObject(missing);
+  // People are only given while the team is created; an edit never changes who serves.
+  expect(() => run(admin, { action: "role", id: team.id, name: "Synthetic hosting team", people: [{ userId: third }] })).toThrow();
+});
+
+it("adds a person to a team once, and a stopped person can be added again", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic parking team" });
+  const add = () => run(admin, { action: "volunteer", roleId: team.id, userId: member, startDate: day });
+  const [first, second] = await Promise.all([add(), add()]);
+  expect(second.id).toBe(first.id);
+  expect(await serving(team.id!)).toHaveLength(1);
+  // Stopped on the day they were added: the service ends the day before it started, so it never counts.
+  const previous = new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  await run(admin, { action: "volunteer", id: first.id, roleId: team.id, userId: member, startDate: day, endDate: previous });
+  expect((await add()).id).not.toBe(first.id);
+  expect(await serving(team.id!)).toHaveLength(2);
+  const twoBefore = new Date(Date.parse(`${day}T00:00:00Z`) - 2 * 86_400_000).toISOString().slice(0, 10);
+  expect(() => run(admin, { action: "volunteer", id: first.id, roleId: team.id, userId: member, startDate: day, endDate: twoBefore })).toThrow();
+});
