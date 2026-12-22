@@ -1,0 +1,88 @@
+# Every server switch (U01-02)
+
+Read from the repository on 22 Dec 2026. **This is what the code and the committed deploy configuration do.** Anything that can only be set in a hosting dashboard (Worker secrets and variables, GitHub environment settings) is marked *founder to confirm*. Nothing here turns anything on. The gates are in [the activation register](../decisions/hc-02-activation-gates.md); [feature-flags.md](feature-flags.md) keeps the longer notes.
+
+## The four places code runs
+
+| Name | What sets it | Where its values come from |
+| --- | --- | --- |
+| Local | `npm run dev`; browser tests use `scripts/e2e-server.ts` (`HARVEST_ENV=test`, a throwaway database) | your shell or `.env.local` |
+| Staging | `HARVEST_ENV=staging`, a production Next build | `tests/cf07/prepare-staging.ts` (committed), plus Worker secrets |
+| Production | `HARVEST_ENV=production`, a production Next build. **Not activated**: the Hyperdrive id and sender in `cloudflare/production.json` are placeholders that the deploy script refuses | `scripts/cf-prepare-production.ts` (committed), plus Worker secrets |
+| Vercel | previews only | *founder to confirm* (project settings) |
+
+Committed staging variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODUCTION_ORIGIN`, site addresses, `EMAIL_*`, `HARVEST_WEB_VITALS=enabled`, `HARVEST_EVENT_CHECKINS=1`, `HARVEST_NEWSLETTER_AUTOMATIONS=1`, `HARVEST_COMMUNITY_LIVE_COMMENTS=enabled`, `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM=enabled`, `HARVEST_DOCS_PUBLIC=synthetic`.
+Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODUCTION_ORIGIN`, site addresses, `APP_DATABASE_NAME`, `EMAIL_FROM`, `EMAIL_PROVIDER`, `NEXT_TELEMETRY_DISABLED`. **No `HARVEST_*` feature switch is committed for production.** *Founder to confirm that none has been added by hand in the Cloudflare dashboard.*
+
+"Screens rule" below means `screensOpen()`: on in a non-production build and on staging, off on production (`src/server/staging-screens.ts`).
+
+## Screens and features
+
+"Off" means the pages and their API answer "not found".
+
+| Switch | Default | Local | Staging | Production | Opens | Waits for |
+| --- | --- | --- | --- | --- | --- | --- |
+| `HARVEST_COMMUNITIES` | unset | on | on | off unless `enabled` | Communities, Discover, and what needs them | founder activation (ADR 0013 §11); real uploads also need a malware scanner |
+| none (screens rule) | – | on | on | off | Events, link in bio, Docs, free catalog and Bible, Office (test provider), Social (test provider), community chat, Live, member profiles, newsletter screens, Ways to give, give page, fundraising, blog, church directory, video thumbnail suggestions | each module's own gate; several also refuse `HARVEST_ENV=production` |
+| `HARVEST_DOCS_PUBLIC` | unset | off unless `synthetic` | on | off | public read-only Docs links | Docs activation |
+| `HARVEST_EVENT_CHECKINS` | unset | off unless `1` | on | off | event check-in | Events activation |
+| `HARVEST_NEWSLETTER_AUTOMATIONS` | unset | off unless `1` | on (screens only) | off | automation screens | newsletter activation |
+| `HARVEST_COMMUNITY_LIVE_COMMENTS` | unset | off unless `enabled` | on | off | live comments | Live activation |
+| `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM` | unset | off unless `enabled` | on | off | host control room | Live activation |
+| `HARVEST_COMMUNITY_LIVE_PRAYER` | unset | off unless `enabled` (development or test only) | off | off (refused by the code) | collecting prayer requests | HC-DEC3/4/5, pack §12 |
+| `HARVEST_UNIFIED_NAV` | unset | on | on | off unless `enabled` | the newer phone menu; `disabled` restores the old one | founder approval of the phone rework |
+| `HARVEST_PHONE_MENU` | on | on | on | **on** | Harvest Mobile phone menu; `disabled` is the emergency off switch | approved 4 Dec |
+| `HARVEST_SHELL_MODES` | on | on | on | **on** | shell modes; `disabled` turns them off | – |
+| `HARVEST_PLAN_ENFORCEMENT` | unset | off | may be set (*founder to confirm*) | off | refusing actions over plan limits (`enforced`) | founder approval |
+| `HARVEST_ASSISTANT` | unset | off | off | off | the AI assistant (`enabled`) | AI activation |
+| `HARVEST_ASSISTANT_PANEL` | unset | a browser cookie can show it | off | off unless `enabled` | the assistant panel only; no model calls | AI activation |
+| `HARVEST_AI_LIVE_MODELS`, `HARVEST_AI_TOOL_EXECUTION` | unset | off | off | off | real model calls; the assistant acting (both also need `HARVEST_ASSISTANT`) | AI activation and budget |
+| `HARVEST_UI_SHOWCASE` | unset | off unless `1` in development | off | off (refused by the code) | `/dev/ui` | – |
+| `HARVEST_WEB_VITALS` | unset | off | **on** | off | speed reports from real visits (`/api/vitals`) | a rate-limit rule before production |
+
+## Intake, sending, money
+
+Each of these is also hard-off by a constant in the code where noted, so a variable alone cannot open it.
+
+| Switch | Local | Staging | Production | Opens | Waits for |
+| --- | --- | --- | --- | --- | --- |
+| `HARVEST_CONNECT_INTAKE` | `synthetic`, only with a loopback `harvest_test` database and a test key | off (refused) | off (refused) | Connect intake with fake people | HC-DEC1–5 |
+| `HARVEST_CHURCH_REFERRALS` | as above, `synthetic` | off | off | church referrals | referral gate |
+| `HARVEST_CRM_FORMS` | `synthetic`, as above | off (refused) | off (`CRM_FORMS_PRODUCTION_ENABLED = false`) | hosted forms | HC gates |
+| `HARVEST_LINK_IN_BIO_MESSAGES` | `synthetic`, as above | off (refused) | off (`BIO_MESSAGES_PRODUCTION_ENABLED = false`) | "Message me" | HC gates |
+| `HARVEST_COMMUNITY_EMAIL` | `test` with a mailbox file, loopback | off | off (`COMMUNITY_EMAIL_LIVE_DELIVERY = false`) | community email job | provider choice |
+| `HARVEST_NEWSLETTER_PROVIDER` | `synthetic` (default) | – | – | only the fake provider exists | provider choice |
+| `HARVEST_NEWSLETTER_WORKER_ENABLED`, `_AUTOMATIONS_WORKER_ENABLED`, `_CALLBACK_ENABLED`, `_DOMAIN_RECHECK_ENABLED`, `_RETENTION_ENABLED` | `1` in development or test | off (refused) | off (refused) | newsletter background jobs | newsletter activation |
+| `HARVEST_SOCIAL_PUBLISHER` | `test` | off | off | social publish, inbox and analytics jobs against the fake provider | provider activation |
+| `HARVEST_WEBHOOK_DELIVERY` + `HARVEST_WEBHOOK_SIGNING_KEY` | off | off (refused) | off unless `enabled` with a key (*founder to confirm absent*) | outgoing CRM webhooks | founder approval |
+| `HARVEST_SYNTHETIC_WEBHOOKS`, `HARVEST_SYNTHETIC_MINISTRY_PAYMENTS` | test only | off | off (refused) | fake callbacks and payments | payment provider choice |
+| `EMAIL_LIVE_STAGING` + `STAGING_REAL_EMAIL_ALLOWLIST` | – | real sign-in mail to listed addresses (*founder to confirm*) | ignored | staging sign-in mail | approved 12 Dec |
+| `EMAIL_PROVIDER` | mock in browser tests | `resend` into the test mailbox by default | `resend` until set to `cloudflare` | who sends sign-in codes | founder, at cut-over |
+
+## Background jobs and clean-ups (all off; nothing is scheduled)
+
+| Switch | Runs when | Waits for |
+| --- | --- | --- |
+| `RETENTION_JOBS_ENABLED=1` (with `WORKER_DATABASE_URL`) | `npm run retention:jobs` | HC-DEC4 activation and a schedule |
+| `HARVEST_RIGHTS_RETENTION_ENABLED=1` | rights-register purge | same |
+| `HARVEST_CHAT_PURGE_WORKER_ENABLED=1`, `HARVEST_DOCS_TRASH_PURGE_ENABLED=1`, `HARVEST_EVENT_COVER_CLEANUP_ENABLED=1` | queue jobs | worker schedule |
+| `HARVEST_BIO_GALLERY_CLEANUP_ENABLED=1`, `HARVEST_SOCIAL_UPLOAD_CLEANUP_ENABLED=1`, `HARVEST_COMMUNITY_LIVE_HEARTBEAT_PURGE=enabled` | their scripts, never in production | worker schedule |
+| `HARVEST_BLOG_PUBLISH_ENABLED=1`, `HARVEST_EXTERNAL_BLOG_WORKER=test` | development, test or preview | blog activation |
+| `HARVEST_CONTACT_ROTATION_ENABLED=1`, `HARVEST_CRM_IDENTIFIERS_ENABLED=1` | key maintenance scripts, never in production | key runbooks |
+
+## Test sign-in and fake data (must be impossible in production)
+
+| Switch | Works only when | Production |
+| --- | --- | --- |
+| `QA_PREVIEW_TOKEN` (test sign-in shortcut) | local test server, or a preview or staging Worker | the production Worker refuses to start |
+| `HARVEST_QA_SIGN_IN`, `QA_SIGN_IN_SECRET`, `QA_SIGN_IN_HELPER_SECRET` | a Vercel preview or a local test database | any Worker refuses to start; a production build answers 503 to sign-in |
+| `HARVEST_E2E_MOCK_EMAIL`, `HARVEST_E2E_MAILBOX` | browser tests | diagnostics and direct-add are closed |
+| `HARVEST_DEMO_SEED` (`npm run demo:seed`) | a loopback `harvest_test*` database | refused |
+| `npm run qa:preview-seed` | test, or the listed preview and staging database hosts | refused |
+| `npm run qa:seed` | the listed preview database host | refused |
+
+Proven by `tests/unit/u01-production-refusals.test.ts`. Keys and secrets are not switches and are not listed here (`docs/setup/cloudflare-production.md`).
+
+## Migrations
+
+The latest migrations are those at the end of `drizzle/meta/_journal.json`. `main` ends at **0256**; `ui-rework` ends at **0268** and goes to `main` with the rework; 0269 and 0270 are open pull requests. Staging's applied journal can only be read from its database: *founder to confirm*. **No migration has been applied to production.**
