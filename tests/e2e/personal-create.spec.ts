@@ -85,4 +85,21 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await audit(page, "personal-create-reminder");
   await sheet(page).getByRole("button", { name: "Save reminder" }).click();
   await expect(page.getByTestId("calendar-row").filter({ hasText: "Call the welcome team" })).toBeVisible();
+
+  // Edit the reminder from its sheet.
+  await page.getByTestId("calendar-row").filter({ hasText: "Call the welcome team" }).click();
+  await sheet(page).getByRole("button", { name: "Edit reminder" }).click();
+  await expect(sheet(page).getByLabel("Reminder", { exact: true })).toHaveValue("Call the welcome team");
+  await sheet(page).getByLabel("Reminder", { exact: true }).fill("Call the prayer team");
+  await audit(page, "personal-reminder-edit");
+  await sheet(page).getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByTestId("calendar-row").filter({ hasText: "Call the prayer team" })).toBeVisible();
+
+  // Activity rows open the prayer or the reminder itself.
+  await page.goto("/account/activity");
+  await page.locator('[data-activity-row="prayer"] a').click();
+  await expect(page.locator("[data-prayer-detail]")).toContainText("Synthetic outreach");
+  await page.goto("/account/activity");
+  await page.locator('[data-activity-row="reminder"] a').click();
+  await expect(page.locator("[data-calendar-detail]")).toContainText("Call the prayer team");
 });

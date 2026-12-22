@@ -28,10 +28,10 @@ const today = () => { const now = new Date(), pad = (n: number) => String(n).pad
  * Prayer (navigation reference, Personal → Prayer): a private list with today's progress, a Pray next shortcut, All, Active and Answered chips, and a sheet to read, mark
  * and edit one prayer. Only the signed-in person can read or write their prayers (`/api/account/prayers`, row-level security by user).
  */
-export function PrayerScreen({ initial }: { initial: Row[] }) {
+export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer to show at once (a link from Home, Saved or Activity). */ open?: string }) {
   const t = useTranslations("MyPrayers"), shell = useTranslations("ComponentsAppShell");
   const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all");
-  const [openId, setOpenId] = useState<string | null>(null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(open ?? null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day, known only in the browser: until then no prayer counts as prayed.
   const [day, setDay] = useState<string | null>(null);
   useEffect(() => { const update = () => setDay(today()); update(); const timer = setInterval(update, 60_000); return () => clearInterval(timer); }, []);

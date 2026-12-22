@@ -28,11 +28,11 @@ type View = "day" | "week";
  * Week, and that day's (or week's) items: the events the person is going to and their private reminders. A reminder opens a sheet to mark it done or delete it; the plus
  * adds one. Events read through each joined community's member event list; reminders are the person's own (`/api/account/reminders`, row-level security by user).
  */
-export function PersonalCalendar() {
+export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to show at once, on `startDay` (a link from Home, Saved or Activity). */ openReminder?: string; startDay?: string } = {}) {
   const router = useRouter(), t = useTranslations("MyCalendar"), shell = useTranslations("ComponentsAppShell"), locale = useLocale();
-  const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(null), [view, setView] = useState<View>("day");
+  const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(startDay && isDay(startDay) ? startDay : null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
-  const [openKey, setOpenKey] = useState<string | null>(null), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(openReminder ? `reminder:${openReminder}` : null), [editing, setEditing] = useState(false), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day is known only in the browser.
   useEffect(() => { const start = () => { const now = dayOf(new Date()); setToday(now); setDay((current) => current ?? now); }; start(); }, []);
   // The + sheet saves a reminder outside this screen: read the window again.
@@ -81,7 +81,9 @@ export function PersonalCalendar() {
   async function create(form: FormData) {
     const dueTime = String(form.get("time") ?? ""), dueOn = String(form.get("date") ?? "");
     if (!isDay(dueOn)) return;
-    if (await write({ action: "create", title: String(form.get("title") ?? "").trim(), dueOn, dueTime: dueTime || null })) { setDay(dueOn); setAdding(false); }
+    const fields = { title: String(form.get("title") ?? "").trim(), dueOn, dueTime: dueTime || null };
+    const edited = editing && open?.kind === "reminder" ? open : null;
+    if (await write(edited ? { action: "save", id: edited.id, version: edited.version, ...fields } : { action: "create", ...fields })) { setDay(dueOn); setAdding(false); setEditing(false); setOpenKey(null); }
   }
   const chips = (["day", "week"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: view === id, onSelect: () => setView(id) }));
   const round = "bg-[var(--hv-slot)] size-11 rounded-full";
@@ -129,13 +131,14 @@ export function PersonalCalendar() {
         </section>}
     <p className="text-muted-foreground text-xs">{t("onlyYou")}</p>
 
-    <PhoneSheet open={!!open} onOpenChange={(next) => { if (!next && !busy) { setOpenKey(null); setError(""); } }}>
+    <PhoneSheet open={!!open && !editing} onOpenChange={(next) => { if (!next && !busy) { setOpenKey(null); setError(""); } }}>
       {open && <PhoneSheetContent title={open.title} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-detail>
         <div className="flex flex-col gap-3 pb-2">
           <p className="text-muted-foreground text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), open.time].filter(Boolean).join(" · ")}</p>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="button" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90"
             onClick={async () => { if (await write({ action: "done", id: open.id, version: open.version, done: !open.done })) setOpenKey(null); }}>{open.done ? t("markNotDone") : t("markDone")}</Button>
+          <Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold" onClick={() => { setError(""); setEditing(true); }}>{t("editReminder")}</Button>
           <ConfirmDialog trigger={<Button type="button" variant="ghost" className="text-destructive h-12 w-full rounded-[13px] text-sm font-semibold">{t("deleteReminder")}</Button>}
             title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("deleteReminder")} cancelLabel={t("cancel")}
             onConfirm={async () => { if (!(await write({ action: "delete", id: open.id, version: open.version }))) return error || t("deleteFailed"); setOpenKey(null); }} />
@@ -143,16 +146,16 @@ export function PersonalCalendar() {
       </PhoneSheetContent>}
     </PhoneSheet>
 
-    <PhoneSheet open={adding} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setError(""); } }}>
-      {adding && <PhoneSheetContent title={t("newReminderTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
+    <PhoneSheet open={adding || editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(false); setError(""); } }}>
+      {(adding || editing) && <PhoneSheetContent title={t(editing ? "editReminder" : "newReminderTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
-          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("reminderFor")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" /></Field>
+          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("reminderFor")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing ? open?.title : ""} /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={day} /></Field>
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("time")}<span className="text-muted-foreground ms-1 text-xs font-normal">{t("optional")}</span></FieldLabel><Input id="cal-time" name="time" type="time" /></Field>
+            <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={editing ? open?.day : day} /></Field>
+            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("time")}<span className="text-muted-foreground ms-1 text-xs font-normal">{t("optional")}</span></FieldLabel><Input id="cal-time" name="time" type="time" defaultValue={editing ? open?.time ?? "" : ""} /></Field>
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          <Button type="submit" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40">{busy ? t("saving") : t("saveReminder")}</Button>
+          <Button type="submit" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40">{busy ? t("saving") : t(editing ? "saveChanges" : "saveReminder")}</Button>
         </form>
       </PhoneSheetContent>}
     </PhoneSheet>
