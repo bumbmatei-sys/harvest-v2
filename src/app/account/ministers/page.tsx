@@ -15,11 +15,11 @@ export default async function Ministers() {
   await pageSession("personal");
   const t = await getTranslations("Ministers"), screens = await getTranslations("AccountScreens");
   const brand = (await getTranslations("Invitations"))("personalBrand");
-  return <DiscoverFrame signedIn tab="profile" brand={brand} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(2rem+env(safe-area-inset-bottom))] lg:py-8">
+  return <DiscoverFrame signedIn tab="home" brand={brand} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(2rem+env(safe-area-inset-bottom))] lg:py-8">
     <div className="mx-auto w-full max-w-5xl space-y-4" data-account-screen="ministers">
       <AccountPhoneHeader title={t("title")} backHref="/account/welcome" backLabel={screens("back")} />
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
-      <MinisterDirectory base="/api/account/ministers" signInHref="/sign-in?personal=1" />
+      <MinisterDirectory base="/api/account/ministers" signInHref="/sign-in?personal=1" fill="lg:-mb-8 lg:min-h-[calc(100dvh-6.75rem)]" />
     </div>
   </DiscoverFrame>;
 }

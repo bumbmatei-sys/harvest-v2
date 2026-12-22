@@ -22,6 +22,6 @@ export default async function WorkspaceMinisters({ params }: { params: Promise<{
   const t = await getTranslations("Ministers");
   return <div className="mx-auto w-full max-w-5xl space-y-4">
     <h1 className="text-2xl font-semibold">{t("title")}</h1>
-    <MinisterDirectory base={`/api/workspaces/${tenantId}/ministers`} canShortlist={can(workspace.role, "contacts:write")} signInHref="/sign-in" />
+    <MinisterDirectory base={`/api/workspaces/${tenantId}/ministers`} canShortlist={can(workspace.role, "contacts:write")} signInHref="/sign-in" fill="lg:-mb-6 lg:min-h-[calc(100dvh-8.75rem)]" />
   </div>;
 }
