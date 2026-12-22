@@ -48,14 +48,15 @@ export async function removeHomeChurch(db: Database, userId: string) {
   return { homeChurch: null };
 }
 
-/** Whether this person has a shift coming up there, and whether they may assign people. Only then does the page show Serving. */
+/** This person's coming shifts there, and whether they may assign people. The page shows Serving only when one of them applies. */
 async function serving(db: Database, userId: string, tenant: string) {
-  const assigned = (await listPersonalServing(db, userId)).some((item) => item.ministryId === tenant && item.status !== "recent");
+  const shifts = (await listPersonalServing(db, userId)).filter((item) => item.ministryId === tenant && item.status !== "recent")
+    .map(({ id, roleName, title, startsAt }) => ({ id, roleName, title, startsAt: startsAt.toISOString() }));
   const canAssign = await withTenant(db, userId, tenant, "volunteers:manage", async () => true).catch((error: unknown) => {
     if (error instanceof AccessError) return false;
     throw error;
   });
-  return { assigned, canAssign };
+  return { shifts, canAssign };
 }
 
 /** Everything the church page shows: the church, what it made public (communities and events) and whether Serving applies to this person. */

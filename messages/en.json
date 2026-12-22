@@ -13138,6 +13138,25 @@
     "remove": "Remove pin",
     "save": "Save pin"
   },
+  "ChurchPage": {
+    "title": "Church",
+    "website": "Website",
+    "setHome": "Set as my home church",
+    "removeHome": "Remove as home church",
+    "replaceTitle": "Make {name} your home church?",
+    "replaceDescription": "It replaces {current}.",
+    "replace": "Replace",
+    "cancel": "Cancel",
+    "failed": "Something went wrong. Try again.",
+    "serving": "Serving",
+    "assign": "Volunteers",
+    "yourShifts": "You are serving",
+    "visit": "Visit",
+    "serviceTimes": "Service times",
+    "contact": "Contact",
+    "communities": "Communities",
+    "events": "Events"
+  },
   "MinistryPage": {
     "title": "Ministry page",
     "more": "More actions",

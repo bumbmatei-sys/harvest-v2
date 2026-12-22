@@ -1983,3 +1983,7 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 Kit item `map-view1` (premium, `@shadcnuikit`, preview https://shadcnuikit.com/blocks/application-ui/map-view#map-view-1): its `components/ui/map.tsx` became `src/components/ui/map.tsx`, trimmed; no block code, sample data or basemap URL is used. Approved by the founder, 22 Dec 2026 (together with `map-view7` for the church map's layout). `src/components/map/pin-picker.tsx` composes that map with the existing `ui/dialog` (full screen on a phone through `phoneFormDialog`), the Settings screen parts (`st-header` back button and title, `FieldCard`/`CardField`, `st-button`) and `ui/spinner`; the Settings row uses the shared `SettingsList`. `src/components/ui/map.css` colours the attribution from theme tokens.
 
 Map data: no outside map service or key. The outline comes from the `world-atlas` package (ISC; Natural Earth data, public domain) converted with `topojson-client` (ISC); the library is `maplibre-gl` (BSD-3-Clause). All three load only when a map opens.
+
+### U06 church page (22 Dec 2026)
+
+No new kit item. `/account/churches/{id}` (`src/components/churches/church-page.tsx`) follows the personal account screens (`PublicFrame`, `AccountPhoneHeader`) and composes `ui/avatar`, `ui/button`, `ui/item` rows and the shared `ConfirmDialog` (replace home church).
