@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { UserRound, X } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -25,17 +26,24 @@ function nextHour() {
  * what to discuss, when and who owns it; a reminder is a task for the person themself. "How" is kept as the title's first words, as in the reference. Nothing is sent
  * to anyone: no reminder delivery exists, and the sheet says so.
  */
-export function QuickTask({ kind, tenantId, onClose }: { kind: "followUp" | "reminder"; tenantId: string; onClose: () => void }) {
+export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "followUp" | "reminder"; tenantId: string; /** The person page's Schedule follow-up fills the person in. */ person?: PickerItem; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
   const follow = kind === "followUp";
-  const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null), [person, setPerson] = useState<PickerItem | null>(null);
+  const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null), [person, setPerson] = useState<PickerItem | null>(preset ?? null), [accountFailed, setAccountFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(nextHour);
   useEffect(() => {
     let live = true;
     void request<{ members: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/crm/tasks?assignee=any`, { method: "GET" }).then((result) => { if (live && result.ok) setMembers(result.data.members); });
-    void authClient.getSession().then((session) => { if (live) setMe(session.data?.user.id ?? null); });
+    // Without the signed-in person a reminder cannot be saved (it would be unassigned), so a failed account read says so and offers another try.
+    const failed = () => { if (live) setAccountFailed(true); };
+    void authClient.getSession().then((session) => {
+      if (!live) return;
+      const id = session.data?.user.id;
+      if (!id) return failed();
+      setMe(id); setAccountFailed(false);
+    }, failed);
     return () => { live = false; };
-  }, [request, tenantId]);
+  }, [request, tenantId, attempt]);
   async function submit(form: FormData) {
     const what = String(form.get("title") ?? "").trim();
     if (follow && !person) { setError(t("choosePerson")); return; }
@@ -74,6 +82,8 @@ export function QuickTask({ kind, tenantId, onClose }: { kind: "followUp" | "rem
         {members.map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.id === me ? tasks("meNamed", { name: member.name }) : member.name}</NativeSelectOption>)}
       </NativeSelect>
     </QuickField>}
+    {accountFailed && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("accountLoadFailed")}
+      <Button type="button" variant="outline" className="h-11" onClick={() => { setAccountFailed(false); setAttempt((value) => value + 1); }}>{t("tryAgain")}</Button></AlertDescription></Alert>}
     {!follow && <p className="text-muted-foreground text-xs">{t("reminderNote")}</p>}
   </QuickSheet>;
 }
