@@ -248,6 +248,30 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   expect(errors).toEqual([]);
 });
 
+test("finance on a wide screen: income and no project still shows the balance and transactions first", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the earlier menu keeps the project screen");
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Hope Chapel", audience: "church" })).json()).tenantId as string;
+  const fund = await (await post(page, `/api/workspaces/${tenant}/fundraising`, { title: "General giving", goalCents: "500000", currency: "EUR" }, { "idempotency-key": randomUUID() })).json();
+  expect((await post(page, `/api/workspaces/${tenant}/fundraising/${fund.id}/gifts`, { amountCents: "257500", giftDate: "2026-11-21", confirmed: true }, { "idempotency-key": randomUUID() })).ok()).toBe(true);
+  await page.goto(`/workspaces/${tenant}/giving/ledger`);
+  await expect(page.locator("[data-ledger-totals]")).toContainText("€2,575");
+  await expect(page.getByRole("table", { name: "Transactions" }).or(page.locator("[data-slot=table-container]")).first()).toContainText("€2,575");
+  await expect(page.locator("[data-money-screen]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Record gift" })).toHaveAttribute("href", `/workspaces/${tenant}/giving/gifts?create=gift`);
+  await expect(page.locator("main [data-phone-more]")).toBeHidden();
+  // No project yet: nothing to view by project.
+  await expect(page.locator("[data-ledger-projects]")).toHaveCount(0);
+  await audit(page, "finance-no-project-1440", false);
+  expect((await post(page, `/api/workspaces/${tenant}/campaigns`, { name: "Winter outreach", type: "conference" }, { "Idempotency-Key": randomUUID() })).status()).toBe(201);
+  await page.reload();
+  await page.locator("[data-ledger-projects]").click();
+  await expect(page.locator("[data-money-screen]")).toBeVisible();
+});
+
 test("ledger: no entries shows the shared empty state and no charts", async ({ page }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });

@@ -3,6 +3,7 @@
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
@@ -161,8 +162,12 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
-        <div className="hidden lg:contents">{exportButton}{addButton}</div>
-        <PhoneMoreSheet title={t("title")} label={t("moreActions")} actions={[
+        <div className="hidden lg:contents">
+          {campaigns.length > 0 && <Button variant="ghost" asChild><Link href={`/workspaces/${tenantId}/giving/ledger?view=projects`} data-ledger-projects=""><FolderKanban aria-hidden="true" />{t("byProject")}</Link></Button>}
+          {exportButton}
+          <Button variant="outline" asChild><Link href={`/workspaces/${tenantId}/giving/gifts?create=gift`}><Heart aria-hidden="true" />{t("recordGift")}</Link></Button>
+          {addButton}</div>
+        <PhoneMoreSheet title={t("title")} label={t("moreActions")} className="[[data-unified-phone]_&]:lg:hidden" actions={[
           // The existing Record gift form, on the Gifts screen; first, beside the Add expense the sheet puts on top.
           { id: "gift", label: t("recordGift"), icon: Heart, href: `/workspaces/${tenantId}/giving/gifts?create=gift` },
           { id: "filters", label: t("filters"), icon: SlidersHorizontal, checked: Boolean(filters.from || filters.to || filters.category || filters.campaignId) || undefined, onSelect: () => document.querySelector<HTMLElement>("main [data-ledger-filters]")?.click() },

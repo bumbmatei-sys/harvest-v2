@@ -38,10 +38,8 @@ function Bar({ spent, planned }: { spent: string; planned: string }) {
  * transaction list, so the totals match exactly. Owners and admins see the transactions and record gifts and expenses; everyone else with campaign access
  * sees plan, spent and remaining (Funds raised and the ledger need finance access).
  */
-export function MoneyScreen({ tenantId, projects, initialId, initialData, initialTab, today, canExport, canCreate, initialRecord, deferToPhone = false }: {
+export function MoneyScreen({ tenantId, projects, initialId, initialData, initialTab, today, canExport, canCreate, initialRecord }: {
   tenantId: string; projects: MoneyProject[]; initialId: string; initialData: MoneyData; initialTab: "finance" | "budget"; today: string; canExport: boolean; /** campaigns:write: without it no "New project" is offered. */ canCreate: boolean; initialRecord: "gift" | "expense" | null;
-  /** Finance's entry on a phone is another screen: it answers the phone create menu there, not this one. */
-  deferToPhone?: boolean;
 }) {
   const t = useTranslations("Money"), format = useFormatter(), locale = useLocale(), request = useRequest();
   const [projectId, setProjectId] = useState(initialId), [data, setData] = useState(initialData), [tab, setTab] = useState(initialTab);
@@ -59,7 +57,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     target?.focus();
   };
   // The + in the top row (and the create intent "expense") opens a small sheet: Record gift first, Record expense second. The shell's floating + is hidden here (moneyStyles).
-  useCreateIntent("expense", () => setSheet({ kind: "record" }), canExport && !(deferToPhone && typeof window !== "undefined" && window.matchMedia("(max-width: 1023.98px)").matches));
+  useCreateIntent("expense", () => setSheet({ kind: "record" }), canExport);
   const { view, transactions } = data, currency = view.currency, manage = view.manage && transactions !== null;
   const project = projects.find((entry) => entry.id === projectId) ?? projects[0];
   const money = (cents: string) => wholeMoney(cents, currency, locale);

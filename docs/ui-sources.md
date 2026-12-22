@@ -2032,5 +2032,3 @@ No new kit item. Layout source: the personal `create()` sheet in `docs/design/re
 
 **Account sheet icons (22 Dec 2026, founder).** Settings wears the gear (`SettingsIcon`, the Settings tile's) and Customize Home the sliders, on the account sheet and Home's Customize Home button; the sheet's other rows use `phone-icons` (people, bell, chat bubble) where one exists. Sign out keeps its Lucide glyph.
 
-**Finance and Project budget on wide screens (22 Dec 2026).** From 1024px the money screen drops the 560px phone column: a page header with Record gift, Record expense and More (the sticky pill is gone), then the project and its totals beside the budget and the transactions. Same data, dialogs and phone layout. No new kit item.
-
