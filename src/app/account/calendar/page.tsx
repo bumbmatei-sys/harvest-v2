@@ -12,6 +12,8 @@ import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
+import { cn } from "@/lib/utils";
 import { PersonalCalendar } from "@/components/calendar/personal-calendar";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +27,8 @@ export default async function MyCalendar({ searchParams }: { searchParams: Promi
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "calendar", signedIn: true, name: session.user.name, returnTo: "/account/calendar", create, title: (await getTranslations("ComponentsAppShell"))("phoneApps.calendar") };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4"><PageChips pair="calendar" current="all" only={communitiesEnabled() ? undefined : ["all"]} />
     <PersonalCalendar openReminder={typeof open === "string" ? open : undefined} startDay={typeof day === "string" ? day : undefined} /></div>
   </DiscoverFrame>;

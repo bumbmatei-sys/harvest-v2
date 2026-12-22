@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
 
 // FA-6 (Harvest Mobile, free app): Learning list, course and lesson screens as native phone screens below 1024px; desktop keeps the academy page and
 // the course learner. Synthetic data only.
@@ -20,10 +21,8 @@ async function check(page: Page, name: string, width: number, scheme: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${scheme} scrolls sideways`).toBe(true);
   if (width < 1024) {
     // Every link and button is at least 44px tall (page pills draw 30px with a 44px tap area, checked on their row).
-    const small = await page.locator("main a:visible, main button:visible").evaluateAll((nodes) => nodes
-      .filter((node) => !node.hasAttribute("data-phone-page-button"))
-      .map((node) => [node.textContent?.trim() || node.getAttribute("aria-label"), node.getBoundingClientRect().height] as const).filter(([, height]) => height < 44));
-    expect(small, `${name} ${width} ${scheme} small targets`).toEqual([]);
+    // The shared check, which counts the tap area a chip or pill extends with its ::after; page pills draw 30px with a 44px tap area, checked on their row.
+    expect((await smallTouchTargets(page, { scope: "main", heightOnly: true })).filter((line) => !line.includes("data-phone-page-button")), `${name} ${width} ${scheme} small targets`).toEqual([]);
     for (const box of await page.locator("main nav:has([data-phone-page-button])").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height)))
       expect(box, `${name} pill row`).toBeGreaterThanOrEqual(44);
   }

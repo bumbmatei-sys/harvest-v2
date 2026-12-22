@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { Compass } from "lucide-react";
+import { ToolScreen } from "@/components/personal/tool-screen";
 import { ChipRow } from "@/components/discover/discover-chips";
 import type { MyResource } from "@/lib/my-resources";
 import { DownloadsList } from "./downloads-list";
@@ -12,12 +14,15 @@ import { ResourcesList } from "./resources-list";
  */
 export function LibraryList({ resources, user, initial = "all" }: { resources: MyResource[]; user: string; initial?: "all" | "downloads" }) {
   const t = useTranslations("Library");
-  const [view, setView] = useState<"all" | "downloads">(initial);
-  return <div className="space-y-4" data-library="">
-    <ChipRow label={t("views")} labelHidden chips={[
-      { id: "all", label: t("viewAll"), active: view === "all", onSelect: () => setView("all") },
-      { id: "downloads", label: t("viewDownloads"), active: view === "downloads", onSelect: () => setView("downloads") },
+  const [view, setView] = useState<"all" | "downloads">(initial), [query, setQuery] = useState("");
+  const label = view === "all" ? t("search") : t("searchDownloads");
+  return <div data-library="">
+    <ToolScreen search={{ value: query, onChange: setQuery, label, placeholder: view === "all" ? t("searchPlaceholder") : label }} moreTitle={t("resourcesTitle")} more={[{ id: "discover", label: t("explore"), icon: Compass, href: "/discover" }]}>
+    <ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={[
+      { id: "all", label: t("viewAll"), active: view === "all", onSelect: () => { setView("all"); setQuery(""); } },
+      { id: "downloads", label: t("viewDownloads"), active: view === "downloads", onSelect: () => { setView("downloads"); setQuery(""); } },
     ]} />
-    {view === "all" ? <ResourcesList resources={resources} user={user} /> : <DownloadsList available={resources.map((resource) => resource.key)} user={user} />}
+    {view === "all" ? <ResourcesList resources={resources} user={user} query={query} onQuery={setQuery} /> : <DownloadsList available={resources.map((resource) => resource.key)} user={user} query={query} onQuery={setQuery} />}
+    </ToolScreen>
   </div>;
 }
