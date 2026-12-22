@@ -2,6 +2,7 @@
 "use client";
 
 import MapLibreGL, { type MarkerOptions } from "maplibre-gl";
+import { Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import {
@@ -35,6 +36,17 @@ type MapProps = {
   onError?: () => void;
 } & Omit<MapLibreGL.MapOptions, "container" | "style">;
 
+/** Tiles are read by range from one PMTiles file; the library asks this handler for `pmtiles://` addresses. Registered once. */
+let tilesReady = false;
+function readTiles() {
+  if (tilesReady) return;
+  tilesReady = true;
+  MapLibreGL.addProtocol("pmtiles", new Protocol().tile);
+}
+
+/** The credit is shown open, then folds into its (i) button after five seconds (the library already folds it on the first drag). */
+const creditSeconds = 5;
+
 function Map({ children, className, style, onError, ...props }: MapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<MapLibreGL.Map | null>(null);
@@ -44,7 +56,9 @@ function Map({ children, className, style, onError, ...props }: MapProps) {
   useEffect(() => {
     if (!containerRef.current) return;
     let map: MapLibreGL.Map;
+    let fold: number | undefined;
     try {
+      readTiles();
       map = new MapLibreGL.Map({
         container: containerRef.current,
         style: currentStyle.current,
@@ -59,9 +73,17 @@ function Map({ children, className, style, onError, ...props }: MapProps) {
       return;
     }
     map.touchZoomRotate.disableRotation();
-    map.on("load", () => setIsLoaded(true));
+    map.on("load", () => {
+      setIsLoaded(true);
+      fold = window.setTimeout(() => {
+        const credit = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+        credit?.classList.remove("maplibregl-compact-show");
+        credit?.removeAttribute("open");
+      }, creditSeconds * 1000);
+    });
     setMapInstance(map);
     return () => {
+      window.clearTimeout(fold);
       map.remove();
       setIsLoaded(false);
       setMapInstance(null);
