@@ -100,12 +100,13 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
 
   const detail = current && <div className="space-y-4" data-minister-detail="">
     <MinisterCard minister={{ ...current, photo: photo(current) }} />
+    {/* A church's main action comes first; shortlisting and reporting stay small under it. */}
+    {canShortlist && <InvitePanel key={current.id} base={base} ministerId={current.id} ministerName={current.displayName} />}
     <div className="flex flex-wrap gap-3">
       {canShortlist && <Button type="button" variant="outline" className="min-h-11" aria-pressed={current.shortlisted} onClick={() => void shortlist(current)}>
         <Bookmark aria-hidden="true" className={cn(current.shortlisted && "fill-current")} />{t(current.shortlisted ? "shortlisted" : "shortlist")}</Button>}
       <Button type="button" variant="ghost" className="min-h-11 text-muted-foreground" onClick={() => setReporting(true)}><Flag aria-hidden="true" />{t("report")}</Button>
     </div>
-    {canShortlist && <InvitePanel key={current.id} base={base} ministerId={current.id} ministerName={current.displayName} />}
   </div>;
 
   const reportForm = (

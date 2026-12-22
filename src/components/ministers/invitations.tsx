@@ -92,7 +92,8 @@ export function InvitePanel({ base, ministerId, ministerName }: { base: string; 
       <Body item={latest} />
       {latest.status === "sent" && <Button type="button" variant="outline" className="min-h-11" onClick={() => void withdraw()}>{t("withdraw")}</Button>}
     </Card>}
-    {latest?.status !== "sent" && <Button type="button" className="min-h-11" onClick={() => { setProblem(""); setReview(false); setOpen(true); }}><Send aria-hidden="true" />{t("invite")}</Button>}
+    {latest?.status !== "sent" && <Button type="button" variant={latest ? "outline" : "default"} className="min-h-11 w-full lg:w-auto" onClick={() => { setProblem(""); setReview(false); setOpen(true); }}>
+      <Send aria-hidden="true" />{t(latest ? "inviteAgain" : "invite")}</Button>}
     <Panel open={open} onOpenChange={setOpen} title={review ? t("check") : t("invite")} name="data-invite-form">
       {problem && <Alert variant="destructive" role="alert" className="mb-4"><AlertDescription>{problem}</AlertDescription></Alert>}
       {review ? <div className="space-y-4">
@@ -135,7 +136,7 @@ export function ReceivedInvitations() {
   if (!items.length) return null;
 
   return <section className="space-y-3" aria-label={t("invitations")} data-invitations="">
-    <h2 className="px-1 text-sm font-medium text-muted-foreground">{t("invitations")}</h2>
+    <h2 className="text-sm font-medium text-muted-foreground">{t("invitations")}</h2>
     {items.map((item) => <Card key={item.id} className="gap-3 px-4 py-4" data-invitation="">
       <div className="flex items-center gap-2">
         <h3 className="min-w-0 flex-1 truncate font-medium">{item.name}</h3>

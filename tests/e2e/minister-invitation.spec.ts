@@ -91,6 +91,7 @@ for (const scheme of ["light", "dark"] as const) {
       await list.getByRole("button", { name: new RegExp(name) }).click();
       await expect(invite).toContainText("Accepted");
       await expect(invite).toContainText("Yes, gladly.");
+      await expect(invite.getByRole("button", { name: "Invite again" })).toBeVisible();
       await audit(page, "invite-accepted", scheme);
     } finally {
       await admin.q("update minister_profiles set visibility = 'hidden' where display_name = $1", [name]);
