@@ -16835,7 +16835,50 @@
     "moreDetails": "More details",
     "giftConfirm": "Confirm that your ministry received this gift.",
     "me": "Me",
-    "messageContext": "{name} · Inbox"
+    "messageContext": "{name} · Inbox",
+    "name": "Name",
+    "saveDraft": "Save draft",
+    "saving": "Saving…",
+    "draftSaved": "Saved as a draft",
+    "draftMaybeSaved": "No answer came back, so this may already be saved. Check the list before saving again.",
+    "openList": "Check the list",
+    "openDraft": "Open the draft",
+    "stepFailed": {
+      "join": "Saved as a draft, but who can join was not set.",
+      "picture": "Saved as a draft, but the picture was not added.",
+      "project": "Saved as a draft, but the project was not linked."
+    },
+    "eventTitle": "Event",
+    "starts": "Starts",
+    "ends": "Ends",
+    "eventTimes": "The end must be after the start.",
+    "place": "Place or online link",
+    "shortDescription": "Short description",
+    "capacity": "Capacity",
+    "project": "Project",
+    "noProject": "No project",
+    "communityTitle": "Community",
+    "whoCanJoin": "Who can join",
+    "join": {
+      "invite": "By invitation",
+      "apply": "People apply",
+      "open": "Anyone can join"
+    },
+    "picture": "Picture",
+    "courseTitle": "Course",
+    "fundraiserTitle": "Fundraiser",
+    "goal": "Goal",
+    "taskTitle": "Task",
+    "saveTask": "Save task",
+    "due": "Due date",
+    "priority": "Priority",
+    "priorities": {
+      "none": "None",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "notes": "Notes"
   },
   "MyPrayers": {
     "title": "Prayer",

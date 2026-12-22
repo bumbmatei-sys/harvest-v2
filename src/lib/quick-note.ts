@@ -4,7 +4,7 @@
  * idempotency key yet), so the caller says the note may already be there; a lost save shows up as a version conflict, and the page is read to see what it holds.
  */
 export type NoteDoc = { id: string; pageId: string; /** What was already sent to the page. */ sent: readonly { title: string; text: string }[] };
-type Result<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
+export type Result<T> = { ok: true; data: T } | { ok: false; status: number; error: string; details?: Record<string, string | number> };
 type Request = <T>(url: string, init: { method: "GET" | "POST" | "PATCH"; body?: unknown }) => Promise<Result<T>>;
 type Part = { type?: string; text?: string; marks?: unknown[] };
 type Page = { title: string; version: number; content: { content?: { type?: string; attrs?: Record<string, unknown>; content?: Part[] }[] } };
@@ -12,7 +12,7 @@ export type NoteSave = { ok: true; doc: NoteDoc } | { ok: false; doc: NoteDoc | 
 type Created = { id?: string; pageId?: string };
 
 /** A create whose outcome is unknown: no answer, a server or gateway failure, or an answer without the new id. */
-const mayHaveArrived = (result: Result<Created>) => result.ok ? !result.data.id : result.status === 0 || result.status >= 500;
+export const mayHaveArrived = (result: Result<Created>) => result.ok ? !result.data.id : result.status === 0 || result.status >= 500;
 
 const paragraph = (line: string) => line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" };
 /** The page as plain lines, or null when it holds anything this sheet could not have written (formatting, a mention, an image, another block). */

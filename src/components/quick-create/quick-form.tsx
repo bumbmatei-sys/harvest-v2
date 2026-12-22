@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { useTranslations } from "next-intl";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -32,4 +33,15 @@ export function QuickSheet({ context, secondary, title, submitLabel, busyLabel, 
 /** A labelled field (label above, 44px control below), the sheet's one field pattern. */
 export function QuickField({ id, label, optional, children }: { id: string; label: string; optional?: string; children: React.ReactNode }) {
   return <Field className="gap-[7px]"><FieldLabel htmlFor={id} className="text-muted-foreground text-xs font-medium">{label}{optional && <span className="text-muted-foreground ms-1 text-xs font-normal">{optional}</span>}</FieldLabel>{children}</Field>;
+}
+
+/** The rarely used fields, folded. Hidden rather than removed, so what was typed there is still sent. */
+export function QuickMore({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("QuickCreate"), [open, setOpen] = React.useState(false);
+  return <>
+    <Button type="button" variant="ghost" className="min-h-11 justify-start px-0 text-sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      {t("moreDetails")}{open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
+    </Button>
+    <div hidden={!open} className="flex flex-col gap-[15px]">{children}</div>
+  </>;
 }

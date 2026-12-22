@@ -1,6 +1,11 @@
 "use client";
 import type { QuickCreate } from "@/lib/quick-create";
+import { QuickCommunity } from "./quick-community";
+import { QuickCourse } from "./quick-course";
+import { QuickEvent } from "./quick-event";
+import { QuickFundraiser } from "./quick-fundraiser";
 import { QuickGift } from "./quick-gift";
+import { QuickNewTask } from "./quick-new-task";
 import { QuickInvite } from "./quick-invite";
 import { QuickMessage } from "./quick-message";
 import { QuickNote } from "./quick-note";
@@ -17,5 +22,10 @@ export function QuickCreateHost({ create, ministryName, onClose }: { create: Qui
   if (kind === "note") return <QuickNote key={kind} tenantId={tenantId} ministryName={ministryName} canLinkPerson={create.canLinkPerson ?? false} onClose={onClose} />;
   if (kind === "qr") return <QuickQr key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "message") return <QuickMessage key={kind} ministryName={ministryName} communities={create.communities ?? []} onClose={onClose} />;
+  if (kind === "task") return <QuickNewTask key={kind} tenantId={tenantId} onClose={onClose} />;
+  if (kind === "event") return <QuickEvent key={kind} tenantId={tenantId} onClose={onClose} />;
+  if (kind === "community") return <QuickCommunity key={kind} tenantId={tenantId} onClose={onClose} />;
+  if (kind === "course") return <QuickCourse key={kind} tenantId={tenantId} onClose={onClose} />;
+  if (kind === "fundraiser") return <QuickFundraiser key={kind} tenantId={tenantId} onClose={onClose} />;
   return null;
 }
