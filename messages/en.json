@@ -574,10 +574,10 @@
     "retryVerification": "Retry verification",
     "unavailable": "Unavailable",
     "statusValues": {
-      "pending": "pending",
-      "uploaded": "uploaded",
-      "quarantined": "quarantined",
-      "ready": "ready"
+      "pending": "Pending",
+      "uploaded": "Uploaded",
+      "quarantined": "Quarantined",
+      "ready": "Ready"
     }
   },
   "ComponentsFilesUploadControl": {
@@ -7632,6 +7632,10 @@
       "removed": "Removed {label}",
       "edit": "Edit {label}",
       "editing": "Close",
+      "actions": "Actions for {label}",
+      "moveUpShort": "Move up",
+      "moveDownShort": "Move down",
+      "removeShort": "Delete",
       "editHint": "Edit",
       "mandatory": "Mandatory",
       "editConsent": "Edit consent",

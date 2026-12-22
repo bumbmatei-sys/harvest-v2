@@ -144,8 +144,8 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
   const viewIcons = { build: Pencil, settings: SlidersHorizontal, preview: Eye, share: Share2, signups: Users };
   const StatusIcon = shown === "saving" ? Loader2 : shown === "saved" ? Check : CircleAlert;
   const endFields = <>
-    <Input aria-label={t("end.title")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl" value={form.endTitle} maxLength={formLimits.title} onChange={(e) => change((f) => ({ ...f, endTitle: e.target.value }), "end-title")} />
-    <Textarea aria-label={t("end.body")} rows={4} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0" value={form.endBody} maxLength={formLimits.description} onChange={(e) => change((f) => ({ ...f, endBody: e.target.value }), "end-body")} />
+    <Input aria-label={t("end.title")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.endTitle} maxLength={formLimits.title} onChange={(e) => change((f) => ({ ...f, endTitle: e.target.value }), "end-title")} />
+    <Textarea aria-label={t("end.body")} rows={4} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0 max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.endBody} maxLength={formLimits.description} onChange={(e) => change((f) => ({ ...f, endBody: e.target.value }), "end-body")} />
     <Button type="button" variant="outline" className="min-h-11" onClick={() => change((f) => ({ ...f, endBody: `${f.endBody}${f.endBody && !f.endBody.endsWith(" ") ? " " : ""}{name}` }))}>{t("end.insertName")}</Button>
   </>;
 
@@ -165,8 +165,9 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
     {/* Phones (founder, 13 Dec): the shell's top bar holds Saved, Undo, Redo, More (open, copy link, unpublish) and the Publish pill; the desktop rows are hidden there. */}
     <ShellHeaderPortal><div className="ms-auto flex shrink-0 items-center lg:hidden" data-form-phone-bar="">
       {mobile && <>
-        <span role="status" className={cn("inline-flex w-5 justify-center", shown === "error" || shown === "conflict" ? "text-destructive" : "text-muted-foreground")} data-phone-save-status={shown}>
-          <StatusIcon className={cn("size-4", shown === "saving" && "animate-spin")} aria-hidden="true" /><span className="sr-only">{status}</span></span>
+        {/* One check in this bar (the Published pill's): a saved form says the word, where there is room for it. */}
+        <span role="status" className={cn("inline-flex justify-center px-1 text-xs", shown === "error" || shown === "conflict" ? "text-destructive" : "text-muted-foreground")} data-phone-save-status={shown}>
+          {shown !== "saved" && <StatusIcon className={cn("size-4", shown === "saving" && "animate-spin")} aria-hidden="true" />}<span className={shown === "saved" ? "max-[389px]:sr-only" : "sr-only"}>{status}</span></span>
         <PhoneRoundButton label={tb("undo")} disabled={!history.past.length} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
         <PhoneRoundButton label={tb("redo")} disabled={!history.future.length} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </>}

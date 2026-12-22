@@ -174,8 +174,15 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     const views = main.locator("[data-form-views]");
     await views.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(main.locator('[data-settings-section="end"] input')).toBeVisible();
+    for (const name of ["Add", "Insert name"]) expect((await main.getByRole("button", { name, exact: true }).boundingBox())!.height, `${name} at ${width}`).toBeGreaterThanOrEqual(44);
     await checkScreen(page, "form-settings", { scope: "body" });
     await views.getByRole("button", { name: "Build", exact: true }).click();
+    // One row per question: handle, type, •••; no separate "Edit" word, the question itself opens it.
+    const card = main.locator("[data-question-list] > li").first();
+    await expect(card.getByText("Edit", { exact: true })).toHaveCount(0);
+    await card.getByRole("button", { name: /^Actions for/ }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Move up", "Move down", "Delete"]);
+    await page.keyboard.press("Escape");
     if (full) {
       await formBar.getByRole("button", { name: "More actions" }).click();
       await expect(page.getByRole("menuitem")).toHaveText(["Open form", "Copy link", "Unpublish"]);
