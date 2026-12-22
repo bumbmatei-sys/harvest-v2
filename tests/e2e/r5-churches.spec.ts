@@ -58,7 +58,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       const profile = await owner.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: true, fields: { name: { value: name, visibility: "public" }, tradition: { value: "Baptist", visibility: "public" } },
         locations: [{ name: "Main", address1: "1 Example Road", city, region: "Florida", country: "GB", serviceTimes: [...times], primary: true, visibility: "public", latitude, longitude }] } });
       expect(profile.ok(), await profile.text()).toBe(true);
-      expect((await owner.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true } })).ok()).toBe(true);
+      expect((await owner.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
       await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [tenant]);
       ids[name] = tenant;
       await context.close();

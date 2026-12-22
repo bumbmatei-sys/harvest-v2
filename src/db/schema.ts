@@ -5558,8 +5558,31 @@ export const churchNetworkLinks = pgTable("church_network_links", {
 export const churchDirectoryEntries = pgTable("church_directory_entries", {
   tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   optedIn: boolean("opted_in").notNull().default(false),
+  // When Harvest staff verified the listing, or its owner last confirmed the details. The listing shows for 12 months from then.
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
-});
+  // The owner's claim (migration 0315): how staff can check it, and that every public meeting place is a public venue. Staff only.
+  claimMethod: text("claim_method"),
+  claimEvidence: text("claim_evidence"),
+  publicVenuesConfirmedAt: timestamp("public_venues_confirmed_at", { withTimezone: true }),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  rejectedReason: text("rejected_reason"),
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+}, t => [check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
+
+// A signed-in person's report about one listing (migration 0315): private to them and Harvest staff.
+export const churchListingReports = pgTable("church_listing_reports", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => churchDirectoryEntries.tenantId, { onDelete: "cascade" }),
+  reporterId: text("reporter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  detail: text("detail").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+}, t => [
+  check("church_listing_report", sql`${t.kind} in ('wrong_details','closed','moved','duplicate','not_a_church','private_place') and char_length(${t.detail}) <= 500`),
+  uniqueIndex("church_listing_report_open").on(t.tenantId, t.reporterId).where(sql`${t.resolvedAt} is null`),
+  index("church_listing_report_reporter").on(t.reporterId, t.createdAt),
+]);
 
 // Retention state and evidence are worker-definer-only. The marker stores no contact content.
 export const retentionRuleStatus = pgTable("retention_rule_status", {

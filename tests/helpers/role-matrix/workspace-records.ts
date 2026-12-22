@@ -176,7 +176,9 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   row("/campaigns/drafts/[draftId]/cover", "PUT", p("campaigns:write", 403), 404, version),
   row("/campaigns/drafts/[draftId]/cover/uploads", "POST", p("campaigns:write", 403), 404, cover),
   // Church directory and network
+  row("/church-directory", "GET", { staff: ["owner"], denied: 404 }, 200),
   row("/church-directory", "PUT", { staff: ["owner"], denied: 404 }, 200, { optedIn: false }),
+  row("/church-directory", "POST", { staff: ["owner"], denied: 404 }, 200),
   row("/church-network", "GET", { staff: ["owner"], denied: 404 }, 200),
   { ...row("/church-network", "POST", { staff: ["owner"], denied: 404 }, 200, undefined, [churchNetworkLinks]),
     prepare: async ({ admin, people }: MatrixFixture, records: Records) => {
