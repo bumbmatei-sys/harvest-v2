@@ -25,10 +25,10 @@ export function InlineRsvp({ tenantId, event }: { tenantId: string; event: Event
     if (result.data.outcome === "full") { router.refresh(); return; }
     setCurrent(result.data.event); router.refresh();
   }
-  const choice = (state: EventState, label: string) => <Button type="button" variant={current.rsvp === state ? "default" : "outline"} className="min-h-11 flex-1 rounded-full"
+  const choice = (state: EventState, label: string) => <Button type="button" variant={current.rsvp === state ? "default" : "outline"} size="sm" className="min-h-11 rounded-full"
     aria-pressed={current.rsvp === state} aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null && current.rsvp !== state) void respond(state); }}>
     {busy === state && <Spinner decorative size="sm" />}{label}</Button>;
-  return <div role="group" aria-label={t("yourResponse")} className="mt-2 flex flex-wrap gap-2">
+  return <div role="group" aria-label={t("yourResponse")} className="flex flex-wrap justify-end gap-2 py-2 pe-3">
     {choice("going", t("going"))}{choice("not_going", t("notGoing"))}
     {error && <p role="alert" className="basis-full text-sm text-destructive">{error}</p>}
   </div>;

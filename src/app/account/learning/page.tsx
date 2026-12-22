@@ -1,3 +1,4 @@
+import { PageChips } from "@/components/shell/page-chips";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -38,6 +39,7 @@ export default async function MyLearning() {
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4 lg:space-y-6" data-slot="my-learning">
+      <PageChips pair="library" current="courses" />
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       {courses.length === 0
         ? <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2}

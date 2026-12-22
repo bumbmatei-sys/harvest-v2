@@ -4313,7 +4313,9 @@
     "account": "Account",
     "comingSoon": "Coming soon",
     "soon": "{name}: coming soon",
-    "apps": "Apps"
+    "apps": "Apps",
+    "views": { "library": "Library views", "calendar": "Calendar views" },
+    "view": { "courses": "Courses", "resources": "Resources", "all": "All", "events": "Events" }
   },
   "CommunityShelf": {
     "classroomTitle": "Classroom",
@@ -15788,6 +15790,7 @@
     }
   },
   "AccountScreens": {
+    "profileShortcuts": "Your pages",
     "back": "Back",
     "preferences": {
       "title": "Preferences",

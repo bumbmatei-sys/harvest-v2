@@ -42,11 +42,12 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
 
   // The sidebar reaches what the phone's app grid reaches, by name (its tooltip); no Serving for a person with no shift.
   const rail = page.locator('[data-slot="sidebar"]:visible');
-  for (const [name, href] of [["Home", "/account/welcome"], ["Discover", "/discover"], ["Bible", "/bible"], ["Library", "/account/resources"], ["Learning", "/account/learning"], ["Notes", "/account/notes"],
-    ["Events", "/account/events"], ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["Calendar", "/account/calendar"], ["Settings", "/account/preferences"], ["Profile", "/account/profile"], ["Communities", "/account/communities"]] as const)
+  for (const [name, href] of [["Home", "/account/welcome"], ["Discover", "/discover"], ["Bible", "/bible"], ["Library", "/account/library"], ["Notes", "/account/notes"], ["Calendar", "/account/calendar"],
+    ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["Profile", "/account/profile"]] as const)
     await expect(rail.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   await expect(rail.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(rail.getByRole("link", { name: "Serving", exact: true })).toHaveCount(0);
+  for (const name of ["Learning", "Saved", "Events", "Settings"]) await expect(rail.getByRole("link", { name, exact: true }), `${name} left the rail`).toHaveCount(0);
   await expect(rail.locator("[data-rail-sign-out]")).toBeVisible();
   await expect(page.locator("main").getByRole("button", { name: "Sign out" })).toHaveCount(0);
   await expect(page.locator("main").getByRole("link", { name: "Continue to free resources" })).toHaveCount(0);

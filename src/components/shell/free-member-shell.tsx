@@ -48,11 +48,13 @@ export function FreeMemberShell({ tab, gates, serves: answer, children }: { tab:
   }, [answer]);
   const shown = freeRail.filter((def: FreeRailItem) => !def.gate || (def.gate === "serving" ? serves : gates[def.gate]));
   // The page's own address decides what is open; a page outside the list (a course, a creator) marks the tab it was opened under.
-  const active = shown.find((def) => def.href && (pathname === def.href || pathname.startsWith(`${def.href}/`)))?.id ?? tab;
+  const under = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  const active = shown.find((def) => (def.href && under(def.href)) || def.also?.some(under))?.id ?? (tab === "events" ? "calendar" : tab);
   // Each entry is drawn with the phone's icon for the same thing (the app grid's one map); the profile has its own.
   const rail = (end: boolean) => shown.filter((def) => Boolean(def.end) === end).map((def): RailItem => {
     const icon = def.id === "profile" ? ProfileIcon : phoneAppPresentation(def.id).icon;
-    return def.href ? { id: def.id, icon, href: def.href } : { id: def.id, icon, soon: true as const };
+    const href = def.id === "calendar" && !gates.tools ? "/account/events" : def.href;
+    return href ? { id: def.id, icon, href } : { id: def.id, icon, soon: true as const };
   });
   const free = useTranslations("FreeApp");
   // One short name each; "Your profile" is just Profile under its icon.

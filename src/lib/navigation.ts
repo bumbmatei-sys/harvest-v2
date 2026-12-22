@@ -556,24 +556,23 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
  * disabled (coming soon), never invented.
  */
 export type FreeRailId = FreeTabId | "communities" | "profile" | "connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings";
-export type FreeRailItem = { id: FreeRailId; label: NavLabelKey | `phoneApps.${"connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings"}`; icon: LucideIcon; href: string | null; /** Pinned to the bottom. */ end?: true; gate?: "connect" | "saved" | "churches" | "communities" | "tools" | "serving" };
+export type FreeRailItem = { id: FreeRailId; label: NavLabelKey | `phoneApps.${"connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings"}`; icon: LucideIcon; href: string | null; /** Other addresses that mark this entry. */ also?: readonly string[]; /** Pinned to the bottom. */ end?: true; gate?: "connect" | "saved" | "churches" | "communities" | "tools" | "serving" };
 export const freeRail: readonly FreeRailItem[] = [
   { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
   { id: "connect", label: "phoneApps.connect", icon: MessageSquareText, href: "/account/connect", gate: "connect" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
-  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/resources", gate: "tools" },
-  { id: "learning", label: "phoneApps.learning", icon: GraduationCap, href: "/account/learning", gate: "tools" },
+  // Courses and resources are one entry with two chips (founder, 22 Dec 2026); /account/library opens the right one.
+  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/library", also: ["/account/learning", "/account/resources"], gate: "tools" },
   { id: "notes", label: "phoneApps.notes", icon: NotebookPen, href: "/account/notes", gate: "tools" },
-  { id: "saved", label: "phoneApps.saved", icon: Bookmark, href: "/account/saved", gate: "saved" },
-  { id: "events", label: "events", icon: CalendarCheck, href: "/account/events" },
+  // The calendar and the events are one entry with the chips All and Events.
+  { id: "calendar", label: "phoneApps.calendar", icon: Calendar, href: "/account/calendar", also: ["/account/events"] },
   { id: "prayer", label: "phoneApps.prayer", icon: HandHeart, href: "/account/prayer", gate: "tools" },
   { id: "churches", label: "phoneApps.churches", icon: Church, href: "/account/churches", gate: "churches" },
   { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities", gate: "communities" },
-  { id: "calendar", label: "phoneApps.calendar", icon: Calendar, href: "/account/calendar", gate: "tools" },
   { id: "serving", label: "phoneApps.serving", icon: HeartHandshake, href: "/account/serving", gate: "serving" },
-  { id: "settings", label: "phoneApps.settings", icon: Settings, href: "/account/preferences" },
-  { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", end: true },
+  // Saved and Settings are rows on the profile page.
+  { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", also: ["/account/saved", "/account/preferences"], end: true },
 ];
 export const freeTabIds: readonly FreeTabId[] = freeTabs.map((tab) => tab.id);
 /** The shared screen of a tab that is not built yet. */
