@@ -22,7 +22,9 @@ export function ScrollMemory({ user }: { user?: string }) {
     const onScroll = () => {
       // A page with nothing to scroll (the next screen's loading rows, still under this address) pulls the position to 0; that is not where the list was left.
       if (main.scrollHeight <= main.clientHeight) return;
-      cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { positions = remember(positions, addressKey(), main.scrollTop); save(); }); };
+      // Read now: by the time the frame runs the page may be empty, or the address the next one.
+      const key = addressKey(), top = main.scrollTop;
+      cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { positions = remember(positions, key, top); save(); }); };
     const stop = () => { if (timer) clearTimeout(timer); timer = undefined; };
     const restore = () => {
       stop();
