@@ -28,7 +28,7 @@ const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
  */
 /**
  * Serialises everything that can change who owns a ministry (leave, remove, role change, ownership transfer, account deletion). It must be taken
- * before any membership row lock: two owners who each hold their own row and then want the other's would deadlock. public.account_delete (0270)
+ * before any membership row lock: two owners who each hold their own row and then want the other's would deadlock. public.account_delete (0269)
  * takes the same key.
  */
 export const lockOwnership = (tx: Transaction, tenantId: string) =>
