@@ -25,7 +25,7 @@ export async function listPersonalServing(db: Database, userId: string, opts: un
       return await withTenant(db, userId, tenantId, "volunteers:read", async (tx, scope) => {
         // volunteer_change resolves member volunteers to user_id. Contact-only assignments never prove account ownership.
         const rows = await tx.select({
-          id: assignments.id, ministryId: workspaces.tenantId, ministryName: workspaces.name,
+          id: assignments.id, ministryId: workspaces.tenantId, ministryName: workspaces.name, timeZone: workspaces.timeZone,
           roleName: roles.name, title: slots.title, startsAt: slots.startsAt, endsAt: slots.endsAt, eventId: slots.eventId,
         }).from(assignments)
           .innerJoin(workspaces, eq(workspaces.tenantId, assignments.tenantId))

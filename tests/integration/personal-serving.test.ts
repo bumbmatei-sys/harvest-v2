@@ -58,7 +58,7 @@ async function read(user: string | null, query = "", status = 200) {
 }
 
 it("returns only owned shifts across ministries, excluding follow-up cases, contact matches and private fields", async () => {
-  const common = { id: expect.any(String), roleName: "Welcome" };
+  const common = { id: expect.any(String), roleName: "Welcome", timeZone: expect.any(String) };
   expect(await read(member)).toEqual([
     { ...common, ministryId: ctx.tenantB, ministryName: "HC-13 B", title: "Earlier", ...times(past), status: "recent", linkPath: null },
     { ...common, ministryId: ctx.tenantA, ministryName: "HC-13 A", title: "Later", ...times(future), status: "upcoming",

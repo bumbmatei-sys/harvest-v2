@@ -1977,3 +1977,7 @@ No new kit item. Layout follows the unified phone tool list pattern (`title · s
 ### R4 Ministry Calendar (21 Dec 2026)
 
 No new kit item. Layout source: the R4 unified phone tool pattern (`title · search · chips · flat list · •••`). `src/components/home/home-calendar-phone.tsx`, `src/components/office/calendar/agenda-view.tsx` (behind `unifiedPhone`), and `src/components/office/calendar/calendar-workspace.tsx` (behind `useUnifiedPhone()`) compose existing shadcn and shared phone-nav components only: `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `Input`, and `EmptyState`. Desktop and legacy phone layouts remain unchanged.
+
+### Personal Serving (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Serving and its `serve()` sheet). `src/components/serving/serving-screen.tsx` is composed from existing parts only: shared `PhoneListHead`, the shadcn `InputGroup` search, `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent`, `Badge` and `EmptyState`. The reference's public opportunities ("near Orlando"), Interested chip, "I'm interested", "Save bookmark" and header More menu are not drawn: nothing behind them exists.
