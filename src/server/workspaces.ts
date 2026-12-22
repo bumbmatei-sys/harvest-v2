@@ -128,5 +128,5 @@ export function putMember(db: Database, actorId: string, workspaceHint: string, 
     if (previous?.roleId === "admin" && roleId !== "admin") await tx.update(workspaceMembers).set({ canManageAdmins: false }).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, target.id)));
     await tx.insert(auditLogs).values({ tenantId, actorId, action: previous ? "member.role_change" : "member.add", targetId: target.id, metadata: { role: roleId, ...(previous ? { previousRole: previous.roleId } : {}) } });
     return { userId: target.id, roleId };
-  });
+  }, { changesOwnership: true });
 }
