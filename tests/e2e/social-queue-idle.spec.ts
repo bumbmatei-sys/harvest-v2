@@ -7,7 +7,7 @@ test("Social Queue and Calendar stop asking for posts once they are drawn", asyn
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   let requests = 0, last = 0;
-  page.on("request", (request) => { if (request.url().includes("/social/planner?")) { requests += 1; last = Date.now(); } });
+  page.on("request", (request) => { if (request.url().includes("/api/") && request.url().includes("/social/planner?")) { requests += 1; last = Date.now(); } });
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const view of ["queue", "calendar"]) {

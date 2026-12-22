@@ -71,6 +71,19 @@ test("Option rows are separate chips on phones and desktop", async ({ page }) =>
       }
     }
   }
+  // Discover (both apps) and the personal app's own pages, on desktop (founder, 22 Dec 2026).
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [name, path] of [["ministry-discover", `${root}/discover`], ["discover", "/discover"], ["saved", "/account/saved"], ["notifications", "/account/notifications"],
+      ["churches", "/churches"], ["library", "/library"], ["bible", "/bible"], ["communities", `${root}/communities`], ["products", `${root}/products`], ["courses", `${root}/courses`]] as const) {
+      await page.goto(path);
+      await page.waitForLoadState("load");
+      await expect(page.locator("[aria-busy=true], [data-slot=skeleton]")).toHaveCount(0);
+      const result = await joinedRows(page);
+      expect.soft(result.found, `${name} ${width}`).toEqual([]);
+      await page.screenshot({ path: `${dir}/rows-${name}-${width}.png` });
+    }
+  }
   // Without this, a changed selector would pass on screens with nothing to check.
   expect(checked).toBeGreaterThan(8);
 });
