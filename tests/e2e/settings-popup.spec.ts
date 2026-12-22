@@ -268,6 +268,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await page.getByRole("button", { name: /^Settings/ }).click(); // the phone account sheet
   await expect(dialog(page)).toBeVisible();
   await expect(page).toHaveURL(/[?&]settings=home/);
+  await dialog(page).getByRole("tab", { name: "Personal" }).click();
   await dialog(page).locator('[data-settings-row="profile"]').click();
   await sectionReady(page, "Profile");
   await dialog(page).getByRole("button", { name: "Back to settings", exact: true }).click();
