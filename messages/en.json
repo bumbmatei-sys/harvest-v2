@@ -16716,6 +16716,13 @@
     }
   },
   "MyConnect": {
+    "pageTitle": "Connect",
+    "search": "Search connect",
+    "searchPlaceholder": "Search connect…",
+    "clearSearch": "Clear search",
+    "yesterday": "Yesterday",
+    "markAllRead": "Mark all read",
+    "markFailed": "Some chats could not be marked read. Try again.",
     "title": "Chats",
     "newChat": "New chat",
     "chipsLabel": "Chat filters",
