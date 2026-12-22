@@ -1,10 +1,10 @@
-import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql, lte } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { campaigns, communities, contacts, crmTasks, taskProjects, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { dayKey } from "../lib/event-view";
 import { can, type Permission } from "../lib/permissions";
-import { timeZoneOrDefault } from "../lib/time-zone";
+import { timeZoneOrDefault, zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
 import { communitiesEnabled } from "./communities-mode";
 import { communityPictureSrc } from "./community-pictures";
 import { listNotifications } from "./crm-tasks";
@@ -145,13 +145,15 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
         overdue: row.due !== null && row.due.getTime() < now.getTime(), href: `${root}/crm/tasks?assignee=me`, context: row.project ?? undefined });
     }
     if (blocks.campaignTasks) {
-      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, updatedAt: crmTasks.updatedAt, campaignId: campaigns.id }).from(crmTasks)
+      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt, updatedAt: crmTasks.updatedAt, campaignId: campaigns.id }).from(crmTasks)
         .innerJoin(campaigns, and(eq(campaigns.tenantId, crmTasks.tenantId), eq(campaigns.id, crmTasks.campaignId)))
         .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt), isNull(campaigns.archivedAt),
-          schedule ? sql`${campaignDay} is not null` : sql`${campaignDay}::date <= ${today}::date`))
-        .orderBy(asc(campaignDay), asc(crmTasks.id)).limit(schedule ? scheduleLimit : focusLimit);
-      for (const row of due) focus.push({ id: row.id, kind: "campaignTask", updatedAt: row.updatedAt.toISOString(), title: row.title, at: row.due, allDay: true, overdue: row.due !== null && row.due < today,
-        href: `${root}/campaigns/${row.campaignId}` });
+          schedule ? sql`${crmTasks.dueAt} is not null` : lte(crmTasks.dueAt, zonedEndOfDay(today, timeZone))))
+        .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(schedule ? scheduleLimit : focusLimit);
+      for (const row of due) {
+        const day = row.due ? zonedIsoDate(row.due, timeZone) : null;
+        focus.push({ id: row.id, kind: "campaignTask", updatedAt: row.updatedAt.toISOString(), title: row.title, at: day, allDay: true, overdue: day !== null && day < today, href: `${root}/campaigns/${row.campaignId}` });
+      }
     }
     // The phone Calendar reads the events list after this transaction: the chart holds only the next five.
     if (blocks.events && !schedule) {
@@ -187,5 +189,3 @@ const byDay = (timeZone: string) => {
   const key = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? row.at : `${dayKey(row.at, timeZone)}T${row.at}`;
   return (a: OverviewFocus, b: OverviewFocus) => Number(b.overdue) - Number(a.overdue) || key(a).localeCompare(key(b));
 };
-
-const campaignDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;
