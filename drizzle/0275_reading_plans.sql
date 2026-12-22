@@ -57,6 +57,9 @@ BEGIN
   EXECUTE format($p$CREATE POLICY own_reading_plans ON public.personal_reading_plans TO harvest_app, %I
     USING (user_id = nullif(current_setting('app.user_id', true),''))
     WITH CHECK (user_id = nullif(current_setting('app.user_id', true),''))$p$, current_user);
+  -- Follower numbers only, inside reading_plan_followers().
+  EXECUTE format($p$CREATE POLICY reading_plans_followers ON public.personal_reading_plans FOR SELECT TO %I
+    USING (current_setting('app.reading_plans', true) = 'on')$p$, current_user);
 
   definition := pg_get_functiondef('public.account_export()'::regprocedure);
   patched := replace(definition, $p$SELECT 'personalPins',$p$, $p$SELECT 'personalReadingPlans', coalesce(jsonb_agg(to_jsonb(s) - 'user_id'),'[]') FROM public.personal_reading_plans s WHERE s.user_id = actor
@@ -107,17 +110,18 @@ BEGIN
   RETURN result;
 END $$;
 --> statement-breakpoint
--- Approve or reject the submitted version the reviewer saw, or suspend a published plan. Returns the new state, not_found, stale or not_reviewable.
+-- Approve or reject the submitted version the reviewer saw. Suspending a published plan and lifting a suspension ignore the version, so a ministry's edit
+-- cannot put off a takedown; a lifted plan returns to draft and needs a new approval. Returns the new state, not_found, stale or not_reviewable.
 CREATE FUNCTION public.platform_reading_plan_decide(p_id uuid, p_decision text, p_reason text, p_version integer) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); plan public.reading_plans; outcome text;
 BEGIN
   IF public.platform_staff_role(actor) IS NULL THEN RAISE EXCEPTION 'not staff' USING ERRCODE = 'P0001'; END IF;
-  IF p_decision IS NULL OR p_decision NOT IN ('approve', 'reject', 'suspend') THEN RAISE EXCEPTION 'invalid review decision'; END IF;
+  IF p_decision IS NULL OR p_decision NOT IN ('approve', 'reject', 'suspend', 'reinstate') THEN RAISE EXCEPTION 'invalid review decision'; END IF;
   PERFORM set_config('app.reading_plans', 'on', true);
   SELECT * INTO plan FROM public.reading_plans r WHERE r.id = p_id FOR UPDATE;
   IF NOT FOUND THEN outcome := 'not_found';
-  ELSIF plan.version <> p_version THEN outcome := 'stale';
+  ELSIF p_decision IN ('approve', 'reject') AND plan.version IS DISTINCT FROM p_version THEN outcome := 'stale';
   ELSIF p_decision = 'approve' AND plan.status = 'submitted' THEN
     outcome := 'approved';
     UPDATE public.reading_plans SET status = outcome, published = draft, review_reason = NULL, version = version + 1, updated_at = clock_timestamp() WHERE id = p_id;
@@ -127,17 +131,50 @@ BEGIN
   ELSIF p_decision = 'suspend' AND plan.published IS NOT NULL THEN
     outcome := 'suspended';
     UPDATE public.reading_plans SET status = outcome, published = NULL, review_reason = p_reason, version = version + 1, updated_at = clock_timestamp() WHERE id = p_id;
+  ELSIF p_decision = 'reinstate' AND plan.status = 'suspended' THEN
+    outcome := 'draft';
+    UPDATE public.reading_plans SET status = outcome, review_reason = NULL, version = version + 1, updated_at = clock_timestamp() WHERE id = p_id;
   ELSE outcome := 'not_reviewable';
   END IF;
   PERFORM set_config('app.reading_plans', '', true);
-  IF outcome IN ('approved', 'rejected', 'suspended') THEN
+  IF outcome IN ('approved', 'rejected', 'suspended', 'draft') THEN
     PERFORM public.platform_staff_log(actor, 'reading_plan.' || p_decision, 'reading_plan', p_id::text, plan.tenant_id);
   END IF;
   RETURN outcome;
 END $$;
 --> statement-breakpoint
--- Approved plans, as anyone may read them: the list carries the number of days; one plan by id carries the days.
-CREATE FUNCTION public.reading_plans_published(p_id uuid DEFAULT NULL) RETURNS jsonb
+-- The published plans with their ids, for staff to take one down. 50 a page.
+CREATE FUNCTION public.platform_reading_plan_published(p_page integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb;
+BEGIN
+  IF public.platform_staff_role(actor) IS NULL THEN RAISE EXCEPTION 'not staff' USING ERRCODE = 'P0001'; END IF;
+  PERFORM set_config('app.reading_plans', 'on', true);
+  SELECT coalesce(jsonb_agg(q.item ORDER BY q.title, q.id), '[]'::jsonb) INTO result FROM (
+    SELECT r.id, r.published->>'title' AS title, jsonb_build_object('id', r.id, 'title', r.published->>'title', 'ministry', w.name) AS item
+    FROM public.reading_plans r JOIN public.workspaces w ON w.tenant_id = r.tenant_id
+    WHERE r.published IS NOT NULL ORDER BY r.published->>'title', r.id OFFSET (greatest(coalesce(p_page, 1), 1) - 1) * 50 LIMIT 51) q;
+  PERFORM set_config('app.reading_plans', '', true);
+  PERFORM public.platform_staff_log(actor, 'reading_plan.published', 'queue', 'published', NULL);
+  RETURN result;
+END $$;
+--> statement-breakpoint
+-- How many people follow each of a ministry's plans (numbers only, never who), for its own staff.
+CREATE FUNCTION public.reading_plan_followers(p_tenant uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE result jsonb := '{}'::jsonb;
+BEGIN
+  IF public.catalog_staff(p_tenant) IS NOT TRUE THEN RETURN result; END IF;
+  PERFORM set_config('app.reading_plans', 'on', true);
+  SELECT coalesce(jsonb_object_agg(q.plan_id, q.n), '{}'::jsonb) INTO result FROM (
+    SELECT p.plan_id, count(*)::integer AS n FROM public.personal_reading_plans p JOIN public.reading_plans r ON r.id = p.plan_id
+    WHERE r.tenant_id = p_tenant GROUP BY p.plan_id) q;
+  PERFORM set_config('app.reading_plans', '', true);
+  RETURN result;
+END $$;
+--> statement-breakpoint
+-- Approved plans, as anyone may read them: the list (50 a page) carries the number of days; one plan by id carries the days.
+CREATE FUNCTION public.reading_plans_published(p_id uuid DEFAULT NULL, p_page integer DEFAULT 1) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE result jsonb;
 BEGIN
@@ -146,7 +183,8 @@ BEGIN
     SELECT r.id, r.published->>'title' AS title, jsonb_build_object('id', r.id, 'title', r.published->>'title', 'description', coalesce(r.published->>'description', ''),
       'ministry', w.name, 'days', CASE WHEN p_id IS NULL THEN to_jsonb(jsonb_array_length(r.published->'days')) ELSE r.published->'days' END) AS item
     FROM public.reading_plans r JOIN public.workspaces w ON w.tenant_id = r.tenant_id
-    WHERE r.published IS NOT NULL AND (p_id IS NULL OR r.id = p_id) ORDER BY r.published->>'title', r.id LIMIT 100) q;
+    WHERE r.published IS NOT NULL AND (p_id IS NULL OR r.id = p_id) ORDER BY r.published->>'title', r.id
+    OFFSET (greatest(coalesce(p_page, 1), 1) - 1) * 50 LIMIT 51) q;
   PERFORM set_config('app.reading_plans', '', true);
   RETURN result;
 END $$;
@@ -164,9 +202,11 @@ BEGIN
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.reading_plan_transition(uuid, uuid, text, integer), public.platform_reading_plan_queue(integer),
-  public.platform_reading_plan_decide(uuid, text, text, integer), public.reading_plans_published(uuid), public.reading_plan_follow(uuid) FROM PUBLIC;
+  public.platform_reading_plan_decide(uuid, text, text, integer), public.platform_reading_plan_published(integer), public.reading_plan_followers(uuid),
+  public.reading_plans_published(uuid, integer), public.reading_plan_follow(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.reading_plan_transition(uuid, uuid, text, integer), public.platform_reading_plan_queue(integer),
-  public.platform_reading_plan_decide(uuid, text, text, integer), public.reading_plans_published(uuid), public.reading_plan_follow(uuid) TO harvest_app;
+  public.platform_reading_plan_decide(uuid, text, text, integer), public.platform_reading_plan_published(integer), public.reading_plan_followers(uuid),
+  public.reading_plans_published(uuid, integer), public.reading_plan_follow(uuid) TO harvest_app;
 --> statement-breakpoint
 -- Add the new flag exactly once to each reset function, found by name so the latest body is the one changed.
 DO $$ DECLARE fn text; def text; marker constant text := '''app.events_tenant''';
