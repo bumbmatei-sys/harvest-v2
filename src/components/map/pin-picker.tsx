@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ChevronLeft, LocateFixed, MapPin } from "lucide-react";
 
 import { useMapStyle } from "@/components/map/use-map-style";
+import { hasStreets } from "@/lib/map-style";
 import { CardField, FieldCard } from "@/components/settings/field-card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Map, MapControls, MapMarker, MarkerContent, useMap } from "@/components/ui/map";
@@ -71,7 +72,7 @@ export default function PinPicker({ name, value, onClose, onSave }: { name: stri
         <div className="st-main min-h-0 flex-1 overflow-y-auto">
           <div className="st-card st-group">
             <div className="relative h-72">
-              {failed ? <p role="status" className="flex h-full items-center justify-center p-4 text-center text-sm">{t("mapUnavailable")}</p>
+              {failed || (style && !hasStreets(style)) ? <p role="status" className="flex h-full items-center justify-center p-4 text-center text-sm">{t("mapUnavailable")}</p>
                 : !style ? <div className="flex h-full items-center justify-center"><Spinner /></div>
                 : <Map style={style} onError={() => setFailed(true)} center={value ? [value.longitude, value.latitude] : [0, 20]} zoom={value ? 14 : 0.5}>
                   <PinEvents pin={pin} follow={follow} onTap={place} />

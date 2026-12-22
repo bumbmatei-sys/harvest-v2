@@ -38,6 +38,8 @@ Protomaps publishes a new build daily. Monthly or quarterly is enough for church
 
 The file name changes with each version, so ranges can be cached for a year. Cloudflare's edge cache does not hold single objects of this size, so the Worker caches **each range answer** (Cache API, keyed by file name and range); browsers cache them too. If reads ever cost enough to matter, the next step is the Protomaps Worker that serves `/{z}/{x}/{y}` tiles from the same file.
 
+A byte range says roughly which area someone is looking at, so the Worker **must not log the `Range` header**.
+
 ## Licence
 
-OpenStreetMap data is ODbL: keep the "© OpenStreetMap" credit and see `docs/third-party-licenses.md`.
+OpenStreetMap data is ODbL: keep the "© OpenStreetMap contributors" credit and see `docs/third-party-licenses.md`.

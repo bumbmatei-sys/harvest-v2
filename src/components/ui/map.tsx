@@ -32,7 +32,7 @@ type MapProps = {
   className?: string;
   /** The style of the map, from our own data. A new object replaces the current style. No outside map service is ever a default. */
   style: MapLibreGL.StyleSpecification;
-  /** Called if the map cannot start (no WebGL, worker refused): the screen keeps working without it. */
+  /** Called if the map cannot be shown (no WebGL, worker refused, or the tile file fails before anything was read): the screen keeps working without it. */
   onError?: () => void;
 } & Omit<MapLibreGL.MapOptions, "container" | "style">;
 
@@ -73,6 +73,10 @@ function Map({ children, className, style, onError, ...props }: MapProps) {
       return;
     }
     map.touchZoomRotate.disableRotation();
+    // A tile file that cannot be read at all would leave an empty ground to place pins on. One failed tile after others were read takes nothing away.
+    let read = false;
+    map.on("sourcedata", (event) => { if (event.tile) read = true; });
+    map.on("error", (event) => { if (!read && "sourceId" in event) onError?.(); });
     map.on("load", () => {
       setIsLoaded(true);
       fold = window.setTimeout(() => {

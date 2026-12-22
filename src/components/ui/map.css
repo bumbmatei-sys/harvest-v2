@@ -12,7 +12,7 @@
 :root.dark {
   --map-water: color-mix(in srgb, var(--hv-tile-blue) 22%, var(--surface));
   --map-park: color-mix(in srgb, var(--hv-tile-green) 14%, var(--surface-sunken));
-  --map-road: color-mix(in srgb, var(--text-muted) 22%, var(--surface-sunken));
+  --map-road: color-mix(in srgb, var(--text-muted) 32%, var(--surface-sunken));
   --map-road-edge: var(--surface);
 }
 /* The credit and its button follow the theme (the library draws them white). The extra selector outranks the library's own sheet, whichever loads last. */

@@ -73,7 +73,7 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(picker(page).getByRole("button", { name: "Save pin" })).toBeDisabled();
     // A street map read by byte range from our own file, credited in words with no logo or library badge; the credit folds into (i).
     const attribution = picker(page).locator(".maplibregl-ctrl-attrib");
-    await expect(attribution.getByRole("link", { name: "© OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+    await expect(attribution.getByRole("link", { name: "© OpenStreetMap contributors" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
     await expect(attribution).not.toContainText(/MapLibre|Protomaps/);
     await expect(picker(page).locator(".maplibregl-ctrl-logo")).toHaveCount(0);
     await expect(attribution).toHaveClass(/maplibregl-compact-show/);
@@ -83,11 +83,11 @@ for (const scheme of ["light", "dark"] as const) {
 
     await picker(page).locator(".maplibregl-canvas").click();
     await expect(picker(page).getByLabel("Latitude")).toHaveValue(/^-?\d+\.\d{5}$/);
-    await picker(page).getByLabel("Latitude").fill("45.5");
+    await picker(page).getByLabel("Latitude").fill("35.899");
     await picker(page).getByLabel("Longitude").fill("500");
     await expect(picker(page).getByText("Enter both coordinates")).toBeVisible();
     await expect(picker(page).getByRole("button", { name: "Save pin" })).toBeDisabled();
-    await picker(page).getByLabel("Longitude").fill("25.25");
+    await picker(page).getByLabel("Longitude").fill("14.513");
     for (const button of [picker(page).getByRole("button", { name: "Zoom in" }), picker(page).getByRole("button", { name: "Save pin" }), picker(page).getByRole("button", { name: "Use my location" })]) {
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
@@ -100,7 +100,7 @@ for (const scheme of ["light", "dark"] as const) {
     await audit(page, "map-pin-picker", scheme);
     expect(fonts.filter((status) => status !== 200)).toEqual([]);
     await picker(page).getByRole("button", { name: "Save pin" }).click();
-    await expect.poll(() => pinOf(page, tenant)).toEqual([45.5, 25.25]);
+    await expect.poll(() => pinOf(page, tenant)).toEqual([35.899, 14.513]);
     await expect(page.getByRole("button", { name: /^Map pin/ })).toContainText("Placed");
     await audit(page, "map-pin-location", scheme);
 
@@ -120,6 +120,20 @@ for (const scheme of ["light", "dark"] as const) {
     expect(outside).toEqual([]);
   });
 }
+
+test("a tile file that cannot be read shows no empty map to place a pin on", async ({ page }) => {
+  test.setTimeout(90_000);
+  const tenant = await church(page);
+  await page.route("**/map-dev/city.pmtiles", (route) => route.fulfill({ status: 404 }));
+  await openLocation(page, tenant);
+  await page.getByRole("button", { name: /^Map pin/ }).click();
+  await expect(picker(page).getByText("The map is not available")).toBeVisible();
+  await expect(picker(page).locator(".maplibregl-canvas")).toHaveCount(0);
+  // Typing the position still works.
+  await picker(page).getByLabel("Latitude").fill("35.9");
+  await picker(page).getByLabel("Longitude").fill("14.5");
+  await expect(picker(page).getByRole("button", { name: "Save pin" })).toBeEnabled();
+});
 
 test("the device position is asked for only on tap, and a refusal leaves typing and the map usable", async ({ page }) => {
   const tenant = await church(page);
