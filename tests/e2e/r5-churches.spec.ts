@@ -68,6 +68,8 @@ test("Churches: list the verified directory, follow and unfollow, search", async
     await expect(page).toHaveURL(/\/account\/preferences\/apps\/churches$/);
     await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
     await audit(page, "churches-settings");
+    // Only the personal tools have a place here.
+    expect((await page.request.get("/account/preferences/apps/nope")).status()).toBe(404);
     await page.goto("/account/churches");
 
     // Detail sheet, then follow.
