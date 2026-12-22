@@ -142,11 +142,11 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
         overdue: row.due !== null && row.due.getTime() < now.getTime(), href: `${root}/crm/tasks?assignee=me` });
     }
     if (blocks.campaignTasks) {
-      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id }).from(crmTasks)
+      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay(timeZone), campaignId: campaigns.id }).from(crmTasks)
         .innerJoin(campaigns, and(eq(campaigns.tenantId, crmTasks.tenantId), eq(campaigns.id, crmTasks.campaignId)))
         .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt), isNull(campaigns.archivedAt),
-          sql`${campaignDay}::date <= ${today}::date`))
-        .orderBy(asc(campaignDay), asc(crmTasks.id)).limit(focusLimit);
+          sql`${campaignDay(timeZone)}::date <= ${today}::date`))
+        .orderBy(asc(campaignDay(timeZone)), asc(crmTasks.id)).limit(focusLimit);
       for (const row of due) focus.push({ id: row.id, kind: "campaignTask", title: row.title, at: row.due, allDay: true, overdue: row.due !== null && row.due < today,
         href: `${root}/campaigns/${row.campaignId}` });
     }
@@ -171,4 +171,4 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
   return home;
 }
 
-const campaignDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;
+const campaignDay = (timeZone: string) => sql<string | null>`(${crmTasks.dueAt} at time zone ${sql.raw(`'${timeZoneOrDefault(timeZone)}'`)})::date::text`;

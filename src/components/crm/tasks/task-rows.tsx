@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { CRM_TIME_ZONE } from "@/lib/crm-deals";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { isOverdue, type TaskPriority, type TaskStatus } from "@/lib/crm-tasks";
 import { Button } from "@/components/ui/button";
 import { defineStatusTones } from "@/lib/status-tone";
@@ -33,6 +33,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
 }) {
   const t = useTranslations("Tasks");
   const format = useFormatter();
+  const timeZone = useMinistryTimeZone();
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const [pending, setPending] = useState<Record<string, TaskStatus>>({}), [error, setError] = useState(""), [stale, setStale] = useState(false);
@@ -64,7 +65,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
         <div className="min-w-0 flex-1">
           <p className={cn("text-sm font-medium [overflow-wrap:anywhere]", status === "done" && "text-muted-foreground line-through")}>{task.title}</p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {task.dueAt && <time dateTime={new Date(task.dueAt).toISOString()} className={cn(overdue && "text-warning")}>{t("dueOn", { date: format.dateTime(new Date(task.dueAt), { dateStyle: "medium", timeStyle: "short", timeZone: CRM_TIME_ZONE }) })}</time>}
+            {task.dueAt && <time dateTime={new Date(task.dueAt).toISOString()} className={cn(overdue && "text-warning")}>{t("dueOn", { date: format.dateTime(new Date(task.dueAt), { dateStyle: "medium", timeStyle: "short", timeZone }) })}</time>}
             {overdue && <StatusBadge tone="warning" label={t("overdue")} />}
             {task.priority !== "none" && <StatusBadge tone={priorityTone(task.priority)} label={t(`priorities.${task.priority}`)} dot />}
             <span>{task.assigneeUserId ? task.assigneeUserId === currentUserId ? t("assignedToYou") : t("assignedTo", { name: task.assigneeName ?? t("formerMember") }) : t("unassigned")}</span>

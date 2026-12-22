@@ -8,16 +8,17 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
+import { instantToZoned } from "@/lib/crm-tasks";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { authClient } from "@/lib/auth-client";
 import { notify } from "@/lib/toast";
 import { QuickField, QuickSheet } from "./quick-form";
 
 const methods = ["call", "message", "meet"] as const;
-const pad = (value: number) => String(value).padStart(2, "0");
-/** The next whole hour as the `datetime-local` value the Tasks form sends (the ministry's own time zone is applied by the server, as for every task). */
-function nextHour() {
-  const at = new Date(Date.now() + 3_600_000);
-  return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, time: `${pad(at.getHours())}:00` };
+/** The next whole hour on the ministry's clock, as the date and time the form sends (the server reads them in the same zone). */
+function nextHour(timeZone: string) {
+  const [date, time] = instantToZoned(new Date(Date.now() + 3_600_000), timeZone).split("T");
+  return { date, time: `${time.slice(0, 2)}:00` };
 }
 
 /**
@@ -27,9 +28,9 @@ function nextHour() {
  */
 export function QuickTask({ kind, tenantId, onClose }: { kind: "followUp" | "reminder"; tenantId: string; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
-  const follow = kind === "followUp";
+  const follow = kind === "followUp", timeZone = useMinistryTimeZone();
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null), [person, setPerson] = useState<PickerItem | null>(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(nextHour);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(() => nextHour(timeZone));
   useEffect(() => {
     let live = true;
     void request<{ members: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/crm/tasks?assignee=any`, { method: "GET" }).then((result) => { if (live && result.ok) setMembers(result.data.members); });

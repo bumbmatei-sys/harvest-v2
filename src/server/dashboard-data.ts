@@ -143,10 +143,10 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
       home.tasks = assigned.map(row => ({ ...row, due: row.due?.toISOString() ?? null, source: "crm" }));
     }
     if (wants("tasks") && may("campaigns:read")) {
-      const assigned = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id }).from(crmTasks)
+      const assigned = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay(timeZone), campaignId: campaigns.id }).from(crmTasks)
         .innerJoin(campaigns, and(eq(campaigns.tenantId, crmTasks.tenantId), eq(campaigns.id, crmTasks.campaignId)))
         .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt), isNull(campaigns.archivedAt)))
-        .orderBy(asc(campaignDay), desc(crmTasks.createdAt), asc(crmTasks.id));
+        .orderBy(asc(campaignDay(timeZone)), desc(crmTasks.createdAt), asc(crmTasks.id));
       home.tasks = [...home.tasks ?? [], ...assigned.map(row => ({ ...row, source: "campaign" as const }))];
     }
     if (wants("social") && SOCIAL_INTEGRATION_ENABLED && may("social:schedule")) {
@@ -193,4 +193,4 @@ export function campaignSummary(db: Database, actor: string, workspace: string, 
   });
 }
 
-const campaignDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;
+const campaignDay = (timeZone: string) => sql<string | null>`(${crmTasks.dueAt} at time zone ${sql.raw(`'${timeZoneOrDefault(timeZone)}'`)})::date::text`;

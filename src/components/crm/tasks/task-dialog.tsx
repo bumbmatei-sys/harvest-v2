@@ -1,4 +1,5 @@
 "use client";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -30,6 +31,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   /** On the phone list, an edit task's row opens it (prototype) instead of the pencil button; the row's `li` must be `relative`. */ rowCover?: boolean;
 }) {
   const t = useTranslations("Tasks");
+  const timeZone = useMinistryTimeZone();
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
@@ -66,7 +68,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
       {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("removeRecord", { kind: label })} onClick={() => setLinks((current) => ({ ...current, [kind]: null }))}><X aria-hidden="true" /></Button>}
     </div>;
   };
-  const due = task?.dueAt ? instantToZoned(new Date(task.dueAt)) : "";
+  const due = task?.dueAt ? instantToZoned(new Date(task.dueAt), timeZone) : "";
   const title = task ? t("editTask") : t("newTask");
   return <Dialog open={open} onOpenChange={change}>
     <DialogTrigger asChild>{task
@@ -75,7 +77,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
     {rowCover && task && <DialogTrigger asChild><button type="button" data-task-row-open aria-label={t("editTaskNamed", { task: task.title })} className="absolute inset-0 hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring phone-list:block" /></DialogTrigger>}
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription")}</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription", { zone: timeZone })}</DialogDescription></DialogHeader>
       {/* Phones: every field and button is a 44px target (the dialog sits outside the compact content region). */}
       <form onSubmit={submit} className="space-y-4 max-lg:[&_input]:h-11 max-lg:[&_select]:h-11 max-lg:[&_button]:min-h-11">
         {error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">{error}{stale && <Button type="button" size="sm" variant="outline" onClick={() => { setOpen(false); router.refresh(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
