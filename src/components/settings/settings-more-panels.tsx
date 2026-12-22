@@ -67,7 +67,7 @@ export function SecurityPanel({ shell, onOpen }: { shell: SettingsShell; onOpen:
 }
 
 /** The modules that have real setup, each with its setup links (only those the viewer's role, ministry type and features reach). */
-function moduleSetups(shell: SettingsShell, t: ReturnType<typeof useTranslations>, nav: ReturnType<typeof useTranslations>) {
+export function moduleSetups(shell: SettingsShell, t: ReturnType<typeof useTranslations>, nav: ReturnType<typeof useTranslations>) {
   const tenant = shell.tenantId;
   const pick = (id: string, icon: typeof Users): SettingsListRow[] => {
     const entry = navEntries.find((item) => item.id === id);

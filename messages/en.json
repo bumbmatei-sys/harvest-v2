@@ -6430,7 +6430,10 @@
     "newReminderTitle": "New reminder",
     "weekLabel": "This week",
     "viewLabel": "View",
-    "chips": { "day": "Day", "week": "Week" },
+    "chips": {
+      "day": "Day",
+      "week": "Week"
+    },
     "thisWeek": "This week",
     "freeDay": "A free day",
     "freeDayDescription": "Add a reminder.",
@@ -6487,7 +6490,9 @@
       "sync": "Calendar sync",
       "syncDetail": "Use a private calendar link.",
       "resetLink": "Reset private link",
-      "note": "Anyone with your private subscription link could see the events it contains."
+      "note": "Anyone with your private subscription link could see the events it contains.",
+      "on": "On",
+      "off": "Off"
     },
     "ministries": {
       "intro": "Your personal account belongs to you, even when you serve in several ministries.",
@@ -6969,7 +6974,42 @@
         "saved": "Saved items",
         "help": "Help and support"
       }
-    }
+    },
+    "rootGroups": {
+      "ministry": "Ministry",
+      "team": "Team",
+      "workspace": "Workspace",
+      "subscription": "Subscription",
+      "administration": "Administration",
+      "identity": "Identity",
+      "preferences": "Preferences",
+      "privacy": "Privacy",
+      "memberships": "Memberships",
+      "support": "Support",
+      "actions": "Account actions"
+    },
+    "rootRows": {
+      "ministry": "Ministry details",
+      "members": "Members and access",
+      "modules": "Applications",
+      "connections": "Connections",
+      "plan": "Plan and usage",
+      "data": "Data management",
+      "profile": "Profile",
+      "account": "Account",
+      "appearance": "Appearance",
+      "notifications": "Notifications",
+      "calendar": "Calendar sync",
+      "privacy": "Privacy and permissions",
+      "security": "Security and devices",
+      "ministries": "My ministries",
+      "help": "Help and support"
+    },
+    "phoneNames": {
+      "ministry": "Ministry details",
+      "data": "Data management"
+    },
+    "linked": "{count} linked"
   },
   "MembersSettings": {
     "listLabel": "Members",
@@ -13678,7 +13718,7 @@
     "updated": "Updated {date, date, medium}"
   },
   "Library": {
-    "views": "Library views",
+    "views": "Resource views",
     "viewAll": "All files",
     "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
@@ -13701,7 +13741,6 @@
     "back": "Back",
     "preview": "Preview",
     "details": "Details",
-    "views": "Resource views",
     "noPreview": "No preview for this file",
     "previewFailed": "The preview could not be loaded.",
     "loadingPreview": "Loading preview",
@@ -15305,7 +15344,7 @@
     },
     "liaisons": {
       "title": "Referral contacts",
-    "intro": "Choose who receives referrals from linked churches.",
+      "intro": "Choose who receives referrals from linked churches.",
       "find": "Find people",
       "noMatch": "No people match.",
       "chosen": "Chosen",

@@ -71,6 +71,10 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-identity { display: flex; align-items: center; gap: 13px; width: 100%; margin: 3px 0 15px; padding: 15px; border: 1px solid var(--st-line); border-radius: 17px; background: var(--st-card); }
 .st-identity h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.35px; }
 .st-identity p { margin: 3px 0 0; font-size: 13px; color: var(--st-muted); }
+.st-identity-title { display: block; font-size: 17px; font-weight: 600; letter-spacing: -0.35px; }
+.st-identity-sub { display: block; margin-top: 3px; font-size: 13px; color: var(--st-muted); }
+.st-role { flex-shrink: 0; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 550; background: color-mix(in srgb, var(--st-accent) 11%, transparent); color: var(--st-accent); }
+.st-role-personal { background: color-mix(in srgb, var(--st-green) 11%, transparent); color: color-mix(in srgb, var(--st-green) 70%, var(--st-text)); }
 @media (max-width: 350px) { .st-main { padding-inline: 12px; } .st-item { padding-inline: 11px; gap: 9px; } .st-title { font-size: 13px; } .st-value { max-width: 35%; } .st-tile { width: 30px; height: 30px; } }
 @media (prefers-reduced-motion: reduce) { .st-root * { animation: none !important; transition: none !important; } }
 /* Buttons and the empty card of the reference. */
