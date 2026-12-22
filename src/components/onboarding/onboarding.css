@@ -24,6 +24,7 @@
 .ob-link { font-size: 13px; font-weight: 450; color: var(--ob-link); min-height: 44px; height: auto; padding: 0 4px; background: none; border: 0; border-radius: 8px; box-shadow: none; }
 .ob-link:hover { background: none; color: var(--ob-text); }
 .ob-back { width: 44px; height: 44px; display: grid; place-items: center; margin-left: -12px; color: var(--ob-back); background: none; border: 0; padding: 0; box-shadow: none; }
+.ob-back svg { width: 23px; height: 23px; }
 .ob-back:hover { background: none; color: var(--ob-text); }
 .ob-eyebrow { font-size: 13px; color: var(--ob-muted); margin-bottom: 13px; }
 .ob-primary, .ob-secondary { width: 100%; border-radius: 13px; min-height: 51px; height: auto; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-size: 15px; font-weight: 600; gap: 8px; box-shadow: none; }

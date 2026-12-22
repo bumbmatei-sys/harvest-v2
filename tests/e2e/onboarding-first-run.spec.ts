@@ -7,10 +7,10 @@ import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
 // First-run onboarding (founder's mockup docs/design/reference/onboarding/onboarding-reference.html, 19 Dec 2026): Personal, Ministry, sign-in, and "existing people never see it".
-// Synthetic data only (Paul Grant, Grace Church). Screens are screenshotted at 390 for the side-by-side with the mockup (ONBOARDING_SHOTS, default docs/screenshots/onboarding).
+// Synthetic data only (Paul Grant, Grace Church). Screens are screenshotted at 390 for the side-by-side with the mockup (ONBOARDING_SHOTS, default audit-shots/onboarding).
 const expect = base.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
-const shots = process.env.ONBOARDING_SHOTS ?? "docs/screenshots/onboarding";
+const shots = process.env.ONBOARDING_SHOTS ?? "audit-shots/onboarding";
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const mockup = `file://${process.cwd()}/docs/design/reference/onboarding/onboarding-reference.html`;
 
@@ -95,6 +95,8 @@ test("Personal path: welcome, tour, email and code, verified, profile, goal, the
     }
   }
   await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
+  // The mockup's 23px arrow: the shared button would otherwise shrink it to 16px.
+  expect((await page.getByRole("button", { name: "Go back" }).locator("svg").boundingBox())!.width).toBeGreaterThanOrEqual(22);
   await page.getByRole("button", { name: "Go back" }).click();
   await expect(page.getByRole("heading", { name: "Keep learning" })).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
