@@ -266,6 +266,16 @@ test("finance on a wide screen: income and no project still shows the balance an
   // No project yet: nothing to view by project.
   await expect(page.locator("[data-ledger-projects]")).toHaveCount(0);
   await audit(page, "finance-no-project-1440", false);
+  // The other giving pages use the width too, with no card around the page.
+  await page.goto(`/workspaces/${tenant}/giving/fundraising`);
+  await expect(page.locator("[data-fundraising-desktop]")).toHaveCSS("border-top-width", "0px");
+  await audit(page, "fundraising-1440", false);
+  await page.goto(`/workspaces/${tenant}/giving/recurring`);
+  await audit(page, "recurring-1440", false);
+  await page.goto(`/workspaces/${tenant}/giving/ways-to-give`);
+  await expect.poll(async () => (await page.locator("[data-ways-to-give-manager] [data-slot=card]").first().boundingBox())?.width ?? 0).toBeGreaterThan(900);
+  await audit(page, "ways-to-give-1440", false);
+  await page.goto(`/workspaces/${tenant}/giving/ledger`);
   expect((await post(page, `/api/workspaces/${tenant}/campaigns`, { name: "Winter outreach", type: "conference" }, { "Idempotency-Key": randomUUID() })).status()).toBe(201);
   await page.reload();
   await page.locator("[data-ledger-projects]").click();
