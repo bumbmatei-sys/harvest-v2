@@ -114,10 +114,23 @@ export async function readBibleRange(db: Database, { version, start, end }: z.ou
   return { version, verses };
 }
 
+/** Takes the match delimiters out of a headline and keeps where each match was. */
+function markedSnippet(headline: string) {
+  let snippet = "", start = 0;
+  const marks: [number, number][] = [];
+  for (const part of headline.split(/([\uE000\uE001])/)) {
+    if (part === "\uE000") start = snippet.length;
+    else if (part === "\uE001") marks.push([start, snippet.length]);
+    else snippet += part;
+  }
+  return { snippet, marks };
+}
+
 export async function searchBible(db: Database, { version, q, after, limit = 20 }: z.output<typeof searchQuery>) {
   const { language } = await publishedVersion(db, version);
   const config = language === "en" || language.startsWith("en-") ? sql`'pg_catalog.english'::regconfig` : sql`'pg_catalog.simple'::regconfig`;
   const query = sql`plainto_tsquery(${config}, ${q})`;
+  const matches = and(eq(bibleVerses.versionCode, version), sql`to_tsvector(${config}, ${bibleVerses.text}) @@ ${query}`);
   const rows = await db.select({
     position: bibleVerses.bookPosition,
     book: bibleBooks.code,
@@ -126,14 +139,15 @@ export async function searchBible(db: Database, { version, q, after, limit = 20 
     snippet: sql<string>`ts_headline(${config}, ${bibleVerses.text}, ${query},
       'StartSel=\uE000, StopSel=\uE001, MaxWords=18, MinWords=8, MaxFragments=1')`,
   }).from(bibleVerses).innerJoin(bibleBooks, verseBook)
-    .where(and(eq(bibleVerses.versionCode, version), sql`to_tsvector(${config}, ${bibleVerses.text}) @@ ${query}`,
-      after && sql`${versePosition} > (${after[0]}, ${after[1]}, ${after[2]})`))
+    .where(and(matches, after && sql`${versePosition} > (${after[0]}, ${after[1]}, ${after[2]})`))
     .orderBy(asc(bibleVerses.bookPosition), asc(bibleVerses.chapter), asc(bibleVerses.number)).limit(limit + 1);
+  const [{ total }] = await db.select({ total: sql<number>`count(*)::int` }).from(bibleVerses).where(matches);
   const page = rows.slice(0, limit);
   const last = page.at(-1);
   return {
     version,
-    items: page.map(({ book, chapter, verse, snippet }) => ({ book, chapter, verse, snippet: snippet.replace(/[\uE000\uE001]/g, "") })),
+    total,
+    items: page.map(({ book, chapter, verse, snippet }) => ({ book, chapter, verse, ...markedSnippet(snippet) })),
     next: rows.length > limit && last ? `${last.position}.${last.chapter}.${last.verse}` : null,
   };
 }
