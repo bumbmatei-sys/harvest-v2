@@ -79,6 +79,14 @@ test("Prayer: add, pray, mark answered, edit and delete a private prayer", async
   await expect(rows).toHaveCount(1);
   await chips.getByRole("button", { name: "All" }).click();
 
+  // The header search narrows the list; the ••• sheet holds New prayer.
+  await page.getByRole("searchbox", { name: "Search prayers" }).fill("tanzania");
+  await expect(rows).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Search prayers" }).fill("");
+  await page.locator("[data-phone-more]").click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "New prayer" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
   // The data survives a reload; edit and delete.
   await page.reload();
   await expect(page.getByTestId("prayer-row")).toHaveCount(2);

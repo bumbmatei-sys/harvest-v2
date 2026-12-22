@@ -158,17 +158,22 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // The unified Home has no Notifications block or bell in its body (UI rework R2); the shell header's bell is R1's.
   if (!unifiedNavOn) await expect(member.locator("[data-personal-home] [data-home-block=notifications]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/notifications");
 
-  // Saved items: the saved course as a phone row; the bookmark unsaves in place.
+  // Saved (navigation reference): the tool screen with the person's title, the saved course as a row, its sheet removes the bookmark.
   await member.goto("/account/saved");
-  await nativeScreen(member, "Saved items");
-  const saved = member.locator("[data-saved-items]");
-  await expect(saved.locator("[data-discover-row=course]")).toContainText("Walking with God");
-  await expect(saved.getByRole("link", { name: "Your notes" })).toHaveAttribute("href", "/account/notes");
+  await expect(member.locator("[data-free-phone-header] [data-phone-destination]")).toHaveText("Saved");
+  await expect(member.locator("[data-phone-dock]")).toBeVisible();
+  const saved = member.locator("[data-saved-phone]");
+  const courseRow = saved.locator('[data-saved-row="course"]');
+  await expect(courseRow).toContainText("Walking with God");
+  await saved.locator("[data-phone-more]").click();
+  await expect(member.getByRole("dialog").getByRole("link", { name: "Your notes" })).toHaveAttribute("href", "/account/notes");
+  await member.keyboard.press("Escape");
   await audit(member, "saved");
-  const bookmark = saved.getByRole("button", { name: /Walking with God/ });
-  await expect(bookmark).toHaveAttribute("aria-pressed", "true");
-  await Promise.all([member.waitForResponse((r) => r.url().endsWith("/api/discover/saves") && r.request().method() === "DELETE" && r.ok()), bookmark.click()]);
-  await expect(bookmark).toHaveAttribute("aria-pressed", "false");
+  await courseRow.click();
+  const sheet = member.locator("[data-saved-detail]");
+  await expect(sheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", new RegExp(courseSlug));
+  await Promise.all([member.waitForResponse((r) => r.url().endsWith("/api/discover/saves") && r.request().method() === "DELETE" && r.ok()), sheet.getByRole("button", { name: "Remove from Saved" }).click()]);
+  await expect(courseRow).toHaveCount(0);
   await member.reload();
   await expect(saved.getByText("Nothing saved yet")).toBeVisible();
   await audit(member, "saved-empty");

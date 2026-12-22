@@ -772,3 +772,9 @@ export const settingsMembersShadcnSources = {
   file: "src/components/settings/screens/members-screens.tsx",
   pieces: { rows: "SettingsList over ui/item", chips: "ChipRow", roleSelect: "ui/native-select", access: "ui/toggle-group via GrantRows", switch: "ui/switch", invite: "ui/dialog via InviteDialog", manageInvitation: "ui/dialog", confirmations: "ui/alert-dialog via ConfirmDialog", loading: "ui/skeleton" },
 } as const;
+
+/** Personal tool screens matched to the founder's navigation reference (22 Dec 2026): existing shadcn primitives and shared pieces only, no new kit item. */
+export const personalToolScreenShadcnSources = {
+  files: ["src/components/personal/tool-screen.tsx", "src/components/account/saved-phone.tsx", "src/components/prayer/prayer-screen.tsx", "src/components/churches/churches-screen.tsx"],
+  pieces: { search: "ui/input-group", more: "PhoneMoreSheet", group: "ui/collapsible", rows: "AppTile over a plain list", sheet: "PhoneSheet over ui/sheet", resume: "ui/card", visit: "ui/field + ui/input", chips: "ChipRow" },
+} as const;

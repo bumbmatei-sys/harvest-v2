@@ -71,7 +71,7 @@ test("Churches: list the verified directory, follow and unfollow, search", async
     await detail.getByRole("button", { name: "Follow church" }).click();
     await expect(detail.getByRole("button", { name: "Unfollow" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(rows.filter({ hasText: names.hope })).toContainText("Following");
+    await expect(rows.filter({ hasText: names.hope }).getByRole("img", { name: "Following" })).toBeVisible();
     await chips.getByRole("button", { name: "Following" }).click();
     await expect(rows).toHaveCount(1);
     await audit(page, "churches-following");
@@ -84,10 +84,22 @@ test("Churches: list the verified directory, follow and unfollow, search", async
     await page.getByRole("searchbox", { name: "Search churches" }).fill("orlando");
     await expect(rows.filter({ hasText: names.grace })).toBeVisible();
     await expect(rows.filter({ hasText: names.hope })).toHaveCount(0);
-    await page.getByRole("button", { name: "Clear search" }).click();
+    await page.getByRole("searchbox", { name: "Search churches" }).fill("");
     await chips.getByRole("button", { name: "Following" }).click();
     await rows.filter({ hasText: names.hope }).click();
     await page.locator("[data-church-detail]").getByRole("button", { name: "Unfollow" }).click();
+    await expect(page.locator("[data-church-detail]").getByRole("button", { name: "Follow church" })).toBeVisible();
+
+    // Plan a visit puts a private reminder in the person's own calendar.
+    await page.locator("[data-church-detail]").getByRole("button", { name: "Plan a visit" }).click();
+    const visit = page.locator("[data-church-visit]"), day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    await visit.getByLabel("Date").fill(day);
+    await visit.getByLabel("Time (optional)").fill("10:00");
+    await audit(page, "churches-visit", "[data-church-detail]");
+    await visit.getByRole("button", { name: "Add to calendar" }).click();
+    await expect(page.getByText("Added to your calendar")).toBeVisible();
+    const reminders = await (await page.request.get(`/api/account/calendar?from=${day}&to=${day}`)).json();
+    expect(JSON.stringify(reminders)).toContain(`Visit ${names.hope}`);
     await page.keyboard.press("Escape");
     await expect(page.getByText("You are not following any church")).toBeVisible();
   } finally { await admin.end(); }
