@@ -16845,8 +16845,10 @@
     "saving": "Saving…",
     "draftSaved": "Saved as a draft",
     "draftMaybeSavedSafe": "No answer came back, so this may already be saved. Saving again here is safe: nothing is created twice.",
-    "draftMaybeSaved": "No answer came back, so this may already be saved. Check the list before saving again.",
+    "draftMaybeSaved": "No answer came back, so this may already be saved. Check the list before trying again.",
     "openList": "Check the list",
+    "startNew": "Start a new one",
+    "resumeDraft": "“{title}” is saved as a draft.",
     "openDraft": "Open the draft",
     "stepFailed": {
       "join": "Saved as a draft, but who can join was not set.",

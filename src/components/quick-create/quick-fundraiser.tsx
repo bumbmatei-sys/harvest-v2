@@ -15,7 +15,7 @@ export function QuickFundraiser({ tenantId, onClose }: { tenantId: string; onClo
   const base = `/api/workspaces/${tenantId}`;
   const [key] = useState(() => crypto.randomUUID()), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const typed = useRef({ title: "", goal: "", currency: "USD", summary: "", project: "" });
-  const state = useDraftSave({ listUrl: `/workspaces/${tenantId}/giving/fundraising`, editorUrl: (id) => `/workspaces/${tenantId}/giving/fundraising/${id}`, keyed: true, onClose });
+  const state = useDraftSave({ resumeKey: `${tenantId}:fundraiser`, listUrl: `/workspaces/${tenantId}/giving/fundraising`, editorUrl: (id) => `/workspaces/${tenantId}/giving/fundraising/${id}`, keyed: true, onClose });
   // The currency starts as the newest gift's, when this person may read gifts; it stays in view either way.
   const [currency, setCurrency] = useState("USD"), chosen = useRef(false);
   useEffect(() => {
@@ -33,7 +33,7 @@ export function QuickFundraiser({ tenantId, onClose }: { tenantId: string; onClo
     const goalCents = parseCents(v.goal);
     if (!goalCents) return state.setError(f("invalidAmount"));
     void state.save(() => request<{ id: string; version: number }>(`${base}/fundraising`, { method: "POST", headers: { "Idempotency-Key": key },
-      body: { title: v.title, goalCents, currency: v.currency, summary: v.summary, ...(v.project ? { campaignId: v.project } : {}) } }), [], openEditor);
+      body: { title: v.title, goalCents, currency: v.currency, summary: v.summary, ...(v.project ? { campaignId: v.project } : {}) } }), [], openEditor, v.title);
   }
   return <QuickSheet formId="fundraiser" title={t("fundraiserTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
     secondary={<OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>

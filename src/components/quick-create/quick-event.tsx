@@ -26,7 +26,7 @@ export function QuickEvent({ tenantId, onClose }: { tenantId: string; onClose: (
   const base = `/api/workspaces/${tenantId}`;
   const [id] = useState(() => crypto.randomUUID()), [slot] = useState(nextSlot), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const typed = useRef<Values>({});
-  const state = useDraftSave({ listUrl: `/workspaces/${tenantId}/events`, editorUrl: (event) => `/workspaces/${tenantId}/events/${event}`, keyed: true, onClose });
+  const state = useDraftSave({ resumeKey: `${tenantId}:event`, listUrl: `/workspaces/${tenantId}/events`, editorUrl: (event) => `/workspaces/${tenantId}/events/${event}`, keyed: true, onClose });
   useEffect(() => {
     let live = true;
     void request<{ campaigns: { id: string; name: string }[] }>(`${base}/campaigns`, { method: "GET" }).then((result) => { if (live && result.ok) setProjects(result.data.campaigns); });
@@ -46,7 +46,7 @@ export function QuickEvent({ tenantId, onClose }: { tenantId: string; onClose: (
     }, v.project ? [{ id: "project", run: async (draft) => {
       const linked = await request(`${base}/campaigns/${v.project}/events`, { method: "PUT", body: { eventId: draft.id, linked: true } });
       return linked.ok ? { ok: true } : { ok: false, error: linked.error };
-    } }] : [], openEditor);
+    } }] : [], openEditor, v.title);
   }
   return <QuickSheet formId="event" title={t("eventTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
     secondary={state.draft ? null : <OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>

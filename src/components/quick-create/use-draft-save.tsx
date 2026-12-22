@@ -4,17 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { saveDraft, type Draft, type Step } from "@/lib/quick-drafts";
+import { forgetDraft, keepDraft, saveDraft, type Draft, type Step } from "@/lib/quick-drafts";
 import type { Result } from "@/lib/quick-note";
 import { notify } from "@/lib/toast";
 
 /** The state every draft drawer shares: busy, the error, the draft once it exists, and where to look after an unknown outcome. */
-export function useDraftSave({ listUrl, editorUrl, keyed = false, onClose }: { listUrl: string; editorUrl?: (id: string) => string; /** The create repeats one id or idempotency key, so saving again is safe. */ keyed?: boolean; onClose: () => void }) {
+export function useDraftSave({ listUrl, editorUrl, resumeKey, keyed = false, onClose }: { listUrl: string; editorUrl?: (id: string) => string; /** Where a draft opened in its editor is remembered. */ resumeKey?: string; /** The create repeats one id or idempotency key, so saving again is safe. */ keyed?: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), router = useRouter();
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [draft, setDraft] = useState<Draft | null>(null), [maybeSaved, setMaybeSaved] = useState(false);
   const unsure = useRef(false);
   const open = (id: string) => editorUrl?.(id) ?? listUrl;
-  async function save(create: () => Promise<Result<{ id?: string; version?: number }>>, steps: readonly Step[], openEditor: boolean) {
+  async function save(create: () => Promise<Result<{ id?: string; version?: number }>>, steps: readonly Step[], openEditor: boolean, title = "") {
     setBusy(true); setError(""); setMaybeSaved(false);
     // With a key, a conflict also means the thing is there (an earlier try with other details).
     const result = await saveDraft(create, steps, draft, keyed || unsure.current);
@@ -28,11 +28,14 @@ export function useDraftSave({ listUrl, editorUrl, keyed = false, onClose }: { l
     }
     const url = open(result.draft.id);
     onClose();
+    if (resumeKey) { if (openEditor) keepDraft(resumeKey, { title, url }); else forgetDraft(resumeKey); }
     if (openEditor) { router.push(url); return; }
     notify.success(t("draftSaved"), { action: { label: t("open"), onClick: () => router.push(url) } }); router.refresh();
   }
   const link = (maybeSaved || draft) && <Link href={draft ? open(draft.id) : listUrl} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{draft ? t("openDraft") : t("openList")}</Link>;
-  return { busy, error, setError, draft, link, save };
+  // Without a repeatable create, a lost answer ends this drawer's saving: another try could make a second one.
+  const blocked = maybeSaved && !keyed && !draft;
+  return { busy, error, setError, draft, link, blocked, save };
 }
 
 /** "Open full editor": saves what is typed as a draft (the required fields first) and opens it there, so nothing is typed twice. */

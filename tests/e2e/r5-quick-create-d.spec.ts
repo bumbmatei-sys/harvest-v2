@@ -78,6 +78,36 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   const communityId = page.url().split("/communities/")[1].split("/")[0];
   expect(JSON.stringify(await get(`communities/${communityId}`))).toContain("\"allowApply\":true");
 
+  // Back from the editor, Create offers the same draft instead of a second blank form.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/home$/);
+  await page.locator("[data-phone-create]").click();
+  await page.locator('[data-create-kind="community"]').click();
+  const resume = page.locator('[data-quick-create="resume"]');
+  await expect(resume).toContainText("Young Adults");
+  await audit(page, "quick-resume");
+  await resume.getByRole("button", { name: "Open the draft" }).click();
+  await expect(page).toHaveURL(new RegExp(`/communities/${communityId}/edit$`));
+  expect((await get<{ name: string }[]>("communities")).filter((row) => row.name === "Young Adults")).toHaveLength(1);
+
+  // A lost answer where the create cannot be repeated safely: no second try from this drawer.
+  const lost = await open("course");
+  let posts = 0;
+  await page.route("**/catalog", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts += 1;
+    await route.fetch();
+    await route.abort("failed");
+  });
+  await lost.getByLabel("Title").fill("Lost answer");
+  await lost.getByRole("button", { name: "Save draft" }).click();
+  await expect(lost.getByRole("alert")).toContainText("may already be saved");
+  await expect(lost.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  await expect(lost.getByRole("button", { name: "Open full editor" })).toHaveCount(0);
+  await expect(lost.getByRole("link", { name: "Check the list" })).toBeVisible();
+  expect(posts).toBe(1);
+  await page.unroute("**/catalog");
+
   const course = await open("course");
   await course.getByLabel("Title").fill("Foundations");
   await course.getByLabel("Short description").fill("Eight lessons.");

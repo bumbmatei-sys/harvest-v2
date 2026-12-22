@@ -26,3 +26,10 @@ export async function saveDraft(create: () => Promise<Result<{ id?: string; vers
   }
   return { ok: true, draft };
 }
+
+/** The draft last opened in its full editor, per ministry and kind, kept while the app stays loaded: coming back and tapping Create again offers it rather than a blank form. */
+export type KeptDraft = { title: string; url: string };
+const kept = new Map<string, KeptDraft>();
+export const keepDraft = (key: string, draft: KeptDraft) => void kept.set(key, draft);
+export const keptDraft = (key: string) => kept.get(key) ?? null;
+export const forgetDraft = (key: string) => void kept.delete(key);

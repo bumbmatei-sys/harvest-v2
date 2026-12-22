@@ -21,7 +21,7 @@ export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClos
   const t = useTranslations("QuickCreate"), request = useRequest();
   const base = `/api/workspaces/${tenantId}/communities`;
   const typed = useRef<Typed>({ name: "", tagline: "", join: "invite", picture: null });
-  const state = useDraftSave({ listUrl: `/workspaces/${tenantId}/communities`, editorUrl: (id) => `/workspaces/${tenantId}/communities/${id}/edit`, onClose });
+  const state = useDraftSave({ resumeKey: `${tenantId}:community`, listUrl: `/workspaces/${tenantId}/communities`, editorUrl: (id) => `/workspaces/${tenantId}/communities/${id}/edit`, onClose });
   function submit(form: FormData, openEditor: boolean) {
     if (!state.draft) {
       const file = form.get("picture");
@@ -44,10 +44,10 @@ export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClos
       const first = await create(address(v.name));
       // A taken address gets a short suffix; the editor lets the person choose another.
       return !first.ok && first.status === 409 ? create(withSuffix(address(v.name))) : first;
-    }, steps, openEditor);
+    }, steps, openEditor, v.name);
   }
-  return <QuickSheet formId="community" title={t("communityTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
-    secondary={state.draft ? null : <OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>
+  return <QuickSheet formId="community" title={t("communityTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} submitDisabled={state.blocked} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
+    secondary={state.draft || state.blocked ? null : <OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>
     <fieldset disabled={state.draft !== null} className="contents">
       <QuickField id="qc-name" label={t("name")}><Input id="qc-name" name="name" required maxLength={80} autoComplete="off" /></QuickField>
       <QuickField id="qc-tagline" label={t("shortDescription")}><Textarea id="qc-tagline" name="tagline" maxLength={160} /></QuickField>
