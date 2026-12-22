@@ -38,7 +38,7 @@ for (const scheme of ["light", "dark"] as const) {
     ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
     ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
     ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
-    ["ministry/social", "ministry-social", (p: Page) => content(p).getByLabel("Instagram")],
+    ["ministry/social", "ministry-social", (p: Page) => content(p).getByRole("button", { name: "Add link" })],
   ] as const) {
     test(`Ministry profile screens pass axe, ${scheme}: ${name}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
@@ -106,8 +106,14 @@ test("locations: add, list, make primary, service times, public switch and remov
   await open(page, tenant, "ministry/locations");
   await expect(content(page).getByText("Add your campuses, addresses and service times.")).toBeVisible();
   await addLocation(page, "Main campus", "Cluj-Napoca");
-  await content(page).getByLabel("Service times").fill("Sunday 10:00\nWednesday 19:00");
-  await expect.poll(async () => (await profile(page, tenant)).locations?.map((l: { name: string; serviceTimes: string[] }) => [l.name, l.serviceTimes])).toEqual([["Main campus", ["Sunday 10:00", "Wednesday 19:00"]]]);
+  for (const [day, time, name] of [["Sunday", "10:00", "Sunday service"], ["Wednesday", "19:00", "Bible study"]]) {
+    await content(page).getByRole("button", { name: "Add service" }).click();
+    const row = content(page).locator("[data-service-rows] section").last();
+    await row.getByLabel("Day").selectOption({ label: day });
+    await row.getByLabel("Time").fill(time);
+    await row.getByLabel("Service name").fill(name);
+  }
+  await expect.poll(async () => (await profile(page, tenant)).locations?.map((l: { name: string; services: { day: number; time: string; name: string }[] }) => [l.name, l.services])).toEqual([["Main campus", [{ day: 7, time: "10:00", name: "Sunday service" }, { day: 3, time: "19:00", name: "Bible study" }]]]);
   await page.getByTestId("settings-back-bar").getByRole("button", { name: "Locations and service times" }).click();
   const row = content(page).getByRole("button", { name: /^Main campus/ });
   await expect(row).toContainText("Cluj-Napoca, Romania");
@@ -201,16 +207,25 @@ test("an admin sees the contact email and phone read-only, with the owner-only l
   await context.close();
 });
 
+/** "Add link" asks for the network first, then the field takes a name or a link. */
+async function addSocial(page: Page, network: string) {
+  await content(page).getByRole("button", { name: "Add link" }).click();
+  await content(page).getByRole("group", { name: "Choose a network" }).getByRole("button", { name: network, exact: true }).click();
+  await expect(content(page).getByLabel(network, { exact: true })).toBeFocused();
+}
+
 test("social media links save by themselves, keep other labels, and the details screen lists owner and creation month", async ({ page }) => {
   const tenant = await ministry(page);
   expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
     fields: { socialLinks: { value: [{ label: "Podcast", url: "https://example.org/podcast" }], visibility: "staff" } } } })).status()).toBe(200);
   await open(page, tenant, "ministry/social");
   await expect(content(page).getByLabel("Podcast")).toHaveValue("https://example.org/podcast");
+  await addSocial(page, "Facebook");
   await content(page).getByLabel("Facebook").fill("http://facebook.com/grace");
-  await expect(content(page).getByText("The address must start with https://.")).toBeVisible();
+  await expect(content(page).getByText("Enter a name without spaces, or a link that starts with https://")).toBeVisible();
   await content(page).getByLabel("Facebook").fill("");
-  await content(page).getByLabel("Instagram").fill("https://instagram.com/grace");
+  await addSocial(page, "Instagram");
+  await content(page).getByLabel("Instagram").fill("@grace");
   await content(page).getByRole("switch", { name: "Show social links publicly" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Podcast", url: "https://example.org/podcast" }, { label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" });
   await open(page, tenant, "ministry");
@@ -251,9 +266,37 @@ test("an unfinished social link never keeps the links public: switching them off
   expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
     fields: { socialLinks: { value: [{ label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" } } } })).status()).toBe(200);
   await open(page, tenant, "ministry/social");
+  await addSocial(page, "Facebook");
   await content(page).getByLabel("Facebook").fill("http://face");
   await content(page).getByRole("switch", { name: "Show social links publicly" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Instagram", url: "https://instagram.com/grace" }], visibility: "staff" });
   await expect(content(page).getByText("Not saved yet")).toBeVisible();
   await expect(content(page).getByText("Changes saved")).toHaveCount(0);
+});
+
+test("church profile: each part has its own switch, and what is typed once is what the preview shows", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry/locations");
+  await addLocation(page, "Main campus", "Cluj-Napoca");
+  await expect.poll(async () => (await profile(page, tenant)).locations?.length).toBe(1);
+  await open(page, tenant, "ministry");
+  await content(page).getByRole("button", { name: "Church profile" }).click();
+  await expect(content(page).getByRole("button", { name: /Main campus/ })).toContainText("1 Church Street");
+  await content(page).getByLabel("Pastor", { exact: true }).fill("Daniel Brooks");
+  await content(page).getByRole("switch", { name: "Show Pastor on church profile" }).click();
+  await content(page).getByLabel("Website", { exact: true }).fill("https://example.org");
+  await content(page).getByRole("switch", { name: "Show Website on church profile" }).click();
+  await content(page).getByRole("button", { name: "Add service" }).click();
+  await content(page).getByLabel("Service name").fill("Sunday service");
+  await content(page).getByRole("switch", { name: "Show address and services on church profile" }).click();
+  await addSocial(page, "WhatsApp");
+  await content(page).getByLabel("WhatsApp", { exact: true }).fill("+40 700 000 000");
+  await content(page).getByRole("switch", { name: "Show social links on church profile" }).click();
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.settings?.pastor, p.settings?.website?.visibility, p.settings?.socialLinks, p.locations?.[0]?.visibility, p.locations?.[0]?.services]; })
+    .toEqual([{ value: "Daniel Brooks", visibility: "public" }, "public", { value: [{ label: "WhatsApp", url: "https://wa.me/40700000000" }], visibility: "public" }, "public", [{ day: 7, time: "10:00", name: "Sunday service" }]]);
+  await content(page).getByRole("button", { name: "Preview public page" }).click();
+  const preview = page.locator("[data-ministry-preview]");
+  for (const text of ["Daniel Brooks", "https://example.org", "Sunday 10:00 · Sunday service", "WhatsApp"]) await expect(preview.getByText(text, { exact: false }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await audit(page, "church-profile", "light");
 });

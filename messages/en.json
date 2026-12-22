@@ -6676,7 +6676,8 @@
         "branding": "Branding",
         "locations": "Locations and service times",
         "general": "General preferences",
-        "social": "Social media links"
+        "social": "Social media links",
+        "church": "Church profile"
       },
       "general": {
         "regionalPreferences": "Regional preferences",
@@ -6777,6 +6778,55 @@
       "productivity": "Email and productivity",
       "communication": "Communication",
       "website": "Website"
+    },
+    "services": {
+      "service": "Service {n}",
+      "day": "Day",
+      "time": "Time",
+      "name": "Service name",
+      "namePlaceholder": "Sunday service",
+      "unfinished": "Add a time and a name to save this service.",
+      "remove": "Remove service {n}",
+      "add": "Add service"
+    },
+    "socialLinks": {
+      "title": "Social links",
+      "add": "Add link",
+      "choose": "Choose a network",
+      "other": "Other link",
+      "handlePlaceholder": "Name on this network or a link",
+      "numberPlaceholder": "Phone number with country code",
+      "addressPlaceholder": "https://",
+      "wrongHandle": "Enter a name without spaces, or a link that starts with https://",
+      "wrongNumber": "Enter the number with its country code.",
+      "wrongAddress": "Enter a link that starts with https://"
+    },
+    "church": {
+      "intro": "This is what people see on your church profile.",
+      "images": "Photo and cover",
+      "changeImages": "Change photo and cover",
+      "identity": "Church",
+      "address": "Address",
+      "addAddress": "Add your address",
+      "pin": "Map pin",
+      "pinState": {
+        "none": "Not placed",
+        "check": "Check",
+        "placed": "Placed"
+      },
+      "olderLines": "Earlier service lines: {lines}",
+      "show": "Show on church profile",
+      "showPart": "Show {part} on church profile",
+      "showPlace": "Show address and services on church profile",
+      "fields": {
+        "logo": "profile image",
+        "cover": "cover",
+        "pastor": "Pastor",
+        "website": "Website",
+        "email": "Email",
+        "phone": "Phone",
+        "social": "social links"
+      }
     }
   },
   "SettingsDialog": {
@@ -6821,7 +6871,7 @@
       "modules/social": "Inbox",
       "modules/newsletter": "Newsletter",
       "modules/giving": "Giving",
-      "ministry/social": "Social media links",
+      "ministry/social": "Social links",
       "data/danger": "Danger zone",
       "help/soon": "Coming soon",
       "modules/projects": "Projects",
@@ -6835,7 +6885,8 @@
       "modules/chat": "Community chat",
       "modules/volunteers": "Volunteers",
       "modules/files": "Files",
-      "modules/website": "Website"
+      "modules/website": "Website",
+      "ministry/church": "Church profile"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -7014,7 +7065,8 @@
         "help": "support questions faq contact",
         "ministry/social": "social media links instagram facebook youtube tiktok threads website",
         "data/danger": "danger zone transfer ownership export delete",
-        "help/soon": "coming soon"
+        "help/soon": "coming soon",
+        "ministry/church": "church profile pastor services denomination public"
       }
     },
     "panels": {

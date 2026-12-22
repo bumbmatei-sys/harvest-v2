@@ -1,6 +1,7 @@
 /** Harvest-owned composition, no kit code of its own: on a phone it opens in the shared phone drawer (drawer1, free, approved 2026-12-04; for this preview 2026-12-10); the public header is BioCover and BioHeader (profile-block2, free, approved 2026-11-27) and each place is BioLocation (contact10, premium, approved 2026-11-27). Notes: docs/ui-sources.md. */
 "use client";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { byWeek, dayName, serviceReady, weekDays } from "@/lib/church-services";
 import { Clock, ExternalLink, Globe, Mail, Phone } from "lucide-react";
 import type { BioView } from "@/lib/link-in-bio";
 import { addressLine, type MinistryPageDraft } from "@/lib/ministry-page";
@@ -22,6 +23,8 @@ export function MinistryPagePreview({ open, onOpenChange, draft, logo, cover }: 
     { id: "phone", icon: Phone, value: shown("phone") },
   ].filter((row) => row.value);
   const links = draft.socialLinks.visibility === "public" ? draft.socialLinks.items.filter((link) => link.label.trim() && link.url.trim()) : [];
+  const pastor = shown("pastor"), locale = useLocale();
+  const weekly = draft.locations.filter((location) => location.visibility === "public").flatMap((location) => byWeek(location.services.filter(serviceReady), weekDays(locale)).map((service) => `${dayName(service.day, locale)} ${service.time} · ${service.name}`));
   const times = draft.serviceTimes.visibility === "public" ? draft.serviceTimes.items.map((time) => time.value.trim()).filter(Boolean) : [];
   const places = draft.locations.filter((location) => location.visibility === "public");
   const description = shown("description");
@@ -34,6 +37,8 @@ export function MinistryPagePreview({ open, onOpenChange, draft, logo, cover }: 
             <row.icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 break-all">{row.value}</span></li>)}</ul>}
           {links.length > 0 && <ul className="flex flex-col gap-2">{links.map((link) => <li key={link.key}>
             <span className="flex min-h-11 items-center justify-center gap-2 rounded-xl border bg-card px-4 text-sm font-medium">{link.label}<ExternalLink aria-hidden="true" className="size-3.5 text-muted-foreground" /></span></li>)}</ul>}
+          {pastor && <p className="text-center text-sm">{pastor}</p>}
+          {weekly.length > 0 && <ul aria-label={t("sections.serviceTimes")} className="space-y-1 rounded-xl border bg-card p-4 text-sm">{weekly.map((line, index) => <li key={index}>{line}</li>)}</ul>}
           {times.length > 0 && <section aria-label={t("sections.serviceTimes")} className="rounded-xl border bg-card p-4 text-sm">
             <p className="mb-2 flex items-center gap-2 font-semibold"><Clock aria-hidden="true" className="size-4 text-muted-foreground" />{t("sections.serviceTimes")}</p>
             <ul className="space-y-1 text-muted-foreground">{times.map((time, index) => <li key={index}>{time}</li>)}</ul></section>}

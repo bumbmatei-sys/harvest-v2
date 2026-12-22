@@ -2,11 +2,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound, Hash, Search } from "lucide-react";
+import { CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound, Hash, Search, Church } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CardField, FieldCard } from "@/components/settings/field-card";
+import { ServiceRows } from "@/components/settings/service-rows";
+import { SocialLinkRows } from "@/components/settings/social-link-rows";
 import { FieldError } from "@/components/ui/field";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { SettingsList } from "@/components/settings/settings-list";
@@ -25,7 +27,7 @@ import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
 import { LazyPinPicker } from "@/components/map/pin-picker-lazy";
-import { locationIssues, pageIssues, blankLocation, changedLocation, pinChange, pinState, draftKey, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { locationIssues, pageIssues, blankLocation, changedLocation, pinChange, pinState, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -104,6 +106,7 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
       <span className="min-w-0 flex-1"><span className="block truncate text-[17px] font-semibold tracking-tight">{name}</span><span className="mt-0.5 block text-[13px]" style={{ color: "var(--st-muted)" }}>{t("changeBranding")}</span></span>
       <span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span>
     </button>
+    {ministry.audience === "church" && <SettingsList groups={[{ id: "church", rows: [{ id: "church", kind: "open", icon: Church, label: t("screens.church"), onSelect: () => onOpen("ministry/church") }] }]} />}
     <FieldCard title={t("identity")}>
       <CardField label={t("name")}>{(id) => <Input id={id} value={name} maxLength={ministryPageLimits.name} required onChange={(event) => { setName(event.target.value); setProblem(null); if (event.target.value.trim()) rename.schedule(event.target.value.trim()); }} onBlur={rename.flush} />}</CardField>
       <CardField label={t("type")}>{(id) => <NativeSelect id={id} value={audience ?? ""} onChange={(event) => { const next = event.target.value as Audience; setAudience(next); type.schedule(next); type.flush(); }}>
@@ -240,7 +243,8 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
     return <div className="max-w-xl" data-settings-screen="ministry/location">
       {conflict && <Problem reload={page.reload} conflict />}
       <FieldCard title={t("details")}>{field("name", "organization")}{field("country", "country-name")}{field("address1", "address-line1")}{field("address2", "address-line2")}{field("city", "address-level2")}{field("region", "address-level1")}{field("postalCode", "postal-code")}</FieldCard>
-      <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>
+      <ServiceRows key={current.key} rows={current.services} onChange={(services) => patch({ services })} onBlur={page.flush} />
+      {current.serviceTimes.some((line) => line.trim()) && <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>}
       <p className="st-note" style={{ marginTop: -12 }}>{t("gatheringsNote")}</p>
       {ministry.role === "owner" && <SettingsList groups={[{ id: "map", label: pinText("section"), rows: [{ id: "pin", kind: "open", icon: MapPin, label: pinText("row"), value: pinText(pinState(current)), onSelect: () => setPinning(true) }] }]} />}
       {pinning && <LazyPinPicker name={current.name} value={current.latitude === null || current.longitude === null ? null : { latitude: current.latitude, longitude: current.longitude }}
@@ -344,46 +348,19 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
   </div>;
 }
 
-/** The networks the reference lists as their own fields; a link saved under any other label keeps its own field, so nothing is dropped. */
-const socialNetworks = ["Instagram", "Facebook", "YouTube", "TikTok", "Threads", "Website"] as const;
-const socialExamples = { Instagram: "https://instagram.com/", Facebook: "https://facebook.com/", YouTube: "https://youtube.com/", TikTok: "https://tiktok.com/", Threads: "https://threads.net/" } as const;
-
 /**
- * Ministry details → Social media links: the public profile addresses (the ministry page's own links) and whether the public page shows them. Saves by itself.
- * Every stored link has its own field, found by its key, so links with the same label never edit each other; an emptied field stays until the screen is left.
+ * Ministry details → Social links: the public profile addresses (the ministry page's own links) and whether the public page shows them. Saves by itself.
  */
 export function MinistrySocialScreen({ ministry }: { ministry: MinistryShell }) {
-  const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
+  const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name), t = useTranslations("SettingsScreens.ministry");
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
-  return <SocialLinks page={page} draft={page.state.draft} conflict={page.state.conflict} />;
-}
-
-type LinkRow = { key: string; label: string; url: string };
-function SocialLinks({ page, draft, conflict }: { page: ReturnType<typeof useMinistryPage>; draft: MinistryPageDraft; conflict: boolean }) {
-  const t = useTranslations("SettingsScreens.ministry");
-  // The stored links in their order, then an empty field for each network that has none. Only filled fields are saved.
-  const [rows, setRows] = useState<LinkRow[]>(() => [...draft.socialLinks.items, ...socialNetworks.filter((network) => !draft.socialLinks.items.some((link) => link.label === network)).map((label) => ({ key: draftKey(), label, url: "" }))]);
-  const set = (key: string, url: string) => {
-    const next = rows.map((row) => row.key === key ? { ...row, url } : row);
-    setRows(next);
-    page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, items: next.filter((row) => row.url.trim()) } }));
-  };
-  // Each network's first field in the reference's order, then every other link.
-  const first = socialNetworks.map((network) => rows.find((row) => row.label === network)).filter((row): row is LinkRow => row !== undefined);
-  const shown = [...first, ...rows.filter((row) => !first.includes(row))];
-  const filled = rows.filter((row) => row.url.trim()).length, full = filled >= ministryPageLimits.socialLinks;
+  const { draft, conflict } = page.state;
   return <div className="max-w-xl" data-settings-screen="ministry/social">
     {conflict && <Problem reload={page.reload} conflict />}
     <p className="st-intro">{t("social.intro")}</p>
-    <FieldCard title={t("social.profiles")}>
-      {shown.map((row) => <CardField key={row.key} label={row.label === "Website" ? t("social.other") : row.label}>{(id) => {
-        const invalid = row.url.trim() !== "" && !/^https:\/\/\S+\.\S+/.test(row.url.trim());
-        return <><Input id={id} type="url" dir="ltr" value={row.url} maxLength={ministryPageLimits.website} placeholder={socialExamples[row.label as keyof typeof socialExamples] ?? t("urlPlaceholder")} disabled={!row.url && full} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-problem` : undefined} onChange={(event) => set(row.key, event.target.value)} onBlur={page.flush} />
-          {invalid && <p id={`${id}-problem`} role="status" className="text-xs text-destructive">{t("social.httpsOnly")}</p>}</>;
-      }}</CardField>)}
-    </FieldCard>
-    <SettingsList groups={[{ id: "visibility", label: t("social.visibility"), rows: [{ id: "show", kind: "switch", plain: true, icon: Eye, label: t("social.show"), disabled: filled === 0, checked: draft.socialLinks.visibility === "public",
+    <SocialLinkRows items={draft.socialLinks.items} onChange={(items) => page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, items } }))} onBlur={page.flush} />
+    <SettingsList groups={[{ id: "visibility", label: t("social.visibility"), rows: [{ id: "show", kind: "switch", plain: true, icon: Eye, label: t("social.show"), disabled: draft.socialLinks.items.length === 0, checked: draft.socialLinks.visibility === "public",
       onCheckedChange: (on) => { page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, visibility: on ? "public" : "staff" } }), true); } }] }]} />
     <SavedStatus state={page.saving} />
   </div>;

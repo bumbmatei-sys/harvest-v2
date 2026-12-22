@@ -13,6 +13,7 @@ import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { navEntries, visibleTo } from "@/lib/navigation";
+import { ChurchProfileScreen } from "@/components/settings/screens/church-screen";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { ReferenceChrome } from "@/components/settings/settings-list";
@@ -118,6 +119,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
 
 function MinistryScreens({ ministry, screen, item, onOpen, onLeave }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void; onLeave: (key: string) => void }) {
   if (screen === "social") return <MinistrySocialScreen ministry={ministry} />;
+  if (screen === "church") return <ChurchProfileScreen ministry={ministry} onOpen={onOpen} />;
   if (screen === "public") return <MinistryPublicScreen ministry={ministry} onOpen={onOpen} />;
   if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
   if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} onLeave={onLeave} />;
