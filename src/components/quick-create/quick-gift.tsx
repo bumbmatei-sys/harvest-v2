@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ChevronDown, ChevronUp, UserRound, X } from "lucide-react";
@@ -26,12 +27,19 @@ const methods = ["cash", "transfer", "check", "card"] as const;
 export function QuickGift({ tenantId, ministryName, person: preset, onClose }: { tenantId: string; ministryName?: string; /** The person page's Record gift fills the donor in. */ person?: PickerItem; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), f = useTranslations("Fundraising"), giving = useTranslations("ManualGiving"), request = useRequest(), router = useRouter();
   const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]);
-  const [person, setPerson] = useState<PickerItem | null>(preset ?? null), [currency, setCurrency] = useState("USD"), [agreed, setAgreed] = useState(false), [more, setMore] = useState(false);
+  const [person, setPerson] = useState<PickerItem | null>(preset ?? null), [agreed, setAgreed] = useState(false), [more, setMore] = useState(false);
+  // The currency starts as the newest gift's (as on the Gifts screen); the choice stays in view until that is known, or when there is no gift yet.
+  const [currency, setCurrency] = useState("USD"), [fromLast, setFromLast] = useState(false), chosen = useRef(false);
+  const [fund, setFund] = useState(""), [check, setCheck] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(today), key = useRef(crypto.randomUUID());
   useEffect(() => {
     let live = true;
     // The campaign picker is optional: a member without campaigns:read, or a failed read, simply names the fund by hand.
     void request<{ campaigns: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/campaigns`, { method: "GET" }).then((result) => { if (live && result.ok) setCampaigns(result.data.campaigns.map(({ id, name }) => ({ id, name }))); });
+    void request<{ entries: { currency: string }[] }>(`/api/workspaces/${tenantId}/giving/gifts?limit=1`, { method: "GET" }).then((result) => {
+      const last = result.ok ? result.data.entries[0]?.currency : undefined;
+      if (live && last && !chosen.current) { setCurrency(last); setFromLast(true); }
+    });
     return () => { live = false; };
   }, [request, tenantId]);
   async function submit(form: FormData) {
@@ -40,19 +48,28 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
     if (!amountCents) return setError(f("invalidAmount"));
     if (!value("giftDate")) return setError(f("dateRequired"));
     const campaignId = value("campaignId"), fundName = value("fundName");
-    if (campaignId && fundName) return setError(giving("campaignOrFund"));
+    if (campaignId && fundName) { setMore(true); return setError(giving("campaignOrFund")); }
     if (looksLikeAccountNumber(value("methodLabel")) || looksLikeAccountNumber(value("reference"))) return setError(f("accountNumber"));
     if (!agreed) return setError(t("giftConfirm"));
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setCheck(false);
     const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": key.current }, body: {
       amountCents, currency, giftDate: value("giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : value("supporterName"),
       methodLabel: value("methodLabel"), reference: value("reference"), confirmed: true } });
     setBusy(false);
-    if (!result.ok) return setError(result.error);
+    if (!result.ok) {
+      // No usable answer: the gift may be there. The same key makes saving again safe; a conflict means an earlier try arrived with other details.
+      const lost = result.status === 0 || result.status >= 500;
+      setCheck(lost || result.status === 409);
+      return setError(lost ? t("giftMaybeRecorded") : result.error);
+    }
     notify.success(t("giftSaved")); onClose(); router.refresh();
   }
+  const currencyField = <QuickField id="qg-currency" label={f("fields.currency")}><NativeSelect id="qg-currency" value={currency} className="w-full" onChange={(event) => { chosen.current = true; setCurrency(event.target.value); }}>
+    {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
+  </NativeSelect></QuickField>;
   return <QuickSheet formId="gift" title={t("giftSheetTitle")} context={ministryName && t("giftContext", { name: ministryName })} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     <QuickField id="qg-amount" label={t("amountIn", { currency })}><Input id="qg-amount" name="amount" inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="text-[29px] font-semibold" /></QuickField>
+    {!fromLast && currencyField}
     <QuickField id="qg-donor" label={t("donor")}>
       <div className="flex h-12 items-center gap-2 rounded-[12px] border bg-[var(--hv-field)] px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
@@ -63,11 +80,12 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
         {person && <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={giving("clearPerson")} onClick={() => setPerson(null)}><X aria-hidden="true" /></Button>}
       </div>
     </QuickField>
-    {campaigns.length > 0
+    {/* Words already typed stay when the project list arrives later. */}
+    {campaigns.length > 0 && !fund
       ? <QuickField id="qg-campaign" label={t("fund")}><NativeSelect id="qg-campaign" name="campaignId" defaultValue="" className="w-full">
           <NativeSelectOption value="">{t("noFund")}</NativeSelectOption>{campaigns.map((campaign) => <NativeSelectOption key={campaign.id} value={campaign.id}>{campaign.name}</NativeSelectOption>)}
         </NativeSelect></QuickField>
-      : <QuickField id="qg-fund" label={t("fund")}><Input id="qg-fund" name="fundName" maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
+      : <QuickField id="qg-fund" label={t("fund")}><Input id="qg-fund" name="fundName" value={fund} onChange={(event) => setFund(event.target.value)} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
     <div className="grid grid-cols-2 gap-[10px]">
       <QuickField id="qg-date" label={t("received")}><Input id="qg-date" name="giftDate" type="date" required defaultValue={date} /></QuickField>
       <QuickField id="qg-method" label={t("method")}>
@@ -81,12 +99,11 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
     </Button>
     {/* Hidden rather than removed, so what was typed here still goes with the gift. */}
     <div hidden={!more} className="flex flex-col gap-[15px]">
-      <QuickField id="qg-currency" label={f("fields.currency")}><NativeSelect id="qg-currency" value={currency} className="w-full" onChange={(event) => setCurrency(event.target.value)}>
-        {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
-      </NativeSelect></QuickField>
+      {fromLast && currencyField}
       {!person && <QuickField id="qg-name" label={giving("fields.supporterName")}><Input id="qg-name" name="supporterName" maxLength={120} autoComplete="off" /></QuickField>}
-      {campaigns.length > 0 && <QuickField id="qg-fund" label={giving("fields.fund")}><Input id="qg-fund" name="fundName" maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
+      {campaigns.length > 0 && !fund && <QuickField id="qg-other-fund" label={giving("fields.fund")}><Input id="qg-other-fund" value={fund} onChange={(event) => setFund(event.target.value)} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
     </div>
+    {check && <Link href={`/workspaces/${tenantId}/giving/gifts`} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{t("openGifts")}</Link>}
     <Field orientation="horizontal" className="min-h-11">
       <Checkbox id="qg-confirm" checked={agreed} onCheckedChange={(checked) => setAgreed(checked === true)} />
       <FieldLabel htmlFor="qg-confirm" className="text-sm font-normal">{f("attest")}</FieldLabel>
