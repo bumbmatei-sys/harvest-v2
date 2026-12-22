@@ -1,3 +1,4 @@
+import { amountIn } from "../amount-pattern";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
@@ -85,7 +86,7 @@ describe("fundraising campaigns", () => {
     const { rows } = await f.admin.query("select action, metadata from audit_logs where tenant_id = $1 and target_id = $2 order by created_at, id", [tenantA, made.id]);
     expect(rows.map((row) => row.action)).toEqual(["fundraising.create", "fundraising.update", "fundraising.open", "fundraising.close", "fundraising.archive"]);
     expect(rows[1].metadata).toEqual({ version: "2", fields: "title,goal" });
-    expect(JSON.stringify(rows)).not.toMatch(/7500|5000/);
+    expect(JSON.stringify(rows)).not.toMatch(amountIn("7500|5000"));
     // The database refuses an illegal transition even from direct SQL.
     await expect(asApp("p-owner", tenantA, sql`update fundraising_campaigns set status = 'published', version = version + 1 where id = ${made.id}`)).rejects.toMatchObject({ cause: { code: "23514" } });
   });
