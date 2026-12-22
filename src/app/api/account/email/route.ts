@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { getDb } from "@/db/client";
 import { getAuth } from "@/server/auth-instance";
 import { confirmEmailChange, requestEmailChange } from "@/server/account-email";
@@ -21,7 +22,7 @@ async function context(request: Request) {
 export async function POST(request: Request) {
   try {
     const { auth, session, body } = await context(request);
-    return Response.json(await requestEmailChange(getDb(), session.user.id, session.session.createdAt, body, auth.emailChange), { headers: noStore });
+    return Response.json(await requestEmailChange(getDb(), session.user.id, session.session.createdAt, body, { ...auth.emailChange, later: after }), { headers: noStore });
   } catch (error) { return errorResponse(error); }
 }
 
@@ -29,6 +30,6 @@ export async function POST(request: Request) {
 export async function PUT(request: Request) {
   try {
     const { auth, session, body } = await context(request);
-    return Response.json(await confirmEmailChange(getDb(), session.user.id, session.session.createdAt, session.session.id, body, auth.emailChange), { headers: noStore });
+    return Response.json(await confirmEmailChange(getDb(), session.user.id, session.session.createdAt, session.session.id, body, { ...auth.emailChange, later: after }), { headers: noStore });
   } catch (error) { return errorResponse(error); }
 }
