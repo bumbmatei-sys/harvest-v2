@@ -55,4 +55,5 @@ test("Courses ••• sits on the search row and Files has no helper line, wit
   await expect(page.locator('main [data-tool-rows] [data-file-row="file"]')).toHaveCount(1);
   expect(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true })).toEqual([]);
   await shoot(page, "files");
+  await expectToolScreen(page, "Files");
 });
