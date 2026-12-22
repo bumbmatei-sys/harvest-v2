@@ -45,8 +45,8 @@ test("link records to a project and a project to a person, then remove and undo"
   await pictures(page, "project-empty");
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [kind, label] of [["Person", "Synthetic speaker"], ["Document", "Run sheet"]] as const) {
-    await section.getByLabel("What to link").selectOption({ label: kind });
     await section.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("dialog").getByLabel("What to link").selectOption({ label: kind });
     await page.getByRole("option", { name: label }).click();
     await expect(section.getByRole("link", { name: label })).toBeVisible();
   }
@@ -56,6 +56,16 @@ test("link records to a project and a project to a person, then remove and undo"
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(section.getByRole("link", { name: "Run sheet" })).toBeVisible();
   await pictures(page, "project");
+  for (const [width, height] of [[390, 844], [1280, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await section.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByRole("dialog").getByRole("combobox").first()).toBeVisible();
+    await settleForAxe(page);
+    expect((await new AxeBuilder({ page }).include("[data-linked-add]").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations, `add ${width}`).toEqual([]);
+    await page.screenshot({ path: `audit-shots/links-add-${width}.png` });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
 
   // The same link from the person's side.
   await page.setViewportSize({ width: 1440, height: 900 });
