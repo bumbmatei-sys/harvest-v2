@@ -63,7 +63,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   // An archived project is read only: the server refuses every change, so no write control is drawn.
   const archived = campaign.archivedAt !== null;
-  const canActivate = !archived && workspace ? can(workspace.role, "campaigns:activate") : false;
+  const canArchive = workspace ? can(workspace.role, "campaigns:activate") : false;
+  const canActivate = !archived && canArchive;
   // The setup checklist is for the people who set the campaign up (they can write campaigns), not for read-only members.
   const checklist = !archived && workspace && can(workspace.role, "campaigns:write") ? await getChecklist(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
   const dashboard = workspace && can(workspace.role, "campaigns:write") ? await getCampaignOverview(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
@@ -151,8 +152,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
-    <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
+    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} canArchive={canArchive} archived={archived} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
+    <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={archived ? project("archived") : t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
       progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))}
       moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null} />
     <ProjectTabs label={project("tabsLabel")} tabs={tabs} panels={panels} />

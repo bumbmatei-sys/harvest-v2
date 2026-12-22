@@ -104,6 +104,20 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(admin2.locator("[data-project-sheet]")).toContainText("Back to projects");
   await expect(admin2.locator("[data-project-sheet]")).not.toContainText("Change status");
   await context.close();
+  // Restore from the options sheet, then archive again: it moves back to All and out again, and the admin's rows match the server's rule.
+  await page.locator("[data-project-options]").click();
+  await page.locator("[data-project-sheet]").getByRole("button", { name: /Restore project/ }).click();
+  await expect(main.locator("[data-project-status]")).not.toHaveText("Archived");
+  await page.goto(`/workspaces/${tenant}/campaigns`);
+  await main.locator('[data-campaign-card="City outreach"] a').click();
+  await page.locator("[data-project-options]").click();
+  await page.locator("[data-project-sheet]").getByRole("button", { name: /Archive project/ }).click();
+  await expect(page.locator("[data-project-sheet]")).toContainText("QR links stop working until you restore it");
+  await audit(page, "project-archive-sheet");
+  await page.locator("[data-project-sheet]").getByRole("button", { name: "Archive project" }).click();
+  await expect(main.locator("[data-project-status]")).toHaveText("Archived");
+  await page.goto(`/workspaces/${tenant}/campaigns`);
+  await expect(cards).toHaveCount(0);
   // Page two of Completed stays in Completed (more than one page of archived campaigns).
   for (let index = 0; index < 20; index += 1)
     expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: `Old campaign ${index}`, type: "conference" } })).status()).toBe(201);

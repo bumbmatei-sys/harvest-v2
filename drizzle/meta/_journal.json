@@ -1814,6 +1814,13 @@
       "when": 1797921180519,
       "tag": "0269_restricted_owner_row_locks",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1797981180519,
+      "tag": "0284_campaign_archive",
+      "breakpoints": true
     }
   ]
 }
