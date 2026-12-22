@@ -3,7 +3,7 @@ import type { FreeCreateOptions } from "../lib/navigation";
 import { communitiesEnabled } from "./communities-mode";
 import { myCommunities } from "./community-joining";
 import { forumContextTx } from "./community-forum";
-import { messageableCommunities } from "./personal-connect";
+import { messageCommunities } from "./message-communities";
 import { withUser } from "./tenancy";
 
 /** At most this many communities are offered in the + sheet; the rest stay reachable from Home > Communities. */
@@ -17,7 +17,7 @@ const limit = 24;
  */
 export async function freeCreateOptions(db: Database, userId: string): Promise<FreeCreateOptions> {
   if (!communitiesEnabled()) return { communities: [] };
-  const message = await messageableCommunities(db, userId).catch(() => []);
+  const message = await messageCommunities(db, userId, null).catch(() => []);
   try {
     const joined = (await myCommunities(db, userId)).joined.slice(0, limit);
     if (!joined.length) return { communities: [], message };
