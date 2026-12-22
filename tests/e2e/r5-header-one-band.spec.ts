@@ -22,7 +22,10 @@ const measure = (page: Page) => page.evaluate(() => {
   const lead = head?.querySelector<HTMLElement>('[data-phone-slot="lead"]');
   // The band reaches 16px above the list head's box (not above the search: a 44px field centres half a pixel low beside a 45px button).
   const gap = drawn && lead && titles[0] ? Math.round(head!.getBoundingClientRect().top - 16 - titles[0].getBoundingClientRect().bottom) : 0;
-  return { curves: own + (drawn ? 1 : 0), gap, banded: drawn };
+  // A count line that shows never sits on the band.
+  const band_end = drawn && head ? Math.max(...[...head.querySelectorAll<HTMLElement>('[data-phone-slot="lead"], [data-phone-slot="actions"]')].map((el) => el.getBoundingClientRect().bottom)) + 16 : 0;
+  const onBand = drawn ? [...document.querySelectorAll<HTMLElement>("[data-phone-count]")].filter((el) => shown(el) && el.getBoundingClientRect().width > 1 && getComputedStyle(el).clipPath === "none" && el.getBoundingClientRect().top < band_end).map((el) => el.textContent) : [];
+  return { curves: own + (drawn ? 1 : 0), gap, banded: drawn, onBand };
 });
 
 test("Header band: lists draw one curve and nothing between the title and the search", async ({ page }) => {
@@ -35,7 +38,7 @@ test("Header band: lists draw one curve and nothing between the title and the se
   const root = `/workspaces/${tenant}`;
   for (const name of ["Daniel Grant", "Ruth Lane"]) await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers, data: { name } });
   const failures: string[] = [], seen: string[] = [];
-  for (const url of [`${root}/crm/people`, `${root}/crm/companies`, `${root}/crm/tasks`, `${root}/events`, `${root}/docs`, `${root}/files`, `${root}/communities`, `${root}/crm/forms`,
+  for (const url of [`${root}/crm/people`, `${root}/crm/companies`, `${root}/crm/tasks`, `${root}/events`, `${root}/docs`, `${root}/files`, `${root}/communities`, `${root}/crm/forms`, `${root}/courses`, `${root}/products`, "/account/serving",
     "/account/notes", "/account/prayer", "/account/saved", "/account/churches", "/account/calendar", "/account/connect", "/discover", "/account/communities"]) {
     const response = await page.goto(url);
     expect(response?.ok(), url).toBe(true);
@@ -43,7 +46,7 @@ test("Header band: lists draw one curve and nothing between the title and the se
     await settleForAxe(page);
     const state = await measure(page);
     seen.push(`${url.replace(root, "")} curves=${state.curves} gap=${state.gap} band=${state.banded}`);
-    if (state.curves !== 1 || state.gap > 0) failures.push(seen.at(-1)!);
+    if (state.curves !== 1 || state.gap > 0 || state.onBand.length) failures.push(`${seen.at(-1)!} count on the band: ${state.onBand.join(",")}`);
     const name = url.split("/").pop()!;
     for (const value of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: value, reducedMotion: "reduce" });
