@@ -15,6 +15,8 @@ import {
 } from "@/lib/money-screen";
 import { moneyStyles } from "./money-styles";
 import { Button } from "@/components/ui/button";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Line, MoneyForm, MoneySheet, PlanForm, TransactionDetail, sheetButton, type FormResult } from "./money-sheets";
 
@@ -24,7 +26,7 @@ type Sheet = { kind: "gift" } | { kind: "expense"; edit?: MoneyTransaction } | {
   | { kind: "record" } | { kind: "plan" } | { kind: "info" } | { kind: "voided" } | { kind: "more" };
 
 const link = "min-h-11 border-0 bg-transparent px-1 text-[13px] font-semibold text-[var(--money-link)]";
-const card = "my-3 overflow-hidden rounded-[17px] border border-[var(--money-line)] bg-[var(--money-card)]";
+const card = "my-3 overflow-hidden rounded-[17px] border border-[var(--money-line)] bg-[var(--money-card)] shadow-soft";
 
 function Bar({ spent, planned }: { spent: string; planned: string }) {
   const over = BigInt(spent) > BigInt(planned);
@@ -133,24 +135,25 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     </header>
     <main>
       <Tabs value={tab} onValueChange={(value) => changeTab(value as "finance" | "budget")} className="gap-0">
-        <div className="mb-[15px] flex items-center gap-2 border-b border-[var(--money-line)] max-lg:hidden">
-          <TabsList variant="line" aria-label={t("tabs")} className="h-11 min-w-0 flex-1 justify-start gap-5 overflow-auto rounded-none bg-transparent p-0 max-lg:group-data-[orientation=horizontal]/tabs:my-0 max-lg:group-data-[orientation=horizontal]/tabs:h-11 max-lg:group-data-[orientation=horizontal]/tabs:py-0 max-lg:group-data-[orientation=horizontal]/tabs:rounded-none">
-            {(["finance", "budget"] as const).map((value) => <TabsTrigger key={value} value={value} className="group-data-[orientation=horizontal]/tabs:h-11 text-[13px] font-semibold text-[var(--money-muted)] data-[state=active]:text-[var(--money-text)] max-lg:group-data-[orientation=horizontal]/tabs:my-0 max-lg:group-data-[orientation=horizontal]/tabs:py-0">{t(`title.${value}`)}</TabsTrigger>)}
+        <div className="mb-4 flex items-center gap-2 max-lg:hidden">
+          <TabsList variant="line" aria-label={t("tabs")} className="justify-start">
+            {(["finance", "budget"] as const).map((value) => <TabsTrigger key={value} value={value}>{t(`title.${value}`)}</TabsTrigger>)}
           </TabsList>
         </div>
         {(["finance", "budget"] as const).map((value) => <TabsContent key={value} value={value} className="outline-none">
       {project ? <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
         <div className="min-w-0">
-        <div className="flex items-center justify-between max-lg:-mt-0.5">
-          <label htmlFor="money-project" className="block text-xs uppercase text-[var(--money-muted)]">{t("project")}</label>
+        <div className="flex items-center justify-between max-lg:-mt-0.5 lg:h-11">
+          <label htmlFor="money-project" className="block text-sm font-medium">{t("project")}</label>
           <div className="-my-3 flex items-center lg:hidden">
             {recordable && <button type="button" aria-label={t("record.title")} className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--money-muted)]" onClick={() => setSheet({ kind: "record" })}><Plus aria-hidden="true" className="size-5" /></button>}
             <button type="button" aria-label={t("more")} className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--money-muted)]" onClick={() => setSheet({ kind: "more" })}><Ellipsis aria-hidden="true" className="size-5" /></button>
           </div>
         </div>
-        <select id="money-project" className="mt-[5px] min-h-11 w-full rounded-xl border border-[var(--money-input)] bg-[var(--money-card)] px-3 text-base font-semibold" value={projectId} onChange={(event) => changeProject(event.target.value)}>
-          {projects.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-        </select>
+        <Select value={projectId} onValueChange={changeProject}>
+          <SelectTrigger id="money-project" className="mt-[5px] min-h-11 w-full rounded-xl border-[var(--money-input)] bg-[var(--money-card)] px-3 text-base font-semibold"><SelectValue /></SelectTrigger>
+          <SelectContent>{projects.map((entry) => <SelectItem key={entry.id} value={entry.id} className="min-h-11">{entry.name}</SelectItem>)}</SelectContent>
+        </Select>
         <div role="status" className="my-1.5 text-[13px] text-[var(--money-green)]">{state === "error" ? <span className="text-[var(--money-red)]">{t("loadFailed")} <button type="button" className="underline" onClick={() => void load(projectId)}>{t("retry")}</button></span> : message}</div>
 
         <section className={card} aria-busy={state === "loading"} data-money-summary="">
@@ -171,7 +174,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
         </div>
         <div className="min-w-0">
         {budgetTab && <>
-          <div className="flex items-center gap-2.5"><h2 className="flex-1 text-[15px] font-semibold">{t("budgetByCategory")}</h2>
+          <div className="flex items-center gap-2.5 lg:h-11"><h2 className="flex-1 text-[15px] font-semibold">{t("budgetByCategory")}</h2>
             {recordable && <button type="button" className={link} onClick={() => setSheet({ kind: "plan" })}>{t("editPlan")}</button>}</div>
           <div className={cn(card, "p-[15px]")}>
             {categories.length ? categories.map((entry) => { const over = overBy(entry.spentCents, entry.plannedCents); return <div key={entry.category} className="mb-[13px] last:mb-0">
@@ -183,12 +186,9 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
         </>}
 
         {manage ? <>
-          <div className="flex items-center gap-2.5"><h2 ref={transactionsHeading} tabIndex={-1} className="flex-1 text-[15px] font-semibold outline-none">{t("transactions")}</h2>
+          <div className={cn("flex items-center gap-2.5", !budgetTab && "lg:h-11")}><h2 ref={transactionsHeading} tabIndex={-1} className="flex-1 text-[15px] font-semibold outline-none">{t("transactions")}</h2>
             <button type="button" className={link} onClick={otherView}>{budgetTab ? t("viewFinance") : t("viewBudget")}</button></div>
-          <div role="group" aria-label={t("filters.label")} className="my-2.5 flex gap-1.5">
-            {moneyFilters.map((value) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}
-              className={cn("min-h-11 rounded-[18px] border-0 bg-transparent px-[13px] text-[13px] font-semibold text-[var(--money-muted)]", filter === value && "bg-[var(--money-chip)] text-[var(--money-text)]")}>{t(`filters.${value}`)}</button>)}
-          </div>
+          <ChipRow label={t("filters.label")} labelHidden className="mx-0 my-2.5 px-0" chips={moneyFilters.map((value) => ({ id: value, label: t(`filters.${value}`), active: filter === value, onSelect: () => setFilter(value) }))} />
           <div className={card} data-money-list="">
             {rows.length ? rows.map((row) => { const gain = isIncome(row) && BigInt(row.amountCents) > 0n, tone = gain ? "text-[var(--money-green)]" : "text-[var(--money-red)]";
               return <button key={row.id} type="button" onClick={() => setSheet({ kind: "detail", row })}

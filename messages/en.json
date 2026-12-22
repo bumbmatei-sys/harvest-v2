@@ -13380,6 +13380,7 @@
   "Ledger": {
     "recordGift": "Record gift",
     "byProject": "By project",
+    "newProject": "New project",
     "title": "Income and expenses",
     "moneyIn": "+{amount}",
     "search": "Search entries",

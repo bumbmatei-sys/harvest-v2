@@ -45,7 +45,7 @@ const tabs: readonly Tab[] = ["all", "income", "expense"];
  * PhoneListHead orders the search with More and add, the type pills with the filter button, the filter chips and the count, then the totals and the
  * rows by day.
  */
-export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[] }) {
+export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = false }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; /** campaigns:write: "New project" is offered while there is none. */ canCreateProject?: boolean }) {
   const t = useTranslations("Ledger"), g = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale(), request = useRequest();
   const api = `/api/workspaces/${tenantId}/giving/ledger`;
   const [filters, setFilters] = useState<LedgerFilters>({});
@@ -165,6 +165,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
         <div className="hidden lg:contents">
           {campaigns.length > 0 && <Button variant="ghost" asChild><Link href={`/workspaces/${tenantId}/giving/ledger?view=projects`} data-ledger-projects=""><FolderKanban aria-hidden="true" />{t("byProject")}</Link></Button>}
           {exportButton}
+          {campaigns.length === 0 && canCreateProject && <Button variant="ghost" asChild><Link href={`/workspaces/${tenantId}/campaigns/new`}><FolderKanban aria-hidden="true" />{t("newProject")}</Link></Button>}
           <Button variant="outline" asChild><Link href={`/workspaces/${tenantId}/giving/gifts?create=gift`}><Heart aria-hidden="true" />{t("recordGift")}</Link></Button>
           {addButton}</div>
         <PhoneMoreSheet title={t("title")} label={t("moreActions")} className="[[data-unified-phone]_&]:lg:hidden" actions={[

@@ -62,6 +62,14 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   expect(finance).toEqual(["$3,300", "$1,590", "$10,000", "$8,410"]);
   await expect(page.locator("[data-money-list] button")).toHaveCount(4);
   await audit(page, "finance-1440", false);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await audit(page, "finance-1280", false);
+  // The open tab's focus frame, seen whole.
+  await page.getByRole("tab", { name: "Finance" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await page.screenshot({ path: "test-results/money-shots/finance-1280-tab-focus.png", clip: { x: 272, y: 60, width: 500, height: 160 } });
+  await page.setViewportSize({ width: 1440, height: 1400 });
   // Wide screens use their width: the totals sit beside the transactions, and the record actions are in the page header.
   const summary = (await page.locator("[data-money-summary]:visible").boundingBox())!, list = (await page.locator("[data-money-list]:visible").boundingBox())!;
   expect(list.x).toBeGreaterThan(summary.x + summary.width);

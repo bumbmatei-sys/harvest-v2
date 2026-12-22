@@ -265,6 +265,7 @@ test("finance on a wide screen: income and no project still shows the balance an
   await expect(page.locator("main [data-phone-more]")).toBeHidden();
   // No project yet: nothing to view by project.
   await expect(page.locator("[data-ledger-projects]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New project" })).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/new`);
   await audit(page, "finance-no-project-1440", false);
   // The other giving pages use the width too, with no card around the page.
   await page.goto(`/workspaces/${tenant}/giving/fundraising`);
@@ -280,6 +281,20 @@ test("finance on a wide screen: income and no project still shows the balance an
   await page.reload();
   await page.locator("[data-ledger-projects]").click();
   await expect(page.locator("[data-money-screen]")).toBeVisible();
+});
+
+test("finance on a wide screen: an empty ministry shows its ledger, not a project prompt", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the earlier menu keeps the project screen");
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Hope Chapel", audience: "church" })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/giving/ledger`);
+  await expect(page.getByText("No entries yet").locator("visible=true")).toBeVisible();
+  await expect(page.locator("[data-money-screen]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New project" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Record gift" })).toBeVisible();
+  await audit(page, "finance-empty-1280", false);
 });
 
 test("ledger: no entries shows the shared empty state and no charts", async ({ page }) => {
