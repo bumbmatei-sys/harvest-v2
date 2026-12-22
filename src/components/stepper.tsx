@@ -46,7 +46,7 @@ export function Stepper({ steps, current, label, layout = "wizard", linear, onSe
             className={cn("-m-2 flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", step.disabled && "cursor-not-allowed opacity-60")}>
             <Indicator index={index} state={state} done={done} /><span className="sr-only">{step.label}</span>{status(state, done)}
           </button>
-          {index < steps.length - 1 && <span aria-hidden="true" className={cn("mx-2 h-px flex-1", done ? "bg-step-done" : "bg-border")} />}
+          {index < steps.length - 1 && <span aria-hidden="true" className={cn("h-px flex-1", steps.length > 6 ? "mx-1" : "mx-2", done ? "bg-step-done" : "bg-border")} />}
         </li>;
       })}
     </ol>

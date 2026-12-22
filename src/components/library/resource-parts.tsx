@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { useFormatter } from "next-intl";
 import { FileAudio, FileImage, FileText, FileVideo } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
-import { fileSize } from "@/lib/catalog";
+import { fileSizeFormat } from "@/lib/catalog";
 import type { MyResource } from "@/lib/my-resources";
 import { offlineSupported } from "@/lib/offline-files";
 
@@ -19,7 +19,7 @@ export function ResourceIcon({ resource, className }: { resource: Pick<MyResourc
 
 export function useSizeText() {
   const format = useFormatter();
-  return (size: number) => { const { value, unit } = fileSize(size); return format.number(value, { style: "unit", unit, unitDisplay: "short" }); };
+  return (size: number) => format.number(...fileSizeFormat(size));
 }
 
 /**

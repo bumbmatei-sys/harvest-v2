@@ -775,9 +775,6 @@
   "EditorMode": {
     "editing": "Editing {title}",
     "backTo": "Back to {label}",
-    "stepOf": "Step {current} of {total}",
-    "stepBarLabel": "Step {current} of {total}: {label}. Show all steps",
-    "allSteps": "All steps",
     "stepDone": "Done",
     "stepAttention": "Needs attention",
     "stepTodo": "Not started",
@@ -8052,10 +8049,21 @@
     "more": "More",
     "connect": "Connect your calendar",
     "today": "Today",
-    "previous": { "month": "Previous month", "week": "Previous week" },
-    "next": { "month": "Next month", "week": "Next week" },
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week"
+    },
     "filter": "Show",
-    "kinds": { "all": "All", "event": "Events", "task": "Tasks", "post": "Posts" },
+    "kinds": {
+      "all": "All",
+      "event": "Events",
+      "task": "Tasks",
+      "post": "Posts"
+    },
     "view": "View",
     "month": "Month",
     "week": "Week",
@@ -10992,6 +11000,10 @@
       "remove": "Remove {name}",
       "add": "Add {name}",
       "addShort": "Add",
+      "actions": "Actions for {name}",
+      "moveUpShort": "Move up",
+      "moveDownShort": "Move down",
+      "removeShort": "Remove",
       "problems": {
         "type": "Choose a JPEG, PNG, WebP, PDF or text file up to the size limit.",
         "rejected": "The file was rejected and cannot be used.",

@@ -67,7 +67,11 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const shown = displayPrice(landing.price), photoSrc = `/api/catalog/${slug}/photo`;
   const paid = shown !== null, price = shown?.price ?? t("free"), oldPrice = shown?.oldPrice ?? null, saleEndsAt = shown?.saleEndsAt ?? null;
   const featured = landing.reviews.find((review) => review.body) ?? null;
-  const cta = landing.cta.label || l(paid ? "seeOptions" : "getIt");
+  const p = await getTranslations("CatalogPhone");
+  // Someone who has it is not offered it again: the page's two buttons continue the course or go to the files.
+  const done = content && kind === "course" ? progressOf(slug, content.lessons, content.completed ?? []) : null;
+  const cta = done ? p(done.started ? "continue" : "open") : content ? t("download") : landing.cta.label || l(paid ? "seeOptions" : "getIt");
+  const ctaHref = done ? done.href : content ? "#catalog-files" : "#buy";
   const action = content
     ? kind === "course"
       ? <CourseProgress slug={slug} lessons={content.lessons} completed={content.completed ?? []} />
@@ -77,7 +81,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const brand = (await getTranslations("Invitations"))("personalBrand");
   const reviewForm = landing.viewer.canReview || landing.viewer.review ? <ReviewForm slug={slug} initial={landing.viewer.review} signInHref={null} /> : !session ? <ReviewForm slug={slug} initial={null} signInHref={signIn} /> : undefined;
   const page = <div className="space-y-16" data-slot="catalog-landing">
-    <LandingHero landing={landing} kind={kind} cta={cta} compact={Boolean(base)} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
+    <LandingHero landing={landing} kind={kind} cta={cta} ctaHref={ctaHref} compact={Boolean(base)} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10">
       {landing.body && <section aria-labelledby="landing-text" className="min-w-0 space-y-4">
         <h2 id="landing-text" className="text-2xl font-semibold tracking-tight">{l("salesText", { kind: kind === "course" ? "course" : "download" })}</h2>
@@ -86,7 +90,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       {/* On wide screens the box takes no height in the grid (so the text rows keep their own height) and stays in view while the text scrolls. */}
       <aside className="min-w-0 lg:relative lg:col-start-2 lg:row-span-6 lg:row-start-1">
         <div className="lg:absolute lg:inset-0"><div className="lg:sticky lg:top-6">
-          <LandingBuyBox title={landing.title} price={price} oldPrice={oldPrice} saleEndsAt={saleEndsAt} paid={paid} action={action} featured={featured}
+          <LandingBuyBox title={landing.title} price={price} oldPrice={oldPrice} saleEndsAt={saleEndsAt} paid={paid && !content} action={action} featured={featured}
             included={landing.included} host={landing.host} />
         </div></div>
       </aside>
@@ -99,12 +103,11 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
         photoSrc={landing.about.photo ? photoSrc : null} host={landing.host} /></div>}
       {landing.faq.length > 0 && <div className="min-w-0"><LandingFaq faqs={landing.faq} /></div>}
     </div>
-    <LandingCta quote={landing.cta.quote || landing.title} priceLine={oldPrice ? l("cta.sale", { price, old: oldPrice }) : price} label={cta} href="#buy" />
+    <LandingCta quote={landing.cta.quote || landing.title} priceLine={content ? t(kind === "course" ? "enrolled" : "owned") : oldPrice ? l("cta.sale", { price, old: oldPrice }) : price} label={cta} href={ctaHref} />
   </div>;
   // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
   if (base) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
   // Phones (FA-5, founder 11 Dec 2026): the compact full-screen product page of the free app's prototype, with no top pill, dock or site footer; from 1024px the landing.
-  const p = await getTranslations("CatalogPhone");
   const data: PhoneProductData = { kind, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
     creatorHref: landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
     price, oldPrice, priceNote: paid ? (content ? "" : l("buy.checkoutSoon")) : "", included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
@@ -112,7 +115,6 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       ...(landing.stats.files > 0 ? [l("meta.files", { count: landing.stats.files })] : [])] };
   // The footer keeps the page's existing access step: a course the person has continues, a download they have lists its files above, a free item enrols or
   // gets (or signs in first), and a priced item keeps its turned-off Buy now (checkout stays off).
-  const done = content && kind === "course" ? progressOf(slug, content.lessons, content.completed ?? []) : null;
   const phoneAction = done
     ? <Button asChild className="min-h-11 w-full"><Link href={done.href}><BookOpen aria-hidden="true" />{p(done.started ? "continue" : "open")}</Link></Button>
     : content ? <p className="text-sm text-muted-foreground">{t("owned")}</p>

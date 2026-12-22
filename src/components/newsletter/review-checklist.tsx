@@ -79,9 +79,9 @@ export function ReviewChecklist({ title, status, blocking, progressLabel, items 
                   </p>
                 </div>
                 {!done && item.fix && (item.fix.href
-                  ? <Button asChild size="sm" variant={current ? "default" : "outline"} className="min-h-11" data-fix={item.id}>
+                  ? <Button asChild size="sm" variant={current ? "default" : "ghost"} className="min-h-11" data-fix={item.id}>
                     <Link href={item.fix.href}>{item.fix.label}<ChevronRight data-icon="inline-end" aria-hidden="true" /></Link></Button>
-                  : <Button type="button" size="sm" variant={current ? "default" : "outline"} className="min-h-11" data-fix={item.id} onClick={item.fix.onFix}>
+                  : <Button type="button" size="sm" variant={current ? "default" : "ghost"} className="min-h-11" data-fix={item.id} onClick={item.fix.onFix}>
                     {item.fix.label}
                     <ChevronRight data-icon="inline-end" aria-hidden="true" />
                   </Button>)}

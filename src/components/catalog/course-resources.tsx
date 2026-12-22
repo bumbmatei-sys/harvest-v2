@@ -28,7 +28,7 @@ import { ResourcesEmpty } from "@/components/catalog/resources-empty";
 import { FileViewer } from "@/components/files/file-viewer";
 import { ResourceIcon } from "@/components/library/resource-parts";
 import { useRequest } from "@/hooks/use-request";
-import { fileSize } from "@/lib/catalog";
+import { fileSizeFormat } from "@/lib/catalog";
 
 export type CourseResource = { lessonId: string; lessonTitle: string; fileId: string; name: string; mime: string; size: number; downloadHref: string };
 type Loaded = { items: CourseResource[]; at: number };
@@ -61,7 +61,7 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
   }, [load]);
 
   const items = loaded?.items.filter((file) => !lessonId || file.lessonId === lessonId) ?? [];
-  const size = (file: CourseResource) => { const { value, unit } = fileSize(file.size); return format.number(value, { style: "unit", unit, unitDisplay: "short" }); };
+  const size = (file: CourseResource) => format.number(...fileSizeFormat(file.size));
   /** The file's bytes for the in-app viewer, through its signed link (fetched again when older than `freshFor`). */
   async function bytes(file: CourseResource) {
     const current = loaded && clock() - loaded.at < freshFor ? loaded : await load();

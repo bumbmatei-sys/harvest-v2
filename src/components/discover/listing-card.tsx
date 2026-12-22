@@ -52,7 +52,9 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
  * fallback unless a cover URL is given, the tags come from the listing's type, category and joining route, and the price is Free or Paid unless a price is given. The title covers
  * the card as its link to the public page; Quick look and Report sit in the menu on the cover. A surface with its own next step passes `action` instead of the card link.
  */
-export function ListingCard({ item, onQuickLook, onReport, status, action, headingLevel = 3, className }: { item: ListingCardItem; onQuickLook?: () => void; onReport?: () => void;
+export function ListingCard({ item, onQuickLook, onReport, status, action, coverFallback, headingLevel = 3, className }: { item: ListingCardItem; onQuickLook?: () => void; onReport?: () => void;
+  /** Drawn in the cover's place when there is no image, instead of the gradient (the person's own courses and products use the catalogue's type art). */
+  coverFallback?: React.ReactNode;
   /** Extra badges among the tags, such as the viewer's enrolled state on a community shelf. */
   status?: React.ReactNode;
   /** Replaces the whole-card link, for a surface with its own next step (the community classroom and products shelf, the link in bio catalogue). */
@@ -69,7 +71,7 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, headi
         {item.coverUrl
           // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
           ? <img src={item.coverUrl} alt="" className="size-full object-cover" loading="lazy" data-listing-cover />
-          : <ListingCoverFallback item={item} />}
+          : coverFallback ?? <ListingCoverFallback item={item} />}
 
         <Badge className="absolute top-3 left-3 z-10">{t(`typeNames.${item.type}`)}</Badge>
 
