@@ -91,7 +91,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
             <ContactActions email={value("email")} phone={value("phone")} />
           </div>
         </div>
-        {can(workspace.role, "contacts:merge") && <div data-record-overview className="phone-page:w-full phone-page:[&>*]:w-full"><MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} /></div>}
+        {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu />}
       </RecordHeader>
       <PhoneContactActions email={value("email")} phone={value("phone")} note={can(workspace.role, "notes:write")} />
       <PersonPhoneActions tenantId={tenantId} person={{ id: contact.id, label: contact.name }} followUp={can(workspace.role, "tasks:write")} gift={fundraisingEnabled() && can(workspace.role, "giving:record")} />
