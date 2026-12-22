@@ -57,6 +57,9 @@ test("Connect: chats across communities, chips, new chat, and a row opens the co
     await page.goto("/account/connect");
     const rows = page.getByTestId("chat-row"), chips = page.getByRole("navigation", { name: "Chat filters" });
     await expect(page.getByRole("button", { name: "Chats", exact: true })).toBeVisible();
+    // The header names the screen.
+    await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Connect");
+    await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toBeVisible();
     await expect(rows.filter({ hasText: "Ruth Lane" })).toContainText("I saved the lesson for you.");
     await expect(rows.filter({ hasText: "General" })).toContainText("in Young Adults");
     await expect(page.getByTestId("unread-badge")).toHaveCount(2);
