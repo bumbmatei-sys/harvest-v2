@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { preferredLanguages } from "../i18n/locale";
 import towns from "./map-cities.json";
 
 /**
@@ -29,7 +30,9 @@ function countryCode(country: string, locale: string): string | undefined {
   return aliases[wanted];
 }
 
-const input = z.object({ city: z.string().max(100), country: z.string().max(100), locale: z.enum(["en"]).or(z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/)).default("en") });
+// Only the app's own languages: each one read is kept, so the address must not choose how many there are.
+const language = z.enum(preferredLanguages).catch("en");
+const input = z.object({ city: z.string().max(100), country: z.string().max(100), locale: z.string().max(20).default("en").transform((value) => language.parse(value.split("-")[0])) });
 
 export function placeFor(raw: unknown): Place | null {
   const { city, country, locale } = input.parse(raw);

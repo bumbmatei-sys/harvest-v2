@@ -1993,3 +1993,9 @@ Map data: no outside map service or key (founder, 22 Dec 2026, replacing the fir
 ### U06 minister profile (22 Dec 2026)
 
 No new kit item. `/account/minister` follows the personal profile page (`PublicFrame`, `AccountPhoneHeader`). `src/components/ministers/minister-profile-form.tsx` composes `ui/card`, `radio-group`, `switch`, `checkbox`, `field`, `input`, `textarea`, `native-select`, `toggle-group` (filled), `dialog` (full screen on a phone), `alert`, `button` and the shared `ConfirmDialog`. `minister-card.tsx` (the preview, later the directory detail) composes `ui/avatar` and `ui/badge`.
+
+### Credits for the About Harvest screen: maps
+
+- "© OpenStreetMap contributors" (ODbL), also shown on every map.
+- "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
+- **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.

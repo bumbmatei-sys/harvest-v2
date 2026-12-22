@@ -106,8 +106,8 @@ for (const scheme of ["light", "dark"] as const) {
     await page.screenshot({ path: `${shots}/map-pin-picker-1440-${scheme}.png`, animations: "disabled" });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(fonts.filter((status) => status !== 200)).toEqual([]);
-    // The tapped spot (south-east of the town's middle) is what gets saved.
-    await page.waitForTimeout(400);
+    // The tapped spot (south-east of the town's middle) is what gets saved, even when Save follows at once.
+    await tapBeside(page, 40, 20);
     await save(page).click();
     await expect.poll(async () => (await pinOf(page, tenant))[0]).not.toBeNull();
     const [latitude, longitude] = await pinOf(page, tenant);

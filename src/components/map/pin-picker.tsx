@@ -32,7 +32,13 @@ function PinEvents({ target, onMove, onPlace }: { target: View | null; onMove: (
       onMove({ latitude: lat, longitude: lng, zoom: map.getZoom() });
       if (event.originalEvent) onPlace();
     };
-    const tap = (event: { lngLat: { lat: number; lng: number } }) => { onPlace(); map.easeTo({ center: event.lngLat, duration: 300 }); };
+    const tap = (event: { lngLat: { wrap: () => { lat: number; lng: number } } }) => {
+      // The tapped spot counts at once: saving while the map is still moving saves it, not the old middle.
+      const { lat, lng } = event.lngLat.wrap();
+      onPlace();
+      onMove({ latitude: lat, longitude: lng, zoom: map.getZoom() });
+      map.easeTo({ center: [lng, lat], duration: 300 });
+    };
     map.on("moveend", moved);
     map.on("click", tap);
     return () => { map.off("moveend", moved); map.off("click", tap); };

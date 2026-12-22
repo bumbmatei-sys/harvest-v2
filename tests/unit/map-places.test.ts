@@ -13,6 +13,12 @@ describe("where the pin screen opens", () => {
     expect(placeFor({ city: "Brasov", country: "România", locale: "ro" })).toMatchObject({ zoom: 14 });
     expect(placeFor({ city: "Boston", country: "USA" })).toMatchObject({ zoom: 14 });
   });
+  it("reads names only in the app's own languages, anything else as English", () => {
+    const spied = vi.spyOn(Intl, "DisplayNames");
+    for (const locale of ["aa", "bb-BB", "zz", "not a locale", "ro-RO"]) expect(placeFor({ city: "Valletta", country: "Malta", locale })).toMatchObject({ zoom: 14 });
+    for (const [languages] of spied.mock.calls) expect(["en", "ro", "de", "es", "fr", "pt", "sw"]).toContain((languages as string[])[0]);
+    spied.mockRestore();
+  });
   it("falls back to the country, then to nothing", () => {
     expect(placeFor({ city: "Exampleton", country: "Malta" })).toMatchObject({ zoom: 5 });
     expect(placeFor({ city: "Exampleton", country: "Testland" })).toBeNull();
