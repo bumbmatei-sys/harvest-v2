@@ -159,7 +159,7 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   const onPhone = anon.locator("[data-discover-phone]:visible");
   await expect(onPhone.locator('[data-discover-row="community"]')).toContainText("Grace Bible Study");
   await expect(onPhone.locator('[data-discover-row="course"]')).toContainText("Foundations of Prayer");
-  await expect(onPhone.locator('[data-discover-row="course"]')).toContainText("Free");
+  await expect(onPhone.locator('[data-discover-row="course"]')).toContainText("Six weeks on how to pray.");
   await expect(anon.locator("[data-discover-desktop]")).toBeHidden();
   await anon.setViewportSize({ width: 1280, height: 900 });
 

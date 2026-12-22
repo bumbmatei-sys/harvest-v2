@@ -8,7 +8,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
-// Phone Discover (missing-screens reference, Personal → Discover): grouped Churches, Serving, Courses, Events and Communities under search, ••• and chips.
+// Phone Discover (missing-screens reference, Personal → Discover): grouped Courses, Communities and Events under search, ••• and chips.
 // Made-up data only; verification and review are ops steps on the privileged connection. Screenshots go to R5_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -64,7 +64,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
       await admin.decide("community", made.id, "approve");
       communities.push({ id: made.id, slug });
     }
-    for (const title of ["Foundations of Faith", "Learning to pray"]) {
+    for (const title of ["Reading the Gospels", "Learning to pray"]) {
       const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: title }] }] };
       const course = await (await owner.request.post(`/api/workspaces/${tenant}/catalog`, { headers, data: { kind: "course", slug: `disc-${randomUUID().slice(0, 8)}`, title: `${title} ${suffix}`, summary: "Short lessons.", visibility: "listed",
         sections: [{ title: "Week one", lessons: [{ title: "Start", body, published: true }] }] } })).json() as { id: string; version: number };
@@ -95,21 +95,26 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await page.goto("/discover");
     const discover = page.locator("[data-discover-phone]:visible"), chips = discover.getByRole("navigation", { name: "Type" });
     await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Discover");
-    await expect(chips.getByRole("link")).toHaveText(["All", "Churches", "Serving", "Courses", "Events", "Communities", "Products"]);
-    for (const id of ["churches", "serving", "course", "events", "community"]) await expect(discover.locator(`[data-discover-row="${id}"]`).first()).toBeVisible();
-    await expect(discover.getByRole("link", { name: "View all churches" })).toHaveAttribute("href", "/account/churches");
+    await expect(chips.getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products", "Events"]);
+    for (const id of ["course", "community", "events"]) await expect(discover.locator(`[data-discover-row="${id}"]`).first()).toBeVisible();
+    // No church, serving or minister is part of Discover, and none of it is sent to the phone (the second church has no listings of its own).
+    const sent = await (await page.request.get("/discover")).text();
+    for (const secret of [owners[1].name, "Welcome team", "Sunday welcome", "/account/serving", "/account/churches"]) expect(sent, secret).not.toContain(secret);
+    // The chips are the list screens' small ones, so all five fit at 390.
+    expect((await chips.getByRole("link", { name: "Courses" }).boundingBox())!.height).toBeLessThanOrEqual(33);
+    await expect(chips.getByRole("link", { name: "Events" })).toBeInViewport({ ratio: 1 });
     await audit(page, "discover-all");
 
     // A chip shows its group alone.
-    await chips.getByRole("link", { name: "Churches" }).click();
-    await expect(page).toHaveURL(/section=churches/);
-    await expect(discover.locator("[data-discover-row]")).toHaveCount(2);
+    await chips.getByRole("link", { name: "Events" }).click();
+    await expect(page).toHaveURL(/section=events/);
+    await expect(discover.locator("[data-discover-row]")).toHaveCount(1);
     await chips.getByRole("link", { name: "Courses" }).click();
     await expect(page).toHaveURL(/type=course/);
     await expect(discover.locator('[data-discover-row="course"]')).toHaveCount(2);
     await chips.getByRole("link", { name: "All" }).click();
     await expect(page).toHaveURL(/\/discover$/);
-    await expect(discover.locator('[data-discover-row="churches"]').first()).toBeVisible();
+    await expect(discover.locator('[data-discover-row="events"]')).toBeVisible();
 
     // ••• keeps Filters and Saved.
     await discover.locator("[data-phone-more]").click();
@@ -121,30 +126,44 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await page.getByLabel("Price").selectOption("1");
     await page.getByRole("button", { name: "Show results" }).click();
     await expect(page).toHaveURL(/free=1/);
-    await expect(discover.locator('[data-discover-row="churches"]')).toHaveCount(0);
+    await expect(discover.locator('[data-discover-row="events"]')).toHaveCount(0);
     await discover.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(page).not.toHaveURL(/free=1/);
-    await expect(discover.locator('[data-discover-row="churches"]').first()).toBeVisible();
+
+    // Saved (or a listing filter) turned on inside Events shows the saved listings, not "No results".
+    const save = discover.locator('[data-discover-row="course"] [data-discover-save]').first();
+    const stored = page.waitForResponse((response) => response.url().includes("/api/discover/saves") && response.request().method() !== "GET");
+    await save.click();
+    expect((await stored).ok()).toBe(true);
+    await chips.getByRole("link", { name: "Events" }).click();
+    await expect(page).toHaveURL(/section=events/);
+    await discover.locator("[data-phone-more]").click();
+    await page.getByRole("dialog", { name: "View options" }).getByRole("button", { name: "Show saved discoveries" }).click();
+    await expect(page).toHaveURL(/saved=1/);
+    await expect(discover.locator('[data-discover-row="course"]')).toHaveCount(1);
+    await discover.getByRole("button", { name: "Clear", exact: true }).click();
 
     // Search narrows every group.
-    await discover.getByRole("searchbox", { name: "Search Discover" }).fill("Hope");
+    await page.goto("/discover");
+    await discover.getByRole("searchbox", { name: "Search Discover" }).fill("Gospels");
     await discover.getByRole("searchbox", { name: "Search Discover" }).press("Enter");
-    await expect(page).toHaveURL(/q=Hope/);
-    await expect(discover.locator('[data-discover-row="churches"]')).toHaveCount(1);
+    await expect(page).toHaveURL(/q=Gospels/);
+    await expect(discover.locator('[data-discover-row="course"]')).toHaveCount(1);
     await discover.getByRole("button", { name: "Clear search" }).click();
 
-    // An open shift and a church open their own sheets.
-    await discover.locator('[data-discover-row="serving"] a').first().click();
-    await expect(page.locator("[data-serving-detail]")).toContainText("Welcome team");
-    await page.goto("/discover?section=churches");
-    await discover.locator('[data-discover-row="churches"] a').filter({ hasText: owners[1].name }).click();
-    await expect(page.locator("[data-church-detail]")).toContainText(owners[1].name);
+    // The dock's Discover is a compass, and the app Search lists no churches or serving.
+    await page.goto("/account/welcome");
+    await page.locator("[data-phone-search]:visible").first().click();
+    const search = page.locator("[data-phone-search-menu]");
+    await expect(search).toBeVisible();
+    await expect(search.locator('a[href^="/account/churches"], a[href^="/account/serving"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
     // A visitor sees the public sections only.
     const anon = await context.newPage();
     await anon.goto("/discover");
     const open = anon.locator("[data-discover-phone]:visible");
-    await expect(open.getByRole("navigation", { name: "Type" }).getByRole("link")).toHaveText(["All", "Churches", "Courses", "Communities", "Products"]);
+    await expect(open.getByRole("navigation", { name: "Type" }).getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products"]);
     await audit(anon, "discover-visitor");
   } finally { await context.close(); await admin.end(); }
 });

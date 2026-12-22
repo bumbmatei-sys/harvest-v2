@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 
 /** The signed-in person's own volunteer shifts across their ministries, read from the ministries' rosters (no personal serving data of its own). */
-export default async function MyServing({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
-  const session = await pageSession("personal"), db = getDb(), { open: asked } = await searchParams;
+export default async function MyServing() {
+  const session = await pageSession("personal"), db = getDb();
   const [shifts, open, create] = await Promise.all([listPersonalServing(db, session.user.id), listOpenShifts(db, session.user.id), freeCreateOptions(db, session.user.id)]);
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "serving", signedIn: true, name: session.user.name, returnTo: "/account/serving", create, title: (await getTranslations("MyServing"))("title") };
   const brand = (await getTranslations("Invitations"))("personalBrand");
@@ -24,6 +24,6 @@ export default async function MyServing({ searchParams }: { searchParams: Promis
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <ServingScreen shifts={shifts.map(iso)} open={open.map(iso)} show={typeof asked === "string" ? asked : undefined} />
+    <ServingScreen shifts={shifts.map(iso)} open={open.map(iso)} />
   </DiscoverFrame>;
 }

@@ -30,14 +30,14 @@ type OpenShift = Omit<Awaited<ReturnType<typeof listOpenShifts>>[number], keyof 
  * with All and Weekend chips, a search and a detail sheet (sign up, or ask not to serve, which the ministry answers). The reference's public opportunities, Interested and bookmark controls have no feature behind them and are left out. Times are shown in the
  * ministry's time zone.
  */
-export function ServingScreen({ shifts, open, show }: { shifts: Shift[]; open: OpenShift[]; /** An open shift to show at once (a link from Discover). */ show?: string }) {
+export function ServingScreen({ shifts, open }: { shifts: Shift[]; open: OpenShift[] }) {
   const router = useRouter(), request = useRequest(), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const roster = useTranslations("Volunteers");
   // The open shift the sheet shows stays on screen (with its message) even when a refresh takes it off the list.
   const [picked, setPicked] = useState<Shift | OpenShift | null>(null);
   const t = useTranslations("MyServing"), shell = useTranslations("ComponentsAppShell"), format = useFormatter();
   const [folded, setFolded] = useState({ coming: false, past: false, open: false });
-  const [filter, setFilter] = useState<"all" | "weekend">("all"), [text, setText] = useState(""), [openId, setOpenId] = useState<string | null>(show ?? null);
+  const [filter, setFilter] = useState<"all" | "weekend">("all"), [text, setText] = useState(""), [openId, setOpenId] = useState<string | null>(null);
   const day = (shift: Shift | OpenShift) => format.dateTime(new Date(shift.startsAt), { weekday: "short", day: "numeric", month: "short", timeZone: shift.timeZone });
   const time = (iso: string, timeZone: string) => format.dateTime(new Date(iso), { hour: "numeric", minute: "2-digit", timeZone });
   const weekend = (shift: Shift | OpenShift) => /^S/.test(new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: shift.timeZone }).format(new Date(shift.startsAt)));

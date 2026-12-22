@@ -23,10 +23,10 @@ const times = (church: PersonalChurch) => church.locations.flatMap((location) =>
  * Churches (navigation reference, Personal → Churches): the verified directory as a list with All and Following chips, a search, a detail sheet and a Follow button.
  * The directory has no coordinates or language, so there is no distance and no language chip. Following is the person's own (`/api/account/churches`).
  */
-export function ChurchesScreen({ initial, show }: { initial: PersonalChurch[]; /** A church to show at once (a link from Discover). */ show?: string }) {
+export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
   const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell");
   const [churches, setChurches] = useState(initial), [filter, setFilter] = useState<"all" | "following">("all"), [text, setText] = useState("");
-  const [openId, setOpenId] = useState<string | null>(show ?? null), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const wanted = text.trim().toLocaleLowerCase();
   const shown = churches.filter((church) => (filter === "all" || church.following)
     && (!wanted || [church.name, ...church.locations.flatMap((location) => [location.city, location.region ?? ""])].some((value) => value.toLocaleLowerCase().includes(wanted))));

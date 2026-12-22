@@ -1,4 +1,4 @@
-/** Harvest-owned screen composition (missing-screens reference, Personal → Discover): the tables12 search InputGroup, the shared PhoneMoreSheet, ChipRow, HomeGroup and PhoneItemList with app tiles. No new kit code; notes in docs/ui-sources.md. */
+/** Harvest-owned screen composition (missing-screens reference, Personal → Discover): the tables12 search InputGroup, the shared PhoneMoreSheet, ChipRow, HomeGroup and PhoneItemList with app tiles. Courses, communities, products and events only. No new kit code; notes in docs/ui-sources.md. */
 "use client";
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -22,39 +22,38 @@ import type { DiscoverPage } from "./discover-browser";
 import { SaveToggle, useSaveControl, type DiscoverRowItem } from "./discover-rows";
 import { FilterPopover } from "./filter-popover";
 
-/** A row of a section that is not a listing (a church, an open shift, an event): its own screen opens it. */
+/** A row of the Events section: it opens the event's own page. */
 export type DiscoverExtraRow = { id: string; title: string; subtitle: string; href: string };
-/** The sections outside the listings, each present only when this person can have it (`undefined` hides the chip and the section). */
-export type DiscoverExtras = { churches?: DiscoverExtraRow[]; serving?: DiscoverExtraRow[]; events?: DiscoverExtraRow[] };
-export type DiscoverSection = "churches" | "serving" | "events";
 
 const listingApp: Record<DiscoverType, string> = { community: "communities", course: "learning", product: "resources" };
-const sectionApp: Record<DiscoverSection, string> = { churches: "churches", serving: "serving", events: "events" };
-/** Where "View all" opens each section's own screen. */
-const sectionScreen: Partial<Record<DiscoverSection, string>> = { churches: "/account/churches", serving: "/account/serving" };
 const onAll = 2;
-/** The reference's group order: Churches, Serving, Courses, Events, Communities, then the store's products (the reference has none). */
-const order = ["churches", "serving", "course", "events", "community", "product"] as const;
+/**
+ * The group and chip order (founder, 22 Dec 2026): Courses, Communities, Coaching, Products, Events. Coaching has no listing type yet, so it has no
+ * chip or group; it takes its place here, after Communities, once there are real coaching listings.
+ */
+const order = ["course", "community", "product", "events"] as const;
+/** Rows without lines inside a group, 60px apart (the title keeps a 44px tap band), starting at the heading's edge. */
+const rows = "divide-y-0 [&_[data-slot=item]]:min-h-[60px] [&_[data-slot=item]]:px-0! [&_[data-slot=item]]:py-1.5";
+const viewAll = "my-2 h-12 w-full rounded-[13px] border border-border bg-muted text-sm font-semibold";
 
-export function DiscoverPhone({ filters, section, pages, extras, signedIn, savedKeys, failed }: {
-  filters: DiscoverFilters; section?: DiscoverSection; /** The first listing page of each type being shown. */ pages: Partial<Record<DiscoverType, DiscoverPage>>;
-  extras: DiscoverExtras; signedIn: boolean; savedKeys: readonly string[]; failed: boolean }) {
+export function DiscoverPhone({ filters, section, pages, events, signedIn, savedKeys, failed }: {
+  filters: DiscoverFilters; section?: "events"; /** The first listing page of each type being shown. */ pages: Partial<Record<DiscoverType, DiscoverPage>>;
+  /** Undefined when there is nothing to read them for, or the read failed. */ events?: DiscoverExtraRow[]; signedIn: boolean; savedKeys: readonly string[]; failed: boolean }) {
   const t = useTranslations("DiscoverScreens"), router = useRouter(), [, start] = useTransition();
-  const hrefFor = (to: DiscoverFilters, part?: DiscoverSection) => { const params = filtersToParams(to); if (part) params.set("section", part); return `/discover?${params}`.replace(/\?$/, ""); };
+  const hrefFor = (to: DiscoverFilters, part?: "events") => { const params = filtersToParams(to); if (part) params.set("section", part); return `/discover?${params}`.replace(/\?$/, ""); };
   const go = (to: DiscoverFilters) => start(() => router.replace(hrefFor(to, section), { scroll: false }));
   const signInHref = `/sign-in?next=${encodeURIComponent(hrefFor(filters, section))}`;
   const { control, failed: saveFailed } = useSaveControl(savedKeys, signedIn, signInHref);
   const [text, setText] = useState(filters.q ?? ""), [filtering, setFiltering] = useState(false), [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const fold = (id: string, open: boolean) => setFolded((now) => { const next = new Set(now); if (open) next.delete(id); else next.add(id); return next; });
-  // Price, category, language and Saved only narrow listings, so the other sections step aside while one is on.
   const listingsOnly = activeFilterCount(filters) > 0 || !!filters.saved;
   const wanted = (filters.q ?? "").toLocaleLowerCase();
-  const matching = (rows: DiscoverExtraRow[]) => rows.filter((row) => !wanted || `${row.title} ${row.subtitle}`.toLocaleLowerCase().includes(wanted));
-  const extra = (id: DiscoverSection) => listingsOnly || filters.type ? undefined : extras[id];
+  const matching = (list: DiscoverExtraRow[]) => list.filter((row) => !wanted || `${row.title} ${row.subtitle}`.toLocaleLowerCase().includes(wanted));
   const chips = [
     { id: "all", label: t("types.all"), active: !filters.type && !section, href: hrefFor({ ...filters, type: undefined }) },
     ...order.flatMap((id): Chip[] => {
-      if (id === "churches" || id === "serving" || id === "events") return extras[id] ? [{ id, label: t(`phone.sections.${id}`), active: section === id, href: hrefFor({ ...filters, type: undefined, category: undefined, language: undefined, free: undefined, saved: undefined }, id) }] : [];
+      // Events come from the person's joined communities, so a visitor has no such chip.
+      if (id === "events") return signedIn ? [{ id, label: t("phone.sections.events"), active: section === id, href: hrefFor({ ...filters, type: undefined, category: undefined, language: undefined, free: undefined, saved: undefined }, id) }] : [];
       return [{ id, label: t(`types.${id}`), active: filters.type === id, href: hrefFor({ ...filters, type: id }) }];
     }),
   ];
@@ -67,16 +66,14 @@ export function DiscoverPhone({ filters, section, pages, extras, signedIn, saved
   ];
   const groups = order.filter((id) => (filters.type ? id === filters.type : section ? id === section : true));
   const shown = groups.map((id) => {
-    if (id === "churches" || id === "serving" || id === "events") {
-      const rows = extra(id);
-      if (!rows) return null;
-      const all = matching(rows), list = section === id ? all : all.slice(0, onAll);
+    if (id === "events") {
+      if (!events) return null;
+      const all = matching(events), list = section === id ? all : all.slice(0, onAll);
       if (!all.length && section !== id) return null;
-      return <HomeGroup key={id} id={`discover-${id}`} title={t(`phone.sections.${id}`)} open={!folded.has(id)} onOpenChange={(open) => fold(id, open)}>
+      return <HomeGroup key={id} id={`discover-${id}`} title={t("phone.sections.events")} open={!folded.has(id)} onOpenChange={(open) => fold(id, open)}>
         {list.length === 0 ? <EmptyState icon={Compass} size="compact" title={t("phone.nothingHere")} />
-          : <PhoneItemList flat label={t(`phone.sections.${id}`)} className="[&_[data-slot=item]]:px-0" items={list.map((row): PhoneItem => ({ id: row.id, icon: <AppTile app={phoneAppPresentation(sectionApp[id])} />, bareIcon: true,
+          : <PhoneItemList flat label={t("phone.sections.events")} className={rows} items={list.map((row): PhoneItem => ({ id: row.id, icon: <AppTile app={phoneAppPresentation("events")} />, bareIcon: true,
             title: row.title, meta: row.subtitle, href: row.href, actions: <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 rtl:rotate-180" />, data: { "data-discover-row": id } }))} />}
-        {sectionScreen[id] && <Button asChild variant="secondary" className="my-2 h-12 w-full rounded-[13px] text-sm font-semibold"><Link href={sectionScreen[id]} prefetch={false}>{t(`phone.viewAll.${id as "churches" | "serving"}`)}</Link></Button>}
       </HomeGroup>;
     }
     const page = pages[id];
@@ -115,8 +112,9 @@ function ListingGroup({ type, page, filters, limit, control, open, onOpenChange,
   const t = useTranslations("DiscoverScreens");
   const [items, setItems] = useState<DiscoverRowItem[]>(page.items), [next, setNext] = useState(page.next), [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
   const title = t(`types.${type}`), list = limit ? items.slice(0, limit) : items;
+  // A course names its price only when it has one; a free one shows its summary (lesson counts wait for the listing to carry them).
   const subtitle = (item: DiscoverRowItem) => type === "community" ? (item.memberCount ? t("members", { count: item.memberCount }) : item.summary ?? "")
-    : listingPrice(item, t("free")) ?? t("paid");
+    : listingPrice(item, type === "course" ? item.summary ?? "" : t("free")) ?? t("paid");
   async function loadMore() {
     if (!next) return;
     setMore("loading");
@@ -130,14 +128,14 @@ function ListingGroup({ type, page, filters, limit, control, open, onOpenChange,
   }
   return <HomeGroup id={`discover-${type}`} title={title} open={open} onOpenChange={onOpenChange} action={undefined}>
     {list.length === 0 ? <EmptyState icon={Compass} size="compact" title={t("phone.nothingHere")} />
-      : <PhoneItemList flat label={title} className="[&_[data-slot=item]]:px-0" items={list.map((item): PhoneItem => ({ id: saveKey(item), bareIcon: true,
+      : <PhoneItemList flat label={title} className={rows} items={list.map((item): PhoneItem => ({ id: saveKey(item), bareIcon: true,
         // A listing with its own picture shows it in the tile's place.
         icon: item.coverUrl
           // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
           ? <img src={item.coverUrl} alt="" loading="lazy" className="size-8 shrink-0 rounded-[9px] object-cover" {...(type === "community" ? { "data-community-picture": "" } : { "data-listing-cover": "" })} />
           : <AppTile app={phoneAppPresentation(listingApp[type])} />,
         title: item.name, meta: subtitle(item), href: publicHref(item), actions: <SaveToggle item={item} control={control} />, data: { "data-discover-row": type } }))} />}
-    {seeAll && items.length > (limit ?? 0) && <Button asChild variant="secondary" className="my-2 h-12 w-full rounded-[13px] text-sm font-semibold"><Link href={seeAll} prefetch={false}>{t(`phone.viewAll.${type}`)}</Link></Button>}
+    {seeAll && items.length > (limit ?? 0) && <Button asChild variant="secondary" className={viewAll}><Link href={seeAll} prefetch={false}>{t(`phone.viewAll.${type}`)}</Link></Button>}
     {!seeAll && more === "failed" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={() => void loadMore()}>{t("retry")}</Button></AlertDescription></Alert>}
     {!seeAll && next && more !== "failed" && <Button type="button" variant="outline" size="responsive" className="my-2 w-full rounded-full" disabled={more === "loading"} onClick={() => void loadMore()}>{more === "loading" ? <><Spinner decorative />{t("loadingMore")}</> : t("loadMore")}</Button>}
   </HomeGroup>;

@@ -7,11 +7,11 @@ import { optionalSession } from "@/server/page-session";
 import { getDb } from "@/db/client";
 import { freeCreateOptions } from "@/server/free-create";
 import { publicReadCharge } from "@/server/public-read-limit";
-import { filtersToParams, parseFilters } from "@/lib/discover-ui";
+import { activeFilterCount, filtersToParams, parseFilters } from "@/lib/discover-ui";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { DiscoverBrowser } from "@/components/discover/discover-browser";
-import { DiscoverPhone, type DiscoverSection } from "@/components/discover/discover-phone";
-import { discoverPhoneSections } from "@/server/discover/phone-sections";
+import { DiscoverPhone } from "@/components/discover/discover-phone";
+import { discoverEventRows } from "@/server/discover/phone-sections";
 import { searchDiscover } from "@/server/discover/public";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { serverNow } from "@/server/event-page";
@@ -50,17 +50,19 @@ export default async function DiscoverPage(props: Props) {
     discover: { hrefs: { all: discoverHref(), community: discoverHref("community"), course: discoverHref("course"), product: discoverHref("product") }, active: filters.type ?? "all" }, create };
   // Phones (missing-screens reference): grouped sections under their own search and chips; the browser below stays for wider screens.
   const unified = unifiedNavEnabled();
-  const section = !filters.type && (["churches", "serving", "events"] as const).find((id) => id === (query as { section?: string }).section) as DiscoverSection | undefined;
+  // Price, category, language and Saved narrow listings only, so the Events section steps aside while one is on.
+  const listingFilters = activeFilterCount(filters) > 0 || !!filters.saved;
+  const section = !filters.type && !listingFilters && (query as { section?: string }).section === "events" ? "events" as const : undefined;
   const typed = filters.type ? [filters.type] : discoverTypes;
   const pages = unified && !limited && !section ? Object.fromEntries(await Promise.all(typed.map(async (type) => [type,
     filters.type ? initial : await searchDiscover(getDb(), filtersToParams({ ...filters, type }), discoverRouteDeps(), user).catch(() => ({ ...initial, items: [], next: null }))] as const))) : {};
-  const extras = unified && !limited ? await discoverPhoneSections(getDb(), user, serverNow()) : {};
+  const events = unified && !limited && user && !filters.type && !listingFilters ? await discoverEventRows(getDb(), user, serverNow()) : undefined;
   return <DiscoverFrame signedIn={session !== null} tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`${unified ? "pt-4" : "pt-1"} pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
       <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only lg:mb-6">{t("title")}</h1>
-      {unified && <div className="lg:hidden"><DiscoverPhone filters={filters} section={section || undefined} pages={pages} extras={extras} signedIn={session !== null} savedKeys={savedKeys} failed={failed} /></div>}
+      {unified && <div className="lg:hidden"><DiscoverPhone filters={filters} section={section} pages={pages} events={events} signedIn={session !== null} savedKeys={savedKeys} failed={failed} /></div>}
       <div className={unified ? "max-lg:hidden" : undefined}><DiscoverBrowser filters={filters} initial={initial} signedIn={session !== null} failed={failed} shelves={shelves} savedKeys={savedKeys} /></div>
     </div>
   </DiscoverFrame>;
