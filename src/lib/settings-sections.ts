@@ -15,7 +15,7 @@ export type SettingsGroupId = "you" | "ministry" | "activity" | "support";
 export type SettingsContext = "ministry" | "personal";
 export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; icon: LucideIcon; /** Absent: shown in both views. */ context?: SettingsContext };
 /** What the server tells the shell about the settings screens that exist: communities the person can edit a profile in, and the non-production test credential. */
-export type ShellSettings = { communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; socialTestCredential?: string };
+export type ShellSettings = { communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; /** The viewer's own id, shown read only on the Account screen. */ accountId?: string; socialTestCredential?: string };
 
 const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => boolean })[] = [
   { id: "profile", group: "you", icon: UserRound, visible: () => true },
@@ -76,10 +76,10 @@ export const settingsParam = "settings";
 export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
-  ministry: ["public", "branding", "locations", "general"],
+  ministry: ["public", "branding", "locations", "general", "social"],
   help: ["faq", "start", "soon"],
   privacy: ["data"],
-  modules: ["crm", "social", "newsletter", "giving"],
+  modules: ["crm", "projects", "finance", "giving", "events", "communities", "courses", "store", "social", "publishing", "newsletter", "connect", "chat", "volunteers", "files", "website"],
   members: ["member", "invitations", "ownership"],
   ministries: ["membership"],
   connections: ["social", "network", "referrals"],

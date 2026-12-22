@@ -16,6 +16,8 @@ export type LedgerEntry = {
   note: string | null;
   version: number | null;
   voidedAt: string | null;
+  /** When it was added to the ledger (the phone's Recent order). */
+  createdAt?: string;
 };
 export type LedgerTotal = { currency: string; incomeCents: string; expenseCents: string; netCents: string };
 const cents = z.string().regex(/^-?\d{1,19}$/);
@@ -36,6 +38,9 @@ export type LedgerPage = { entries: LedgerEntry[]; count: number; totals: Ledger
 export type LedgerFilters = { type?: LedgerType; from?: string; to?: string; category?: string; campaignId?: string };
 
 export const LEDGER_PAGE_SIZE = 50;
+
+/** A negative amount with the minus sign (−$800.00) rather than a hyphen, as the phone shows it. */
+export const withMinus = (formatted: string) => formatted.replace(/^-/, "\u2212");
 
 /** Money as it moves: gifts and reversals keep their own sign, expenses go out. */
 export function signedCents(entry: Pick<LedgerEntry, "type" | "amountCents">): string {

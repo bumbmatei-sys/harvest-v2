@@ -231,8 +231,8 @@ test("Ministry path: tour, profile, type, name, goal, plan, then the ministry's 
   await page.getByRole("button", { name: "Continue for free" }).click();
   // The ministry exists (type church, the chosen time zone) and the goal opens its draft screen: a name, then the real item as a draft.
   await expect(page.getByRole("heading", { name: "Add a contact" })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("Your workspace is ready. Let’s take your first step.")).toBeVisible();
-  await expect(page.getByText("Free workspace", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your ministry is ready. Let’s take your first step.")).toBeVisible();
+  await expect(page.getByText("Free ministry plan", { exact: true })).toBeVisible();
   await expect(page.getByText("Available project tools")).toHaveCount(0); // only project goals have the tools
   await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
   await noScaffolding(page);

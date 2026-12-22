@@ -14,8 +14,9 @@ import { SOCIAL_TEST_CREDENTIAL, socialScreensEnabled } from "./social-publish-g
  */
 export async function shellSettings(db: Database, userId: string, { socialStaff = false }: { socialStaff?: boolean } = {}): Promise<ShellSettings> {
   return {
-    communities: memberProfilesEnabled() ? await joinedCommunities(db, userId) : undefined,
+    communities: memberProfilesEnabled() ? (await joinedCommunities(db, userId)).map(({ slug, name }) => ({ slug, name })) : undefined,
     userId: memberProfilesEnabled() ? userId : undefined,
+    accountId: userId,
     calendar: eventsEnabled(),
     rights: syntheticIntakeEnabled(),
     socialTestCredential: socialStaff && socialScreensEnabled() ? SOCIAL_TEST_CREDENTIAL : undefined,

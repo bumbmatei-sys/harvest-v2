@@ -25,8 +25,8 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(content(page).getByText("Ministry tools", { exact: true })).toBeVisible();
     await content(page).getByRole("button", { name: /^People/ }).click();
     await expect(page).toHaveURL(/settings=modules(%2F|\/)crm/);
-    await expect(content(page).getByRole("link", { name: "CRM fields", exact: true })).toBeVisible();
-    await expect(content(page).getByRole("link", { name: "Pipeline settings", exact: true })).toBeVisible();
+    await expect(content(page).getByRole("link", { name: "Custom fields", exact: true })).toBeVisible();
+    await expect(content(page).getByRole("link", { name: "Pipelines", exact: true })).toBeVisible();
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

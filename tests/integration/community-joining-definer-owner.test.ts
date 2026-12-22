@@ -39,7 +39,7 @@ let roleCreated = false;
 const copied: { table: string; name: string }[] = [];
 
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(["o-owner", "o-joiner", "o-invited"].map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(fixture.db, "o-owner", "Owner test", "church")).tenantId;
   open = (await createCommunity(fixture.db, "o-owner", tenant, { name: "Open", slug: "owner-open" })).id;
@@ -76,6 +76,8 @@ beforeAll(async () => {
   await fixture.admin.query(`grant execute on function public.blog_scope_clear(), public.blog_scope_restore(jsonb),
     public.notification_community_email_since(uuid,text), public.notification_area_lookup(uuid,text,text),
     public.account_erase_active() to ${role}`);
+  // 0272: the account row lock stays with the real owner, so this role needs no UPDATE on users.
+  await fixture.admin.query(`grant execute on function public.account_lock_present(text) to ${role}`);
 
   await fixture.admin.query(`grant select on public.workspace_member_access, public.account_erase_grants to ${role}`);
   for (const definer of definers) await fixture.admin.query(`alter function ${definer} owner to ${role}`);

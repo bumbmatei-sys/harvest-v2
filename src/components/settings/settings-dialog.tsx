@@ -8,9 +8,11 @@ import { phoneSettingsQuery, sectionsForContext, settingsHome, type SettingsCont
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SettingsUnsaved } from "@/components/settings/settings-unsaved";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
+import { navEntries, visibleTo } from "@/lib/navigation";
 import { SettingsHome } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { ReferenceChrome } from "@/components/settings/settings-list";
@@ -22,7 +24,7 @@ import { platformLabels } from "@/lib/social/labels";
 import { ConnectionsScreens } from "@/components/settings/screens/connections-screens";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
-import { MinistryBrandingScreen, MinistryDetailsPage, MinistryGeneralScreen, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
+import { MinistryBrandingScreen, MinistryDetailsPage, MinistryGeneralScreen, MinistryLocationsScreen, MinistryPublicScreen, MinistrySocialScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
 import { ComingSoonScreen, isComingSoon } from "@/components/settings/screens/coming-soon-screen";
 import { HelpScreens } from "@/components/settings/screens/help-screens";
 import { CalendarScreen } from "@/components/settings/screens/calendar-screen";
@@ -63,7 +65,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
   const dirtyRef = useRef(false), [pending, setPending] = useState<(() => void) | null>(null);
   const setDirty = useCallback((next: boolean) => { dirtyRef.current = next; }, []);
   const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, []);
-  return <ReferenceChrome.Provider value><Dialog open={open} onOpenChange={(next) => { if (!next) guard(onClose); }}>
+  return <SettingsUnsaved.Provider value={setDirty}><ReferenceChrome.Provider value><Dialog open={open} onOpenChange={(next) => { if (!next) guard(onClose); }}>
     <DialogContent data-settings-dialog data-settings-view={list ? "list" : detail ? "section" : undefined} showCloseButton={!phone} onCloseAutoFocus={onCloseAutoFocus}
       // A phone opens like a native screen: focus rests on the screen itself, not on its first row (which would show a focus ring on Profile).
       onOpenAutoFocus={(event) => { if (phone) { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); } }}
@@ -86,13 +88,13 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {!phone && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
           <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{soon ? t(`rootRows.${soon}`) : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
           {section === "profile" && !screen && <ProfilePage communities={shell.settings.communities?.length ?? null} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "account" && !screen && <AccountPage onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "account" && !screen && <AccountPage accountId={shell.settings.accountId} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "profile" && screen === "communities" && <ProfilePanel communities={shell.settings.communities ?? []} userId={shell.settings.userId} guard={guard} onDirtyChange={setDirty} />}
           {section === "account" && screen === "email" && <EmailChangeScreen />}
           {section === "account" && screen === "language" && <LanguageRegionScreen />}
           {section === "account" && screen === "purchases" && <PersonalLinksPanel kind="purchases" />}
           {section === "appearance" && <AppearanceScreen />}
-          {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} onLeave={onSection} />}
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersScreens ministry={{ tenantId: shell.tenantId, ministryName: shell.ministryName ?? "", role: shell.role ?? "", email: shell.email }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "connections" && shell.tenantId && <ConnectionsScreens shell={{ ...shell, tenantId: shell.tenantId }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
@@ -104,7 +106,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "saved" && <PersonalLinksPanel kind="saved" />}
-          {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} onOpen={(key) => guard(() => onSection(key))} />}
+          {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} receiptsHref={receiptsHref(shell)} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "help" && !soon && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
@@ -112,13 +114,19 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
     <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} role={shell.role} features={shell.features} phoneShell={phone ? shell : null} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
-  </Dialog></ReferenceChrome.Provider>;
+  </Dialog></ReferenceChrome.Provider></SettingsUnsaved.Provider>;
 }
 
-function MinistryScreens({ ministry, screen, item, onOpen }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void }) {
-  if (screen === "public") return <MinistryPublicScreen ministry={ministry} />;
+function MinistryScreens({ ministry, screen, item, onOpen, onLeave }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void; onLeave: (key: string) => void }) {
+  if (screen === "social") return <MinistrySocialScreen ministry={ministry} />;
+  if (screen === "public") return <MinistryPublicScreen ministry={ministry} onOpen={onOpen} />;
   if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
-  if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} />;
+  if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} onLeave={onLeave} />;
   if (screen === "general") return <MinistryGeneralScreen ministry={ministry} />;
   return <MinistryDetailsPage ministry={ministry} onOpen={onOpen} />;
+}
+
+function receiptsHref(shell: SettingsShell) {
+  const entry = navEntries.find((item) => item.id === "receiptSettings");
+  return entry && shell.tenantId && visibleTo(entry, shell.role, shell.audience, shell.features) ? `/workspaces/${shell.tenantId}${entry.path}` : undefined;
 }

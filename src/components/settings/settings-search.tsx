@@ -7,7 +7,8 @@ import { SettingsList, type SettingsListRow } from "@/components/settings/settin
 import { useRootRows } from "@/components/settings/settings-home";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import type { NavFeature } from "@/lib/navigation";
-import { screenAllowed, screensOf, type SettingsSection } from "@/lib/settings-sections";
+import { settingsModules } from "@/components/settings/settings-modules";
+import { screenAllowed, screensOf, settingsHome, type SettingsSection } from "@/lib/settings-sections";
 
 /** Whether a section matches the typed text: its name or one of its keywords (all lower-cased), every typed word having to appear. */
 export function matchesSetting(query: string, name: string, keywords: string) {
@@ -18,10 +19,12 @@ export function matchesSetting(query: string, name: string, keywords: string) {
 /** Find any setting: a bottom sheet with a text box and the matching sections (client only, over the same registry as the list). */
 export function SettingsSearch({ open, onOpenChange, sections, role, features, phoneShell, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; sections: readonly SettingsSection[]; role?: string; features: readonly NavFeature[]; /** On a phone: the shell behind the root list, so every row of it is found too. */ phoneShell: SettingsShell | null; onSelect: (key: string) => void }) {
   const t = useTranslations("SettingsDialog"), [query, setQuery] = useState("");
+  // A module is found by the names of its own rows; no second list of words to keep.
+  const moduleWords = (screen: string) => settingsModules.find((module) => module.id === screen)?.rows.map(([id]) => t(`moduleRows.${id}`)).join(" ") ?? "";
   // Every section, and each of its screens (which open `section/screen`).
   const entries = sections.flatMap((section) => [
     { key: section.id as string, icon: section.icon, name: t(`sectionNames.${section.id}`), keywords: t(`search.keywords.${section.id}`) },
-    ...screensOf(section.id).filter((screen) => screen !== "soon" && screenAllowed(`${section.id}/${screen}`, role, features)).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${t(`search.keywords.${section.id}/${screen}`)}` })),
+    ...screensOf(section.id).filter((screen) => screen !== "soon" && screenAllowed(`${section.id}/${screen}`, role, features)).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${section.id === "modules" ? moduleWords(screen) : t(`search.keywords.${section.id}/${screen as "faq"}`)}` })),
   ]);
   const found = entries.filter((entry) => matchesSetting(query, entry.name, entry.keywords));
   const close = () => { onOpenChange(false); setQuery(""); };
@@ -51,7 +54,8 @@ function RootResults({ query, sections, shell, names, onSelect, onDone }: { quer
     const base = { id: `result-row-${row.id}`, icon: row.icon, label: row.label };
     if ("soon" in row) return { ...base, kind: "open", value: t("comingSoon"), onSelect: () => { onSelect(`help/soon/${row.id}`); onDone(); } };
     if ("href" in row) return { ...base, kind: "link", href: row.href };
-    if ("run" in row) return { ...base, kind: "open", onSelect: () => { onDone(); row.run(); } };
+    // Sign out asks first: it is pressed on the Settings list.
+    if ("run" in row) return { ...base, kind: "open", onSelect: () => { onSelect(settingsHome); onDone(); } };
     return { ...base, kind: "open", onSelect: () => { onSelect(row.open); onDone(); } };
   }) }]} />;
 }

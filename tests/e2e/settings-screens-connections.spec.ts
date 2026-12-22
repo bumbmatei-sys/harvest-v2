@@ -7,7 +7,7 @@ import { settleForAxe } from "./helpers/settle";
 // Settings phase 3: Connections holds the social accounts and a Churches group (Church network for owners); the old church-network link still lands on its screen. 390 px screenshots when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
-const shots = process.env.HARVEST_SHOTS_DIR;
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const headers = { origin };
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
 const content = (page: Page) => dialog(page).locator("[data-settings-content]");

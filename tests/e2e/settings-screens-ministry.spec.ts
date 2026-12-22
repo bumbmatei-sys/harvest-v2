@@ -7,7 +7,7 @@ import { settleForAxe } from "./helpers/settle";
 // Settings rework, part 2: Ministry profile (details with rename, public identity, branding, locations). 390 px screenshots when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
-const shots = process.env.HARVEST_SHOTS_DIR;
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const headers = { origin };
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
@@ -31,21 +31,22 @@ async function audit(page: Page, name: string, scheme: string) {
 }
 const profile = async (page: Page, tenant: string) => (await page.request.get(`/api/workspaces/${tenant}/profile`)).json();
 
+// One test per screen and scheme: each has the whole time limit to itself, so a slow machine does not fail a long walk.
 for (const scheme of ["light", "dark"] as const) {
-  test(`Ministry profile screens pass axe, ${scheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    const tenant = await ministry(page);
-    for (const [key, name, ready] of [
-      ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
-      ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
-      ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
-      ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
-    ] as const) {
+  for (const [key, name, ready] of [
+    ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
+    ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
+    ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
+    ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
+  ] as const) {
+    test(`Ministry profile screens pass axe, ${scheme}: ${name}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const tenant = await ministry(page);
       await open(page, tenant, key);
       await expect(ready(page)).toBeVisible();
       await audit(page, name, scheme);
-    }
-  });
+    });
+  }
 }
 
 test("renaming the ministry and editing its details saves by itself", async ({ page }) => {
@@ -128,6 +129,67 @@ test("locations: add, list, make primary, service times, public switch and remov
   if (shots) await audit(page, "ministry-locations-list", "dark");
 });
 
+const names = async (page: Page, tenant: string) => (await profile(page, tenant)).locations?.map((l: { name: string }) => l.name).sort();
+const toList = async (page: Page) => page.getByTestId("settings-back-bar").getByRole("button", { name: "Locations and service times" }).click();
+const asking = (page: Page) => page.getByRole("alertdialog", { name: "Discard your changes?" });
+
+test("locations: an unfinished one never blocks the others, Discard removes it, and a removal is not asked about twice", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry/locations");
+  await addLocation(page, "Main campus", "Cluj-Napoca");
+  await toList(page);
+  await addLocation(page, "Youth house", "Turda");
+  await content(page).getByRole("switch", { name: "Show on public page" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).locations?.find((l: { name: string }) => l.name === "Youth house")?.visibility).toBe("public");
+  await toList(page);
+
+  // A new, empty location: leaving asks, and Discard takes it out of the list. A later edit to another one is stored.
+  await content(page).getByRole("button", { name: "Add location" }).click();
+  await expect(content(page).getByLabel("Location name")).toHaveValue("");
+  await content(page).getByLabel("Location name").fill("Half");
+  await content(page).getByLabel("City").fill("Dej");
+  for (const missing of ["Country is required.", "Street address is required."]) await expect(content(page).getByRole("alert").filter({ hasText: missing })).toBeVisible();
+  await toList(page);
+  await asking(page).getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(content(page).locator('[data-settings-group="locations"] button')).toHaveCount(2);
+  await expect(content(page).locator("[data-autosave]")).toHaveCount(0);
+  await content(page).getByRole("button", { name: /^Main campus/ }).click();
+  await content(page).getByLabel("City").fill("Dej");
+  await expect.poll(async () => (await profile(page, tenant)).locations?.find((l: { name: string }) => l.name === "Main campus")?.city).toBe("Dej");
+
+  // What was typed over a stored one and left unfinished is given up too.
+  await content(page).getByLabel("City").fill("");
+  await toList(page);
+  await asking(page).getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(content(page).getByRole("button", { name: /^Main campus/ })).toContainText("Dej");
+
+  // Removing an unfinished new one: one confirmation, no second question.
+  await content(page).getByRole("button", { name: "Add location" }).click();
+  await content(page).getByRole("button", { name: "Remove location" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove location" }).click();
+  await expect(content(page).locator('[data-settings-group="locations"] button')).toHaveCount(2);
+  await expect(asking(page)).toHaveCount(0);
+
+  // A public location removed while another is unfinished goes offline.
+  await content(page).getByRole("button", { name: /^Youth house/ }).click();
+  await content(page).getByRole("button", { name: "Remove location" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove location" }).click();
+  await expect(asking(page)).toHaveCount(0);
+  await expect.poll(() => names(page, tenant)).toEqual(["Main campus"]);
+});
+
+test("a wrong website is named at its field and the stored one stays", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  const website = content(page).getByLabel("Website");
+  await website.fill("http://example.org");
+  await expect(content(page).getByRole("alert").filter({ hasText: "The address must start with https://." })).toBeVisible();
+  await expect(website).toHaveAttribute("aria-invalid", "true");
+  await website.fill("https://example.org");
+  await expect(website).not.toHaveAttribute("aria-invalid", "true");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org");
+});
+
 test("an admin sees the contact email and phone read-only, with the owner-only line", async ({ page, browser }) => {
   const tenant = await ministry(page);
   const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }), admin = await context.newPage();
@@ -141,4 +203,61 @@ test("an admin sees the contact email and phone read-only, with the owner-only l
   await open(page, tenant, "ministry");
   await expect(content(page).getByLabel("Contact email")).not.toHaveAttribute("readonly", "");
   await context.close();
+});
+
+test("social media links save by themselves, keep other labels, and the details screen lists owner and creation month", async ({ page }) => {
+  const tenant = await ministry(page);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
+    fields: { socialLinks: { value: [{ label: "Podcast", url: "https://example.org/podcast" }], visibility: "staff" } } } })).status()).toBe(200);
+  await open(page, tenant, "ministry/social");
+  await expect(content(page).getByLabel("Podcast")).toHaveValue("https://example.org/podcast");
+  await content(page).getByLabel("Facebook").fill("http://facebook.com/grace");
+  await expect(content(page).getByText("The address must start with https://.")).toBeVisible();
+  await content(page).getByLabel("Facebook").fill("");
+  await content(page).getByLabel("Instagram").fill("https://instagram.com/grace");
+  await content(page).getByRole("switch", { name: "Show social links publicly" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Podcast", url: "https://example.org/podcast" }, { label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" });
+  await open(page, tenant, "ministry");
+  await expect(content(page).locator('[data-settings-row="social"] [data-settings-value]')).toHaveText("2");
+  await expect(content(page).locator('[data-settings-row="owner"]')).toBeVisible();
+  await expect(content(page).locator('[data-settings-row="created"] [data-settings-value]')).toHaveText(/\b20\d\d$/);
+});
+
+test("social links: a cleared extra keeps its field and label, and two links with one label edit separately", async ({ page }) => {
+  const tenant = await ministry(page);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
+    fields: { socialLinks: { value: [{ label: "Podcast", url: "https://example.org/one" }, { label: "Podcast", url: "https://example.org/two" }], visibility: "staff" } } } })).status()).toBe(200);
+  await open(page, tenant, "ministry/social");
+  const fields = content(page).getByLabel("Podcast");
+  await expect(fields).toHaveCount(2);
+  await fields.first().fill("");
+  await expect(fields).toHaveCount(2);
+  await fields.first().fill("https://example.org/new");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks?.value).toEqual([{ label: "Podcast", url: "https://example.org/new" }, { label: "Podcast", url: "https://example.org/two" }]);
+});
+
+test("an unfinished address never reads as saved: the rest still saves, and leaving asks", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Website").fill("https://example.org");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org");
+  await content(page).getByLabel("Website").fill("http://exa");
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await content(page).getByLabel("Description").fill("Saved beside an unfinished address.");
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.settings?.description?.value, p.settings?.website?.value]; }).toEqual(["Saved beside an unfinished address.", "https://example.org"]);
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
+});
+
+test("an unfinished social link never keeps the links public: switching them off is saved and the screen says what is not", async ({ page }) => {
+  const tenant = await ministry(page);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
+    fields: { socialLinks: { value: [{ label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" } } } })).status()).toBe(200);
+  await open(page, tenant, "ministry/social");
+  await content(page).getByLabel("Facebook").fill("http://face");
+  await content(page).getByRole("switch", { name: "Show social links publicly" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Instagram", url: "https://instagram.com/grace" }], visibility: "staff" });
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await expect(content(page).getByText("Changes saved")).toHaveCount(0);
 });

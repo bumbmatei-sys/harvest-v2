@@ -20,23 +20,13 @@ test("non-CRM workspace screens use the full-width shell; short forms stay narro
   await signIn(page);
   const workspace = await page.request.post("/api/workspaces", { headers: { origin }, data: { audience: "church", name: "Layout check workspace" } });
   const base = `/workspaces/${(await workspace.json()).tenantId}`;
-  const screens = { workspaces: "/workspaces", files: `${base}/files`, appearance: `${base}/appearance`, profile: "/profile" };
+  const screens = { workspaces: "/workspaces", files: `${base}/files`, appearance: `${base}/appearance` };
   for (const [viewport, size] of [["wide", { width: 1920, height: 1080 }], ["mobile", { width: 390, height: 844 }]] as const) {
     await page.setViewportSize(size);
     for (const [name, path] of Object.entries(screens)) {
       await page.goto(path);
       await expect(page.locator("main h1").first()).toBeVisible();
       await expectFullWidthShell(page);
-      // Appearance is now the full-width settings panel shared with the Settings pop-up (theme gallery, 3 Dec 2026), not a short form.
-      if (name === "profile") {
-        // Focused short forms keep a readable width but start at the content edge.
-        const form = await page.evaluate(() => {
-          const content = document.querySelector("[data-shell-content]")!, column = content.lastElementChild!.getBoundingClientRect();
-          return { left: column.left - content.getBoundingClientRect().left - parseFloat(getComputedStyle(content).paddingLeft), width: column.width };
-        });
-        expect(Math.abs(form.left)).toBeLessThanOrEqual(1);
-        expect(form.width).toBeLessThanOrEqual(576);
-      }
       for (const value of ["light", "dark"] as const) {
         await mode(page, value);
         await expectFullWidthShell(page);

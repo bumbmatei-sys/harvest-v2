@@ -44,7 +44,9 @@ for (const scheme of ["light", "dark"] as const) {
     expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers, data: { email, role: "admin" } })).status()).toBe(200);
     await open(admin, tenant, "data");
     await expect(content(admin).getByRole("heading", { name: "Export", exact: true })).toBeVisible();
-    await expect(content(admin).getByRole("heading", { name: "Administration" })).toHaveCount(0);
+    // An admin sees the activity history row only: handing the ministry on and the Danger zone stay the owner's.
+    await expect(content(admin).locator('[data-settings-row="audit"]')).toContainText("Coming soon");
+    for (const id of ["transfer-ownership", "danger"]) await expect(content(admin).locator(`[data-settings-row="${id}"]`)).toHaveCount(0);
     await context.close();
   });
 }

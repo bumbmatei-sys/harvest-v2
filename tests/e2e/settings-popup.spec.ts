@@ -124,14 +124,16 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await dialog(page).getByLabel("Link 1 label").fill("Church site");
   await dialog(page).getByLabel("Link 1 address").fill("https://example.org");
   await dialog(page).getByRole("radio", { name: /^Private/ }).check();
-  await dialog(page).getByRole("button", { name: "Save profile", exact: true }).click();
-  await expect(page.getByText("Profile saved.")).toBeVisible();
-  expect(await (await page.request.get(`/api/communities/${slug}/profile`)).json()).toMatchObject({ displayName: "Pastor Dan", visibility: "private", links: [{ label: "Church site", url: "https://example.org" }] });
+  // It saves by itself: what the server holds is the proof.
+  const stored = async () => (await page.request.get(`/api/communities/${slug}/profile`)).json();
+  await expect.poll(stored).toMatchObject({ displayName: "Pastor Dan", bio: "Leads the Thursday Bible study.", visibility: "private", links: [{ label: "Church site", url: "https://example.org" }] });
   await dialog(page).getByLabel("Link 1 address").fill("http://insecure.example");
-  await dialog(page).getByRole("button", { name: "Save profile", exact: true }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("https://");
-  // The invalid draft is still unsaved: the pop-up would ask before switching sections, so drop it here (the guard has its own spec).
-  await page.locator('[data-slot="sticky-save-bar"]').getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(dialog(page).getByText("Not saved yet")).toBeVisible();
+  expect((await stored()).links).toEqual([{ label: "Church site", url: "https://example.org" }]);
+  // With the address put right nothing is unsaved, so the pop-up does not ask before another section opens (the guard has its own spec).
+  await dialog(page).getByLabel("Link 1 address").fill("https://example.org");
+  await expect(dialog(page).getByText("Not saved yet")).toHaveCount(0);
 
   // ---- Keyboard: arrows, Home and End move between sections and open them; Escape closes and returns focus ------------------------------------
   await section(page, "Profile").focus();
@@ -166,7 +168,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(dialog(page).getByRole("button", { name: "Add test account", exact: true })).toHaveCount(0);
   await section(page, "Applications").click(); await sectionReady(page, "Applications");
   await dialog(page).getByRole("button", { name: /^People/ }).click();
-  await dialog(page).getByRole("link", { name: "Pipeline settings", exact: true }).click();
+  await dialog(page).getByRole("link", { name: "Pipelines", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${base}/crm/settings/pipelines$`));
   await expect(dialog(page)).toHaveCount(0);
   await page.goto(`${base}/crm/people?settings=nonsense`); await ready(page);
