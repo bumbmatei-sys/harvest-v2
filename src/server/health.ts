@@ -2,10 +2,13 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 
-// U01-12. The public health answer: can this copy reach its database. One trivial statement at most once a minute per running copy, however
-// often it is asked, and nothing about versions, hosts or errors leaves the server.
+// U01-12. The public health answer: can this copy reach its database. Nothing about versions, hosts or errors leaves the server.
+// An answer is reused for a minute, which saves only this statement: on the Worker every request opens its database connection before the
+// route runs, so each call still reaches the database (and wakes it), and with the database down that step answers 503 first, with no body.
 const EVERY_MS = 60_000, TIMEOUT_MS = 5_000;
-let last: { at: number; ok: Promise<boolean> } | null = null;
+// Only settled answers are kept. A pending probe belongs to the request that started it: if that caller goes away it may never settle, and
+// nobody else must be waiting on it.
+let last: { at: number; ok: boolean } | null = null;
 
 async function probe(database: () => Database) {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -21,8 +24,10 @@ async function probe(database: () => Database) {
   } finally { clearTimeout(timer); }
 }
 
-export function healthy(database: () => Database, now = Date.now()) {
-  if (!last || now - last.at >= EVERY_MS) last = { at: now, ok: probe(database) };
-  return last.ok;
+export async function healthy(database: () => Database, now = Date.now()) {
+  if (last && now - last.at < EVERY_MS) return last.ok;
+  const ok = await probe(database);
+  last = { at: now, ok };
+  return ok;
 }
 export const forgetHealth = () => { last = null; };

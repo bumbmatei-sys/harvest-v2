@@ -8,7 +8,7 @@ Founder decision, 19 Dec 2026: **nothing paid is set up now.** This runbook is t
 
 - **(verified in repo)** Workers Logs are already switched on in the deploy config: `observability: { enabled: true }` is written into the staging Worker config (`tests/cf07/prepare-staging.ts`) and the production one (`scripts/cf-prepare-production.ts`). You only need to look at them (section 1.3).
 - **(verified in repo)** Every deploy runs a smoke check on `/sign-in` and `/manifest.webmanifest` (`.github/workflows/cf-staging.yml`, step "Smoke check"). That runs only when someone deploys.
-- **(verified in repo)** `/api/health` answers `{"ok":true}` (200) or `{"ok":false}` (503) and nothing else. It asks the database one trivial question at most once a minute per running copy. The uptime check (section 2) does not call it yet.
+- **(verified in repo)** `/api/health` answers `{"ok":true}` (200) or `{"ok":false}` (503) and nothing else. It asks the database one trivial question and reuses the answer for a minute; on the Worker every request still opens a database connection first, so every call reaches and wakes the database, and with the database down the answer is a 503 with an empty body. The uptime check (section 2) does not call it yet.
 
 ## 1. Dashboard setup (you, about 20 minutes)
 
