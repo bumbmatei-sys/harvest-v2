@@ -31,4 +31,17 @@ describe("publishing a preview Bible edition", () => {
     expect(() => assertPreviewTarget("not a url", env("staging"))).toThrow();
     expect(() => assertPreviewTarget(url(neon.stagingEndpointHost), env(undefined))).toThrow("HARVEST_ENV");
   });
+
+  it("judges the host the driver will really use, not the one written in the address", () => {
+    const staging = url(neon.stagingEndpointHost), local = url("localhost:5432"), elsewhere = "ep-unknown-host.eu-central-1.aws.neon.tech";
+    for (const bad of [`${staging}&host=${elsewhere}`, `${local}&host=${elsewhere}`, `${staging}&%68ost=${elsewhere}`, `${staging}&host=${encodeURIComponent(elsewhere)}`,
+      `${staging}&options=endpoint%3Dep-unknown-host`, `${staging}&hostaddr=203.0.113.1`, `${staging}&port=6000`, `${local}&ssl=true`]) {
+      expect(() => assertPreviewTarget(bad, env("staging")), bad).toThrow();
+    }
+    expect(() => assertPreviewTarget(`${staging}&channel_binding=require`, env("staging"))).not.toThrow();
+    expect(() => assertPreviewTarget("postgres://owner:secret@127.0.0.1:5432/harvest", env("test"))).not.toThrow();
+    for (const other of [`https://${neon.stagingEndpointHost}/harvest`, `socket://localhost/var/run?db=harvest`, "/var/run/postgresql harvest"]) {
+      expect(() => assertPreviewTarget(other, env("staging")), other).toThrow();
+    }
+  });
 });

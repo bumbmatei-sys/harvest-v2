@@ -18,7 +18,7 @@ The 12 December 2026 founder decision names three English translations and limit
 
 ### Loading a preview or staging database
 
-`--publish-preview` fails closed. `HARVEST_ENV` must be `test`, `local`, `preview` or `staging`; nothing in `NODE_ENV`, `VERCEL_ENV` or `VERCEL_TARGET_ENV` may say `production`; and the database must be on this machine or be the address recorded for that environment in `docs/setup/neon-project.json` (pooled or direct).
+`--publish-preview` fails closed. `HARVEST_ENV` must be `test`, `local`, `preview` or `staging`; nothing in `NODE_ENV`, `VERCEL_ENV` or `VERCEL_TARGET_ENV` may say `production`; and the database must be on this machine or be the address recorded for that environment in `docs/setup/neon-project.json` (pooled or direct). The check uses the host the database driver will connect to, and the address may carry no option but `sslmode` and `channel_binding`.
 
 ```sh
 HARVEST_ENV=staging DATABASE_URL_UNPOOLED='<migration-owner connection>' npx tsx scripts/import-bible.ts data/bible/kjv.manifest.json data/bible/kjv.json.gz --publish-preview
