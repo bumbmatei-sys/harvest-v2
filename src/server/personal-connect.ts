@@ -1,13 +1,11 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
-import { communities, communityMemberships } from "../db/schema";
 import type { Database } from "../db/client";
 import type { HarvestRow } from "../lib/harvest-inbox";
 import { communityChatEnabled } from "./community-chat";
 import { harvestConversations } from "./harvest-inbox";
-import { withUser } from "./tenancy";
+import { messageCommunities, type MessageCommunity } from "./message-communities";
 
-export type ChatCommunity = { slug: string; name: string };
+export type ChatCommunity = MessageCommunity;
 /**
  * The personal Connect screen's reads (R5-4): every community conversation the person can read (private messages and chat channels, from the communities' own chat and message
  * reads, `harvestConversations`) and the communities where they can start a private message (published, chat on, direct messages open to members). Null when community chat is off.
@@ -16,10 +14,7 @@ export async function personalChats(db: Database, userId: string): Promise<{ row
   if (!communityChatEnabled()) return null;
   const [rows, canMessage] = await Promise.all([
     harvestConversations(db, userId, null, { channels: "all" }),
-    withUser(db, userId, (tx) => tx.select({ slug: communities.slug, name: communities.name }).from(communityMemberships)
-      .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
-      .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.status, "active"), eq(communities.status, "published"), eq(communities.chatEnabled, true), eq(communities.dmPolicy, "members")))
-      .orderBy(communities.name).limit(20)),
+    messageCommunities(db, userId, null),
   ]);
   return { rows: rows ?? [], canMessage };
 }

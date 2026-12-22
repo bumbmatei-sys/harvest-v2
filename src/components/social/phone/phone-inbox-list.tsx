@@ -34,6 +34,12 @@ import { platformLabels } from "@/lib/social/labels";
 
 
 
+/** Whole calendar days between a moment and now, in the viewer's time zone. */
+function daysAgo(date: Date) {
+  const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+  return Math.round((day(new Date()) - day(date)) / 86_400_000);
+}
+
 /** The notes search on phones; it sits in the filter sheet (the list itself follows the prototype: chips, then rows). */
 export function PhoneNoteSearch({ search, onSearch }: { search: string; onSearch: (value: string) => void }) {
   const t = useTranslations("SocialInbox");
@@ -53,7 +59,7 @@ export function PhoneNoteSearch({ search, onSearch }: { search: string; onSearch
  * The social inbox list on phones, laid out as the founder's prototype (harvest-mobile publish.js inbox()): the phone top bar and page pills give the
  * context, so the page has no visible title. One row of status chips (All, Unread, Unassigned, Resolved) with the round filter button (channels, type,
  * notes search, other folders, labels; a dot while any of them is set), then one shared chat row per conversation: initials, name and time, a
- * two-line preview, a "Network · kind" caption and small markers. Opening a row shows the thread full screen. Inbox settings are in the Settings pop-up.
+ * one-line preview, the network and small markers. Opening a row shows the thread full screen. Inbox settings are in the Settings pop-up.
  */
 export function PhoneInboxList({ tenantId, view, filters, search, me, accountCount, platforms, harvest, harvestOnly, onHarvestOnly, settingsHref, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane, onMarkAllRead }: {
   tenantId: string; view: ListView; filters: Filters; search: string; me: string; accountCount: number | null;
@@ -68,10 +74,11 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
   const filtered = filters.folder !== "all" || !!filters.platform || !!filters.account || !!filters.kind || !!filters.label || searching;
   const sheetActive = !["all", "unread"].includes(filters.folder) || !!filters.account || !!filters.kind || !!filters.label || searching;
   const problems = view.channels.filter((channel) => accountProblem(channel) !== null).length;
-  const when = (item: InboxItem) => {
-    if (!item.activityAt) return null;
-    const date = new Date(item.activityAt), today = new Date().toDateString() === date.toDateString();
-    return format.dateTime(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" });
+  // The reference's time column: the time today, "Yesterday", the weekday within the last week, else the day and month.
+  const stamp = (at: string) => {
+    const date = new Date(at), age = daysAgo(date);
+    if (age === 1) return phone("yesterday");
+    return format.dateTime(date, age <= 0 ? { hour: "numeric", minute: "2-digit" } : age < 7 ? { weekday: "long" } : { month: "short", day: "numeric" });
   };
   const chips: Chip[] = [
     { id: "all", label: t("status.all"), active: !harvestOnly && filters.folder === "all" && !filters.platform && !filters.account, onSelect: () => onFilters({ folder: "all" }) },
@@ -97,15 +104,15 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
   const socialRow = (item: InboxItem) => {
             const platform = platformLabels[item.account.platform], kind = t(`kind.${item.kind}`);
             const title = item.title ?? (view.local ? kind : t("row.untitled", { kind }));
-            const unreadRow = !item.readInHarvest, mine = item.assigneeId === me, time = when(item);
+            const unreadRow = !item.readInHarvest, mine = item.assigneeId === me, time = item.activityAt ? stamp(item.activityAt) : null;
             return (
               <ChatListRow key={item.id} active={null} onSelect={() => onSelect(item.id)}
-                className="pe-0" buttonClassName="min-h-14 items-start gap-3 px-0 py-2" nameClassName={cn("text-sm", unreadRow ? "font-semibold" : "font-medium")}
+                className="pe-0" buttonClassName="min-h-14 items-start gap-3 px-0 py-2" nameClassName="text-sm font-medium"
                 buttonProps={{ "data-testid": "row", "data-unread": unreadRow, "data-platform": item.account.platform, "data-kind": item.kind }}
                 avatar={<Avatar className="mt-0.5 size-8" aria-hidden="true" data-avatar-tone={avatarTone(item.id)}><AvatarFallback className="bg-transparent text-xs text-foreground">{memberInitials(title)}</AvatarFallback></Avatar>}
                 name={<><span className="sr-only">{t("row.label", { platform, kind, unread: unreadRow ? "yes" : "no" })} </span>{title}</>}
                 time={time && <time dateTime={item.activityAt ?? undefined} className="text-muted-foreground shrink-0 text-xs tabular-nums">{time}</time>}
-                preview={<span className="min-w-0 flex-1 text-muted-foreground line-clamp-2 text-xs leading-snug">{item.preview ?? (view.local ? t("search.openToRead") : "")}</span>}
+                preview={<span className="min-w-0 flex-1 text-muted-foreground truncate text-xs leading-snug">{item.preview ?? (view.local ? t("search.openToRead") : "")}</span>}
                 trailing={<span className="ms-auto flex shrink-0 items-center gap-1.5 self-start pt-0.5">
                   {item.assigneeId && <UserRoundCheck className={cn("size-3.5", mine ? "text-primary" : "text-muted-foreground")} role="img" aria-label={mine ? t("row.assignedYou") : t("row.assigned")} data-testid="assigned-marker" />}
                   {item.status === "done" && <CheckCheck className="text-muted-foreground size-3.5" role="img" aria-label={t("row.done")} />}
@@ -117,15 +124,15 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
             );
   };
   const harvestRow = (row: HarvestRow) => {
-    const unreadRow = row.unread > 0, title = row.title || phone("formerMember"), time = row.at ? format.dateTime(new Date(row.at), new Date().toDateString() === new Date(row.at).toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) : null;
+    const unreadRow = row.unread > 0, title = row.title || phone("formerMember"), time = row.at ? stamp(row.at) : null;
     return (
       <ChatListRow key={row.key} active={null} onSelect={() => router.push(harvestHref(row))}
-        className="pe-0" buttonClassName="min-h-14 items-start gap-3 px-0 py-2" nameClassName={cn("text-sm", unreadRow ? "font-semibold" : "font-medium")}
+        className="pe-0" buttonClassName="min-h-14 items-start gap-3 px-0 py-2" nameClassName="text-sm font-medium"
         buttonProps={{ "data-testid": "row", "data-unread": unreadRow, "data-platform": "harvest", "data-kind": row.kind }}
         avatar={<Avatar className="mt-0.5 size-8" aria-hidden="true" data-avatar-tone={avatarTone(row.key)}><AvatarFallback className="bg-transparent text-xs text-foreground">{memberInitials(title.replace(/^#/, ""))}</AvatarFallback></Avatar>}
         name={<><span className="sr-only">{phone("harvestRowLabel", { community: row.communityName })} </span>{title}</>}
         time={time && <time dateTime={row.at ?? undefined} className="text-muted-foreground shrink-0 text-xs tabular-nums">{time}</time>}
-        preview={<span className="min-w-0 flex-1 text-muted-foreground line-clamp-2 text-xs leading-snug">{row.preview ?? phone("channelUnread", { count: row.unread, community: row.communityName })}</span>}
+        preview={<span className="min-w-0 flex-1 text-muted-foreground truncate text-xs leading-snug">{row.preview ?? phone("channelUnread", { count: row.unread, community: row.communityName })}</span>}
         trailing={<span className="ms-auto flex shrink-0 items-center gap-1.5 self-start pt-0.5">
           {unreadRow
             ? <Badge variant="secondary" className="h-5 rounded-full border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-dot" aria-hidden="true">{phone("harvest")}</Badge>
