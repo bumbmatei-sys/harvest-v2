@@ -79,10 +79,10 @@ export function PrayerScreen({ initial }: { initial: Row[] }) {
     </PhoneListHead>
     {shown.length === 0 ? <EmptyState icon={HandHeart} title={t(rows.length ? "emptyFiltered" : "empty")} description={rows.length ? undefined : t("emptyDescription")} />
       : <ul aria-label={t("listTitle")} className="flex flex-col">{shown.map((row) => <ChatListRow key={row.id} active={null} onSelect={() => { setError(""); setOpenId(row.id); }}
-        className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "prayer-row", "data-answered": !!row.answeredAt }}
+        className="pe-0" flush buttonProps={{ "data-testid": "prayer-row", "data-answered": !!row.answeredAt }}
         avatar={<AppTile app={tile} />} name={row.title}
         preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{row.body || t("noDetails")}</span>}
-        trailing={row.answeredAt ? <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("answered")}</Badge>
+        end={row.answeredAt ? <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("answered")}</Badge>
           : prayed(row) ? <Check className="text-muted-foreground size-4" aria-label={t("prayedToday")} role="img" /> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} />)}</ul>}
 
     <PhoneSheet open={!!current && !form} onOpenChange={(open) => { if (!open) { setOpenId(null); setError(""); } }}>

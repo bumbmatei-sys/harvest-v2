@@ -3,16 +3,22 @@
 
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useFirstPaint } from "@/hooks/use-first-paint";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  ChevronRight,
   Eye,
   HandCoins,
+  Heart,
+  Archive,
+  CircleDot,
+  Lock,
+  PencilLine,
   ListFilter,
   MoreHorizontal,
-  PiggyBank,
   Plus,
   Search,
 } from "lucide-react";
@@ -67,6 +73,8 @@ import { FundraisingFormDialog } from "@/components/fundraising/giving-dialogs";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { FundraiserCard } from "@/components/fundraising/fundraiser-card";
 import { AppTile } from "@/components/phone-nav/app-dock";
+import { recordChevron, recordDetail, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
+import { joinParts } from "@/lib/social/join";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -87,6 +95,8 @@ const fundraisingTone: Record<Status, "neutral" | "success" | "warning"> = {
   closed: "warning",
   archived: "neutral",
 };
+
+const statusIcon = { draft: PencilLine, published: CircleDot, closed: Lock, archived: Archive } as const;
 
 function StatusBadge({
   status,
@@ -115,9 +125,10 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
   const [query, setQuery] = React.useState(""), phoneList = usePhoneList();
   const unifiedPhone = useUnifiedPhone();
+  const firstPaint = useFirstPaint();
   const [creating, setCreating] = React.useState(false);
   useCreateIntent("fundraiser", () => setCreating(true), canManage);
-  const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
+  const [statusFilter, setStatusFilter] = React.useState<Status[]>([]), [recent, setRecent] = React.useState(false);
   const root = `/workspaces/${tenantId}/giving/fundraising`, endpoint = `/api/workspaces/${tenantId}/fundraising`;
   const label = (status: Status) => t(`statuses.${status}`);
 
@@ -130,13 +141,14 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
 
   const rows = React.useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return initialRows.filter((row) =>
+    const listed = initialRows.filter((row) =>
       (!statusFilter.length || statusFilter.includes(row.status)) &&
       (!needle || [row.title, row.campaignName ?? ""].some((field) =>
         field.toLowerCase().includes(needle),
       )),
     );
-  }, [initialRows, query, statusFilter]);
+    return unifiedPhone && recent ? listed.sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) : listed;
+  }, [initialRows, query, statusFilter, unifiedPhone, recent]);
   const showRaised = initialRows.some((row) => row.totals);
   const hasFilters = query !== "" || statusFilter.length > 0;
 
@@ -228,36 +240,39 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
     <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")}>
         <InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
-          <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup>
+          <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("phoneSearch")} aria-label={t("search")} /></InputGroup>
       </div>
       {(canManage || unifiedPhone) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-        <PhoneMoreSheet title={t("title")} />
+        <PhoneMoreSheet title={t("title")} actions={fundraisingStatuses.map((status) => ({ id: status, label: label(status), icon: statusIcon[status], checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
         {canManage && <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}</div>}
-      <div {...phoneListSlot("chips")}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={phoneChips} /></div>
-      <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("phoneCount", { count: rows.length })}</p>
+      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
+        { id: "all", label: t("chipAll"), active: !statusFilter.length && !recent, onSelect: () => { setStatusFilter([]); setRecent(false); } },
+        { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
+        // The statuses picked from •••, so they are visible; tapping one clears it.
+        ...statusFilter.map((status) => ({ id: status, label: label(status), active: true, onSelect: () => toggleStatus(status) })),
+      ] : phoneChips} /></div>
+      <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: rows.length })}</span></p>
     </div>
-    <div className="hidden phone-list:block" data-fundraising-phone="">
+    <div className={`hidden phone-list:block ${firstPaint}`} data-fundraising-phone="">
       {unifiedPhone ? (
         rows.length ? (
-          <ItemGroup className="gap-0" role="list" aria-label={t("listLabel")} data-fundraising-phone-rows="">
+          <ItemGroup className="gap-0 divide-y divide-[var(--hv-row-line)]" role="list" aria-label={t("listLabel")} data-fundraising-phone-rows="">
             {rows.map((row) => (
-              <div key={row.id} role="listitem" className="border-b last:border-b-0" data-fundraising-row={row.id}>
-                <Item size="sm" variant="outline" asChild className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 text-start">
+              <div key={row.id} role="listitem" data-fundraising-row={row.id}>
+                <Item size="sm" variant="outline" asChild className={recordRow}>
                   <Link href={`${root}/${row.id}`}>
-                    <AppTile app={{ icon: PiggyBank, tone: "rose" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
+                    <AppTile app={{ icon: Heart, tone: "rose" }} className={recordTile} />
                     <ItemContent className="min-w-0 flex-1 gap-0.5">
-                      <ItemTitle className="block w-full truncate">{row.title}</ItemTitle>
-                      <ItemDescription className="truncate text-xs">
-                        {[row.campaignName, formatCents(row.goalCents, row.currency, locale)].filter(Boolean).join(" · ")}
+                      <ItemTitle className={recordTitle}>{row.title}</ItemTitle>
+                      <ItemDescription className={recordDetail}>
+                        {joinParts([row.campaignName ?? undefined, row.totals
+                          ? t("phoneRaisedOfGoal", { raised: formatCents(row.totals.raisedCents, row.currency, locale), goal: formatCents(row.goalCents, row.currency, locale) })
+                          : t("phoneGoal", { goal: formatCents(row.goalCents, row.currency, locale) })])}
                       </ItemDescription>
                     </ItemContent>
-                    <ItemActions className="shrink-0 flex-col items-end gap-1">
-                      {row.totals && (
-                        <span className="text-sm font-medium tabular-nums">
-                          {formatCents(row.totals.raisedCents, row.currency, locale)}
-                        </span>
-                      )}
-                      <SharedStatusBadge tone={fundraisingTone[row.status]} label={label(row.status)} dot />
+                    <ItemActions className="shrink-0 gap-1.5">
+                      {row.status !== "published" && <SharedStatusBadge tone={fundraisingTone[row.status]} label={label(row.status)} dot />}
+                      <ChevronRight aria-hidden="true" className={recordChevron} />
                     </ItemActions>
                   </Link>
                 </Item>
