@@ -3,7 +3,7 @@
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ChevronRight, ExternalLink, Pencil, Plus, Search } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -47,7 +47,20 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   const [view, setView] = useState<ToolView>("all");
   const tool = useToolChips<CatalogKind>({ view, onView: setView, filter: kind === "all" && tab !== "all" ? tab : null, onFilter: (value) => setTab(value ?? "all"),
     filters: kind === "all" ? (["course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`) })) : [] });
-  const phoneRows = unifiedPhone ? toolView(shown, view, (row) => row.updatedAt) : shown;
+  // With more pages unloaded, the loaded rows cannot say what was edited last: Recent asks the server.
+  const [latest, setLatest] = useState<{ tab: KindFilter; rows: CatalogRow[] } | null>(null);
+  const recent = unifiedPhone && view === "recent";
+  useEffect(() => {
+    if (!recent || !more) return;
+    let stale = false;
+    void request<CatalogRow[]>(`/api/workspaces/${tenantId}/catalog?order=recent${tab === "all" ? "" : `&kind=${tab}`}`, { method: "GET" })
+      .then((result) => { if (stale) return; if (result.ok) setLatest({ tab, rows: result.data }); else setError(result.error); });
+    return () => { stale = true; };
+    // `request` is a new function on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recent, more, tab, tenantId]);
+  const source = recent && latest?.tab === tab ? latest.rows.filter((row) => !query.trim() || `${row.title} ${row.slug}`.toLowerCase().includes(query.trim().toLowerCase())) : shown;
+  const phoneRows = unifiedPhone ? toolView(source, view, (row) => row.updatedAt) : shown;
   /** "Digital resource · $9" or "Free resource": the price is the configured one; nothing here offers a payment. */
   const offer = (row: CatalogRow) => row.kind === "course"
     ? row.paid ? [t("offer.course"), row.priceLabel] : [t("offer.freeCourse")]
@@ -92,7 +105,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   }));
 
   const create = canManage ? <Button asChild className="min-h-11 lg:min-h-9"><Link href={newHref}><Plus aria-hidden="true" />{t(kind === "course" ? "newCourse" : "newProduct")}</Link></Button> : null;
-  const loadMoreButton = more ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>{loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
+  const loadMoreButton = more && !recent ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>{loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
   const none = rows.length === 0;
   return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
