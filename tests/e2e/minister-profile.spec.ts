@@ -1,0 +1,74 @@
+import { mkdirSync } from "node:fs";
+import { expect as check, test, type Page } from "./helpers/test";
+import AxeBuilder from "@axe-core/playwright";
+import { signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// U06 step 4: a person's opt-in minister profile. 390 px screenshots go to audit-shots/.
+test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+const expect = check.configure({ timeout: 30_000 });
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
+
+const saved = async (page: Page) => (await (await page.request.get("/api/account/minister-profile")).json()).profile;
+async function audit(page: Page, name: string, scheme: string) {
+  await settleForAxe(page);
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${scheme}`).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${scheme} horizontal scroll`).toBe(true);
+  mkdirSync(shots, { recursive: true });
+  await page.screenshot({ path: `${shots}/${name}-390-${scheme}.png`, fullPage: name === "minister-form", animations: "disabled" });
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a person lists, previews, pauses and removes a minister profile, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const problems: string[] = [];
+    page.on("console", (message) => { if (message.type() === "error" && !message.text().startsWith("Failed to load resource") && !message.text().startsWith("Encountered a script tag")) problems.push(message.text().slice(0, 600)); });
+    page.on("pageerror", (error) => problems.push(error.message));
+    await signIn(page);
+    await page.goto("/account/minister");
+    const form = page.locator("[data-minister-form]");
+    await expect(form.getByRole("radio", { name: "Not listed" })).toBeChecked();
+    await expect(form.getByRole("button", { name: "Save" })).toBeEnabled();
+
+    await form.getByRole("radio", { name: "Churches only" }).check();
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form.getByRole("alert")).toHaveText("Only adults can be listed");
+    await form.getByRole("checkbox", { name: "I am 18 or older" }).check();
+    await form.getByLabel("Display name").fill("Synthetic Teacher");
+    await form.getByRole("button", { name: "Teacher" }).click();
+    await form.getByLabel("Skills").fill("Youth work, Teaching");
+    await form.getByLabel("Languages").selectOption("ro");
+    await form.getByLabel("Country").selectOption("RO");
+    await form.getByLabel("About").fill("Write to me@example.invalid");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form.getByRole("alert")).toHaveText("Leave out email addresses and phone numbers");
+    await form.getByLabel("About").fill("I teach and help with young people.");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect.poll(async () => (await saved(page))?.visibility).toBe("churches");
+    await audit(page, "minister-form", scheme);
+
+    await expect(page.getByText("Profile saved")).toBeHidden();
+    await form.getByRole("button", { name: "Preview" }).click();
+    const preview = page.locator("[data-minister-preview]");
+    await expect(preview.getByText("Synthetic Teacher")).toBeVisible();
+    await expect(preview.getByText("Youth work")).toBeVisible();
+    await expect(preview).not.toContainText("@");
+    await audit(page, "minister-preview", scheme);
+    await page.keyboard.press("Escape");
+
+    await form.getByRole("switch", { name: "Paused" }).check();
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect.poll(async () => (await saved(page)).paused).toBe(true);
+    await page.reload();
+    await expect(form.getByRole("switch", { name: "Paused" })).toBeChecked();
+    for (const control of [form.getByRole("button", { name: "Save" }), form.getByRole("button", { name: "Teacher" }), form.getByRole("button", { name: "Remove Romanian" })]) {
+      await expect(control).toBeVisible();
+      expect((await control.boundingBox())!.height, String(control)).toBeGreaterThanOrEqual(44);
+    }
+    await form.getByRole("button", { name: "Remove profile" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remove profile" }).click();
+    await expect.poll(() => saved(page)).toBeNull();
+    await expect(form.getByRole("radio", { name: "Not listed" })).toBeChecked();
+    expect(problems).toEqual([]);
+  });
+}

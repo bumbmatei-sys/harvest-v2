@@ -1821,6 +1821,13 @@
       "when": 1797929291806,
       "tag": "0278_church_directory_nearby",
       "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "7",
+      "when": 1797929909236,
+      "tag": "0279_minister_profiles",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
+import { blankMinisterProfile } from "@/lib/minister-profile";
 import type { MatrixCase } from "./cases";
 
 type Ministries = { tenant: string; other: string };
@@ -33,6 +34,13 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/churches", method: "POST", ...account, tables: [churchFollows],
     prepare: () => ({ body: { tenantId: "00000000-0000-4000-8000-000000000001", follow: false } }),
     verify: text => expect(JSON.parse(text)).toEqual({ tenantId: "00000000-0000-4000-8000-000000000001", following: false }) },
+  { path: "/api/account/minister-profile", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ profile: null }) },
+  { path: "/api/account/minister-profile", method: "PUT", ...account, tables: [ministerProfiles],
+    prepare: () => ({ body: blankMinisterProfile("Synthetic minister") }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ profile: { displayName: "Synthetic minister", visibility: "hidden" } }) },
+  { path: "/api/account/minister-profile", method: "DELETE", ...account, tables: [ministerProfiles],
+    verify: text => expect(JSON.parse(text)).toEqual({ profile: null }) },
   { path: "/api/account/prayers", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ prayers: [] }) },
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],
