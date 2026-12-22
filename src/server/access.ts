@@ -46,7 +46,7 @@ export function changeMemberAccess(db: Database, actorId: string, workspace: str
     // A new owner or admin takes a seat. Checked after the change, in this transaction, so a full ministry rolls the change back.
     if (isSeatRole(input.role) && !isSeatRole(previous?.roleId)) await checkCapacity(tx, tenantId, "seats", 0);
     return { userId: input.userId, role: input.role, areas: out.areas as string };
-  });
+  }, { changesOwnership: true });
 }
 
 /** Removes a member from the ministry (owner or admin; only an owner, or an admin who manages admins, removes an admin; an owner is never removed here). Audited by the database function. */
@@ -56,7 +56,7 @@ export function removeMember(db: Database, actorId: string, workspace: string, u
     const out = await call(tx, sql`select public.workspace_member_remove(${target}) as r`);
     if (out.outcome !== "ok") fail(out.outcome);
     return { userId: target };
-  });
+  }, { changesOwnership: true });
 }
 
 /** The signed-in person leaves the ministry. The last owner cannot (the database refuses): they transfer ownership first. */
@@ -65,7 +65,7 @@ export function leaveMinistry(db: Database, userId: string, workspace: string) {
     const out = await call(tx, sql`select public.workspace_member_leave() as r`);
     if (out.outcome !== "ok") fail(out.outcome);
     return { left: true as const };
-  });
+  }, { changesOwnership: true });
 }
 
 const hashInvitationToken = (token: string) => createHash("sha256").update(token).digest("hex");
