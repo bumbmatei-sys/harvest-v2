@@ -8052,10 +8052,21 @@
     "more": "More",
     "connect": "Connect your calendar",
     "today": "Today",
-    "previous": { "month": "Previous month", "week": "Previous week" },
-    "next": { "month": "Next month", "week": "Next week" },
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week"
+    },
     "filter": "Show",
-    "kinds": { "all": "All", "event": "Events", "task": "Tasks", "post": "Posts" },
+    "kinds": {
+      "all": "All",
+      "event": "Events",
+      "task": "Tasks",
+      "post": "Posts"
+    },
     "view": "View",
     "month": "Month",
     "week": "Week",
@@ -13987,7 +13998,7 @@
     "removed": "Removed from this device"
   },
   "MyLearning": {
-    "title": "Your learning",
+    "title": "Learning",
     "empty": "No courses yet",
     "explore": "Explore courses",
     "continueTitle": "Continue learning",
