@@ -1,6 +1,6 @@
 # UI rework: brief for every builder and reviewer (22 Dec 2026)
 
-Every phone screen is now merged into `ui-rework`. This round makes the whole app match the founder's mockups 1:1 and fills the last missing pieces. Read `CLAUDE.md`, `AGENTS.md` and `docs/plans/ui-rework-handoff.md` too.
+The first build of every planned phone screen except Serving and the personal Create is merged into `ui-rework`. This round makes the whole app match the founder's mockups 1:1 and fills the last missing pieces. Read `CLAUDE.md`, `AGENTS.md` and `docs/plans/ui-rework-handoff.md` too.
 
 ## Founder decisions, 22 Dec
 - 8 builders in parallel (replaces the 2-builder limit), 2 independent reviewers. The build, review and merge loop into `ui-rework` keeps running.
@@ -12,7 +12,7 @@ Every phone screen is now merged into `ui-rework`. This round makes the whole ap
 |---|---|
 | 1 | Shell and ministry Home: dock, app grid, header, switcher and account sheets, Create sheet, Search, quick-create sheets (gift, follow-up, reminder, invite, note, QR, message) |
 | 2 | Personal core: Home (wire the counts from #691), Discover, Connect, Activity, personal Create (missing), Serving screen (missing; the API from #686 exists, the grid tile is disabled) |
-| 3 | Personal tools: Saved, Prayer, Churches, Calendar (use the feed from #696), Events, Notes, Learning, Library, Bible entry, My communities |
+| 3 | Personal tools: Saved, Prayer, Churches, Calendar (keep its current source, `/api/account/calendar`), Events, Notes, Learning, Library, Bible entry, My communities |
 | 4 | Ministry work: People, Inbox, Tasks, Projects |
 | 5 | Ministry money and time: Finance, Giving, Reports, Calendar, Events |
 | 6 | Ministry content: Social, Newsletter, Forms, Website, Communities, Courses, Store, Docs, Files |
@@ -30,6 +30,12 @@ Every phone screen is now merged into `ui-rework`. This round makes the whole ap
 8. One PR per screen group, small enough to review. Start the next group while the first is in review.
 
 After opening a PR, push only for a reviewer's finding, a red check or a requested merge-forward: each push restarts CI.
+
+## Which mockup wins
+- `missing-screens-reference.html`: Saved, Prayer, Serving, Churches, personal Calendar, Connect, Discover, Create and the seven quick-create sheets.
+- `settings-reference.html`: everything inside Settings. `onboarding-reference.html`: first run. `nav-reference.html`: everything else.
+- Only the settings mockup has a light version. Elsewhere, light uses the same layout with the theme tokens.
+- The app-colour map in `src/lib/phone-apps.ts` wins for tile colours. The 12px and 44px minimums win over smaller mockup sizes.
 
 ## Requirements
 - 44px tap targets, no text under 12px, axe clean in light and dark, no sideways scroll, theme tokens only.

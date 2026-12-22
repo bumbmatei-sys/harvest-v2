@@ -39,7 +39,7 @@ The founder approved a new phone navigation and layout on 19 Dec 2026. All of it
 - Missing data: Discover has no Church listing type; the Bible text has only John 1 and Psalm 23.
 
 ## State (22 Dec 2026, 06:00 UTC; `ui-rework` head `456f7381`)
-Every planned screen is merged and no UI PR was open at this point. Migrations end at **0268**; the next free number is **0269**.
+The first build of every planned screen except Serving and the personal Create is merged, and no UI PR was open at this point. Migrations end at **0268**; the next free number is **0269**.
 - **Shell, Home, onboarding:** #631, #635, #637, #639, #641, #643, #657, #661, #662; personal grid links #697.
 - **Settings:** #636, #642, #644, #646, #652, #655, #658, #659, #660, #664, #667, #669, #672, #694 (Preferences).
 - **Ministry tools:** #645 People, #647 Inbox, #648 Tasks, #650 Finance, #651 Projects, #654 Courses and Files, #692 Events, #698 Newsletter, #699 Forms, #700 Store, #701 Communities, #702 Docs, #703 Calendar, #704 Giving, #705 Website, #706 Social, #707 Reports.
@@ -50,8 +50,14 @@ Every planned screen is merged and no UI PR was open at this point. Migrations e
 ## Still to do
 1. Match every screen 1:1 with the mockups, by area (see the brief). The screens merged on 21 Dec had green CI, but their PRs give no evidence of a side-by-side against the mockup.
 2. Build what is missing: the Serving screen, the personal Create, home counts on the personal Home.
-3. Static fallback `<title>`, the NoteEntry fix, desktop regressions.
-4. Final side-by-side of the whole app, green CI on `ui-rework`, then ask the founder to approve merging into `main`.
+3. Fix the findings of the 22 Dec review of `6a8c3c33..456f7381` (area in brackets):
+   - Must-fix [8, migration 0269]: parallel joins through an invite link deadlock (0268 trigger); member counts of 1 to 4 leak through `listCommunities` and `getCommunity`.
+   - [2] Empty phone header title on Connect, Calendar, Churches and Prayer; the Serving link opens a page members cannot open; Home counts use the UTC day; the Saved tile uses the Discover gate; activity titles are hard-coded English.
+   - [3] No screen can create a pin; a failed unpin restores an old list.
+   - [4] Projects paging drops the Completed filter; archived projects show status controls; `canMessage` in `personal-connect.ts` duplicates `messageCommunities`; Completed uses the UTC date and ended campaigns show under All.
+   - [1] Quick note can create a second doc on retry; the Reminder sheet's Save stays disabled without a message when the account fails to load.
+4. Static fallback `<title>`, the NoteEntry fix, desktop regressions.
+5. Final side-by-side of the whole app, green CI on `ui-rework`, then ask the founder to approve merging into `main`.
 
 Merge steps, the Neon check for migration PRs and the push rules: mark ready (`POST pulls/N/ccr/ready_for_review`), then `PUT pulls/N/merge -f sha=<head> -f merge_method=merge`. For a migration, dispatch `ci.yml` on `main` with `inputs[pr_number]` and `inputs[expected_sha]` and read the job log. A rerun reuses the old merge ref; a base fix needs a merge-forward push.
 
