@@ -59,7 +59,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    // The phone pills (All, Published, Draft) filter the same list; the desktop never sets them, so it always shows all.
+    // All, Published and Draft filter the same list: pills on phones, the table's tabs on desktop.
     const list = forms.filter((f) => (!needle || f.title.toLowerCase().includes(needle)) && (show === "all" || (show === "published") === (f.state === "published")));
     const when = (f: FormSummary) => sort === "opened" ? prefs.viewed[f.id] ?? 0 : Date.parse(sort === "created" ? f.createdAt : f.updatedAt);
     return [...list].sort((a, b) => sort === "name" ? a.title.localeCompare(b.title) : when(b) - when(a));
@@ -166,6 +166,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
               <span className="min-w-0"><span className="block truncate font-semibold">{tt(`${id}.name`)}</span><span className="block truncate text-sm text-muted-foreground">{tt(`${id}.description`)}</span></span></Link></Card></li>)}</ul></section>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         <DataTable label={t("tableLabel")} columns={columns} rows={tableRows} bordered
+          tabs={{ label: tp("show"), value: show, onValueChange: (value) => setShow(value as Show), items: (["all", "published", "draft"] as const).map((value) => ({ value, label: tp(`chips.${value}`) })) }}
           toolbar={{ search: <div className="flex items-center gap-2 rounded-md border px-3 focus-within:ring-[3px] focus-within:ring-ring/50"><Search className="size-4 text-muted-foreground" aria-hidden="true" />
             <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} className="h-11 border-0 px-0 shadow-none focus-visible:ring-0" /></div>,
             filters: <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11"><ArrowUpDown aria-hidden="true" />{t("sort.label")}</Button></DropdownMenuTrigger>

@@ -101,4 +101,16 @@ test("Forms on unified phones: flat rows, search, chips, Sort behind •••",
   await main.locator("[data-phone-more]").click();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Name (A to Z)" })).toBeVisible();
   await page.keyboard.press("Escape");
+
+  // Desktop offers the same All, Published and Draft, as the table's tabs.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tabs = main.getByRole("tab"), table = main.getByRole("table", { name: "Forms" });
+  await expect(tabs).toHaveText(["All", "Published", "Draft"]);
+  await tabs.filter({ hasText: "Published" }).click();
+  await expect(table).toHaveCount(0);
+  await tabs.filter({ hasText: "Draft" }).click();
+  await expect(table.getByRole("row")).toHaveCount(3);
+  const found = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  await page.screenshot({ path: `${dir}/forms-1440-light.png` });
 });
