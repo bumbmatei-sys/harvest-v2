@@ -122,16 +122,20 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     return () => observer.disconnect();
   }, [continuous, last, load, ended]);
 
-  // The chapter pill follows the chapter being read.
+  // The chapter pill (and so the saved place) is the chapter at the top of the text. It changes only when the person scrolls: a short chapter stays
+  // the one being read while the next is already loaded below it.
   useEffect(() => {
     if (loaded.length < 2) return;
-    const observer = new IntersectionObserver((entries) => {
-      const shown = entries.filter((entry) => entry.isIntersecting).map((entry) => parseChapterKey((entry.target as HTMLElement).dataset.chapter));
-      const ref = shown[shown.length - 1];
+    const follow = () => {
+      const sections = [...document.querySelectorAll<HTMLElement>("[data-chapter]")];
+      const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      // Just under the top row.
+      const top = atEnd ? sections.at(-1) : sections.filter((section) => section.getBoundingClientRect().top <= 96).at(-1) ?? sections[0];
+      const ref = parseChapterKey(top?.dataset.chapter);
       if (ref) setCurrent(ref);
-    }, { rootMargin: "-40% 0px -55% 0px" });
-    for (const element of document.querySelectorAll("[data-chapter]")) observer.observe(element);
-    return () => observer.disconnect();
+    };
+    window.addEventListener("scroll", follow, { passive: true });
+    return () => window.removeEventListener("scroll", follow);
   }, [loaded]);
   useEffect(() => {
     if (current && start && !sameChapter(current, start.ref)) void client.personal.saveLastPosition({ version: start.version, ...current });

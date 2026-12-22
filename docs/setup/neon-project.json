@@ -7,5 +7,7 @@
     "staging": "br-super-cloud-bac2tkho",
     "dev": "br-quiet-silence-bazwnzz2"
   },
-  "devEndpointHost": "ep-still-cell-baeb9pie.c-8.eu-central-1.aws.neon.tech"
+  "devEndpointHost": "ep-still-cell-baeb9pie.c-8.eu-central-1.aws.neon.tech",
+  "previewEndpointHost": "ep-misty-pond-ba96mdcl.c-8.eu-central-1.aws.neon.tech",
+  "stagingEndpointHost": "ep-royal-firefly-ba0hg29h.c-8.eu-central-1.aws.neon.tech"
 }
