@@ -48,7 +48,7 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
   const { pipeline } = result;
   const filtered = !!(query.q || query.stage || query.owner || query.stale || query.min || query.max);
   const stageOf = (id: string) => pipeline?.stages.find((stage) => stage.id === id);
-  return <PhoneListHead className="space-y-4">
+  return <PhoneListHead className="space-y-4" data-one-pipeline={pipeline && result.pipelines.length === 1 ? "" : undefined}>
     {/* Phone list (Harvest Mobile M4, prototype pipelines(); order by the founder's rule of 5 Dec 2026 through PhoneListHead): the pipeline picker
         (no search on this page) with the round add button on its right, the stage chips and the filter sheet (DealToolbar), the count line, then
         the open and weighted values as a pair of figure cards. */}
@@ -57,13 +57,13 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
         <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("pipelines")}
           {pipeline && <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge>}</h1>
         {pipeline && <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneDealCount", { count: result.total })}</p>}
-        {pipeline ? <div {...phoneListSlot("lead")} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground phone-list:mt-0 phone-list:text-xs">
+        {pipeline ? <div {...(result.pipelines.length > 1 || result.staleCount > 0 ? phoneListSlot("lead") : {})} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground phone-list:mt-0 phone-list:text-xs">
           {result.pipelines.length > 1 ? <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" className="-ml-2 h-7 gap-1 px-2 text-sm font-medium text-foreground">{pipeline.name}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="start"><DropdownMenuLabel className="text-xs text-muted-foreground">{t("switchPipeline")}</DropdownMenuLabel>
               {result.pipelines.map((item) => <DropdownMenuItem key={item.id} asChild><Link href={`/workspaces/${tenantId}/crm/pipelines/${item.id}`}>{item.name}{item.isDefault && <Badge variant="secondary" className="ml-auto h-5 text-xs font-normal">{t("default")}</Badge>}</Link></DropdownMenuItem>)}
             </DropdownMenuContent>
-          </DropdownMenu> : <span className="font-medium text-foreground">{pipeline.name}</span>}
+          </DropdownMenu> : <span className="font-medium text-foreground phone-list:hidden">{pipeline.name}</span>}
           <span className="phone-list:hidden">{t("openValue", { value: money(result.openTotal) })}</span>
           <span className="phone-list:hidden">{t("weightedValue", { value: money(result.weightedTotal) })}</span>
           {result.staleCount > 0 && <span className="text-warning">{t("staleCount", { count: result.staleCount })}</span>}

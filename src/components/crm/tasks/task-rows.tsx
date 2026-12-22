@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
+import { useTaskUndo } from "@/components/crm/tasks/use-task-undo";
 import { isOverdue, zonedDay, type TaskPriority, type TaskStatus } from "@/lib/crm-tasks";
 import { Button } from "@/components/ui/button";
 import { defineStatusTones } from "@/lib/status-tone";
@@ -37,16 +38,19 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
   const timeZone = useMinistryTimeZone();
   const router = useRouter();
   const crmRequest = useCrmRequest();
-  const [pending, setPending] = useState<Record<string, TaskStatus>>({}), [error, setError] = useState(""), [stale, setStale] = useState(false);
+  const { completed } = useTaskUndo(tenantId);
+  // A tick shows at once. It holds only for the row version it was made on: after the reload (and after an Undo) the server's row speaks.
+  const [pending, setPending] = useState<Record<string, { status: TaskStatus; version: number }>>({}), [error, setError] = useState(""), [stale, setStale] = useState(false);
   async function toggle(task: TaskRowData, done: boolean) {
     const status: TaskStatus = done ? "done" : "open";
-    setPending((current) => ({ ...current, [task.id]: status })); setError("");
+    setPending((current) => ({ ...current, [task.id]: { status, version: task.version } })); setError("");
     const result = await crmRequest(`/api/workspaces/${tenantId}/crm/tasks/${task.id}`, { method: "PATCH", body: { status, version: task.version } });
     if (!result.ok) {
       setPending((current) => { const next = { ...current }; delete next[task.id]; return next; });
       setError(result.error); setStale(result.details?.reason === "stale");
       return;
     }
+    if (done) completed({ id: task.id, status: task.status }, result.data as { version: number; nextTaskId?: string });
     router.refresh();
   }
   const base = `/workspaces/${tenantId}/crm`;
@@ -72,7 +76,8 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
   return <div className="space-y-2">
     {error && <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-destructive">{error}{stale && <Button size="sm" variant="outline" className="h-7" onClick={() => { setError(""); setStale(false); setPending({}); router.refresh(); }}>{t("reload")}</Button>}</p>}
     <ul className="divide-y" aria-label={label}>{tasks.map((task) => {
-      const status = pending[task.id] ?? task.status, overdue = isOverdue(status, task.dueAt, new Date(now));
+      const ticked = pending[task.id]?.version === task.version ? pending[task.id] : undefined;
+      const status = ticked?.status ?? task.status, overdue = isOverdue(status, task.dueAt, new Date(now));
       const links = [
         !hide.includes("contact") && task.contactId && task.contactName ? { href: `${base}/people/${task.contactId}`, label: task.contactName } : null,
         !hide.includes("company") && task.companyId && task.companyName ? { href: `${base}/companies/${task.companyId}`, label: task.companyName } : null,
@@ -91,7 +96,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
         task.opportunityId && task.dealName ? { href: `${base}/deals/${task.opportunityId}`, label: task.dealName, kind: "deal" as const } : null,
       ].filter((item) => item !== null);
       return <li key={task.id} className="relative flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0 max-lg:min-h-11 phone-list:min-h-12 phone-list:items-center phone-list:first:py-3 phone-list:last:py-3">
-        <Checkbox className="relative z-10 mt-0.5 border-muted-foreground/50 phone-list:size-5 phone-list:rounded-full max-lg:after:absolute max-lg:after:-inset-3 max-lg:after:content-['']" checked={status === "done"} disabled={!writable || task.id in pending} aria-label={status === "done" ? t("reopenTask", { task: task.title }) : t("completeTask", { task: task.title })}
+        <Checkbox className="relative z-10 mt-0.5 border-muted-foreground/50 phone-list:size-5 phone-list:rounded-full max-lg:after:absolute max-lg:after:-inset-3 max-lg:after:content-['']" checked={status === "done"} disabled={!writable || ticked !== undefined} aria-label={status === "done" ? t("reopenTask", { task: task.title }) : t("completeTask", { task: task.title })}
           onCheckedChange={(checked) => void toggle(task, checked === true)} />
         <div className="min-w-0 flex-1">
           <p className={cn("text-sm font-medium [overflow-wrap:anywhere]", status === "done" && "text-muted-foreground line-through")}>{task.title}</p>
@@ -106,7 +111,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
         </div>
         {end && <span data-task-end className={cn("hidden shrink-0 self-center text-xs text-muted-foreground phone-list:block", overdue && "text-destructive")}>{end}</span>}
         <TaskDialog tenantId={tenantId} members={members} currentUserId={currentUserId} rowCover readOnly={!writable}
-          sheet={{ done: status === "done", busy: task.id in pending, line, links: sheetLinks, onToggle: () => void toggle(task, status !== "done") }} task={{
+          sheet={{ done: status === "done", busy: ticked !== undefined, line, links: sheetLinks, onToggle: () => void toggle(task, status !== "done") }} task={{
           id: task.id, version: task.version, title: task.title, body: task.body, priority: task.priority, dueAt: task.dueAt, assigneeUserId: task.assigneeUserId,
           contact: task.contactId ? { id: task.contactId, label: task.contactName ?? t("unavailableRecord") } : null,
           company: task.companyId ? { id: task.companyId, label: task.companyName ?? t("unavailableRecord") } : null,

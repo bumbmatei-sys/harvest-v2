@@ -81,6 +81,25 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   await expect(page.getByRole("dialog", { name: "Edit task" })).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // Completing and deleting apply at once and leave an Undo.
+  const packs = main.locator("li", { hasText: "Order welcome packs" }), undo = page.getByRole("button", { name: "Undo" });
+  await packs.locator("[data-task-row-open]").click();
+  await taskSheet.getByRole("button", { name: "Complete task" }).click();
+  await expect(packs).toHaveCount(0);
+  await expect(page.getByText("Task completed")).toBeVisible();
+  await undo.click();
+  await expect(packs).toHaveCount(1);
+  await expect(packs.getByRole("checkbox")).not.toBeChecked();
+  await expect(packs.getByRole("checkbox")).toBeEnabled();
+  await expect(undo).toHaveCount(0);
+  await packs.locator("[data-task-row-open]").click();
+  await taskSheet.getByRole("button", { name: "Delete task" }).click();
+  await expect(taskSheet).toHaveCount(0);
+  await expect(packs).toHaveCount(0);
+  await expect(page.getByText("Task deleted")).toBeVisible();
+  await undo.click();
+  await expect(packs).toHaveCount(1);
+
   // A card opens the list with that chip: Overdue shows only the overdue task.
   await main.locator('[data-task-quick-card="overdue"]').click();
   await expect(page).toHaveURL(/due=overdue/);
@@ -108,4 +127,7 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   const sheet = page.getByRole("dialog", { name: "Tasks" });
   await expect(sheet.getByRole("button", { name: /Add task/ })).toBeVisible();
   await expect(sheet.getByLabel("Assignee")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Due soonest" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Newest first" }).click();
+  await expect(page).toHaveURL(/sort=-created/);
 });
