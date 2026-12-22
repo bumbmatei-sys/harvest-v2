@@ -3823,8 +3823,13 @@
     "resubmit": "Send",
     "withdraw": "Withdraw",
     "phone": {
+      "searchPlaceholder": "Search communities…",
       "search": "Search communities",
       "chipsLabel": "Show",
+      "title": "Communities",
+      "members": "{count, plural, one {# member} other {# members}}",
+      "community": "Community",
+      "privateCommunity": "Private community",
       "chips": {
         "all": "All",
         "joined": "Joined",
@@ -3840,7 +3845,8 @@
       "chat": "Chat",
       "messages": "Messages",
       "chatUnread": "{count, plural, one {Chat, # unread message} other {Chat, # unread messages}}",
-      "messagesUnread": "{count, plural, one {Messages, # conversation with unread messages} other {Messages, # conversations with unread messages}}"
+      "messagesUnread": "{count, plural, one {Messages, # conversation with unread messages} other {Messages, # conversations with unread messages}}",
+      "unlisted": "Unlisted"
     }
   },
   "CommunityInvites": {
@@ -13784,6 +13790,7 @@
     "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
     "downloadsTitle": "Downloads",
+    "searchPlaceholder": "Search library…",
     "search": "Search resources",
     "searchDownloads": "Search downloads",
     "filters": "File type",
@@ -13865,7 +13872,9 @@
       "statFinished": "{count} finished",
       "resume": "Pick up where you left off",
       "filters": "Show",
+      "recent": "Recent",
       "all": "All",
+      "searchPlaceholder": "Search learning…",
       "search": "Search your learning",
       "noMatch": "No courses in this view",
       "line": "{done} of {total} lessons · {state}",
@@ -14503,6 +14512,12 @@
     "verseQuote": "“{text}”",
     "events": {
       "title": "Events",
+      "views": "Event views",
+      "view": {
+        "upcoming": "Upcoming",
+        "going": "Going",
+        "past": "Past"
+      },
       "upcomingEmpty": "No upcoming events.",
       "goingEmpty": "You are not going to any events yet.",
       "pastEmpty": "No past events."
@@ -16046,13 +16061,6 @@
       "host": "Host",
       "moderator": "Moderator"
     },
-    "list": {
-      "title": "Communities",
-      "subtitle": "Your spaces to connect and grow.",
-      "yours": "Your communities",
-      "products": "{count, plural, one {# product} other {# products}}",
-      "line": "{members, plural, one {# member} other {# members}} · {products, plural, one {# product} other {# products}}"
-    },
     "saveFailed": "Could not save. Try again.",
     "profileLine": "{role} · {name}",
     "events": {
@@ -16074,6 +16082,7 @@
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
       "noneBody": "New gatherings will appear here.",
+      "myCalendar": "My calendar",
       "searchPlaceholder": "Search events…",
       "search": "Search events",
       "noMatch": "Nothing matches",

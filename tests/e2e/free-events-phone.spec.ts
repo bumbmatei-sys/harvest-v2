@@ -127,6 +127,14 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await expect(member.locator("[data-personal-events=past] [data-personal-row]")).toContainText("Harvest picnic");
   await audit(member, "events-past");
 
+  // Changing view inside the app keeps the screen mounted: an event the first view did not list still opens.
+  await openPageMenu(member);
+  await pills.getByRole("link", { name: "Upcoming" }).click();
+  await expect(member).toHaveURL(/\/account\/events(\?view=upcoming)?$/);
+  await member.locator("[data-personal-events=upcoming] [data-personal-row]").first().click();
+  await expect(member.getByRole("dialog").getByRole("link", { name: "Open event page" })).toBeVisible();
+  await member.keyboard.press("Escape");
+
   // The Events tab of the bottom bar opens this screen; the event opens in its community.
   await member.goto("/account/welcome");
   await openDockApp(member, "Events");

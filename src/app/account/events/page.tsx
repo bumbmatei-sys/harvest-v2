@@ -4,11 +4,13 @@ import { getDb } from "@/db/client";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { freeCreateOptions } from "@/server/free-create";
 import { pageSession } from "@/server/page-session";
-import { parseEventView, personalEventList } from "@/server/personal-events";
+import { parseEventView, personalEventList, personalEventViews } from "@/server/personal-events";
 import { serverNow } from "@/server/event-page";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { EmptyState } from "@/components/empty-state";
 import { InlineRsvp } from "@/components/events/inline-rsvp";
+import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
+import { cn } from "@/lib/utils";
 import { EventsScreen } from "@/components/communities/phone/events";
 import { toPhoneEvents } from "@/lib/phone-events";
 import { EventCard } from "@/components/events/event-card";
@@ -34,9 +36,10 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
   const locale = await getLocale(), rows = events.map(({ event, slug, tenantId }) => ({ ...toPhoneEvents([event], now, locale)[0], tenantId, slug }));
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
   return <DiscoverFrame signedIn tab="events" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <div className="cp lg:hidden" data-personal-events={view}><EventsScreen bare events={rows} emptyText={t(`${view}Empty`)} /></div>
+    headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <div className="cp lg:hidden" data-personal-events={view}><EventsScreen bare events={rows} emptyText={t(`${view}Empty`)} listTitle={t("title")}
+      chips={{ label: t("views"), chips: personalEventViews.map((id) => ({ id, label: t(`view.${id}`), active: id === view, href: id === "upcoming" ? "/account/events" : `/account/events?view=${id}` })) }} /></div>
     <div className="space-y-4 max-lg:hidden" data-personal-events-desktop={view}>
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       {events.length ? <ul className="space-y-3">{events.map(({ event, slug, tenantId }) => <li key={`${slug}:${event.id}`}>
