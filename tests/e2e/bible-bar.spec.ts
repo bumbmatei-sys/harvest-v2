@@ -83,9 +83,9 @@ test("coming back to a scrolled chapter, or opening a verse, shows the bar until
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const html = page.locator("html"), cdp = await page.context().newCDPSession(page);
-  const shownThenHides = async () => {
+  const shownThenHides = async (scrolled = true) => {
     await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeAttached();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    if (scrolled) await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
     await still(page);
     await expect(html).not.toHaveAttribute("data-chrome-hidden");
     // Then scrolling works as ever (up a little first: a verse near the end can open the page at its end).
@@ -110,10 +110,20 @@ test("coming back to a scrolled chapter, or opening a verse, shows the bar until
   await page.locator('a[href="/coming-soon/bible"]').filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/coming-soon/);
   await still(page);
+  // The place as it was noted: a chapter and how far into it. The flings can end just after a chapter's start, where the right place is near the top.
+  const saved = async () => page.evaluate(() => (JSON.parse(sessionStorage.getItem("hv:view:bible-place") ?? "[]") as [string, { chapter: string; offset: number }][]).find(([address]) => address === "/bible")?.[1] ?? null);
+  const left = (await saved())!;
+  expect(left).not.toBeNull();
   await page.goBack();
-  await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeAttached();
+  // The saved chapter is there again, as far into it as it was left (no higher than the page's own top allows).
+  await expect.poll(() => page.evaluate(({ chapter, offset }) => {
+    const section = document.querySelector(`[data-chapter="${chapter}"]`);
+    if (!section) return null;
+    const top = section.getBoundingClientRect().top;
+    return Math.round(Math.abs(top - Math.min(-offset, top + window.scrollY)));
+  }, left)).toBeLessThanOrEqual(2);
   await still(page);
-  await shownThenHides();
+  await shownThenHides(false);
 
   await page.goto("/bible?ref=JHN.1&verse=14");
   await shownThenHides();
