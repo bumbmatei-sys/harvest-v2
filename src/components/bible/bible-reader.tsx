@@ -1,10 +1,10 @@
 /** Harvest-owned screen composition (free app Bible reader, founder 12 Dec 2026): the text (chapter-text.tsx), the toolbar (button-group15 round buttons), the chapter pill in the shared phone dock, the Fonts and settings sheet (sheet6) and the verse actions (drawer2). Notes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, NotebookPen, Pencil } from "lucide-react";
 import { useBibleClient } from "@/lib/bible/client";
 import { readingFontFamily, readingFontVariables } from "@/lib/bible/fonts";
 import { adjacentChapter, chapterKey, DEFAULT_CHAPTER, formatReference, parseChapterKey, readerHref, sameChapter } from "@/lib/bible/reference";
@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ChapterText } from "./chapter-text";
+import { ReaderPhoneReference, ReaderPhoneTop } from "./reader-phone-top";
 import { BibleLoadError } from "./load-error";
 import { onPage, ReaderToolbar } from "./reader-toolbar";
 import { ReaderSettingsSheet } from "./reader-settings";
@@ -50,6 +51,8 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const [loaded, setLoaded] = useState<Loaded[]>([]);
   const [current, setCurrent] = useState<ChapterRef | null>(null);
   const [selected, setSelected] = useState<{ ref: ChapterRef; verse: number } | null>(null);
+  // The phone's two buttons under each chapter act on the verse last tapped in that chapter; with none yet, they ask for one.
+  const [lastVerse, setLastVerse] = useState<{ ref: ChapterRef; verse: number } | null>(null), [intent, setIntent] = useState<{ kind: "highlight" | "note"; ref: ChapterRef } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [ended, setEnded] = useState(false), [failed, setFailed] = useState(false);
   const end = useRef<HTMLDivElement>(null), loading = useRef(false), touch = useRef<{ x: number; y: number } | null>(null);
@@ -86,7 +89,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     let live = true;
     void load(start.ref).then((first) => {
       if (!live) return;
-      setFailed(false); setLoaded([first]); setCurrent(start.ref); setEnded(false); setSelected(null);
+      setFailed(false); setLoaded([first]); setCurrent(start.ref); setEnded(false); setSelected(null); setLastVerse(null); setIntent(null);
       void client.personal.saveLastPosition({ version: start.version, ...start.ref, ...(verseParam ? { verse: verseParam } : {}) });
     }, () => { if (live) { setFailed(true); setLoaded([]); setCurrent(start.ref); } });
     return () => { live = false; };
@@ -161,6 +164,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const here = shown ? readerHref(version, shown) : "/bible";
   const pick = (ref: ChapterRef) => `/bible/books?${new URLSearchParams({ v: version, ref: chapterKey(ref) })}`;
   const label = shown ? formatReference(shown) : "";
+  const searchHref = `/bible/search?v=${encodeURIComponent(version)}`, versionsHref = `/bible/versions?${new URLSearchParams({ v: version, ...(shown ? { ref: chapterKey(shown) } : {}) })}`;
   const swipe = {
     onTouchStart: (event: React.TouchEvent) => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; },
     onTouchEnd: (event: React.TouchEvent) => {
@@ -179,6 +183,17 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     <Link href={shown ? pick(shown) : "/bible/books"} prefetch={false} aria-label={t("chooseChapter", { reference: label })} data-reader-chapter="">
       <span className="truncate">{label}</span></Link>
   </Button>;
+  // At the end of every chapter, so they are reached before the next one; each names the whole verse, as the chapters run on.
+  const verseButtons = (ref: ChapterRef) => {
+    const tapped = lastVerse && sameChapter(lastVerse.ref, ref) ? lastVerse : null;
+    return <div className="flex flex-col gap-2.5 pt-1 pb-8 font-sans text-sm leading-normal lg:hidden" data-reader-verse-buttons={chapterKey(ref)}>
+      {(["highlight", "note"] as const).map((kind) => <Button key={kind} type="button" variant="secondary" className="h-12 w-full gap-2 rounded-[13px] text-sm font-semibold"
+        onClick={() => { setIntent({ kind, ref }); if (tapped) setSelected(tapped); }}>
+        {kind === "highlight" ? <><Pencil aria-hidden="true" />{tapped ? t("highlightVerse", { reference: formatReference({ ...tapped.ref, verse: tapped.verse }) }) : t("highlightAVerse")}</> : <><NotebookPen aria-hidden="true" />{t("addNote")}</>}
+      </Button>)}
+      {intent && !tapped && sameChapter(intent.ref, ref) && <p role="status" className="text-center text-sm">{t("tapVerse")}</p>}
+    </div>;
+  };
   const selectedChapter = selected ? loaded.find((item) => sameChapter(item.ref, selected.ref)) : undefined;
   const selectedVerse = selectedChapter?.chapter?.verses.find((verse) => verse.number === selected?.verse) ?? null;
 
@@ -187,18 +202,22 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   return <div className={cn(readingFontVariables, "text-[var(--reading-fg,var(--foreground))] [&_[data-phone-dock]>*:not([data-phone-tabs-slot])]:hidden")} data-bible-reader="" data-reading-font={settings?.font}>
     {/* Phones: the top row is fixed at the top and slides away when scrolling down (immersive reading); desktop keeps it in the column. */}
     <div data-reader-top="" data-scroll-chrome="top" inert={immersive || undefined}
-      className="fixed inset-x-0 top-0 z-30 bg-[var(--reading-bg,var(--background))] pt-[env(safe-area-inset-top)] pr-[calc(1rem+env(safe-area-inset-right))] pl-[calc(1rem+env(safe-area-inset-left))] lg:static lg:bg-transparent lg:p-0">
-      <ReaderToolbar version={version} signedIn={phone.signedIn} onSettings={() => setSettingsOpen(true)}
-        searchHref={`/bible/search?v=${encodeURIComponent(version)}`} versionsHref={`/bible/versions?${new URLSearchParams({ v: version, ...(shown ? { ref: chapterKey(shown) } : {}) })}`} />
+      className="fixed inset-x-0 top-0 z-30 bg-[var(--hv-header)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:static lg:bg-transparent lg:p-0">
+      <ReaderPhoneTop phone={{ ...phone, returnTo: here }} searchHref={searchHref} onSettings={() => setSettingsOpen(true)} />
+      <div className="max-lg:hidden"><ReaderToolbar version={version} signedIn={phone.signedIn} onSettings={() => setSettingsOpen(true)} searchHref={searchHref} versionsHref={versionsHref} /></div>
     </div>
-    <div aria-hidden="true" className="h-16 lg:hidden" />
+    <div aria-hidden="true" className="h-[124px] lg:hidden" />
     <h1 className="sr-only">{label || t("title")}</h1>
+    <div className="mx-auto max-w-[40rem]"><ReaderPhoneReference label={label} chooseLabel={t("chooseChapter", { reference: label })} chapterHref={shown ? pick(shown) : "/bible/books"} version={version} versionsHref={versionsHref} /></div>
     <article className="mx-auto max-w-[40rem] pb-6 break-words" style={style} {...swipe} data-reader-text="">
       {failed ? <BibleLoadError onRetry={() => { setFailed(false); setStart((value) => value && { ...value }); }} />
         : !loaded.length ? <div className="space-y-4" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
         : loaded.map((item) => item.chapter
-          ? <ChapterText key={chapterKey(item.ref)} chapter={item.chapter} saved={item.saved} title={formatReference(item.ref)}
-            selected={selected && sameChapter(selected.ref, item.ref) ? selected.verse : null} onVerse={(verse) => setSelected({ ref: item.ref, verse })} />
+          ? <Fragment key={chapterKey(item.ref)}>
+            <ChapterText chapter={item.chapter} saved={item.saved} title={formatReference(item.ref)}
+              selected={selected && sameChapter(selected.ref, item.ref) ? selected.verse : null} onVerse={(verse) => { setSelected({ ref: item.ref, verse }); setLastVerse({ ref: item.ref, verse }); }} />
+            {verseButtons(item.ref)}
+          </Fragment>
           : <div key={chapterKey(item.ref)} className="font-sans text-sm" data-reader-unavailable="">
             <EmptyState icon={BookOpen} headingLevel={2} title={t("unavailable", { reference: formatReference(item.ref), version })}
               action={<Button asChild variant="outline" className="min-h-11"><Link href={pick(item.ref)} prefetch={false}>{t("chooseAnother")}</Link></Button>} />
@@ -212,13 +231,13 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     <div className="font-sans text-foreground">
       {/* Phones: the chapter bar sits where the dock's pill row would, above the tab bar, and moves down into its place while reading. */}
       <div data-reader-bar="phone" data-scroll-chrome="bottom"
-        className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom)+var(--phone-tabs-space))] z-40 flex items-center gap-2 pr-[calc(0.875rem+env(safe-area-inset-right))] pl-[calc(0.875rem+env(safe-area-inset-left))] lg:hidden">
+        className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 pr-[calc(0.875rem+env(safe-area-inset-right))] pl-[calc(0.875rem+env(safe-area-inset-left))] lg:hidden">
         {arrow("previous")}{pill("bg-card shadow-soft dark:bg-card")}{arrow("next")}
       </div>
       <FreePhoneDock {...phone} returnTo={here} />
     </div>
     {settings && <ReaderSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onChange={updateSettings} />}
-    {selected && selectedVerse && <VerseActions open onOpenChange={(open) => { if (!open) setSelected(null); }} version={version} chapterRef={selected.ref}
+    {selected && selectedVerse && <VerseActions open startWriting={intent?.kind === "note"} onOpenChange={(open) => { if (!open) { setSelected(null); setIntent(null); } }} version={version} chapterRef={selected.ref}
       verse={selectedVerse} saved={selectedChapter?.saved ?? []} signedIn={phone.signedIn} shareBase={shareBase} onSaved={() => refresh(selected.ref)} />}
   </div>;
 }
