@@ -55,7 +55,7 @@ function SortableBlock({ block, index, count, blocks, selected, onSelect, onChan
   const t = useTranslations("CrmForms.block"), types = useTranslations("CrmForms.types");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-block={block.id} data-block-type={block.type}
-    className={cn("rounded-xl border bg-card", selected && "border-primary/50 ring-1 ring-primary/30", isDragging && "relative z-10 opacity-80 shadow-lg")}>
+    className={cn("rounded-xl border bg-card max-lg:shadow-soft", selected && "border-primary/50 ring-1 ring-primary/30", isDragging && "relative z-10 opacity-80 shadow-lg")}>
     <div className="flex min-h-11 flex-wrap items-center gap-1 px-2 py-1">
       {fixed ? <Lock className="mx-3 size-4 text-muted-foreground" aria-hidden="true" /> : <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("drag", { label: block.label })}
         className="flex size-11 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" /></button>}

@@ -7491,8 +7491,6 @@
       "lists": "Choose lists that exist in this ministry."
     },
     "bar": {
-      "kind": "Form",
-      "signupKind": "Sign-up form",
       "more": "More actions",
       "saving": "Saving",
       "saved": "Saved",
