@@ -1985,3 +1985,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 ## Bible > Plans (U04-06, 22 December 2026)
 
 No new kit item. No mockup shows Bible > Plans, so the screens reuse what the personal app already has: the shared free phone header and dock, `HomeGroup`, `HomeLine` and `HomeTile` for the list, `PhoneDetailHeader` and `EmptyState`, and shadcn `Item`, `Button`, `DropdownMenu`, `Toggle` and `Progress` for one plan and its days.
+
+## Ministry reading plan editor (U04-06, 22 December 2026)
+
+No new kit code. Composed from pieces already recorded here: the shell header slot (one header band), PhoneRoundButton, the shared Home rows (HomeLine, HomeTile), EmptyState, PhoneSheet, the shared Input, Textarea, Label, Button and DropdownMenu, AlertDialog and ConfirmDialog, StatusBadge, and the Bible's own BookPicker (kit item command1), which gained an `onPick` mode so it can sit inside a sheet. Screens: `/workspaces/[tenantId]/reading-plans` and `/[planId]` (`src/components/bible/plan-admin-list.tsx`, `plan-editor.tsx`).
