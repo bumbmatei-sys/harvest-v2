@@ -112,8 +112,8 @@ export function PdfPages({ data, name }: { data: Blob; name: string }) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-3 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <span className="pointer-events-auto rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground tabular-nums shadow-sm" data-pdf-count="">{t("pages", { count: doc.numPages })}</span>
           <ButtonGroup className="pointer-events-auto rounded-full shadow-sm" aria-label={t("zoom")}>
-            <Button type="button" variant="secondary" className="size-11 rounded-l-full" aria-label={t("zoomOut")} disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}><ZoomOutIcon aria-hidden="true" /></Button>
-            <Button type="button" variant="secondary" className="size-11 rounded-r-full" aria-label={t("zoomIn")} disabled={zoom === zooms.length - 1} onClick={() => setZoom(zoom + 1)}><ZoomInIcon aria-hidden="true" /></Button>
+            <Button type="button" variant="secondary" className="size-11 rounded-l-[22px]" aria-label={t("zoomOut")} disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}><ZoomOutIcon aria-hidden="true" /></Button>
+            <Button type="button" variant="secondary" className="size-11 rounded-r-[22px]" aria-label={t("zoomIn")} disabled={zoom === zooms.length - 1} onClick={() => setZoom(zoom + 1)}><ZoomInIcon aria-hidden="true" /></Button>
           </ButtonGroup>
         </div>
       </>}

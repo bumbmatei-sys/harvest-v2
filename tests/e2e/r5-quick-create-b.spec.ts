@@ -44,6 +44,7 @@ test("Quick create: Invite someone, Note and QR code open in place and use their
   const invite = page.getByRole("dialog");
   await expect(page).toHaveURL(/\/home/);
   await invite.getByLabel("Email address").fill("ruth.lane@example.invalid");
+  await expect(invite.locator("[data-quick-context]")).toHaveText("Invite to Grace Community Church");
   await audit(page, "quick-invite");
   await invite.getByRole("button", { name: "Create invitation" }).click();
   await expect(invite.getByText("Invitation created for ruth.lane@example.invalid")).toBeVisible();
@@ -68,6 +69,18 @@ test("Quick create: Invite someone, Note and QR code open in place and use their
   const detail = await (await page.request.get(`${api}/docs/${doc!.id}`)).json() as { pages: { id: string }[] };
   expect(JSON.stringify(await (await page.request.get(`${api}/docs/${doc!.id}/pages/${detail.pages[0].id}`)).json())).toContain("Bring the sound system.");
 
+  // "Open full editor" saves what was typed once and opens that doc in the Docs editor.
+  await openCreate(page, "note");
+  const full = page.getByRole("dialog");
+  await full.getByLabel("Title").fill("Sermon outline");
+  await full.getByLabel("Note", { exact: true }).fill("Start with the parable.");
+  await full.getByRole("button", { name: "Open full editor" }).click();
+  await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}$/);
+  await expect(page.getByText("Start with the parable.")).toBeVisible();
+  const after = await (await page.request.get(`${api}/docs`)).json() as { docs?: { title: string }[]; items?: { title: string }[] };
+  expect((after.docs ?? after.items ?? []).filter((item) => item.title === "Sermon outline")).toHaveLength(1);
+  await page.goto(`/workspaces/${tenant}/home`);
+
   // Note linked to a person: a CRM note on that person.
   await openCreate(page, "note");
   const linked = page.getByRole("dialog");
@@ -88,10 +101,10 @@ test("Quick create: Invite someone, Note and QR code open in place and use their
   await openCreate(page, "qr");
   const qr = page.getByRole("dialog");
   await qr.getByLabel("Destination").fill("http://example.org");
-  await qr.getByRole("button", { name: "Create code" }).click();
+  await qr.getByRole("button", { name: "Generate QR code" }).click();
   await expect(qr.getByText("Enter a public link that starts with https://.")).toBeVisible();
   await qr.getByLabel("Destination").fill("https://theharvestos.com");
-  await qr.getByRole("button", { name: "Create code" }).click();
+  await qr.getByRole("button", { name: "Generate QR code" }).click();
   await expect(qr.getByRole("img", { name: "QR code for https://theharvestos.com/" })).toBeVisible();
   await audit(page, "quick-qr");
   const download = page.waitForEvent("download");

@@ -22,8 +22,8 @@ export function PhoneItemList({ label, items, flat = false, className }: { label
   return <ul aria-label={label} data-phone-rows="" className={cn("divide-y overflow-hidden", flat ? "" : "rounded-xl border bg-card shadow-soft", className)}>
     {items.map((item) => {
       const stretch = "outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-[inherit] focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50";
-      const title = item.href ? <Link href={item.href} className={cn("min-w-0 truncate", stretch)} aria-label={item.openLabel}>{item.title}</Link>
-        : item.onOpen ? <button type="button" onClick={item.onOpen} className={cn("min-w-0 truncate text-start", stretch)} aria-label={item.openLabel}>{item.title}</button>
+      const title = item.href ? <Link href={item.href} className={cn("min-w-0 truncate", stretch)} aria-label={item.openLabel}><span className="truncate">{item.title}</span></Link>
+        : item.onOpen ? <button type="button" onClick={item.onOpen} className={cn("min-w-0 truncate text-start", stretch)} aria-label={item.openLabel}><span className="truncate">{item.title}</span></button>
         : <span className="min-w-0 truncate">{item.title}</span>;
       return <li key={item.id} {...item.data}>
         <Item size="sm" className="relative min-h-16 rounded-none border-0 px-3.5 py-2.5 hover:bg-accent/40">

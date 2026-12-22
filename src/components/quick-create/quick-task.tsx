@@ -9,16 +9,17 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
+import { instantToZoned } from "@/lib/crm-tasks";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { authClient } from "@/lib/auth-client";
 import { notify } from "@/lib/toast";
 import { QuickField, QuickSheet } from "./quick-form";
 
 const methods = ["call", "message", "meet"] as const;
-const pad = (value: number) => String(value).padStart(2, "0");
-/** The next whole hour as the `datetime-local` value the Tasks form sends (the ministry's own time zone is applied by the server, as for every task). */
-function nextHour() {
-  const at = new Date(Date.now() + 3_600_000);
-  return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, time: `${pad(at.getHours())}:00` };
+/** The next whole hour on the ministry's clock, as the date and time the form sends (the server reads them in the same zone). */
+function nextHour(timeZone: string) {
+  const [date, time] = instantToZoned(new Date(Date.now() + 3_600_000), timeZone).split("T");
+  return { date, time: `${time.slice(0, 2)}:00` };
 }
 
 /**
@@ -28,9 +29,9 @@ function nextHour() {
  */
 export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "followUp" | "reminder"; tenantId: string; /** The person page's Schedule follow-up fills the person in. */ person?: PickerItem; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
-  const follow = kind === "followUp";
+  const follow = kind === "followUp", timeZone = useMinistryTimeZone();
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null), [person, setPerson] = useState<PickerItem | null>(preset ?? null), [accountFailed, setAccountFailed] = useState(false), [attempt, setAttempt] = useState(0);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(nextHour);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(() => nextHour(timeZone));
   useEffect(() => {
     let live = true;
     void request<{ members: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/crm/tasks?assignee=any`, { method: "GET" }).then((result) => { if (live && result.ok) setMembers(result.data.members); });
@@ -57,9 +58,9 @@ export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "
     notify.success(follow ? t("followUpSaved") : t("reminderSaved"));
     onClose(); router.refresh();
   }
-  return <QuickSheet formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} submitDisabled={!follow && me === null} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+  return <QuickSheet formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} submitDisabled={me === null} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     {follow && <QuickField id="qt-person" label={t("person")}>
-      <div className="flex h-11 items-center gap-2 rounded-md border px-3">
+      <div className="flex h-12 items-center gap-2 rounded-[12px] border bg-[var(--hv-field)] px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
         <span id="qt-person" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("noPerson")}</span>
         <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={person ? [person.id] : []} title={t("choosePersonTitle")}
@@ -79,7 +80,9 @@ export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "
     {follow && <QuickField id="qt-owner" label={t("assignedTo")}>
       <NativeSelect id="qt-owner" name="owner" defaultValue={me ?? ""} key={`${me ?? "none"}-${members.length}`} className="w-full">
         <NativeSelectOption value="">{tasks("unassigned")}</NativeSelectOption>
-        {members.map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.id === me ? tasks("meNamed", { name: member.name }) : member.name}</NativeSelectOption>)}
+        {/* The signed-in person is the default from the start, before the member list has arrived. */}
+        {me && <NativeSelectOption value={me}>{t("me")}</NativeSelectOption>}
+        {members.filter((member) => member.id !== me).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}
       </NativeSelect>
     </QuickField>}
     {accountFailed && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("accountLoadFailed")}

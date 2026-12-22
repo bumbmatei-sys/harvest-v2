@@ -10,8 +10,6 @@ export const stageColors = ["neutral", "primary", "success", "warning", "destruc
 export type StageColor = typeof stageColors[number];
 export const STAGE_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 export const MAX_STAGES = 20;
-/** Stale deals and "today" are evaluated in this zone (the app has no per-workspace time zone yet). */
-export const CRM_TIME_ZONE = "Europe/Berlin";
 
 export type Stage = { id: string; pipelineId: string; key: string; name: string; kind: StageKind; probability: number | null; color: StageColor; position: number; archivedAt: Date | string | null; version: number };
 export type Pipeline = { id: string; name: string; isDefault: boolean; position: number; archivedAt: Date | string | null; version: number; stages: Stage[] };
@@ -80,9 +78,9 @@ export function weightedValue(amountValue: string | number | null, kind: StageKi
   if (kind !== "open" || amountValue === null || stageProbability === null) return 0;
   return Math.round(Number(amountValue) * stageProbability) / 100;
 }
-/** Today's calendar date (YYYY-MM-DD) in the CRM time zone. */
-export function crmToday(now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: CRM_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+/** Today's calendar date (YYYY-MM-DD) in the ministry's time zone. */
+export function crmToday(timeZone: string, now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 /** A deal is stale when it is still open and its expected close date has passed. */
 export function isStale(kind: StageKind, expectedCloseDate: string | null, today: string) {

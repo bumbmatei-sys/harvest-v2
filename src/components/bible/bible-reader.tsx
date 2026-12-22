@@ -54,6 +54,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const [ended, setEnded] = useState(false), [failed, setFailed] = useState(false);
   const end = useRef<HTMLDivElement>(null), loading = useRef(false), touch = useRef<{ x: number; y: number } | null>(null);
   const verseParam = Number(params.get("verse")) || null;
+  const shownVerse = useRef<string | null>(null);
 
   // Settings and the starting chapter: the address first, then the last position, then John 1.
   useEffect(() => {
@@ -92,15 +93,15 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     return () => { live = false; };
   }, [start, load, client, verseParam]);
 
-  // A verse in the address scrolls into view and flashes once.
+  // A verse in the address scrolls into view and flashes, once: a chapter loading below must not throw the reader back to it.
   useEffect(() => {
     if (!verseParam || !loaded.length || !start) return;
-    const element = document.getElementById(`v-${start.ref.book}-${start.ref.chapter}-${verseParam}`);
-    if (!element) return;
+    const id = `v-${start.ref.book}-${start.ref.chapter}-${verseParam}`, element = document.getElementById(id);
+    if (!element || shownVerse.current === id) return;
+    shownVerse.current = id;
     element.scrollIntoView({ block: "center" });
     element.dataset.flash = "true";
-    const timer = window.setTimeout(() => { delete element.dataset.flash; }, 1600);
-    return () => window.clearTimeout(timer);
+    window.setTimeout(() => { delete element.dataset.flash; }, 1600);
   }, [verseParam, loaded.length, start]);
 
   // Continuous scrolling: add the next chapter when the end of the text comes into view.
@@ -187,15 +188,15 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   return <div className={cn(readingFontVariables, "text-[var(--reading-fg,var(--foreground))] [&_[data-phone-dock]>*:not([data-phone-tabs-slot])]:hidden")} data-bible-reader="" data-reading-font={settings?.font}>
     {/* Phones: the top row is fixed at the top and slides away when scrolling down (immersive reading); desktop keeps it in the column. */}
     <div data-reader-top="" data-scroll-chrome="top" inert={immersive || undefined}
-      className="fixed inset-x-0 top-0 z-30 bg-[var(--reading-bg,var(--background))] pt-[env(safe-area-inset-top)] pr-[calc(1rem+env(safe-area-inset-right))] pl-[calc(1rem+env(safe-area-inset-left))] lg:static lg:bg-transparent lg:p-0">
+      className="phone-header-curve fixed inset-x-0 top-0 z-30 bg-[var(--reading-bg,var(--background))] [--phone-header-bg:color-mix(in_srgb,var(--reading-fg,var(--foreground))_6%,var(--reading-bg,var(--background)))] lg:static lg:bg-transparent pt-[env(safe-area-inset-top)] pr-[calc(1rem+env(safe-area-inset-right))] pl-[calc(1rem+env(safe-area-inset-left))] lg:p-0">
       <ReaderToolbar version={version} signedIn={phone.signedIn} onSettings={() => setSettingsOpen(true)}
         searchHref={`/bible/search?v=${encodeURIComponent(version)}`} versionsHref={`/bible/versions?${new URLSearchParams({ v: version, ...(shown ? { ref: chapterKey(shown) } : {}) })}`} />
     </div>
-    <div aria-hidden="true" className="h-16 lg:hidden" />
+    <div aria-hidden="true" data-reader-spacer="" className="h-16 lg:hidden" />
     <h1 className="sr-only">{label || t("title")}</h1>
     <article className="mx-auto max-w-[40rem] pb-6 break-words" style={style} {...swipe} data-reader-text="">
       {failed ? <BibleLoadError onRetry={() => { setFailed(false); setStart((value) => value && { ...value }); }} />
-        : !loaded.length ? <div className="space-y-4" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
+        : !loaded.length ? <div className="space-y-4" role="status" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
         : loaded.map((item) => item.chapter
           ? <ChapterText key={chapterKey(item.ref)} chapter={item.chapter} saved={item.saved} title={formatReference(item.ref)}
             selected={selected && sameChapter(selected.ref, item.ref) ? selected.verse : null} onVerse={(verse) => setSelected({ ref: item.ref, verse })} />
