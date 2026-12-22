@@ -32,7 +32,7 @@ import { CommunityRows } from "@/components/home/community-rows";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeEmptyCard } from "@/components/home/home-focus";
 import { VerseOfTheDayCard } from "@/components/home/verse-of-the-day-card";
-import { verseOfTheDay } from "@/lib/bible/verse-of-the-day";
+import { verseOfTheDay } from "@/server/verse-of-the-day";
 import { bibleScreensEnabled } from "@/server/bible-mode";
 import { ContinueLearningCard } from "@/components/home/continue-learning-card";
 import { HomeGreeting } from "@/components/home/home-greeting";
@@ -99,7 +99,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
    {path?<ContinueLearningCard course={path}/>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")}/>}
   </>});
  }
- const verse=bibleScreensEnabled()?verseOfTheDay(now):null;
+ const verse=bibleScreensEnabled()?await verseOfTheDay(getDb(),now):null;
  if(verse)blocks.push({id:"verse",on:"phone",labelledBy:"home-verse",node:<>
   <BlockHeading id="home-verse" title={t("forYourDay")} seeAll={t("seeAll")}/>
   <VerseOfTheDayCard verse={verse}/>
