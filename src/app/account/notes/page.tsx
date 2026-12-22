@@ -33,7 +33,7 @@ export default async function MyNotes() {
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     {/* Phones: the reference's list (search, then a row per note that opens its lesson). Desktop keeps the cards. */}
     <div className="lg:hidden" data-my-notes-phone="">
-      <PersonalRowList app="notes" placeholder={t("searchPlaceholder")} searchLabel={t("search")}
+      <PersonalRowList app="notes" title={t("title")} placeholder={t("searchPlaceholder")} searchLabel={t("search")}
         rows={notes.map((note) => ({ id: note.lessonId, title: note.lesson ?? note.course?.title ?? t("unavailable"), subtitle: note.course && note.lesson ? note.course.title : t("updated", { date: new Date(note.updatedAt) }),
           keywords: `${note.course?.title ?? ""} ${note.body}`, href: note.course && note.lesson ? `/courses/${note.course.slug}/learn?lesson=${note.lessonId}` : "/account/notes" }))}
         empty={<EmptyState illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} />} noMatch={<EmptyState illustration="emptyFiles" size="compact" title={t("noMatch")} />} />
