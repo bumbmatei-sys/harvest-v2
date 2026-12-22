@@ -1,4 +1,5 @@
 import "server-only";
+import { bibleScreensEnabled } from "./bible-mode";
 import { syntheticReferralsEnabled } from "./church-referral-mode";
 import { fundraisingEnabled } from "./fundraising";
 import { discoverGateOpen } from "./discover/gate";
@@ -17,5 +18,5 @@ import type { NavFeature } from "../lib/navigation";
 
 /** The module switches the navigation registry reads (activation flags, ADR 0013 §11): the ministry shell and pages that resolve the same menus. */
 export function enabledNavFeatures(): NavFeature[] {
-  return [...(communitiesEnabled() ? ["communities" as const] : []), ...(freeCatalogEnabled() ? ["catalog" as const] : []), ...(eventsEnabled() ? ["events" as const] : []), ...(socialScreensEnabled() ? ["social" as const] : []), ...(officeScreensEnabled() ? ["office" as const] : []), ...(newsletterEnabled() ? ["newsletter" as const] : []), ...(newsletterAutomationsEnabled() ? ["newsletterAutomations" as const] : []), ...(docsEnabled() ? ["docs" as const] : []), ...(linkInBioEnabled() ? ["linkInBio" as const] : []), ...(blogEnabled() ? ["blog" as const] : []), ...(waysToGiveEnabled() ? ["giving" as const] : []), ...(fundraisingEnabled() ? ["fundraising" as const] : []), ...(discoverGateOpen() ? ["discover" as const] : []), ...(syntheticReferralsEnabled() ? ["churchReferrals" as const] : [])];
+  return [...(communitiesEnabled() ? ["communities" as const] : []), ...(freeCatalogEnabled() ? ["catalog" as const] : []), ...(bibleScreensEnabled() ? ["readingPlans" as const] : []), ...(eventsEnabled() ? ["events" as const] : []), ...(socialScreensEnabled() ? ["social" as const] : []), ...(officeScreensEnabled() ? ["office" as const] : []), ...(newsletterEnabled() ? ["newsletter" as const] : []), ...(newsletterAutomationsEnabled() ? ["newsletterAutomations" as const] : []), ...(docsEnabled() ? ["docs" as const] : []), ...(linkInBioEnabled() ? ["linkInBio" as const] : []), ...(blogEnabled() ? ["blog" as const] : []), ...(waysToGiveEnabled() ? ["giving" as const] : []), ...(fundraisingEnabled() ? ["fundraising" as const] : []), ...(discoverGateOpen() ? ["discover" as const] : []), ...(syntheticReferralsEnabled() ? ["churchReferrals" as const] : [])];
 }

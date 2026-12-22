@@ -1984,6 +1984,14 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
 
+## Bible > Plans (U04-06, 22 December 2026)
+
+No new kit item. No mockup shows Bible > Plans, so the screens reuse what the personal app already has: the shared free phone header and dock, `HomeGroup`, `HomeLine` and `HomeTile` for the list, `PhoneDetailHeader` and `EmptyState`, and shadcn `Item`, `Button`, `DropdownMenu`, `Toggle` and `Progress` for one plan and its days.
+
+## Ministry reading plan editor (U04-06, 22 December 2026)
+
+No new kit code. Composed from pieces already recorded here: the shell header slot (one header band), PhoneRoundButton, the shared Home rows (HomeLine, HomeTile), EmptyState, PhoneSheet, the shared Input, Textarea, Label, Button and DropdownMenu, AlertDialog and ConfirmDialog, StatusBadge, and the Bible's own BookPicker (kit item command1), which gained an `onPick` mode so it can sit inside a sheet. Screens: `/workspaces/[tenantId]/reading-plans` and `/[planId]` (`src/components/bible/plan-admin-list.tsx`, `plan-editor.tsx`).
+
 ### U06 church map pin (22 Dec 2026)
 
 Kit item `map-view1` (premium, `@shadcnuikit`, preview https://shadcnuikit.com/blocks/application-ui/map-view#map-view-1): its `components/ui/map.tsx` became `src/components/ui/map.tsx`, trimmed; no block code, sample data or basemap URL is used. Approved by the founder, 22 Dec 2026 (together with `map-view7` for the church map's layout). `src/components/map/pin-picker.tsx` composes that map with the existing `ui/dialog` (full screen on a phone through `phoneFormDialog`), the Settings screen parts (`st-header` back button and title, `FieldCard`/`CardField`, `st-button`) and `ui/spinner`; the Settings row uses the shared `SettingsList`. `src/components/ui/map.css` colours the attribution from theme tokens.

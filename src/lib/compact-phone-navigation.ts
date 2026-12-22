@@ -13,7 +13,7 @@ const ministry = {
   giving: ["fundraising", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"],
   social: ["socialPublish", "planner", "ads", "autoDm"],
   newsletter: ["newsletterCampaigns", "newsletterSender", "newsletterAutomations"],
-  forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"],
+  forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"], readingPlans: ["readingPlans"],
   store: ["storeDashboard", "products", "storeAccess"], events: ["events"],
   docs: ["documents"], files: ["files", "browser"],
   website: ["churchProfile", "linkInBio", "articles", "discover"],

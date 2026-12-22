@@ -6,7 +6,7 @@ export const rootNamespaces = ["AccountMenu","AccountScreens.help","AppWorkspace
 
 export const scopeNamespaces = {
   "account": ["AccountProfile","AccountScreens.notifications","AccountScreens.preferences","AccountScreens.saved","Appeal","Bible","CommunityEditor.roles","CommunityNotifications","CommunityPhone.events","ComponentsAppearanceForm","ComponentsAppearancePanel","DiscoverScreens","Errors.communityQuestionsChanged","Errors.communityRulesChanged","Events","FileViewer","FreeApp","FreeShell","Invitations","JoinDialog","Library","MinisterProfile","MyCalendar","MyChurches","MyCommunities","MyConnect","MyLearning","MyNotes","MyPrayers","MyServing","Onboarding","PersonalHome.body","Questions"],
-  "bible": ["Bible","FreeApp","FreeShell"],
+  "bible": ["Bible","FreeApp","FreeShell","ReadingPlans"],
   "blog": [],
   "c": ["Intake","Invitations","LandingEditor"],
   "campaign-invitations": ["CampaignInvitation","CampaignWizard"],
@@ -52,6 +52,7 @@ export const scopeNamespaces = {
   "workspaces/[tenantId]/mail": ["Office","OfficeMail"],
   "workspaces/[tenantId]/newsletter": ["Calendar","ComponentsCopyButton","ComponentsDataTable","CrmForms","CrmReports","Events","NewsletterAnalytics","NewsletterAudience","NewsletterAutomations","NewsletterCampaigns","NewsletterEmail.addressMissing","NewsletterEmail.clicksCounted","NewsletterEmail.fallbackFirstName","NewsletterEmail.fallbackMinistry","NewsletterEmail.unsubscribe","NewsletterEmail.watchVideo","NewsletterForms","NewsletterPhone.dashboard","NewsletterSender","RichText","SocialAnalytics.cards","SocialAnalytics.detail","SocialAnalytics.postMetrics","SocialAnalytics.series","SocialPhone.queue","SocialPublish.nav","SocialPublish.planner"],
   "workspaces/[tenantId]/products": ["Catalog","CatalogLanding","ComponentsDataTable","DiscoverScreens","RichText","ShareLink"],
+  "workspaces/[tenantId]/reading-plans": ["Bible","ReadingPlanEditor"],
   "workspaces/[tenantId]/settings": ["ComponentsMinistrySettingsForm","ComponentsTimeZoneCombobox"],
   "workspaces/[tenantId]/social": ["Ads","Blog.external","Blog.planner","Blog.status","Calendar","ComponentsDataTable","CrmForms","CrmReports","Events","OfficeCalendar.month","SocialAnalytics","SocialAutoDm","SocialInbox","SocialPhone.analytics","SocialPhone.dashboard","SocialPhone.inbox","SocialPhone.publish","SocialPhone.queue","SocialPhone.slots","SocialPublish.composer","SocialPublish.destination","SocialPublish.drafts","SocialPublish.media","SocialPublish.nav","SocialPublish.options","SocialPublish.phone","SocialPublish.planner","SocialPublish.preview","SocialPublish.results","SocialPublish.review","SocialPublish.schedule","SocialPublish.schedules","SocialPublish.status","Volunteers.availability"],
   "workspaces/[tenantId]/store": ["CatalogPublic","CrmReports","DiscoverScreens","SocialAnalytics.cards","SocialAnalytics.detail","SocialAnalytics.postMetrics","SocialAnalytics.series","StoreAnalytics"],

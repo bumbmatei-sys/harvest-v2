@@ -23,6 +23,12 @@ describe("where sign-in sends a person (no connect claim)", () => {
     expect(signInDestination(at("personal=0"))).toBe("/");
   });
 
+  it("returns to one reading plan, the reader and saved verses, and to nothing shaped like them", () => {
+    const plan = "/bible/plans/0f8fad5b-d9cb-469f-a165-70867728950e";
+    for (const next of [plan, "/bible/plans", "/bible", "/bible?v=KJV&ref=JHN.1", "/bible?ref=PSA.117", "/bible?ref=1CO.13&verse=4", "/account/bible/saved"]) expect(isSafeSignInReturn(next), next).toBe(true);
+    for (const next of [`${plan}?x=1`, `${plan}/`, `${plan}/more`, "/bible/plans/not-an-id", "/bible/plans/../account", "/bible?ref=JHN.1&next=//evil.example.invalid",
+      "/bible?v=KJV", "/bible?ref=JHN", "/bible/", "/bibles", "/account/bible/saved?x=1", "/account/bible"]) expect(isSafeSignInReturn(next), next).toBe(false);
+  });
   it("accepts the return paths the sign-in page always accepted and nothing else", () => {
     for (const next of ["/discover", "/platform/discover", "/account/delete", "/invitations/accept", "/courses/intro-course", "/products/study-guide/learn"]) expect(isSafeSignInReturn(next), next).toBe(true);
     for (const next of ["/workspaces", "/account/welcome", "/sign-in", "//evil.example.invalid"]) expect(isSafeSignInReturn(next), next).toBe(false);
