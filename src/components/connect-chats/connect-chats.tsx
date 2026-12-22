@@ -15,7 +15,7 @@ import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { avatarTone } from "@/lib/avatar-tone";
-import { chatStamp } from "@/lib/chat-stamp";
+import { inboxStamp } from "@/lib/inbox-time";
 import { browserTimeZone } from "@/lib/social/time";
 import { memberInitials } from "@/lib/community-members";
 import { harvestHref, harvestReadEndpoint, type HarvestRow } from "@/lib/harvest-inbox";
@@ -40,9 +40,8 @@ export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[
   const chips = (["all", "direct", "unread", "community"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
   const when = (at: string | null) => {
     if (!at || !clock) return null;
-    const stamp = chatStamp(at, clock.now, clock.timeZone);
-    if (stamp === "yesterday") return t("yesterday");
-    return format.dateTime(new Date(at), { ...(stamp === "time" ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }), timeZone: clock.timeZone });
+    const date = new Date(at), stamp = inboxStamp(date, clock.now, clock.timeZone);
+    return stamp === "yesterday" ? t("yesterday") : format.dateTime(date, stamp);
   };
   const startChat = () => { if (communities.length === 1) setSlug(communities[0].slug); else setPicking(true); };
   const unreadRows = rows.filter((row) => row.unread > 0);
