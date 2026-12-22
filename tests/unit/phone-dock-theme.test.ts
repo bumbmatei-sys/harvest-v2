@@ -42,6 +42,13 @@ describe("the dock accent follows every theme's primary colour", () => {
     }
     for (const stop of stops(homeHeroVars(mode === "light")["--hv-hero"], vars)) expect(contrast(hex("#ffffff"), stop), "white text on the Home card").toBeGreaterThanOrEqual(4.5);
   });
+  it("draws the pinned app's tick so it can be seen on the accent (3:1) in every theme", () => {
+    for (const brand of BRAND_THEMES) for (const mode of ["light", "dark"] as const) {
+      const tokens: Record<string, string> = themeRegistry[brand][mode];
+      expect(contrast(color(tokens["--primary-foreground"], tokens), color(tokens["--primary"], tokens)), `${brand} ${mode}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(phoneChrome.dark["--hv-blue"]).toBe("var(--primary)");
+  });
   it("keeps no fixed colour in the accent", () => {
     for (const mode of ["light", "dark"] as const) for (const name of ["--hv-dock-active", "--hv-dock-active-fg", "--hv-dock-glow", "--hv-dock-icon-glow", "--hv-accent-text", "--hv-dot", "--hv-blue", "--hv-fab-shadow"] as const)
       expect(phoneChrome[mode][name].replace("0 5px 16px", ""), `${mode} ${name}`).not.toMatch(/#[0-9a-fA-F]{3,8}/);

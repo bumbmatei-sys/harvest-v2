@@ -81,7 +81,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
               const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
               const slot = <span className={cn("relative grid h-[48px] w-[50px] place-items-center rounded-[14px] bg-[var(--hv-slot)]", (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]")}>
                 <AppTile app={app} className="size-7 rounded-lg" />
-                {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-[var(--hv-tile-fg)]"><Check className="size-3 stroke-[3]" /></span>}
+                {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
               const cls = "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45";
               // A one-word name may run a little past its cell (never cut); a name with a space takes a second line.

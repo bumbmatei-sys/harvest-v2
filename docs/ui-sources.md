@@ -1988,6 +1988,7 @@ No new kit or registry code. Existing shadcn-derived pieces were restyled to the
 
 - Hugeicons free, stroke rounded: `@hugeicons/core-free-icons` 4.5.1 (MIT) drawn with `@hugeicons/react` 1.1.11 (MIT), imported one icon at a time, at a 1.75 line.
 - Home: Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.
+- **Gate before public launch:** this credit must be visible on the app's "About Harvest" screen.
 
 Used by the dock, app grid, Home favourites and quick cards, tool list tiles, Create sheet, Search, the dock's + and arrows, the header arrow and bell, and Home in the desktop menu. Icons inside screens and elsewhere on desktop are unchanged. The icon map with its icons went from 7.2 KB to 16.5 KB gzipped (esbuild, React external).
 
