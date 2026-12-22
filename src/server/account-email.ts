@@ -23,9 +23,9 @@ export type EmailChangeDeps = {
   /** Runs mail after the response has gone (the route passes it), so an answer takes the same time whether or not anything is sent. */
   later?: (task: () => Promise<void>) => void;
 };
-/** A message that fails is only logged by the sender: the answer is the same either way. */
-async function mail(deps: EmailChangeDeps, task: () => Promise<void>) {
-  const quiet = () => task().catch(() => console.error("email_change_mail_failed"));
+/** A message that fails is only logged, under its own name and with no address: the answer is the same either way. */
+async function mail(deps: EmailChangeDeps, failure: "email_change_code_mail_failed" | "email_change_notice_mail_failed", task: () => Promise<void>) {
+  const quiet = () => task().catch(() => console.error(failure));
   if (deps.later) deps.later(quiet); else await quiet();
 }
 const DAILY_PER_USER = 5, DAILY_PER_ADDRESS = 3, FRESH_MINUTES = 15, CODE_MINUTES = 10, COOLDOWN_SECONDS = 60, ATTEMPTS = 5;
@@ -55,7 +55,7 @@ export async function requestEmailChange(db: Database, userId: string, signedInA
   });
   // Same answer in the same time whether or not the address belongs to someone: a taken address simply receives nothing, and the sending (or not) happens
   // after the answer, so neither its duration nor a delivery failure can be used to look addresses up.
-  await mail(deps, async () => { if (!prepared.taken) await deps.send(email, code, prepared.locale ?? "en"); });
+  await mail(deps, "email_change_code_mail_failed", async () => { if (!prepared.taken) await deps.send(email, code, prepared.locale ?? "en"); });
   return { sent: true as const, expiresInMinutes: CODE_MINUTES };
 }
 
@@ -83,6 +83,6 @@ export async function confirmEmailChange(db: Database, userId: string, signedInA
     return { email, before };
   });
   if (!result) throw invalidCode();
-  await mail(deps, () => deps.notify(result.before.email, (result.before.locale as Locale | null) ?? "en"));
+  await mail(deps, "email_change_notice_mail_failed", () => deps.notify(result.before.email, (result.before.locale as Locale | null) ?? "en"));
   return { email: result.email };
 }
