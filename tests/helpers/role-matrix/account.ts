@@ -15,6 +15,11 @@ const ownsMinistry = (actor: Actor) => ministryOwners.includes(actor.label);
 export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/activity", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ activity: [] }) },
+  { path: "/api/account/events", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ events: [] }) },
+  // Nobody in the matrix registered for this event, so every signed-in caller gets the same 404; my-events.test.ts covers a registrant's download.
+  { path: "/api/account/events/[tenantId]/[eventId]/calendar", method: "GET", ...account, allowedFor: () => false,
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001", eventId: "00000000-0000-4000-8000-000000000002" } }) },
   { path: "/api/account/serving", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/calendar", method: "GET", ...account,
