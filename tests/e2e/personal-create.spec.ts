@@ -74,7 +74,13 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await page.goto("/account/calendar");
   await openCreate(page);
   await expect(rows.first()).toHaveAttribute("data-create-kind", "personalReminder");
+  await page.keyboard.press("Escape");
+  // The form starts on the day that is open in Calendar.
+  await page.locator("[data-calendar-week] [data-day]").last().click();
+  const openDay = await page.locator('[data-calendar-week] [aria-pressed="true"]').getAttribute("data-day");
+  await openCreate(page);
   await rows.first().click();
+  await expect(sheet(page).getByLabel("Date")).toHaveValue(openDay!);
   await sheet(page).getByLabel("Remind me to").fill("Call the welcome team");
   await audit(page, "personal-create-reminder");
   await sheet(page).getByRole("button", { name: "Save reminder" }).click();

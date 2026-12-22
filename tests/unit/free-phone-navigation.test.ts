@@ -102,7 +102,12 @@ describe("free app phone menu (FA-1, FA-3)", () => {
     expect(rows().map((item) => [item.id, item.quick?.kind])).toEqual([["personalNote", "myNote"], ["prayer", "prayer"], ["personalReminder", "myReminder"]]);
     expect(rows({ communities: [], message: [{ slug: "grace-youth", name: "Grace Youth" }] }).map((item) => item.id)).toEqual(["personalNote", "newMessage", "prayer", "personalReminder"]);
     for (const item of rows()) expect(label(item.label), item.id).toBeTruthy();
-    // The earlier menu (flag off) keeps its community posts only.
+    // The earlier menu (flag off) has no + on Discover or Library > Resources, even with something to create.
+    const off = (tab: "discover" | "library", page?: string) => resolveFreePhoneNavigation({ tab, page, signedIn: true, unified: false, create,
+      ...(tab === "discover" ? { discover: { hrefs, active: "course" as const } } : {}) }).nav.create;
+    expect(off("discover")).toEqual([]);
+    expect(off("library", "resources")).toEqual([]);
+    // It keeps its community posts elsewhere.
     expect(resolveFreePhoneNavigation({ tab: "home", signedIn: true, unified: false }).nav.create).toEqual([]);
   });
 });

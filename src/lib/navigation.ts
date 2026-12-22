@@ -611,7 +611,8 @@ export function freeTabRow(tab: PhoneTab): PhoneTab {
  */
 export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: PhoneSection | null): boolean {
   if (!tab || !section) return false;
-  return section.id !== "communities" && !section.items.some((item) => item.active && item.id === "learning");
+  // Nor Library > Learning and Resources, Discover's pages or the Bible: the earlier menu never had a + there.
+  return section.id !== "communities" && !section.items.some((item) => item.active && ["learning", "resources", "read", "all", "community", "course", "product"].includes(item.id));
 }
 /** What a free account can create, read by the page (server) from data that already exists: joined communities whose forum lets this person post. */
 export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[]; /** Communities where a private message can start. */ message?: readonly { slug: string; name: string }[] };

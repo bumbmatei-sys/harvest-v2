@@ -37,7 +37,11 @@ export function PersonalCalendar() {
   useEffect(() => { const start = () => { const now = dayOf(new Date()); setToday(now); setDay((current) => current ?? now); }; start(); }, []);
   // The + sheet saves a reminder outside this screen: read the window again.
   useEffect(() => {
-    const stale = () => setLoaded((current) => current && current !== "error" ? { ...current, stale: true } : current);
+    const stale = (event: Event) => {
+      const saved = (event as CustomEvent<string>).detail;
+      if (isDay(saved)) setDay(saved);
+      setLoaded((current) => current && current !== "error" ? { ...current, stale: true } : current);
+    };
     window.addEventListener(reminderSavedEvent, stale);
     return () => window.removeEventListener(reminderSavedEvent, stale);
   }, []);
