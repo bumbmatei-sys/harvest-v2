@@ -2025,3 +2025,7 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 ### Personal Create sheet (22 Dec 2026)
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
+
+### Notifications sheet (22 Dec 2026)
+
+No new kit item. Layout source: `notifications()` in `docs/design/reference/navigation/nav-reference.html`. `src/components/phone-nav/notification-sheet.tsx` is the one sheet of both bells: the shared `PhoneSheet`, the app tiles, shadcn `Button` and `EmptyState`. The ministry's "Unread only" and reminder switches sit in its ••• (the installed `DropdownMenu`). `/account/notifications` stays for old links and desktop.

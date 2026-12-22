@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
-import { signIn } from "./helpers/session";
+import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
 // The personal header's bell opens the shared notifications sheet (founder's navigation reference). The list and the read call are synthetic,
@@ -9,7 +9,7 @@ import { settleForAxe } from "./helpers/settle";
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ reducedMotion: "reduce", actionTimeout: 20_000, navigationTimeout: 60_000 });
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-const notice = (id: string, kind: string, actorName: string | null, hours: number, read: boolean) => ({ id, kind, actorName, count: 1, createdAt: ago(hours), read, slug: "synthetic-community", community: "Synthetic Community", postId: null, spaceSlug: null, channelId: null, conversationId: null });
+const notice = (id: string, kind: string, actorName: string | null, hours: number, read: boolean) => ({ id, kind, actorName, count: 1, createdAt: ago(hours), read, slug: "synthetic-community", community: "Synthetic Community", postId: null, spaceSlug: null, channelId: null, conversationId: null, detail: {}, targetType: "post", actorUserId: null, actorPhotoUrl: null, actorUnavailable: false });
 
 test("the personal bell opens the notifications sheet, marks all read and links to each item", async ({ page }) => {
   test.setTimeout(300_000);
@@ -23,6 +23,7 @@ test("the personal bell opens the notifications sheet, marks all read and links 
   await page.route("**/api/account/notifications/unread", (route) => route.fulfill({ json: { unread: 2 } }));
   await page.route("**/api/account/notifications", (route) => route.fulfill({ json: { unread: 2, items } }));
   await page.route("**/api/communities/synthetic-community/notifications/read", (route) => route.fulfill({ json: { ok: true } }));
+  expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
   await page.goto("/account/welcome");
   const bell = page.locator("[data-phone-header-row] [data-phone-notifications]");
   const sheet = page.locator("[data-phone-notifications-page]");
@@ -42,6 +43,7 @@ test("the personal bell opens the notifications sheet, marks all read and links 
   await expect(sheet.locator("[data-unread-dot]")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.locator("[data-phone-header-row] [data-phone-notifications] [data-unread-dot]")).toHaveCount(0);
+  // The header's bell drops its unread count with it.
+  await expect(bell).toHaveAccessibleName("Notifications");
   expect(errors).toEqual([]);
 });

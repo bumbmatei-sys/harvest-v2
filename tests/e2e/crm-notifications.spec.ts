@@ -43,8 +43,9 @@ test("due and overdue notices appear once, can be switched off per kind, and pas
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${root}/crm/tasks`);
     await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
-    await page.locator("[data-shell-header] [data-phone-notifications]").click();
     const full = page.locator("[data-phone-notifications-page]");
+    // The bell is server-rendered: retry until the click lands after hydration.
+    await expect(async () => { await page.locator("[data-shell-header] [data-phone-notifications]").click(); await expect(full).toBeVisible({ timeout: 2_000 }); }).toPass();
     await expect(full.getByText("Synthetic call about the tent")).toBeVisible();
     await full.getByRole("button", { name: "Close" }).click();
     await expect(full).toBeHidden();
