@@ -13,14 +13,14 @@ export const ministryPageLimits = { socialLinks: 12, serviceTimes: 20, locations
 
 export type MinistryLocation = {
   id: string; name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string;
-  serviceTimes: string[]; primary: boolean; visibility?: Visibility; mapsHref: string;
+  serviceTimes: string[]; primary: boolean; visibility?: Visibility; mapsHref: string; latitude?: number | null; longitude?: number | null;
 };
 type Setting = { value: unknown; visibility: Visibility };
 /** What GET /api/workspaces/{t}/profile returns to an owner or admin. `fields` holds image links for the logo and cover; `settings` the stored values. */
 export type MinistryPageRead = { version: number; published: boolean; fields: Record<string, unknown>; settings: Record<string, Setting>; locations: MinistryLocation[] };
 
-export type LocationDraft = Omit<MinistryLocation, "id" | "mapsHref" | "visibility" | "address2" | "region" | "postalCode"> & {
-  key: string; id?: string; address2: string; region: string; postalCode: string; visibility: Visibility;
+export type LocationDraft = Omit<MinistryLocation, "id" | "mapsHref" | "visibility" | "address2" | "region" | "postalCode" | "latitude" | "longitude"> & {
+  key: string; id?: string; address2: string; region: string; postalCode: string; visibility: Visibility; latitude: number | null; longitude: number | null;
 };
 export type MinistryPageDraft = {
   published: boolean;
@@ -55,14 +55,15 @@ export function toDraft(read: MinistryPageRead): MinistryPageDraft {
 
 export function fromLocation(location: MinistryLocation): LocationDraft {
   return { key: location.id, id: location.id, name: location.name, address1: location.address1, address2: location.address2 ?? "", city: location.city, region: location.region ?? "",
-    postalCode: location.postalCode ?? "", country: location.country, serviceTimes: location.serviceTimes, primary: location.primary, visibility: location.visibility ?? "staff" };
+    postalCode: location.postalCode ?? "", country: location.country, serviceTimes: location.serviceTimes, primary: location.primary, visibility: location.visibility ?? "staff", latitude: location.latitude ?? null, longitude: location.longitude ?? null };
 }
 export const blankLocation = (primary: boolean): LocationDraft => ({ key: draftKey(), name: "", address1: "", address2: "", city: "", region: "", postalCode: "", country: "",
-  serviceTimes: [], primary, visibility: "staff" });
+  serviceTimes: [], primary, visibility: "staff", latitude: null, longitude: null });
 
 const orNull = (value: string) => value.trim() ? value.trim() : null;
-export function locationBody(location: LocationDraft) {
-  return { ...(location.id ? { id: location.id } : {}), name: location.name.trim(), address1: location.address1.trim(), address2: orNull(location.address2), city: location.city.trim(),
+/** `withPin` false leaves the coordinates out, which keeps the stored pin: only the owner sends them. */
+export function locationBody(location: LocationDraft, withPin = true) {
+  return { ...(withPin ? { latitude: location.latitude, longitude: location.longitude } : {}), ...(location.id ? { id: location.id } : {}), name: location.name.trim(), address1: location.address1.trim(), address2: orNull(location.address2), city: location.city.trim(),
     region: orNull(location.region), postalCode: orNull(location.postalCode), country: location.country.trim(), serviceTimes: location.serviceTimes.map((time) => time.trim()).filter(Boolean),
     primary: location.primary, visibility: location.visibility };
 }
@@ -87,7 +88,7 @@ export function saveBody(draft: MinistryPageDraft, version: number, unchanged?: 
   fields.socialLinks = links.length ? { value: links, visibility: draft.socialLinks.visibility } : null;
   const times = draft.serviceTimes.items.map((time) => time.value.trim()).filter(Boolean);
   fields.serviceTimes = times.length ? { value: times, visibility: draft.serviceTimes.visibility } : null;
-  return { version, published: draft.published, fields, locations: draft.locations.map(locationBody) };
+  return { version, published: draft.published, fields, locations: draft.locations.map((location) => locationBody(location, !unchanged)) };
 }
 
 /** An address the server's https rule can check without throwing. */

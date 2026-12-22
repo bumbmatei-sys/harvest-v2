@@ -13117,6 +13117,25 @@
     "morePeople": "+{count}",
     "youTag": "(you)"
   },
+  "MapPin": {
+    "section": "Map",
+    "row": "Map pin",
+    "none": "Not placed",
+    "placed": "Placed",
+    "title": "Map pin",
+    "titleFor": "Map pin: {name}",
+    "useMyLocation": "Use my location",
+    "locateFailed": "Your location is not available",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "invalid": "Enter both coordinates",
+    "mapUnavailable": "The map is not available",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "remove": "Remove pin",
+    "cancel": "Cancel",
+    "save": "Save pin"
+  },
   "MinistryPage": {
     "title": "Ministry page",
     "more": "More actions",

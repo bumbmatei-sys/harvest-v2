@@ -1,0 +1,4 @@
+/* The attribution and its button follow the theme (the library draws them white). */
+.maplibregl-ctrl.maplibregl-ctrl-attrib { background-color: var(--card); color: var(--card-foreground); }
+.maplibregl-ctrl.maplibregl-ctrl-attrib a { color: var(--card-foreground); }
+.dark .maplibregl-ctrl-attrib-button { filter: invert(1); }

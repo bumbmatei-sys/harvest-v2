@@ -22,6 +22,7 @@ import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
+import { LazyPinPicker } from "@/components/map/pin-picker-lazy";
 import { blankLocation, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
@@ -178,7 +179,7 @@ export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }
 export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: MinistryShell; item: string | null; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.ministry.locations"), router = useRouter();
   const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
-  const [removing, setRemoving] = useState(false);
+  const [removing, setRemoving] = useState(false), [pinning, setPinning] = useState(false), pinText = useTranslations("MapPin");
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
   const { draft, conflict } = page.state, locations = draft.locations, church = ministry.audience === "church";
@@ -195,6 +196,9 @@ export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: 
       <FieldCard title={t("details")}>{field("name", "organization")}{field("country", "country-name")}{field("address1", "address-line1")}{field("address2", "address-line2")}{field("city", "address-level2")}{field("region", "address-level1")}{field("postalCode", "postal-code")}</FieldCard>
       <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>
       <p className="st-note" style={{ marginTop: -12 }}>{t("gatheringsNote")}</p>
+      {ministry.role === "owner" && <SettingsList groups={[{ id: "map", label: pinText("section"), rows: [{ id: "pin", kind: "open", icon: MapPin, label: pinText("row"), value: pinText(current.latitude === null ? "none" : "placed"), onSelect: () => setPinning(true) }] }]} />}
+      {pinning && <LazyPinPicker name={current.name} value={current.latitude === null || current.longitude === null ? null : { latitude: current.latitude, longitude: current.longitude }}
+        onClose={() => setPinning(false)} onSave={(pin) => { patch({ latitude: pin?.latitude ?? null, longitude: pin?.longitude ?? null }); setPinning(false); page.flush(); }} />}
       <SettingsList groups={[{ id: "listing", label: t("listing"), rows: [{ id: "public", kind: "switch", icon: Eye, label: t("showOnPage"), detail: t("showOnPageDetail"), checked: current.visibility === "public", onCheckedChange: (on) => { patch({ visibility: on ? "public" : "staff" }); page.flush(); } }] }]} />
       <div className="st-stack">
         {current.primary ? <span className="st-tag"><Star aria-hidden="true" className="size-3.5" />{t("primaryTag")}</span>
