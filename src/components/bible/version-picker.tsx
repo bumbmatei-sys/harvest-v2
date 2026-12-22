@@ -53,7 +53,7 @@ export function VersionPicker() {
     router.push(readerHref(code, ref));
   }
   return <div className="mx-auto w-full max-w-2xl" data-version-picker="">
-    <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={t("versions")} backLabel={t("back")} onBack={() => router.push(readerHref(current, ref))} /></div>
+    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("versions")} backLabel={t("back")} onBack={() => router.push(readerHref(current, ref))} /></div>
     <h1 className="max-lg:sr-only mb-6 text-page-title font-semibold tracking-tight">{t("versions")}</h1>
     <Link href={`/bible/versions/languages?${keep(params, { lang: group?.code ?? "en" })}`} prefetch={false} data-language-row=""
       className="flex min-h-14 items-center gap-3 rounded-full border bg-card px-5 shadow-soft outline-none hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -100,7 +100,7 @@ export function LanguagePicker() {
     </CommandList>
   </Command>;
   return <div className="mx-auto w-full max-w-2xl" data-language-picker="">
-    <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={t("selectLanguage")} backLabel={t("back")} onBack={() => router.back()} /></div>
+    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("selectLanguage")} backLabel={t("back")} onBack={() => router.back()} /></div>
     <h1 className="max-lg:sr-only mb-6 text-page-title font-semibold tracking-tight">{t("selectLanguage")}</h1>
     {failed ? <BibleLoadError onRetry={retry} /> : !groups ? <BibleListLoading /> : <Tabs defaultValue="suggested">
       <TabsList className="grid w-full grid-cols-2">
