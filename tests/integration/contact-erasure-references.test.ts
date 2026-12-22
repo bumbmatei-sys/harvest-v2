@@ -155,6 +155,18 @@ it("keeps the older record as history when both notes do not fit, and cuts neith
   expect(await rows("select volunteer_id from volunteer_assignments where slot_id=$1", [slot])).toEqual([{ volunteer_id: newer }]);
 });
 
+// Both started today, so the record kept as history ends the day before it began: allowed by 0286, which this migration follows.
+it("keeps a record that started today as history, without an error, when both notes do not fit", async () => {
+  const source = await person("Synthetic today one"), target = await person("Synthetic today two");
+  const team = (await roster({ action: "role", name: "Synthetic today team" })).id!;
+  const older = await record(team, source.id, day(0), "a".repeat(1500)), newer = await record(team, target.id, day(0), "b".repeat(600));
+  await merge(source, target);
+  expect(await records(team)).toEqual([
+    { id: older, start: day(0), end: day(-1), note: "a".repeat(1500) },
+    { id: newer, start: day(0), end: null, note: "b".repeat(600) },
+  ]);
+});
+
 const outcome = (promise: Promise<unknown>) => promise.then(() => "ok", (error: { status?: number; cause?: { code?: string; message?: string } }) => String(error.status ?? error.cause?.code ?? error));
 const pause = () => new Promise((resolve) => setTimeout(resolve, 400));
 /** Holds the roster's lock as a change to the roster does, so what another action does meanwhile can be seen. */
