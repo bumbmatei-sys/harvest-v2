@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { campaigns, communities, contacts, crmTasks, workspaces } from "../db/schema";
+import { campaigns, communities, contacts, crmTasks, taskProjects, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { dayKey } from "../lib/event-view";
 import { can, type Permission } from "../lib/permissions";
@@ -53,7 +53,7 @@ export type OverviewCommunity = { id: string; name: string; picture: string | nu
  */
 export type OverviewTrend = { week: string; value: number | null }[];
 export type OverviewGiving = { currency: string; totalCents: string; gifts: number; trend: OverviewTrend };
-export type OverviewFocus = { id: string; kind: "task" | "campaignTask" | "event"; title: string; at: string | null; allDay: boolean; overdue: boolean; href: string };
+export type OverviewFocus = { id: string; kind: "task" | "campaignTask" | "event"; title: string; at: string | null; allDay: boolean; overdue: boolean; href: string; /** The task's project or campaign name, when it has one. */ context?: string };
 export type OverviewNotification = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string | null; taskTitle: string; actorName: string | null; createdAt: string; unread: boolean };
 /** Absent keys are blocks this member may not see; an empty list or zero is shown as such (or hidden by the page when empty). */
 export type MinistryHomeOverview = {
@@ -134,12 +134,13 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
     }
     const focus: OverviewFocus[] = [];
     if (blocks.crmTasks) {
-      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt }).from(crmTasks)
+      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt, project: taskProjects.name }).from(crmTasks)
+        .leftJoin(taskProjects, and(eq(taskProjects.tenantId, crmTasks.tenantId), eq(taskProjects.id, crmTasks.projectId)))
         .where(and(eq(crmTasks.tenantId, tenant), isNull(crmTasks.campaignId), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt),
           sql`(${crmTasks.dueAt} at time zone ${timeZone})::date <= ${today}::date`))
         .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(focusLimit);
       for (const row of due) focus.push({ id: row.id, kind: "task", title: row.title, at: row.due?.toISOString() ?? null, allDay: false,
-        overdue: row.due !== null && row.due.getTime() < now.getTime(), href: `${root}/crm/tasks?assignee=me` });
+        overdue: row.due !== null && row.due.getTime() < now.getTime(), href: `${root}/crm/tasks?assignee=me`, context: row.project ?? undefined });
     }
     if (blocks.campaignTasks) {
       const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id }).from(crmTasks)

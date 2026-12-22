@@ -20,7 +20,7 @@ export function PhoneQuickCards({ cards, columns = cards.length, hero = false, a
       const first = hero && index === 0;
       return <li key={card.id} className="min-w-0">
         <Link href={card.href} prefetch={false} {...{ [attribute]: card.id }} className={cn("flex min-h-[88px] flex-col items-start gap-[5px] rounded-[14px] px-[9px] pt-[11px] pb-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          first ? "bg-[image:var(--hv-hero)] text-[var(--hv-tile-fg)]" : "bg-card text-card-foreground border")}>
+          first ? "bg-[image:var(--hv-hero)] text-[var(--hv-tile-fg)]" : "bg-card text-card-foreground")}>
           <span className="mb-[5px] flex w-full items-center justify-between"><AppTile app={{ icon: card.icon, tone: card.tone }} className="size-6 rounded-[7px] [&>svg]:size-3.5" /><b className="text-base font-[550]">{card.count}</b></span>
           <span className="max-w-full truncate text-xs font-medium tracking-[-0.35px]">{card.label}</span>
           {card.sub && <span className={cn("max-w-full truncate text-xs", first ? "text-[var(--hv-tile-fg)]" : "text-muted-foreground")}>{card.sub}</span>}

@@ -71,19 +71,20 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
       <div data-app-dock-panel="" data-phone-tabs-slot="" data-expanded={expanded ? "" : undefined} className={cn("pointer-events-auto min-w-0 flex-1 overflow-hidden border border-[var(--hv-dock-line)] shadow-[var(--hv-dock-shadow)] backdrop-blur-[24px]",
         expanded ? "rounded-t-[24px] rounded-b-[31px] bg-[var(--hv-dock-open)]" : "rounded-[31px] bg-[var(--hv-dock)]")}>
         {expanded && <>
-          <div className="flex items-center justify-between px-[15px] pt-1.5 text-xs text-[var(--hv-count)]">
+          <div className="flex items-center justify-between px-[15px] pt-px text-xs text-[var(--hv-count)]">
             <span>{editing ? t("phoneAppsEditHint") : title}</span>
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
-          <ul data-app-grid="" aria-label={title} className="grid max-h-[58dvh] grid-cols-4 gap-x-1 gap-y-[9px] overflow-y-auto px-2 pt-1 pb-[13px]">
+          <ul data-app-grid="" aria-label={title} className="grid max-h-[58dvh] grid-cols-4 gap-x-0.5 gap-y-4 overflow-y-auto px-1 pt-1 pb-[13px]">
             {apps.map((app) => {
               const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
               const slot = <span className={cn("relative grid h-[48px] w-[50px] place-items-center rounded-[14px] bg-[var(--hv-slot)]", (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]")}>
                 <AppTile app={app} className="size-7 rounded-lg" />
                 {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-[var(--hv-tile-fg)]"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
-              const cls = "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.2px] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45";
-              const label = <span className="max-w-full truncate">{name(app)}</span>;
+              const cls = "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45";
+              // A one-word name may run a little past its cell (never cut); a name with a space takes a second line.
+              const label = <span data-app-label="" className={cn("text-center leading-tight", name(app).includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{name(app)}</span>;
               return <li key={app.id} className="flex justify-center">
                 {editing
                   ? <button type="button" disabled={app.href === null || !app.pinnable} aria-pressed={on} aria-label={t(on ? "phoneAppsPinned" : "phoneAppsNotPinned", { app: name(app) })} onClick={() => pin(app.id)} className={cls}>{slot}{label}</button>

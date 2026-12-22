@@ -153,7 +153,7 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { padding-right: 46px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1 / -1; grid-row: 2; order: -3; margin: 14px 0 18px; padding-right: 76px; }
   /* A screen whose chips slot opens with count cards (Tasks) keeps them full width: the right padding only reserves room for a count overlay. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-phone-quick]) { padding-right: 0; margin-top: 14px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-phone-quick]) { padding-right: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { grid-column: 1 / -1; grid-row: 2; order: -3; justify-self: end; align-self: center; z-index: 2; pointer-events: none; margin: 14px 0 18px; padding-left: 28px; background: linear-gradient(to right, transparent, var(--background) 28px); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] [data-phone-count] { margin: 0; font-size: 12px; color: var(--hv-count); }
   /* The search is the reference's 45px field: radius 13, 1px border, white fill, 19px icon, 15px input. */
@@ -176,9 +176,19 @@
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 12px; font-weight: 600; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 14px; font-weight: 600; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 2px; font-size: 12px; color: var(--hv-chip); }
+  /* Phone Home (the navigation reference): the content is a surface with a 20px top radius over the header's colour, with no line between them. */
+  @media (width < 1024px) {
+    [data-phone-home-surface][data-unified-phone] { background: var(--hv-header); }
+    [data-phone-home-surface][data-unified-phone] [data-shell-header] { border-bottom-width: 0; }
+    [data-phone-home-surface][data-unified-phone] > main { border-radius: 20px 20px 0 0; background: var(--background); }
+  }
   /* R4 header band (founder review, 20 Dec 2026): the title row and the search form one band with a line under it; the chips and the list sit below on the page background. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -12px -16px; background: var(--hv-header); border-bottom: 1px solid var(--hv-line); z-index: 0; pointer-events: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px 16px; background: var(--hv-header); border-radius: 0 0 20px 20px; z-index: 0; pointer-events: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { margin-bottom: 32px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { align-self: start; min-height: 45px; align-items: center; }
+  /* A search with no ••• beside it runs to the right gutter; actions nested in a screen's own row (Calendar's title row) are not beside it. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has(> [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { position: relative; z-index: 1; }
   [data-phone-shell="list"][data-unified-phone] [data-shell-header] { border-bottom-width: 0 !important; }
   /* The search: a filled field with no border and a 20px icon. */
@@ -187,21 +197,22 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 45px; height: 45px; min-width: 45px; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more]::before { display: none; }
   /* The ••• is a visible square now, so its right side lines up with the 16px gutter (no negative margin for a plain icon). */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { margin: 0; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { margin-top: 26px; padding-right: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { margin: 0 0 32px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] > :not([data-phone-flat]) > [data-phone-slot="actions"] { margin-bottom: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { margin-top: -3px; padding-right: 0; }
   /* The count is for screen readers only on this phone, so it reserves no room beside the chips and draws no fade. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { padding: 0; background: none; margin: 0; }
-  /* The chips: outlined pills, the open one filled. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-chip][aria-current="page"], [data-chip][aria-pressed="true"], [data-chip][data-active="true"]) { border-color: transparent; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; background: none; margin: 0; }
   /* The chips: 31px, radius 20, 13px; the open one on a grey fill, the others with no border or fill. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before { display: none; }
   /* The chip row scrolls sideways (so it clips vertically): its padding holds the 44px tap area of the 31px chips. */
   [data-unified-phone] nav:has(> [data-chip]) { padding-block: 7px; margin-block: -7px; }
   [data-unified-phone] [data-chip] { position: relative; }
   [data-unified-phone] [data-chip]::after { content: ""; position: absolute; inset: -7px 0; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { height: 31px; border-radius: 20px; padding: 0 14px; font-size: 13px; font-weight: 500; border-color: transparent; background: transparent; color: var(--hv-chip); box-shadow: none; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { height: 31px; border-radius: 30px; padding: 0 12px; font-size: 12px; font-weight: 500; border: 1px solid var(--hv-chip-line); background: transparent; color: var(--hv-chip); box-shadow: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); }
+  [data-unified-phone] nav:has(> [data-chip]) { column-gap: 7px; }
+  /* One clear button in a list search: the field's own, not the browser's too. */
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
    data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards
