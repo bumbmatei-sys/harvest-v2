@@ -26,6 +26,8 @@ async function scheme(page: Page, mode: "light" | "dark") {
   await settleForAxe(page);
 }
 async function audit(page: Page, name: string, phone: boolean, scope = "main") {
+  // The server draws the lists as tables; a phone turns them into cards once the page is live. Audit what the person ends up with.
+  if (phone) await expect(page.locator('[data-slot="data-table-results"][data-layout="table"]')).toHaveCount(0);
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
@@ -100,8 +102,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     await expect(liaisons.locator("[data-liaison-summary]")).toContainText("No contacts");
     await audit(bPage, "liaisons-1440-empty", false, "[data-settings-dialog]");
     await liaisons.locator("[data-liaison-candidate]").first().click();
-    await liaisons.locator("[data-liaisons-save]").click();
-    await toast(bPage, "Referral contacts saved");
+    await expect(liaisons.getByText("Changes saved")).toBeVisible();
     await expect(liaisons.locator("[data-liaison-summary]")).toContainText("1 contact: Hope Chapel Owner");
     await audit(bPage, "liaisons-1440-chosen", false, "[data-settings-dialog]");
 

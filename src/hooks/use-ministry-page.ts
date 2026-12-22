@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
+import { useUnsavedGuard } from "@/components/settings/settings-unsaved";
+import { sendableDraft } from "@/lib/ministry-page-sendable";
 import { pageIssues, saveBody, toDraft, type ImageField, type MinistryPageDraft, type MinistryPageRead, type TextField, type Visibility } from "@/lib/ministry-page";
 
 export type MinistryPageState = { status: "loading" } | { status: "error" } | { status: "ready"; draft: MinistryPageDraft; read: MinistryPageRead; conflict: boolean; imageUrls: Record<ImageField, string | null> };
@@ -34,9 +36,11 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
 
   const auto = useSettingsAutosave<MinistryPageDraft>(async (draft) => {
     const read = readRef.current;
-    if (!read || pageIssues(draft, versionRef.current).length) return true; // an incomplete value waits for the person; nothing is sent
+    if (!read) return true;
+    const sending = sendableDraft(draft, read);
+    if (pageIssues(sending, versionRef.current).length) return true; // nothing sendable yet; the screen says it is not saved
     const unchanged = owner ? undefined : toDraft(read);
-    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(draft, versionRef.current, unchanged) });
+    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(sending, versionRef.current, unchanged) });
     if (!result.ok) {
       if (result.status === 409) setState((current) => current.status === "ready" ? { ...current, conflict: true } : current);
       return false;
@@ -73,5 +77,7 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     edit((d) => ({ ...d, images: { ...d.images, [field]: { ...d.images[field], ...patch } } }), true);
     if (url !== undefined) setState((s) => s.status === "ready" ? { ...s, imageUrls: { ...s.imageUrls, [field]: url } } : s);
   }, [edit]);
-  return { state, edit, setText, setImage, flush: auto.flush, saving: auto.state, reload: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
+  const incomplete = state.status === "ready" && pageIssues(state.draft, state.read.version).length > 0;
+  useUnsavedGuard(incomplete);
+  return { state, edit, setText, setImage, flush: auto.flush, saving: incomplete ? "incomplete" as const : auto.state, reload: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
 }

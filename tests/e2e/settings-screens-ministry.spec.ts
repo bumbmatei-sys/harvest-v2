@@ -169,3 +169,29 @@ test("social links: a cleared extra keeps its field and label, and two links wit
   await fields.first().fill("https://example.org/new");
   await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks?.value).toEqual([{ label: "Podcast", url: "https://example.org/new" }, { label: "Podcast", url: "https://example.org/two" }]);
 });
+
+test("an unfinished address never reads as saved: the rest still saves, and leaving asks", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Website").fill("https://example.org");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org");
+  await content(page).getByLabel("Website").fill("http://exa");
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await content(page).getByLabel("Description").fill("Saved beside an unfinished address.");
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.settings?.description?.value, p.settings?.website?.value]; }).toEqual(["Saved beside an unfinished address.", "https://example.org"]);
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
+});
+
+test("an unfinished social link never keeps the links public: switching them off is saved and the screen says what is not", async ({ page }) => {
+  const tenant = await ministry(page);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
+    fields: { socialLinks: { value: [{ label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" } } } })).status()).toBe(200);
+  await open(page, tenant, "ministry/social");
+  await content(page).getByLabel("Facebook").fill("http://face");
+  await content(page).getByRole("switch", { name: "Show social links publicly" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Instagram", url: "https://instagram.com/grace" }], visibility: "staff" });
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await expect(content(page).getByText("Changes saved")).toHaveCount(0);
+});

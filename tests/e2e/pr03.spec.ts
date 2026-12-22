@@ -71,14 +71,11 @@ test("PR03: each theme, semantic colors, profile locale persistence, screenshots
   await page.goto("/profile");
   expect((await page.request.patch("/api/profile", { headers: { origin: "https://untrusted.example.test" }, data: { locale: "en" } })).status()).toBe(403);
   for (const data of [{ locale: "fr" }, { locale: "en", userId: "injected" }]) expect((await page.request.patch("/api/profile", { headers: { origin }, data })).status()).toBe(400);
-  await page.getByRole("combobox", { name: "Language" }).click();
-  await page.getByRole("option", { name: "English", exact: true }).click();
-  await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByRole("status")).toContainText("Profile saved.");
-  await page.reload();
-  await expect(page.getByRole("combobox", { name: "Language" })).toContainText("English");
+  // The old profile page is gone: with a ministry it opens Settings there.
+  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home\?settings=account$/);
+  expect((await page.request.patch("/api/profile", { headers: { origin }, data: { locale: "en" } })).status()).toBe(200);
   expect((await (await page.request.get("/api/profile")).json()).locale).toBe("en");
-  const screens = { workspaces: "/workspaces", contacts: `${base}/crm/people`, "contact-detail": `${base}/crm/people/${contactId}`, files: `${base}/files`, appearance: `${base}/appearance`, profile: "/profile" };
+  const screens = { workspaces: "/workspaces", contacts: `${base}/crm/people`, "contact-detail": `${base}/crm/people/${contactId}`, files: `${base}/files`, appearance: `${base}/appearance` };
   for (const [screen, path] of Object.entries(screens)) {
     await page.goto(path);
     for (const brand of BRAND_THEMES) for (const mode of COLOR_MODES) {
