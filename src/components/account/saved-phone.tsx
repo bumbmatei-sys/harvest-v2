@@ -13,6 +13,7 @@ import { useListingHref } from "@/components/discover/item-href";
 import type { DiscoverRowItem } from "@/components/discover/discover-rows";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { useApplicationSettings } from "@/components/personal/application-settings";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import type { SavedPin } from "@/components/account/saved-pins";
@@ -58,9 +59,11 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
   }
 
   const chips = (["all", ...present] as const).map((id) => ({ id, label: t(`chips.${id}`), active: active === id, onSelect: () => setFilter(id) }));
+  const settings = useApplicationSettings("saved");
   const moreActions = [
     { id: "discover", label: t("explore"), icon: Compass, href: "/discover", hidden: !discoverOpen },
     { id: "notes", label: t("notes"), icon: NotebookPen, href: "/account/notes" },
+    settings,
   ];
   return <div data-saved-phone="">
     <ToolScreen search={{ value: query, onChange: setQuery, label: t("searchLabel"), placeholder: t("searchPlaceholder") }} more={moreActions} moreTitle={t("heading")}>

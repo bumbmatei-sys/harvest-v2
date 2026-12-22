@@ -458,7 +458,8 @@
     "navNewsletterAnalytics": "Newsletter analytics",
     "createReminder": "Reminder",
     "createInvite": "Invite someone",
-    "createQr": "QR code"
+    "createQr": "QR code",
+    "applicationSettings": "Application settings"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -6431,7 +6432,10 @@
     "newReminderTitle": "New reminder",
     "weekLabel": "This week",
     "viewLabel": "View",
-    "chips": { "day": "Day", "week": "Week" },
+    "chips": {
+      "day": "Day",
+      "week": "Week"
+    },
     "thisWeek": "This week",
     "freeDay": "A free day",
     "freeDayDescription": "Add a reminder.",
@@ -13679,7 +13683,7 @@
     "updated": "Updated {date, date, medium}"
   },
   "Library": {
-    "views": "Library views",
+    "views": "Resource views",
     "viewAll": "All files",
     "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
@@ -13702,7 +13706,6 @@
     "back": "Back",
     "preview": "Preview",
     "details": "Details",
-    "views": "Resource views",
     "noPreview": "No preview for this file",
     "previewFailed": "The preview could not be loaded.",
     "loadingPreview": "Loading preview",
@@ -15306,7 +15309,7 @@
     },
     "liaisons": {
       "title": "Referral contacts",
-    "intro": "Choose who receives referrals from linked churches.",
+      "intro": "Choose who receives referrals from linked churches.",
       "find": "Find people",
       "noMatch": "No people match.",
       "chosen": "Chosen",
@@ -15574,7 +15577,8 @@
         "notifications": "Each community has its own notification settings, in that community's bell. Your notices from every community are in Notifications.",
         "data": "Open Preferences. Download my data saves a copy of your data; Delete account removes your account."
       }
-    }
+    },
+    "applicationSettingsSoon": "Coming soon"
   },
   "CatalogPhone": {
     "title": "Discover",

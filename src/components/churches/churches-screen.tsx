@@ -11,6 +11,7 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { useApplicationSettings } from "@/components/personal/application-settings";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { request } from "@/hooks/use-request";
 import type { PersonalChurch } from "@/server/personal-churches";
@@ -38,7 +39,7 @@ const times = (church: PersonalChurch) => church.locations.flatMap((location) =>
  * The directory has no coordinates or language, so there is no distance and no language chip. Following is the person's own (`/api/account/churches`).
  */
 export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
-  const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell");
+  const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches");
   const [churches, setChurches] = useState(initial), [filter, setFilter] = useState<"all" | "following">("all"), [text, setText] = useState("");
   const [openId, setOpenId] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [visit, setVisit] = useState(false), [planned, setPlanned] = useState(false);
@@ -62,7 +63,7 @@ export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
   }
   const chips = (["all", "following"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
   return <div>
-    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")}>
+    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")}>
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
       <div className="max-lg:hidden">
         <InputGroup className="h-11 rounded-[12px]">

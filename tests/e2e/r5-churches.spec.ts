@@ -62,6 +62,14 @@ test("Churches: list the verified directory, follow and unfollow, search", async
     await chips.getByRole("button", { name: "All" }).click();
     await audit(page, "churches-list");
 
+    // ••• has the tool's place in Settings.
+    await page.locator("main [data-phone-more]:visible").click();
+    await page.getByRole("dialog").getByRole("link", { name: "Application settings" }).click();
+    await expect(page).toHaveURL(/\/account\/preferences\/apps\/churches$/);
+    await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
+    await audit(page, "churches-settings");
+    await page.goto("/account/churches");
+
     // Detail sheet, then follow.
     await rows.filter({ hasText: names.hope }).click();
     const detail = page.locator("[data-church-detail]");
