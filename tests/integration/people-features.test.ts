@@ -62,7 +62,7 @@ it("a new ministry's default follows its type: Pipelines off for churches only, 
 });
 
 it("the migration's backfill keeps what a ministry already uses", async () => {
-  const migration = await readFile("drizzle/0295_people_features.sql", "utf8");
+  const migration = await readFile("drizzle/0277_people_features.sql", "utf8");
   const church = async (user: string) => {
     await f.db.insert(users).values({ id: user, name: user, email: `${user}@example.invalid`, emailVerified: true });
     return (await createWorkspace(f.db, user, user, "church")).tenantId;
