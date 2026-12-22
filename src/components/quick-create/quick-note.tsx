@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { UserRound, X } from "lucide-react";
@@ -9,18 +9,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
+import { saveNoteDoc, type NoteDoc } from "@/lib/quick-note";
 import { QuickField, QuickSheet } from "./quick-form";
-
-const paragraph = (line: string) => line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" };
 
 /**
  * Note (navigation reference `form()`): a title and the text. On its own it is a new Doc through the Docs service (create, then its first page's content); linked to a
  * person it is a CRM note on that person's record (`POST .../crm/notes`, notes:write), the title as its first line.
  */
-export function QuickNote({ tenantId, canLinkPerson, onClose }: { tenantId: string; canLinkPerson: boolean; onClose: () => void }) {
+export function QuickNote({ tenantId, ministryName, canLinkPerson, onClose }: { tenantId: string; ministryName?: string; canLinkPerson: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
   const [person, setPerson] = useState<PickerItem | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  async function submit(form: FormData) {
+  // The doc a first try already created: a retry writes the text into it.
+  const doc = useRef<NoteDoc | null>(null);
+  const editorUrl = (id: string) => `/workspaces/${tenantId}/docs/${id}`;
+  async function submit(form: FormData, openEditor = false) {
     const title = String(form.get("title") ?? "").trim(), text = String(form.get("text") ?? "").trim();
     setBusy(true); setError("");
     if (person) {
@@ -29,16 +31,24 @@ export function QuickNote({ tenantId, canLinkPerson, onClose }: { tenantId: stri
       if (!result.ok) { setError(result.error); return; }
       notify.success(t("noteSavedOnPerson", { name: person.label })); onClose(); router.refresh(); return;
     }
-    const created = await request<{ id: string; pageId: string }>(`/api/workspaces/${tenantId}/docs`, { method: "POST", body: { title } });
-    if (!created.ok) { setBusy(false); setError(created.error); return; }
-    const saved = await request(`/api/workspaces/${tenantId}/docs/${created.data.id}/pages/${created.data.pageId}`, { method: "PATCH", body: { version: 1, content: { type: "doc", content: text.split(/\r?\n/).map(paragraph) } } });
+    const saved = await saveNoteDoc(request, tenantId, { title, text }, doc.current);
+    doc.current = saved.doc;
     setBusy(false);
-    if (!saved.ok) { setError(`${t("noteWithoutText")} ${saved.error}`); router.refresh(); return; }
-    notify.success(t("noteSaved")); onClose(); router.refresh();
+    // The sheet stays open with what was typed, so nothing is lost.
+    if (!saved.ok) { setError(saved.doc ? `${t("noteWithoutText")} ${saved.error}` : saved.error); if (saved.doc) router.refresh(); return; }
+    const url = editorUrl(saved.doc.id);
+    onClose();
+    if (openEditor) { router.push(url); return; }
+    notify.success(t("noteSaved"), { action: { label: t("open"), onClick: () => router.push(url) } }); router.refresh();
   }
-  return <QuickSheet formId="note" title={t("noteTitle")} submitLabel={t("saveNote")} busyLabel={tasks("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+  function openInEditor(button: HTMLButtonElement) {
+    const form = button.form;
+    if (form?.reportValidity()) void submit(new FormData(form), true);
+  }
+  return <QuickSheet formId="note" context={ministryName && t("noteContext", { name: ministryName })} secondary={person ? null : <Button type="button" variant="outline" className="h-12 w-full rounded-[13px] text-sm font-semibold" disabled={busy} onClick={(event) => openInEditor(event.currentTarget)}>{t("openEditor")}</Button>}
+    title={t("noteTitle")} submitLabel={t("saveNote")} busyLabel={tasks("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     <QuickField id="qn-title" label={t("title")}><Input id="qn-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
-    <QuickField id="qn-text" label={t("note")}><Textarea id="qn-text" name="text" required maxLength={5000} className="min-h-28" /></QuickField>
+    <QuickField id="qn-text" label={t("note")}><Textarea id="qn-text" name="text" required maxLength={5000} /></QuickField>
     {canLinkPerson && <QuickField id="qn-link" label={t("linkTo")} optional={t("optional")}>
       <div className="flex h-11 items-center gap-2 rounded-md border px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />

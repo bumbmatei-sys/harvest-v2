@@ -16780,10 +16780,10 @@
     "linkTo": "Link to",
     "optional": "optional",
     "noLink": "Not linked to a person",
-    "noteSaved": "Note saved as a doc",
+    "noteSaved": "Saved in Docs",
     "noteSavedOnPerson": "Note saved on {name}",
     "qrTitle": "QR code",
-    "createCode": "Create code",
+    "createCode": "Generate QR code",
     "destination": "Destination",
     "qrInvalid": "Enter a public link that starts with https://.",
     "qrFor": "QR code for {url}",
@@ -16797,7 +16797,14 @@
     "messageSent": "Message sent to {name}",
     "messageNote": "Sent inside Harvest as a private message. Nothing leaves the app.",
     "inviteSent": "The invitation was emailed. You can also share this link.",
-    "noteWithoutText": "The note was created without its text."
+    "noteWithoutText": "The note was created without its text.",
+    "noteContext": "{name} · Team note",
+    "inviteContext": "Invite to {name}",
+    "qrContext": "Create a standalone code for any public HTTPS link.",
+    "qrLabel": "Label",
+    "qrLabelPlaceholder": "Visit our website",
+    "openEditor": "Open full editor",
+    "open": "Open"
   },
   "MyPrayers": {
     "title": "Prayer",
