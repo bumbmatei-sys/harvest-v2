@@ -462,7 +462,12 @@
     "createPrayer": "Prayer",
     "createNewMessage": "New message",
     "createPostIn": "Post in {community}",
-    "createPersonal": "Personal"
+    "createPersonal": "Personal",
+    "phoneStartFirstMinistryDetail": "Set up a ministry",
+    "ministriesLoading": "Loading your ministries",
+    "ministriesFailed": "Could not load your ministries.",
+    "ministriesRetry": "Try again",
+    "phonePersonalAccount": "Personal account"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -5198,7 +5203,10 @@
     "publicLocation": "Show location publicly",
     "searchPlaceholder": "Search events…",
     "all": "All",
-    "recent": "Recent"
+    "recent": "Recent",
+    "duplicate": "Duplicate",
+    "loadOlder": "Load older",
+    "copiedJoinLink": "Join link copied from the original: {link}"
   },
   "SocialPublish": {
     "nav": {
@@ -13892,7 +13900,8 @@
       "label": "Available balance · {currency}"
     },
     "transactions": "Transactions",
-    "byProject": "By project"
+    "byProject": "By project",
+    "recordGift": "Record gift"
   },
   "CampaignEvents": {
     "title": "Events",
@@ -14711,7 +14720,8 @@
       "count": "{count, plural, one {# item} other {# items}}",
       "searchPlaceholder": "Search calendar…",
       "tomorrow": "Tomorrow",
-      "recent": "Recent"
+      "recent": "Recent",
+      "addTaskLabel": "Add task"
     },
     "todaysSchedule": "Today’s schedule",
     "noScheduleToday": "Nothing scheduled today",
@@ -16048,7 +16058,12 @@
       "language": "Language",
       "email": "Email",
       "deleteAccount": "Delete account",
-      "calendarSync": "Calendar sync"
+      "calendarSync": "Calendar sync",
+      "profile": "Profile",
+      "groupActivity": "Your activity",
+      "purchases": "Purchases and receipts",
+      "groupSupport": "Support",
+      "resources": "Free resources"
     },
     "notifications": {
       "title": "Notifications",
@@ -17544,5 +17559,41 @@
     "detailsTitle": "Shift details",
     "timeRange": "{start} – {end}",
     "meta": "{ministry} · {day}, {time}"
+  },
+  "MinistryCalendar": {
+    "title": "Calendar",
+    "new": "New",
+    "event": "Event",
+    "task": "Task",
+    "more": "More",
+    "connect": "Connect your calendar",
+    "today": "Today",
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week"
+    },
+    "filter": "Show",
+    "kinds": {
+      "all": "All",
+      "event": "Events",
+      "task": "Tasks",
+      "post": "Posts"
+    },
+    "view": "View",
+    "month": "Month",
+    "week": "Week",
+    "allDay": "All day",
+    "draftTitle": "{title} (draft)",
+    "untitled": "Untitled post",
+    "emptyDay": "Nothing on this day",
+    "postsFailed": "Scheduled posts could not be loaded.",
+    "truncated": "Not everything is shown.",
+    "moreAt": "{count} more at this time",
+    "more_count": "+{count}",
+    "together": "At the same time"
   }
 }

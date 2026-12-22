@@ -1,3 +1,4 @@
+import { openAccountMenu } from "./helpers/account-menu";
 import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -108,14 +109,11 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // The profile has no links card of its own any more: Preferences, Saved items and Help open from the account menu (free app follow-ups, 12 Dec 2026).
   await expect(member.locator("[data-account-screen=profile]").getByRole("link", { name: "Preferences" })).toHaveCount(0);
   await member.goto("/account/welcome");
-  await member.waitForFunction(() => { const c = document.querySelector("[data-free-account]"); return !!c && Object.keys(c).some((k) => k.startsWith("__reactProps")); });
-  await member.locator("[data-free-phone-header]").getByRole("button", { name: "Your account" }).click();
-  const menu = member.getByRole("dialog", { name: "Your account" });
-  for (const [name, href] of [["Privacy and data", "/account/preferences"], ["Notifications", "/account/notifications"], ["Saved items", "/account/saved"], ["Help and support", "/account/help"]] as const)
-    await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+  const menu = await openAccountMenu(member);
+  await expect(menu.getByRole("link", { name: /^Help and support/ })).toHaveAttribute("href", "/account/help");
 
   // Preferences: one list of existing settings, each row a 44px+ target.
-  await menu.getByRole("link", { name: "Privacy and data", exact: true }).click();
+  await menu.getByRole("button", { name: /^Settings/ }).click();
   await expect(member).toHaveURL(/\/account\/preferences$/);
   await nativeScreen(member, "Settings");
   const hub = member.locator("[data-preferences-hub]");
