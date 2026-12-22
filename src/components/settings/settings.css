@@ -24,7 +24,7 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-detail { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--st-muted); }
 .st-value { max-width: 43%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 13px; color: var(--st-muted); }
 .st-chev { display: flex; flex-shrink: 0; color: var(--st-sub); }
-.st-danger, .st-danger .st-title, .st-danger .st-tile { color: var(--st-red); }
+.st-danger, .st-danger .st-title, .st-danger .st-tile, .st-danger .st-chev { color: var(--st-red); }
 .st-danger .st-tile { background: color-mix(in srgb, var(--st-red) 8%, transparent); }
 .st-switch-row { cursor: pointer; }
 .st-switch-row [data-slot="switch"] { flex-shrink: 0; }

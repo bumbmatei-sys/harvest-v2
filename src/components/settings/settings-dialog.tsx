@@ -23,6 +23,7 @@ import { ConnectionsScreens } from "@/components/settings/screens/connections-sc
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
 import { MinistryBrandingScreen, MinistryDetailsPage, MinistryGeneralScreen, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
+import { ComingSoonScreen, isComingSoon } from "@/components/settings/screens/coming-soon-screen";
 import { HelpScreens } from "@/components/settings/screens/help-screens";
 import { CalendarScreen } from "@/components/settings/screens/calendar-screen";
 import { MinistriesScreens } from "@/components/settings/screens/ministries-screens";
@@ -48,6 +49,8 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
   const list = phone && home, detail = phone && !home;
   // Full-screen headers say what the root row says.
   const phoneName = (id: SettingsSectionId) => phone && (id === "ministry" || id === "data" || id === "modules") ? t(`phoneNames.${id}`) : t(`sectionNames.${id}`);
+  // The Coming soon screen is one screen for every such row: its title is the row's, and back returns to the list.
+  const soon = section === "help" && screen === "soon" && isComingSoon(item) ? item : null;
   // A screen opened from the root list goes back to the list; opened from inside its section it goes back there.
   const [rootKey, setRootKey] = useState<string | null>(null), fromRoot = screen !== null && item === null && rootKey === `${section}/${screen}`;
   // The view (Ministry or Personal) the list shows: a ministry's, while one is open; a section of the other view opens that view, so a deep link or a search result lands where it belongs.
@@ -77,11 +80,11 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={(next) => { setRootKey(next); onSection(next); }} /></div>}
-      {detail && section && <SettingsHeader title={item && itemTitle ? itemTitle : item && section === "connections" && isSocialPlatform(item) ? platformLabels[item] : item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : phoneName(section)} backLabel={item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen && !fromRoot ? phoneName(section) : t("home.back")} onBack={() => guard(() => onSection(item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : (screen && !fromRoot) || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
+      {detail && section && <SettingsHeader title={soon ? t(`rootRows.${soon}`) : item && itemTitle ? itemTitle : item && section === "connections" && isSocialPlatform(item) ? platformLabels[item] : item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : phoneName(section)} backLabel={soon ? t("home.back") : item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen && !fromRoot ? phoneName(section) : t("home.back")} onBack={() => guard(() => onSection(soon ? settingsHome : item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : (screen && !fromRoot) || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
           {!phone && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
-          <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
+          <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{soon ? t(`rootRows.${soon}`) : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
           {section === "profile" && !screen && <ProfilePage communities={shell.settings.communities?.length ?? null} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "account" && !screen && <AccountPage onOpen={(key) => guard(() => onSection(key))} />}
           {section === "profile" && screen === "communities" && <ProfilePanel communities={shell.settings.communities ?? []} userId={shell.settings.userId} guard={guard} onDirtyChange={setDirty} />}
@@ -101,7 +104,8 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "saved" && <PersonalLinksPanel kind="saved" />}
-          {section === "help" && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
+          {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "help" && !soon && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
     </DialogContent>

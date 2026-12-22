@@ -6677,7 +6677,7 @@
       "authentication": "Authentication",
       "emailCode": "Email code",
       "preferences": "Account preferences",
-      "automatic": "Browser language",
+      "automatic": "Automatic",
       "information": "Account information",
       "accountType": "Account type",
       "personal": "Personal",
@@ -6753,7 +6753,8 @@
       "modules/social": "Inbox",
       "modules/newsletter": "Newsletter",
       "modules/giving": "Giving",
-      "data/danger": "Danger zone"
+      "data/danger": "Danger zone",
+      "help/soon": "Coming soon"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6932,7 +6933,8 @@
         "purchases": "receipts orders courses payments",
         "saved": "bookmarks saved posts",
         "help": "support questions faq contact",
-        "data/danger": "danger zone transfer ownership export delete"
+        "data/danger": "danger zone transfer ownership export delete",
+        "help/soon": "coming soon"
       }
     },
     "panels": {
@@ -7040,7 +7042,29 @@
       "modules": "Module setup"
     },
     "linked": "{count} linked",
-    "comingSoon": "Coming soon"
+    "comingSoon": "Coming soon",
+    "soon": {
+      "title": {
+        "payments": "Payment connections are coming soon",
+        "billing": "Billing is coming soon",
+        "audit": "Activity and audit history is coming soon",
+        "apps": "Connected applications are coming soon",
+        "legal": "Terms and privacy is coming soon",
+        "about": "About Harvest is coming soon",
+        "purchases": "Purchases and receipts are coming soon",
+        "referrals": "Referrals are coming soon",
+        "calendar": "Calendar sync is coming soon",
+        "finance": "Financial preferences is coming soon"
+      },
+      "line": "We are still building this.",
+      "billingLine": "You are using Harvest Free. There is no payment method or subscription to manage.",
+      "billingInformation": "Billing information",
+      "currentPlan": "Current plan",
+      "paymentMethod": "Payment method",
+      "invoices": "Invoices",
+      "none": "None",
+      "viewPlan": "View plan and usage"
+    }
   },
   "MembersSettings": {
     "listLabel": "Members",

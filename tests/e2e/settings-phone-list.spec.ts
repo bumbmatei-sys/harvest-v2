@@ -88,11 +88,20 @@ test("phone settings list: groups and values, a section full screen with back, a
   expect(await labels("organization")).toEqual(["Church network", "Referrals"]);
   expect(await labels("subscription")).toEqual(["Plan and usage", "Billing"]);
   expect(await labels("administration")).toEqual(["Data management", "Activity and audit history", "Danger zone"]);
-  // A row with nothing behind it yet says so and is not a button or a link.
-  for (const id of ["payments", "billing", "audit"]) {
-    await expect(row(page, id).locator("[data-settings-value]"), id).toHaveText("Coming soon");
-    expect(await row(page, id).evaluate((node) => node.tagName), id).toBe("DIV");
-  }
+  // A row with nothing behind it yet says so, keeps its arrow and opens the Coming soon screen.
+  for (const id of ["payments", "billing", "audit"]) await expect(row(page, id).locator("[data-settings-value]"), id).toHaveText("Coming soon");
+  await expect(row(page, "locations").locator("[data-settings-value]")).toHaveCount(0);
+  await row(page, "billing").click();
+  await expect(settings(page).getByRole("heading", { name: "Billing is coming soon" })).toBeVisible();
+  await expect(row(page, "payment-method")).toContainText("None");
+  await audit(page, "billing-soon", true);
+  await settings(page).getByRole("button", { name: "View plan and usage" }).click();
+  await expect(page).toHaveURL(/[?&]settings=plan/);
+  await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
+  await row(page, "payments").click();
+  await expect(settings(page).getByRole("heading", { name: "Payment connections are coming soon" })).toBeVisible();
+  await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
+  await expect(home(page)).toBeVisible();
   await expect(group(page, "identity")).toHaveCount(0);
   await expect(settings(page).getByRole("tablist", { name: "Settings view" }).getByRole("tab")).toHaveText(["Ministry", "Personal"]);
   await expect(home(page).locator("[data-settings-role]")).toHaveText("Owner");
@@ -103,7 +112,6 @@ test("phone settings list: groups and values, a section full screen with back, a
   await audit(page, "list", true);
 
   // ---- Opening Settings creates nothing: no public page, reserved handle or audit entry ----------------------------------------------------
-  await expect(row(page, "locations").locator("[data-settings-value]")).toHaveText("0");
   const bio = await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json();
   expect(bio).toEqual({ handle: null });
   const admin = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8")).trim() });
