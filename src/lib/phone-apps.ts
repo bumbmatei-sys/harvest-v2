@@ -65,10 +65,10 @@ const under = (pathname: string, ...paths: string[]) => paths.some((path) => pat
  * src/components/phone-nav/personal-app-gates.ts): Connect (community chat), Churches (the church directory), Saved (Discover) and My communities
  * (Communities). A closed gate hides the tile or dock button, so nobody is sent to a page that answers "not found". Missing gates count as closed.
  */
-export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boolean; communities: boolean; /** Notes, Prayer and Calendar. */ tools: boolean };
+export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boolean; communities: boolean; /** Notes, Prayer, Calendar and Serving. */ tools: boolean };
 export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false, tools: false };
 /** The personal tools behind the `tools` gate. */
-const personalTools = ["notes", "prayer", "calendar"];
+const personalTools = ["notes", "prayer", "calendar", "serving"];
 const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...personalExtraPresentation[id], href, active, pinnable });
 /**
  * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Serving, Prayer, Churches, Calendar, Settings).
@@ -77,7 +77,7 @@ const extra = (id: string, href: string | null, active: boolean, pinnable: boole
 export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
   return [
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
-    extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
+    gates.tools && extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
     gates.tools && extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
     gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches"), true),
     gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),

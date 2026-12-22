@@ -24,7 +24,10 @@ export function SavedItems({
   pins = [],
   discoverOpen = true,
   resume = null,
+  notes = false,
 }: {
+  /** The Notes screen is open here. */
+  notes?: boolean;
   items: readonly DiscoverRowItem[];
   more: boolean;
   pins?: readonly SavedPin[];
@@ -65,7 +68,7 @@ export function SavedItems({
         </section>}
         {more && <Button asChild variant="outline" className="min-h-11 w-full rounded-full lg:w-auto"><Link href="/discover?saved=1" prefetch={false}>{t("seeAll")}</Link></Button>}
       </>}
-    <SettingsList groups={[{ id: "other", label: t("other"), rows: [{ id: "notes", kind: "link", icon: NotebookPen, label: t("notes"), href: "/account/notes" }] }]} />
+    {notes && <SettingsList groups={[{ id: "other", label: t("other"), rows: [{ id: "notes", kind: "link", icon: NotebookPen, label: t("notes"), href: "/account/notes" }] }]} />}
     </div>
   </div>;
 }
