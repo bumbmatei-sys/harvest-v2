@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 814 |
+| Explicit API methods | 817 |
 | Role matrix | 719 |
-| Not covered by ministry roles | 95 |
+| Not covered by ministry roles | 98 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -278,6 +278,9 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/giving/reports/[id]/resolve` | POST | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
 | `/api/public/churches` | GET | — |
+| `/api/public/churches/[tenantId]` | GET | — |
+| `/api/public/churches/map` | POST | — |
+| `/api/public/churches/nearby` | POST | — |
 | `/api/public/connect/[kind]/[code]/course` | POST | — |
 | `/api/public/connect/[kind]/[code]/responses` | POST | — |
 | `/api/public/connect/invitations` | POST | — |
@@ -757,6 +760,9 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/giving/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/giving/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
 | `/api/public/churches` | GET | Public publication or intake contract |
+| `/api/public/churches/[tenantId]` | GET | Public publication or intake contract |
+| `/api/public/churches/map` | POST | Public publication or intake contract |
+| `/api/public/churches/nearby` | POST | Public publication or intake contract |
 | `/api/public/connect/[kind]/[code]/course` | POST | Public publication or intake contract |
 | `/api/public/connect/[kind]/[code]/responses` | POST | Public publication or intake contract |
 | `/api/public/connect/invitations` | POST | Public publication or intake contract |

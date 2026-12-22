@@ -1814,6 +1814,13 @@
       "when": 1797927334868,
       "tag": "0277_church_coordinates",
       "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1797929291806,
+      "tag": "0278_church_directory_nearby",
+      "breakpoints": true
     }
   ]
 }
