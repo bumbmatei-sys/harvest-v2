@@ -1,7 +1,7 @@
 /**
- * Where the FIXTURE Bible client keeps personal data on this device (test and demo only, until the server's personal Bible routes exist): one
- * localStorage key per person, so a shared device never shows one person's bookmarks, highlights or reflections to the next. Opening the Bible
- * deletes every other person's key, sign-in deletes other people's keys, and sign-out deletes them all (src/lib/sign-out.ts).
+ * Where the Bible keeps personal data on this device (until the server keeps it): one localStorage key per person, so a shared device never shows one
+ * person's bookmarks, highlights or reflections to the next. Opening the Bible deletes every other person's key, sign-in deletes other people's keys,
+ * and sign-out deletes them all (src/lib/sign-out.ts). The "fixture" in the key name is kept so saved items are not lost.
  */
 export type DeviceStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 export const BIBLE_DEVICE_PREFIX = "harvest-bible-fixture";

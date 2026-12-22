@@ -15867,7 +15867,9 @@
     "pillRead": "Read",
     "pillPlans": "Plans",
     "pillSaved": "Saved",
-    "biblePages": "Bible pages"
+    "biblePages": "Bible pages",
+    "loadFailed": "Couldn't load the Bible",
+    "tryAgain": "Try again"
   },
   "AccountMenu": {
     "harvestAccount": "Harvest account",
@@ -16634,11 +16636,6 @@
       "lesson3of8": "Lesson 3 of 8",
       "myCommunities": "My communities",
       "youngAdults": "Young Adults",
-      "matthew5": "Matthew 5",
-      "v14": "14",
-      "verse14": "Ye are the light of the world. A city that is set on an hill cannot be hid.",
-      "v16": "16",
-      "verse16Mark": "Let your light so shine before men",
       "ellipsis": "…",
       "kjv": "King James Version",
       "highlight": "Highlight",
