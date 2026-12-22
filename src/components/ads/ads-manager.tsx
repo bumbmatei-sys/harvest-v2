@@ -105,7 +105,8 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
     </div>
     {data.account && flat.campaigns.length > 0 && <div {...phoneListSlot("chips")} className="min-w-0"><ChipRow label={t("tabs.label")} labelHidden className="mx-0 px-0"
       chips={(["campaigns", "adsets", "ads"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: tab === id, onSelect: () => setTab(id) }))} /></div>}
-    {data.account && <div {...phoneListSlot("chips-end")}><RangePicker compact range={range} today={today} onChange={setRange} /></div>}
+    {/* Its own line: the end of the first row holds a round button over a search field, and this wider button would cover the account picker. */}
+    {data.account && <div {...phoneListSlot("filters")} className="col-span-full flex justify-end"><RangePicker compact range={range} today={today} onChange={setRange} /></div>}
     {data.account && flat.campaigns.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phone.count", { level: tab, count: rows.length })}</p>}
   </div>;
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 phone-list:hidden">
