@@ -2088,7 +2088,7 @@
       "periodButton": "Reporting period: {period}",
       "more": "More actions",
       "exports": "Download as CSV",
-      "search": "Search reports",
+      "search": "Search reports…",
       "noMatch": "No matching reports",
       "summary": "Summary",
       "breakdowns": "Breakdowns",
@@ -12709,6 +12709,9 @@
     "resetFilters": "Reset filters"
   },
   "Fundraising": {
+    "phoneRaised": "{amount} raised",
+    "phoneKind": "Fundraiser",
+    "phoneSearch": "Search giving…",
     "title": "Fundraising campaigns",
     "metaTitle": "Fundraising",
     "notFound": "Fundraising campaign not found",
@@ -13245,7 +13248,7 @@
     "title": "Income and expenses",
     "moneyIn": "+{amount}",
     "search": "Search entries",
-    "phoneSearch": "Search entries",
+    "phoneSearch": "Search finance…",
     "phoneCount": "{count, plural, one {# entry} other {# entries}}",
     "listLabel": "Income and expenses",
     "typeTabs": "Entry type",
@@ -14585,6 +14588,7 @@
     "cancel": "Cancel"
   },
   "ManualGiving": {
+    "phoneSearch": "Search giving…",
     "title": "Gifts",
     "listLabel": "Gifts",
     "search": "Search gifts",

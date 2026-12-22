@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/item";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { AppTile } from "@/components/phone-nav/app-dock";
+import { recordDetail, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -61,6 +62,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { GeneralGiftDialog, RecurrenceDialog, RecurrenceEndDialog, type GiftDefaults } from "@/components/fundraising/giving-dialogs";
 import { formatCents } from "@/lib/fundraising";
+import { joinParts } from "@/lib/social/join";
 import { dayDate } from "@/lib/ministry-ledger";
 import { recurrenceActive, recurrenceSummary, type RecurrenceList, type RecurrenceOccurrence, type RecurrenceSchedule } from "@/lib/manual-giving";
 
@@ -223,13 +225,13 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
       <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
         <div {...phoneListSlot("lead")}>
           <InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
-            <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("recurring.search")} aria-label={t("recurring.search")} /></InputGroup>
+            <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("phoneSearch")} aria-label={t("recurring.search")} /></InputGroup>
         </div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
           <PhoneMoreSheet title={t("recurring.title")} />
           <PhoneRoundButton label={t("recurring.add")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
         <div {...phoneListSlot("chips")}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={phoneChips} /></div>
-        <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("recurring.phoneCount", { count: rows.length })}</p>
+        <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("recurring.phoneCount", { count: rows.length })}</span></p>
       </div>
       <Card className="w-full phone-list:gap-0 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none">
         <CardHeader className="max-sm:flex max-sm:flex-col phone-list:p-0">
@@ -312,35 +314,32 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
 
           {unifiedPhone ? (
             rows.length ? (
-              <ItemGroup className="gap-0" role="list" aria-label={t("recurring.listLabel")} data-recurring-phone-rows="">
+              <ItemGroup className="gap-0 divide-y divide-[var(--hv-row-line)]" role="list" aria-label={t("recurring.listLabel")} data-recurring-phone-rows="">
                 {rows.map((schedule) => {
                   const row = summary.get(schedule.id)!, status = getStatus(schedule), name = donor(schedule);
-                  const subtitle = t("recurring.scheduleLine", { frequency: t(`recurring.frequencies.${schedule.frequency}`), since: t("recurring.since", { date: day(schedule.startsOn) }) });
+                  const subtitle = joinParts([t(`recurring.frequencies.${schedule.frequency}`), formatCents(schedule.amountCents, schedule.currency, locale)]);
                   return (
-                    <div key={schedule.id} role="listitem" className="border-b last:border-b-0" data-recurring-row={schedule.id}>
-                      <Item size="sm" variant="outline" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 text-start">
-                        <AppTile app={{ icon: CalendarClock, tone: "rose" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
+                    <div key={schedule.id} role="listitem" data-recurring-row={schedule.id}>
+                      <Item size="sm" variant="outline" className={recordRow}>
+                        <AppTile app={{ icon: CalendarClock, tone: "rose" }} className={recordTile} />
                         <ItemContent className="min-w-0 flex-1 gap-0.5">
-                          <ItemTitle className="block w-full truncate">
+                          <ItemTitle className={recordTitle}>
                             {schedule.contactId ? (
-                              <Link href={`/workspaces/${tenantId}/crm/people/${schedule.contactId}`} className="inline-flex min-h-11 items-center truncate underline-offset-4 hover:underline">
+                              <Link href={`/workspaces/${tenantId}/crm/people/${schedule.contactId}`} className="-my-3 inline-flex min-h-11 max-w-full items-center truncate underline-offset-4 hover:underline">
                                 {name}
                               </Link>
                             ) : (
                               name
                             )}
                           </ItemTitle>
-                          <ItemDescription className="truncate text-xs">{subtitle}</ItemDescription>
+                          <ItemDescription className={recordDetail}>{subtitle}</ItemDescription>
                         </ItemContent>
                         <ItemActions className="shrink-0 items-center gap-1.5">
-                          <div className="flex flex-col items-end gap-1">
-                            <span className="text-sm font-medium tabular-nums">{formatCents(schedule.amountCents, schedule.currency, locale)}</span>
-                            <StatusBadge
-                              tone={statusTone[status]}
-                              label={status === "expected" ? t("recurring.expectedCount", { count: row.expected.length }) : t(`recurring.statuses.${status}`)}
-                              dot
-                            />
-                          </div>
+                          <StatusBadge
+                            tone={statusTone[status]}
+                            label={status === "expected" ? t("recurring.expectedCount", { count: row.expected.length }) : t(`recurring.statuses.${status}`)}
+                            dot
+                          />
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
@@ -387,21 +386,21 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
 
       {unifiedPhone ? (
         <section className="flex flex-col gap-1" data-recurring-expected="" aria-label={t("recurring.expectedTitle")}>
-          <h2 className="text-[15px] font-semibold">{t("recurring.expectedTitle")}</h2>
+          <h2 className="text-muted-foreground flex min-h-11 items-center border-t border-[var(--hv-row-line)] text-[13px] font-[550]">{t("recurring.expectedTitle")}</h2>
           {expected.length === 0 ? (
             <p className="text-muted-foreground text-sm">{t("recurring.expectedEmpty")}</p>
           ) : (
-            <ItemGroup className="gap-0" role="list">
+            <ItemGroup className="gap-0 divide-y divide-[var(--hv-row-line)]" role="list">
               {expected.map((due) => {
                 const schedule = schedules.get(due.recurrenceId)!;
                 const name = donor(schedule);
                 return (
-                  <div key={`${due.recurrenceId}:${due.dueOn}`} role="listitem" className="border-b last:border-b-0" data-expected-row={due.dueOn}>
-                    <Item size="sm" variant="outline" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 text-start">
-                      <AppTile app={{ icon: HandCoins, tone: "rose" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
+                  <div key={`${due.recurrenceId}:${due.dueOn}`} role="listitem" data-expected-row={due.dueOn}>
+                    <Item size="sm" variant="outline" className={recordRow}>
+                      <AppTile app={{ icon: HandCoins, tone: "rose" }} className={recordTile} />
                       <ItemContent className="min-w-0 flex-1 gap-0.5">
-                        <ItemTitle className="block w-full truncate">{name}</ItemTitle>
-                        <ItemDescription className="truncate text-xs">{t("recurring.dueLine", { date: day(due.dueOn), amount: formatCents(schedule.amountCents, schedule.currency, locale) })}</ItemDescription>
+                        <ItemTitle className={recordTitle}>{name}</ItemTitle>
+                        <ItemDescription className={recordDetail}>{t("recurring.dueLine", { date: day(due.dueOn), amount: formatCents(schedule.amountCents, schedule.currency, locale) })}</ItemDescription>
                       </ItemContent>
                       <ItemActions className="shrink-0">
                         <Button size="sm" variant="outline" className="min-h-11" aria-label={t("recurring.recordFor", { name, date: day(due.dueOn) })}

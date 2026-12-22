@@ -160,7 +160,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
       <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
-        <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { count })}</p></div>
+        <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
         <div className="hidden lg:contents">{addButton}</div>
         <PhoneMoreSheet title={t("title")} />
@@ -170,10 +170,10 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
 
     <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
+        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
     </div>
 
-    <div className="hidden phone-list:block" data-gifts-phone="">
+    <div className="hidden phone-list:block [[data-unified-phone]_&]:pt-2" data-gifts-phone="">
       {state === "error" ? failed : state === "loading" ? <div className="flex justify-center py-8"><Spinner label={t("loading")} /></div>
         : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={destination} label={t("listLabel")} onOpen={setOpen} />{loadMore}</div> : phoneList && empty}
     </div>

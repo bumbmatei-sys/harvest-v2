@@ -114,7 +114,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
         <PhoneRoundButton label={t("add")} data-list-add disabled={full} onClick={() => setEditing("new")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
       <div {...phoneListSlot("chips")}><ChipRow label={t("showFilter")} labelHidden className="mx-0 px-0" chips={(["all", "shown", "hidden"] as const).map((value) => ({
         id: value, label: t(`chips.${value}`), active: show === value, onSelect: () => setShow(value) }))} /></div>
-      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: methods.length, live: liveCount })}{full && <> {t("limit", { max: givingLimits.methods })}</>}</p>
+      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: methods.length, live: liveCount })}</span>{full && <> {t("limit", { max: givingLimits.methods })}</>}</p>
     </div>
     {standing.hidden && <Alert variant="destructive" data-giving-hidden><ShieldAlert aria-hidden="true" /><AlertTitle>{t("hiddenByStaff")}</AlertTitle>
       <AlertDescription>{standing.reason ? t("hiddenReason", { reason: standing.reason }) : t("hiddenNoReason")}</AlertDescription></Alert>}

@@ -1981,3 +1981,7 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 ### Calendar and Events matched to the mockup (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (the tool screen: search and `•••`, chips, flat list of `line()` rows with the small app tile). Both lists are shadcn `Item` parts and the shared `AppTile`; `src/components/phone-nav/record-row.ts` only holds the row's class strings. `src/components/home/home-calendar-phone.tsx` keeps `PhoneListHead`, `ChipRow`, `Input`, `PhoneMoreSheet`, `HomeRowSheet` and `EmptyState`.
+
+### Finance, Giving and Reports matched to the mockup (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`finance()` and the tool screen's `line()` rows). Finance's "Transactions" uses the shared `HomeGroup` (fold and +); the Giving and Reports lists are the shadcn `Item` rows they were, drawn with the class strings in `src/components/phone-nav/record-row.ts` and the shared `AppTile`.

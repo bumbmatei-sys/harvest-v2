@@ -25,6 +25,7 @@ import { ReportBarsCard } from "@/components/charts/lazy-charts";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { AppTile } from "@/components/phone-nav/app-dock";
+import { recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { phoneSheetOption } from "@/components/phone-nav/phone-sheet";
@@ -250,10 +251,6 @@ export function ReportsPhoneUnified({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <span data-testid="report-scope-phone" data-phone-count=""><StatusBadge tone="neutral" label={t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")} /></span>
-      </div>
-
       {failed && (
         <Alert variant="destructive" data-testid="reports-error">
           <AlertDescription className="flex flex-wrap items-center gap-3">
@@ -273,7 +270,10 @@ export function ReportsPhoneUnified({
           <>
             {visibleStats.length > 0 && (
               <section aria-label={t("phone.summary")} className="min-w-0 space-y-2">
-                <h2 className="px-0.5 text-xs font-medium text-muted-foreground">{t("phone.summary")}</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-medium text-muted-foreground">{t("phone.summary")}</h2>
+                  <span data-testid="report-scope-phone" data-phone-count=""><StatusBadge tone="neutral" label={t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")} /></span>
+                </div>
                 <ul
                   aria-label={t("phone.summary")}
                   data-phone-rows=""
@@ -286,20 +286,20 @@ export function ReportsPhoneUnified({
                       <li key={stat.id} data-testid="report-stat" data-metric={stat.id}>
                         <Item
                           size="sm"
-                          className="min-h-14 flex-nowrap rounded-none border-0 px-0 py-2.5"
+                          className={recordRow}
                         >
                           <ItemMedia>
-                            <AppTile app={{ icon: visual.icon, tone: visual.tone }} className="size-9 rounded-[10px]" />
+                            <AppTile app={{ icon: visual.icon, tone: visual.tone }} className={recordTile} />
                           </ItemMedia>
                           <ItemContent className="min-w-0 gap-0.5">
-                            <ItemTitle className="w-full min-w-0 truncate text-sm font-medium">{stat.name}</ItemTitle>
+                            <ItemTitle className={recordTitle}>{stat.name}</ItemTitle>
                             {stat.target && <ItemDescription className="text-xs line-clamp-1">{stat.target}</ItemDescription>}
                           </ItemContent>
                           <ItemActions className="shrink-0">
                             {stat.value === null ? (
                               <span data-testid="report-hidden"><StatusBadge tone="neutral" label={t("hidden")} /></span>
                             ) : (
-                              <span className="text-base font-semibold tabular-nums text-foreground" data-testid="report-value">
+                              <span className="text-sm font-medium tabular-nums text-foreground" data-testid="report-value">
                                 {stat.value}
                               </span>
                             )}
@@ -330,10 +330,10 @@ export function ReportsPhoneUnified({
                         <li key={item.id} className="min-w-0" data-report-breakdown={item.id}>
                           <Item
                             size="sm"
-                            className="relative min-h-14 flex-nowrap rounded-none border-0 px-0 py-2.5 hover:bg-accent/40"
+                            className={cn(recordRow, "relative")}
                           >
                             <ItemMedia>
-                              <AppTile app={{ icon: item.icon, tone: item.tone }} className="size-9 rounded-[10px]" />
+                              <AppTile app={{ icon: item.icon, tone: item.tone }} className={recordTile} />
                             </ItemMedia>
                             <ItemContent className="min-w-0 gap-0.5">
                               <ItemTitle className="w-full min-w-0">

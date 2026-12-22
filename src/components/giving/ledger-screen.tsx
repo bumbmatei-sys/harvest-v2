@@ -51,7 +51,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
   const [query, setQuery] = useState(""), [currency, setCurrency] = useState<string | null>(null);
   const [open, setOpen] = useState<LedgerEntry | null>(null), [editing, setEditing] = useState<LedgerEntry | null>(null), [voiding, setVoiding] = useState<LedgerEntry | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(false), [unfolded, setUnfolded] = useState(true);
   const seq = useRef(0);
   useCreateIntent("expense", () => setCreating(true));
 
@@ -182,7 +182,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
-      <div {...phoneListSlot("chips")} className="[[data-unified-phone]_&]:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:gap-3">{unified && chartTotal && <LedgerBalancePanel total={chartTotal} />}<ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
+      <div {...phoneListSlot("chips")} className="[[data-unified-phone]_&]:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:gap-4 [[data-unified-phone]_&]:pt-2">{unified && chartTotal && <LedgerBalancePanel total={chartTotal} />}<ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
       <div {...phoneListSlot("chips-end")}>{filterButton}</div>
       {/* Only when a filter is set, as the CRM list: an empty place would add a row gap above the count. */}
       {(filters.from || filters.to || filters.category || filters.campaignId) && <div {...phoneListSlot("filters")}>{chips}</div>}
@@ -192,7 +192,8 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
 
     <div className="hidden phone-list:block" data-ledger-phone="">
       {state === "error" ? failed : state === "loading" ? <div className="flex justify-center py-8"><Spinner label={t("loading")} /></div>
-        : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={caption} label={t("listLabel")} onOpen={setOpen} />{loadMore}</div> : phoneList && empty}
+        : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={caption} label={t("listLabel")} onOpen={setOpen}
+          group={{ open: unfolded, onOpenChange: setUnfolded, addLabel: t("addExpense"), onAdd: () => setCreating(true) }} />{loadMore}</div> : phoneList && empty}
     </div>
 
     <div className="phone-list:hidden">
