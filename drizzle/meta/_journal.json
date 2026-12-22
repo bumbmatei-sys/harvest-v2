@@ -1865,9 +1865,16 @@
       "breakpoints": true
     },
     {
+      "idx": 295,
+      "version": "7",
+      "when": 1797957856879,
+      "tag": "0295_people_features",
+      "breakpoints": true
+    },
+    {
       "idx": 298,
       "version": "7",
-      "when": 1797959801260,
+      "when": 1797967436663,
       "tag": "0298_inbox_project",
       "breakpoints": true
     }

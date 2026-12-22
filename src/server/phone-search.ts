@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { eq } from "drizzle-orm";
+import { workspaces } from "@/db/schema";
 import type { Database } from "@/db/client";
 import { withTenant } from "@/server/tenancy";
 import { AccessError } from "@/server/permissions";
@@ -23,7 +25,7 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
   const q = raw.trim().slice(0, 100);
   if (q.length < 2) return [];
   // Membership first: a caller who is not in this ministry is refused here; a member who may read none of the sources gets an empty list.
-  await withTenant(db, user, z.uuid().parse(tenantId), "workspace:read", async () => undefined);
+  const [ministry] = await withTenant(db, user, z.uuid().parse(tenantId), "workspace:read", (tx, id) => tx.select({ organizations: workspaces.peopleOrganizations }).from(workspaces).where(eq(workspaces.tenantId, id)));
   const base = `/workspaces/${tenantId}`;
   const guarded = async <T,>(read: () => Promise<T>): Promise<T | null> => {
     try { return await read(); } catch (error) {
@@ -33,7 +35,7 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
   };
   const [people, companies, tasks, documents, stored] = await Promise.all([
     guarded(() => searchContactsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
-    guarded(() => searchCompaniesByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
+    ministry?.organizations ? guarded(() => searchCompaniesByName(db, user, tenantId, q, PHONE_SEARCH_CAP)) : null,
     guarded(() => listTasks(db, user, tenantId, taskQuery.parse({ q, status: "all", assignee: "any" }), { limit: PHONE_SEARCH_CAP })),
     guarded(() => listDocs(db, user, tenantId, { q })),
     guarded(() => listFiles(db, user, tenantId, { name: q, limit: PHONE_SEARCH_CAP })),

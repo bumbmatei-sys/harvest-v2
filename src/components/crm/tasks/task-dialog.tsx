@@ -20,6 +20,7 @@ import { RecordPicker } from "../record-picker";
 import { useTaskUndo } from "@/components/crm/tasks/use-task-undo";
 import { useCrmRequest } from "../request";
 import { SubtaskFields, SubtaskTicks, useTaskDetail, type Subtask } from "@/components/crm/tasks/task-subtasks";
+import { useOrganizationsOn } from "@/components/crm/people-features";
 
 export type Relation = { id: string; label: string } | null;
 export type EditableTask = { id: string; version: number; title: string; body: string; priority: TaskPriority; dueAt: Date | string | null; assigneeUserId: string | null;
@@ -47,6 +48,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   const crmRequest = useCrmRequest();
   const { remove } = useTaskUndo(tenantId);
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
+  const organizations = useOrganizationsOn();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
   const [stale, setStale] = useState(false), [peek, setPeek] = useState(false);
   // The checklist and the repeat are read when the sheet or the form opens. `edited` is null until the person changes them, so an untouched
@@ -88,6 +90,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   }
   const picker = (kind: "contact" | "company", value: Relation) => {
     const label = kind === "contact" ? t("person") : t("company");
+    // With Organizations off the form offers none: a link already there is shown, read-only, and saved as it is.
+    if (kind === "company" && !organizations) return value && <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{value.label}</span></div>;
     return <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
       {kind === "contact" ? <UserRound className="size-4 text-muted-foreground" aria-hidden="true" /> : <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />}
       <span className={value ? "min-w-0 flex-1 truncate text-sm" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>{value?.label ?? (kind === "contact" ? t("noPerson") : t("noCompany"))}</span>

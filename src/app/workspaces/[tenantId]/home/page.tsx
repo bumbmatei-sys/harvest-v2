@@ -11,6 +11,7 @@ import { AccessError } from "@/server/permissions";
 import { homePageParts, workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
 import { getHomeLayout } from "@/server/home-layout";
 import { enabledNavFeatures } from "@/server/nav-features";
+import { ministryNavFeatures } from "@/lib/ministry-features";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { getWorkspace } from "@/server/workspaces";
 import { resolvePhoneNavigation } from "@/lib/navigation";
@@ -137,7 +138,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   if (unified && body) {
     const b = await getTranslations("MinistryHome.body");
     // The same apps, ids, labels and routes as the phone grid: the compact navigation model over what this member can open (R1's phone-apps).
-    const model = resolveCompactPhone({ mode: "ministry", nav: resolveUnifiedPhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: enabledNavFeatures() }) });
+    const model = resolveCompactPhone({ mode: "ministry", nav: resolveUnifiedPhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: [...enabledNavFeatures(), ...ministryNavFeatures(workspace)] }) });
     const apps: HomeApp[] = appsFromGroups([...model.fixed, ...model.tools], ministryAppIds).filter((app) => app.pinnable && app.href).map((app) => ({ id: app.id, label: shell(`phoneApps.${app.label}`), href: app.href! }));
     const favorites = (layout.favorites ?? defaultFavorites(workspace.audience)).filter((id) => apps.some((app) => app.id === id));
     const todays = (dash?.tasks ?? []).filter((task) => taskOverdue(task) || taskDay(task) === today);
@@ -167,7 +168,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     {communities ? <CommunityShortcuts tenantId={tenantId} communities={communities} /> : <HomeEmptyCard id="communities" text={t("noCommunities")} />}
   </> });
   // Quick-action tiles (M19; Eden 31's row under the communities): the person's own choice from their + menu, or the defaults.
-  const creatable = resolvePhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: enabledNavFeatures() })
+  const creatable = resolvePhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: [...enabledNavFeatures(), ...ministryNavFeatures(workspace)] })
     .create.flatMap((group) => group.items).map((item) => ({ ...item, id: item.id as QuickActionId, label: shell(item.label) }));
   const quick = resolveQuickActions(creatable.map((item) => item.id), layout).flatMap((id) => creatable.filter((item) => item.id === id));
   if (quick.length > 0) blocks.push({ id: "quick", on: "phone", labelledBy: "home-quick", node: <>

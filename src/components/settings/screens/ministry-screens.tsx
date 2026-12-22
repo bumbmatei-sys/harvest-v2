@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, ChevronRight, Copy, Eye, Globe, ImagePlus, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign } from "lucide-react";
+import { Building2, ChevronRight, Copy, Eye, Globe, ImagePlus, Kanban, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -40,7 +40,7 @@ function useHandle(ministry: MinistryShell) {
   return handle;
 }
 
-export type MinistryShell = { tenantId: string; name: string; role: string; audience: Audience | null; timeZone?: string; linkInBio: boolean };
+export type MinistryShell = { tenantId: string; name: string; role: string; audience: Audience | null; timeZone?: string; linkInBio: boolean; organizations: boolean; pipelines: boolean };
 const Loading = () => <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
 
 function Problem({ reload, conflict, error }: { reload: () => void; conflict?: boolean; error?: boolean }) {
@@ -128,8 +128,30 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
       </NativeSelect>}</CardField>
     </FieldCard>
     <p className="st-note">{t("general.note")}</p>
+    <PeopleFeatureSwitches ministry={ministry} />
     <SavedStatus state={zoneSave.state} />
   </div>;
+}
+
+/** People features: Organizations and Pipelines in the menus, search and Create. Owners and admins switch them; nothing is deleted. */
+function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
+  const t = useTranslations("SettingsScreens.ministry"), router = useRouter(), writable = ministry.role === "owner" || ministry.role === "admin";
+  const [shown, setShown] = useState({ organizations: ministry.organizations, pipelines: ministry.pipelines }), [busy, setBusy] = useState(false);
+  async function change(key: "organizations" | "pipelines", value: boolean) {
+    setShown((current) => ({ ...current, [key]: value })); setBusy(true);
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: value }) }).catch(() => null);
+    setBusy(false);
+    if (response?.status === 401) { router.replace("/sign-in"); return; }
+    if (response?.ok) { router.refresh(); return; }
+    setShown((current) => ({ ...current, [key]: !value })); notify.error(t("general.peopleFeaturesFailed"));
+  }
+  return <>
+    <SettingsList groups={[{ id: "people-features", label: t("general.peopleFeatures"), rows: [
+      { id: "organizations", kind: "switch", icon: Building2, label: t("general.organizations"), checked: shown.organizations, disabled: !writable || busy, onCheckedChange: (value) => void change("organizations", value) },
+      { id: "pipelines", kind: "switch", icon: Kanban, label: t("general.pipelines"), checked: shown.pipelines, disabled: !writable || busy, onCheckedChange: (value) => void change("pipelines", value) },
+    ] }]} />
+    <p className="st-note">{t("general.peopleFeaturesNote")}</p>
+  </>;
 }
 
 /**

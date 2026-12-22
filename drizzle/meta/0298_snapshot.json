@@ -1,6 +1,6 @@
 {
-  "id": "38366b97-48b3-422d-b900-a6955a25fbe0",
-  "prevId": "0453da5e-8acd-4ab4-b7d6-dffc22d9ebfc",
+  "id": "cc0a0f4d-1070-40eb-87b2-cc53e9fd269d",
+  "prevId": "f600320a-a2b4-484d-b295-7280f309197b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -54279,6 +54279,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'UTC'"
+        },
+        "people_organizations": {
+          "name": "people_organizations",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "people_pipelines": {
+          "name": "people_pipelines",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_by": {
           "name": "created_by",
