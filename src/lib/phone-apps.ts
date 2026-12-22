@@ -69,13 +69,13 @@ export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boo
 export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false };
 const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...personalExtraPresentation[id], href, active, pinnable });
 /**
- * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings) and Serving,
- * which has no screen yet and is shown disabled. Nothing is invented: each has a real route or none, and a gated screen is left out while its gate is closed.
+ * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Serving, Prayer, Churches, Calendar, Settings).
+ * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
  */
 export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
   return [
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
-    extra("serving", null, false, false),
+    extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
     extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
     gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches"), true),
     extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),

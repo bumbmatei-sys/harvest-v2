@@ -22,7 +22,8 @@ import { forgetCommunityReturns } from "@/components/communities/community-retur
  */
 export type FreePhoneProps = { /** The unified menu (default); false is the earlier menu (HARVEST_UNIFIED_NAV=disabled), read by the page on the server. */ unified?: boolean;
   /** Which gated personal screens open here (`personalAppGates`, read by the page on the server); a closed or missing gate hides its tile. */ apps?: PersonalAppGates; tab: FreeTabId; page?: string; signedIn: boolean; name?: string; returnTo: string;
-  discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions };
+  discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions;
+  /** The header title of a screen outside the free navigation (Serving), which no page of the menu names. */ title?: string };
 
 function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true }: FreePhoneProps) {
   return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create, unified }), [tab, page, signedIn, discover, create, unified]);
@@ -44,7 +45,7 @@ export function FreePhoneHeader(props: FreePhoneProps) {
   const drawn = personalApps(model, props.returnTo, props.apps), label = [...drawn.fixed, ...drawn.apps].find((app) => app.id === active)?.label ?? active;
   const pages = group?.pages ?? [];
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
-    <PersonalHeaderRow home={active === "home"} title={label ? t(`phoneApps.${label}` as never) : ""} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
+    <PersonalHeaderRow home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
     {active === "home" && <PhoneHomeSearchRow customizeHref={personalHomePath} tabs={search as PhoneTab[]} apps={homeSearchApps(model, props.apps)} />}
   </div>;
 }

@@ -24,11 +24,11 @@ async function shots(page: Page, name: string) {
   await scheme(page, "light");
 }
 async function openGrid(page: Page) {
-  const tools = dock(page).getByRole("button", { name: "Open applications" });
-  // The dock is drawn by the server: a tap before React has attached it does nothing, and the dev server is slow to send the script.
-  await expect.poll(() => tools.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
-  await tools.click();
-  await expect(grid(page)).toBeVisible();
+  // A click before the page has hydrated does nothing on a slow (dev) server, so the open is retried.
+  await expect(async () => {
+    if (!(await grid(page).isVisible())) await dock(page).getByRole("button", { name: "Open applications" }).click();
+    await expect(grid(page)).toBeVisible({ timeout: 3_000 });
+  }).toPass();
 }
 
 test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calendar open their real screens", async ({ page }) => {
@@ -45,7 +45,6 @@ test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calend
   await openGrid(page);
   const labels = (await grid(page).locator("li").allInnerTexts()).map((text) => text.trim());
   expect(labels).toEqual(["Bible", "Library", "Learning", "Notes", "Saved", "Events", "Serving", "Prayer", "Churches", "My communities", "Calendar", "Settings"]);
-  await expect(grid(page).getByRole("button", { name: "Serving, coming soon" })).toBeDisabled();
   // Phone rules: 44px tap targets and at least 12px text in the grid.
   for (const box of await grid(page).locator("a, button").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   const sizes = await grid(page).locator("[data-app-label]").evaluateAll((nodes) => nodes.map((n) => parseFloat(getComputedStyle(n).fontSize)));
@@ -54,7 +53,7 @@ test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calend
   await shots(page, "personal-grid-390");
   await page.keyboard.press("Escape");
 
-  const routes = [["Saved", "/account/saved"], ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["My communities", "/account/communities"], ["Calendar", "/account/calendar"]] as const;
+  const routes = [["Saved", "/account/saved"], ["Serving", "/account/serving"], ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["My communities", "/account/communities"], ["Calendar", "/account/calendar"]] as const;
   for (const [name, path] of routes) {
     await page.goto("/account/welcome");
     await openGrid(page);
