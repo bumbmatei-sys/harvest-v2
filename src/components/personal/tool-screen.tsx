@@ -67,14 +67,14 @@ export function ToolRows({ label, children }: { label: string; children: ReactNo
   return <ul aria-label={label} className="flex min-w-0 flex-col divide-y divide-[var(--hv-row-line,var(--border))]">{children}</ul>;
 }
 
-export function ToolRow({ app, title, subtitle, end, href, onOpen, data }: {
-  app: { icon: LucideIcon; tone: PhoneTone }; title: string; subtitle: string; /** Default: a chevron. */ end?: ReactNode;
+export function ToolRow({ app, title, titleClassName, subtitle, end, href, onOpen, data }: {
+  app: { icon: LucideIcon; tone: PhoneTone }; title: string; titleClassName?: string; subtitle: string; /** Default: a chevron. */ end?: ReactNode;
   href?: string; onOpen?: () => void; /** Test hooks and state the screen keeps on the row. */ data?: Record<string, string | boolean>;
 }) {
   const body = <>
     <AppTile app={app} className="size-8 rounded-[9px]" />
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm font-[550] leading-[1.4]">{title}</span>
+      <span className={cn("block truncate text-sm font-[550] leading-[1.4]", titleClassName)}>{title}</span>
       <span className="mt-1 block truncate text-xs text-muted-foreground">{subtitle}</span>
     </span>
     <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">{end ?? <ChevronRight aria-hidden="true" className="size-4" />}</span>

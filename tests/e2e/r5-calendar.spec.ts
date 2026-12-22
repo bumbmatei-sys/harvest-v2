@@ -76,6 +76,15 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await audit(page, "calendar-week");
   await page.getByRole("navigation", { name: "View" }).getByRole("button", { name: "Day" }).click();
 
+  // The header search finds items on any read day; the ••• sheet holds New reminder.
+  await page.getByRole("searchbox", { name: "Search calendar" }).fill("paul");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Call Paul Grant");
+  await page.getByRole("searchbox", { name: "Search calendar" }).fill("");
+  await page.locator("[data-phone-more]").click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "New reminder" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
   // Mark done, kept after a reload; then delete.
   await rows.first().click();
   const detail = page.locator("[data-calendar-detail]");
