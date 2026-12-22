@@ -56,8 +56,8 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await audit(page, "plan-admin-books", '[data-slot="phone-sheet"]');
   await page.locator('[data-book="JHN"]').click();
   await page.getByRole("button", { name: "John 1", exact: true }).click();
-  await page.getByLabel("From verse, John 1").fill("1");
-  await page.getByLabel("To verse, John 1").fill("14");
+  await page.getByRole("group", { name: "John 1" }).getByLabel("From verse").fill("1");
+  await page.getByRole("group", { name: "John 1" }).getByLabel("To verse").fill("14");
   await page.getByLabel("Note").fill("Begin with the Word.");
   await audit(page, "plan-admin-day", '[data-slot="phone-sheet"]');
   await page.getByRole("button", { name: "Done" }).click();
@@ -71,6 +71,15 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await expect(page.getByText("Waiting for review", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send for review" })).toHaveCount(0);
 
+  // Days can be copied and moved from each day's menu.
+  await page.getByRole("button", { name: "Day 1 options" }).click();
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await expect(page.locator("[data-plan-day]")).toHaveCount(2);
+  await page.getByRole("button", { name: "Day 2 options" }).click();
+  await audit(page, "plan-admin-day-menu", '[data-slot="phone-sheet"]');
+  await page.getByRole("button", { name: "Remove day" }).click();
+  await expect(page.locator("[data-plan-day]")).toHaveCount(1);
+
   // Approved and followed by someone: deleting offers Withdraw as the main choice.
   const planId = page.url().split("/").pop()!;
   await query("update reading_plans set status = 'approved', published = draft, version = version + 1 where id = $1", [planId]);
@@ -78,8 +87,35 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await query("insert into personal_reading_plans (user_id, plan_id) values ($1, $2)", [`reader-${planId}`, planId]);
   await page.reload();
   await expect(page.getByText("1 follower")).toBeVisible();
+
+  // A change to the published plan, saved, can still be sent after a reload.
+  await expect(page.getByRole("button", { name: "Send for review" })).toHaveCount(0);
+  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+  await page.getByLabel("Description").fill("A week in John, revised.");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await expect(page.getByText("Changes not sent yet")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Changes not sent yet")).toBeVisible();
+  await audit(page, "plan-admin-unsent");
+
+  // On a wide screen the days are on the left and the open day on the right.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("[data-plan-day-panel]")).toBeVisible();
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+    await settleForAxe(page);
+    expect.soft((await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => v.id), `1440 ${mode} axe`).toEqual([]);
+    await page.screenshot({ caret: "initial", path: `${dir}/plan-admin-editor-1440-${mode}.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Send for review" }).click();
+  await expect(page.getByText("Waiting for review", { exact: true })).toBeVisible();
+  await query("update reading_plans set status = 'approved', published = draft, version = version + 1 where id = $1", [planId]);
+  await page.reload();
   await page.getByRole("button", { name: "Plan options" }).click();
-  await page.getByRole("menuitem", { name: "Delete plan" }).click();
+  await page.getByRole("button", { name: "Delete plan" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("1 person follows this plan");
   await audit(page, "plan-admin-delete", '[role="alertdialog"]');
   await page.getByRole("button", { name: "Withdraw instead" }).click();

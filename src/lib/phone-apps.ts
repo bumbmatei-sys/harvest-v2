@@ -1,4 +1,4 @@
-import { AlarmClock, BookOpen, Bookmark, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, ClipboardCheck, Clock, Cloud, DollarSign, FileText, FolderKanban, Globe, GraduationCap, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessageSquare, MessagesSquare, NotebookPen, QrCode, Search, Send, Settings, ShoppingBag, TextCursorInput, UserPlus, UsersRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, BookOpen, BookOpenCheck, Bookmark, Calendar, CalendarCheck, CalendarDays, ChartColumn, Church, ClipboardCheck, Clock, Cloud, DollarSign, FileText, FolderKanban, Globe, GraduationCap, HandHeart, Heart, HeartHandshake, House, Inbox, LayoutGrid, Library, ListChecks, Mail, MessageSquare, MessagesSquare, NotebookPen, QrCode, Search, Send, Settings, ShoppingBag, TextCursorInput, UserPlus, UsersRound, type LucideIcon } from "lucide-react";
 import type { CompactGroup } from "./compact-phone-navigation";
 
 /**
@@ -36,7 +36,7 @@ const presentation: Record<string, { icon: LucideIcon; tone: PhoneTone }> = {
   projects: { icon: FolderKanban, tone: "gold" }, tasks: { icon: ListChecks, tone: "violet" }, calendar: { icon: Calendar, tone: "orange" },
   finance: { icon: ChartColumn, tone: "green" }, giving: { icon: Heart, tone: "rose" }, social: { icon: Send, tone: "fuchsia" },
   newsletter: { icon: Mail, tone: "sky" }, forms: { icon: TextCursorInput, tone: "indigo" }, communities: { icon: MessagesSquare, tone: "lime" },
-  courses: { icon: BookOpen, tone: "sky" }, store: { icon: ShoppingBag, tone: "orange" }, events: { icon: CalendarCheck, tone: "gold" },
+  courses: { icon: BookOpen, tone: "sky" }, readingPlans: { icon: BookOpenCheck, tone: "gold" }, store: { icon: ShoppingBag, tone: "orange" }, events: { icon: CalendarCheck, tone: "gold" },
   docs: { icon: FileText, tone: "blue" }, files: { icon: Cloud, tone: "slate" }, website: { icon: Globe, tone: "teal" }, reports: { icon: ChartColumn, tone: "violet" },
   discover: { icon: Search, tone: "blue" }, connect: { icon: MessageSquare, tone: "teal" }, bible: { icon: BookOpen, tone: "gold" },
   library: { icon: Library, tone: "indigo" }, learning: { icon: GraduationCap, tone: "sky" }, notes: { icon: NotebookPen, tone: "lime" },

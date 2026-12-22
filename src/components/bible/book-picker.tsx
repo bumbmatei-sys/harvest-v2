@@ -30,7 +30,7 @@ export const commandList = "bg-transparent **:data-[slot=command-input-wrapper]:
  * Book and chapter (founder, 12 Dec 2026): full screen, the books in canonical order (the kit's command list with a search field; a typed reference
  * such as "John 3:16" opens it directly), then the chapters of the chosen book as a grid. Picking a chapter opens it in the reader.
  */
-export function BookPicker({ onPick }: { /** Picking for a form (inside the form's own sheet, so no header here): the chosen chapter comes back instead of opening the reader. */ onPick?: (chapter: { book: string; chapter: number }) => void } = {}) {
+export function BookPicker({ onPick }: { /** Picking for a form (inside the form's own sheet, so no header here): the chosen chapter comes back instead of opening the reader. */ onPick?: (passage: { book: string; chapter: number; verse?: number; endVerse?: number }) => void } = {}) {
   const t = useTranslations("Bible"), client = useBibleClient(), router = useRouter(), params = useSearchParams();
   const version = params.get("v") ?? "KJV", current = parseChapterKey(params.get("ref"));
   const [books, setBooks] = useState<readonly BibleBook[] | null>(null);
@@ -65,7 +65,7 @@ export function BookPicker({ onPick }: { /** Picking for a form (inside the form
       <CommandList className="max-h-none pb-6">
         <CommandEmpty>{t("noBooks")}</CommandEmpty>
         {typed && <CommandGroup forceMount>
-          <CommandItem forceMount value={`go ${query}`} className="min-h-11 gap-3" onSelect={() => onPick ? onPick({ book: typed.book, chapter: typed.chapter }) : router.push(readerHref(version, typed, typed.verse))} data-go-reference="">
+          <CommandItem forceMount value={`go ${query}`} className="min-h-11 gap-3" onSelect={() => onPick ? onPick(typed) : router.push(readerHref(version, typed, typed.verse))} data-go-reference="">
             <ArrowRight aria-hidden="true" />
             <span>{t("goTo", { reference: formatReference(typed) })}</span>
           </CommandItem>
