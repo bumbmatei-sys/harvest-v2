@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces, inquiries, inquiryBlocks } from "@/db/schema";
+import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces, inquiries, inquiryBlocks, churchListingReports } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
@@ -75,6 +75,9 @@ export const accountCases: MatrixCase<Ministries>[] = [
     prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" } }) },
   { path: "/api/account/churches/[tenantId]/inquiry", method: "POST", ...account, status: 404, tables: [inquiries],
     prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" }, body: { purpose: "contact", message: "Hello" } }) },
+  // The fixture's ministry is not a listed church, so there is nothing to report.
+  { path: "/api/account/churches/[tenantId]/report", method: "POST", ...account, status: 404, tables: [churchListingReports],
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" }, body: { kind: "closed" } }) },
   { path: "/api/account/prayers", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ prayers: [] }) },
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],

@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 847 |
-| Role matrix | 745 |
-| Not covered by ministry roles | 102 |
+| Explicit API methods | 851 |
+| Role matrix | 748 |
+| Not covered by ministry roles | 103 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -106,6 +106,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/churches` | GET, POST | GET, POST |
 | `/api/account/churches/[tenantId]` | GET | GET |
 | `/api/account/churches/[tenantId]/inquiry` | POST | POST |
+| `/api/account/churches/[tenantId]/report` | POST | POST |
 | `/api/account/community-appeals` | POST | POST |
 | `/api/account/community-applications/[applicationId]` | PATCH | PATCH |
 | `/api/account/community-calendar` | GET, POST, DELETE | GET, POST, DELETE |
@@ -273,6 +274,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/newsletter/unsubscribe` | GET, POST | — |
 | `/api/payments/stripe/connect-webhook` | POST | — |
 | `/api/platform/church-referrals` | GET, PATCH | — |
+| `/api/platform/churches/[tenantId]/decision` | POST | — |
 | `/api/platform/churches/[tenantId]/verification` | PUT | — |
 | `/api/platform/churches/queue` | GET | — |
 | `/api/platform/communities/appeals/[id]/decline` | POST | — |
@@ -380,7 +382,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/catalog/[itemId]/state` | PUT | PUT |
 | `/api/workspaces/[tenantId]/catalog/analytics` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog/your-access` | GET | GET |
-| `/api/workspaces/[tenantId]/church-directory` | PUT | PUT |
+| `/api/workspaces/[tenantId]/church-directory` | GET, POST, PUT | GET, POST, PUT |
 | `/api/workspaces/[tenantId]/church-network` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/church-network/[linkId]` | GET, PATCH, DELETE | GET, PATCH, DELETE |
 | `/api/workspaces/[tenantId]/church-referrals` | GET, POST | GET, POST |
@@ -768,6 +770,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/newsletter/unsubscribe` | GET, POST | Signed unsubscribe token |
 | `/api/payments/stripe/connect-webhook` | POST | Signed provider callback |
 | `/api/platform/church-referrals` | GET, PATCH | Platform staff and platform-scoped authorization |
+| `/api/platform/churches/[tenantId]/decision` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/[tenantId]/verification` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/queue` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/inquiries/[inquiryId]/resolution` | PUT | Platform staff and platform-scoped authorization |

@@ -4,11 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, Share2, UsersRound } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { BioCover } from "@/components/link-in-bio/bio-header";
+import { ChurchReportDialog } from "@/components/churches/church-report-dialog";
 import { AskChurch, type AskPurpose } from "@/components/inquiries/ask-church";
 import { useMyRequests } from "@/components/inquiries/my-requests";
 import { RequestCard } from "@/components/inquiries/request-card";
@@ -75,6 +76,14 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const [following, setFollowing] = useState(data.following), [visit, setVisit] = useState(false);
   const [home, setHome] = useState(currentHome), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [choosing, setChoosing] = useState(false);
   const mine = home?.id === church.ministryId;
+  const [reporting, setReporting] = useState(false);
+
+  // The device's own share sheet where there is one; otherwise the link is copied.
+  async function share() {
+    const url = window.location.href;
+    if (navigator.share) { await navigator.share({ title: church.name, url }).catch(() => {}); return; }
+    try { await navigator.clipboard.writeText(url); notify.success(t("linkCopied")); } catch { notify.error(t("failed")); }
+  }
   // Contact and visit requests: a listed church only, one unanswered at a time.
   const asked = useMyRequests(), requests = useTranslations("Requests"), [asking_, setPurpose] = useState<AskPurpose | null>(null);
   const request = asked.requests.find((item) => item.ministryId === church.ministryId);
@@ -166,6 +175,8 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
             {mayAsk && <DropdownMenuItem className="min-h-11" onSelect={() => setPurpose("visit")}>{requests("askVisit")}</DropdownMenuItem>}
             {mayAsk && <DropdownMenuItem className="min-h-11" onSelect={() => setPurpose("contact")}>{requests("contact")}</DropdownMenuItem>}
             <DropdownMenuItem className="min-h-11" onSelect={() => setVisit(true)}>{list("planVisit")}</DropdownMenuItem>
+            {church.listed && <DropdownMenuItem className="min-h-11" onSelect={() => void share()}><Share2 aria-hidden="true" />{t("share")}</DropdownMenuItem>}
+            {church.listed && <DropdownMenuItem className="min-h-11" onSelect={() => setReporting(true)}><Flag aria-hidden="true" />{t("reportListing")}</DropdownMenuItem>}
             {mine && <DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}>{t("removeHome")}</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>}
@@ -174,6 +185,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
     <AskChurch churchId={church.ministryId} churchName={church.name} purpose={asking_} onClose={() => setPurpose(null)} onSent={() => void asked.reload()} />
     {request && <div className="mx-auto w-full max-w-xl"><RequestCard request={request} title={requests("yours")} onWithdraw={asked.withdraw} /></div>}
     <VisitSheet open={visit} onOpenChange={setVisit} church={church.name} time={sundayTime(services, lines)} />
+    <ChurchReportDialog tenantId={church.ministryId} open={reporting} onOpenChange={setReporting} />
     <ConfirmDialog tone="neutral" open={asking} onOpenChange={setAsking} title={t("replaceTitle", { name: church.name })} description={t("replaceDescription", { current: home?.name ?? "" })}
       confirmLabel={t("replace")} cancelLabel={t("cancel")} onConfirm={async () => { if (!await send("PUT")) return t("failed"); }} />
     {destination && <PhoneSheet open={choosing} onOpenChange={setChoosing}>

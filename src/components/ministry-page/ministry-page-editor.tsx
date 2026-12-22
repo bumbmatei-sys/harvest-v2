@@ -36,7 +36,7 @@ const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fiel
  * ministry's locations, each field with who sees it (Public, Members, Staff). One save writes the whole page with its version; a page changed
  * elsewhere is never overwritten (Reload). Only an owner may make a contact email or phone public (the server's rule).
  */
-export function MinistryPageEditor({ tenantId, initial, owner }: { tenantId: string; initial: MinistryPageRead; owner: boolean }) {
+export function MinistryPageEditor({ tenantId, initial, owner, directory }: { tenantId: string; initial: MinistryPageRead; owner: boolean; directory?: React.ReactNode }) {
   const t = useTranslations("MinistryPage"), shell = useTranslations("ComponentsAppShell"), request = useRequest();
   const endpoint = `/api/workspaces/${tenantId}/profile`;
   const [read, setRead] = useState(initial);
@@ -132,6 +132,8 @@ export function MinistryPageEditor({ tenantId, initial, owner }: { tenantId: str
           </DropdownMenuContent></DropdownMenu>
       </div>
     </CardContent></Card>
+
+    {directory}
 
     {section(t("sections.identity"), <>
       <div data-ministry-images="">
