@@ -117,9 +117,9 @@ export function BuildCanvas({ form, change, selected, setSelected, notify, fixed
         <PopoverContent align="start" className="w-80 space-y-2"><Label htmlFor="form-logo">{t("logo.url")}</Label>
           <Input id="form-logo" className="min-h-11" inputMode="url" placeholder={t("logo.placeholder")} value={form.logoUrl} maxLength={formLimits.url} onChange={(e) => change((f) => ({ ...f, logoUrl: e.target.value.trim() }), "logo")} />
           {form.logoUrl && !/^https:\/\//.test(form.logoUrl) && <p role="alert" className="text-sm text-destructive">{t("logo.invalid")}</p>}</PopoverContent></Popover>
-      <Input aria-label={t("titleLabel")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl" value={form.title} maxLength={formLimits.title}
+      <Input aria-label={t("titleLabel")} className="h-auto min-h-12 border-0 border-b rounded-none bg-transparent px-0 dark:bg-transparent text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl" value={form.title} maxLength={formLimits.title}
         onChange={(e) => change((f) => ({ ...f, title: e.target.value }), "title")} />
-      <Textarea aria-label={t("descriptionLabel")} placeholder={t("descriptionPlaceholder")} rows={2} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0" value={form.description} maxLength={formLimits.description}
+      <Textarea aria-label={t("descriptionLabel")} placeholder={t("descriptionPlaceholder")} rows={2} className="min-h-0 resize-none border-0 border-b rounded-none bg-transparent px-0 dark:bg-transparent shadow-none focus-visible:ring-0" value={form.description} maxLength={formLimits.description}
         onChange={(e) => change((f) => ({ ...f, description: e.target.value }), "description")} />
     </div>
     <DndContext id="form-blocks" sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={end} accessibility={{ announcements, screenReaderInstructions: { draggable: dnd("instructions") } }}>

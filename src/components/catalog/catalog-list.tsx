@@ -78,6 +78,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
   const create = canManage ? <Button asChild className="min-h-11 lg:min-h-9"><Link href={newHref}><Plus aria-hidden="true" />{t(kind === "course" ? "newCourse" : "newProduct")}</Link></Button> : null;
   const loadMoreButton = more ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>{loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
   const none = rows.length === 0;
+  const kindChips = <ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={(["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} />;
   return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {none
@@ -87,7 +88,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}
         <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
-        {kind === "all" && <div {...phoneListSlot("chips")}><ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={(["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
+        {kind === "all" && <div {...phoneListSlot("chips")}>{kindChips}</div>}
         {shown.length ? unifiedPhone
           ? <><ItemGroup aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows="" data-catalog-phone-unified="" className="gap-0 divide-y divide-[var(--hv-row-line)] has-data-[size=sm]:gap-0">
             {shown.map((row) => <div key={row.id} role="listitem" data-product-row={row.id}>
@@ -124,10 +125,9 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
         toolbar={{
           search: <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 ps-9 lg:min-h-9" /></div>,
+          filters: kind === "all" ? kindChips : undefined,
           actions: create,
         }}
-        tabs={kind === "all" ? { label: t("kindTabs"), value: tab, onValueChange: (value) => setTab(value as KindFilter),
-          items: [{ value: "all", label: t("tabs.all") }, { value: "course", label: t("tabs.course") }, { value: "download", label: t("tabs.download") }] } : undefined}
         empty={!phoneList && <EmptyState icon={Search} title={t("noMatches")} size="compact" />}
         pagination={loadMoreButton ?? undefined} /></div></>}
   </div>;
