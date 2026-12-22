@@ -117,6 +117,7 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   await body.locator("p").last().click();
   await page.keyboard.press("End");
   for (let line = 0; line < 6; line += 1) { await page.keyboard.press("Enter"); await page.keyboard.type(`line ${line}`); }
+  await expect(body.locator("p").last(), "the six lines are typed at the end of the note").toHaveText("line 5");
   const bar = page.locator("[data-docs-keyboard-bar]");
   await expect.poll(async () => { const last = (await body.locator("p").last().boundingBox())!; return (await bar.boundingBox())!.y - (last.y + last.height); }).toBeGreaterThanOrEqual(0);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -176,8 +177,11 @@ test("Notes: a quick note keeps its exact text, and a conflict keeps both texts"
   await choose.getByRole("button", { name: "Keep both" }).click();
   await expect(choose).toContainText("Couldn't save the copy");
   await choose.getByRole("button", { name: "Cancel" }).click();
+  // The closed dialog hands focus back to its button; typing starts after that, as it would for a person.
+  await expect(editor.getByRole("button", { name: "Keep both" })).toBeFocused();
   await body.press("End");
   await body.pressSequentially(" afterwards");
+  await expect(body).toContainText(" afterwards");
   await editor.getByRole("button", { name: "Keep both" }).click();
   await choose.getByRole("button", { name: "Keep both" }).click();
   await expect.poll(async () => (await notes(page)).notes.map((note) => note.body).sort()).toHaveLength(2);

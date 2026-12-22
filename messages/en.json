@@ -8068,10 +8068,21 @@
     "more": "More",
     "connect": "Connect your calendar",
     "today": "Today",
-    "previous": { "month": "Previous month", "week": "Previous week" },
-    "next": { "month": "Next month", "week": "Next week" },
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week"
+    },
     "filter": "Show",
-    "kinds": { "all": "All", "event": "Events", "task": "Tasks", "post": "Posts" },
+    "kinds": {
+      "all": "All",
+      "event": "Events",
+      "task": "Tasks",
+      "post": "Posts"
+    },
     "view": "View",
     "month": "Month",
     "week": "Week",
@@ -16055,7 +16066,6 @@
     "highlightAVerse": "Highlight a verse",
     "addNote": "Add a note",
     "tapVerse": "Tap the verse you want.",
-    "searchScripture": "Search Scripture",
     "search": "Search the Bible",
     "more": "More",
     "fontsAndSettings": "Fonts & settings",
