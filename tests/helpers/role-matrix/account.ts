@@ -1,11 +1,16 @@
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import type { MatrixCase } from "./cases";
 
 type Ministries = { tenant: string; other: string };
 const account = { staff: [], allSignedIn: true, denied: 404 } as const;
+/** An approved plan, written directly: review is covered by reading-plans.test.ts. */
+async function publishedPlan(admin: { query: (text: string, values: unknown[]) => Promise<{ rows: { id: string }[] }> }, tenant: string) {
+  const plan = JSON.stringify({ title: "Synthetic plan", description: "", days: [{ passages: [{ book: "JHN", chapter: 1 }] }] });
+  return (await admin.query("insert into reading_plans (tenant_id, draft, published, status) values ($1,$2,$2,'approved') returning id", [tenant, plan])).rows[0].id;
+}
 const pin = { itemType: "prayer", itemId: "00000000-0000-4000-8000-000000000067" };
 const profile = (actor: Actor) => ({ name: `Synthetic profile ${actor.label}`, locale: null, cityRegion: "Synthetic Region" });
 const profileTables = [users, userProfiles] as const;
@@ -27,6 +32,21 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/bible/saved/upload", method: "POST", ...account, tables: [personalBibleSaved],
     prepare: () => ({ body: { items: [] } }),
     verify: text => expect(JSON.parse(text)).toEqual({ uploaded: 0, refused: [] }) },
+  { path: "/api/account/reading-plans", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ plans: [] }) },
+  { path: "/api/account/reading-plans", method: "POST", ...account, tables: [personalReadingPlans],
+    prepare: async ({ admin, people }) => ({ body: { planId: await publishedPlan(admin, people.tenant) } }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ following: true }) },
+  { path: "/api/account/reading-plans/[planId]", method: "PATCH", ...account, tables: [personalReadingPlans],
+    prepare: async ({ admin, people }, _, actor) => {
+      const planId = await publishedPlan(admin, people.tenant);
+      if (actor.user) await admin.query("insert into personal_reading_plans (user_id, plan_id) values ($1,$2)", [actor.user, planId]);
+      return { params: { planId }, body: { day: 1, done: true } };
+    },
+    verify: text => expect(JSON.parse(text)).toMatchObject({ done: [1] }) },
+  { path: "/api/account/reading-plans/[planId]", method: "DELETE", ...account, tables: [personalReadingPlans],
+    prepare: () => ({ params: { planId: "00000000-0000-4000-8000-000000000004" } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ planId: "00000000-0000-4000-8000-000000000004", following: false }) },
   { path: "/api/account/serving", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/calendar", method: "GET", ...account,
