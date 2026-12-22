@@ -15,9 +15,11 @@ import { EventsBoard } from "@/components/events/events-board";
 import { EventsPhoneMenu } from "@/components/events/events-phone-menu";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-import { dateKey, monthKey, parseDate, parseEventsFilter, parseEventsView, parseMonth, pastRange, viewRange, type EventItem } from "@/lib/event-view";
+import { dateKey, monthKey, parseDate, parseEventsFilter, olderRange, parseEventsView, parseMonth, pastRange, viewRange, type EventItem } from "@/lib/event-view";
 
-type Props = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ view?: string; month?: string; date?: string; filter?: string }> };
+type Props = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ view?: string; month?: string; date?: string; filter?: string; older?: string }> };
+/** Older windows of past events a person may page back through (about five years), and how far ahead of the shown ones the next is looked for. */
+const maxOlder = 18, lookAhead = 8;
 
 // C14: the ministry's events for owners and admins, drafts included. Members see events in their communities instead.
 // Phones (Harvest Mobile M6, founder approval 10 Dec 2026): the phone list header (search with + and More, chips Upcoming / Drafts / Past, count).
@@ -32,7 +34,19 @@ export default async function WorkspaceEventsPage({ params, searchParams }: Prop
   const filter = view === "list" ? parseEventsFilter(query.filter) : "upcoming";
   // The unified phone lists everything until a filter is picked from ••• (chips All / Recent); desktop and the earlier menu keep Upcoming.
   const all = view === "list" && !query.filter && unifiedNavEnabled();
-  const events = await orNotFound(listEvents(getDb(), session.user.id, tenantId, viewRange(view, month, date) ?? (filter === "past" ? pastRange(now) : upcomingRange(now)))) as EventItem[];
+  const read = async (range: { from: string; to: string }) => await orNotFound(listEvents(getDb(), session.user.id, tenantId, range)) as EventItem[];
+  // Past: the latest 99 days, plus the older windows asked for. The next button names the next window that has anything, so it never leads nowhere.
+  const older = filter === "past" ? Math.min(maxOlder, Math.max(0, Math.trunc(Number(query.older)) || 0)) : 0;
+  let events = await read(viewRange(view, month, date) ?? (filter === "past" ? pastRange(now) : upcomingRange(now)));
+  for (let back = 1; back <= older; back++) events = events.concat(await read(olderRange(now, back)));
+  events = [...new Map(events.map((event) => [event.id, event])).values()];
+  let next: number | null = null;
+  if (view === "list" && filter === "past") {
+    const shown = new Set(events.map((event) => event.id));
+    for (let back = older + 1; back <= Math.min(maxOlder, older + lookAhead) && next === null; back++) {
+      if ((await read(olderRange(now, back))).some((event) => !shown.has(event.id))) next = back;
+    }
+  }
   // Eden 24: with nothing coming up, the phone list shows the latest past events under the empty state.
   const past = all || (view === "list" && filter === "upcoming" && events.length === 0) ? await orNotFound(listEvents(getDb(), session.user.id, tenantId, pastRange(now))) as EventItem[] : [];
   const base = `/workspaces/${tenantId}/events`;
@@ -47,6 +61,6 @@ export default async function WorkspaceEventsPage({ params, searchParams }: Prop
       </div>
     </div>
     <EventsBoard events={events} view={view} month={monthKey(month)} date={dateKey(date)} base={base} detail={base} now={now} manage emptyAction={create}
-      phone={{ filter: all ? "all" : filter, past }} />
+      phone={{ filter: all ? "all" : filter, past, olderHref: next === null ? undefined : `${base}?filter=past&older=${next}` }} />
   </PhoneListHead>;
 }

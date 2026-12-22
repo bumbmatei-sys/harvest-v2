@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Bookmark, BookMarked, Plus, Settings2, ChevronRight } from "lucide-react";
+import { Bookmark, BookMarked, Plus, SlidersHorizontal, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCustomizeHomeRequest } from "./customize-home-event";
 import { nameInitials } from "@/lib/personal-home";
@@ -120,7 +120,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
         {groups.map((group) => <HomeGroup key={group.id} id={group.id} title={group.title} open={open(group.id)} onOpenChange={(show) => toggle(group.id, show)} action={group.action ? { label: group.action.label, href: group.action.href } : undefined}>{group.node}</HomeGroup>)}
         <PhoneSheet open={customizing} onOpenChange={(value) => { setCustomizing(value); if (!value) setAskClosed(true); }}>
           <PhoneSheetTrigger asChild><button type="button" className="bg-muted text-foreground mt-3 flex min-h-12 w-full lg:hidden items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <Settings2 aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
+            <SlidersHorizontal aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
           <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")} className="lg:mx-auto lg:max-w-lg">
             <p className="text-muted-foreground mb-3 text-sm">{t("chooseFavorites")}</p>
             <ul>{apps.map((app) => {

@@ -76,7 +76,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
 
   // ---- Not connected: the notice and one button per provider, never a calendar ---------------------------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
   const connect = page.getByTestId("calendar-connect");
   await expect(connect).toHaveAttribute("data-state", "connect");
@@ -88,7 +88,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
 
   // ---- Connect: the month opens with the sample event -----------------------------------------------------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   await page.getByTestId("connect-google").click();
   await expect(page.getByTestId("calendar")).toBeVisible();
   expect(actions).toEqual(expect.arrayContaining(["startConnect", "finishConnect"]));
@@ -101,7 +101,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
 
   // ---- The sidebar link and the other views ---------------------------------------------------------------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   if (!off) await expect(page.locator('[data-sidebar="menu-sub-button"][href$="/calendar"]')).toBeVisible();
   await page.getByTestId("view-week").click();
   await expect(page).toHaveURL(/view=week/);
@@ -170,7 +170,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
   await audit(page, "availability", async () => { await expect(page.getByTestId("slot").first()).toBeVisible(); });
 
   // ---- Keyboard: the view switch and the event row work without a pointer ---------------------------------------------------------------------------
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   await page.getByTestId("view-day").focus(); await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/view=day/);
   await page.getByTestId("view-agenda").focus(); await page.keyboard.press("Enter");
@@ -198,13 +198,13 @@ test("office calendar: another admin never sees this admin's connection; members
   expect((await page.request.put(`${api}/members`, { headers: { origin }, data: { email: admin.email, role: "admin" } })).status()).toBe(200);
   expect((await page.request.put(`${api}/members`, { headers: { origin }, data: { email: member.email, role: "member" } })).status()).toBe(200);
 
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   await page.getByTestId("connect-google").click();
   await expect(page.getByTestId("calendar")).toBeVisible();
   const mine = ((await (await page.request.get(`${api}/office`)).json()) as { connections: { id: string }[] }).connections[0].id;
   const window = { start: new Date().toISOString(), end: new Date(Date.now() + 7 * 86_400_000).toISOString() };
 
-  await admin.page.goto(calendar);
+  await admin.page.goto(`${calendar}?connect=1`);
   await expect(admin.page.getByTestId("calendar-connect")).toBeVisible();
   await expect(admin.page.getByTestId("calendar")).toHaveCount(0);
   await expect(admin.page.getByText("Planning meeting")).toHaveCount(0);

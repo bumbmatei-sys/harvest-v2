@@ -147,6 +147,25 @@ it("keeps expense mutations versioned and retry-safe, retains voids without affe
 
 });
 
+it("searches the whole ledger on the server: rows and count narrow, totals do not, and another ministry's rows never match", async () => {
+  const db = fixture.db;
+  await expense({ note: "Hall for 100% of December", amountCents: "80000" });
+  await expense({ note: "Other ministry hall" }, outsider, other);
+  const all = await listMinistryLedger(db, owner, tenant, {});
+  const hall = await listMinistryLedger(db, owner, tenant, { q: "hall FOR", limit: "1" });
+  expect(hall.count).toBe(1);
+  expect(hall.entries).toMatchObject([{ note: "Hall for 100% of December" }]);
+  expect(hall.totals).toEqual(all.totals);
+  expect((await listMinistryLedger(db, owner, tenant, { q: "800.00" })).count).toBe(1);
+  // Wildcards are ordinary characters.
+  expect((await listMinistryLedger(db, owner, tenant, { q: "100%" })).count).toBe(1);
+  expect((await listMinistryLedger(db, owner, tenant, { q: "1_0%" })).count).toBe(0);
+  // By project and by fundraiser name.
+  expect((await listMinistryLedger(db, owner, tenant, { q: "Outreach" })).count).toBeGreaterThan(0);
+  expect((await listMinistryLedger(db, owner, tenant, { q: "General Fund" })).count).toBeGreaterThan(0);
+  await expect(listMinistryLedger(db, member, tenant, { q: "hall" })).rejects.toMatchObject({ status: 403 });
+});
+
 it("enforces role and ministry isolation at the routes, service, and PostgreSQL policy", async () => {
   const id = (await expense()).id;
   await expense({}, outsider, other);
