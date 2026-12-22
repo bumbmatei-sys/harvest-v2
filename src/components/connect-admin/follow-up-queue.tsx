@@ -3,7 +3,6 @@
 import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronRight, HeartHandshake } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -29,7 +28,6 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
 }) {
   const t = useTranslations("FollowUp"), ministry = useTranslations("ConnectMinistry");
   const format = useFormatter();
-  const router = useRouter();
   const base = `/workspaces/${tenantId}/connect/follow-up`;
   const names = new Map(members.map((member) => [member.id, member.name]));
   const assignee = (id: string | null) => id === null ? t("unassigned") : id === currentUserId ? t("you") : names.get(id) ?? t("anotherMember");
@@ -58,9 +56,9 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
   </nav> : undefined;
   // Phone list (prototype "Follow-up", todo-app6 rows as in crm/tasks/task-rows.tsx): the state chips and the count line in PhoneListHead, then one row per
   // case with its state and owner and the date. No completion checkbox: a case closes through its own reviewed state moves on the case page.
+  const chips = tabs.map((value) => ({ id: value, label: t(value === "all" ? "tabs.all" : `states.${value}`), active: state === value, href: queueHref(base, { state: value, campaign }) }));
   const phone = <div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
-    <div {...phoneListSlot("chips")}><ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0"
-      chips={tabs.map((value) => ({ id: value, label: t(value === "all" ? "tabs.all" : `states.${value}`), active: state === value, href: queueHref(base, { state: value, campaign }) }))} /></div>
+    <div {...phoneListSlot("chips")}><ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0" chips={chips} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{nextCursor ? ministry("followUpCountMore", { count: rows.length }) : ministry("followUpCount", { count: rows.length })}</p>
     {rows.length ? <ul aria-label={t("queueLabel")} className="divide-y" data-phone-rows data-follow-up-rows="">{rows.map((row) => <li key={row.id}>
       {/* The link is named by the case number alone (as on desktop); the owner, date and state are its description. */}
@@ -74,7 +72,7 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
     {pagination}
   </div>;
   const table = <DataTable label={t("queueLabel")} columns={columns} rows={tableRows} empty={!phoneList && empty} pagination={pagination}
-    tabs={{ label: t("filterByState"), value: state, onValueChange: (value) => router.push(queueHref(base, { state: value as QueueTab, campaign })), items: tabs.map((value) => ({ value, label: t(value === "all" ? "tabs.all" : `states.${value}`) })) }} />;
+    toolbar={{ filters: <ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0" chips={chips} /> }} />;
   return <div {...phoneListFlat} className="space-y-3">
     {campaign && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted-foreground">{t("campaignFilter")}</span>
       <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { state })}>{t("allCampaigns")}</Link></Button></div>}
