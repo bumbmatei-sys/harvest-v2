@@ -105,7 +105,7 @@ async function metadata(tx: Transaction, tenant: string, user: string, items: It
 function publicItem(row: Metadata) {
   const { id, connectionId, kind, activityAt, status, assigneeId, starred, snoozedUntil, version } = row.item;
   return { id, connectionId, kind, activityAt, status, assigneeId, starred, snoozedUntil, version,
-    contactId: row.contactId, labelIds: row.labels, readInHarvest: !!row.readThrough && (!activityAt || row.readThrough >= activityAt) };
+    contactId: row.contactId, campaignId: row.item.campaignId, labelIds: row.labels, readInHarvest: !!row.readThrough && (!activityAt || row.readThrough >= activityAt) };
 }
 
 function matchesFolder(folder: Folder, row: ReturnType<typeof publicItem>, user: string) {

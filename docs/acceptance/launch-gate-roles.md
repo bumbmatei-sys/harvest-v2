@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 820 |
-| Role matrix | 722 |
+| Explicit API methods | 823 |
+| Role matrix | 725 |
 | Not covered by ministry roles | 98 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -356,6 +356,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/finish` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/invitations` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/invitations/[invitationId]/revoke` | POST | POST |
+| `/api/workspaces/[tenantId]/campaigns/picker` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/catalog/[itemId]` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/cover` | GET | GET |
@@ -456,6 +457,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/crm/tasks` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/crm/tasks/[taskId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/crm/tasks/[taskId]/move` | POST | POST |
+| `/api/workspaces/[tenantId]/crm/tasks/[taskId]/undo-completion` | POST | POST |
 | `/api/workspaces/[tenantId]/crm/tasks/board` | GET | GET |
 | `/api/workspaces/[tenantId]/crm/tasks/calendar` | GET | GET |
 | `/api/workspaces/[tenantId]/crm/views` | GET, POST | GET, POST |
@@ -640,6 +642,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/ownership-transfer/notifications` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/payments` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/payments/ledger` | GET | GET |
+| `/api/workspaces/[tenantId]/people-features` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/plan` | GET | GET |
 | `/api/workspaces/[tenantId]/profile` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/profile/images/[field]` | GET | GET |

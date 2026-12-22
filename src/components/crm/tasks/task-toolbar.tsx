@@ -11,7 +11,7 @@ import { taskQueryParams, taskSorts, type TaskQuery } from "@/lib/crm-tasks";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Bell, Calendar, Check, ListChecks } from "lucide-react";
+import { ArrowDownUp, Bell, Calendar, Check, ListChecks } from "lucide-react";
 import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -28,12 +28,19 @@ function useTaskNavigate(query: TaskQuery) {
   return { navigate, pending };
 }
 
-/** The phone ••• sheet (reference): the add first, then the assignee choice and reset. Drawn only with the unified menu. */
+/** The phone's sort choices; desktop offers every direction in its own select. */
+const phoneSorts = [["due", "asc"], ["priority", "desc"], ["created", "desc"], ["title", "asc"]] as const;
+
+/** The phone ••• sheet (reference): the add first, then the sort rows, the assignee choice and reset. Drawn only with the unified menu. */
 export function TaskMoreSheet({ query, members, currentUserId, title }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string; title: string }) {
   const t = useTranslations("Tasks");
   const { navigate } = useTaskNavigate(query);
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
-  return <PhoneMoreSheet title={title}>
+  const sorts = phoneSorts.map(([key, direction]) => {
+    const sort = direction === "desc" ? `-${key}` : key;
+    return { id: `sort-${key}`, label: t(`sorts.${key}.${direction}`), icon: ArrowDownUp, checked: query.sort === sort, onSelect: () => navigate({ sort }) };
+  });
+  return <PhoneMoreSheet title={title} actions={sorts}>
     <div className="flex flex-col gap-3 py-3">
       <NativeSelect aria-label={t("filterAssignee")} value={query.assignee === currentUserId ? "me" : query.assignee} onChange={(event) => navigate({ assignee: event.target.value })} className="h-11 w-full">
         <NativeSelectOption value="me">{t("assignedToMe")}</NativeSelectOption><NativeSelectOption value="any">{t("anyone")}</NativeSelectOption><NativeSelectOption value="none">{t("unassigned")}</NativeSelectOption>

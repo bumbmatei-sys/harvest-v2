@@ -68,7 +68,7 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   await main.locator("li", { hasText: "Order welcome packs" }).locator("[data-task-row-open]").click();
   const taskSheet = page.getByRole("dialog", { name: "Task" });
   await expect(taskSheet).toContainText("Order welcome packs");
-  await expect(taskSheet.locator("[data-task-sheet-line]")).toContainText(/\d{2}:\d{2}/);
+  await expect(taskSheet.locator("[data-task-sheet-line]")).toContainText(/\d{1,2}:\d{2}\s?(AM|PM)/);
   await expect(taskSheet.getByRole("button", { name: "Complete task" })).toBeVisible();
   await expect(taskSheet.getByRole("button", { name: "Edit task" })).toBeVisible();
   for (const mode of ["light", "dark"] as const) {
@@ -80,6 +80,25 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   await taskSheet.getByRole("button", { name: "Edit task" }).click();
   await expect(page.getByRole("dialog", { name: "Edit task" })).toBeVisible();
   await page.keyboard.press("Escape");
+
+  // Completing and deleting apply at once and leave an Undo.
+  const packs = main.locator("li", { hasText: "Order welcome packs" }), undo = page.getByRole("button", { name: "Undo" });
+  await packs.locator("[data-task-row-open]").click();
+  await taskSheet.getByRole("button", { name: "Complete task" }).click();
+  await expect(packs).toHaveCount(0);
+  await expect(page.getByText("Task completed")).toBeVisible();
+  await undo.click();
+  await expect(packs).toHaveCount(1);
+  await expect(packs.getByRole("checkbox")).not.toBeChecked();
+  await expect(packs.getByRole("checkbox")).toBeEnabled();
+  await expect(undo).toHaveCount(0);
+  await packs.locator("[data-task-row-open]").click();
+  await taskSheet.getByRole("button", { name: "Delete task" }).click();
+  await expect(taskSheet).toHaveCount(0);
+  await expect(packs).toHaveCount(0);
+  await expect(page.getByText("Task deleted")).toBeVisible();
+  await undo.click();
+  await expect(packs).toHaveCount(1);
 
   // A card opens the list with that chip: Overdue shows only the overdue task.
   await main.locator('[data-task-quick-card="overdue"]').click();
@@ -98,7 +117,7 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   await viewer.goto(`/workspaces/${tenant}/crm/tasks?assignee=any`);
   await viewer.locator("main li", { hasText: "Send the volunteer rota" }).locator("[data-task-row-open]").click();
   const view = viewer.getByRole("dialog", { name: "Task" });
-  await expect(view.locator("[data-task-sheet-line]")).toContainText(/Overdue · .+\d{2}:\d{2}/);
+  await expect(view.locator("[data-task-sheet-line]")).toContainText(/Overdue · .+\d{1,2}:\d{2}\s?(AM|PM)/);
   await expect(view.getByRole("button", { name: "Close" }).last()).toBeVisible();
   await expect(view.getByRole("button", { name: /Complete task|Edit task/ })).toHaveCount(0);
   await context.close();
@@ -108,4 +127,7 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   const sheet = page.getByRole("dialog", { name: "Tasks" });
   await expect(sheet.getByRole("button", { name: /Add task/ })).toBeVisible();
   await expect(sheet.getByLabel("Assignee")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Due soonest" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Newest first" }).click();
+  await expect(page).toHaveURL(/sort=-created/);
 });

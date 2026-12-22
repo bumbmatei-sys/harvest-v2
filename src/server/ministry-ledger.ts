@@ -5,6 +5,7 @@ import { campaigns, ministryExpenses } from "../db/schema";
 import { message } from "../i18n/messages";
 import { budgetCurrencyOf } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
+import { budgetCategories, type BudgetCategory } from "../lib/campaign-budget";
 import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber } from "../lib/fundraising";
 import { ledgerAggregates, type LedgerAggregates } from "../lib/ministry-ledger";
@@ -184,10 +185,15 @@ const rowColumns = sql`id, entry_type as type, kind, entry_date::text as date, c
   "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt", to_jsonb(recorded_at) as "createdAt"`;
 const ledgerOrder = sql`entry_date desc, entry_type, id`;
 
-/** A ledger row the search text finds: note, category, currency, amount, fundraiser, and the project's name for a reader of projects. */
+/** What a budget category is called; anything typed by hand is its own name. */
+const isBudgetCategory = (value: string): value is BudgetCategory => (budgetCategories as readonly string[]).includes(value);
+const categoryName = (value: string) => isBudgetCategory(value) ? message(`Money.categories.${value}`) : value;
+
+/** A ledger row the search text finds: note, category (also by its readable name), currency, amount, fundraiser, and the project's name for a reader of projects. */
 function matches(tenantId: string, q: string, projects: boolean) {
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-  return sql`(note ilike ${like} or category ilike ${like} or currency ilike ${like} or to_char(amount_cents / 100.0, 'FM999999999990.00') like ${like}
+  const named = budgetCategories.filter((key) => categoryName(key).toLowerCase().includes(q.toLowerCase()));
+  return sql`(note ilike ${like} or category ilike ${like} ${named.length ? sql`or category in (${sql.join(named.map((key) => sql`${key}`), sql`, `)})` : sql.empty()} or currency ilike ${like} or to_char(amount_cents / 100.0, 'FM999999999990.00') like ${like}
     or exists (select 1 from public.fundraising_campaigns f where f.tenant_id = ${tenantId} and f.id = "fundraisingId" and f.title ilike ${like})
     ${projects ? sql`or exists (select 1 from public.campaigns c where c.tenant_id = ${tenantId} and c.id = "campaignId" and c.name ilike ${like})` : sql.empty()})`;
 }
@@ -286,7 +292,7 @@ export function exportMinistryLedger(db: Database, userId: string, workspace: st
     const body = CSV_BOM + csvLine([
       "id", "type", "kind", "date", "category", "campaignId", "fundraisingId", "correctionOf", "currency", "amountCents", "note", "version", "voidedAt",
     ]) + rows.map((row) => csvLine([
-      row.id, row.type, row.kind, row.date, row.category, row.campaignId, row.fundraisingId, row.correctionOf,
+      row.id, row.type, row.kind, row.date, categoryName(row.category), row.campaignId, row.fundraisingId, row.correctionOf,
       row.currency, row.amountCents, row.note, row.version, row.voidedAt,
     ])).join("");
     await audit(tx, tenantId, userId, "giving.ledger.export", null, { count: rows.length });

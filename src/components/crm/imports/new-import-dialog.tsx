@@ -17,6 +17,7 @@ import { CSV_MAX_BYTES } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { sharedMessage } from "@/i18n/errors";
 import { useCrmRequest } from "../request";
+import { useOrganizationsOn } from "@/components/crm/people-features";
 
 /**
  * Step 1: choose People or Companies and a CSV file. The file is read in the browser and sent
@@ -27,7 +28,8 @@ export function NewImportDialog({ tenantId, entity: initial = "person", defaultO
   const t = useTranslations("Imports");
   const router = useRouter();
   const crmRequest = useCrmRequest();
-  const [open, setOpen] = useState(defaultOpen), [entity, setEntity] = useState(initial), [file, setFile] = useState<{ file: File; key: string } | null>(null);
+  const organizations = useOrganizationsOn();
+  const [open, setOpen] = useState(defaultOpen), [picked, setEntity] = useState(initial), entity = organizations ? picked : "person", [file, setFile] = useState<{ file: File; key: string } | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
@@ -47,11 +49,11 @@ export function NewImportDialog({ tenantId, entity: initial = "person", defaultO
       <DialogHeader><DialogTitle>{t("newImportTitle")}</DialogTitle><DialogDescription>{t("newImportDescription")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        <FieldSet><FieldLegend variant="label">{t("importInto")}</FieldLegend>
+        {organizations && <FieldSet><FieldLegend variant="label">{t("importInto")}</FieldLegend>
           <RadioGroup value={entity} onValueChange={(value) => setEntity(value as "person" | "company")} className="flex gap-6">
             {(["person", "company"] as const).map((value) => <Label key={value} htmlFor={`import-entity-${value}`} className="flex min-h-11 items-center gap-2"><RadioGroupItem id={`import-entity-${value}`} value={value} className={phoneRadioTap} />{value === "person" ? t("people") : t("companies")}</Label>)}
           </RadioGroup>
-        </FieldSet>
+        </FieldSet>}
         <Field className="gap-2"><FieldLabel htmlFor="import-file">{t("file")}</FieldLabel>
           <Input className="min-h-11 max-lg:sr-only" id="import-file" type="file" accept=".csv,text/csv" aria-describedby="import-file-help"
             onChange={(event) => { const chosen = event.currentTarget.files?.[0]; setFile(chosen ? { file: chosen, key: crypto.randomUUID() } : null); setError(""); }} />
