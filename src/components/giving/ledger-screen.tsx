@@ -5,7 +5,7 @@ import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
-import { Coins, Download, Ellipsis, FolderKanban, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -161,6 +161,8 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
         <div className="hidden lg:contents">{exportButton}{addButton}</div>
         <PhoneMoreSheet title={t("title")} label={t("moreActions")} actions={[
+          // The existing Record gift form, on the Gifts screen; first, beside the Add expense the sheet puts on top.
+          { id: "gift", label: t("recordGift"), icon: Heart, href: `/workspaces/${tenantId}/giving/gifts?create=gift` },
           { id: "filters", label: t("filters"), icon: SlidersHorizontal, checked: Boolean(filters.from || filters.to || filters.category || filters.campaignId) || undefined, onSelect: () => document.querySelector<HTMLElement>("main [data-ledger-filters]")?.click() },
           { id: "export", label: t("export"), icon: Download, href: exportHref },
           { id: "projects", label: t("byProject"), icon: FolderKanban, href: `/workspaces/${tenantId}/giving/ledger?view=projects`, hidden: campaigns.length === 0 },

@@ -13375,6 +13375,7 @@
     }
   },
   "Ledger": {
+    "recordGift": "Record gift",
     "byProject": "By project",
     "title": "Income and expenses",
     "moneyIn": "+{amount}",
@@ -14292,6 +14293,7 @@
       "empty": "Nothing scheduled",
       "search": "Search schedule",
       "searchPlaceholder": "Search calendar…",
+      "addTaskLabel": "Add task",
       "tomorrow": "Tomorrow",
       "recent": "Recent",
       "filterLabel": "Show schedule",

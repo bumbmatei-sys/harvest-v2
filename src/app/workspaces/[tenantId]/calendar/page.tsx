@@ -50,5 +50,5 @@ export default async function CalendarPage({ params }: { params: Promise<{ tenan
   const rows: FocusRow[] = (home?.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href, updatedAt: row.updatedAt,
     meta: row.overdue ? t("focusOverdue", { when: when(row) }) : when(row) }));
   return <HomeCalendarPhone rows={rows} calendar={calendar} sheet={{ tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") }}
-    addEventHref={calendarAddEventHref(tenantId, workspace.role)} />;
+    addEventHref={calendarAddEventHref(tenantId, workspace.role)} addTaskHref={can(workspace.role, "tasks:write") ? `/workspaces/${tenantId}/crm/tasks?create=task` : null} />;
 }
