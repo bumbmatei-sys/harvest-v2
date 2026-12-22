@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { emptyBioDefinition } from "../../src/lib/link-in-bio";
+import { bioReservedHandles, emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { blankMinisterProfile } from "../../src/lib/minister-profile";
 import { saveBlogSettings, getBlog } from "../../src/server/blog";
 import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
@@ -49,6 +49,21 @@ describe("one namespace of public addresses", () => {
     await rename(people.owner, people.tenant, "grace-house");
   });
 
+  it("refuses look-alikes of every word Harvest reserves", async () => {
+    const variants = ["har-vest", "h-arvest", "supp0rt", "sup-port", "he-lp", "adm-in", "harvest-admin", "harvest-help", "l0gin",
+      ...bioReservedHandles.filter((word) => word.length >= 4 && !word.includes("-")).map((word) => `${word.slice(0, 2)}-${word.slice(2)}`)];
+    for (const handle of variants) expect([handle, (await checkBioHandle(db(), people.outsider, people.other, handle)).available]).toEqual([handle, false]);
+  });
+
+  it("gives an address to the blog that shared it from before when the link in bio leaves it, and only the holder's own changes release it", async () => {
+    await rename(people.owner, people.tenant, "shared-house");
+    await fixture.admin.query("update public_addresses set shared_blog_tenant_id=$1 where handle='shared-house'", [people.other]);
+    await rename(people.owner, people.tenant, "grace-house");
+    expect(await rows("select tenant_id, bio, blog, shared_blog_tenant_id from public_addresses where handle='shared-house'"))
+      .toEqual([{ tenant_id: people.other, bio: false, blog: true, shared_blog_tenant_id: null }]);
+    await fixture.admin.query("delete from public_addresses where handle='shared-house'");
+  });
+
   it("keeps a blog and a link in bio of different ministries apart, and lets one ministry share its own", async () => {
     await getBlog(db(), people.owner, people.tenant);
     const settings = (await getBlog(db(), people.outsider, people.other)).settings;
@@ -82,6 +97,14 @@ describe("a ministry's identity", () => {
     expect(await ministryIdentity(db(), people.owner, people.tenant)).toMatchObject({
       handle: "grace-house", status: "draft", visibility: "public", name: "Settings Name", logoFileId: null,
       socials: [{ network: "instagram", url: "https://instagram.com/synthetic" }], overrides: { name: false, socials: false, logo: false, cover: false } });
+    // A header value equal to Settings is not an override; the short text follows the public description.
+    await fact("description", "Synthetic   description.");
+    await header("Settings Name");
+    expect(await ministryIdentity(db(), people.owner, people.tenant)).toMatchObject({ overrides: { name: false, bio: false }, bio: "Synthetic description." });
+    await header("");
+    await fact("name", "Renamed In Settings");
+    expect((await ministryIdentity(db(), people.owner, people.tenant))?.name).toBe("Renamed In Settings");
+    await fact("name", "Settings Name");
     await header("Page Name");
     expect(await ministryIdentity(db(), people.owner, people.tenant)).toMatchObject({ name: "Page Name", overrides: { name: true }, settings: { name: "Settings Name" } });
   });
@@ -168,6 +191,16 @@ describe("a person's address", () => {
     expect(await publicPerson(db(), "sam-example")).toBeNull();
   });
 
+  it("does not bring a web page back with a new profile after the old one was deleted", async () => {
+    await fixture.admin.query("delete from minister_profiles where user_id=$1", [people.member]);
+    await saveMinisterProfile(db(), people.member, listed());
+    await switchOn();
+    await removeMinisterProfile(db(), people.member);
+    await saveMinisterProfile(db(), people.member, listed({ about: "New synthetic text." }));
+    expect((await getPersonAddress(db(), people.member)).webPage).toBe(false);
+    expect(await publicPerson(db(), "sam-example")).toBeNull();
+  });
+
   it("is in the person's data export and goes with their account", async () => {
     const { sql } = await import("drizzle-orm");
     const { withUser } = await import("../../src/server/tenancy");
@@ -175,5 +208,17 @@ describe("a person's address", () => {
     expect(exported).toContain("sam-example");
     await withUser(db(), people.member, (tx) => tx.execute(sql`select public.account_delete(${"DELETE"})`));
     expect(await rows("select 1 from public_addresses where user_id=$1", [people.member])).toEqual([]);
+  });
+
+  it("holds a deleted person's address for 90 days as a hash, then frees it", async () => {
+    const held = await rows("select hash, until > now() + interval '89 days' as long, until <= now() + interval '90 days' as short from public_address_holds");
+    expect(held).toEqual([{ hash: expect.stringMatching(/^[0-9a-f]{64}$/), long: true, short: true }]);
+    for (const handle of ["sam-example", "samexample", "sam-examp1e"])
+      expect((await checkBioHandle(db(), people.outsider, people.other, handle)).problem).toBe("taken");
+    await fixture.admin.query("update public_address_holds set until=now() - interval '1 second'");
+    expect((await checkBioHandle(db(), people.outsider, people.other, "sam-example")).available).toBe(true);
+    const { rows: [{ outcome }] } = await fixture.workerPool.query("select public.retention_run_rule($1) as outcome", ["public_address_holds"]);
+    expect(outcome).toMatchObject({ rule: "public_address_holds", deleted: 1, errorCode: null });
+    expect(await rows("select 1 from public_address_holds")).toEqual([]);
   });
 });

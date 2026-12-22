@@ -1,5 +1,5 @@
 {
-  "id": "45a02086-f38f-4495-bf82-71d665930a82",
+  "id": "42819596-e70e-4934-9824-21e3bbf5b18b",
   "prevId": "0453da5e-8acd-4ab4-b7d6-dffc22d9ebfc",
   "version": "7",
   "dialect": "postgresql",
@@ -47551,6 +47551,47 @@
       },
       "isRLSEnabled": false
     },
+    "public.public_address_holds": {
+      "name": "public_address_holds",
+      "schema": "",
+      "columns": {
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "until": {
+          "name": "until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "public_address_holds_until_idx": {
+          "name": "public_address_holds_until_idx",
+          "columns": [
+            {
+              "expression": "until",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.public_addresses": {
       "name": "public_addresses",
       "schema": "",
@@ -47592,6 +47633,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "shared_blog_tenant_id": {
+          "name": "shared_blog_tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "locked": {
           "name": "locked",
@@ -47686,6 +47733,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "public_addresses_shared_blog_tenant_id_workspaces_tenant_id_fk": {
+          "name": "public_addresses_shared_blog_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "public_addresses",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "shared_blog_tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

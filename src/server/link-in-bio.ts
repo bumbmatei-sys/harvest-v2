@@ -71,17 +71,17 @@ async function project(tx: Transaction, row: typeof bioPages.$inferSelect): Prom
     clicks: Object.fromEntries(counts.map((c) => [c.block, Number(c.clicks)])), pageViews: views.map(({ day, views }) => ({ day, views: suppressSmall(views) })), newMessages: Number(unread?.n ?? 0) };
 }
 
-type IdentityFacts = { name: string | null; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null };
+type IdentityFacts = { name: string | null; bio: string | null; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null };
 export type MinistryIdentity = {
-  handle: string; status: "draft" | "published"; visibility: "public" | "unlisted"; bio: string;
-  name: string; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null;
+  handle: string; status: "draft" | "published"; visibility: "public" | "unlisted";
+  name: string; bio: string; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null;
   /** What Settings holds, and which of it this page replaces with its own. */
-  settings: IdentityFacts; overrides: { name: boolean; socials: boolean; logo: boolean; cover: boolean };
+  settings: IdentityFacts; overrides: { name: boolean; bio: boolean; socials: boolean; logo: boolean; cover: boolean };
 };
 /**
- * A ministry's identity as its page shows it. The facts live in Settings (the ministry profile); the link-in-bio header inherits name, logo, cover
- * and links from them and may replace any of them for this page only. Only facts Settings marks public are inherited, so nothing hidden is shown.
- * `logoFileId` and `coverFileId` are the page's own file when `overrides` says so, else the Settings file. The short bio belongs to the page.
+ * A ministry's identity as its page shows it. The facts live in Settings (the ministry profile); the link-in-bio header inherits name, short text,
+ * logo, cover and links from them and may replace any of them for this page only. Only facts Settings marks public are inherited, so nothing hidden is shown.
+ * `logoFileId` and `coverFileId` are the page's own file when `overrides` says so, else the Settings file.
  * A read that creates nothing; null while there is no page.
  */
 export async function ministryIdentity(db: Database, user: string, workspace: string): Promise<MinistryIdentity | null> {
@@ -91,11 +91,13 @@ export async function ministryIdentity(db: Database, user: string, workspace: st
     if (!row) return null;
     const parsed = bioDefinitionSchema.safeParse(row.draft), header = parsed.success ? parsed.data : row.draft;
     const { rows } = await tx.execute<{ field: string; value: unknown }>(sql`select field, value from ministry_profile_fields
-      where tenant_id = ${tenantId} and visibility = 'public' and field in ('name','logo','cover','socialLinks')`);
+      where tenant_id = ${tenantId} and visibility = 'public' and field in ('name','description','logo','cover','socialLinks')`);
     const facts = new Map(rows.map((item) => [item.field, item.value]));
     const text = (field: string) => { const value = facts.get(field); return typeof value === "string" && value.trim() ? value.trim() : null; };
     const links = facts.get("socialLinks");
     const settings: IdentityFacts = {
+      // The page's short text is one line: the same folding 0256 used when it first carried the description over.
+      bio: text("description")?.replace(/\s+/g, " ").slice(0, bioLimits.bio).trim() ?? null,
       name: text("name"), logoFileId: text("logo"), coverFileId: text("cover"),
       // Settings keeps a label and an address; the page knows a fixed list of networks, so other labels are not inherited.
       socials: (Array.isArray(links) ? links as { label: string; url: string }[] : []).flatMap((link) => {
@@ -103,10 +105,18 @@ export async function ministryIdentity(db: Database, user: string, workspace: st
         return network && url ? [{ network, url }] : [];
       }).filter((social, at, all) => all.findIndex((other) => other.network === social.network) === at).slice(0, bioLimits.socials),
     };
-    const overrides = { name: header.name.trim() !== "", socials: header.socials.length > 0, logo: row.photoFileId !== null, cover: row.coverFileId !== null };
+    // A value of the page's own is one a person set on purpose: empty, or the same as Settings, is inherited.
+    const same = (list: BioDefinition["socials"]) => list.map((social) => `${social.network} ${social.url}`).sort().join("\n");
+    const overrides = {
+      name: header.name.trim() !== "" && header.name.trim() !== settings.name,
+      bio: header.bio.trim() !== "" && header.bio.trim() !== settings.bio,
+      socials: header.socials.length > 0 && same(header.socials) !== same(settings.socials),
+      logo: row.photoFileId !== null, cover: row.coverFileId !== null,
+    };
     return {
-      handle: row.handle, status: row.status, visibility: row.visibility, bio: header.bio, settings, overrides,
-      name: overrides.name ? header.name : settings.name ?? "", socials: overrides.socials ? header.socials : settings.socials,
+      handle: row.handle, status: row.status, visibility: row.visibility, settings, overrides,
+      name: overrides.name ? header.name : settings.name ?? "", bio: overrides.bio ? header.bio : settings.bio ?? "",
+      socials: overrides.socials ? header.socials : settings.socials,
       logoFileId: row.photoFileId ?? settings.logoFileId, coverFileId: row.coverFileId ?? settings.coverFileId,
     };
   });
