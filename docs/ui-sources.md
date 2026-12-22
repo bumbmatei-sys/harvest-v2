@@ -2076,3 +2076,7 @@ No new kit item. `/account/minister` follows the personal profile page (`PublicF
 ### U06 church page (22 Dec 2026)
 
 No new kit item. `/account/churches/[tenantId]` follows the founder's profile brief (cover, round logo, name, denomination; Directions first, then the home church choice) and composes `BioCover` and `NetworkMark` from link in bio (the calm cover when a church has none, and the network icons), `ui/avatar`, `ui/button`, `ui/item` rows, `ui/dropdown-menu` for the ••• menu, the shared `PhoneSheet` (map choice on iPhone) and `ConfirmDialog`.
+
+### U06 church list and map (22 Dec 2026)
+
+No new kit item. `/account/churches` keeps the Personal Churches screen and adds the `map-view1` map (layout as approved with `map-view7`: list beside the map). The list reuses `ToolRows` (a row now takes the church's own picture through `ui/avatar`), `ChipRow`, `InputGroup`, `EmptyState` and the shared `PhoneSheet` as the phone drawer. Follow and Plan a visit moved from the old detail sheet to the church page's ••• menu (`visit-sheet.tsx` is the same visit form).
