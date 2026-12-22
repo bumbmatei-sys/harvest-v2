@@ -20,13 +20,36 @@ test("a phone toast sits above the dock and keeps the header clear", async ({ pa
   await shot("above-dock");
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(main.getByRole("checkbox").first()).not.toBeChecked();
-  // With a sheet open its buttons hold the bottom, so a toast goes to the top.
-  await main.locator("[data-task-row-open]").first().click();
-  const sheet = page.getByRole("dialog", { name: "Task" });
-  await sheet.getByRole("button", { name: "Delete task" }).click();
-  await expect(page.getByText("Task deleted")).toBeVisible();
-  await page.getByRole("button", { name: "Undo" }).click();
-  await main.locator("[data-task-row-open]").first().click();
-  await expect(sheet).toBeVisible();
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--toast-phone-bottom"))).toContain("100dvh");
+  // With a sheet open its buttons hold the bottom: the messages are at the top, each one wholly on screen, a refusal as long as any included.
+  await page.route("**/undo-completion", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "The next task in this series has changed, so this was not undone." }) }));
+  await main.getByRole("checkbox").first().click();
+  await expect(toast).toContainText("Task completed");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  const refusal = page.locator("[data-sonner-toast]").filter({ hasText: "has changed" });
+  await expect(refusal).toBeVisible();
+  await page.getByRole("navigation", { name: "Show tasks" }).waitFor();
+  await page.locator("main [data-phone-more]").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect.poll(async () => { const box = await refusal.boundingBox(); return !!box && box.y >= 0 && box.y + box.height <= 422 && box.x >= 0 && box.x + box.width <= 390; }).toBe(true);
+  await page.waitForTimeout(600);
+  await shot("sheet-open");
+});
+
+test("a phone editor without a dock keeps its save bar uncovered", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const created = await (await page.request.post(`/api/workspaces/${tenant}/blog/posts`, { headers: { origin }, data: {} })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/blog/${created.id}`);
+  const title = page.getByRole("textbox", { name: "Title" }).first(), save = page.getByRole("button", { name: "Save", exact: true });
+  await title.fill("Sunday notes");
+  await save.click();
+  const toast = page.locator("[data-sonner-toast]").first();
+  await expect(toast).toBeVisible();
+  await title.fill("Sunday notes, again");
+  await expect(save).toBeVisible();
+  await expect.poll(async () => { const a = await toast.boundingBox(), b = await save.boundingBox(); return !!a && !!b && a.y + a.height <= b.y && a.y < 200; }).toBe(true);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/toast-editor.png` });
 });
