@@ -267,3 +267,49 @@ test("Notes: a long note in another script saves, and Back waits for every save 
   await leave.getByRole("button", { name: "Stay" }).click();
   await expect(title).toHaveValue("Second");
 });
+
+test("Notes on desktop: the list on the left, the open note with its toolbar on the right", async ({ page }) => {
+  test.setTimeout(600_000);
+  await mkdir("audit-shots", { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/account/notes");
+  const headers = { Origin: new URL(page.url()).origin };
+  const folder = (await (await page.request.post("/api/account/notes", { headers, data: { action: "folder", name: "Sermons" } })).json()) as { id: string };
+  for (const data of [{ title: "Sunday sermon", body: "# Faith\n\nWalk by faith.\n\n- [ ] pray", pinned: true, folderId: folder.id }, { title: "Shopping", body: "bread" }])
+    expect((await page.request.post("/api/account/notes", { headers, data: { action: "note", ...data } })).ok()).toBe(true);
+  await page.reload();
+  const pane = page.locator("[data-notes-pane]"), rows = pane.locator("[data-note-row]");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Sunday sermon");
+  await expect(rows.first().getByRole("img", { name: "Pinned" })).toBeVisible();
+  await pane.getByRole("button", { name: "Favorites" }).click();
+  await expect(rows).toHaveCount(1);
+  await pane.getByRole("button", { name: "All", exact: true }).click();
+  await pane.getByRole("searchbox", { name: "Search notes" }).fill("bread");
+  await expect(rows).toHaveCount(1);
+  await pane.getByRole("searchbox", { name: "Search notes" }).fill("");
+  await pane.getByRole("combobox", { name: "Folder" }).selectOption({ label: "Sermons" });
+  await expect(rows).toHaveCount(1);
+  await rows.first().click();
+
+  const editor = page.locator("[data-note-editor]");
+  await expect(editor.locator("[data-docs-toolbar-bar]").getByRole("button", { name: "Bold" })).toBeVisible();
+  await expect(rows.filter({ hasText: "Sunday sermon" })).toHaveAttribute("aria-current", "page");
+  const title = editor.getByRole("textbox", { name: "Title" });
+  await title.fill("Sunday sermon on faith");
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+  await expect(rows.filter({ hasText: "Sunday sermon on faith" })).toHaveCount(1);
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mode of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+      await settleForAxe(page);
+      const result = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${width} ${mode} axe`).toEqual([]);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), `${width} ${mode} the page itself does not scroll`).toBe(true);
+      await page.screenshot({ path: `audit-shots/personal-notes-desktop-${width}-${mode}.png`, caret: "initial" });
+    }
+  }
+});

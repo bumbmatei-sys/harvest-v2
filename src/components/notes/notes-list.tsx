@@ -14,19 +14,21 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { ToolRow, ToolRows, ToolScreen, sheetPrimary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
+import type { NoteRow } from "@/lib/note-rows";
 
-export type NoteRow = { id: string; kind: "note" | "lesson"; title: string; line: string; search: string; href: string; pinned: boolean; recent: boolean; folderId: string | null };
+export type { NoteRow };
+
 type Filter = "all" | "recent" | "favorites";
 
-export function NotesList({ rows, folders }: { rows: NoteRow[]; folders: { id: string; name: string }[] }) {
-  const t = useTranslations("MyNotes"), shell = useTranslations("ComponentsAppShell"), router = useRouter();
+/** The list's choices (chips, folder, search) and folder writes, shared by the phone list and the desktop pane. */
+export function useNotesList(rows: readonly NoteRow[], folders: { id: string; name: string }[]) {
+  const router = useRouter();
   const [query, setQuery] = useState(""), [filter, setFilter] = useState<Filter>("all"), [folder, setFolder] = useState<string | null>(null);
   const [naming, setNaming] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(false);
   const open = folders.find((item) => item.id === folder) ?? null;
   const wanted = query.trim().toLocaleLowerCase();
   const shown = rows.filter((row) => (!open || row.folderId === open.id) && (filter === "all" || (filter === "recent" ? row.recent : row.pinned))
     && (!wanted || `${row.title} ${row.search}`.toLocaleLowerCase().includes(wanted)));
-  const newNote = () => router.push("/account/notes/new");
   async function write(body: Record<string, unknown>) {
     setBusy(true); setError(false);
     const response = await fetch("/api/account/notes", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) }).catch(() => null);
@@ -35,6 +37,13 @@ export function NotesList({ rows, folders }: { rows: NoteRow[]; folders: { id: s
     router.refresh();
     return true;
   }
+  return { query, setQuery, filter, setFilter, setFolder, naming, setNaming, busy, error, setError, open, shown, write };
+}
+
+export function NotesList({ rows, folders }: { rows: NoteRow[]; folders: { id: string; name: string }[] }) {
+  const t = useTranslations("MyNotes"), shell = useTranslations("ComponentsAppShell"), router = useRouter();
+  const { query, setQuery, filter, setFilter, setFolder, naming, setNaming, busy, error, setError, open, shown, write } = useNotesList(rows, folders);
+  const newNote = () => router.push("/account/notes/new");
   const actions = [
     { id: "new", label: t("newNote"), icon: SquarePen, onSelect: newNote },
     { id: "folder", label: t("newFolder"), icon: FolderPlus, onSelect: () => { setError(false); setNaming(true); } },

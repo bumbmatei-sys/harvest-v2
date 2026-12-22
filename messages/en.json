@@ -13782,7 +13782,11 @@
     "emptyDescription": "Notes you write on lessons appear here.",
     "unavailable": "Course no longer available",
     "open": "Open lesson",
-    "updated": "Updated {date, date, medium}"
+    "updated": "Updated {date, date, medium}",
+    "choose": "No note open",
+    "chooseDescription": "Choose one on the left, or write a new one.",
+    "folderFilter": "Folder",
+    "lessonNote": "Lesson note"
   },
   "Library": {
     "views": "Resource views",

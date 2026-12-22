@@ -13,6 +13,7 @@ import { reserveKeepalive } from "@/lib/keepalive";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { noteDraftKey } from "@/lib/note-draft";
+import { noteSavedEvent, type SavedNote } from "@/lib/note-rows";
 import { docToNote, noteBodyLimit, notePasteHtml, noteToDoc } from "@/lib/note-markdown";
 import type { DocContent } from "@/lib/docs";
 
@@ -64,6 +65,7 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
     if (!row) return "failed";
     if (!data.current.id) { data.current.id = row.id; setSavedId(row.id); window.history.replaceState(window.history.state, "", `/account/notes/${row.id}`); }
     data.current.version = row.version;
+    window.dispatchEvent(new CustomEvent<SavedNote>(noteSavedEvent, { detail: { id: row.id, title: fields.title, body: fields.body, pinned: fields.pinned, folderId: fields.folderId } }));
     // An earlier send got there first: what changed since still has to go.
     if (!matches(row, fields)) dirty.current = true;
     return "saved";
@@ -175,9 +177,9 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   }
   const set = (change: { pinned?: boolean; folderId?: string | null }) => { Object.assign(data.current, change); if (change.pinned !== undefined) setPinned(change.pinned); if (change.folderId !== undefined) setFolderId(change.folderId); changed(); setMore(false); };
 
-  return <div className="flex h-[calc(100dvh-env(safe-area-inset-bottom))] min-h-0 flex-col max-lg:-mx-4 lg:h-[calc(100dvh-8rem)]" data-note-editor="">
+  return <div className="flex h-[calc(100dvh-env(safe-area-inset-bottom))] min-h-0 flex-col max-lg:-mx-4 lg:h-full" data-note-editor="">
     <div className="flex items-center gap-2 px-3 pt-2">
-      <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
+      <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full lg:invisible" aria-label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
       <p role="status" className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground" data-note-status={status}>{noFiles ? t("status.noFiles") : status === "idle" ? "" : t(`status.${status}`)}</p>
       {status === "failed" && <Button type="button" variant="outline" className="h-11" onClick={() => { dirty.current = true; void flush(); }}>{t("retry")}</Button>}
             <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("more")} onClick={() => setMore(true)}><Ellipsis aria-hidden="true" className="size-5" /></Button>
