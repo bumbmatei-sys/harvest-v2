@@ -108,11 +108,14 @@ test("CRM reports follow-ups: time zone, stage movement and export", async ({ pa
   await page.setViewportSize({ width: 360, height: 800 });
   // Phones: the card exports move into the More menu (• • • sheet with the unified menu, round button before), a 44px target; the stage export is one of its items.
   await expect(page.getByTestId("report-export-stages")).toBeHidden();
-  const more = page.locator(unifiedNavOn ? "main [data-phone-more]" : "[data-report-more]");
+  // The unified phone opens the report from the list; its exports are in the detail's More menu.
+  if (unifiedNavOn) await page.locator('main [data-report-row="overview"] button').click();
+  const more = unifiedNavOn ? page.locator("[data-report-detail]").getByRole("button", { name: "More actions" }) : page.locator("[data-report-more]");
   expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await more.click();
   expect((await page.getByTestId("phone-report-export-stages").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await page.keyboard.press("Escape");
+  if (unifiedNavOn) await page.getByTestId("phone-detail-back").click();
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // Settings: the zone is a field of Ministry settings for owners and admins.

@@ -73,7 +73,14 @@ test("giving on phones: Fundraising cards and detail, Ways to give and Recurring
   await expect(card).toContainText("Winter warmth");
   await expect(card).toContainText("€3,200.00");
   if (!unifiedNavOn) await expect(card.getByRole("progressbar")).toBeVisible();
-  await main.getByRole("button", { name: "Draft", exact: true }).click();
+  // The unified phone keeps the status filters in •••; the earlier menu has them as chips.
+  const pick = async (name: string) => {
+    if (!unifiedNavOn) { await main.getByRole("button", { name, exact: true }).click(); return; }
+    await main.locator("[data-phone-more]").click();
+    await page.getByRole("dialog").getByRole("button", { name, exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  };
+  await pick("Draft");
   await expect(main.locator("[data-phone-count]")).toHaveText("2 fundraisers");
   await main.getByRole("searchbox", { name: "Search" }).fill("team");
   await expect(main.locator(`[${itemAttr}]`)).toHaveCount(1);
@@ -106,7 +113,7 @@ test("giving on phones: Fundraising cards and detail, Ways to give and Recurring
   await main.getByRole("searchbox", { name: "Search ways to give" }).fill("bank");
   await expect(main.locator("[data-giving-row]")).toHaveCount(1);
   await main.getByRole("searchbox", { name: "Search ways to give" }).fill("");
-  await main.getByRole("button", { name: "Hidden", exact: true }).click();
+  await pick("Hidden");
   await expect(main.getByText("No ways to give match")).toBeVisible();
   await main.getByRole("button", { name: "All", exact: true }).click();
   await audit(page, "ways-to-give", [390, 360]);

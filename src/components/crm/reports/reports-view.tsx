@@ -11,7 +11,7 @@ import { ReportBarsCard } from "@/components/charts/lazy-charts";
 import { ReportPeriodTabs } from "@/components/crm/reports/report-period-tabs";
 import { ReportExportButton } from "@/components/crm/reports/report-export-button";
 import { ReportPhoneBar, type ReportExport } from "@/components/crm/reports/report-phone-bar";
-import { ReportsPhoneUnified } from "@/components/crm/reports/reports-phone-unified";
+import { ReportsPhoneUnified, type ReportLinks } from "@/components/crm/reports/reports-phone-unified";
 import { ReportStagesCard } from "@/components/crm/reports/report-stages-card";
 import { ReportStatCards, type ReportStat } from "@/components/crm/reports/report-stat-cards";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
@@ -24,7 +24,7 @@ type State = { report: CrmReport; loading: boolean; failed: boolean };
  * CRM reports: read-only aggregates. Every figure comes from the reports route; a figure the server withheld (fewer than 5) arrives as null and is
  * shown as "Fewer than 5", never as zero. The period changes with one request; nothing else is sent.
  */
-export function ReportsView({ tenantId, initial }: { tenantId: string; initial: CrmReport }) {
+export function ReportsView({ tenantId, initial, links = { giving: null, projects: null } }: { tenantId: string; initial: CrmReport; links?: ReportLinks }) {
   const t = useTranslations("CrmReports"), format = useFormatter();
   const unifiedPhone = useUnifiedPhone();
   const [period, setPeriod] = useState<ReportPeriod>(initial.period), [state, setState] = useState<State>({ report: initial, loading: false, failed: false });
@@ -84,6 +84,7 @@ export function ReportsView({ tenantId, initial }: { tenantId: string; initial: 
         sources={sources}
         quiet={quiet}
         exports={phoneExports}
+        links={links}
         onPeriod={choosePeriod}
         onRetry={() => setAttempt((count) => count + 1)}
       />
