@@ -88,6 +88,14 @@ test("reading plans: browse, follow, tick off a day and stop", async ({ page }) 
   await expect(page.getByRole("link", { name: "John 1:1–14" })).toHaveAttribute("href", "/bible?ref=JHN.1&verse=1");
   await expect(page.getByRole("link", { name: /^Psalms? 117$/ })).toHaveAttribute("href", "/bible?ref=PSA.117");
   for (const link of await page.locator("[data-plan-day] a").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Desktop: the day ticks stay round, and a link leads back to Plans.
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tick = (await page.getByRole("button", { name: "Day 2 read" }).boundingBox())!;
+    expect([tick.width, tick.height], `${width}`).toEqual([44, 44]);
+    await expect(page.getByRole("link", { name: "Plans", exact: true }).filter({ visible: true }).first()).toHaveAttribute("href", "/bible/plans");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await audit(page, "plan");
   await page.getByRole("button", { name: "Day 1 read" }).click();
   await page.getByRole("button", { name: "Day 3 read" }).click();

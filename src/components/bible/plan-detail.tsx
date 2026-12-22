@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, CircleCheck, CircleStop } from "lucide-react";
+import { ArrowLeft, Check, CircleCheck, CircleStop } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
@@ -50,6 +50,8 @@ export function PlanDetail({ planId, plan, signedIn, following, done: initial }:
     actions={[{ id: "stop", label: t("stop"), icon: CircleStop, onSelect: () => { if (!busy) void follow(false); } }]} /> : null;
 
   return <div className="mx-auto w-full max-w-2xl space-y-4" data-reading-plan="">
+    {/* Desktop's way back to the list (the phone has it in its header). */}
+    <Button asChild variant="ghost" className="-ms-3 min-h-11 max-lg:hidden"><Link href="/bible/plans" prefetch={false}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" />{t("title")}</Link></Button>
     <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push("/bible/plans")} action={menu} /></div>
     {!plan ? <EmptyState icon={Check} headingLevel={2} title={t("unavailable")} /> : <>
       <div className="flex items-start gap-3">
@@ -78,7 +80,7 @@ export function PlanDetail({ planId, plan, signedIn, following, done: initial }:
           </li>)}</ul>
         </ItemContent>
         {/* Read: filled in the primary colour with a tick. Open: an empty circle. */}
-        {followed && <Toggle variant="outline" className="size-11 shrink-0 rounded-full border-[1.5px] border-muted-foreground/80 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+        {followed && <Toggle variant="outline" className="size-11 shrink-0 rounded-full p-0 lg:size-11 lg:min-w-11 border-[1.5px] border-muted-foreground/80 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
           pressed={done.includes(index + 1)} disabled={busy} aria-label={t("dayRead", { number: index + 1 })} onPressedChange={(next) => void mark(index + 1, next)}>
           {done.includes(index + 1) && <Check aria-hidden="true" className="size-5" />}</Toggle>}
       </Item></li>)}
