@@ -18,7 +18,7 @@ export function QuickNewTask({ tenantId, onClose }: { tenantId: string; onClose:
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [projects, setProjects] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null);
   // Null until the person picks, so "Me" is the default and a chosen "Unassigned" stays when the names arrive.
   const [owner, setOwner] = useState<string | null>(null);
-  const state = useDraftSave({ listUrl: `/workspaces/${tenantId}/crm/tasks`, onClose });
+  const state = useDraftSave({ savedText: t("taskAdded"), listUrl: `/workspaces/${tenantId}/crm/tasks`, onClose });
   useEffect(() => {
     let live = true;
     void request<{ members: { id: string; name: string }[] }>(`${base}/tasks?assignee=any`, { method: "GET" }).then((result) => { if (live && result.ok) setMembers(result.data.members); });

@@ -55,6 +55,7 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   await audit(page, "quick-task");
   await task.getByRole("button", { name: "Save task" }).click();
   await expect(task).toBeHidden();
+  await expect(page.getByText("Task added")).toBeVisible();
   const tasks = await get<{ tasks: { title: string; priority: string; assigneeName?: string | null }[] }>("crm/tasks");
   expect(tasks.tasks.find((row) => row.title === "Book the hall")).toMatchObject({ priority: "high" });
 
