@@ -78,7 +78,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
             {hasMinistry && <SettingsViewTabs view={view} onView={setChosen} className="flex-1" />}
             <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-9" aria-label={t("search.open")} onClick={() => setSearching(true)}><Search aria-hidden="true" className="size-4" /></Button>
           </div>
-          <SettingsNav sections={shown} section={section} onSection={(next) => { if (next !== section) guard(() => onSection(next)); }} />
+          <SettingsNav sections={shown} section={section} church={shell.audience === "church" ? { open: section === "ministry" && screen === "church" } : undefined} onSection={(next) => { if (next !== section || screen) guard(() => onSection(next)); }} />
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={(next) => { setRootKey(next); onSection(next); }} /></div>}

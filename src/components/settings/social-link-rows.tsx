@@ -18,7 +18,7 @@ type Row = { key: string; label: string; network: BioNetwork; typed: string };
  * The ministry's social links: each stored link has its own field; "Add link" asks for the network first, then only the handle or the address. An emptied
  * field is not saved. A value that is neither is said at the field and the stored links stay.
  */
-export function SocialLinkRows({ items, onChange, onBlur }: { items: Link[]; onChange: (items: Link[]) => void; onBlur: () => void }) {
+export function SocialLinkRows({ items, onChange, onBlur, footer }: { items: Link[]; onChange: (items: Link[]) => void; onBlur: () => void; /** Under the fields, inside their card. */ footer?: React.ReactNode }) {
   const t = useTranslations("SettingsScreens.socialLinks"), networks = useTranslations("LinkInBio.networks");
   const [rows, setRows] = useState<Row[]>(() => items.map((link) => ({ key: link.key, label: link.label, network: socialNetworkOf(link), typed: link.url })));
   const [choosing, setChoosing] = useState(false), added = useRef<string | null>(null);
@@ -43,6 +43,7 @@ export function SocialLinkRows({ items, onChange, onBlur }: { items: Link[]; onC
             onChange={(event) => apply(rows.map((item) => item.key === row.key ? { ...item, typed: event.target.value } : item))} onBlur={onBlur} /></div>
           {wrong && <p id={`${id}-problem`} role="status" className="text-xs text-destructive">{t(row.network === "whatsapp" ? "wrongNumber" : takesHandle(row.network) ? "wrongHandle" : "wrongAddress")}</p>}</>;
       }}</CardField>)}
+      {footer}
     </FieldCard>}
     <div className="st-stack"><Button type="button" variant="outline" className="min-h-12 w-full rounded-xl" aria-expanded={choosing} disabled={rows.filter((row) => row.typed.trim()).length >= ministryPageLimits.socialLinks} onClick={() => setChoosing((value) => !value)}><Plus aria-hidden="true" />{t("add")}</Button></div>
     {choosing && <div className="st-card st-group" role="group" aria-label={t("choose")}>{socialChoices.map((network) => <button key={network} type="button" className="st-item" onClick={() => add(network)}>

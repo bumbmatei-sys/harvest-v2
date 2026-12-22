@@ -6802,9 +6802,6 @@
       "wrongAddress": "Enter a link that starts with https://"
     },
     "church": {
-      "intro": "This is what people see on your church profile.",
-      "images": "Photo and cover",
-      "changeImages": "Change photo and cover",
       "identity": "Church",
       "address": "Address",
       "addAddress": "Add your address",
@@ -6815,18 +6812,18 @@
         "placed": "Placed"
       },
       "olderLines": "Earlier service lines: {lines}",
-      "show": "Show on church profile",
-      "showPart": "Show {part} on church profile",
-      "showPlace": "Show address and services on church profile",
+      "show": "Show on profile",
+      "showPart": "Show on profile: {part}",
       "fields": {
         "logo": "profile image",
         "cover": "cover image",
+        "tradition": "denomination",
+        "place": "address and services",
         "pastor": "pastor",
         "website": "website",
         "email": "email",
         "phone": "phone",
-        "social": "social links",
-        "tradition": "denomination"
+        "social": "social links"
       },
       "publish": "Publish church profile",
       "preview": "Preview church profile",
@@ -6836,7 +6833,16 @@
         "email": "Email (optional)",
         "phone": "Phone (optional)"
       },
-      "denominationHidden": "The denomination is not shown on the church profile."
+      "publishDetail": "When on, signed-in people can see what you switch on below.",
+      "pictures": {
+        "cover": "Cover image (optional)",
+        "logo": "Profile image"
+      },
+      "change": {
+        "cover": "Change cover image",
+        "logo": "Change profile image"
+      },
+      "changeShort": "Change"
     }
   },
   "SettingsDialog": {

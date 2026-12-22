@@ -283,22 +283,25 @@ test("church profile: what is switched on is on the church page, what is off is 
   await open(page, tenant, "ministry");
   await content(page).getByRole("button", { name: "Church profile" }).click();
   await expect(content(page).getByRole("button", { name: /Main campus/ })).toContainText("1 Church Street");
-  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
   await content(page).getByRole("button", { name: "Add service" }).click();
   await content(page).getByLabel("Service name").fill("Sunday service");
-  await content(page).getByRole("switch", { name: "Show address and services on church profile" }).click();
+  await expect(content(page).getByRole("switch", { name: "Show on profile: address and services" })).toBeChecked();
   await content(page).getByLabel("Website", { exact: true }).fill("https://example.org");
-  await content(page).getByRole("switch", { name: "Show website on church profile" }).click();
+  await expect(content(page).getByRole("switch", { name: "Show on profile: website" })).toBeChecked();
   await addSocial(page, "WhatsApp");
   await content(page).getByLabel("WhatsApp", { exact: true }).fill("+40 700 000 000");
-  await content(page).getByRole("switch", { name: "Show social links on church profile" }).click();
+  await expect(content(page).getByRole("switch", { name: "Show on profile: social links" })).toBeChecked();
   await content(page).getByLabel("Pastor", { exact: true }).fill("Daniel Brooks");
-  await content(page).getByRole("switch", { name: "Show pastor on church profile" }).click();
+  await content(page).getByRole("switch", { name: "Show on profile: pastor" }).click();
+  await expect(content(page).getByRole("switch", { name: "Publish church profile" })).not.toBeChecked();
+  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
   // Typed but left switched off.
   await content(page).getByLabel("Email (optional)").fill("office@example.org");
   await content(page).getByLabel("Phone (optional)").fill("+40 711 111 111");
   await expect.poll(async () => { const p = await profile(page, tenant); return [p.published, p.settings?.pastor, p.settings?.website?.visibility, p.settings?.socialLinks, p.settings?.email?.visibility, p.settings?.phone?.value, p.locations?.[0]?.visibility, p.locations?.[0]?.services]; })
     .toEqual([true, { value: "Daniel Brooks", visibility: "public" }, "public", { value: [{ label: "WhatsApp", url: "https://wa.me/40700000000" }], visibility: "public" }, "staff", "+40 711 111 111", "public", [{ day: 7, time: "10:00", name: "Sunday service" }]]);
+
+  for (const off of ["email", "phone"]) await expect(content(page).getByRole("switch", { name: `Show on profile: ${off}` })).not.toBeChecked();
 
   const shown = async (scope: ReturnType<Page["locator"]>) => {
     for (const text of ["Daniel Brooks", "Sunday service", "1 Church Street", "Website"]) await expect(scope.getByText(text, { exact: false }).first()).toBeVisible();
@@ -313,7 +316,7 @@ test("church profile: what is switched on is on the church page, what is off is 
   await shown(page.locator("[data-church-page]"));
   // Switching a part off takes it off the page.
   await open(page, tenant, "ministry/church");
-  await content(page).getByRole("switch", { name: "Show pastor on church profile" }).click();
+  await content(page).getByRole("switch", { name: "Show on profile: pastor" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.pastor?.visibility).toBe("staff");
   await page.goto(`/account/churches/${tenant}`);
   await expect(page.locator("[data-church-page]").getByText("Sunday service")).toBeVisible();
