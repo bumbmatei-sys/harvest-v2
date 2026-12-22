@@ -83,7 +83,7 @@ export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite,
   const levels = { drawer, open: setLevel };
   if (drawer) return <Level.Provider value={levels}>
     <PhoneRoundButton label={t("docMenuLabel")} aria-haspopup="dialog" onClick={() => setOpen(true)} data-docs-menu-trigger=""><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
-    <PhoneDrawer open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title={level ? level.label : t("settings")} onBack={level ? () => setLevel(null) : undefined} expandable={!level} data-docs-menu="">
+    <PhoneDrawer fit open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title={level ? level.label : t("settings")} onBack={level ? () => setLevel(null) : undefined} expandable={!level} data-docs-menu="">
       <div className="p-3 pt-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{level ? <div className="flex flex-col" data-docs-submenu>{level.content}</div> : tabs}</div>
     </PhoneDrawer>
   </Level.Provider>;

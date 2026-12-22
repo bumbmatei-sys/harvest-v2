@@ -87,7 +87,7 @@ export function AddQuestionMenu({ usedFields, disabled, onAdd, full = false }: {
         </div>
       </div>;
   if (phone) return <>{trigger}
-    <PhoneDrawer open={open} onOpenChange={reset} title={t("add")} onBack={current ? () => setGroup(null) : undefined} data-add-question-menu="">{body}</PhoneDrawer></>;
+    <PhoneDrawer fit open={open} onOpenChange={reset} title={t("add")} onBack={current ? () => setGroup(null) : undefined} data-add-question-menu="">{body}</PhoneDrawer></>;
   return <Popover open={open} onOpenChange={reset}>
     <PopoverTrigger asChild>{trigger}</PopoverTrigger>
     <PopoverContent align="center" className="w-[min(94vw,38rem)] p-0" onKeyDown={keys} data-add-question-menu>{body}</PopoverContent>

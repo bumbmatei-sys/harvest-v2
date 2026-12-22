@@ -61,12 +61,12 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: 
   const done = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setFound(null); setKeyboard(false); } };
   return <PhoneSheet open={open} onOpenChange={done}>
     <PhoneSheetTrigger asChild><button type="button" data-phone-search="" aria-label={t("phoneSearch")} className={cn(className, "flex h-11 min-w-0 flex-1 items-center gap-[9px] rounded-[12px] border-0 bg-[var(--hv-search-fill,var(--muted))] px-3 text-left text-sm text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Search aria-hidden="true" className="size-[19px] shrink-0" /><span className="truncate">{t("phoneSearchPill")}</span></button></PhoneSheetTrigger>
-    <PhoneSheetContent title={t("phoneSearchTitle")} closeLabel={t("phoneBack")} data-phone-search-menu="" className="h-[92dvh] max-h-[92dvh]">
+    <PhoneSheetContent title={t("phoneSearchTitle")} closeLabel={t("phoneBack")} data-phone-search-menu="" className="pb-0">
       {/* shadcn Command (cmdk): the search field and the grouped list; the matching is ours (pages by name here, records from the server). */}
       <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
         <CommandInput autoFocus aria-label={t("phoneSearch")} placeholder={t("phoneSearchHarvest")} value={query} onValueChange={setQuery}
           wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />
-        <CommandList className="max-h-none flex-1 overflow-y-auto">
+        <CommandList className="max-h-none flex-1 overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]">
           {records.length > 0 && <CommandGroup heading={t("phoneSearchRecords")} data-search-group="records" className="p-0">
             {records.map((hit) => <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} asChild onSelect={() => { done(false); router.push(hit.href); }} className={rowClass}>
               <Link href={hit.href} onClick={() => done(false)} data-search-kind={hit.kind}><AppTile app={{ icon: recordIcon[hit.kind], tone: phoneAppPresentation(recordKindApp[hit.kind] ?? "more").tone }} />

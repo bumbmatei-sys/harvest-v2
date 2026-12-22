@@ -2027,3 +2027,7 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 ### Personal Create sheet (22 Dec 2026)
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
+
+## Bottom sheet gestures (22 Dec 2026, founder request)
+
+Harvest-owned code on the installed shadcn Sheet, no new kit item and no drawer library: `src/components/ui/sheet-swipe.ts` (swipe down to close with the installed `motion` package, typed-form memory, keyboard inset) used by `src/components/ui/sheet.tsx`, which asks before discarding with the existing `ConfirmDialog` (alert-dialog1). Bottom sheets open at 80% of the screen; `fit` keeps a short menu as tall as its rows.

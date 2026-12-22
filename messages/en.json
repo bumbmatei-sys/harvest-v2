@@ -734,7 +734,11 @@
     "morePages": "More pages"
   },
   "ComponentsUiSheet": {
-    "close": "Close"
+    "close": "Close",
+    "discardTitle": "Discard your changes?",
+    "discardBody": "What you entered here will be lost.",
+    "discard": "Discard",
+    "keepEditing": "Keep editing"
   },
   "ComponentsConfirmDialog": {
     "failed": "Something went wrong. Try again."
