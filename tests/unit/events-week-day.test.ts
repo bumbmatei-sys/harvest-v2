@@ -105,3 +105,20 @@ describe("week grid hydration and opening hour", () => {
     expect(gridScrollTop(10.4, 0, 0)).toBe(10);
   });
 });
+
+describe("the week grid at midnight", () => {
+  const late = { id: "late", title: "Late", start: new Date(2026, 10, 25, 23), end: new Date(2026, 10, 26, 0), allDay: false, color: "blue", status: "published" as const, ended: false };
+  const grid = (mode: "week" | "day", date: Date) => renderToStaticMarkup(h(WeekView, { currentDate: date, events: [late], mode, label: "Week", onEventSelect: () => undefined,
+    renderChip: () => "chip", overlap: { moreLabel: String, moreText: String, title: "More", renderRow: () => null } }));
+  it("draws 23:00 to 00:00 once, on its own day, one hour tall", () => {
+    for (const mode of ["week", "day"] as const) {
+      const html = grid(mode, late.start);
+      expect(html.match(/data-post-id="late"/g), mode).toHaveLength(1);
+      expect(html, mode).toContain("top:1472px;height:64px");
+    }
+    expect(grid("day", late.end)).not.toContain('data-post-id="late"');
+  });
+  it("opens the grid for it like for any timed entry", () => {
+    expect(openingHour([late], new Date(2026, 10, 25), new Date(2026, 10, 26), 23)).toBe(22);
+  });
+});
