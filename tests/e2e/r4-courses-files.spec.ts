@@ -44,7 +44,7 @@ test("Courses ••• sits on the search row and Files has no helper line, wit
   await expect(page.locator("main [data-phone-more]")).toBeVisible();
   expect(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true })).toEqual([]);
 
-  await expect(page.locator("main [data-tool-rows]")).toContainText("Published · ");
+  await expect(page.locator("main [data-tool-rows]")).toContainText("Free course");
   await shoot(page, "courses");
 
   await page.goto(`/workspaces/${tenant}/files`);

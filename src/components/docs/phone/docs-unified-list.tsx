@@ -1,11 +1,8 @@
-/** Harvest-owned unified phone Docs lists on the shared ToolRows, with the real folder and document menus. Notes: docs/ui-sources.md. */
+/** Harvest-owned unified phone Docs lists on the shared ToolRows, with the real folder and document actions on a long press. Notes: docs/ui-sources.md. */
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { Archive, ArchiveRestore, Copy, FileText, Folder, FolderInput, MoreHorizontal, Pencil, Sheet, Star, Trash2, Undo2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DocRowMenu } from "@/components/docs/phone/doc-row-menu";
+import { Archive, ArchiveRestore, Copy, FileText, Folder, FolderInput, Pencil, Sheet, Star, Trash2, Undo2 } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
 import { docHref, docsHref } from "@/lib/docs-list";
@@ -38,19 +35,12 @@ export function DocsUnifiedFolderList({
         subtitle: [t("docCount", { count: folder.docCount }), subfolders > 0 && t("folderCount", { count: subfolders })],
         media: <AppTile app={{ icon: Folder, tone: "gold" }} className="size-6 rounded-[7px] [&>svg]:size-[15px]" />,
         onNavigate: (event) => { event.preventDefault(); onOpenFolder(folder.id); },
-        actions: canChangeFolder(folder) ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("folderMenu", { name: folder.name })}><MoreHorizontal aria-hidden="true" /></Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem className="min-h-11" onSelect={() => onFolderAction(folder, "rename")}><Pencil aria-hidden="true" />{t("rename")}</DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11" onSelect={() => onFolderAction(folder, "move")}><FolderInput aria-hidden="true" />{t("moveTo")}</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onFolderAction(folder, "delete")}><Trash2 aria-hidden="true" />{t("deleteFolder")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : undefined,
+        optionsLabel: t("folderMenu", { name: folder.name }),
+        options: canChangeFolder(folder) ? [
+          { id: "rename", icon: Pencil, label: t("rename"), onSelect: () => onFolderAction(folder, "rename") },
+          { id: "move", icon: FolderInput, label: t("moveTo"), onSelect: () => onFolderAction(folder, "move") },
+          { id: "delete", icon: Trash2, label: t("deleteFolder"), destructive: true, onSelect: () => onFolderAction(folder, "delete") },
+        ] : undefined,
       };
     })} />
   );
@@ -102,10 +92,8 @@ export function DocsUnifiedDocList({
           <time key="updated" dateTime={doc.updatedAt}>{format.dateTime(new Date(doc.updatedAt), { dateStyle: "medium" })}</time>,
         ],
         media: doc.kind === "spreadsheet" ? <AppTile app={{ icon: Sheet, tone: "green" }} className="size-6 rounded-[7px] [&>svg]:size-[15px]" /> : undefined,
-        actions: <DocRowMenu
-          label={t("docMenu", { name })}
-          title={name}
-          actions={[
+        optionsLabel: t("docMenu", { name }),
+        options: [
             ...(!inTrash ? [{ id: "open", icon: FileText, label: t("open"), onSelect: () => onOpen(doc) }] : []),
             ...(!inTrash ? [{ id: "favorite", icon: Star, label: doc.favorite ? t("unfavorite", { name }) : t("favorite", { name }), onSelect: () => onToggleFavorite(doc) }] : []),
             ...(mayChange && !inTrash ? [{ id: "rename", icon: Pencil, label: t("rename"), onSelect: () => onRename(doc) }] : []),
@@ -117,9 +105,8 @@ export function DocsUnifiedDocList({
                 : { id: "archive", icon: Archive, label: t("archive"), onSelect: () => onArchive(doc, true) }]
               : []),
             ...(mayChange && inTrash ? [{ id: "restore", icon: Undo2, label: t("restore"), onSelect: () => onRestore(doc) }] : []),
-            ...(mayChange && !inTrash ? [{ id: "trash", icon: Trash2, label: t("moveToTrash"), onSelect: () => onTrash(doc), danger: true, separated: true }] : []),
-          ]}
-        />,
+            ...(mayChange && !inTrash ? [{ id: "trash", icon: Trash2, label: t("moveToTrash"), onSelect: () => onTrash(doc), destructive: true }] : []),
+          ],
       };
     })} />
   );

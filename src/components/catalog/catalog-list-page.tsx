@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
@@ -18,6 +17,7 @@ import { PurchasesGrid } from "@/components/catalog/learning/purchases-grid";
 import { ViewPills } from "@/components/phone-nav/view-pills";
 import { discoverGateOpen } from "@/server/discover/gate";
 import { CatalogList } from "@/components/catalog/catalog-list";
+import { StartSteps } from "@/components/store/start-steps";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import type { CatalogKind, CatalogRow } from "@/lib/catalog";
@@ -40,15 +40,17 @@ export async function CatalogListPage({ params, searchParams, kind }: { params: 
     { id: "created", href: root, label: v("created"), active: !purchased }, { id: "purchased", href: `${root}?view=purchased`, label: v("purchased"), active: purchased }]} />;
   if (purchased) return <PurchasedView tenantId={tenantId} user={session.user.id} kind={kind} title={t(kind === "course" ? "coursesTitle" : "productsTitle")} views={views} />;
   const initial = items.map((item) => ({ ...item, updatedAt: item.updatedAt.toISOString() })) as CatalogRow[];
+  // A ministry with nothing in its store sees the start steps as the list's empty state (founder, 22 Dec 2026; the Dashboard stays in the page picker).
+  const start = kind === "all" && items.length === 0 && can(workspace.role, "catalog:manage") ? <StartSteps tenantId={tenantId} role={workspace.role} audience={workspace.audience} published={0} productHref={`/workspaces/${tenantId}/products/new`} /> : undefined;
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the type chips, then the count line.
   return <PhoneListHead className="min-w-0 space-y-6">
     <div {...phoneListFlat} className="flex items-center justify-between gap-3"><div {...phoneListFlat} className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t(kind === "course" ? "coursesTitle" : "productsTitle")}</h1>
       <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t(kind === "course" ? "phoneCountCourses" : "phoneCountProducts", { count: kind === "all" ? items.length : items.filter((item) => item.kind === kind).length })}</span></p></div>
-      {can(workspace.role, "catalog:manage") && <div {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1"><PhoneMoreSheet title={t(kind === "course" ? "coursesTitle" : "productsTitle")} />
-        <PhoneRoundButton asChild label={t(kind === "course" ? "newCourse" : "newProduct")} data-list-add className="hidden phone-list:inline-flex">
-          <Link href={`/workspaces/${tenantId}/products/new${kind === "all" ? "" : `/${kind}`}`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton></div>}</div>
+</div>
     {views}
-    <CatalogList tenantId={tenantId} kind={kind} initial={initial} canManage={can(workspace.role, "catalog:manage")} />
+    <CatalogList tenantId={tenantId} kind={kind} initial={initial} canManage={can(workspace.role, "catalog:manage")} start={start}
+      add={can(workspace.role, "catalog:manage") ? <PhoneRoundButton asChild label={t(kind === "course" ? "newCourse" : "newProduct")} data-list-add>
+        <Link href={`/workspaces/${tenantId}/products/new${kind === "all" ? "" : `/${kind}`}`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton> : undefined} />
   </PhoneListHead>;
 }
 

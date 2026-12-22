@@ -143,7 +143,8 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await expect(main.locator(`[data-form-row="${prayer}"]`)).toContainText("Published");
     await expect(main.locator(`[data-form-row="${prayer}"]`)).toContainText("0 responses");
     await checkScreen(page, "forms");
-    await main.getByRole("navigation", { name: "Show" }).getByRole("button", { name: "Draft" }).click();
+    if (unifiedNavOn) { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: "Filter: Draft" }).click(); }
+    else await main.getByRole("navigation", { name: "Show" }).getByRole("button", { name: "Draft" }).click();
     await expect(main.locator("[data-phone-count]")).toHaveText("1 form");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("Event registration");
@@ -199,9 +200,11 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     // Docs: the row menu in the bottom drawer, rename and move full screen, the page tools in the drawer frame.
     await page.goto(`${root}/docs`);
     await expect(page.locator('[data-hydrated="true"]')).toHaveCount(1);
-    await main.getByRole("button", { name: "Actions for Good Friday" }).click();
-    const menu = page.locator("[data-doc-row-menu]");
-    await expect(menu.getByRole("button")).toContainText(["Open", "Rename", "Duplicate", "Move to…", "Archive", "Move to trash"]);
+    const actions = main.getByRole("button", { name: "Actions for Good Friday" });
+    if (unifiedNavOn) await actions.press("Enter");
+    else await actions.click();
+    const menu = page.locator(unifiedNavOn ? "[data-row-options-sheet]" : "[data-doc-row-menu]");
+    await expect(menu.getByRole("button", { name: /^(Open|Rename|Duplicate|Move to…|Archive|Move to trash)$/ })).toContainText([...(unifiedNavOn ? [] : ["Open"]), "Rename", "Duplicate", "Move to…", "Archive", "Move to trash"]);
     await checkScreen(page, "docs-row-menu", { scope: "[role=dialog]" });
     await menu.getByRole("button", { name: "Rename" }).click();
     const rename = page.getByRole("dialog", { name: "Rename doc" });

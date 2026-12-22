@@ -8,6 +8,7 @@ import { communitiesEnabled } from "@/server/communities-mode";
 import { communityPictureSrc } from "@/server/community-pictures";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
+import { suppressSmall } from "@/lib/connect-retention";
 import { AccessState } from "@/components/access-state";
 import { CommunitiesTable, JoinedCommunitiesTable } from "@/components/communities/communities-table";
 import { ViewPills } from "@/components/phone-nav/view-pills";
@@ -37,6 +38,6 @@ export default async function CommunitiesPage({ params, searchParams }: { params
   const communities = await listCommunities(getDb(), session.user.id, tenantId);
   return <PhoneListHead className="min-w-0 space-y-6">
     {head}{views}
-    <CommunitiesTable tenantId={tenantId} manage={manage} views={phoneViews} communities={communities.map(({ id, name, status, visibility, pictureFileId, memberCount }) => ({ id, name, status, visibility, memberCount, picture: communityPictureSrc(tenantId, id, pictureFileId) }))} />
+    <CommunitiesTable tenantId={tenantId} manage={manage} views={phoneViews} communities={communities.map(({ id, name, status, visibility, pictureFileId, memberCount, updatedAt }) => ({ id, name, status, visibility, memberCount: suppressSmall(memberCount), updatedAt: updatedAt.toISOString(), picture: communityPictureSrc(tenantId, id, pictureFileId) }))} />
   </PhoneListHead>;
 }

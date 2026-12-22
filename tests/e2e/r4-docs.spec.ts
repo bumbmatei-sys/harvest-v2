@@ -69,21 +69,26 @@ test("Docs on unified phones: flat ItemGroup rows, folders, chips, search, and M
   await expect(main.locator("[data-phone-count]")).toContainText("2");
 
   const chips = main.locator("[data-phone-slot='chips']");
-  await expect(chips.getByRole("button")).toHaveText(["All", "Starred", "Archived", "Trash"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent", "Favorites"]);
 
   await audit(page, "docs");
 
-  // Star one doc and verify it shows under the Starred chip.
-  await main.getByRole("button", { name: "Actions for Sunday Order" }).click();
-  await page.locator("[data-doc-row-menu]").getByRole("button", { name: "Star Sunday Order" }).click();
-  await chips.getByRole("button", { name: "Starred" }).click();
+  // Rows end in a chevron; the star is in the row's actions (a long press, or this keyboard button). Archived and Trash are ••• filters.
+  await main.getByRole("button", { name: "Actions for Sunday Order" }).press("Enter");
+  await page.locator("[data-row-options-sheet]").getByRole("button", { name: "Star Sunday Order" }).click();
+  await chips.getByRole("button", { name: "Favorites" }).click();
   await expect(page).toHaveURL(/favorites=1/);
   await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(1);
   await expect(main.locator("[data-docs-unified-rows]")).toContainText("Sunday Order");
-
-  // Return to All and verify More sheet opens with sort options.
   await chips.getByRole("button", { name: "All" }).click();
   await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Filter: Trash" }).click();
+  await expect(page).toHaveURL(/status=trash/);
+  await chips.getByTestId("tool-filter").click();
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
+
+  // The ••• sheet still holds the sort options.
   await main.locator("[data-phone-more]").click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

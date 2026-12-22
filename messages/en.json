@@ -387,6 +387,13 @@
     "navSections": "In this section",
     "navChoosePage": "{page}, choose a page",
     "phoneMoreActions": "More actions",
+    "toolRows": {
+      "all": "All",
+      "recent": "Recent",
+      "favorites": "Favorites",
+      "filter": "Filter: {name}",
+      "options": "More options for {name}"
+    },
     "phoneApps": {
       "home": "Home",
       "inbox": "Inbox",
@@ -10564,6 +10571,12 @@
     "phoneCaption": "{kind} · {visibility}",
     "phoneSearchCourses": "Search courses…",
     "phoneSearchStore": "Search store…",
+    "offer": {
+      "course": "Course",
+      "freeCourse": "Free course",
+      "resource": "Digital resource",
+      "freeResource": "Free resource"
+    },
     "phoneCountProducts": "{count, plural, one {# product} other {# products}}",
     "phoneCountCourses": "{count, plural, one {# course} other {# courses}}",
     "productsTitle": "Products",

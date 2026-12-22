@@ -1,3 +1,4 @@
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Browser, type Page, type Route } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -467,7 +468,10 @@ test("files: accessibility, no horizontal overflow and screenshots at 1280, 768 
   await audit(page, "empty", async () => { await expect(page.getByText("No files yet.")).toBeVisible(); });
   await upload(page, "welcome.txt", "text/plain", Buffer.from("Welcome to the ministry files\n"));
   await upload(page, "logo.png", "image/png", png);
-  await audit(page, "harvest-only", async () => { await expect(page.getByTestId("storage-total")).toContainText("2 files"); });
+  await audit(page, "harvest-only", async () => {
+    // On the unified phone the storage card is left out (storage use is in Settings, Plan and usage); the two uploads are rows.
+    if (unifiedNavOn && page.viewportSize()!.width < 1024) await expect(page.locator('[data-file-row="file"]')).toHaveCount(2);
+    else await expect(page.getByTestId("storage-total")).toContainText("2 files"); });
   const stub = stubState(connection(GOOGLE, "google"), connection(ONEDRIVE, "microsoft"));
   await stubOffice(page, stub);
   await page.reload();

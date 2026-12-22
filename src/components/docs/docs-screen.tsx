@@ -32,6 +32,7 @@ import { DocsUnifiedDocList, DocsUnifiedFolderList } from "@/components/docs/pho
 import { NotificationsBell } from "@/components/docs/panels/notifications-bell";
 import { useRequest } from "@/hooks/use-request";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { toolView, useToolChips } from "@/components/phone-nav/tool-chips";
 import { docHref, docsHref, folderPath, folderSubtree, type ListView } from "@/lib/docs-list";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -82,6 +83,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
   /** The person has their own connected drive (and the Office gate is open): offer Import from drive. */
   driveImport?: boolean }) {
   const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone();
+  const [recentView, setRecentView] = useState(false);
   const [search, setSearch] = useState(q), [dialog, setDialog] = useState<DialogState>(null), [error, setError] = useState(""), [dragging, setDragging] = useState<DocRow | null>(null);
   const canWrite = list.role === "owner" || list.role === "admin" || list.role === "member", manager = list.role === "owner" || list.role === "admin";
   // The phone create menu (`?create=document`) opens the New menu; picking a blank doc or wiki stays the person's own step.
@@ -92,6 +94,12 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
   const view: ListView = { folder: folderId, q, status, sort, favorites };
   const go = (next: ListView, replace = false) => { const href = docsHref(tenantId, next); if (replace) router.replace(href); else router.push(href); };
   const searching = q.length > 0 || favorites || status !== "active";
+  // The unified phone (founder's navigation reference): All, Recent and Favorites chips; Archived and Trash are a ••• filter.
+  const tool = useToolChips<"archived" | "trash">({ view: favorites ? "favorites" : recentView ? "recent" : "all", favorites: true,
+    onView: (next) => { setRecentView(next === "recent"); if (next === "favorites" || favorites || status !== "active") go({ ...view, favorites: next === "favorites", status: "active" }); },
+    filters: [{ id: "archived", label: t("statusArchived") }, { id: "trash", label: t("statusTrash") }], filter: status === "active" ? null : status,
+    onFilter: (value) => go({ ...view, favorites: false, status: value ?? "active" }) });
+  const phoneDocs = unifiedPhone && recentView ? toolView(list.docs, "recent", (doc) => doc.updatedAt) : list.docs;
   const path = folderPath(list.folders, folderId), folder = path[path.length - 1];
   const children = list.folders.filter((f) => f.parentId === folderId).sort((a, b) => a.name.localeCompare(b.name));
   const folderName = (id: string | null) => { const p = folderPath(list.folders, id); return p.length ? p.map((f) => f.name).join(" / ") : t("title"); };
@@ -186,6 +194,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
           <NotificationsBell tenantId={tenantId} quiet={unifiedPhone} />
           <PhoneMoreSheet title={t("pageTitle")} label={t("moreActions")} actions={[
+            ...tool.actions,
             { id: "import", label: t("import"), icon: Upload, onSelect: () => picker.current?.click(), hidden: !canWrite },
             { id: "drive", label: t("driveImport.button"), icon: CloudDownload, onSelect: () => setDriveOpen(true), hidden: !(canWrite && driveImport) },
             { id: "folder", label: t("newFolder"), icon: FolderPlus, onSelect: () => setDialog({ kind: "newFolder" }), hidden: !canWrite },
@@ -212,10 +221,10 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
             {driveImport && <button type="button" className={phoneSheetOption} onClick={() => { setNewSheet(false); setDriveOpen(true); }}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</button>}
           </PhoneSheetContent></PhoneSheet>
         </div>
-        <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
+        <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? tool.chips : ([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
           id, label, active: id === "all" ? status === "active" && !favorites : id === "starred" ? favorites : status === id,
           onSelect: () => go({ ...view, favorites: id === "starred", status: id === "archived" || id === "trash" ? id : "active" }) }))} /></div>
-        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: list.docs.length })}</span></p>
+        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: phoneDocs.length })}</span></p>
       </div>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
@@ -237,7 +246,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
       {!searching && list.pinned.length > 0 && <section aria-label={t("favoritesRow")} data-docs-pinned><h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("favoritesRow")}</h2>
         <ul className="flex flex-wrap gap-2">{list.pinned.map((f) => <li key={f.id}><Link href={docHref(tenantId, f.id)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-card px-3 text-sm hover:bg-accent"><Star className="size-4 fill-current text-warning" aria-hidden="true" /><span className="max-w-48 truncate">{f.title || t("untitled")}</span></Link></li>)}</ul></section>}
       <div className={unifiedPhone ? undefined : "space-y-6"} data-docs-content="">
-      {!searching && children.length > 0 && (unifiedPhone
+      {!searching && !(unifiedPhone && recentView) && children.length > 0 && (unifiedPhone
         ? <DocsUnifiedFolderList tenantId={tenantId} folders={children} subfoldersOf={subfoldersOf}
             canChangeFolder={(f) => manager || (canWrite && f.ownerId === list.userId)}
             onOpenFolder={(id) => go({ folder: id })}
@@ -252,7 +261,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           onImport={() => (driveImport ? setDriveOpen(true) : picker.current?.click())} />
         : <EmptyState icon={searching ? Search : FileText} size={searching ? "compact" : "standard"} title={emptyTitle} />)
         : unifiedPhone
-          ? <DocsUnifiedDocList tenantId={tenantId} docs={list.docs} canWrite={canWrite} showPath={Boolean(q || favorites || status !== "active")} folderName={folderName}
+          ? <DocsUnifiedDocList tenantId={tenantId} docs={phoneDocs} canWrite={canWrite} showPath={Boolean(q || favorites || status !== "active")} folderName={folderName}
               onOpen={(doc) => router.push(docHref(tenantId, doc.id))}
               onToggleFavorite={(doc) => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}
               onRename={(doc) => setDialog({ kind: "renameDoc", doc })}

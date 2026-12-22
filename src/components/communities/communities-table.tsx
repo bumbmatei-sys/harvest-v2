@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
-import { MessagesSquare, PenLine, Plus, Search, Settings, Trophy, UsersRound } from "lucide-react";
+import { MessagesSquare, PenLine, Plus, Search, Settings, Trophy, UsersRound, X } from "lucide-react";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { communityPointsHref } from "@/lib/navigation";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { ToolRows } from "@/components/phone-nav/tool-rows";
+import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useOpenFromMinistry } from "@/components/communities/community-return";
@@ -31,8 +32,11 @@ export type CommunityViews = { created: string; joined: string; active: "created
  * (Created, for managers: it opens the page's own create dialog through `?create=community`), the Created and Joined pills, then the count.
  * On unified phone, the ••• sheet is always available (with view switch links) and search uses the shared Input primitive.
  */
-function CommunitiesPhoneHead({ views, query, onQuery, count, add, unified }: { views: CommunityViews; query: string; onQuery: (value: string) => void; count: number; add: string | null; unified: boolean }) {
+function CommunitiesPhoneHead({ views, query, onQuery, count, add, unified, view, onView }: { views: CommunityViews; query: string; onQuery: (value: string) => void; count: number; add: string | null; unified: boolean; view: ToolView; onView: (view: ToolView) => void }) {
   const t = useTranslations("CommunitiesPage"), v = useTranslations("ViewPills");
+  // The unified phone (founder's navigation reference): All and Recent (joined rows carry no edit time); Joined shows as a chip that returns to Created.
+  const tool = useToolChips<never>({ view, onView, recent: views.active === "created", filters: [], filter: null, onFilter: () => {} });
+  const unifiedChips = views.active === "joined" ? [...tool.chips, { id: "joined", label: v("joined"), icon: X, active: true, testId: "tool-filter", href: views.created }] : tool.chips;
   const viewActions = ([
     { id: "created", label: v("created"), icon: PenLine, href: views.created, checked: views.active === "created" },
     { id: "joined", label: v("joined"), icon: UsersRound, href: views.joined, checked: views.active === "joined" },
@@ -50,7 +54,7 @@ function CommunitiesPhoneHead({ views, query, onQuery, count, add, unified }: { 
     {(add || unified) && <div data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1">
       <PhoneMoreSheet title={t("title")} actions={[...viewActions]} />
       {add && <PhoneRoundButton asChild label={t("newCommunity")} data-list-add><Link href={add} scroll={false}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}</div>}
-    <div {...phoneListSlot("chips")}><ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0" chips={(["created", "joined"] as const).map((id) => ({ id, label: v(id), href: views[id], active: views.active === id }))} /></div>
+    <div {...phoneListSlot("chips")}><ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0" chips={unified ? unifiedChips : (["created", "joined"] as const).map((id) => ({ id, label: v(id), href: views[id], active: views.active === id }))} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p>
   </div>;
 }
@@ -58,12 +62,14 @@ const matches = (name: string, query: string) => !query.trim() || name.toLowerCa
 
 const communityTone = defineStatusTones({ published: "success", draft: "neutral", archived: "pending" });
 /** `picture`: the community picture's image address (0188), or null for the initials. */
-export type CommunityListItem = { id: string; name: string; status: "draft" | "published" | "archived"; visibility: "listed" | "unlisted" | "hidden"; picture: string | null; memberCount: number };
+export type CommunityListItem = { id: string; name: string; status: "draft" | "published" | "archived"; visibility: "listed" | "unlisted" | "hidden"; picture: string | null; /** Active members; null where 1 to 4 are withheld (the small-group rule). */ memberCount: number | null; updatedAt: string };
 
 /** The ministry's communities, as a table (cards on legacy phones, flat rows on unified phone). Data and permissions come from the page. */
 export function CommunitiesTable({ tenantId, communities: all, manage, views }: { tenantId: string; communities: CommunityListItem[]; manage: boolean; views: CommunityViews }) {
   const t = useTranslations("CommunitiesPage");
   const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query)), phoneList = usePhoneList(), unified = useUnifiedPhone();
+  const [view, setView] = useState<ToolView>("all");
+  const shownRows = unified ? toolView(communities, view, (community) => community.updatedAt) : communities;
   const columns: DataTableColumn[] = [
     { id: "name", header: t("name"), card: "title" }, { id: "status", header: t("status") }, { id: "visibility", header: t("visibility") }, { id: "points", header: t("points"), align: "end" },
   ];
@@ -80,12 +86,12 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
   const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState icon={MessagesSquare} title={t(manage ? "emptyManage" : "empty")} />;
   // Phones (Harvest Mobile M8; unified phone uses the shared ToolRows; legacy phone keeps list-block29 cards). Desktop keeps the table.
   return <>
-    <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={communities.length} add={manage ? `${views.created}?create=community` : null} unified={unified} />
+    <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shownRows.length} add={manage ? `${views.created}?create=community` : null} unified={unified} view={view} onView={setView} />
     <div {...phoneListFlat} className="hidden phone-list:block">{communities.length ? (
       unified ? (
-        <ToolRows app="communities" label={t("title")} data-community-rows="" rows={communities.map((community) => ({
+        <ToolRows app="communities" label={t("title")} data-community-rows="" rows={shownRows.map((community) => ({
           id: community.id, title: community.name, href: `/workspaces/${tenantId}/communities/${community.id}/edit`, data: { "data-community-row": community.id },
-          subtitle: [t(`statuses.${community.status}`), t("memberCount", { count: community.memberCount }), community.visibility !== "listed" && t(`visibilities.${community.visibility}`)],
+          subtitle: [community.status !== "published" && t(`statuses.${community.status}`), community.memberCount !== null && t("memberCount", { count: community.memberCount }), community.visibility !== "listed" && t(`visibilities.${community.visibility}`)],
           media: community.picture ? <Avatar aria-hidden="true" className="size-6 shrink-0 rounded-[7px] border">
             <AvatarImage src={community.picture} alt="" className="object-cover" data-community-picture />
             <AvatarFallback className="rounded-[7px] text-xs font-semibold">{memberInitials(community.name)}</AvatarFallback></Avatar> : undefined,
@@ -130,7 +136,7 @@ export function JoinedCommunitiesTable({ communities: all, explore, openBase, vi
   const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" />
     : <EmptyState illustration="emptyCommunity" title={t("joinedEmpty")} action={<Button asChild className="min-h-11"><Link href={explore}>{t("explore")}</Link></Button>} />;
   return <>
-    <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={communities.length} add={null} unified={unified} />
+    <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={communities.length} add={null} unified={unified} view="all" onView={() => {}} />
     {unified && (
       <div {...phoneListFlat} className="hidden phone-list:block">{communities.length ? (
         <ToolRows app="communities" label={t("joinedTitle")} data-community-rows="" rows={communities.map((community) => ({
