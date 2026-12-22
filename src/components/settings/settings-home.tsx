@@ -3,13 +3,13 @@
 import { AtSign, Bell, Building2, CalendarDays, ChartColumn, Church, CircleHelp, CreditCard, Database, DollarSign, FileText, Globe, History, Image as ImageIcon, Info, KeyRound, LayoutGrid, Link2, Lock, LogOut, Mail, MapPin, Network, Palette, ReceiptText, Send, ShieldCheck, SlidersHorizontal, Trash2, UserRound, UserRoundCheck, UsersRound, type LucideIcon } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import UserAvatar from "@/components/user-avatar";
+import { ProfileAvatar } from "@/components/phone-nav/phone-header";
 import { useThemeControls } from "@/components/theme-controls";
 import { OrgTile } from "@/components/settings/org-tile";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
 import { moduleSetups } from "@/components/settings/settings-more-panels";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
-import { useRootHints } from "@/components/settings/use-root-hints";
+import { useRootHints, type RootHints } from "@/components/settings/use-root-hints";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { navEntries, visibleTo } from "@/lib/navigation";
 import { can } from "@/lib/permissions";
@@ -30,7 +30,7 @@ export function useRootRows({ sections, view, shell, hints: needed }: { sections
   const has = (id: SettingsSectionId) => sections.some((item) => item.id === id), ministry = view === "ministry";
   const parts = connectionParts(shell.role, shell.features), role = shell.role ?? "";
   const read = needed && ministry, mine = needed && !ministry;
-  const hints = useRootHints({
+  const hints = useRootHints(shell.email, {
     tenantId: read ? shell.tenantId : undefined, members: read && has("members"), handle: read && has("ministry") && shell.features.includes("linkInBio"),
     page: read && has("ministry"), plan: read && has("plan"), connections: read && has("connections") && parts.social,
     language: mine, calendar: mine && has("calendar"), ministries: mine && has("ministries"),
@@ -106,21 +106,19 @@ export function useRootRows({ sections, view, shell, hints: needed }: { sections
       { id: "delete-account", icon: Trash2, show: true, label: t("home.deleteAccount"), href: "/account/delete" },
     ] },
   ];
-  const logo = hints.logo;
-  return { logo, groups: groups.map((group) => ({ id: group.id, label: t(`rootGroups.${group.id as "ministry"}`),
+  return { hints, groups: groups.map((group) => ({ id: group.id, label: t(`rootGroups.${group.id as "ministry"}`),
     rows: group.rows.filter((row) => row.show).map((row) => ({ ...row, label: row.label ?? t(`rootRows.${row.id as "profile"}`) })) })).filter((group) => group.rows.length > 0) };
 }
 
 const destructive = new Set(["danger", "sign-out", "delete-account"]);
 
 /** The card at the top: the open ministry (logo, name, handle, role) in the Ministry view, the person (avatar, name, email) in the Personal one. */
-function IdentityCard({ shell, ministry, onSection }: { shell: SettingsShell; ministry: boolean; onSection: (key: string) => void }) {
+function IdentityCard({ shell, ministry, hints, onSection }: { shell: SettingsShell; ministry: boolean; hints: RootHints; onSection: (key: string) => void }) {
   const t = useTranslations("SettingsDialog"), roles = useTranslations("ComponentsAppShell"), kinds = useTranslations("ComponentsAudienceField");
-  const hints = useRootHints({ tenantId: ministry ? shell.tenantId : undefined, handle: ministry && shell.features.includes("linkInBio"), page: ministry });
   const name = shell.name || shell.email, title = ministry ? shell.ministryName : name;
   const second = ministry ? (hints.handle ? `@${hints.handle}` : shell.audience ? kinds(shell.audience) : "") : shell.email;
   return <button type="button" className="st-identity text-start" data-settings-profile-card="" onClick={() => onSection(ministry ? "ministry" : "profile")}>
-    {ministry ? <OrgTile image={hints.logo} size={49} /> : <UserAvatar name={name} className="size-[49px]" />}
+    {ministry ? <OrgTile image={hints.logo} size={49} /> : <ProfileAvatar name={name} size="large" />}
     <span className="min-w-0 flex-1"><span className="st-identity-title truncate">{title}</span><span className="st-identity-sub truncate">{second}</span></span>
     <span className={ministry ? "st-role" : "st-role st-role-personal"} data-settings-role="">{ministry && shell.role ? roles(`roles.${shell.role as "owner"}`) : t("home.personal")}</span>
     <span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span>
@@ -134,7 +132,7 @@ function IdentityCard({ shell, ministry, onSection }: { shell: SettingsShell; mi
 export function SettingsHome({ sections, shell, view, onView, onSection }: { sections: readonly SettingsSection[]; shell: SettingsShell; view: SettingsContext; onView: (view: SettingsContext) => void; onSection: (key: string) => void }) {
   const t = useTranslations("SettingsDialog");
   const hasMinistry = sections.some((item) => item.group === "ministry"), ministry = view === "ministry" && hasMinistry;
-  const { groups } = useRootRows({ sections, view: ministry ? "ministry" : "personal", shell, hints: true });
+  const { groups, hints } = useRootRows({ sections, view: ministry ? "ministry" : "personal", shell, hints: true });
   const list: SettingsListGroup[] = groups.map((group) => ({ id: group.id, label: group.label, rows: group.rows.map((row): SettingsListRow => {
     const base = { id: row.id, icon: row.icon, label: row.label, destructive: destructive.has(row.id), chevron: true };
     if ("soon" in row) return { ...base, kind: "value", value: t("comingSoon") };
@@ -143,7 +141,7 @@ export function SettingsHome({ sections, shell, view, onView, onSection }: { sec
     return { ...base, kind: "open", value: row.value, onSelect: () => onSection(row.open) };
   }) }));
   return <div className="st-main mx-auto w-full max-w-md" data-settings-home="">
-    <IdentityCard key={ministry ? "ministry" : "personal"} shell={shell} ministry={ministry} onSection={onSection} />
+    <IdentityCard shell={shell} ministry={ministry} hints={hints} onSection={onSection} />
     {hasMinistry && <SettingsViewTabs view={view} onView={onView} start className="mb-5" />}
     <SettingsList groups={list} />
   </div>;

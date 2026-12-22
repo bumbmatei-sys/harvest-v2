@@ -105,7 +105,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
         </>}
       </section>}
     </DialogContent>
-    <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} phoneShell={phone ? shell : null} onSelect={(next) => guard(() => onSection(next))} />
+    <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} role={shell.role} features={shell.features} phoneShell={phone ? shell : null} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
   </Dialog></ReferenceChrome.Provider>;

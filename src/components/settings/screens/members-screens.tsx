@@ -83,7 +83,7 @@ function TeamScreen({ ministry, loaded, reload, onOpen }: { ministry: MembersShe
   const members = useMemo(() => sortMembers(loaded.members), [loaded.members]), shown = filterMembers(members, "", filter);
   const open = openInvitations(loaded.invitations, new Date()).length;
   return <div data-members-panel="">
-    <div><ChipRow label={m("roleFilter")} labelHidden className="mx-0 px-0" chips={roleFilters.map((value) => ({ id: value, label: value === "all" ? m("allRoles") : roleLabel(m, value), active: filter === value, onSelect: () => setFilter(value) }))} /></div>
+    <div className="mb-4"><ChipRow label={m("roleFilter")} labelHidden className="mx-0 px-0" chips={roleFilters.map((value) => ({ id: value, label: value === "all" ? m("allRoles") : roleLabel(m, value), active: filter === value, onSelect: () => setFilter(value) }))} /></div>
     {shown.length > 0 ? <SettingsList groups={[{ id: "team", label: t("team", { count: shown.length }), rows: shown.map((member) => ({
       id: member.userId, kind: "open" as const, icon: UserRound, leading: <MemberAvatar member={member} size={34} />, label: member.name || member.email, detail: member.email, valueNode: <RoleBadge role={member.role} label={roleLabel(m, member.role)} />, onSelect: () => onOpen(`members/member/${member.userId}`) })) }]} />
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><UsersRound aria-hidden="true" className="size-[22px]" /></span><h3>{m("noMatch")}</h3></div></div>}
