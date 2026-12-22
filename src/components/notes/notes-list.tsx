@@ -1,6 +1,6 @@
 /** Harvest-owned composition of the shared tool-screen parts, ChipRow, EmptyState, the phone sheet and shadcn Field/Input; no new kit code. Layout: docs/design/reference/navigation/nav-reference.html (Notes). Notes: docs/ui-sources.md. */
 "use client";
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Folder, FolderPlus, FolderX, NotebookPen, Pin, SquarePen } from "lucide-react";
@@ -15,15 +15,19 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { ToolRow, ToolRows, ToolScreen, sheetPrimary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import type { NoteRow } from "@/lib/note-rows";
+import { noNotesChoice, type NotesChoice, type NotesFilter } from "@/components/notes/notes-view";
 
 export type { NoteRow };
 
-type Filter = "all" | "recent" | "favorites";
+type Filter = NotesFilter;
 
 /** The list's choices (chips, folder, search) and folder writes, shared by the phone list and the desktop pane. */
-export function useNotesList(rows: readonly NoteRow[], folders: { id: string; name: string }[]) {
+export function useNotesList(rows: readonly NoteRow[], folders: { id: string; name: string }[], kept?: readonly [NotesChoice, Dispatch<SetStateAction<NotesChoice>>]) {
   const router = useRouter();
-  const [query, setQuery] = useState(""), [filter, setFilter] = useState<Filter>("all"), [folder, setFolder] = useState<string | null>(null);
+  // The desktop pane keeps its choices in the Notes layout; the phone list keeps its own.
+  const own = useState<NotesChoice>(noNotesChoice), [choice, setChoice] = kept ?? own, { query, filter, folder } = choice;
+  const setQuery = (value: string) => setChoice((now) => ({ ...now, query: value })), setFilter = (value: Filter) => setChoice((now) => ({ ...now, filter: value })),
+    setFolder = (value: string | null) => setChoice((now) => ({ ...now, folder: value }));
   const [naming, setNaming] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(false);
   const open = folders.find((item) => item.id === folder) ?? null;
   const wanted = query.trim().toLocaleLowerCase();

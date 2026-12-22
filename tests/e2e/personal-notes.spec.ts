@@ -289,13 +289,28 @@ test("Notes on desktop: the list on the left, the open note with its toolbar on 
   await pane.getByRole("searchbox", { name: "Search notes" }).fill("bread");
   await expect(rows).toHaveCount(1);
   await pane.getByRole("searchbox", { name: "Search notes" }).fill("");
-  await pane.getByRole("combobox", { name: "Folder" }).selectOption({ label: "Sermons" });
+  // The folder is the fourth pill; all four stay on one line.
+  const folderPill = pane.getByRole("button", { name: /^Folder:/ });
+  expect(Math.abs((await folderPill.boundingBox())!.y - (await pane.getByRole("button", { name: "Favorites" }).boundingBox())!.y)).toBeLessThan(2);
+  await folderPill.click();
+  await page.getByRole("menuitemradio", { name: "Sermons" }).click();
+  await expect(folderPill).toContainText("Sermons");
   await expect(rows).toHaveCount(1);
   await rows.first().click();
 
   const editor = page.locator("[data-note-editor]");
   await expect(editor.locator("[data-docs-toolbar-bar]").getByRole("button", { name: "Bold" })).toBeVisible();
   await expect(rows.filter({ hasText: "Sunday sermon" })).toHaveAttribute("aria-current", "page");
+  // The folder chosen in the list is still chosen beside the open note.
+  await expect(folderPill).toContainText("Sermons");
+  await folderPill.click();
+  await page.getByRole("menuitemradio", { name: "All notes" }).click();
+  // ••• is a small menu here, with the same actions as the phone's sheet.
+  await editor.getByRole("button", { name: "Note actions" }).click();
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: "Unpin" })).toBeVisible();
+  const menu = await new AxeBuilder({ page }).include("[role=menu]").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(menu.violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press("Escape");
   const title = editor.getByRole("textbox", { name: "Title" });
   await title.fill("Sunday sermon on faith");
   await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
@@ -313,4 +328,60 @@ test("Notes on desktop: the list on the left, the open note with its toolbar on 
       await page.screenshot({ path: `audit-shots/personal-notes-desktop-${width}-${mode}.png`, caret: "initial" });
     }
   }
+});
+
+// "New note" right after a new note must start a second note, never write over the first (the first save only changes the address).
+test("Notes: a new note begun after a new note never overwrites it", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/account/notes/new");
+  const editor = page.locator("[data-note-editor]"), title = editor.getByRole("textbox", { name: "Title" }), pane = page.locator("[data-notes-pane]");
+  const titles = async () => (await notes(page)).notes.filter((note) => note.kind === "note").map((note) => note.title).sort();
+  const newNoteLink = pane.getByRole("link", { name: "New note" });
+  await title.fill("First");
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+  // A folder made now must leave the address on the saved note.
+  const saved = page.url();
+  await pane.getByRole("button", { name: "New folder" }).click();
+  await page.getByLabel("Folder name").fill("Later");
+  await page.getByRole("button", { name: "Create folder" }).click();
+  await pane.getByRole("button", { name: /^Folder:/ }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Later" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.url()).toBe(saved);
+  await newNoteLink.click();
+  await expect(title).toHaveValue("");
+  await title.fill("Second");
+  await expect.poll(titles).toEqual(["First", "Second"]);
+  // Begun while the note before it is still saving.
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+  await newNoteLink.click();
+  await expect(title).toHaveValue("");
+  let release = () => {}, held = false;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/account/notes", async (route) => {
+    if (route.request().method() === "POST" && !held) { held = true; await gate; }
+    await route.continue();
+  });
+  await title.fill("Third");
+  await expect.poll(() => held).toBe(true);
+  await newNoteLink.click();
+  release();
+  await expect(title).toHaveValue("");
+  await title.fill("Fourth");
+  await expect.poll(titles).toEqual(["First", "Fourth", "Second", "Third"]);
+  await expect(pane.locator("[data-note-row]")).toHaveCount(4);
+
+  // A phone has no "New note" on the open note: a second one starts from the list, and is a second note.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account/notes/new");
+  await title.fill("Phone one");
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+  await expect(page.getByRole("link", { name: "New note" })).toHaveCount(0);
+  await editor.getByRole("button", { name: "Back" }).click();
+  await newNote(page);
+  await expect(title).toHaveValue("");
+  await title.fill("Phone two");
+  await expect.poll(titles).toEqual(["First", "Fourth", "Phone one", "Phone two", "Second", "Third"]);
 });
