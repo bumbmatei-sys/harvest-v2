@@ -100,8 +100,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     await expect(liaisons.locator("[data-liaison-summary]")).toContainText("No contacts");
     await audit(bPage, "liaisons-1440-empty", false, "[data-settings-dialog]");
     await liaisons.locator("[data-liaison-candidate]").first().click();
-    await liaisons.locator("[data-liaisons-save]").click();
-    await toast(bPage, "Referral contacts saved");
+    await expect(liaisons.getByText("Changes saved")).toBeVisible();
     await expect(liaisons.locator("[data-liaison-summary]")).toContainText("1 contact: Hope Chapel Owner");
     await audit(bPage, "liaisons-1440-chosen", false, "[data-settings-dialog]");
 

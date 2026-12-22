@@ -13,19 +13,23 @@ export function useSettingsAutosave<T>(save: (value: T) => Promise<boolean>, { d
   const latest = useRef<{ value: T } | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), running = useRef(false), saveRef = useRef(save), mounted = useRef(true);
   useEffect(() => { saveRef.current = save; });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (timer.current) clearTimeout(timer.current); }; }, []);
-  const run = useCallback(async () => {
-    if (running.current || !latest.current) return;
+  const current = useRef<Promise<void>>(Promise.resolve());
+  const run = useCallback((): Promise<void> => {
+    if (running.current || !latest.current) return current.current;
     running.current = true;
-    if (mounted.current) setState("saving");
-    let ok = true;
-    while (latest.current) {
-      const { value } = latest.current;
-      latest.current = null;
-      try { ok = await saveRef.current(value); } catch { ok = false; }
-      if (!ok) break;
-    }
-    running.current = false;
-    if (mounted.current) setState(ok ? "saved" : "error");
+    current.current = (async () => {
+      if (mounted.current) setState("saving");
+      let ok = true;
+      while (latest.current) {
+        const { value } = latest.current;
+        latest.current = null;
+        try { ok = await saveRef.current(value); } catch { ok = false; }
+        if (!ok) break;
+      }
+      running.current = false;
+      if (mounted.current) setState(ok ? "saved" : "error");
+    })();
+    return current.current;
   }, []);
   const schedule = useCallback((value: T) => {
     latest.current = { value };
@@ -33,5 +37,7 @@ export function useSettingsAutosave<T>(save: (value: T) => Promise<boolean>, { d
     timer.current = setTimeout(() => { timer.current = null; void run(); }, delay);
   }, [delay, run]);
   const flush = useCallback(() => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } void run(); }, [run]);
-  return { state, schedule, flush };
+  /** Saves anything waiting and resolves once nothing is in flight, for an action that must run after it. */
+  const settle = useCallback(async () => { flush(); await current.current; }, [flush]);
+  return { state, schedule, flush, settle };
 }
