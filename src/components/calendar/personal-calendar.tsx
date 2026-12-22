@@ -156,8 +156,8 @@ export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to
             onClick={async () => { if (await write({ action: "done", id: open.id, version: open.version, done: !open.done })) setOpenKey(null); }}>{open.done ? t("markNotDone") : t("markDone")}</Button>
           <Button type="button" variant="secondary" disabled={busy} className={sheetSecondary} onClick={() => { setError(""); setEditing({ id: open.id!, version: open.version!, title: open.title, day: open.day, time: open.time }); }}>{t("editReminder")}</Button>
           {open.id && <PinButton key={open.id} itemType="reminder" itemId={open.id} />}
-          <ConfirmDialog trigger={<Button type="button" variant="ghost" className="text-destructive h-12 w-full rounded-[13px] text-sm font-semibold">{t("deleteReminder")}</Button>}
-            title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("deleteReminder")} cancelLabel={t("cancel")}
+          <ConfirmDialog trigger={<Button type="button" variant="ghost" className="text-destructive h-12 w-full rounded-[13px] text-sm font-semibold">{t("remove")}</Button>}
+            title={t("removeTitle")} description={t("removeDescription")} confirmLabel={t("remove")} cancelLabel={t("cancel")}
             onConfirm={async () => { if (!(await write({ action: "delete", id: open.id, version: open.version }))) return error || t("deleteFailed"); setOpenKey(null); }} />
         </div>
       </PhoneSheetContent>}
@@ -166,7 +166,7 @@ export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to
     <PhoneSheet open={adding || !!editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(null); setError(""); } }}>
       {(adding || editing) && <PhoneSheetContent title={t(editing ? "editReminder" : "newEventTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
-          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></Field>
+          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t(editing ? "reminderFor" : "eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={editing?.day ?? day} /></Field>
             <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("timeOptional")}</FieldLabel><Input id="cal-time" name="time" type="time" defaultValue={editing?.time ?? ""} /></Field>
