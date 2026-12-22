@@ -334,7 +334,7 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
       <div className="px-4 pb-2 pt-1"><p id="ministry-handle-status" role="status" className="text-xs" style={{ color: shown?.problem ? "var(--st-red)" : "var(--st-muted)" }}>
         {locked ? problems("handleLocked") : shown?.problem ? problems(`problems.${shown.problem}`) : shown?.checking ? problems("handleChecking") : shown ? problems("handleAvailable") : t("handleHint")}</p></div>
       <div className="st-linkbox"><span data-testid="public-address" data-full-address={address}>{address.replace(/^https?:\/\//, "")}</span>
-        <button type="button" className="st-round" aria-label={t("copyAddress")} disabled={!handle} onClick={() => { void navigator.clipboard.writeText(address).then(() => notify.success(t("copied")), () => notify.error(t("copyFailed"))); }}><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
+        <button type="button" className="st-round" aria-label={t("copyAddress")} disabled={!handle || bio === noPage} onClick={() => { void navigator.clipboard.writeText(address).then(() => notify.success(t("copied")), () => notify.error(t("copyFailed"))); }}><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
     </FieldCard>}
     <SettingsList groups={[
       { id: "page", label: t("publicPage"), rows: [
