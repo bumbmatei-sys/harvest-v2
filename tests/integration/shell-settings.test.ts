@@ -31,8 +31,8 @@ beforeAll(async () => {
 afterAll(async () => { await f?.close(); });
 
 it("lists only the person's own active memberships in published communities", async () => {
-  expect(await joinedCommunities(f.db, "ss-member")).toEqual([{ slug: "bible-study", name: "Bible Study" }]);
-  expect(await joinedCommunities(f.db, "ss-other")).toEqual([{ slug: "prayer-team", name: "Prayer Team" }]);
+  expect(await joinedCommunities(f.db, "ss-member")).toEqual([{ slug: "bible-study", name: "Bible Study", memberCount: expect.any(Number) }]);
+  expect(await joinedCommunities(f.db, "ss-other")).toEqual([{ slug: "prayer-team", name: "Prayer Team", memberCount: expect.any(Number) }]);
   // The host is an active member of the communities it created; the unpublished one is not listed.
   expect((await joinedCommunities(f.db, "ss-owner")).map((item) => item.slug)).toEqual(["bible-study", "prayer-team"]);
 });
