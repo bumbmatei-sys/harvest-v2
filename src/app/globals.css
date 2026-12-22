@@ -274,6 +274,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 :root:has([data-phone-dock]:not([data-dock-row])) { --phone-dock-space: 6rem; }
 /* The unified dock's content space: the reference's main keeps 110px free at the bottom. */
 :root:has([data-phone-dock][data-unified-dock]) { --phone-dock-space: 110px; }
+/* Phone toasts (the shared Toaster): above the dock, or near the bottom edge without one. With a sheet or dialog open its buttons hold the bottom,
+   so the toast goes to the top of the screen. */
+:root { --toast-phone-bottom: calc(var(--phone-dock-space, 0px) + 12px + env(safe-area-inset-bottom, 0px)); }
+:root:has(:is([role="dialog"], [role="alertdialog"])[data-state="open"]) { --toast-phone-bottom: calc(100dvh - 96px - env(safe-area-inset-top, 0px)); }
 /* Phone scroll chrome (founder, 12 Dec 2026; src/components/phone-nav/scroll-chrome.ts sets html[data-chrome-hidden] below 1024px). Scrolling down
    slides the tab bar out and moves the whole dock down by the tab bar's height plus the dock gap (--phone-tabs-space), so the pill row and the +
    land where the tab bar was, above the bottom safe area; scrolling up reverses it as one movement. A page's own bottom control marked

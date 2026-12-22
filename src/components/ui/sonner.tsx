@@ -18,8 +18,9 @@ const edge = (gap: number, side: "top" | "right" | "bottom" | "left") => `calc($
  * The one global toast outlet (mounted once in the root layout). All colors come from the theme tokens, so every palette and
  * light/dark mode inherits them; text is supplied by callers from the message catalogue (see `src/lib/toast.ts`).
  * Messages are announced politely and are never the only place an error appears next to a form field.
- * One position for the whole app: bottom right from 601px; on phones full width at the top, clear of the bottom navigation, sticky save
- * bars, the chat composer and the on-screen keyboard. Both keep the safe-area insets. Between 601px and lg the bottom-right toast sits above
+ * One position for the whole app: bottom right from 601px; on phones full width above the phone dock, as in the mockup (near the bottom edge
+ * where there is no dock), and at the top while a sheet or dialog is open so it never covers their buttons (`--toast-phone-bottom` in
+ * globals.css). Both keep the safe-area insets. Between 601px and lg the bottom-right toast sits above
  * the phone dock, so neither the toast nor its 44px close button covers the dock's pills.
  */
 function Toaster({ ...props }: ToasterProps) {
@@ -28,9 +29,9 @@ function Toaster({ ...props }: ToasterProps) {
   const dock = useMediaQuery(dockQuery)
   return (
     <Sonner
-      position={phone ? "top-center" : "bottom-right"}
+      position={phone ? "bottom-center" : "bottom-right"}
       offset={{ top: edge(24, "top"), right: edge(24, "right"), bottom: edge(dock ? dockClearance : 24, "bottom"), left: edge(24, "left") }}
-      mobileOffset={{ top: edge(16, "top"), right: edge(16, "right"), bottom: edge(16, "bottom"), left: edge(16, "left") }}
+      mobileOffset={{ top: edge(16, "top"), right: edge(16, "right"), bottom: "var(--toast-phone-bottom)", left: edge(16, "left") }}
       duration={5000}
       visibleToasts={3}
       closeButton
