@@ -36,9 +36,16 @@ function RailSignOut() {
  * navigation registry); each name is its tooltip. An item with no built page is shown disabled, as coming soon. Below 1024px the rail is hidden and the
  * page keeps the phone's header and dock, so this adds nothing on a phone.
  */
-export function FreeMemberShell({ tab, gates, serves, children }: { tab: FreeRailId; gates: FreeRailGates; /** Has a shift now or ahead (read on the server). */ serves: boolean; children: React.ReactNode }) {
+export function FreeMemberShell({ tab, gates, serves: answer, children }: { tab: FreeRailId; gates: FreeRailGates; /** Has a shift now or ahead, read on the server and streamed in. */ serves: Promise<boolean>; children: React.ReactNode }) {
   const t = useTranslations("FreeShell"), nav = useTranslations("ComponentsAppShell");
   const pathname = usePathname();
+  const [serves, setServes] = React.useState(false);
+  React.useEffect(() => {
+    let live = true;
+    // A promise sent from the server is only thenable: it has no `catch`.
+    answer.then((value) => { if (live) setServes(value); }, () => undefined);
+    return () => { live = false; };
+  }, [answer]);
   const shown = freeRail.filter((def: FreeRailItem) => !def.gate || (def.gate === "serving" ? serves : gates[def.gate]));
   // The page's own address decides what is open; a page outside the list (a course, a creator) marks the tab it was opened under.
   const active = shown.find((def) => def.href && (pathname === def.href || pathname.startsWith(`${def.href}/`)))?.id ?? tab;
