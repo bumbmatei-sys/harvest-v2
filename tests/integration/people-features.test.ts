@@ -50,6 +50,8 @@ it("an organization leaves search while the feature is off and comes back unchan
 });
 
 it("a new ministry's default follows its type: Pipelines off for churches only, Organizations off for all", async () => {
+  // Without the staging and test flag, as in production.
+  vi.stubEnv("HARVEST_PEOPLE_FEATURES", undefined);
   const types = [["ministry_nonprofit", true], ["evangelist_missionary", true], ["creator", true], [null, true], ["church", false]] as const;
   for (const [index, [audience, pipelines]] of types.entries()) {
     const user = `pf-type-${index}`;
