@@ -1849,6 +1849,13 @@
       "when": 1797941364356,
       "tag": "0283_restore_journal",
       "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1797946068161,
+      "tag": "0294_restore_journal_export",
+      "breakpoints": true
     }
   ]
 }

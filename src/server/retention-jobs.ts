@@ -68,9 +68,11 @@ export async function runRetentionWorker(
     pool.on("error", () => output.error("retention_pool_failed"));
     await requireWorkerRole(pool);
     const runs = mode === "run" ? await runRetentionRules(pool) : [];
+    // The restore record (0294): removed after 30 days whether or not it was ever exported.
+    const restoreRecordsRemoved = mode === "run" ? (await pool.query<{ n: number }>("select public.restore_journal_expire() as n")).rows[0].n : 0;
     const health = await checkRetentionRules(pool, sendAlert);
     const referrals = syntheticReferralsEnabled({ ...env, DATABASE_URL: databaseUrl }) ? await churchReferralRetention(pool, mode === "run") : null;
-    output.log(JSON.stringify({ runs, ...health, ...(referrals && { referrals }) }));
+    output.log(JSON.stringify({ runs, ...health, restoreRecordsRemoved, ...(referrals && { referrals }) }));
     const referralBacklog = referrals && (referrals.late || referrals.stale || (mode === "run" && referrals.backlog));
     return health.healthy && !health.alertFailed && !runs.some(run => run.errorCode) && !referralBacklog ? 0 : 1;
   } catch {

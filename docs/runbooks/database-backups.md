@@ -21,6 +21,15 @@ Every backup copy is deleted within 30 days, counted from **the moment its data 
 
 This replaces "stays until the launch is accepted" for `pre-launch-…`: accept the launch within 30 days or take a new restore point. **Nothing enforces this yet.** The founder, or whoever runs a restore, deletes the branches by hand and notes it in the drill log.
 
+## The deletion record (restore_journal)
+
+What a restore would undo is recorded as internal ids in the database (migrations 0283, 0294). **Nothing below is switched on.**
+
+- **Removal after 30 days** happens in the daily retention job, exported or not. Real data only when that job runs daily.
+- **Export** (`npm run restore-journal:export`, every 5 minutes once set up): stores new records encrypted in a bucket of their own, then deletes them from the database. To set up, the founder creates: a bucket that only this job writes to, with a credential that can add objects but not read, change or delete them; a rule deleting each object 30 days after upload; a 32-byte key (64 hex characters) kept outside the database and the bucket. Settings: `RESTORE_JOURNAL_EXPORT_ENABLED=1`, `RESTORE_JOURNAL_KEY`, `RESTORE_JOURNAL_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `WORKER_DATABASE_URL`.
+- A failed export leaves the records in the database and exits with an error (`restore_journal_export_failed`); nothing else watches it yet, so the job's scheduler must report failures.
+- **Replaying the records into a restored copy is not built yet.**
+
 ## Who restores
 
 The founder, or an engineer the founder names. Use a Neon API key scoped to the project, never the account. Every restore goes into a **new branch** first. `prod` is only ever overwritten through Neon's "Restore", which keeps `prod`'s previous state as a backup branch.
