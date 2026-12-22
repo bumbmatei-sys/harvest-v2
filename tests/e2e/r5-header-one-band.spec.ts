@@ -38,7 +38,7 @@ test("Header band: lists draw one curve and nothing between the title and the se
   for (const url of [`${root}/crm/people`, `${root}/crm/companies`, `${root}/crm/tasks`, `${root}/events`, `${root}/docs`, `${root}/files`, `${root}/communities`, `${root}/crm/forms`,
     "/account/notes", "/account/prayer", "/account/saved", "/account/churches", "/account/calendar", "/account/connect", "/discover", "/account/communities"]) {
     const response = await page.goto(url);
-    if (!response?.ok()) continue;
+    expect(response?.ok(), url).toBe(true);
     await page.waitForLoadState("networkidle");
     await settleForAxe(page);
     const state = await measure(page);
@@ -59,6 +59,57 @@ test("Header band: lists draw one curve and nothing between the title and the se
     if (scrolled.curves !== 1 || scrolled.gap > 0) failures.push(`${url.replace(root, "")} scrolled curves=${scrolled.curves} gap=${scrolled.gap}`);
     await page.screenshot({ path: `${dir}/band-${name}-scrolled-390-dark.png`, caret: "initial" });
   }
-  console.log(`SEEN\n${seen.join("\n")}`);
   expect(failures).toEqual([]);
+});
+
+test("Header band: chips without a search stay at the top, the header catches taps, and a pinned search lasts to the last row", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 640 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`, api = `/api/workspaces/${tenant}`;
+  for (let n = 1; n <= 30; n++) {
+    expect((await page.request.post(`${api}/contacts`, { headers, data: { name: `Person Example ${n}` } })).ok()).toBe(true);
+    expect((await page.request.post(`${api}/crm/tasks`, { headers, data: { title: `Task ${n}`, assigneeUserId: null } })).ok()).toBe(true);
+  }
+  // Chips and no search: the chips open the page, not the bottom of it.
+  await page.goto(`${root}/store/access`);
+  await expect(page.locator("[data-store-access] [data-chip]").first()).toBeVisible();
+  expect((await page.locator("[data-store-access] [data-chip]").first().boundingBox())!.y).toBeLessThan(140);
+
+  // An empty spot of the header, with a row scrolled under it, opens nothing.
+  await page.goto(`${root}/crm/people`);
+  await page.locator("[data-phone-rows] a").first().waitFor();
+  await page.locator("#main-content").evaluate((el) => el.scrollTo(0, 300));
+  const search = (await page.locator('[data-phone-list-head] [data-phone-slot="lead"]').boundingBox())!;
+  for (const y of [search.y - 6, search.y + search.height + 8]) {
+    expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("a[href], [data-phone-rows] li") === null, [200, y]), `tap at ${y}`).toBe(true);
+  }
+
+  // A long list: the search is still under the title at the very end.
+  for (const url of [`${root}/crm/tasks?assignee=any`, `${root}/crm/people`]) {
+    await page.goto(url);
+    await page.waitForLoadState("networkidle");
+    const lead = page.locator('[data-phone-list-head] [data-phone-slot="lead"]');
+    const before = (await lead.boundingBox())!.y;
+    await page.locator("#main-content").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await page.waitForTimeout(200);
+    expect(Math.abs(Math.round((await lead.boundingBox())!.y - before)), url).toBe(0);
+  }
+
+  // Every list keeps what it shows inside its header box, so none can push its search away.
+  for (const url of [`${root}/crm/people`, `${root}/crm/tasks?assignee=any`, `${root}/crm/deals`, `${root}/events`, `${root}/docs`, `${root}/files`, `${root}/communities`, `${root}/crm/forms`]) {
+    const response = await page.goto(url);
+    if (response?.status() === 404 && url.endsWith("/crm/deals")) continue;
+    expect(response?.ok(), url).toBe(true);
+    await page.waitForLoadState("networkidle");
+    const below = await page.evaluate(() => {
+      const head = document.querySelector("[data-phone-list-head]:has([data-phone-slot=\"lead\"])");
+      const content = document.querySelector("#main-content [data-shell-content]");
+      if (!head || !content) return 0;
+      const end = head.getBoundingClientRect().bottom;
+      return [...content.querySelectorAll<HTMLElement>("li, tr, [data-slot=card]")].filter((el) => !head.contains(el) && el.getClientRects().length > 0 && el.getBoundingClientRect().top >= end - 1).length;
+    });
+    expect(below, url).toBe(0);
+  }
 });

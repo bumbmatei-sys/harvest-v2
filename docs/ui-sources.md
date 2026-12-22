@@ -2033,3 +2033,5 @@ Harvest-owned CSS, no kit code: `.phone-header-curve` and the list search band i
 ## Phone header actions (founder, 22 Dec 2026)
 
 `src/components/phone-nav/header-actions.tsx`: Harvest composition of shadcn `ButtonGroup`, no kit code. Used by the ministry and personal header rows and the Bible reader toolbar; styling `.phone-actions` in `src/app/globals.css`.
+
+The curve also covers the detail headers (course learner, product page, library resource, my answers, challenge, live control room). Left out on purpose: the live stream (full-screen video) and bottom sheets. Everything is off with the earlier menus (`HARVEST_UNIFIED_NAV=disabled`).

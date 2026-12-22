@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -82,6 +83,27 @@ test("Header curve: every phone header has no line and a rounded top under it", 
       return (high + 0.05) / (low + 0.05);
     }, [brand, value] as const);
     if (ratio < 1.04) failures.push(`${brand} ${value}: header and content too close (${ratio.toFixed(3)})`);
+  }
+  // A community's own pages: the home and a long list, with the header staying while it scrolls.
+  const slug = `curve-${randomUUID().slice(0, 8)}`;
+  const community = await (await page.request.post(`/api/workspaces/${tenant}/communities`, { headers, data: { name: "Harvest Community", slug } })).json();
+  const settings = await (await page.request.patch(`/api/workspaces/${tenant}/communities/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json();
+  expect((await page.request.post(`/api/workspaces/${tenant}/communities/${community.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 640 });
+  for (const path of ["home", "forum"]) {
+    const response = await page.goto(`/communities/${slug}/${path}`);
+    expect(response?.ok(), path).toBe(true);
+    await page.locator(".phone-header-curve:visible").first().waitFor();
+    const state = await header(page);
+    if (!state || !state.strip || state.line !== "0px" || state.sideways) failures.push(`community ${path}: ${JSON.stringify(state)}`);
+    const moved = await page.evaluate(async () => {
+      const top = [...document.querySelectorAll<HTMLElement>(".phone-header-curve")].find((el) => el.getClientRects().length > 0)!;
+      const filler = document.createElement("div"); filler.style.height = "1600px"; document.querySelector("#community-main")!.appendChild(filler);
+      window.scrollTo(0, 600);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return window.scrollY < 100 ? "did not scroll" : String(Math.round(top.getBoundingClientRect().top));
+    });
+    if (moved !== "0") failures.push(`community ${path}: header at ${moved} after scrolling`);
   }
   // Scrolled: every header that is not the Bible reader's stays put, on the shells that scroll the page and on the one that scrolls its own area.
   await page.setViewportSize({ width: 390, height: 640 });
