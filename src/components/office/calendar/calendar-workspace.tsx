@@ -218,7 +218,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
     const needle = unifiedPhone ? query.trim().toLowerCase() : "";
     const filteredList = needle ? list.filter((event) => event.title.toLowerCase().includes(needle)) : list;
     const dayEvents = view === "month" ? getAgendaEventsForDay(filteredList, date) : [];
-    const chip = "inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background";
+    const chip = "inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:bg-foreground/10 group-data-[state=on]:text-foreground";
     const unifiedRow = (event: CalendarEvent) => {
       const entry = entries.get(event.id);
       const timeText = event.allDay ? t("allDay") : time.format(event.start);
@@ -314,7 +314,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
         <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <ToggleGroup type="single" spacing={1} value={view} onValueChange={(value) => { if (value) go({ view: value === "month" ? null : value }); }} aria-label={t("viewLabel")} className="w-max" data-testid="view-switch">
             {calendarViews.filter((value) => value !== "availability" || availabilityOn).map((value) => <ToggleGroupItem key={value} value={value} aria-label={t(`views.${value}`)} data-testid={`view-${value}`}
-              className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent"><span className={chip}>{t(`views.${value}`)}</span></ToggleGroupItem>)}
+              className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none before:hidden"><span className={chip}>{t(`views.${value}`)}</span></ToggleGroupItem>)}
           </ToggleGroup>
         </div>
         <PhoneRoundButton label={t("newEvent")} onClick={() => setForm({ item: null })} data-testid="new-event"><CalendarPlus aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>

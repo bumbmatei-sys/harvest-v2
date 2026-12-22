@@ -190,8 +190,8 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-topTabs .cp-btn { height: 44px; margin-block: -1px; min-width: 44px; }
 /* The same chip as FilterChip (discover-chips.tsx): a 32px pill with 12px text and a hairline border inside a 44px tap area. */
 .cp-chip, .cp-chip.cp-active { height: 44px; box-sizing: border-box; border-block: 6px solid transparent; border-radius: 16px / 22px; background-clip: padding-box; padding-inline: 11px; font-size: 12px; }
-.cp-chip { background-color: var(--control-surface); box-shadow: inset 0 0 0 1px var(--control-border); }
-.cp-chip.cp-active { background-color: var(--control-selected); box-shadow: inset 0 0 0 2px var(--control-ring); }
+.cp-chip { background-color: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.cp-chip.cp-active { background-color: color-mix(in srgb, var(--foreground) 10%, transparent); box-shadow: inset 0 0 0 1px var(--border); }
 .cp-scroll { margin-block: 11.5px; }
 .cp-primary, .cp-secondary { min-height: 44px; margin-block: -2.5px; }
 .cp-primary { box-sizing: border-box; border-block: 2.5px solid transparent; background-clip: padding-box; }

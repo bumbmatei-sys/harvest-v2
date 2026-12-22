@@ -48,7 +48,7 @@ export function PillRow({ id, label, items, className, scroll, dock = true }: { 
   const mask = `linear-gradient(to right, ${edges.start ? "transparent" : "black"} 0, black ${fade}px, black calc(100% - ${fade}px), ${edges.end ? "transparent" : "black"} 100%)`;
   // Separate chips in a row, no box around them (founder, 22 Dec 2026). The compact density region gives each a 32px pill inside a 44px tap area below lg.
   return <nav aria-label={label} data-density="compact" className={cn("min-w-0", className)}>
-    <ul ref={ref} data-phone-pages={dock ? "" : undefined} style={{ maskImage: mask, WebkitMaskImage: mask }} className="flex min-h-11 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none] lg:gap-1.5 [&::-webkit-scrollbar]:hidden">
+    <ul ref={ref} data-phone-pages={dock ? "" : undefined} style={{ maskImage: mask, WebkitMaskImage: mask }} className="-mx-[3px] flex min-h-11 items-center gap-1 overflow-x-auto px-[3px] py-[3px] [scrollbar-width:none] lg:gap-1.5 [&::-webkit-scrollbar]:hidden">
       {items.map(({ id: key, href, onSelect, label: text, active }) => <li key={key} className="shrink-0">
         {href !== undefined
           ? <FilterChip chip={{ label: text, active, href }} scroll={scroll} data-phone-page-button="" />

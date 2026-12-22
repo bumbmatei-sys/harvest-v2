@@ -2040,6 +2040,3 @@ No new kit item. Layout source: the personal `create()` sheet in `docs/design/re
 ### Area 4: organization People rows on phones (22 Dec 2026)
 
 No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.
-## Page and step chips (founder, 22 Dec 2026)
-
-`PillRow` (src/components/phone-nav/page-pills.tsx, scroll-shadow11) no longer draws a box, shadow or coloured icons: each item is the shared `FilterChip` (src/components/discover/discover-chips.tsx) in a sideways row with soft edges. Below 1024px the shadcn `Tabs` draw the same separate pills.

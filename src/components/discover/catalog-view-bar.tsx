@@ -6,7 +6,7 @@ import { discoverSorts } from "@/lib/discover-taxonomy";
 import type { DiscoverFilters } from "@/lib/discover-ui";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
+import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /**
@@ -31,16 +31,16 @@ export function CatalogViewBar({ sort, onSort, view, onView }: { sort: DiscoverF
   </div>;
 }
 
-/** The list or grid switch of product-list3 on its own (a two-button group, the pressed one on the muted fill); the Files screen uses it on phones. */
+/** The list or grid switch of product-list3 on its own (two round buttons, the chosen one with the chip's grey fill); the Files screen uses it on phones. */
 export function ViewToggle({ view, onView, label, listLabel, gridLabel, className, buttonClassName }: {
   view: "grid" | "list"; onView: (view: "grid" | "list") => void; label: string; listLabel: string; gridLabel: string; className?: string; buttonClassName?: string;
 }) {
-  return <ButtonGroup aria-label={label} className={cn("rounded-md shadow-soft", className)}>
-      <Button type="button" size="icon" variant="outline" className={cn(view === "list" && "bg-muted", buttonClassName)} aria-pressed={view === "list"} aria-label={listLabel} onClick={() => onView("list")}>
+  return <div role="group" aria-label={label} className={cn("flex gap-1.5", className)}>
+      <Button type="button" size="icon" variant="outline" className={cn(chipLook, view === "list" && chipLookOn, buttonClassName)} aria-pressed={view === "list"} aria-label={listLabel} onClick={() => onView("list")}>
         <List aria-hidden="true" />
       </Button>
-      <Button type="button" size="icon" variant="outline" className={cn(view === "grid" && "bg-muted", buttonClassName)} aria-pressed={view === "grid"} aria-label={gridLabel} onClick={() => onView("grid")}>
+      <Button type="button" size="icon" variant="outline" className={cn(chipLook, view === "grid" && chipLookOn, buttonClassName)} aria-pressed={view === "grid"} aria-label={gridLabel} onClick={() => onView("grid")}>
         <LayoutGrid aria-hidden="true" />
       </Button>
-    </ButtonGroup>;
+    </div>;
 }

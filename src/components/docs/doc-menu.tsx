@@ -52,7 +52,7 @@ export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite,
   const attachSub = canEdit && <Sub icon={Paperclip} label={t("attachFile")}>{item("attachUpload", Paperclip, t("uploadFile"))}{item("attachStorage", Paperclip, t("fromStorage"))}</Sub>;
   const templates = canEdit && <div className="my-1 space-y-0 border-t pt-1">{item("applyTemplate", Wand2, t("applyTemplate"))}{item("saveTemplate", Save, t("saveAsTemplate"))}</div>;
   const tabs = <Tabs value={scope} onValueChange={setScope}>
-    <TabsList compact className={cn("grid w-full grid-cols-2", drawer && "mx-4 h-auto w-[calc(100%-2rem)] [&_[role=tab]]:min-h-11")}><TabsTrigger value="doc">{t("entireDoc")}</TabsTrigger><TabsTrigger value="page">{t("thisPage")}</TabsTrigger></TabsList>
+    <TabsList className={cn("grid w-full grid-cols-2", drawer && "mx-4 h-auto w-[calc(100%-2rem)] [&_[role=tab]]:min-h-11")}><TabsTrigger value="doc">{t("entireDoc")}</TabsTrigger><TabsTrigger value="page">{t("thisPage")}</TabsTrigger></TabsList>
     <TabsContent value="doc" className="mt-2 flex flex-col">
       {shareExport("doc")}
       {canEdit && item("renameDoc", Pencil, t("rename"))}

@@ -120,7 +120,7 @@ export function LiveStream({ slug, event, others, notes, pageHref, comments, pra
 
         <div className="min-w-0 space-y-4 lg:col-span-1 lg:space-y-6">
           <Tabs value={wall || tab !== "wall" ? tab : "comments"} onValueChange={(value) => setTab(value as "comments" | "notes" | "wall")} className="min-w-0 gap-4">
-            <TabsList compact aria-label={t("panels")} className={wall ? "max-lg:h-auto! max-lg:w-full max-lg:[&_[role=tab]]:min-h-11" : "max-lg:hidden"}>
+            <TabsList aria-label={t("panels")} className={wall ? "max-lg:h-auto! max-lg:w-full max-lg:[&_[role=tab]]:min-h-11" : "max-lg:hidden"}>
               <TabsTrigger value="comments">{t("comments.title")}</TabsTrigger>
               <TabsTrigger value="notes" className="max-lg:hidden">{t("notes.title")}</TabsTrigger>
               {wall && <TabsTrigger value="wall">{t("wall.title")}</TabsTrigger>}

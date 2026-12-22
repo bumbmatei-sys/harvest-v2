@@ -1,4 +1,5 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/page.tsx; code written for Harvest, no kit code copied. Centred feed of post cards (max-w-2xl) on a sunken page surface; categories as chips above the feed and the composer card at the top in place of the kit left column; the stories row and right-hand suggestions are not used. */
+import { ChipRow } from "@/components/discover/discover-chips";
 import { communityPostLink } from "@/lib/site-address";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -77,10 +78,8 @@ export default async function ForumPage({ params, searchParams }: Props) {
         <div className="min-w-0 flex-1">
           <CategoryPills label={t("categories")} hostsOnlyLabel={t("hostsOnly")} categories={chips.map((c) => ({ key: c.id ?? "all", label: c.name, emoji: c.emoji, hostsOnly: c.hostsOnly, href: href({ category: c.id }), active: category === c.id }))} />
         </div>
-        <nav aria-label={t("sort")} className="flex shrink-0 gap-1 self-start rounded-full border bg-card p-1 sm:self-auto">
-          {(["new", "best"] as const).map((s) => <Link key={s} href={href({ sort: s })} aria-current={sort === s ? "page" : undefined} prefetch={false}
-            className={cn("inline-flex min-h-11 items-center rounded-full px-3 text-sm whitespace-nowrap lg:min-h-8", sort === s ? "bg-muted font-medium text-foreground" : "text-foreground/80 hover:bg-muted/60")}>{t(`sorts.${s}`)}</Link>)}
-        </nav>
+        <ChipRow label={t("sort")} labelHidden className="mx-0 shrink-0 self-start px-0 sm:self-auto lg:flex-nowrap"
+          chips={(["new", "best"] as const).map((s) => ({ id: s, label: t(`sorts.${s}`), active: sort === s, href: href({ sort: s }) }))} />
       </div>
       {canPost && <PostComposer key={composeIn ?? "new"} openOn="desktop" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category}
         canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
