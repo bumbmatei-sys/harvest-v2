@@ -54,7 +54,7 @@ describe("campaign wizard database shape", () => {
       has_table_privilege('public','campaign_drafts','SELECT') as public_read`);
     expect(grants.rows).toEqual([{ draft_delete: false, draft_update: false, assignment_update: false, campaign_update: false, public_read: false }]);
     const columns = await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaigns' and privilege_type='UPDATE' order by 1");
-    expect(columns.rows.map((r) => r.column_name)).toEqual(["status", "updated_at"]);
+    expect(columns.rows.map((r) => r.column_name)).toEqual(["archived_at", "status", "updated_at"]); // archived_at: 0284, owners and admins
     expect((await fixture.admin.query("select has_table_privilege('harvest_app','campaign_files','DELETE') as d, has_table_privilege('harvest_app','campaign_files','UPDATE') as u, has_table_privilege('public','campaign_files','SELECT') as p")).rows)
       .toEqual([{ d: false, u: false, p: false }]);
     expect((await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaign_files' and privilege_type='UPDATE' order by 1")).rows.map((r) => r.column_name)).toEqual(["retired_at", "status"]);

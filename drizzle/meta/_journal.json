@@ -1919,6 +1919,13 @@
       "when": 1797979882904,
       "tag": "0295_campaign_links",
       "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1797979883904,
+      "tag": "0307_campaign_archive",
+      "breakpoints": true
     }
   ]
 }

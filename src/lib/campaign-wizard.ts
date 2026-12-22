@@ -89,6 +89,7 @@ export const versionInput = z.object({ version: z.number().int().min(1) }).stric
 export const createDraftInput = z.object({ type: z.enum(campaignTypes).nullish().transform((value) => value ?? null) }).strict();
 export const draftClientKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9._:-]+$/);
 export const campaignStatusInput = z.object({ status: z.enum(["draft", "active"]) }).strict();
+export const campaignArchiveInput = z.object({ archived: z.boolean() }).strict();
 
 export type DraftSnapshot = {
   type: typeof campaignTypes[number] | null; name: string | null; country: string | null; cityRegion: string | null;
