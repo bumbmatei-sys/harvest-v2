@@ -4,7 +4,8 @@ ALTER TABLE "ministry_locations" ADD CONSTRAINT "ministry_location_services" CHE
 ALTER TABLE "ministry_profile_fields" ADD CONSTRAINT "ministry_profile_field_name" CHECK ("ministry_profile_fields"."field" in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes','pastor'));
 --> statement-breakpoint
 -- The directory card and the church page give out the pastor's name and the services (day, time, name) with the same public-only rules as the
--- rest; the free service-time lines stay. The page also says whether there is a public cover.
+-- rest; the free service-time lines stay. The page also says whether there is a public cover, carries the church's time zone and the public pin
+-- (for the directions link).
 CREATE OR REPLACE FUNCTION public.church_directory_card(p_tenant uuid) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
   SELECT jsonb_build_object('ministryId', e.tenant_id, 'name', n.value #>> '{}',
@@ -48,11 +49,15 @@ BEGIN
     SELECT f.value #>> '{}' INTO ministry FROM public.ministry_profile_fields f WHERE f.tenant_id = p_tenant AND f.field = 'name' AND f.visibility = 'public';
     SELECT jsonb_build_object('ministryId', p_tenant, 'name', coalesce(ministry, w.name), 'listed', listed, 'home', home, 'belongs', belongs,
       'hasLogo', published AND EXISTS (SELECT FROM public.ministry_profile_fields f WHERE f.tenant_id = p_tenant AND f.field = 'logo' AND f.visibility = 'public'),
+      -- Shift times are the church's own, whatever the visitor's device says.
+      'timeZone', w.time_zone,
       'hasCover', published AND EXISTS (SELECT FROM public.ministry_profile_fields f WHERE f.tenant_id = p_tenant AND f.field = 'cover' AND f.visibility = 'public'),
       'fields', CASE WHEN published THEN coalesce((SELECT jsonb_object_agg(f.field, f.value) FROM public.ministry_profile_fields f
         WHERE f.tenant_id = p_tenant AND f.visibility = 'public' AND f.field IN ('description','tradition','website','email','phone','socialLinks','serviceTimes','pastor')), '{}') ELSE '{}' END,
       'locations', CASE WHEN published THEN coalesce((SELECT jsonb_agg(jsonb_build_object('name', l.name, 'address1', l.address1, 'address2', l.address2,
-        'city', l.city, 'region', l.region, 'postalCode', l.postal_code, 'country', l.country, 'serviceTimes', l.service_times, 'services', l.services) ORDER BY l.is_primary DESC, l.name, l.id)
+        'city', l.city, 'region', l.region, 'postalCode', l.postal_code, 'country', l.country, 'serviceTimes', l.service_times, 'services', l.services,
+        -- The pin goes into the directions link and is never written out; one waiting to be checked is not given.
+        'latitude', CASE WHEN NOT l.pin_check THEN l.latitude END, 'longitude', CASE WHEN NOT l.pin_check THEN l.longitude END) ORDER BY l.is_primary DESC, l.name, l.id)
         FROM public.ministry_locations l WHERE l.tenant_id = p_tenant AND l.visibility = 'public'), '[]') ELSE '[]' END)
     INTO result FROM public.workspaces w WHERE w.tenant_id = p_tenant;
   END IF;

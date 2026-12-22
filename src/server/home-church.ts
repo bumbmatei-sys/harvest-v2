@@ -13,9 +13,9 @@ import { publicMinistryEvents } from "./public-events";
 import { withTenant, withUser } from "./tenancy";
 
 export type ChurchPageCard = {
-  ministryId: string; name: string; listed: boolean; home: boolean; belongs: boolean; hasLogo: boolean; hasCover: boolean;
+  ministryId: string; name: string; listed: boolean; home: boolean; belongs: boolean; hasLogo: boolean; hasCover: boolean; timeZone: string;
   fields: Record<string, unknown>;
-  locations: { name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string; serviceTimes: string[]; services: Service[] }[];
+  locations: { name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string; serviceTimes: string[]; services: Service[]; latitude: number | null; longitude: number | null }[];
 };
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const logo = (card: ChurchPageCard) => card.hasLogo ? `/api/public/ministries/${card.ministryId}/profile/images/logo` : null;

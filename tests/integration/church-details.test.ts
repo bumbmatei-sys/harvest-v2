@@ -39,6 +39,15 @@ it("shows the pastor and the services of public venues on the card, the church p
   }
   expect(JSON.stringify(seen)).not.toContain("Staff only hour");
   expect(seen.page.hasCover).toBe(false);
+  expect(seen.page.timeZone).toBe("UTC");
+});
+
+it("gives the page the public pin for directions, and none while it waits to be checked", async () => {
+  await f.admin.query("update ministry_locations set latitude = 10.5, longitude = 20.25 where tenant_id = $1", [tenant]);
+  const pins = async () => (await churchPage(f.db, person, tenant)).church.locations.map(({ latitude, longitude }) => [latitude, longitude]);
+  expect(await pins()).toEqual([[10.5, 20.25]]);
+  await f.admin.query("update ministry_locations set pin_check = true where tenant_id = $1", [tenant]);
+  expect(await pins()).toEqual([[null, null]]);
 });
 
 it("keeps stored services when a save leaves them out", async () => {
