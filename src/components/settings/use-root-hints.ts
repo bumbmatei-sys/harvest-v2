@@ -1,0 +1,29 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRequest } from "@/hooks/use-request";
+import type { MinistryPageRead } from "@/lib/ministry-page";
+import type { PlanUsageView } from "@/lib/plan-usage";
+
+export type RootHints = { members?: number; handle?: string; logo?: string | null; plan?: PlanUsageView["plan"]; linked?: number; calendar?: boolean; ministries?: number };
+/** What each Settings row needs: only the rows on screen are asked about, and a refused or failed read just leaves that row without a value. */
+export type RootHintNeeds = { tenantId?: string; members?: boolean; handle?: boolean; page?: boolean; plan?: boolean; connections?: boolean; calendar?: boolean; ministries?: boolean };
+
+/** The muted values at the end of the phone Settings rows and on the card above them, read from the same routes their screens use. */
+export function useRootHints({ tenantId, members, handle, page, plan, connections, calendar, ministries }: RootHintNeeds): RootHints {
+  const request = useRequest(), [hints, setHints] = useState<RootHints>({});
+  useEffect(() => {
+    let live = true;
+    const put = (next: RootHints) => { if (live) setHints((current) => ({ ...current, ...next })); };
+    const get = async <T,>(path: string, pick: (data: T) => RootHints) => { const result = await request<T>(path, { method: "GET" }); if (result.ok) put(pick(result.data)); };
+    const base = `/api/workspaces/${tenantId}`;
+    if (tenantId && members) void get<unknown[]>(`${base}/access`, (list) => ({ members: list.length }));
+    if (tenantId && handle) void get<{ handle: string }>(`${base}/link-in-bio`, (data) => ({ handle: data.handle }));
+    if (tenantId && page) void get<MinistryPageRead>(`${base}/profile`, (read) => ({ logo: typeof read.fields.logo === "string" ? `${read.fields.logo}?v=${read.version}` : null }));
+    if (tenantId && plan) void get<PlanUsageView>(`${base}/plan`, (usage) => ({ plan: usage.plan }));
+    if (tenantId && connections) void get<{ connections: unknown[] }>(`${base}/social/connections`, (data) => ({ linked: data.connections.length }));
+    if (calendar) void get<{ active: boolean }>("/api/account/community-calendar", (state) => ({ calendar: state.active }));
+    if (ministries) void get<unknown[]>("/api/workspaces", (list) => ({ ministries: list.length }));
+    return () => { live = false; };
+  }, [tenantId, members, handle, page, plan, connections, calendar, ministries, request]);
+  return hints;
+}

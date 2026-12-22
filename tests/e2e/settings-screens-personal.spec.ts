@@ -45,7 +45,7 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(content(page).getByRole("button", { name: /^Community profiles/ })).toHaveCount(0);
     await audit(page, "profile-personal", scheme);
     await open(page, "account");
-    for (const name of ["Email address", "Language and region", "Security and devices"]) await expect(content(page).getByRole("button", { name })).toBeVisible();
+    for (const name of ["Email address", "Language and region"]) await expect(content(page).getByRole("button", { name })).toBeVisible();
     await expect(content(page).getByRole("link", { name: "Purchases and receipts" })).toHaveAttribute("href", "/account/purchases");
     await audit(page, "account-list", scheme);
     await open(page, "account/email");

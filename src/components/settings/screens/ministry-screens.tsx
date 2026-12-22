@@ -22,7 +22,7 @@ import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
-import { blankLocation, draftKey, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { blankLocation, draftKey, ministryPageLimits, pageIssues, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -331,14 +331,15 @@ export function MinistrySocialScreen({ ministry }: { ministry: MinistryShell }) 
     const next = !url ? items.filter((_, index) => index !== at) : at < 0 ? [...items, { key: draftKey(), label, url }] : items.map((link, index) => index === at ? { ...link, url } : link);
     return { ...d, socialLinks: { ...d.socialLinks, items: next } };
   });
-  const full = links.length >= ministryPageLimits.socialLinks;
+  const full = links.length >= ministryPageLimits.socialLinks, issues = pageIssues(draft, 0);
   return <div className="max-w-xl" data-settings-screen="ministry/social">
     {conflict && <Problem reload={page.reload} conflict />}
     <p className="st-intro">{t("social.intro")}</p>
     <FieldCard title={t("social.profiles")}>
       {[...socialNetworks, ...extras].map((label) => <CardField key={label} label={label === "Website" ? t("social.other") : label}>{(id) => {
-        const link = links.find((item) => item.label === label);
-        return <Input id={id} type="url" dir="ltr" value={link?.url ?? ""} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} disabled={!link && full} onChange={(event) => set(label, event.target.value)} onBlur={page.flush} />;
+        const link = links.find((item) => item.label === label), at = link ? links.indexOf(link) : -1, invalid = issues.some((issue) => issue.at === `socialLinks.${at}.url`);
+        return <><Input id={id} type="url" dir="ltr" value={link?.url ?? ""} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} disabled={!link && full} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-problem` : undefined} onChange={(event) => set(label, event.target.value)} onBlur={page.flush} />
+          {invalid && <p id={`${id}-problem`} role="status" className="text-xs text-destructive">{t("social.httpsOnly")}</p>}</>;
       }}</CardField>)}
     </FieldCard>
     <SettingsList groups={[{ id: "visibility", label: t("social.visibility"), rows: [{ id: "show", kind: "switch", plain: true, icon: Eye, label: t("social.show"), disabled: links.length === 0, checked: draft.socialLinks.visibility === "public",

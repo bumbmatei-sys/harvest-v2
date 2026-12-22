@@ -145,6 +145,9 @@ test("social media links save by themselves, keep other labels, and the details 
     fields: { socialLinks: { value: [{ label: "Podcast", url: "https://example.org/podcast" }], visibility: "staff" } } } })).status()).toBe(200);
   await open(page, tenant, "ministry/social");
   await expect(content(page).getByLabel("Podcast")).toHaveValue("https://example.org/podcast");
+  await content(page).getByLabel("Facebook").fill("http://facebook.com/grace");
+  await expect(content(page).getByText("The address must start with https://.")).toBeVisible();
+  await content(page).getByLabel("Facebook").fill("");
   await content(page).getByLabel("Instagram").fill("https://instagram.com/grace");
   await content(page).getByRole("switch", { name: "Show social links on public page" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Podcast", url: "https://example.org/podcast" }, { label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" });
