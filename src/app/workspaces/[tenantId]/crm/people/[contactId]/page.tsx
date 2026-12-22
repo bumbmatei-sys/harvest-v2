@@ -34,6 +34,7 @@ import { ContactFields, ContactNotes } from "@/components/crm/contact-fields";
 import { StaleNotice } from "@/components/crm/stale-notice";
 import { initials } from "@/components/crm/format";
 import { MergeDialog } from "@/components/crm/merge-dialog";
+import { PersonPhoneActions } from "@/components/crm/person-phone-actions";
 import { PossibleDuplicates } from "@/components/crm/possible-duplicates";
 import { CustomFields } from "@/components/crm/custom-fields";
 import { DealForm } from "@/components/crm/deals/deal-form";
@@ -93,6 +94,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
         {can(workspace.role, "contacts:merge") && <div data-record-overview className="phone-page:w-full phone-page:[&>*]:w-full"><MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} /></div>}
       </RecordHeader>
       <PhoneContactActions email={value("email")} phone={value("phone")} note={can(workspace.role, "notes:write")} />
+      <PersonPhoneActions tenantId={tenantId} person={{ id: contact.id, label: contact.name }} followUp={can(workspace.role, "tasks:write")} gift={fundraisingEnabled() && can(workspace.role, "giving:record")} />
       <RecordPhoneTabBar label={t("recordSections")} tabs={tabs} />
       {!writable && <Alert><AlertDescription>{t("viewOnlyRecord")}</AlertDescription></Alert>}
       <StaleNotice />
