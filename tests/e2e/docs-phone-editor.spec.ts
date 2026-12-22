@@ -31,6 +31,51 @@ async function targets(page: Page, scope: string) {
   expect(small).toEqual([]);
 }
 
+test("the phone keyboard row: a pressed button looks pressed, the link box keeps off the edges, a link without a selection, a bold list", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tenant = await workspace(page);
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "Row checks" })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
+  const keys = page.locator("[data-docs-keyboard-bar]");
+  await page.locator(".ProseMirror").click();
+  // A pressed button looks pressed, not only reads so.
+  const bold = keys.getByRole("button", { name: "Bold", exact: true }), italic = keys.getByRole("button", { name: "Italic", exact: true });
+  const fill = (button: typeof bold) => button.evaluate((node) => getComputedStyle(node).backgroundColor);
+  await bold.click();
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => fill(bold)).not.toBe(await fill(italic));
+  await bold.click();
+  // The link field stays 16px off the screen's edges, at the narrowest phone too.
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.locator(".ProseMirror p").first().click();
+    await keys.getByRole("button", { name: "Link", exact: true }).scrollIntoViewIfNeeded();
+    await keys.getByRole("button", { name: "Link", exact: true }).click();
+    await page.getByRole("textbox", { name: "Link address" }).fill("example.org");
+    await expect(keys).toBeVisible();
+    const box = (await page.locator("[data-docs-link]").boundingBox())!;
+    expect(box.x, `link box at ${width}`).toBeGreaterThanOrEqual(15);
+    expect(box.x + box.width, `link box at ${width}`).toBeLessThanOrEqual(width - 15);
+    await page.keyboard.press("Escape");
+    await expect(keys).toBeVisible();
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  // With nothing selected the address is the linked text; Bold chosen on an empty line survives turning it into a list.
+  await page.locator(".ProseMirror p").first().click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await keys.getByRole("button", { name: "Link", exact: true }).click();
+  await page.getByRole("textbox", { name: "Link address" }).fill("example.org");
+  await page.getByRole("textbox", { name: "Link address" }).press("Enter");
+  await expect(page.locator('.ProseMirror a[href*="example.org"]')).toHaveText("example.org");
+  await page.keyboard.press("Enter");
+  await bold.click();
+  await keys.getByRole("button", { name: "Bulleted list", exact: true }).click();
+  await page.keyboard.type("Bring bread");
+  await expect(page.locator(".ProseMirror li strong")).toHaveText("Bring bread");
+});
+
 test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard toolbar and insert drawer; desktop Share / Export", async ({ page }) => {
   test.setTimeout(600000);
   if (shots) await mkdir(shots, { recursive: true });
@@ -134,11 +179,6 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await expect(keys.getByRole("button", { name: "Picture", exact: true })).toHaveCount(0);
     // The whole formatting row, in one line that scrolls inside itself; the link field keeps the row open while it is typed in.
     for (const name of ["Bold", "Italic", "Link", "Bulleted list", "Numbered list", "Checklist", "Block quote"]) await expect(keys.getByRole("button", { name, exact: true })).toHaveCount(1);
-    await keys.getByRole("button", { name: "Link", exact: true }).click();
-    await page.getByRole("textbox", { name: "Link address" }).fill("example.org");
-    await expect(keys).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(keys).toBeVisible();
     await keys.getByRole("button", { name: "Insert" }).click();
     const insert = page.getByRole("dialog", { name: "Insert" });
     for (const group of ["Attachments", "Text", "Lists", "Rich blocks", "Media"]) await expect(insert.getByText(group, { exact: true })).toBeVisible();
