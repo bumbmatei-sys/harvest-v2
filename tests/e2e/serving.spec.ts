@@ -51,6 +51,7 @@ test("an invited person accepts and looks after only their own serving", async (
     // "Don't invite me again" asks first.
     await card.getByRole("button", { name: "Actions for Welcome team" }).click();
     await helper.getByRole("menuitem", { name: "Don't invite me again" }).click();
+    await views(helper, "block");
     await helper.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
     await expect(card).toBeVisible();
     await helper.setViewportSize({ width: 390, height: 844 });
