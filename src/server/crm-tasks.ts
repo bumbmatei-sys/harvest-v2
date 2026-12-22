@@ -7,7 +7,7 @@ import { auditLogs, companies, contacts, crmNotes, crmNotificationPreferences, c
 import { uuidInput } from "../lib/contact-input";
 import {
   BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskMove, taskPatch,
-  zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskBoardQuery, type TaskCalendarQuery, type TaskInput, type TaskMove, type TaskPatch, type TaskQuery, type TaskRepeat, type TaskStatus,
+  zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskBoardQuery, type TaskCalendarQuery, type TaskInput, type TaskMove, type TaskPatch, type TaskQuery, type TaskRepeat, type TaskStatus, taskUndoCompletion, type TaskUndoCompletion,
 } from "../lib/crm-tasks";
 import { likePattern } from "./crm-filters";
 import { emitCrmEvent } from "./crm-events";
@@ -310,6 +310,34 @@ export function updateTask(db: Database, userId: string, workspace: string, task
   const { version, archived, subtasks, ...input } = parsed.data;
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", (tx, tenantId, _role, access) =>
     applyTaskChange(tx, userId, tenantId, access, id, version, input, archived, subtasks));
+}
+
+/**
+ * Undo of a completion, in one transaction: the next occurrence a repeating task made is deleted (archived) and the task goes back to the status
+ * it had. The series allows one open task, so the order is that; a refusal of either change rolls both back. A next occurrence that someone has
+ * changed, completed or deleted since is left alone and the Undo is refused.
+ */
+export function undoCompletion(db: Database, userId: string, workspace: string, task: string, data: TaskUndoCompletion) {
+  const id = uuidInput.parse(task);
+  const parsed = taskUndoCompletion.safeParse(data);
+  if (!parsed.success) throw invalidTask();
+  const { status, version, nextTaskId } = parsed.data;
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
+    const [done] = await tx.select({ status: crmTasks.status, version: crmTasks.version, seriesId: crmTasks.seriesId }).from(crmTasks)
+      .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+    if (!done) throw missingTask();
+    if (done.version !== version || done.status !== "done") throw stale();
+    if (nextTaskId) {
+      const [next] = await tx.select({ status: crmTasks.status, version: crmTasks.version, seriesId: crmTasks.seriesId, archivedAt: crmTasks.archivedAt }).from(crmTasks)
+        .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, nextTaskId))).for("update");
+      // Version 1 and open: nobody has touched the occurrence since the completion made it.
+      if (nextTaskId === id || !next || !done.seriesId || next.seriesId !== done.seriesId || next.version !== 1 || next.status !== "open" || next.archivedAt) {
+        throw new AccessError(409, message("Errors.theNextTaskHasChanged"), { reason: "next_changed" });
+      }
+      await applyTaskChange(tx, userId, tenantId, access, nextTaskId, 1, {}, true, undefined);
+    }
+    return applyTaskChange(tx, userId, tenantId, access, id, version, { status }, undefined, undefined);
+  });
 }
 
 /**
