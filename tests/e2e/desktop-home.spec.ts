@@ -1,5 +1,7 @@
 import { mkdir } from "node:fs/promises";
+import { Client } from "pg";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -45,10 +47,19 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
     await expect(rail.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   await expect(rail.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(rail.getByRole("link", { name: "Serving", exact: true })).toHaveCount(0);
+  await expect(rail.locator("[data-rail-sign-out]")).toBeVisible();
+  await expect(page.locator("main").getByRole("button", { name: "Sign out" })).toHaveCount(0);
+  await expect(page.locator("main").getByRole("link", { name: "Continue to free resources" })).toHaveCount(0);
+  // The church row stands beside the verse, and the two are the same height.
+  const verseBox = (await home.locator("[data-home-verse]").boundingBox())!, side = (await home.locator("[data-home-side]").boundingBox())!;
+  expect(Math.abs(verseBox.height - side.height)).toBeLessThanOrEqual(2);
+  expect(side.x).toBeGreaterThan(verseBox.x + verseBox.width);
   await audit(page, "desktop-home-empty");
 
   // Customize Home works at this width too.
-  await home.getByRole("button", { name: "Customize Home" }).last().click();
+  // Greeting first, then Customize beside the bell; nothing left over at the foot; sign out sits under the profile.
+  // The words one, beside the bell (the other is the Favorites group's +).
+  await page.locator("[data-personal-home]").getByRole("button", { name: "Customize Home" }).filter({ visible: true, hasText: "Customize Home" }).click();
   const sheet = page.getByRole("dialog", { name: "Customize Home" });
   await sheet.locator('[data-home-customize-app="calendar"]').click();
   await sheet.getByRole("button", { name: "Done" }).click();
@@ -62,8 +73,31 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   const slotId = (await (await page.request.post(api, { headers, data: { action: "slot", roleId, title: "Sunday welcome", needed: 2, startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString() } })).json()).id as string;
   const userId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
   expect((await page.request.post(api, { headers, data: { action: "assign", slotId, userId } })).ok()).toBe(true);
+  // And a course, a community, an event and a saved item, all made up.
+  const stamp = randomUUID().slice(0, 8), catalog = `/api/workspaces/${tenant}/catalog`, communities = `/api/workspaces/${tenant}/communities`;
+  const community = (await (await page.request.post(communities, { headers, data: { name: "Young Adults", slug: `home-${stamp}` } })).json()) as { id: string; version: number };
+  const settings = (await (await page.request.patch(`${communities}/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json()) as { version: number };
+  expect((await page.request.post(`${communities}/${community.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
+  expect((await page.request.post(`/api/communities/home-${stamp}/join`, { headers, data: { rulesVersion: 0, adult: true } })).ok()).toBe(true);
+  const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Start here" }] }] };
+  const course = (await (await page.request.post(catalog, { headers, data: { kind: "course", slug: `walk-${stamp}`, title: "Walking with God", visibility: "unlisted", sections: [{ title: "Week one", lessons: [{ title: "Prayer", body, published: true }] }] } })).json()) as { id: string; version: number };
+  expect((await page.request.put(`${catalog}/${course.id}/state`, { headers, data: { version: course.version, state: "published" } })).ok()).toBe(true);
+  expect((await page.request.post(`/api/catalog/walk-${stamp}/enrolment`, { headers })).ok()).toBe(true);
+  const eventId = randomUUID(), starts = Date.now() + 2 * 86_400_000;
+  expect((await page.request.put(`/api/workspaces/${tenant}/events/${eventId}`, { headers, data: { version: 0, title: "Sunday gathering", description: "", timeZone: "UTC", capacity: null, reminderMinutes: null,
+    joinUrl: "https://meet.example.test/sunday", startsAt: new Date(starts).toISOString(), endsAt: new Date(starts + 3_600_000).toISOString() } })).ok()).toBe(true);
+  const db = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await db.connect();
+  try { await db.query("insert into community_event_links(tenant_id,event_id,community_id) values ($1,$2,$3) on conflict do nothing", [tenant, eventId, community.id]); } finally { await db.end(); }
+  expect((await page.request.patch(`/api/workspaces/${tenant}/events/${eventId}`, { headers, data: { action: "publish", version: 1 } })).ok()).toBe(true);
+  const prayer = (await (await page.request.post("/api/account/prayers", { headers, data: { action: "create", title: "Peace for family", body: "" } })).json()) as { id: string };
+  expect((await page.request.post("/api/account/pins", { headers, data: { itemType: "prayer", itemId: prayer.id } })).ok()).toBe(true);
   await page.goto("/account/welcome");
   await expect(home.locator("[data-home-serving] a")).toContainText("Welcome team");
+  await expect(home.locator('[data-home-group="myCommunities"]')).toContainText("Young Adults");
+  await expect(home.locator("[data-home-continue]")).toBeVisible();
+  await expect(home.locator('[data-home-group="upcomingEvents"]')).toContainText("Sunday gathering");
+  await expect(home.locator('[data-home-group="recentlySaved"]')).toContainText("Peace for family");
   await audit(page, "desktop-home-filled");
   await rail.getByRole("link", { name: "Serving", exact: true }).click();
   await expect(page).toHaveURL(/\/account\/serving$/);

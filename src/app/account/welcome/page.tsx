@@ -35,6 +35,7 @@ import { PersonalSignOut } from "@/components/connect/personal-sign-out";
 import { BlockHeading } from "@/components/home/block-heading";
 import { CommunityRows } from "@/components/home/community-rows";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
+import { CustomizeHomeButton } from "@/components/home/customize-home-button";
 import { HomeEmptyCard } from "@/components/home/home-focus";
 import { VerseOfTheDayCard } from "@/components/home/verse-of-the-day-card";
 import { verseOfTheDay } from "@/server/verse-of-the-day";
@@ -83,12 +84,11 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  const hasExtras=profile.onboarding==="skipped"||source!=="/resources/start";
  // The unified app: one Home for both widths, inside the member shell on desktop (founder, 22 Dec 2026: the desktop follows the phone).
  if(phone.unified){
-  const greet=await getTranslations("PersonalHome"),first=profile.name.trim().split(/\s+/)[0]??"";
-  const account=<div className="flex flex-wrap items-center gap-2 border-t pt-4"><Button asChild variant="ghost" className="min-h-11"><Link href="/resources/start" prefetch={false}>{t("resources")}</Link></Button>{!owns&&<Button asChild variant="ghost" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}<PersonalSignOut/></div>;
+  // What applies to this person only, as one row at the top on desktop (the phone keeps them in its account menu and at the end of Home).
+  const applies=hasExtras||!owns?<>{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="outline" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}</>:null;
   return <DiscoverFrame signedIn tab="home" brand={t("personalBrand")} phoneHeader={<FreePhoneHeader {...phone}/>} headerClassName={freePhoneHeaderClass(phone.unified)}
    mainClassName={`pt-4 pb-10 lg:py-8 ${phoneDockPadding}`} after={<FreePhoneDock {...phone}/>}>
-   {await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving,
-    desktop:[{id:"personalGreeting",on:"desktop",node:<HomeGreeting title={first?greet("greeting",{name:first}):greet("greetingNoName")} description={greet("greetingLine")} bell={{href:"/account/notifications",label:greet("bell"),unread:0}}/>},{id:"account",on:"desktop",node:account}]})}
+   {await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving,desktop:{applies}})}
   </DiscoverFrame>;
  }
  return <PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame>;
@@ -107,7 +107,7 @@ async function nextServing(db:ReturnType<typeof getDb>,userId:string){
 }
 
 /** The phone Home's blocks. A section always shows, empty or not (founder rule, 4 Dec 2026); a module that is switched off leaves its block out. */
-async function personalHome({userId,name,title,extras,hasExtras,phone,serving,desktop=[]}:{/** Blocks drawn only from 1024px (the unified Home's greeting and account actions). */ desktop?:HomeBlock[];userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean;phone:FreePhoneProps;serving:{line:string}|null}){
+async function personalHome({userId,name,title,extras,hasExtras,phone,serving,desktop}:{/** Set for the unified Home, which is drawn at both widths: what desktop adds above it. */ desktop?:{applies:React.ReactNode};userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean;phone:FreePhoneProps;serving:{line:string}|null}){
  const db=getDb(),t=await getTranslations("PersonalHome"),now=serverNow();
  const catalog=freeCatalogEnabled();
  const [joined,courses]=await Promise.all([joinedCommunities(db,userId),catalog?listMyLearning(db,userId):null]);
@@ -175,9 +175,21 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const model=resolveCompactPhone({mode:"personal",nav,search});
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
-  const kept=blocks.filter((block)=>block.id==="extras").map((block)=>desktop.length?{...block,on:"both" as const}:block);
-  kept.unshift({id:"home-body",on:desktop.length?"both":"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?null:undefined} serving={serving}/>});
-  return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} titleHidden blocks={[...kept,...desktop]}/></div>;
+  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?null:undefined} serving={serving}/>;
+  if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:body},...blocks.filter((block)=>block.id==="extras")]}/></div>;
+  // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
+  const hello=await getTranslations("PersonalHome");
+  return <div data-personal-home="" data-unified-phone="" className="flex flex-col gap-4">
+   <h1 className="sr-only">{title}</h1>
+   <div className="hidden items-center gap-2 lg:flex">
+    <div className="min-w-0 flex-1"><HomeGreeting title={first?hello("greeting",{name:first}):hello("greetingNoName")} description={hello("greetingLine")}
+     bell={{href:"/account/notifications",label:notices.unread?hello("bellUnread",{count:notices.unread}):hello("bell"),unread:notices.unread}}/></div>
+    <CustomizeHomeButton/>
+   </div>
+   {desktop.applies&&<div data-home-applies="" className="hidden flex-wrap gap-2 lg:flex">{desktop.applies}</div>}
+   <section data-home-block="home-body" className="min-w-0">{body}</section>
+   {hasExtras&&<section data-home-block="extras" className="lg:hidden">{extras}</section>}
+  </div>;
  }
  return <div data-personal-home="" data-unified-phone={unifiedNavEnabled()?"":undefined}><HomeDashboard title={title} blocks={blocks}/></div>;
 }
