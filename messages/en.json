@@ -6629,11 +6629,12 @@
         "showOnPageDetail": "Only share a public gathering location.",
         "primaryTag": "Primary location",
         "makePrimary": "Make primary location",
-        "primaryUpdated": "Primary location updated",
         "remove": "Remove location",
         "removeTitle": "Remove location?",
         "removeDescription": "This location will be removed from your ministry page.",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "missingField": "{field} is required.",
+        "wrongField": "Check {field}."
       },
       "screens": {
         "public": "Public identity",

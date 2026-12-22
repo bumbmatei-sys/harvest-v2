@@ -64,11 +64,14 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     }
     return true;
   });
+  // Set after dropping a location that was never stored: nothing changed there, so the screen claims nothing until the next edit.
+  const [quiet, setQuiet] = useState(false);
   const edit = useCallback((change: (draft: MinistryPageDraft) => MinistryPageDraft, immediate = false) => {
     const current = draftRef.current;
     if (!current) return;
     const next = change(current);
     draftRef.current = next;
+    setQuiet(false);
     setState((s) => s.status === "ready" ? { ...s, draft: next } : s);
     auto.schedule(next);
     if (immediate) auto.flush();
@@ -79,13 +82,19 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     edit((d) => ({ ...d, images: { ...d.images, [field]: { ...d.images[field], ...patch } } }), true);
     if (url !== undefined) setState((s) => s.status === "ready" ? { ...s, imageUrls: { ...s.imageUrls, [field]: url } } : s);
   }, [edit]);
-  /** Leaving a location unfinished gives up what was typed: a new one goes, a stored one reads as it is stored. */
+  /**
+   * Leaving a location unfinished gives up what was typed: a new one goes, a stored one reads as it is stored. Nothing is sent for it (what is stored already
+   * reads so: saves hold an unfinished location back).
+   */
   const discardLocation = useCallback((key: string) => {
-    const read = readRef.current, current = draftRef.current?.locations.find((location) => location.key === key);
-    if (!read || !current || Object.keys(locationIssues(current)).length === 0) return;
-    edit((d) => ({ ...d, locations: holdBackLocations(d.locations, read, key) }), true);
-  }, [edit]);
+    const read = readRef.current, draft = draftRef.current, current = draft?.locations.find((location) => location.key === key);
+    if (!read || !draft || !current || Object.keys(locationIssues(current)).length === 0) return;
+    const next = { ...draft, locations: holdBackLocations(draft.locations, read, key) };
+    draftRef.current = next;
+    setState((s) => s.status === "ready" ? { ...s, draft: next } : s);
+    setQuiet(!current.id);
+  }, []);
   const incomplete = state.status === "ready" && pageIssues(state.draft, state.read.version).length > 0;
   useUnsavedGuard(incomplete || auto.state === "error");
-  return { state, edit, setText, setImage, discardLocation, flush: auto.flush, saving: incomplete ? "incomplete" as const : auto.state, reload: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
+  return { state, edit, setText, setImage, discardLocation, quiet, flush: auto.flush, saving: incomplete ? "incomplete" as const : auto.state, reload: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
 }

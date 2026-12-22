@@ -24,7 +24,7 @@ import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
-import { pageIssues, blankLocation, draftKey, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { locationIssues, pageIssues, blankLocation, draftKey, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -219,6 +219,10 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
   // Leaving a location (after the pop-up asked, where something was unfinished) gives up what was unfinished, so it never stays behind in the list.
   const shown = useRef(item), discard = page.discardLocation;
   useEffect(() => { const left = shown.current; shown.current = item; if (left && left !== item) discard(left); }, [item, discard]);
+  // What is missing or wrong is named at its field after a short pause (an error appearing on blur would move the button being pressed).
+  const open = page.state.status === "ready" ? page.state.draft.locations.find((l) => l.key === item) : undefined;
+  const typed = open ? [open.name, open.country, open.address1, open.address2, open.city, open.region, open.postalCode, ...open.serviceTimes].join("\n") : "", [settled, setSettled] = useState("");
+  useEffect(() => { const timer = setTimeout(() => setSettled(typed), 900); return () => clearTimeout(timer); }, [typed]);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
   const { draft, conflict } = page.state, locations = draft.locations, church = ministry.audience === "church";
@@ -227,9 +231,11 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
   if (item && !current) return <p className="st-note" role="status">{t("notFound")}</p>;
   if (current) {
     const patch = (change: Partial<LocationDraft>) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: d.locations.map((l) => l.key === current.key ? { ...l, ...change } : l) }));
-    const field = (key: "name" | "country" | "address1" | "address2" | "city" | "region" | "postalCode", auto: string) => <CardField key={key} label={t(`fields.${key}`)}>{(id) =>
-      <Input id={id} autoComplete={auto} maxLength={key === "name" ? ministryPageLimits.locationName : key === "country" ? ministryPageLimits.country : key === "city" ? ministryPageLimits.city : key === "region" ? ministryPageLimits.region : key === "postalCode" ? ministryPageLimits.postalCode : ministryPageLimits.address}
-        value={current[key]} onChange={(event) => patch({ [key]: event.target.value })} onBlur={page.flush} />}</CardField>;
+    const issues = typed.trim() && settled === typed ? locationIssues(current) : {};
+    const field = (key: "name" | "country" | "address1" | "address2" | "city" | "region" | "postalCode", auto: string) => <CardField key={key} label={t(`fields.${key}`)}>{(id) => <>
+      <Input id={id} aria-invalid={issues[key] ? true : undefined} aria-describedby={issues[key] ? `${id}-error` : undefined} autoComplete={auto} maxLength={key === "name" ? ministryPageLimits.locationName : key === "country" ? ministryPageLimits.country : key === "city" ? ministryPageLimits.city : key === "region" ? ministryPageLimits.region : key === "postalCode" ? ministryPageLimits.postalCode : ministryPageLimits.address}
+        value={current[key]} onChange={(event) => patch({ [key]: event.target.value })} onBlur={page.flush} />
+      {issues[key] && <FieldError id={`${id}-error`}>{t(issues[key] === "required" ? "missingField" : "wrongField", { field: t(`fields.${key}`) })}</FieldError>}</>}</CardField>;
     return <div className="max-w-xl" data-settings-screen="ministry/location">
       {conflict && <Problem reload={page.reload} conflict />}
       <FieldCard title={t("details")}>{field("name", "organization")}{field("country", "country-name")}{field("address1", "address-line1")}{field("address2", "address-line2")}{field("city", "address-level2")}{field("region", "address-level1")}{field("postalCode", "postal-code")}</FieldCard>
@@ -238,7 +244,7 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
       <SettingsList groups={[{ id: "listing", label: t("listing"), rows: [{ id: "public", kind: "switch", icon: Eye, label: t("showOnPage"), detail: t("showOnPageDetail"), checked: current.visibility === "public", onCheckedChange: (on) => { patch({ visibility: on ? "public" : "staff" }); page.flush(); } }] }]} />
       <div className="st-stack">
         {current.primary ? <span className="st-tag"><Star aria-hidden="true" className="size-3.5" />{t("primaryTag")}</span>
-          : <button type="button" className="st-button" onClick={() => { setLocations(withPrimary(locations, current.key)); notify.success(t("primaryUpdated")); }}>{t("makePrimary")}</button>}
+          : <button type="button" className="st-button" onClick={() => { setLocations(withPrimary(locations, current.key)); }}>{t("makePrimary")}</button>}
         <button type="button" className="st-textbtn st-danger" onClick={() => setRemoving(true)}>{t("remove")}</button>
       </div>
       <SavedStatus state={page.saving} />
@@ -254,7 +260,7 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><MapPin aria-hidden="true" className="size-[22px]" /></span><h3>{t("emptyTitle")}</h3><p>{t("emptyDescription")}</p></div></div>}
     <div className="st-stack"><button type="button" className="st-button" disabled={locations.length >= ministryPageLimits.locations}
       onClick={() => { const added = blankLocation(locations.length === 0); setLocations([...locations, added]); onOpen(`ministry/locations/${added.key}`); }}><Plus aria-hidden="true" className="size-[17px]" />{t("add")}</button></div>
-    <SavedStatus state={page.saving} />
+    {!page.quiet && <SavedStatus state={page.saving} />}
   </div>;
 }
 

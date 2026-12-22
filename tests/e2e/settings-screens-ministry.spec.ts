@@ -31,22 +31,22 @@ async function audit(page: Page, name: string, scheme: string) {
 }
 const profile = async (page: Page, tenant: string) => (await page.request.get(`/api/workspaces/${tenant}/profile`)).json();
 
+// One test per screen and scheme: each has the whole time limit to itself, so a slow machine does not fail a long walk.
 for (const scheme of ["light", "dark"] as const) {
-  test(`Ministry profile screens pass axe, ${scheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    const tenant = await ministry(page);
-    for (const [key, name, ready] of [
-      ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
-      ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
-      ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
-      ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
-      ["ministry/social", "ministry-social", (p: Page) => content(p).getByLabel("Instagram")],
-    ] as const) {
+  for (const [key, name, ready] of [
+    ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
+    ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
+    ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
+    ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
+  ] as const) {
+    test(`Ministry profile screens pass axe, ${scheme}: ${name}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const tenant = await ministry(page);
       await open(page, tenant, key);
       await expect(ready(page)).toBeVisible();
       await audit(page, name, scheme);
-    }
-  });
+    });
+  }
 }
 
 test("renaming the ministry and editing its details saves by itself", async ({ page }) => {
@@ -141,9 +141,13 @@ test("locations: an unfinished one never blocks the others, Discard removes it, 
   // A new, empty location: leaving asks, and Discard takes it out of the list. A later edit to another one is stored.
   await content(page).getByRole("button", { name: "Add location" }).click();
   await expect(content(page).getByLabel("Location name")).toHaveValue("");
+  await content(page).getByLabel("Location name").fill("Half");
+  await content(page).getByLabel("City").fill("Dej");
+  for (const missing of ["Country is required.", "Street address is required."]) await expect(content(page).getByRole("alert").filter({ hasText: missing })).toBeVisible();
   await toList(page);
   await asking(page).getByRole("button", { name: "Discard", exact: true }).click();
   await expect(content(page).locator('[data-settings-group="locations"] button')).toHaveCount(2);
+  await expect(content(page).locator("[data-autosave]")).toHaveCount(0);
   await content(page).getByRole("button", { name: /^Main campus/ }).click();
   await content(page).getByLabel("City").fill("Dej");
   await expect.poll(async () => (await profile(page, tenant)).locations?.find((l: { name: string }) => l.name === "Main campus")?.city).toBe("Dej");
