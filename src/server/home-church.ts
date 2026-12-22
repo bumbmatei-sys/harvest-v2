@@ -1,8 +1,9 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { homeChurches } from "../db/schema";
+import { churchFollows, homeChurches } from "../db/schema";
+import type { Service } from "../lib/ministry-profile";
 import { message } from "../i18n/messages";
 import { churchDirectoryListingEnabled } from "./church-directory";
 import { publicCreatorPage } from "./creator-page";
@@ -12,12 +13,13 @@ import { publicMinistryEvents } from "./public-events";
 import { withTenant, withUser } from "./tenancy";
 
 export type ChurchPageCard = {
-  ministryId: string; name: string; listed: boolean; home: boolean; belongs: boolean; hasLogo: boolean;
+  ministryId: string; name: string; listed: boolean; home: boolean; belongs: boolean; hasLogo: boolean; hasCover: boolean; timeZone: string;
   fields: Record<string, unknown>;
-  locations: { name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string; serviceTimes: string[] }[];
+  locations: { name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string; serviceTimes: string[]; services: Service[]; latitude: number | null; longitude: number | null }[];
 };
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
-const logo = (card: ChurchPageCard) => card.hasLogo ? `/api/public/ministries/${card.ministryId}/profile/images/logo` : null;
+const image = (card: ChurchPageCard, field: "logo" | "cover") => `/api/public/ministries/${card.ministryId}/profile/images/${field}`;
+const logo = (card: ChurchPageCard) => card.hasLogo ? image(card, "logo") : null;
 
 async function card(db: Database, userId: string, tenant: string) {
   const { rows: [row] } = await withUser(db, userId, (tx) => tx.execute<{ v: ChurchPageCard | null }>(sql`select public.church_page(${tenant}::uuid) as v`));
@@ -48,14 +50,15 @@ export async function removeHomeChurch(db: Database, userId: string) {
   return { homeChurch: null };
 }
 
-/** Whether this person has a shift coming up there, and whether they may assign people. Only then does the page show Serving. */
+/** This person's coming shifts there, and whether they may assign people. The page shows Serving only when one of them applies. */
 async function serving(db: Database, userId: string, tenant: string) {
-  const assigned = (await listPersonalServing(db, userId)).some((item) => item.ministryId === tenant && item.status !== "recent");
+  const shifts = (await listPersonalServing(db, userId)).filter((item) => item.ministryId === tenant && item.status !== "recent")
+    .map(({ id, roleName, title, startsAt }) => ({ id, roleName, title, startsAt: startsAt.toISOString() }));
   const canAssign = await withTenant(db, userId, tenant, "volunteers:manage", async () => true).catch((error: unknown) => {
     if (error instanceof AccessError) return false;
     throw error;
   });
-  return { assigned, canAssign };
+  return { shifts, canAssign };
 }
 
 /** Everything the church page shows: the church, what it made public (communities and events) and whether Serving applies to this person. */
@@ -70,5 +73,6 @@ export async function churchPage(db: Database, userId: string, rawTenant: string
     db.execute<{ handle: string | null }>(sql`select public.ministry_address(${tenant.data}::uuid) as handle`).then(({ rows }) => rows[0].handle),
   ]);
   const events = address ? await publicMinistryEvents(db, address).catch(nothing([])) : [];
-  return { church: { ...church, logo: logo(church) }, communities, events, eventsHandle: events.length ? address : null, serving: await serving(db, userId, tenant.data) };
+  const following = (await withUser(db, userId, (tx) => tx.select({ id: churchFollows.tenantId }).from(churchFollows).where(and(eq(churchFollows.userId, userId), eq(churchFollows.tenantId, tenant.data))))).length > 0;
+  return { following, church: { ...church, logo: logo(church), cover: church.hasCover ? image(church, "cover") : null }, communities, events, eventsHandle: events.length ? address : null, serving: await serving(db, userId, tenant.data) };
 }

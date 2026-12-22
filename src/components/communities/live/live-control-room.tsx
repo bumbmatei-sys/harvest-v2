@@ -129,7 +129,7 @@ export function LiveControlRoom({ slug, initial, prayer, memberHref }: { slug: s
   });
 
   return <div className="min-w-0 space-y-4 lg:space-y-6" data-phone-fullscreen="" data-live-control={event.state}>
-    <div className="lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push(memberHref)} /></div>
+    <div className="phone-header-curve phone-header-pin lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push(memberHref)} /></div>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0 space-y-1">
         <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>

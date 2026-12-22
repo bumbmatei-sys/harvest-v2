@@ -328,10 +328,12 @@ export async function setDocProtection(db: Database, user: string, workspace: st
   });
 }
 
-const pagePatch = z.object({ version: z.number().int().positive(), title: pageTitleSchema.optional(), content: z.unknown().optional(), style: pageStyleSchema.optional(), icon: z.string().max(16).nullable().optional(), subtitle: z.string().trim().max(200).optional(), protected: z.boolean().optional() }).strict();
+const pagePatch = z.object({ version: z.number().int().positive(), title: pageTitleSchema.optional(), content: z.unknown().optional(), style: pageStyleSchema.optional(), icon: z.string().max(16).nullable().optional(), subtitle: z.string().trim().max(200).optional(), protected: z.boolean().optional(), overtakes: z.literal([0, 1]).optional() }).strict();
 /**
  * Autosave and settings. `version` is the page version the editor loaded: a stale one is refused with 409 and nothing changes. A protected page is read-only for everyone
  * until the doc's owner or an owner/admin unprotects it (that is the only change accepted while protected).
+ * `overtakes`: the editor sends what is left when its page is closed while a save of its own is still on its way. It holds that save's changes too, so it is
+ * taken whether it arrives first (same version) or second (one version on, written by this same person); anything else is stale.
  */
 export async function updatePage(db: Database, user: string, workspace: string, docId: string, pageId: string, raw: unknown) {
   requireDocsEnabled();
@@ -345,7 +347,9 @@ export async function updatePage(db: Database, user: string, workspace: string, 
     if (rights.pageOnly && input.protected !== undefined) throw denied();
     const [page] = await tx.select().from(docPages).where(and(eq(docPages.tenantId, tenantId), eq(docPages.docId, row.id), eq(docPages.id, id(pageId)))).for("update");
     if (!page) throw new AccessError(404, message("Errors.pageNotFound"));
-    if (page.version !== input.version) throw stale();
+    // The row is locked above, so this compares what the write below replaces.
+    const afterOwn = input.overtakes === 1 && page.version === input.version + 1 && page.updatedBy === user;
+    if (page.version !== input.version && !afterOwn) throw stale();
     const onlyUnprotect = input.protected === false && input.title === undefined && content === undefined && input.style === undefined && input.icon === undefined && input.subtitle === undefined;
     if (page.protected && !onlyUnprotect) throw new AccessError(409, message("Errors.pageProtected"), { reason: "protected" });
     const now = new Date();

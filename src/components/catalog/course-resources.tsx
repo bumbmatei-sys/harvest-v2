@@ -79,7 +79,7 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
       <CardContent className="space-y-3">
         {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
           <Button type="button" variant="outline" className="min-h-11 lg:min-h-8" onClick={() => void load()}>{t("retry")}</Button></AlertDescription></Alert>}
-        {!loaded && !error && <div className="space-y-3" aria-busy="true" aria-label={t("loadingResources")}><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>}
+        {!loaded && !error && <div className="space-y-3" role="status" aria-busy="true" aria-label={t("loadingResources")}><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>}
         {loaded && items.length === 0 && <ResourcesEmpty title={t("noResources")} />}
         {items.length > 0 && <ul aria-label={title}>
           {items.map((file) => {

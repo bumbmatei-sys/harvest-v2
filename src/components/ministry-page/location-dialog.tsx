@@ -79,7 +79,7 @@ export function LocationDialog({ location, onlyLocation, canPin, onClose, onDone
             <span className="flex items-center gap-2"><MapPin aria-hidden="true" />{pinText("row")}</span>
             <span className="text-muted-foreground">{pinText(pinState(draft))}</span>
           </Button>}
-          {pinning && <LazyPinPicker name={draft.name} value={draft.latitude === null || draft.longitude === null ? null : { latitude: draft.latitude, longitude: draft.longitude }}
+          {pinning && <LazyPinPicker name={draft.name} address={draft} value={draft.latitude === null || draft.longitude === null ? null : { latitude: draft.latitude, longitude: draft.longitude }}
             onClose={() => setPinning(false)} onSave={(pin) => { set(pinChange(pin)); setPinning(false); }} />}
 
           <fieldset className="space-y-2">

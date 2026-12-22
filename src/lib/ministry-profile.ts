@@ -11,6 +11,10 @@ function field<T extends z.ZodType>(value: T) {
 }
 
 export const profileImageField = z.enum(["logo", "cover"]);
+/** One service: the day (1 Monday to 7 Sunday), the church's own local time and what it is called. */
+export const serviceInput = z.strictObject({ day: z.number().int().min(1).max(7), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), name: label(80) });
+export type Service = z.infer<typeof serviceInput>;
+
 export const profileFields = z.strictObject({
   name: field(label(100)),
   description: field(z.string().trim().min(1).max(800)),
@@ -22,6 +26,7 @@ export const profileFields = z.strictObject({
   phone: field(label(40)),
   socialLinks: field(z.array(z.strictObject({ label: label(40), url: httpsUrl })).max(12)),
   serviceTimes: field(z.array(label(160)).max(20)),
+  pastor: field(label(100)),
 });
 
 /** Five decimals is about a metre: enough for a front door, and nothing finer is kept. */
@@ -40,6 +45,8 @@ export const locationInput = z.strictObject({
   postalCode: label(32).nullable().default(null),
   country: label(100),
   serviceTimes: z.array(label(160)).max(20).default([]),
+  // Left out keeps the stored services.
+  services: z.array(serviceInput).max(20).optional(),
   primary: z.boolean(),
   visibility: profileVisibility.default("staff"),
   // Left out keeps the stored pin; null removes it.

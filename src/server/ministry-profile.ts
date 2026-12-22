@@ -21,7 +21,7 @@ type PublicLocation = Omit<Location, "visibility" | "latitude" | "longitude" | "
 type PublicProjection = {
   fields: Record<string, unknown>;
   locations: Array<{ id: string; name: string; address1: string; address2: string | null; city: string; region: string | null;
-    postal_code: string | null; country: string; service_times: string[]; is_primary: boolean }>;
+    postal_code: string | null; country: string; service_times: string[]; services: { day: number; time: string; name: string }[]; is_primary: boolean }>;
 };
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const conflict = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
@@ -126,8 +126,8 @@ export function readMinistryProfile(db: Database, user: string, tenant: string) 
     const rawLocations = await tx.select().from(ministryLocations).where(eq(ministryLocations.tenantId, id))
       .orderBy(desc(ministryLocations.primary), asc(ministryLocations.name), asc(ministryLocations.id));
     const fields = Object.fromEntries(rows.map(({ field, value }) => [field, value]));
-    const locations = rawLocations.map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary, visibility, latitude, longitude, pinCheck }) => ({
-      id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary,
+    const locations = rawLocations.map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, services, primary, visibility, latitude, longitude, pinCheck }) => ({
+      id, name, address1, address2, city, region, postalCode, country, serviceTimes, services, primary,
       ...(staff(role) ? { visibility, latitude, longitude, pinCheck } : {}),
     }));
     const result = presented(id, { fields, locations }, false);
@@ -142,7 +142,7 @@ function profileLocations(tx: Transaction, id: string) {
 }
 
 function locationChanges(before: Awaited<ReturnType<typeof profileLocations>>, after: Awaited<ReturnType<typeof profileLocations>>) {
-  const editable = new Set<string>(["name", "address1", "address2", "city", "region", "postalCode", "country", "serviceTimes", "primary", "visibility", "latitude", "longitude", "pinCheck"]);
+  const editable = new Set<string>(["name", "address1", "address2", "city", "region", "postalCode", "country", "serviceTimes", "services", "primary", "visibility", "latitude", "longitude", "pinCheck"]);
   const changes: { id: string; action: "add" | "edit" | "remove"; fields?: string[] }[] = [];
   const byId = new Map(before.map(row => [row.id, row]));
   for (const row of after) {

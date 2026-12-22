@@ -1,11 +1,16 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Compass, GraduationCap } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
+import { Button } from "@/components/ui/button";
 import { PersonalRowList } from "@/components/personal/personal-row-list";
 import { courseState, type MyCourse } from "./my-course";
 
-type Filter = "all" | "inProgress" | "completed";
+type Filter = "all" | "recent" | "inProgress" | "completed";
+/** "Recent" is a course the person was in during the last 30 days. */
+const recent = (course: MyCourse) => Date.now() - Date.parse(course.lastActivity) <= 30 * 86_400_000;
 const coursePage = (slug: string) => `/courses/${encodeURIComponent(slug)}/learn`;
 
 /**
@@ -16,13 +21,15 @@ export function MyLearningPhone({ courses }: { courses: MyCourse[] }) {
   const t = useTranslations("MyLearning"), p = useTranslations("MyLearning.phone");
   const [filter, setFilter] = useState<Filter>("all");
   const chip = (id: Filter, label: string) => ({ id, label, active: filter === id, onSelect: () => setFilter(id) });
-  const rows = courses.filter((course) => filter === "all" || courseState(course) === filter).map((course) => {
+  const rows = courses.filter((course) => filter === "all" || (filter === "recent" ? recent(course) : courseState(course) === filter)).map((course) => {
     const state = courseState(course);
     return { id: course.slug, title: course.title, subtitle: p("line", { done: course.completed, total: course.lessons, state: t(state === "notStarted" ? "notStarted" : state) }), href: coursePage(course.slug), data: { "data-learning-course": course.slug } };
   });
   return <div data-learning-phone="">
-    <PersonalRowList app="learning" rows={rows} placeholder={p("search")} searchLabel={p("search")}
-      chips={{ label: p("filters"), chips: [chip("all", p("all")), chip("inProgress", t("inProgress")), chip("completed", t("completed"))] }}
-      empty={<EmptyState illustration="emptyCourses" title={p("noMatch")} headingLevel={2} size="compact" />} noMatch={<EmptyState illustration="emptySearch" title={p("noMatch")} headingLevel={2} size="compact" />} />
+    <PersonalRowList app="learning" title={t("title")} rows={rows} placeholder={p("searchPlaceholder")} searchLabel={p("search")}
+      more={[{ id: "explore", label: t("explore"), icon: Compass, href: "/discover?type=course" }]}
+      chips={{ label: p("filters"), chips: [chip("all", p("all")), chip("recent", p("recent")), chip("inProgress", t("inProgress")), chip("completed", t("completed"))] }}
+      empty={courses.length === 0 ? <EmptyState icon={GraduationCap} size="compact" title={t("empty")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href="/discover?type=course">{t("explore")}</Link></Button>} />
+        : <EmptyState icon={GraduationCap} title={p("noMatch")} headingLevel={2} size="compact" />} noMatch={<EmptyState icon={GraduationCap} title={p("noMatch")} headingLevel={2} size="compact" />} />
   </div>;
 }

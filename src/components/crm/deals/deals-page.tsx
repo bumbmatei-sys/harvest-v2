@@ -20,7 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { RecordPagination } from "../record-pagination";
 import { DealBoard } from "./deal-board";
 import { DealForm } from "./deal-form";
-import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneListHead, phoneListBody, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { DealToolbar } from "./deal-toolbar";
 import { StaleBadge, StageBadge } from "./stage-badge";
@@ -48,11 +48,10 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
   const { pipeline } = result;
   const filtered = !!(query.q || query.stage || query.owner || query.stale || query.min || query.max);
   const stageOf = (id: string) => pipeline?.stages.find((stage) => stage.id === id);
-  return <div className="space-y-4">
+  return <PhoneListHead className="space-y-4">
     {/* Phone list (Harvest Mobile M4, prototype pipelines(); order by the founder's rule of 5 Dec 2026 through PhoneListHead): the pipeline picker
         (no search on this page) with the round add button on its right, the stage chips and the filter sheet (DealToolbar), the count line, then
         the open and weighted values as a pair of figure cards. */}
-    <PhoneListHead className="space-y-4">
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3 phone-list:flex-nowrap phone-list:items-start">
       <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><Kanban className="size-3.5" aria-hidden="true" />{t("crm")}</div>
         <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("pipelines")}
@@ -79,7 +78,7 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
     {(!parsed.success || "notice" in result) && <Alert variant="destructive"><AlertDescription>{t("invalidViewNotice")}</AlertDescription></Alert>}
     {!writable && <Alert><AlertDescription>{t("viewOnlyDeals")}</AlertDescription></Alert>}
     {pipeline && <DealToolbar query={query} stages={pipeline.stages.map((stage) => ({ id: stage.id, name: stage.name }))} members={result.members} />}
-    </PhoneListHead>
+    <div {...phoneListBody} className="space-y-4">
     {!pipeline ? <Empty className="min-h-[280px] border border-solid bg-card p-7 sm:p-10">
       <EmptyHeader><EmptyMedia variant="icon"><Kanban aria-hidden="true" /></EmptyMedia><EmptyTitle><h2>{t("noPipelineYet")}</h2></EmptyTitle><EmptyDescription>{t("noPipelineYetHelp")}</EmptyDescription></EmptyHeader>
     </Empty> : <>
@@ -111,5 +110,6 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
         </Table></Card>
         <RecordPagination base={base} params={dealQueryParams({ ...query, page: 1 }).toString()} page={result.page} total={result.total} label={t("dealPages")} /></div>}
     </>}
-  </div>;
+    </div>
+  </PhoneListHead>;
 }

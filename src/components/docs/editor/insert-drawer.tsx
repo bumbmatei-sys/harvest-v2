@@ -15,9 +15,9 @@ const mediaIcon = { file: File, camera: Camera, picture: ImageIcon, video: Film 
  * (Attachments, Text, Lists, Rich blocks, Media). Opened by the keyboard toolbar's + and by "/" on a phone. Items come from the slash menu's data;
  * an attachment or media kind the hosting editor cannot insert yet stays listed, disabled, as Coming soon.
  */
-export function InsertDrawer({ open, onOpenChange, onPick, onMedia, exclude = [] }: {
+export function InsertDrawer({ open, onOpenChange, onPick, onMedia, exclude = [], noMedia = false }: {
   open: boolean; onOpenChange: (open: boolean) => void; onPick: (item: SlashItem) => void;
-  onMedia: Partial<Record<InsertMediaKind, () => void>>; exclude?: readonly string[];
+  onMedia: Partial<Record<InsertMediaKind, () => void>>; exclude?: readonly string[]; /** Leave the attachment and media rows out altogether. */ noMedia?: boolean;
 }) {
   const t = useTranslations("Docs");
   return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={t("insertMenu.title")} expandable data-docs-insert-drawer="" onCloseAutoFocus={(e) => e.preventDefault()}>
@@ -26,7 +26,7 @@ export function InsertDrawer({ open, onOpenChange, onPick, onMedia, exclude = []
       <CommandList className="max-h-none px-1 pb-3">
         <CommandEmpty>{t("slashNone")}</CommandEmpty>
         {phoneInsertGroups.map((group) => {
-          const rows = group.entries.filter((e) => !("slash" in e) || (!exclude.includes(e.slash) && slashItem(e.slash)));
+          const rows = group.entries.filter((e) => "slash" in e ? !exclude.includes(e.slash) && slashItem(e.slash) : !noMedia);
           if (!rows.length) return null;
           return <CommandGroup key={group.id} heading={t(`insertMenu.groups.${group.id}`)}>
             {rows.map((entry) => {
