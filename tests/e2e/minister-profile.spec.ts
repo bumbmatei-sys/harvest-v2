@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// U06 step 4: a person's opt-in minister profile. 390 px screenshots go to audit-shots/.
+// U06 step 4: a person's opt-in minister profile. Screenshots at 390 and 1440 px go to audit-shots/.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
@@ -15,7 +15,7 @@ async function audit(page: Page, name: string, scheme: string) {
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${scheme}`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${scheme} horizontal scroll`).toBe(true);
   mkdirSync(shots, { recursive: true });
-  await page.screenshot({ path: `${shots}/${name}-390-${scheme}.png`, fullPage: name === "minister-form", animations: "disabled" });
+  await page.screenshot({ path: `${shots}/${name}-${page.viewportSize()!.width}-${scheme}.png`, fullPage: name === "minister-form", animations: "disabled" });
 }
 
 for (const scheme of ["light", "dark"] as const) {
@@ -64,6 +64,15 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(preview).not.toContainText("@");
     await audit(page, "minister-preview", scheme);
     await page.keyboard.press("Escape");
+
+    // On a wide screen the form stays inside the personal app and Preview is a dialog.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await audit(page, "minister-form", scheme);
+    await form.getByRole("button", { name: "Preview" }).click();
+    await expect(page.getByRole("dialog").locator("[data-minister-preview]")).toBeVisible();
+    await audit(page, "minister-preview", scheme);
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 390, height: 844 });
 
     await form.getByRole("switch", { name: "Paused" }).check();
     await form.getByRole("button", { name: "Save" }).click();
