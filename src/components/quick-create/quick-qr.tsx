@@ -29,15 +29,12 @@ export function QuickQr({ onClose }: { tenantId: string; onClose: () => void }) 
   const name = () => `qr-${code ? new URL(code.url).hostname.replace(/[^a-z0-9.-]/gi, "") : "code"}`;
   async function png() { if (code) save(await QRCode.toDataURL(code.url, { ...options, width: 1024 }), `${name()}.png`); }
   function svg() { if (!code) return; const href = URL.createObjectURL(new Blob([code.svg], { type: "image/svg+xml" })); save(href, `${name()}.svg`); URL.revokeObjectURL(href); }
-  if (code) return <QuickSheet formId="qr-result" title={code.label} submitLabel={t("done")} busyLabel={t("done")} busy={false} error="" onClose={onClose} onSubmit={onClose}>
+  if (code) return <QuickSheet formId="qr-result" title={code.label} submitLabel={t("downloadPng")} busyLabel={t("downloadPng")} busy={false} error="" onClose={onClose} onSubmit={() => void png()}
+    secondary={<Button type="button" variant="secondary" className="h-12 w-full rounded-[13px] text-sm font-semibold" onClick={svg}><Download aria-hidden="true" />{t("downloadSvg")}</Button>}>
     <div className="flex flex-col items-center gap-3" data-qr-result="">
       {/* The code's own SVG (dark on white); its address is the accessible name. */}
       <div role="img" aria-label={t("qrFor", { url: code.url })} className="w-[245px] max-w-full overflow-hidden rounded-xl [&>svg]:block [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: code.svg }} />
       <p className="text-muted-foreground max-w-full truncate text-xs">{code.url}</p>
-      <div className="grid w-full grid-cols-2 gap-3">
-        <Button type="button" variant="outline" className="h-11" onClick={() => void png()}><Download aria-hidden="true" />{t("downloadPng")}</Button>
-        <Button type="button" variant="outline" className="h-11" onClick={svg}><Download aria-hidden="true" />{t("downloadSvg")}</Button>
-      </div>
     </div>
   </QuickSheet>;
   return <QuickSheet formId="qr" context={t("qrContext")} title={t("qrTitle")} submitLabel={t("createCode")} busyLabel={t("createCode")} busy={false} error={error} onClose={onClose} onSubmit={(form) => void make(form)}>

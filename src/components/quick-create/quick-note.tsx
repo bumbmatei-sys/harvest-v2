@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
-import { saveNoteDoc, type NoteDoc } from "@/lib/quick-note";
+import { savePersonNote, saveNoteDoc, type NoteDoc } from "@/lib/quick-note";
 import { QuickField, QuickSheet } from "./quick-form";
 
 /**
@@ -29,9 +29,12 @@ export function QuickNote({ tenantId, ministryName, canLinkPerson, onClose }: { 
     const title = String(form.get("title") ?? "").trim(), text = String(form.get("text") ?? "").trim();
     setBusy(true); setError(""); setMaybeSaved(false);
     if (person) {
-      const result = await request(`/api/workspaces/${tenantId}/crm/notes`, { method: "POST", body: { target: "person", targetId: person.id, body: `${title}\n\n${text}`.trim() } });
+      const result = await savePersonNote(request, tenantId, person.id, `${title}\n\n${text}`.trim());
       setBusy(false);
-      if (!result.ok) { setError(result.error); return; }
+      if (!result.ok) {
+        setMaybeSaved(result.maybeSaved);
+        setError(result.maybeSaved ? t("noteMaybeOnPerson", { name: person.label }) : result.error); return;
+      }
       notify.success(t("noteSavedOnPerson", { name: person.label })); onClose(); router.refresh(); return;
     }
     const saved = await saveNoteDoc(request, tenantId, { title, text }, doc.current);
@@ -57,9 +60,9 @@ export function QuickNote({ tenantId, ministryName, canLinkPerson, onClose }: { 
     title={t("noteTitle")} submitLabel={t("saveNote")} busyLabel={tasks("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     <QuickField id="qn-title" label={t("title")}><Input id="qn-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
     <QuickField id="qn-text" label={t("note")}><Textarea id="qn-text" name="text" required maxLength={5000} /></QuickField>
-    {maybeSaved && <Link href={`/workspaces/${tenantId}/docs`} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{t("openDocs")}</Link>}
+    {maybeSaved && <Link href={person ? `/workspaces/${tenantId}/crm/people/${person.id}` : `/workspaces/${tenantId}/docs`} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{person ? t("openPerson", { name: person.label }) : t("openDocs")}</Link>}
     {canLinkPerson && !hasDoc && <QuickField id="qn-link" label={t("linkTo")} optional={t("optional")}>
-      <div className="flex h-11 items-center gap-2 rounded-md border px-3">
+      <div className="flex h-12 items-center gap-2 rounded-[12px] border bg-[var(--hv-field)] px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
         <span id="qn-link" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("noLink")}</span>
         <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={person ? [person.id] : []} title={t("choosePersonTitle")}
