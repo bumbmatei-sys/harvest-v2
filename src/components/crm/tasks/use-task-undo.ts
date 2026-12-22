@@ -26,11 +26,11 @@ export function useTaskUndo(tenantId: string) {
     return null;
   }
 
-  /** After a completion: Undo reopens it as it was. A repeating task's next occurrence, just made, is deleted first so the series has one open. */
+  /** After a completion: Undo reopens it as it was, and for a repeating task removes the next occurrence, in one server call (all or nothing). */
   function completed(task: { id: string; status: string }, done: { version: number; nextTaskId?: string }) {
     offer(t("completedToast"), async () => {
-      const next = done.nextTaskId ? await patch(done.nextTaskId, { archived: true, version: 1 }) : null;
-      const back = next && !next.ok ? next : await patch(task.id, { status: task.status, version: done.version });
+      const back = await crmRequest(`/api/workspaces/${tenantId}/crm/tasks/${task.id}/undo-completion`, { method: "POST",
+        body: { status: task.status === "in_progress" ? "in_progress" : "open", version: done.version, ...(done.nextTaskId ? { nextTaskId: done.nextTaskId } : {}) } });
       if (!back.ok) notify.error(back.error);
       router.refresh();
     });

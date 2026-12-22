@@ -7,10 +7,11 @@ import { auditLogs, companies, contacts, crmNotes, crmNotificationPreferences, c
 import { uuidInput } from "../lib/contact-input";
 import {
   BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskMove, taskPatch,
-  zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskBoardQuery, type TaskCalendarQuery, type TaskInput, type TaskMove, type TaskPatch, type TaskQuery, type TaskRepeat, type TaskStatus,
+  zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskBoardQuery, type TaskCalendarQuery, type TaskInput, type TaskMove, type TaskPatch, type TaskQuery, type TaskRepeat, type TaskStatus, taskUndoCompletion, type TaskUndoCompletion,
 } from "../lib/crm-tasks";
 import { likePattern } from "./crm-filters";
 import { emitCrmEvent } from "./crm-events";
+import { lockBoards } from "./board-lock";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 import { fundraisingEnabled } from "./fundraising";
@@ -312,6 +313,34 @@ export function updateTask(db: Database, userId: string, workspace: string, task
 }
 
 /**
+ * Undo of a completion, in one transaction: the next occurrence a repeating task made is deleted (archived) and the task goes back to the status
+ * it had. The series allows one open task, so the order is that; a refusal of either change rolls both back. A next occurrence that someone has
+ * changed, completed or deleted since is left alone and the Undo is refused.
+ */
+export function undoCompletion(db: Database, userId: string, workspace: string, task: string, data: TaskUndoCompletion) {
+  const id = uuidInput.parse(task);
+  const parsed = taskUndoCompletion.safeParse(data);
+  if (!parsed.success) throw invalidTask();
+  const { status, version, nextTaskId } = parsed.data;
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
+    const [done] = await tx.select({ status: crmTasks.status, version: crmTasks.version, seriesId: crmTasks.seriesId }).from(crmTasks)
+      .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+    if (!done) throw missingTask();
+    if (done.version !== version || done.status !== "done") throw stale();
+    if (nextTaskId) {
+      const [next] = await tx.select({ status: crmTasks.status, version: crmTasks.version, seriesId: crmTasks.seriesId, archivedAt: crmTasks.archivedAt }).from(crmTasks)
+        .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, nextTaskId))).for("update");
+      // Version 1 and open: nobody has touched the occurrence since the completion made it.
+      if (nextTaskId === id || !next || !done.seriesId || next.seriesId !== done.seriesId || next.version !== 1 || next.status !== "open" || next.archivedAt) {
+        throw new AccessError(409, message("Errors.theNextTaskHasChanged"), { reason: "next_changed" });
+      }
+      await applyTaskChange(tx, userId, tenantId, access, nextTaskId, 1, {}, true, undefined);
+    }
+    return applyTaskChange(tx, userId, tenantId, access, id, version, { status }, undefined, undefined);
+  });
+}
+
+/**
  * Board drag and keyboard move: one request with the target column and, for a project task, the index in that column, under the task's version.
  * Moving into Done completes the task (and creates the next occurrence of a repeating one); out of Done reopens it. Done is ordered by completion,
  * so an index there is ignored, and a task without a project has no position (the all-tasks board orders by due date).
@@ -322,14 +351,17 @@ export function moveTask(db: Database, userId: string, workspace: string, task: 
   if (!parsed.success) throw invalidTask();
   const { status, index, version } = parsed.data;
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
-    const [current] = await tx.select({ projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks)
-      .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+    // The board's lock comes before any task row (lockBoards): read the project without a lock, lock it, then lock the task and check it did not move.
+    const renumbers = status !== "done" && index !== undefined;
+    const own = and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id));
+    const [seen] = renumbers ? await tx.select({ projectId: crmTasks.projectId }).from(crmTasks).where(own) : [];
+    if (seen?.projectId) await lockBoards(tx, seen.projectId);
+    const [current] = await tx.select({ projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks).where(own).for("update");
     if (!current || current.archivedAt) throw missingTask();
-    if (current.version !== version) throw stale();
+    if (current.version !== version || (renumbers && current.projectId !== seen?.projectId)) throw stale();
     let position: number | undefined;
     if (current.projectId && status !== "done" && index !== undefined) {
-      // Serialises moves inside one project, then renumbers the target column in one statement (only rows whose position changes).
-      await tx.select({ id: taskProjects.id }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, current.projectId))).for("update");
+      // Renumbers the target column in one statement (only rows whose position changes).
       const column = await tx.select({ id: crmTasks.id }).from(crmTasks)
         .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.projectId, current.projectId), eq(crmTasks.status, status), isNull(crmTasks.archivedAt), ne(crmTasks.id, id)))
         .orderBy(asc(crmTasks.boardPosition), asc(crmTasks.createdAt), asc(crmTasks.id));
