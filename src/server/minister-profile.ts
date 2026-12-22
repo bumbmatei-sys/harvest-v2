@@ -37,6 +37,9 @@ export async function saveMinisterProfile(db: Database, userId: string, raw: unk
   const values = { ...fields, availableUntil: fields.availability === "not_accepting" ? null : fields.availableUntil, updatedAt: new Date() };
   const confirmed = adult ? sql`coalesce(${ministerProfiles.adultConfirmedAt}, now())` : null;
   const [row] = await withUser(db, userId, async tx => {
+    // Take the account row first, the one account deletion holds: a save that waited for the deletion must not put a profile back.
+    const { rows: present } = await tx.execute(sql`select 1 from users where id = ${userId} and email not like 'deleted-%@deleted.invalid' for key share`);
+    if (!present.length) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
     // Insert and update name only the columns a person may write (the takedown mark is Harvest staff's).
     const updated = await tx.update(ministerProfiles).set({ ...values, adultConfirmedAt: confirmed }).where(own(userId)).returning();
     if (updated.length) return updated;

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { sql } from "drizzle-orm";
+import { Pool } from "pg";
 import { users } from "../../src/db/schema";
 import { availabilityDays, blankMinisterProfile, dayAfter, type MinisterProfileInput } from "../../src/lib/minister-profile";
 import { getMinisterProfile, ministerDirectoryEnabled, removeMinisterProfile, saveMinisterProfile } from "../../src/server/minister-profile";
@@ -102,6 +103,28 @@ it("is in the data export and goes with the account or on request", async () => 
   const gone = await withUser(f.db, other, tx => tx.execute<{ v: { outcome: string } }>(sql`select public.account_delete('DELETE') as v`));
   expect(gone.rows[0].v.outcome).toBe("deleted");
   expect((await f.admin.query("select count(*)::int as n from minister_profiles")).rows[0].n).toBe(0);
+});
+
+it("never puts a profile back for a deleted account, even for a save that was waiting on the deletion", async () => {
+  const user = "minister-racing";
+  await f.db.insert(users).values({ id: user, name: user, email: `${user}@example.invalid` });
+  await save(listed, user);
+  const pool = new Pool({ connectionString: f.appURL, max: 1 });
+  const deleting = await pool.connect();
+  try {
+    await deleting.query("begin");
+    await deleting.query("select set_config('app.user_id', $1, true)", [user]);
+    expect((await deleting.query("select public.account_delete('DELETE') as v")).rows[0].v.outcome).toBe("deleted");
+    // The save starts while the deletion holds the account and finishes after it commits.
+    const late = save(listed, user).then(() => "saved", (error: { status?: number }) => error.status);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await deleting.query("commit");
+    expect(await late).toBe(404);
+  } finally {
+    deleting.release();
+    await pool.end();
+  }
+  expect((await f.admin.query("select count(*)::int as n from minister_profiles where user_id = $1", [user])).rows[0].n).toBe(0);
 });
 
 it("is closed in production", async () => {
