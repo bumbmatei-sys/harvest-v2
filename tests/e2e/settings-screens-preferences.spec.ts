@@ -23,13 +23,13 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(content(page).locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
 
     await expect(content(page).getByRole("heading", { name: "Regional settings", exact: true })).toBeVisible();
-    const generalRow = content(page).getByRole("button", { name: /^General preferences/ });
+    const generalRow = content(page).getByRole("button", { name: /^Preferences/ });
     await expect(generalRow).toBeVisible();
     await expect(generalRow).toContainText("UTC");
 
     await generalRow.click();
     await expect(page).toHaveURL(/settings=ministry(%2F|\/)general/);
-    await expect(page.getByTestId("settings-back-bar").getByRole("heading", { name: "General preferences" })).toBeVisible();
+    await expect(page.getByTestId("settings-back-bar").getByRole("heading", { name: "Preferences" })).toBeVisible();
     await expect(content(page).getByRole("heading", { name: "Regional preferences", exact: true })).toBeVisible();
     await expect(content(page).getByLabel("Ministry time zone")).toHaveValue("UTC");
 
@@ -59,7 +59,7 @@ test("General preferences saves Ministry time zone and reflects it on Ministry p
   await page.reload();
   await expect(content(page).getByLabel("Ministry time zone")).toHaveValue("Europe/Bucharest");
 
-  await page.getByTestId("settings-back-bar").getByRole("button", { name: "Ministry details" }).click();
+  await page.getByTestId("settings-back-bar").getByRole("button", { name: "Ministry profile" }).click();
   await expect(page).toHaveURL(/settings=ministry$/);
-  await expect(content(page).getByRole("button", { name: /^General preferences/ })).toContainText("Europe/Bucharest");
+  await expect(content(page).getByRole("button", { name: /^Preferences/ })).toContainText("Europe/Bucharest");
 });

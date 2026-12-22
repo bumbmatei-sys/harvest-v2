@@ -6636,7 +6636,7 @@
         "public": "Public identity",
         "branding": "Branding",
         "locations": "Locations and service times",
-        "general": "General preferences"
+        "general": "Preferences"
       },
       "general": {
         "regionalPreferences": "Regional preferences",
@@ -6737,7 +6737,7 @@
       "ministry/public": "Public identity",
       "ministry/branding": "Branding",
       "ministry/locations": "Locations and service times",
-      "ministry/general": "General preferences",
+      "ministry/general": "Preferences",
       "members/member": "Member",
       "members/invitations": "Invitations",
       "members/ownership": "Ownership",
@@ -6896,7 +6896,7 @@
         "ministry/public": "handle address link public page publish description website email phone visibility",
         "ministry/branding": "logo cover image banner picture",
         "ministry/locations": "address campus service times location map",
-        "ministry/general": "general preferences time zone regional defaults ministry",
+        "ministry/general": "preferences general time zone regional defaults ministry",
         "connections/social": "social media networks instagram facebook accounts connect connected",
         "connections/network": "church network linked churches link unlink request directory",
         "connections/referrals": "referral liaison contact staff linked churches",
@@ -6918,9 +6918,9 @@
         "account": "email language city sign in",
         "appearance": "theme colour color mode dark light night day",
         "notifications": "alerts reminders tasks email push",
-        "calendar": "events subscribe link sync",
+        "calendar": "events subscribe link sync integrations",
         "ministries": "churches organisations switch start new",
-        "privacy": "data download delete account response permissions",
+        "privacy": "data download delete account response permissions security",
         "security": "sign out sessions devices password",
         "ministry": "name rename time zone type church denomination description contact website email phone",
         "plan": "billing usage seats limits subscription",
@@ -6975,39 +6975,27 @@
         "help": "Help and support"
       }
     },
-    "rootGroups": {
-      "ministry": "Ministry",
-      "team": "Team",
-      "workspace": "Workspace",
-      "subscription": "Subscription",
-      "administration": "Administration",
-      "identity": "Identity",
-      "preferences": "Preferences",
-      "privacy": "Privacy",
-      "memberships": "Memberships",
-      "support": "Support",
-      "actions": "Account actions"
-    },
     "rootRows": {
-      "ministry": "Ministry details",
+      "ministry": "Ministry profile",
       "members": "Members and access",
+      "preferences": "Preferences",
       "modules": "Applications",
       "connections": "Connections",
       "plan": "Plan and usage",
-      "data": "Data management",
+      "data": "Data and security",
       "profile": "Profile",
       "account": "Account",
       "appearance": "Appearance",
       "notifications": "Notifications",
-      "calendar": "Calendar sync",
-      "privacy": "Privacy and permissions",
-      "security": "Security and devices",
+      "privacy": "Privacy and security",
       "ministries": "My ministries",
+      "integrations": "Integrations",
       "help": "Help and support"
     },
     "phoneNames": {
-      "ministry": "Ministry details",
-      "data": "Data management"
+      "privacy": "Privacy and security",
+      "security": "Privacy and security",
+      "calendar": "Integrations"
     },
     "linked": "{count} linked"
   },
