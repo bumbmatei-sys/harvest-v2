@@ -81,7 +81,8 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
   await learner.goto(`/courses/${slug}`);
   const resume = learner.getByRole("link", { name: "Continue where you left off" });
   await expect(resume).toHaveAttribute("href", /lesson=/);
-  await expect(learner.getByText("67% complete")).toBeVisible();
+  // The server sends the phone and desktop trees, each hidden at the other width, until the page is live: only the shown one counts.
+  await expect(learner.getByText("67% complete").filter({ visible: true })).toBeVisible();
   await resume.click();
   await expect(learner.getByRole("heading", { name: "Community", level: 2 })).toBeVisible();
 
