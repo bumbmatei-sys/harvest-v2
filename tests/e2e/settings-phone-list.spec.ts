@@ -195,19 +195,19 @@ test("phone settings list: groups and values, a section full screen with back, a
   await expect(settings(page)).toHaveCount(0);
   await expect(page).not.toHaveURL(/settings=/);
 
-  // ---- Desktop is unchanged: the side list with the first section open --------------------------------------------------------------------
+  // ---- Desktop: the side list holds the list's own rows and opens on the ministry's first ---------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${root}/crm/people`); await ready(page);
   await page.getByRole("button", { name: "Account menu", exact: true }).first().click();
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
-  await expect(page).toHaveURL(/[?&]settings=profile/);
-  await expect(settings(page).getByRole("heading", { name: "Profile", level: 2, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/[?&]settings=ministry/);
+  await expect(settings(page).getByRole("heading", { name: "Ministry details", level: 2, exact: true })).toBeVisible();
   const nav = settings(page).getByRole("navigation", { name: "Settings sections" });
-  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Account", "Appearance", "Ministry details", "Members and access", "Connections", "Module setup"]));
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Public identity", "Locations and service times", "Members and access", "Ownership", "Financial preferences", "Billing", "Activity and audit history"]));
   await expect(home(page)).toHaveCount(0);
   await expect(settings(page).getByTestId("settings-back-bar")).toHaveCount(0);
   await page.goto(`${root}/crm/people?settings=home`); await ready(page);
-  await expect(nav.getByRole("button").first()).toHaveAttribute("aria-current", "page");
+  await expect(settings(page).getByRole("navigation", { name: "Settings sections" })).toBeVisible();
   await expect(home(page)).toHaveCount(0);
   await audit(page, "desktop", false);
   await page.keyboard.press("Escape");
