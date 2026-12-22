@@ -40,18 +40,18 @@ describe("repeat: next due date", () => {
   it("keeps the wall-clock time in the task time zone across daylight saving changes", () => {
     const now = new Date("2026-03-01T12:00:00Z");
     // 09:00 Berlin in winter (08:00Z) -> 09:00 Berlin in summer (07:00Z).
-    expect(nextDueAt(new Date("2026-03-28T08:00:00Z"), "daily", now).toISOString()).toBe("2026-03-29T07:00:00.000Z");
-    expect(nextDueAt(new Date("2026-10-24T07:00:00Z"), "daily", new Date("2026-10-01T00:00:00Z")).toISOString()).toBe("2026-10-25T08:00:00.000Z");
+    expect(nextDueAt(new Date("2026-03-28T08:00:00Z"), "daily", now, "Europe/Berlin").toISOString()).toBe("2026-03-29T07:00:00.000Z");
+    expect(nextDueAt(new Date("2026-10-24T07:00:00Z"), "daily", new Date("2026-10-01T00:00:00Z"), "Europe/Berlin").toISOString()).toBe("2026-10-25T08:00:00.000Z");
     // 02:30 does not exist on 29 Mar 2026 in Berlin: the occurrence moves to the first valid quarter hour after it.
-    const next = nextDueAt(new Date("2026-03-28T01:30:00Z"), "daily", now);
-    expect(instantToZoned(next)).toBe("2026-03-29T03:00");
+    const next = nextDueAt(new Date("2026-03-28T01:30:00Z"), "daily", now, "Europe/Berlin");
+    expect(instantToZoned(next, "Europe/Berlin")).toBe("2026-03-29T03:00");
     // Seconds are kept.
-    expect(nextDueAt(new Date("2026-03-10T08:00:45Z"), "weekly", now).toISOString()).toBe("2026-03-17T08:00:45.000Z");
+    expect(nextDueAt(new Date("2026-03-10T08:00:45Z"), "weekly", now, "Europe/Berlin").toISOString()).toBe("2026-03-17T08:00:45.000Z");
   });
   it("uses the day in the task time zone, not UTC, to decide what today is", () => {
     // 23:30 UTC on 3 Dec is 00:30 on 4 Dec in Berlin, so a daily task due 1 Dec rolls to 4 Dec.
     const late = new Date("2026-12-03T23:30:00Z");
-    expect(instantToZoned(nextDueAt(new Date("2026-12-01T09:00:00Z"), "daily", late))).toBe("2026-12-04T10:00");
+    expect(instantToZoned(nextDueAt(new Date("2026-12-01T09:00:00Z"), "daily", late, "Europe/Berlin"), "Europe/Berlin")).toBe("2026-12-04T10:00");
     // Another zone gives another day.
     expect(nextDueAt(new Date("2026-12-01T09:00:00Z"), "daily", late, "America/New_York").toISOString()).toBe("2026-12-03T09:00:00.000Z");
   });

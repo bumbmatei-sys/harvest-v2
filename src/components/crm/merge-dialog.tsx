@@ -2,9 +2,11 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Merge } from "lucide-react";
+import { Ellipsis, Merge } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { RecordPicker } from "./record-picker";
 import { useCrmRequest } from "./request";
@@ -19,10 +21,10 @@ type Preview = {
  * Explicit merge (owners and admins): pick the duplicate, read exactly what moves to this person,
  * then confirm. Nothing merges from a suggestion alone, and the merged person is erased.
  */
-export function MergeDialog({ tenantId, contactId, contactName, preset = null, compact = false }: {
-  tenantId: string; contactId: string; contactName: string; preset?: { id: string; name: string } | null; compact?: boolean;
+export function MergeDialog({ tenantId, contactId, contactName, preset = null, compact = false, headerMenu = false }: {
+  tenantId: string; contactId: string; contactName: string; preset?: { id: string; name: string } | null; compact?: boolean; /** The record's own action: a button on wide screens, the header's ••• below that. */ headerMenu?: boolean;
 }) {
-  const t = useTranslations("Merge");
+  const t = useTranslations("Merge"), shell = useTranslations("ComponentsAppShell");
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const [open, setOpen] = useState(false), [preview, setPreview] = useState<Preview | null>(null), [loading, setLoading] = useState(false);
@@ -49,9 +51,13 @@ export function MergeDialog({ tenantId, contactId, contactName, preset = null, c
   }
   const counts = preview ? (["links", "consents", "tasks", "notes", "deals", "values", "activities"] as const).filter((key) => preview[key] > 0) : [];
   return <Dialog open={open} onOpenChange={change}>
+    {headerMenu && <ShellHeaderPortal><div className="ms-auto flex lg:hidden">
+      <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={shell("phoneMoreActions")} data-record-more=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52"><DropdownMenuItem className="min-h-11" onSelect={() => change(true)}><Merge aria-hidden="true" />{t("merge")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+    </div></ShellHeaderPortal>}
     <DialogTrigger asChild>{compact
       ? <Button type="button" size="sm" variant="outline" className="min-h-11" aria-label={t("mergeNamed", { name: preset?.name ?? "" })}><Merge aria-hidden="true" />{t("suggestion")}</Button>
-      : <Button className="min-h-11" type="button" variant="outline"><Merge aria-hidden="true" />{t("merge")}</Button>}</DialogTrigger>
+      : <Button className={headerMenu ? "min-h-11 max-lg:hidden" : "min-h-11"} type="button" variant="outline"><Merge aria-hidden="true" />{t("merge")}</Button>}</DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
       <DialogHeader><DialogTitle>{t("title", { name: contactName })}</DialogTitle><DialogDescription>{t("description")}</DialogDescription></DialogHeader>
       <div className="space-y-4 text-sm">

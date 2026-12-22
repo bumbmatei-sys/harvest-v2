@@ -65,8 +65,10 @@ const under = (pathname: string, ...paths: string[]) => paths.some((path) => pat
  * src/components/phone-nav/personal-app-gates.ts): Connect (community chat), Churches (the church directory), Saved (Discover) and My communities
  * (Communities). A closed gate hides the tile or dock button, so nobody is sent to a page that answers "not found". Missing gates count as closed.
  */
-export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boolean; communities: boolean };
-export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false };
+export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boolean; communities: boolean; /** Notes, Prayer, Calendar and Serving. */ tools: boolean };
+export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false, tools: false };
+/** The personal tools behind the `tools` gate. */
+const personalTools = ["notes", "prayer", "calendar", "serving"];
 const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...phoneAppPresentation(id), href, active, pinnable });
 /**
  * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Serving, Prayer, Churches, Calendar, Settings).
@@ -75,10 +77,10 @@ const extra = (id: string, href: string | null, active: boolean, pinnable: boole
 export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
   return [
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
-    extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
-    extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
+    gates.tools && extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
+    gates.tools && extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
     gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches"), true),
-    extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
+    gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
     extra("settings", "/account/preferences", under(pathname, "/account/preferences", "/account/profile"), true),
   ].filter((app): app is PhoneApp => app !== false);
 }
@@ -99,7 +101,7 @@ export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "lea
 export function personalApps(model: { fixed: readonly CompactGroup[]; tools: readonly CompactGroup[] }, pathname: string, gates: PersonalAppGates = closedPersonalApps): { fixed: PhoneApp[]; apps: PhoneApp[] } {
   const fixed = appsFromGroups(model.fixed, personalAppIds);
   if (gates.connect) fixed.push({ id: "connect", label: "connect", ...presentation.connect, href: "/account/connect", active: under(pathname, "/account/connect"), pinnable: false });
-  const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => app.id !== "communities" || gates.communities);
+  const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => (app.id !== "communities" || gates.communities) && (gates.tools || !personalTools.includes(app.id)))
   const order = (id: string) => { const index = (personalAppIds as readonly string[]).indexOf(id); return index < 0 ? personalAppIds.length : index; };
   return { fixed, apps: [...tools, ...personalExtraApps(pathname, gates)].sort((a, b) => order(a.id) - order(b.id)) };
 }

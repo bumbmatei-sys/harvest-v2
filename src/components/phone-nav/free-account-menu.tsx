@@ -21,7 +21,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) 
  * the name, Switch ministry, Settings, Customize Home, Notifications, Help and support, and Sign out; everything else is reached from Settings, the
  * app grid and the switcher. The earlier menu (`initial` false) keeps its full-screen list. Signed out, it is a link to sign-in that comes back here.
  */
-export function FreeAccountMenu({ signedIn, name, returnTo, initial = true }: { signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
+export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, notes = false }: { /** The Notes screen is open here; otherwise it has no row. */ notes?: boolean; signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
   const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [open, setOpen] = useState(false), [error, setError] = useState(false), [switching, setSwitching] = useState(false);
   // Which ministry rows to offer and the switcher's list: asked once, when a sheet first opens. Owners are not offered a second ministry (17 Dec 2026).
   const { ministries: places, failed, retry } = useMyMinistries((open || switching) && signedIn);
@@ -51,7 +51,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true }: { 
       { id: "purchases", kind: "link", label: t("purchases"), icon: Receipt, href: "/account/purchases" },
       { id: "saved", kind: "link", label: t("saved"), icon: Bookmark, href: "/account/saved" },
       { id: "learning", kind: "link", label: t("learning"), icon: GraduationCap, href: "/account/learning" },
-      { id: "notes", kind: "link", label: t("notes"), icon: NotebookPen, href: "/account/notes" },
+      ...(notes ? [{ id: "notes", kind: "link" as const, label: t("notes"), icon: NotebookPen, href: "/account/notes" }] : []),
       { id: "communities", kind: "link", label: t("communities"), icon: MessagesSquare, href: "/account/communities" },
     ] },
     { id: "help", label: t("groupSupport"), rows: [

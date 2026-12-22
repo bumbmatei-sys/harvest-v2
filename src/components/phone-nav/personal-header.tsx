@@ -16,7 +16,7 @@ import { useMyMinistries } from "./use-my-ministries";
  * the same switcher sheet as the ministry's (Personal, the person's ministries, Start a ministry). The bell opens the notifications screen; the avatar the account menu
  * (the personal account's real rows). Signed out there is no account to switch: the title stays plain and the avatar is the sign-in link.
  */
-export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, returnTo }: { home: boolean; title: string; /** The open app's pages: with several, the title opens them as a sheet, as in the ministry. */ pages?: readonly PhonePage[]; name?: string; signedIn: boolean; returnTo: string }) {
+export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, returnTo, notes }: { /** The Notes screen is open here (the account menu's row). */ notes?: boolean; home: boolean; title: string; /** The open app's pages: with several, the title opens them as a sheet, as in the ministry. */ pages?: readonly PhonePage[]; name?: string; signedIn: boolean; returnTo: string }) {
   const t = useTranslations("ComponentsAppShell"), free = useTranslations("FreeApp"), pathname = usePathname();
   // The bell's dot: unread notices across the joined communities, asked after hydration and again on each page change; a failed read shows no dot.
   const [unread, setUnread] = useState(0);
@@ -42,7 +42,7 @@ export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, ret
       : <div className="flex min-h-11 min-w-0 items-center gap-2">{body}</div>}
     <div className="ms-auto flex shrink-0 items-center gap-1.5">
       {signedIn && <Link href="/account/notifications" prefetch={false} aria-label={unread > 0 ? t("phoneNotificationsUnread", { count: unread }) : free("notifications")} data-phone-notifications="" className="relative grid size-11 place-items-center rounded-full text-[var(--hv-tab-active)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><NotificationsBell unread={unread > 0} /></Link>}
-      <div data-phone-account="" className="flex"><FreeAccountMenu signedIn={signedIn} name={name} returnTo={returnTo} /></div>
+      <div data-phone-account="" className="flex"><FreeAccountMenu signedIn={signedIn} name={name} returnTo={returnTo} notes={notes} /></div>
     </div>
     {signedIn && <SwitcherSheet open={open} onClose={() => setSheet(null)} name={name ?? ""} ministries={ministries} failed={failed} onRetry={retry} selected={undefined} />}
     {picker && <PagesSheet open={sheet === "pages"} onClose={() => setSheet(null)} title={title} pages={pages} />}
