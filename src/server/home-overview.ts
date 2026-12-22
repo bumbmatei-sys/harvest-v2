@@ -143,13 +143,13 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
         overdue: row.due !== null && row.due.getTime() < now.getTime(), href: `${root}/crm/tasks?assignee=me`, context: row.project ?? undefined });
     }
     if (blocks.campaignTasks) {
-      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id, campaign: campaigns.name }).from(crmTasks)
+      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id }).from(crmTasks)
         .innerJoin(campaigns, and(eq(campaigns.tenantId, crmTasks.tenantId), eq(campaigns.id, crmTasks.campaignId)))
         .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt), isNull(campaigns.archivedAt),
           sql`${campaignDay}::date <= ${today}::date`))
         .orderBy(asc(campaignDay), asc(crmTasks.id)).limit(focusLimit);
       for (const row of due) focus.push({ id: row.id, kind: "campaignTask", title: row.title, at: row.due, allDay: true, overdue: row.due !== null && row.due < today,
-        href: `${root}/campaigns/${row.campaignId}`, context: row.campaign ?? undefined });
+        href: `${root}/campaigns/${row.campaignId}` });
     }
     if (blocks.events) {
       const { rows: [row] } = await tx.execute<{ result: { id: string; title: string; startsAt: string; timeZone: string }[] | null }>(sql`

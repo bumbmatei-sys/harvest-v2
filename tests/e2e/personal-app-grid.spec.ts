@@ -45,7 +45,9 @@ test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calend
   await expect(grid(page).getByRole("button", { name: "Serving, coming soon" })).toBeDisabled();
   // Phone rules: 44px tap targets and at least 12px text in the grid.
   for (const box of await grid(page).locator("a, button").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
-  for (const size of await grid(page).locator("li span.truncate").evaluateAll((nodes) => nodes.map((n) => parseFloat(getComputedStyle(n).fontSize)))) expect(size).toBeGreaterThanOrEqual(12);
+  const sizes = await grid(page).locator("[data-app-label]").evaluateAll((nodes) => nodes.map((n) => parseFloat(getComputedStyle(n).fontSize)));
+  expect(sizes.length).toBe(12);
+  for (const size of sizes) expect(size).toBeGreaterThanOrEqual(12);
   await shots(page, "personal-grid-390");
   await page.keyboard.press("Escape");
 

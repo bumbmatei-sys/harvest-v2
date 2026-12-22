@@ -2683,9 +2683,9 @@ const phoneChromeThemed = { ...phoneChrome.dark,
   "--hv-handle": "var(--border)", "--hv-sheet": "var(--popover)", "--hv-field": "var(--muted)", "--hv-sheet-line": "var(--border)", "--hv-close": "var(--accent)",
   "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)" } as const;
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
-/** The reference's `--bg`, `--card`, `--line`, search fill, muted text and header. */
+/** The reference's `--bg`, `--card`, `--line`, search fill and header; muted text is a step lighter than its `#99999f` so it keeps 4.5:1 on a card even at 80% opacity. */
 const originalPhoneDark = { "--surface": "#111113", "--surface-card": "#202023", "--surface-raised": "#19191c", "--surface-sunken": "#29292d", "--surface-tint": "#2c2d31",
-  "--border-default": "#2b2b2f", "--text-muted": "#99999f", "--hv-header": "#1b1b1e", "--hv-search-fill": "#29292d", "--hv-chip-active": "#303136", "--hv-chip-line": "#343438" };
+  "--border-default": "#2b2b2f", "--text-muted": "#a1a1a7", "--hv-header": "#1b1b1e", "--hv-search-fill": "#29292d", "--hv-chip-active": "#303136", "--hv-chip-line": "#343438" };
 /** Original light carries the mockup's exact values (the default); Original dark and every other palette map onto their semantic tokens. */
 const phoneChromeCss = [
   `:root{${cssVars({ ...phoneChrome.light, ...homeHeroVars(true) })}}`,

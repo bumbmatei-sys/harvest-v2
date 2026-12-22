@@ -30,7 +30,9 @@ export async function phoneListOrderProblems(page: Page, { lead = true, chips = 
     const countEl = [...head.querySelectorAll("[data-phone-count]")].find((item) => item.getClientRects().length > 0);
     const countInChips = !!countEl?.closest('[data-phone-slot="chips-end"]');
     const count = box("count") ?? (countEl ? (() => { const r = countEl.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, middle: r.top + r.height / 2 }; })() : null);
-    return { lead: box("lead"), actions: box("actions"), chips: box("chips"), chipsEnd: box("chips-end"), title: box("title"), unified: !!document.querySelector("[data-unified-phone]"), count, countInChips, search, add };
+    const counts = head.querySelectorAll("[data-phone-count]").length;
+    const countSpoken = !!countEl && !countEl.closest('[aria-hidden="true"]') && getComputedStyle(countEl).visibility !== "hidden";
+    return { counts, countSpoken, lead: box("lead"), actions: box("actions"), chips: box("chips"), chipsEnd: box("chips-end"), title: box("title"), unified: !!document.querySelector("[data-unified-phone]"), count, countInChips, search, add };
   });
   const problems: string[] = [];
   const above = (name: string, a: Box | null, b: Box | null, bName: string) => { if (a && b && a.bottom > b.top + 0.5) problems.push(`${name} is not above ${bName}`); };
@@ -49,6 +51,7 @@ export async function phoneListOrderProblems(page: Page, { lead = true, chips = 
     }
     above("search", boxes.lead, boxes.chips, "chips");
     // The result count is for screen readers only (the navigation reference draws none beside the chips): it stays in the page at 1px.
+    if (boxes.counts > 0 && !boxes.countSpoken) problems.push("the count is gone from the accessibility tree");
     if (boxes.count && boxes.count.right - boxes.count.left > 1.5) problems.push("the count is drawn beside the chips");
     return problems;
   }

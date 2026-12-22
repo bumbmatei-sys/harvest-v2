@@ -65,7 +65,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
       <HomeGroup id="favorites" title={t("favorites")} open={open("favorites")} onOpenChange={(show) => toggle("favorites", show)} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
         {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1">
           {shown.map((app) => <li key={app.id}><Link href={app.href} data-home-favorite={app.id} className="flex min-h-[66px] min-w-[60px] flex-col items-center gap-[7px] rounded-xl px-1 py-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <HomeTile app={app.id} size="lg" /><span className="max-w-[72px] truncate">{app.label}</span></Link></li>)}
+            <HomeTile app={app.id} size="lg" /><span className="whitespace-nowrap">{app.label}</span></Link></li>)}
         </ul> : empty(t("noFavorites"))}
       </HomeGroup>
 
