@@ -5,6 +5,7 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, XIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useMediaQuery } from "@/hooks/use-media-query"
+import { isKeyboardOpen } from "@/lib/sticky-save-bar"
 
 /** Sonner switches to its full-width phone layout at this width; the position follows the same breakpoint. */
 const phoneQuery = "(max-width: 600px)"
@@ -15,13 +16,15 @@ const dockClearance = 132
 /** Distance from the screen edge plus the device safe area (notch, home indicator), so a toast never sits under either. */
 const edge = (gap: number, side: "top" | "right" | "bottom" | "left") => `calc(${gap}px + env(safe-area-inset-${side}, 0px))`
 
-/** Phones: a dock is drawn on this screen and no sheet or dialog is open over it. */
-const dockInView = () => !document.querySelector(':is([role="dialog"], [role="alertdialog"])[data-state="open"]')
+/** Phones: a dock is drawn on this screen, nothing is open over it (a sheet, a dialog, the dock's app grid) and the keyboard is not up. */
+const dockInView = () => !document.querySelector(':is([role="dialog"], [role="alertdialog"])[data-state="open"], [data-app-dock-panel][data-expanded]')
+  && !(window.visualViewport && isKeyboardOpen(window.innerHeight, window.visualViewport.height))
   && !!document.querySelector("[data-phone-dock]")?.getClientRects().length
 function watchPage(changed: () => void) {
   const observer = new MutationObserver(changed)
-  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state", "data-phone-dock"] })
-  return () => observer.disconnect()
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state", "data-phone-dock", "data-expanded"] })
+  window.visualViewport?.addEventListener("resize", changed)
+  return () => { observer.disconnect(); window.visualViewport?.removeEventListener("resize", changed) }
 }
 
 /**
@@ -29,8 +32,8 @@ function watchPage(changed: () => void) {
  * light/dark mode inherits them; text is supplied by callers from the message catalogue (see `src/lib/toast.ts`).
  * Messages are announced politely and are never the only place an error appears next to a form field.
  * One position for the whole app: bottom right from 601px; on phones full width at the top, except on a screen with the phone dock, where it sits
- * above the dock as in the mockup. Without a dock the bottom holds sticky save bars, the chat composer and the keyboard, and with a sheet or
- * dialog open it holds their buttons, so both stay at the top. Every position keeps the safe-area insets. Between 601px and lg the bottom-right
+ * above the dock as in the mockup. Without a dock the bottom holds sticky save bars, the chat composer and the keyboard, and with a sheet,
+ * dialog or the app grid open it holds their buttons, so those stay at the top. Every position keeps the safe-area insets. Between 601px and lg the bottom-right
  * toast sits above the dock too.
  */
 function Toaster({ ...props }: ToasterProps) {

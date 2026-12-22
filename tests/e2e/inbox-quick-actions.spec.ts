@@ -64,9 +64,24 @@ test("link a person and a project, add a task and undo mark all read", async ({ 
   await page.screenshot({ path: `${dir}/inbox-project-390.png` });
   await page.keyboard.press("Escape");
 
+  // Create waits for the assignee list; a failed read offers Retry.
+  let refuse = true, release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/crm/tasks?assignee=any", async (route) => {
+    if (refuse) { await held; await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Something went wrong." }) }); return; }
+    await route.continue();
+  });
   await actions.click();
   await page.getByRole("menuitem", { name: "Add task" }).click();
-  const task = page.getByTestId("conversation-task");
+  const task = page.getByTestId("conversation-task"), create = task.getByRole("button", { name: "Create task" });
+  await expect(create).toBeDisabled();
+  release();
+  await expect(task.getByRole("alert")).toContainText("Something went wrong.");
+  await expect(create).toBeDisabled();
+  refuse = false;
+  await task.getByRole("button", { name: "Try again" }).click();
+  await expect(create).toBeEnabled();
+  await page.unroute("**/crm/tasks?assignee=any");
   await task.getByLabel("Title").fill("Call about Sunday");
   // The person making it is the assignee unless they choose otherwise.
   await expect(task.getByLabel("Assignee")).not.toHaveValue("");

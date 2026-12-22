@@ -18,6 +18,20 @@ test("a phone toast sits above the dock and keeps the header clear", async ({ pa
   await expect.poll(async () => { const a = await toast.boundingBox(), b = await dock.boundingBox(); return a!.y + a!.height <= b!.y && a!.y > 422; }).toBe(true);
   await page.waitForTimeout(600);
   await shot("above-dock");
+  // The round close button keeps clear of the icon, on a one-line message too.
+  const close = (await toast.locator("[data-close-button]").boundingBox())!, icon = (await toast.locator("[data-icon]").boundingBox())!;
+  expect(close.x + close.width).toBeLessThanOrEqual(icon.x + 1);
+  // With the keyboard up, or the dock's app grid open, the message moves to the top.
+  const atTop = () => expect.poll(async () => (await toast.boundingBox())!.y < 422);
+  await page.evaluate(() => { Object.defineProperty(window.visualViewport!, "height", { configurable: true, get: () => 400 }); window.visualViewport!.dispatchEvent(new Event("resize")); });
+  await atTop().toBe(true);
+  await page.evaluate(() => { delete (window.visualViewport as unknown as { height?: number }).height; window.visualViewport!.dispatchEvent(new Event("resize")); });
+  await atTop().toBe(false);
+  await page.locator("[data-app-dock]").getByRole("button", { name: "Open applications" }).click();
+  await atTop().toBe(true);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-app-dock]").getByRole("button", { name: "Open applications" }).waitFor();
+  await atTop().toBe(false);
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(main.getByRole("checkbox").first()).not.toBeChecked();
   // With a sheet open its buttons hold the bottom: the messages are at the top, each one wholly on screen, a refusal as long as any included.

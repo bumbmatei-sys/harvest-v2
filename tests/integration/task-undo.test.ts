@@ -50,7 +50,7 @@ describe("undo of a completed repeating task", () => {
       expect((await state(run.id)).status).toBe("done");
     }
   });
-  it("rolls the delete back when the reopen is refused", async () => {
+  it("refuses without the next occurrence or on a stale version, changing nothing", async () => {
     const run = await completeWeekly("Weekly prayer");
     // Without the next occurrence named, the series index refuses the reopen; with a wrong version nothing changes either.
     await expect(undoCompletion(fixture.db, "owner-undo", tenant, run.id, { status: "open", version: run.version })).rejects.toMatchObject({ status: 409 });
