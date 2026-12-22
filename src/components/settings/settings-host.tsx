@@ -56,7 +56,7 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
       writeSection(shown);
     }
   });
-  const { section: named, screen: namedScreen, detail: namedDetail } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named && namedScreen !== null && screenAllowed(`${section}/${namedScreen}`, shell.role, shell.features) ? namedScreen : null, detail = screen !== null ? namedDetail : null;
+  const { section: named, screen: namedScreen, detail: namedDetail } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named && namedScreen !== null && screenAllowed(`${section}/${namedScreen}`, shell.role, shell.features, shell.audience) ? namedScreen : null, detail = screen !== null ? namedDetail : null;
   // Mounted from the first opening on (closing then animates as before); until then nothing of the pop-up is drawn or downloaded on the critical path.
   const [opened, setOpened] = useState(false);
   if (section !== null && !opened) setOpened(true);

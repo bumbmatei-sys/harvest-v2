@@ -2042,5 +2042,3 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 ### Personal Create sheet (22 Dec 2026)
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
-
-**Church profile form (22 Dec 2026).** Settings > Ministry details > Church profile, social links and service rows: no new kit item. They draw with `FieldCard`, the `SettingsList` switch rows, shadcn `Input`, `NativeSelect` and `Button`, and link in bio's own network list and marks (`NetworkMark`).

@@ -122,15 +122,18 @@ export function pageIssues(draft: MinistryPageDraft, version: number): PageIssue
     const at = root === "fields" ? (index !== undefined && field === "socialLinks" ? `socialLinks.${index}.${part ?? "url"}` : field === "serviceTimes" && index !== undefined ? `serviceTimes.${index}` : field) : root;
     if (!issues.some((known) => known.at === at)) issues.push({ at, kind: "invalid" });
   }
+  // A service typed only in part is unfinished: its location keeps what is stored until it is whole or removed, so a cleared name never deletes it.
+  if (draft.locations.some((location) => !location.services.every(serviceReady)) && !issues.some((issue) => issue.at === "locations")) issues.push({ at: "locations", kind: "required" });
   return issues;
 }
 
 /** A location's problems by field (the dialog's own check, with the server's rules). */
 export function locationIssues(location: LocationDraft): Partial<Record<keyof LocationDraft, "required" | "invalid">> {
   const parsed = locationInput.safeParse(locationBody(location));
-  if (parsed.success) return {};
-  const out: Partial<Record<keyof LocationDraft, "required" | "invalid">> = {};
-  for (const issue of parsed.error.issues) {
+  const unfinished = !location.services.every(serviceReady);
+  if (parsed.success && !unfinished) return {};
+  const out: Partial<Record<keyof LocationDraft, "required" | "invalid">> = unfinished ? { services: "required" } : {};
+  for (const issue of parsed.success ? [] : parsed.error.issues) {
     const key = String(issue.path[0]) as keyof LocationDraft;
     out[key] ??= typeof location[key] === "string" && !(location[key] as string).trim() ? "required" : "invalid";
   }

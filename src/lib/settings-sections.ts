@@ -88,7 +88,8 @@ export const settingsScreens = {
 export type SettingsScreenKey = { [S in keyof typeof settingsScreens]: `${S}/${typeof settingsScreens[S][number]}` }[keyof typeof settingsScreens];
 export const screensOf = (section: SettingsSectionId): readonly string[] => (settingsScreens as Partial<Record<SettingsSectionId, readonly string[]>>)[section] ?? [];
 /** Whether this viewer may open a screen: the Danger zone is the owner's, and each part of Connections follows its own rule (the same as the rows). */
-export function screenAllowed(key: string, role: string | undefined, features: readonly NavFeature[]) {
+export function screenAllowed(key: string, role: string | undefined, features: readonly NavFeature[], audience?: string | null) {
+  if (key === "ministry/church") return audience === "church";
   if (key === "data/danger") return role === "owner";
   const [section, screen] = key.split("/");
   if (section !== "connections" || !screen) return true;

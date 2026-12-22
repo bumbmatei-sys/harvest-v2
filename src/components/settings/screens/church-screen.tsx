@@ -21,8 +21,8 @@ import { addressLine, ministryPageLimits, pinState, type MinistryPageDraft, type
 import { denominations } from "@/lib/ministry-profile";
 
 /**
- * Ministry details → Church profile: exactly what the public church profile shows, each part with its own "Show on church profile" switch (name and
- * denomination are always shown once the church is listed). The address and its map pin are the primary location's, typed once there. Saves by itself.
+ * Ministry details → Church profile: exactly what the public church profile shows, each part with its own "Show on church profile" switch (the name is
+ * always shown once the profile is published). The address and its map pin are the primary location's, typed once there. Saves by itself.
  */
 export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId: string; name: string; role: string }; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.church"), shared = useTranslations("SettingsScreens.ministry"), router = useRouter(), owner = ministry.role === "owner";
@@ -48,8 +48,8 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
   return <div className="mx-auto w-full max-w-xl" data-settings-screen="ministry/church">
     {conflict && <Alert variant="destructive" role="alert" className="mb-3"><AlertDescription>{shared("conflict")} <Button type="button" variant="link" onClick={page.reload}>{shared("reload")}</Button></AlertDescription></Alert>}
     <p className="st-intro">{t("intro")}</p>
-    {/* The church page shows nothing until the profile is published; the name and denomination are then always shown. */}
-    {toggle([show("publish", draft.published, (on) => page.edit((d: MinistryPageDraft) => ({ ...d, published: on, text: { ...d.text, name: { ...d.text.name, visibility: "public" }, tradition: { ...d.text.tradition, visibility: "public" } } }), true), t("publish"))])}
+    {/* The church page shows nothing until the profile is published; the name is then always shown. */}
+    {toggle([show("publish", draft.published, (on) => page.edit((d: MinistryPageDraft) => ({ ...d, published: on, text: { ...d.text, name: { ...d.text.name, visibility: "public" } } }), true), t("publish"))])}
     <SettingsList groups={[{ id: "images", label: t("images"), rows: [{ id: "images", kind: "open", icon: ImagePlus, label: t("changeImages"), onSelect: () => onOpen("ministry/branding") }] }]} />
     {toggle([
       show("show-logo", draft.images.logo.visibility === "public", (on) => page.setImage("logo", { visibility: on ? "public" : "staff" }), t("showPart", { part: t("fields.logo") }), !draft.images.logo.value),
@@ -57,11 +57,13 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
     ])}
     <FieldCard title={t("identity")}>
       <CardField label={shared("name")}>{(id) => <Input id={id} value={name} maxLength={ministryPageLimits.name} required onChange={(event) => { setName(event.target.value); if (event.target.value.trim()) rename.schedule(event.target.value.trim()); }} onBlur={rename.flush} />}</CardField>
-      <CardField label={shared("denomination")}>{(id) => <NativeSelect id={id} value={draft.text.tradition.value} onChange={(event) => page.setText("tradition", { value: event.target.value, visibility: "public" }, true)}>
+      <CardField label={shared("denomination")}>{(id) => <NativeSelect id={id} value={draft.text.tradition.value} onChange={(event) => page.setText("tradition", { value: event.target.value }, true)}>
         <NativeSelectOption value="">{shared("denominationNone")}</NativeSelectOption>
         {denominations.map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
       </NativeSelect>}</CardField>
     </FieldCard>
+    {draft.text.tradition.value && draft.text.tradition.visibility !== "public" && <p className="st-note">{t("denominationHidden")}</p>}
+    {toggle([show("show-tradition", draft.text.tradition.visibility === "public", (on) => page.setText("tradition", { visibility: on ? "public" : "staff" }, true), t("showPart", { part: t("fields.tradition") }), !draft.text.tradition.value)])}
     <SettingsList groups={[{ id: "address", label: t("address"), rows: place ? [
       { id: "address", kind: "open", icon: MapPin, label: place.name || t("address"), detail: addressLine(place) || undefined, onSelect: () => onOpen(`ministry/locations/${place.key}`) },
       { id: "pin", kind: "open", icon: MapIcon, label: t("pin"), value: t(`pinState.${pinState(place)}`), onSelect: () => onOpen(`ministry/locations/${place.key}`) },

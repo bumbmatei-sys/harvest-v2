@@ -22,7 +22,7 @@ export function socialUrl(network: BioNetwork, typed: string): string | null {
   if (address) return URL.canParse(address) && new URL(address).protocol === "https:" && !/\s/.test(address) && !new URL(address).username ? address : null;
   const prefix = prefixes[network];
   if (!prefix) return null;
-  if (network === "whatsapp") { const digits = value.replace(/[\s()+.-]/g, ""); return /^\d{6,15}$/.test(digits) ? prefix + digits : null; }
+  if (network === "whatsapp") { const digits = value.replace(/[\s()+.-]/g, ""); return /^[1-9]\d{5,14}$/.test(digits) ? prefix + digits : null; }
   const handle = value.replace(/^@/, "");
   return /^[A-Za-z0-9._-]{1,100}$/.test(handle) ? prefix + handle : null;
 }

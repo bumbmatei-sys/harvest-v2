@@ -17,14 +17,14 @@ export function matchesSetting(query: string, name: string, keywords: string) {
 }
 
 /** Find any setting: a bottom sheet with a text box and the matching sections (client only, over the same registry as the list). */
-export function SettingsSearch({ open, onOpenChange, sections, role, features, phoneShell, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; sections: readonly SettingsSection[]; role?: string; features: readonly NavFeature[]; /** On a phone: the shell behind the root list, so every row of it is found too. */ phoneShell: SettingsShell | null; onSelect: (key: string) => void }) {
+export function SettingsSearch({ open, onOpenChange, sections, role, audience, features, phoneShell, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; sections: readonly SettingsSection[]; role?: string; audience?: string | null; features: readonly NavFeature[]; /** On a phone: the shell behind the root list, so every row of it is found too. */ phoneShell: SettingsShell | null; onSelect: (key: string) => void }) {
   const t = useTranslations("SettingsDialog"), [query, setQuery] = useState("");
   // A module is found by the names of its own rows; no second list of words to keep.
   const moduleWords = (screen: string) => settingsModules.find((module) => module.id === screen)?.rows.map(([id]) => t(`moduleRows.${id}`)).join(" ") ?? "";
   // Every section, and each of its screens (which open `section/screen`).
   const entries = sections.flatMap((section) => [
     { key: section.id as string, icon: section.icon, name: t(`sectionNames.${section.id}`), keywords: t(`search.keywords.${section.id}`) },
-    ...screensOf(section.id).filter((screen) => screen !== "soon" && screenAllowed(`${section.id}/${screen}`, role, features)).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${section.id === "modules" ? moduleWords(screen) : t(`search.keywords.${section.id}/${screen as "faq"}`)}` })),
+    ...screensOf(section.id).filter((screen) => screen !== "soon" && screenAllowed(`${section.id}/${screen}`, role, features, audience)).map((screen) => ({ key: `${section.id}/${screen}`, icon: section.icon, name: t(`screens.${section.id}/${screen}`), keywords: `${t(`sectionNames.${section.id}`)} ${section.id === "modules" ? moduleWords(screen) : t(`search.keywords.${section.id}/${screen as "faq"}`)}` })),
   ]);
   const found = entries.filter((entry) => matchesSetting(query, entry.name, entry.keywords));
   const close = () => { onOpenChange(false); setQuery(""); };

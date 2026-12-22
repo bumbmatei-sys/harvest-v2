@@ -6798,7 +6798,7 @@
       "numberPlaceholder": "Phone number with country code",
       "addressPlaceholder": "https://",
       "wrongHandle": "Enter a name without spaces, or a link that starts with https://",
-      "wrongNumber": "Enter the number with its country code.",
+      "wrongNumber": "Start with the country code, without a leading 0.",
       "wrongAddress": "Enter a link that starts with https://"
     },
     "church": {
@@ -6825,7 +6825,8 @@
         "website": "website",
         "email": "email",
         "phone": "phone",
-        "social": "social links"
+        "social": "social links",
+        "tradition": "denomination"
       },
       "publish": "Publish church profile",
       "preview": "Preview church profile",
@@ -6834,7 +6835,8 @@
         "website": "Website",
         "email": "Email (optional)",
         "phone": "Phone (optional)"
-      }
+      },
+      "denominationHidden": "The denomination is not shown on the church profile."
     }
   },
   "SettingsDialog": {
