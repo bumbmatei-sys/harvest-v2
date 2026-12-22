@@ -2,14 +2,14 @@ import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { campaigns, crmTasks, workspaces } from "@/db/schema";
 import { dayKey } from "@/lib/event-view";
-import { timeZoneOrDefault } from "@/lib/time-zone";
+import { timeZoneOrDefault, zonedIsoDate } from "@/lib/time-zone";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessError } from "@/server/permissions";
 import { withTenant } from "@/server/tenancy";
 import { listEvents, eventsEnabled } from "@/server/events";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { fundraisingEnabled } from "@/server/fundraising";
-import { campaignDay, mayRead, overviewBlocks } from "@/server/home-overview";
+import { mayRead, overviewBlocks } from "@/server/home-overview";
 
 /** One thing on the ministry's own calendar. `start` is an instant, or a plain day (YYYY-MM-DD) when `allDay`. */
 export type CalendarEntry = { id: string; kind: "event" | "task"; title: string; start: string; end: string | null; allDay: boolean; href: string; draft: boolean };
@@ -40,13 +40,14 @@ export async function ministryCalendar(db: Database, actor: string, workspace: s
       for (const row of rows) entries.push({ id: row.id, kind: "task", title: row.title, start: row.due!.toISOString(), end: null, allDay: false, href: `${root}/crm/tasks?assignee=me`, draft: false });
     }
     if (blocks.campaignTasks) {
-      const rows = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id }).from(crmTasks)
+      // A campaign task is due on a day, which is the ministry's day.
+      const rows = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt, campaignId: campaigns.id }).from(crmTasks)
         .innerJoin(campaigns, and(eq(campaigns.tenantId, crmTasks.tenantId), eq(campaigns.id, crmTasks.campaignId)))
         .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt), isNull(campaigns.archivedAt),
-          sql`${campaignDay}::date >= ${first}::date and ${campaignDay}::date <= ${last}::date`))
-        .orderBy(asc(campaignDay), asc(crmTasks.id)).limit(perKind + 1);
+          sql`(${crmTasks.dueAt} at time zone ${timeZone})::date between ${first}::date and ${last}::date`))
+        .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(perKind + 1);
       if (rows.length > perKind) { truncated = true; rows.length = perKind; }
-      for (const row of rows) entries.push({ id: row.id, kind: "task", title: row.title, start: row.due!, end: null, allDay: true, href: `${root}/campaigns/${row.campaignId}`, draft: false });
+      for (const row of rows) entries.push({ id: row.id, kind: "task", title: row.title, start: zonedIsoDate(row.due!, timeZone), end: null, allDay: true, href: `${root}/campaigns/${row.campaignId}`, draft: false });
     }
     return { timeZone, entries, truncated, events: blocks.events };
   });
