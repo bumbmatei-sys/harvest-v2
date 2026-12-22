@@ -19,31 +19,31 @@ const look = (kind: PersonalNotice["kind"]): Pick<NotificationRow, "icon" | "ton
 export function PersonalNotificationsSheet({ open, onOpenChange, onUnread }: { open: boolean; onOpenChange: (open: boolean) => void; /** Keeps the header's dot in step. */ onUnread: (unread: number) => void }) {
   const t = useTranslations("AccountScreens.notifications"), summary = useTranslations("CommunityNotifications");
   const [data, setData] = useState<{ unread: number; items: PersonalNotice[] } | null>(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState<"load" | "mark" | null>(null);
+  const [busy, setBusy] = useState(false), [failure, setFailure] = useState<"load" | "mark" | null>(null);
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     fetch("/api/account/notifications", { cache: "no-store", signal: controller.signal })
       .then((response) => { if (!response.ok) throw new Error(); return response.json() as Promise<{ unread: number; items: PersonalNotice[] }>; })
-      .then((body) => { setData(body); setError(null); onUnread(body.unread); })
-      .catch(() => { if (!controller.signal.aborted) setError("load"); });
+      .then((body) => { setData(body); setFailure(null); onUnread(body.unread); })
+      .catch(() => { if (!controller.signal.aborted) setFailure("load"); });
     return () => controller.abort();
   }, [open, onUnread]);
 
   async function markAll() {
     if (!data) return;
-    setBusy(true); setError(null);
+    setBusy(true); setFailure(null);
     const { done, failed } = await markPersonalNoticesRead(data.items);
     const items = data.items.map((item) => done.has(item.slug) ? { ...item, read: true } : item);
     const unread = failed ? items.filter((item) => !item.read).length : 0;
-    setData({ unread, items }); onUnread(unread); setError(failed ? "mark" : null); setBusy(false);
+    setData({ unread, items }); onUnread(unread); setFailure(failed ? "mark" : null); setBusy(false);
   }
 
   const rows = data?.items.map((item): NotificationRow => ({
     id: `${item.slug}-${item.id}`, ...look(item.kind), href: notificationHref(item.slug, item), createdAt: item.createdAt, unread: !item.read, detail: item.community,
     title: summary(`summary.${summaryKey(item)}` as "summary.reply", { name: item.actorName?.trim() || summary("someone"), others: Math.max(0, item.count - 1), count: item.count }),
-  })) ?? (error === "load" ? [] : null);
+  })) ?? (failure === "load" ? [] : null);
   return <NotificationSheet open={open} onOpenChange={onOpenChange} rows={rows} unread={data?.unread ?? 0} onMarkAll={() => void markAll()} busy={busy}
-    error={error ? t(error === "load" ? "loadFailed" : "markFailed") : undefined}
-    empty={error === "load" ? null : <EmptyState icon={Bell} size="compact" headingLevel={3} title={t("empty")} />} />;
+    error={failure ? t(failure === "load" ? "loadFailed" : "markFailed") : undefined}
+    empty={failure === "load" ? null : <EmptyState icon={Bell} size="compact" headingLevel={3} title={t("empty")} />} />;
 }
