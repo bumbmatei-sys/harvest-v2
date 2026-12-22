@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Globe, Home, Mail, MapPin, Navigation, Phone, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, UsersRound } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
@@ -206,7 +206,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
             return <li key={link.url}><a href={link.url} target="_blank" rel="nofollow noopener noreferrer" referrerPolicy="no-referrer"
               aria-label={network === "website" ? link.label : bio("socialLabel", { name: church.name, network: bio(`networks.${network}`) })}
               className="flex size-11 items-center justify-center rounded-full border outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <NetworkMark network={network} /></a></li>;
+              {network === "website" ? <Link2 aria-hidden="true" className="size-5" /> : <NetworkMark network={network} />}</a></li>;
           })}</ul>}
         </Section>}
       </div>
