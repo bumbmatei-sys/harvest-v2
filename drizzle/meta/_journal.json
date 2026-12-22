@@ -1877,6 +1877,13 @@
       "when": 1797952800000,
       "tag": "0283_home_church",
       "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1797974353520,
+      "tag": "0289_follow_and_saved_posts",
+      "breakpoints": true
     }
   ]
 }
