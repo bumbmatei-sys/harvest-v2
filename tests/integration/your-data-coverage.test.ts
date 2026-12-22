@@ -9,6 +9,8 @@ afterAll(async () => { await fixture?.close(); });
 // capability. The catalog also catches SQL-only tables.
 const exported = {
     blog_posts: "created_by",
+    // The project links the account made (0295).
+    campaign_links: "created_by",
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
     personal_notes: "user_id",

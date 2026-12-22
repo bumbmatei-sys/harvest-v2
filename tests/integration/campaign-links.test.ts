@@ -119,3 +119,15 @@ it("reads the links from the person's side, and offers adding only to who may li
   expect(await status(listPersonProjects(f.db, "cl-campaigns", tenant, person))).toBe(403);
   expect(await status(listPersonProjects(f.db, "cl-owner", tenant, foreignContact))).toBe(404);
 });
+
+it("puts the links a person made in their download, and keeps them without a name when the account is deleted", async () => {
+  await f.db.insert(users).values({ id: "cl-leaver", name: "cl-leaver", email: "cl-leaver@example.test", emailVerified: true });
+  await putMember(f.db, "cl-owner", tenant, "cl-leaver@example.test", "member");
+  const person = (await f.admin.query("insert into contacts (tenant_id, name) values ($1,'Kept person') returning id", [tenant])).rows[0].id as string;
+  await link("cl-leaver", "person", person);
+  const exported = async () => (await withUser(f.db, "cl-leaver", (tx) => tx.execute<{ v: { data: { projectLinks: { kind: string; projectId: string }[] } } }>(sql`select public.account_export() as v`))).rows[0].v;
+  expect(JSON.stringify(await exported())).toContain(`"projectId":"${campaign}"`);
+  const { rows: [deleted] } = await withUser(f.db, "cl-leaver", (tx) => tx.execute<{ v: { outcome: string } }>(sql`select public.account_delete('DELETE') as v`));
+  expect(deleted.v.outcome).toBe("deleted");
+  expect((await f.admin.query("select created_by from campaign_links where contact_id=$1", [person])).rows).toEqual([{ created_by: null }]);
+});

@@ -30,6 +30,10 @@ export function productionConfig(production: Settings, staging: Settings) {
   if (reservedHost.test(new URL(origin).hostname) || origin === staging.CF07_STAGING_ORIGIN) {
     throw new Error("Set CF08_PRODUCTION_ORIGIN to the real production origin (placeholder, test, workers.dev or staging origin refused)");
   }
+  // Staging and test only: production ministries follow the founder's defaults and their own switches.
+  if (Object.keys(production).some((key) => key.endsWith("PEOPLE_FEATURES"))) {
+    throw new Error("HARVEST_PEOPLE_FEATURES is for staging and tests; remove it from the production settings");
+  }
   const hyperdrive = read(production, "CF08_PRODUCTION_HYPERDRIVE_ID", /^[a-f0-9]{32}$/);
   if (/^0+$/.test(hyperdrive) || hyperdrive === staging.CF07_STAGING_HYPERDRIVE_ID) {
     throw new Error("Set CF08_PRODUCTION_HYPERDRIVE_ID to the production Hyperdrive (placeholder or staging Hyperdrive refused)");

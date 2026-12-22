@@ -431,6 +431,11 @@
     "phoneSwitcherFooter": "One account · Two experiences",
     "phoneStartMinistry": "Start a ministry",
     "phoneStartMinistryDetail": "Set up another ministry",
+    "phoneStartFirstMinistryDetail": "Set up a ministry",
+    "ministriesLoading": "Loading your ministries",
+    "ministriesFailed": "Could not load your ministries.",
+    "ministriesRetry": "Try again",
+    "phonePersonalAccount": "Personal account",
     "phoneSwitcherMinistries": "Ministries",
     "phoneYourAccount": "Your account",
     "phoneSwitchDetail": "Personal or ministry",
@@ -1120,6 +1125,7 @@
     "aDealCanOnlyMoveWithinItsPipeline": "A deal can only move between stages of its own pipeline.",
     "restoreTheDealsStageFirst": "This deal's stage is archived. Restore the stage in pipeline settings first.",
     "restoreTheDealsPipelineFirst": "This deal's pipeline is archived. Restore the pipeline first.",
+    "theNextTaskHasChanged": "The next task in this series has changed, so this was not undone.",
     "thisTaskIsNotAvailable": "This task is not available in this ministry.",
     "thisNoteIsNotAvailable": "This note is not available.",
     "theAssigneeMustBeAWorkspaceMember": "The assignee must be a member of this ministry.",
@@ -1329,7 +1335,7 @@
     "viewOnlyCompanies": "You have view-only access. Ask a ministry owner, admin or member to make changes.",
     "viewOnlyRecord": "You have view-only access to this record.",
     "searchPeople": "Search people",
-    "searchPeoplePlaceholder": "Search by name, email, phone, handle or organization",
+    "searchPeoplePlaceholder": "Search by name, email, phone{organizations, select, off { or handle} other {, handle or organization}}",
     "searchCompanies": "Search organizations",
     "searchCompaniesPlaceholder": "Search by name or domain",
     "clearSearch": "Clear search",
@@ -1947,10 +1953,31 @@
     "recordSections": "Deal sections"
   },
   "Tasks": {
+    "subtasks": "Subtasks",
+    "addSubtask": "Add subtask",
+    "subtaskNumber": "Subtask {number}",
+    "subtaskDone": "Subtask {number} done",
+    "removeSubtask": "Remove subtask {number}",
+    "repeat": "Repeat",
+    "repeats": {
+      "none": "Does not repeat",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month"
+    },
+    "repeatLine": {
+      "daily": "Repeats daily",
+      "weekly": "Repeats weekly",
+      "monthly": "Repeats monthly"
+    },
+    "undo": "Undo",
+    "deleteTask": "Delete task",
+    "deletedToast": "Task deleted",
+    "completedToast": "Task completed",
     "crm": "Office",
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",
-    "tasksDescription": "Follow-ups for you and your team, linked to people, organizations and deals.",
+    "tasksDescription": "Follow-ups for you and your team, linked to {links, select, all {people, organizations and deals} organizations {people and organizations} cards {people and deals} other {people}}.",
     "phoneCount": "{count, plural, one {# task} other {# tasks}}",
     "addTask": "Add task",
     "add": "Add",
@@ -2009,7 +2036,11 @@
     "searchTasksPhone": "Search tasks…",
     "phoneTomorrow": "Tomorrow",
     "phoneToday": "Today",
-    "phoneHighPriority": "High priority",
+    "phonePriority": {
+      "low": "Low priority",
+      "medium": "Medium priority",
+      "high": "High priority"
+    },
     "task": "Task",
     "openTaskNamed": "Open task {task}",
     "completeAction": "Complete task",
@@ -2079,7 +2110,7 @@
     "taskList": "Tasks",
     "taskPages": "Task pages",
     "noTasksYet": "No tasks yet",
-    "noTasksYetHelp": "Add a follow-up here or from a person, organization or deal.",
+    "noTasksYetHelp": "Add a follow-up here or from a {links, select, all {person, organization or deal} organizations {person or organization} cards {person or deal} other {person}}.",
     "noTasksYetViewer": "Tasks your team adds will appear here.",
     "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
@@ -2184,7 +2215,7 @@
     },
     "empty": {
       "title": "Nothing to report in this period",
-      "description": "Figures appear here as deals, tasks and contacts are added."
+      "description": "Figures appear here as {pipelines, select, off {tasks and contacts} other {deals, tasks and contacts}} are added."
     },
     "error": {
       "message": "The report could not be loaded.",
@@ -2358,7 +2389,6 @@
     "pageTitle": "{page} · Harvest",
     "imports": "Imports",
     "importTitle": "Import {file}",
-    "description": "Bring people or organizations in from a CSV file. You map the columns and see exactly what will happen before anything is saved.",
     "newImport": "New import",
     "newImportTitle": "Import a CSV file",
     "newImportDescription": "The first row must name the columns. Up to 5,000 rows and 5 MB.",
@@ -2372,7 +2402,7 @@
     "uploading": "Uploading…",
     "cancel": "Cancel",
     "noImportsYet": "No imports yet",
-    "noImportsYetDescription": "Import a spreadsheet of people or organizations. Nothing is saved until you confirm the preview.",
+    "noImportsYetDescription": "Nothing is saved until you confirm the preview.",
     "history": "Import history",
     "columns": {
       "file": "File",
@@ -2698,6 +2728,8 @@
     }
   },
   "Campaigns": {
+    "phoneEmptyTitle": "No projects yet",
+    "phoneTitle": "Projects",
     "title": "Campaigns",
     "pageTitle": "Campaigns · Harvest",
     "description": "Campaigns organized within this ministry.",
@@ -5043,6 +5075,8 @@
     }
   },
   "Events": {
+    "duplicate": "Duplicate",
+    "loadOlder": "Load older",
     "title": "Events",
     "upcoming": "Upcoming events",
     "calendar": "Calendar",
@@ -5225,6 +5259,7 @@
     "pastEvents": "Past events",
     "moreActions": "More",
     "eventActions": "Event actions",
+    "copiedJoinLink": "Join link copied from the original: {link}",
     "attendees": "Attendees",
     "calendarSync": "Calendar sync",
     "publicListed": "Show on public page",
@@ -6196,6 +6231,30 @@
     "noMatches": "No rules match"
   },
   "SocialInbox": {
+    "project": {
+      "title": "Project",
+      "help": "Keep this conversation with the project it belongs to.",
+      "open": "Open project",
+      "choose": "Choose project",
+      "change": "Change project",
+      "remove": "Remove link",
+      "search": "Search projects",
+      "none": "No projects found"
+    },
+    "person": {
+      "title": "Link a person",
+      "help": "Links this conversation to someone in People. Nothing from the conversation is copied.",
+      "open": "Open person",
+      "choose": "Choose person",
+      "change": "Choose someone else",
+      "remove": "Remove link"
+    },
+    "task": {
+      "title": "New task",
+      "help": "From this conversation. It is linked to the person, if there is one.",
+      "saved": "Task added",
+      "view": "View"
+    },
     "title": "Inbox",
     "subtitle": "Messages, comments and mentions from every connected account.",
     "filters": "Filters",
@@ -6366,6 +6425,11 @@
       "deleted": "Removed"
     },
     "actions": {
+      "linkPerson": "Link person",
+      "linkProject": "Link project",
+      "linkedProject": "Linked project",
+      "linkedPerson": "Linked person",
+      "addTask": "Add task",
       "label": "Conversation actions",
       "markRead": "Mark as read",
       "markUnread": "Mark as unread",
@@ -6469,6 +6533,10 @@
     },
     "sidebarLabel": "Inbox sidebar",
     "phone": {
+      "markedRead": "{count, plural, one {# conversation marked as read} other {# conversations marked as read}}",
+      "chatsStayRead": "Community chats stay read.",
+      "undo": "Undo",
+      "undoSome": "Some conversations could not be marked as unread.",
       "markSome": "Some conversations could not be marked as read.",
       "markFailed": "Could not mark the conversations as read."
     }
@@ -6695,7 +6763,12 @@
       "general": {
         "regionalPreferences": "Regional preferences",
         "timeZone": "Ministry time zone",
-        "note": "Ministry time zone is used for report periods and labels."
+        "note": "Ministry time zone is used for report periods and labels.",
+        "peopleFeatures": "People features",
+        "organizations": "Organizations",
+        "pipelines": "Pipelines",
+        "peopleFeaturesNote": "Turning one off hides it from menus and search. Nothing is deleted.",
+        "peopleFeaturesFailed": "The change wasn't saved. Try again."
       },
       "fields": {
         "logo": "Logo",
@@ -8062,6 +8135,31 @@
       "discard": "Discard"
     },
     "folderPicker": "Folders: {name}"
+  },
+  "MinistryCalendar": {
+    "title": "Calendar",
+    "new": "New",
+    "event": "Event",
+    "task": "Task",
+    "more": "More",
+    "connect": "Connect your calendar",
+    "today": "Today",
+    "previous": { "month": "Previous month", "week": "Previous week" },
+    "next": { "month": "Next month", "week": "Next week" },
+    "filter": "Show",
+    "kinds": { "all": "All", "event": "Events", "task": "Tasks", "post": "Posts" },
+    "view": "View",
+    "month": "Month",
+    "week": "Week",
+    "allDay": "All day",
+    "draftTitle": "{title} (draft)",
+    "untitled": "Untitled post",
+    "emptyDay": "Nothing on this day",
+    "postsFailed": "Scheduled posts could not be loaded.",
+    "truncated": "Not everything is shown.",
+    "moreAt": "{count} more at this time",
+    "more_count": "+{count}",
+    "together": "At the same time"
   },
   "OfficeCalendar": {
     "title": "Calendar",
@@ -13503,8 +13601,10 @@
     }
   },
   "Ledger": {
+    "recordGift": "Record gift",
     "byProject": "By project",
-    "title": "Income and expenses",
+    "newProject": "New project",
+    "title": "Finance",
     "moneyIn": "+{amount}",
     "search": "Search entries",
     "phoneSearch": "Search finance…",
@@ -14420,6 +14520,7 @@
       "empty": "Nothing scheduled",
       "search": "Search schedule",
       "searchPlaceholder": "Search calendar…",
+      "addTaskLabel": "Add task",
       "tomorrow": "Tomorrow",
       "recent": "Recent",
       "filterLabel": "Show schedule",
@@ -15766,7 +15867,12 @@
       "language": "Language",
       "email": "Email",
       "deleteAccount": "Delete account",
-      "calendarSync": "Calendar sync"
+      "calendarSync": "Calendar sync",
+      "profile": "Profile",
+      "groupActivity": "Your activity",
+      "purchases": "Purchases and receipts",
+      "groupSupport": "Support",
+      "resources": "Free resources"
     },
     "notifications": {
       "title": "Notifications",
@@ -17075,15 +17181,15 @@
     "linkTo": "Link to",
     "optional": "optional",
     "noLink": "Not linked to a person",
-    "noteSaved": "Note saved as a doc",
+    "noteSaved": "Saved in Docs",
     "noteSavedOnPerson": "Note saved on {name}",
     "qrTitle": "QR code",
-    "createCode": "Create code",
+    "createCode": "Generate QR code",
     "destination": "Destination",
     "qrInvalid": "Enter a public link that starts with https://.",
     "qrFor": "QR code for {url}",
-    "downloadPng": "PNG",
-    "downloadSvg": "SVG",
+    "downloadPng": "Download PNG",
+    "downloadSvg": "Download SVG",
     "messageTitle": "New message",
     "to": "To",
     "community": "Community",
@@ -17092,7 +17198,90 @@
     "messageSent": "Message sent to {name}",
     "messageNote": "Sent inside Harvest as a private message. Nothing leaves the app.",
     "inviteSent": "The invitation was emailed. You can also share this link.",
-    "noteWithoutText": "The note was created without its text."
+    "noteMaybeSaved": "No answer came back, so the note may already be saved. Check Docs before saving again.",
+    "openDocs": "Open Docs",
+    "noteMaybeOnPerson": "No answer came back, so the note may already be on {name}''s record. Check it before saving again.",
+    "openPerson": "Open {name}",
+    "noteWithoutText": "Your text may not be saved yet.",
+    "noteContext": "{name} · Note",
+    "inviteContext": "Invite to {name}",
+    "qrContext": "Create a standalone code for any public HTTPS link.",
+    "qrLabel": "Label",
+    "qrLabelPlaceholder": "Visit our website",
+    "openEditor": "Open full editor",
+    "open": "Open",
+    "giftSheetTitle": "Record gift",
+    "giftMaybeRecorded": "No answer came back, so the gift may already be recorded. Saving again here is safe: it will not be recorded twice.",
+    "openGifts": "Open Gifts",
+    "amountPlaceholder": "0.00",
+    "giftContext": "{name} · Record a gift already received.",
+    "amountIn": "Amount · {currency}",
+    "donor": "Donor",
+    "anonymous": "Anonymous",
+    "fund": "Fund or project",
+    "noFund": "No campaign",
+    "received": "Received",
+    "method": "Method",
+    "otherMethod": "Other method",
+    "methods": {
+      "cash": "Cash",
+      "transfer": "Bank transfer",
+      "check": "Check",
+      "card": "Card",
+      "other": "Other"
+    },
+    "reference": "Reference (optional)",
+    "moreDetails": "More details",
+    "giftConfirm": "Confirm that your ministry received this gift.",
+    "me": "Me",
+    "messageContext": "{name} · Inbox",
+    "name": "Name",
+    "saveDraft": "Save draft",
+    "saving": "Saving…",
+    "draftSaved": "Saved as a draft",
+    "taskAdded": "Task added",
+    "draftMaybeSavedSafe": "No answer came back, so this may already be saved. Saving again here is safe: nothing is created twice.",
+    "draftMaybeSaved": "No answer came back, so this may already be saved. Check the list before trying again.",
+    "openList": "Check the list",
+    "startNew": "Start a new one",
+    "resumeDraft": "“{title}” is saved as a draft.",
+    "openDraft": "Open the draft",
+    "stepFailed": {
+      "join": "Saved as a draft, but who can join was not set.",
+      "picture": "Saved as a draft, but the picture was not added.",
+      "project": "Saved as a draft, but the project was not linked."
+    },
+    "eventTitle": "New event",
+    "starts": "Starts",
+    "ends": "Ends",
+    "eventTimes": "The end must be after the start.",
+    "place": "Place or online link",
+    "shortDescription": "Short description",
+    "capacity": "Capacity",
+    "project": "Project",
+    "noProject": "No project",
+    "communityTitle": "New community",
+    "whoCanJoin": "Who can join",
+    "join": {
+      "invite": "By invitation",
+      "apply": "People apply",
+      "open": "Anyone can join"
+    },
+    "picture": "Picture",
+    "courseTitle": "New course",
+    "fundraiserTitle": "New fundraiser",
+    "goal": "Goal",
+    "taskTitle": "New task",
+    "saveTask": "Save task",
+    "due": "Due date",
+    "priority": "Priority",
+    "priorities": {
+      "none": "None",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "notes": "Notes"
   },
   "MyPrayers": {
     "title": "Prayer",

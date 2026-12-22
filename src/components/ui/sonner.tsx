@@ -1,9 +1,11 @@
 "use client"
 import * as React from "react"
+import { useSyncExternalStore } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, XIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useMediaQuery } from "@/hooks/use-media-query"
+import { isKeyboardOpen } from "@/lib/sticky-save-bar"
 
 /** Sonner switches to its full-width phone layout at this width; the position follows the same breakpoint. */
 const phoneQuery = "(max-width: 600px)"
@@ -14,23 +16,36 @@ const dockClearance = 132
 /** Distance from the screen edge plus the device safe area (notch, home indicator), so a toast never sits under either. */
 const edge = (gap: number, side: "top" | "right" | "bottom" | "left") => `calc(${gap}px + env(safe-area-inset-${side}, 0px))`
 
+/** Phones: a dock is drawn on this screen, nothing is open over it (a sheet, a dialog, the dock's app grid) and the keyboard is not up. */
+const dockInView = () => !document.querySelector(':is([role="dialog"], [role="alertdialog"])[data-state="open"], [data-app-dock-panel][data-expanded]')
+  && !(window.visualViewport && isKeyboardOpen(window.innerHeight, window.visualViewport.height))
+  && !!document.querySelector("[data-phone-dock]")?.getClientRects().length
+function watchPage(changed: () => void) {
+  const observer = new MutationObserver(changed)
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state", "data-phone-dock", "data-expanded"] })
+  window.visualViewport?.addEventListener("resize", changed)
+  return () => { observer.disconnect(); window.visualViewport?.removeEventListener("resize", changed) }
+}
+
 /**
  * The one global toast outlet (mounted once in the root layout). All colors come from the theme tokens, so every palette and
  * light/dark mode inherits them; text is supplied by callers from the message catalogue (see `src/lib/toast.ts`).
  * Messages are announced politely and are never the only place an error appears next to a form field.
- * One position for the whole app: bottom right from 601px; on phones full width at the top, clear of the bottom navigation, sticky save
- * bars, the chat composer and the on-screen keyboard. Both keep the safe-area insets. Between 601px and lg the bottom-right toast sits above
- * the phone dock, so neither the toast nor its 44px close button covers the dock's pills.
+ * One position for the whole app: bottom right from 601px; on phones full width at the top, except on a screen with the phone dock, where it sits
+ * above the dock as in the mockup. Without a dock the bottom holds sticky save bars, the chat composer and the keyboard, and with a sheet,
+ * dialog or the app grid open it holds their buttons, so those stay at the top. Every position keeps the safe-area insets. Between 601px and lg the bottom-right
+ * toast sits above the dock too.
  */
 function Toaster({ ...props }: ToasterProps) {
   const t = useTranslations("ComponentsUiToaster")
   const phone = useMediaQuery(phoneQuery)
   const dock = useMediaQuery(dockQuery)
+  const aboveDock = useSyncExternalStore(watchPage, dockInView, () => false)
   return (
     <Sonner
-      position={phone ? "top-center" : "bottom-right"}
+      position={phone ? (aboveDock ? "bottom-center" : "top-center") : "bottom-right"}
       offset={{ top: edge(24, "top"), right: edge(24, "right"), bottom: edge(dock ? dockClearance : 24, "bottom"), left: edge(24, "left") }}
-      mobileOffset={{ top: edge(16, "top"), right: edge(16, "right"), bottom: edge(16, "bottom"), left: edge(16, "left") }}
+      mobileOffset={{ top: edge(16, "top"), right: edge(16, "right"), bottom: "calc(var(--phone-dock-space, 0px) + 12px + env(safe-area-inset-bottom, 0px))", left: edge(16, "left") }}
       duration={5000}
       visibleToasts={3}
       closeButton
@@ -51,7 +66,8 @@ function Toaster({ ...props }: ToasterProps) {
       toastOptions={{
         closeButtonAriaLabel: t("close"),
         classNames: {
-          toast: "!shadow-lg !font-sans !text-sm !gap-3",
+          // On phones the 44px close button keeps sonner's corner place (nothing on the page sits under it there) and the toast's start is padded so it never covers the icon.
+          toast: "!shadow-lg !font-sans !text-sm !gap-3 max-lg:!ps-9",
           title: "!font-medium !text-popover-foreground",
           description: "!text-muted-foreground",
           // Action targets are 44px on phones, like every Harvest button.

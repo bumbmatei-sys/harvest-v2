@@ -92,7 +92,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "account" && screen === "language" && <LanguageRegionScreen />}
           {section === "account" && screen === "purchases" && <PersonalLinksPanel kind="purchases" />}
           {section === "appearance" && <AppearanceScreen />}
-          {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio"), organizations: !shell.features.includes("organizationsOff"), pipelines: !shell.features.includes("pipelinesOff") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersScreens ministry={{ tenantId: shell.tenantId, ministryName: shell.ministryName ?? "", role: shell.role ?? "", email: shell.email }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "connections" && shell.tenantId && <ConnectionsScreens shell={{ ...shell, tenantId: shell.tenantId }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}

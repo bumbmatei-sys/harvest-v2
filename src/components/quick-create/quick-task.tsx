@@ -58,9 +58,9 @@ export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "
     notify.success(follow ? t("followUpSaved") : t("reminderSaved"));
     onClose(); router.refresh();
   }
-  return <QuickSheet formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} submitDisabled={!follow && me === null} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+  return <QuickSheet formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} submitDisabled={me === null} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     {follow && <QuickField id="qt-person" label={t("person")}>
-      <div className="flex h-11 items-center gap-2 rounded-md border px-3">
+      <div className="flex h-12 items-center gap-2 rounded-[12px] border bg-[var(--hv-field)] px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
         <span id="qt-person" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("noPerson")}</span>
         <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={person ? [person.id] : []} title={t("choosePersonTitle")}
@@ -80,7 +80,9 @@ export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "
     {follow && <QuickField id="qt-owner" label={t("assignedTo")}>
       <NativeSelect id="qt-owner" name="owner" defaultValue={me ?? ""} key={`${me ?? "none"}-${members.length}`} className="w-full">
         <NativeSelectOption value="">{tasks("unassigned")}</NativeSelectOption>
-        {members.map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.id === me ? tasks("meNamed", { name: member.name }) : member.name}</NativeSelectOption>)}
+        {/* The signed-in person is the default from the start, before the member list has arrived. */}
+        {me && <NativeSelectOption value={me}>{t("me")}</NativeSelectOption>}
+        {members.filter((member) => member.id !== me).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}
       </NativeSelect>
     </QuickField>}
     {accountFailed && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("accountLoadFailed")}

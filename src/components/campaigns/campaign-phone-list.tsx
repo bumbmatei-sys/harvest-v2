@@ -60,6 +60,6 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
           </Link>
         </li>;
       })}
-    </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("emptyTitle")} />}
+    </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("phoneEmptyTitle")} />}
   </div>;
 }

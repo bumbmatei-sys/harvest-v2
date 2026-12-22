@@ -73,3 +73,40 @@ BEGIN
   END IF;
   EXECUTE updated;
 END $$;
+--> statement-breakpoint
+-- The account behind a link: in "Download my data", and detached on account deletion. The link itself is the ministry's record of its project, so it
+-- stays without a name (the account row stays, so the foreign key's SET NULL never fires). A write that overlaps the deletion is skipped (0282).
+DO $$
+DECLARE definition text; patched text;
+  live text := $l$(pg_catalog.current_setting('app.account_erase', true) <> '' AND EXISTS (SELECT 1 FROM public.account_erase_grants g
+      WHERE g.token::text = pg_catalog.current_setting('app.account_erase', true) AND g.user_id = nullif(pg_catalog.current_setting('app.user_id', true), '')
+        AND g.created_at = pg_catalog.now()))$l$;
+BEGIN
+  EXECUTE format($p$CREATE POLICY export_personal_entry ON public.campaign_links FOR SELECT TO %I USING (current_setting('app.account_export', true) = 'on'
+    AND created_by = nullif(current_setting('app.user_id', true), ''))$p$, current_user);
+  -- Rows the deletion has already detached stay visible to it, as an update must still see the row it wrote.
+  EXECUTE format($p$CREATE POLICY account_erase_created_by ON public.campaign_links TO %I
+    USING ((created_by = nullif(current_setting('app.user_id', true), '') OR created_by IS NULL) AND %s)
+    WITH CHECK (created_by IS NULL AND %s)$p$, current_user, live, live);
+  definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
+  patched := pg_catalog.replace(definition, $a$SELECT 'volunteerRoles'$a$, $a$SELECT 'projectLinks', coalesce(jsonb_agg(x ORDER BY created_at, id), '[]') FROM (
+      SELECT l.created_at, l.id, jsonb_build_object('id', l.id, 'ministryId', l.tenant_id, 'projectId', l.campaign_id,
+        'kind', CASE WHEN l.course_id IS NOT NULL THEN 'course' WHEN l.file_id IS NOT NULL THEN 'file' WHEN l.doc_id IS NOT NULL THEN 'document'
+          WHEN l.article_id IS NOT NULL THEN 'article' WHEN l.form_id IS NOT NULL THEN 'form' ELSE 'person' END, 'createdAt', l.created_at) x
+      FROM public.campaign_links l WHERE l.created_by = actor ORDER BY l.created_at, l.id LIMIT cap + 1) q
+    UNION ALL
+    SELECT 'volunteerRoles'$a$);
+  IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, $a$SELECT 'volunteerRoles'$a$, '')) <> pg_catalog.length($a$SELECT 'volunteerRoles'$a$) OR patched = definition THEN
+    RAISE EXCEPTION 'campaign links: expected one export anchor';
+  END IF;
+  EXECUTE patched;
+  definition := pg_catalog.pg_get_functiondef('public.account_delete(text)'::regprocedure);
+  patched := pg_catalog.replace(definition, 'DELETE FROM public.sessions WHERE user_id = actor;', 'UPDATE public.campaign_links SET created_by = NULL WHERE created_by = actor;
+  DELETE FROM public.sessions WHERE user_id = actor;');
+  IF pg_catalog.length(patched) - pg_catalog.length(definition) <> pg_catalog.length('UPDATE public.campaign_links SET created_by = NULL WHERE created_by = actor;
+  ') THEN
+    RAISE EXCEPTION 'campaign links: expected one deletion anchor';
+  END IF;
+  EXECUTE patched;
+END $$;--> statement-breakpoint
+SELECT public.account_guard_table('public.campaign_links', 'created_by');

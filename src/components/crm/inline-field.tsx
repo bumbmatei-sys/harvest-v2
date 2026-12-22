@@ -74,8 +74,8 @@ export function InlineField({ field, label, icon, value, type = "text", multilin
           {writable && <Button type="button" variant="ghost" size="icon-sm" onClick={start} aria-label={t("editField", { field: label })} className="opacity-0 transition-opacity group-hover/field:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 phone-page:size-11 phone-page:opacity-100"><Pencil aria-hidden="true" /></Button>}</span>}
       </div> : writable ? <button type="button" onClick={start} aria-label={t("editFieldValue", { field: label, value: visible })}
         className={cn("flex min-h-8 w-full items-start rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none phone-page:min-h-11 phone-page:items-center", multiline ? "whitespace-pre-wrap break-words" : "truncate", !hideLabel && "phone-page:justify-end phone-page:text-right", empty && "text-muted-foreground")}>
-        {visible}
-      </button> : <p className={cn("min-h-8 px-2 py-1.5 text-sm phone-page:flex phone-page:min-h-11 phone-page:items-center", multiline ? "whitespace-pre-wrap break-words" : "truncate", !hideLabel && "phone-page:justify-end phone-page:text-right", empty && "text-muted-foreground")}>{visible}</p>}
+        {multiline ? visible : <span className="min-w-0 truncate">{visible}</span>}
+      </button> : <p className={cn("min-h-8 px-2 py-1.5 text-sm phone-page:flex phone-page:min-h-11 phone-page:items-center", multiline ? "whitespace-pre-wrap break-words" : "truncate", !hideLabel && "phone-page:justify-end phone-page:text-right", empty && "text-muted-foreground")}>{multiline ? visible : <span className="min-w-0 truncate">{visible}</span>}</p>}
     </div>
   </div>;
 }
