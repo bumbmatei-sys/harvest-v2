@@ -14,7 +14,7 @@ import { RecordPagination } from "@/components/crm/record-pagination";
 import { TaskDialog } from "@/components/crm/tasks/task-dialog";
 import { TaskRows } from "@/components/crm/tasks/task-rows";
 import { TaskMoreSheet, TaskToolbar } from "@/components/crm/tasks/task-toolbar";
-import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneListHead, phoneListBody, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,8 +45,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
   const writable = can(workspace.role, "tasks:write"), base = `/workspaces/${tenantId}/crm/tasks`;
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the chips, then the count line.
-  return <div className="space-y-4">
-    <PhoneListHead className="space-y-4">
+  return <PhoneListHead className="space-y-4">
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3 max-lg:flex-nowrap max-lg:items-center">
       <div {...phoneListFlat}><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ListChecks className="size-3.5" aria-hidden="true" />{t("crm")}</div>
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("tasks")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge></h1>
@@ -58,7 +57,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
     {(!parsed.success || "notice" in result) && <Alert variant="destructive"><AlertDescription>{t("invalidFiltersNotice")}</AlertDescription></Alert>}
     {!writable && <Alert><AlertDescription>{t("viewOnlyTasks")}</AlertDescription></Alert>}
     <TaskToolbar query={query} members={result.members} currentUserId={session.user.id} counts={counts} />
-    </PhoneListHead>
+    <div {...phoneListBody}>
     {result.tasks.length ? <div className="space-y-3">
       <Card className="py-4 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none"><CardContent className="px-4 phone-list:px-0">
         <TaskRows tenantId={tenantId} tasks={result.tasks} members={result.members} currentUserId={session.user.id} writable={writable} now={result.now} label={t("taskList")} />
@@ -71,5 +70,6 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
       <EmptyContent>{!result.empty && <Button variant="outline" asChild><Link href={filtered ? base : `${base}?assignee=any`}>{filtered ? t("resetFilters") : t("showEveryonesTasks")}</Link></Button>}
         {result.empty && writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} variant="outline" />}</EmptyContent>
     </Empty>}
-  </div>;
+    </div>
+  </PhoneListHead>;
 }

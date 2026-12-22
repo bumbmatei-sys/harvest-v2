@@ -2042,3 +2042,7 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 ### Personal Create sheet (22 Dec 2026)
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
+
+### Area 4: organization People rows on phones (22 Dec 2026)
+
+No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.

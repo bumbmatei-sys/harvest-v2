@@ -5,6 +5,8 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { listWorkspaces } from "@/server/workspaces";
 import { shellSettings } from "@/server/shell-settings";
+import { phoneMenuEnabled } from "@/server/phone-menu";
+import { unifiedNavEnabled } from "@/server/unified-nav";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { SettingsLink } from "@/components/settings/settings-link";
@@ -17,7 +19,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const session = await pageSession(), db = getDb(), { settings: asked } = await searchParams;
   const [workspaces, settings, t] = await Promise.all([listWorkspaces(db, session.user.id), shellSettings(db, session.user.id), getTranslations("SettingsDialog")]);
   if (workspaces.length > 0) redirect(`/workspaces/${workspaces[0].tenantId}/home?settings=${encodeURIComponent(asked ?? "account")}`);
-  return <AppShell defaultOpen={(await cookies()).get("sidebar_state")?.value !== "false"} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={settings}>
+  return <AppShell defaultOpen={(await cookies()).get("sidebar_state")?.value !== "false"} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={settings} phoneMenu={phoneMenuEnabled()} unifiedNav={unifiedNavEnabled()}>
     <div className="max-w-xl space-y-6"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><Button asChild variant="outline" className="min-h-11"><SettingsLink section="account" href="/profile?settings=account">{t("openSettings")}</SettingsLink></Button></div>
   </AppShell>;
 }
