@@ -427,6 +427,7 @@
     "phoneSwitchAccountHint": ", switch account",
     "phoneSearchPill": "Search",
     "phoneSwitcherPersonal": "Personal",
+    "phoneSwitcherPersonalDetail": "Personal · Free",
     "phoneSwitcherFooter": "One account · Two experiences",
     "phoneStartMinistry": "Start a ministry",
     "phoneStartMinistryDetail": "Set up another ministry",
@@ -456,6 +457,10 @@
     "navNewsletterDashboard": "Newsletter dashboard",
     "navNewsletterAnalytics": "Newsletter analytics",
     "createReminder": "Reminder",
+    "createPrayer": "Prayer",
+    "createNewMessage": "New message",
+    "createPostIn": "Post in {community}",
+    "createPersonal": "Personal",
     "createInvite": "Invite someone",
     "createQr": "QR code"
   },
@@ -1997,6 +2002,15 @@
     "noTasksOnRecordViewer": "No tasks linked yet.",
     "searchTasks": "Search tasks",
     "searchTasksPlaceholder": "Search titles and details",
+    "searchTasksPhone": "Search tasks…",
+    "phoneTomorrow": "Tomorrow",
+    "phoneToday": "Today",
+    "phoneHighPriority": "High priority",
+    "task": "Task",
+    "openTaskNamed": "Open task {task}",
+    "completeAction": "Complete task",
+    "markIncomplete": "Mark incomplete",
+    "close": "Close",
     "clearSearch": "Clear search",
     "filterAssignee": "Filter by assignee",
     "assignedToMe": "Assigned to me",
@@ -2085,10 +2099,18 @@
   },
   "CrmReports": {
     "phone": {
+      "searchLabel": "Search reports",
+      "overview": "Ministry overview",
+      "overviewDetail": "People and activity",
+      "givingReport": "Giving report",
+      "givingReportDetail": "Income and expenses",
+      "projects": "Project progress",
+      "projectsDetail": "Active projects",
+      "back": "Back",
       "periodButton": "Reporting period: {period}",
       "more": "More actions",
       "exports": "Download as CSV",
-      "search": "Search reports",
+      "search": "Search reports…",
       "noMatch": "No matching reports",
       "summary": "Summary",
       "breakdowns": "Breakdowns",
@@ -2707,6 +2729,8 @@
     "invitationClosed": "This invitation is no longer open.",
     "coverAlt": "Cover of {name}",
     "registrationFormTitle": "{name} registration",
+    "searchProjects": "Search projects…",
+    "listRowTasks": "{type} · {count, plural, one {# task} other {# tasks}}",
     "search": "Search campaigns",
     "statusTabs": "Show campaigns",
     "all": "All",
@@ -5157,6 +5181,9 @@
     "sameTime": "At the same time",
     "emptyWeek": "No events this week.",
     "search": "Search events",
+    "searchPlaceholder": "Search events…",
+    "all": "All",
+    "recent": "Recent",
     "filtersLabel": "Show events",
     "filters": {
       "upcoming": "Upcoming",
@@ -6430,7 +6457,10 @@
     "newReminderTitle": "New reminder",
     "weekLabel": "This week",
     "viewLabel": "View",
-    "chips": { "day": "Day", "week": "Week" },
+    "chips": {
+      "day": "Day",
+      "week": "Week"
+    },
     "thisWeek": "This week",
     "freeDay": "A free day",
     "freeDayDescription": "Add a reminder.",
@@ -6487,7 +6517,9 @@
       "sync": "Calendar sync",
       "syncDetail": "Use a private calendar link.",
       "resetLink": "Reset private link",
-      "note": "Anyone with your private subscription link could see the events it contains."
+      "note": "Anyone with your private subscription link could see the events it contains.",
+      "on": "On",
+      "off": "Off"
     },
     "ministries": {
       "intro": "Your personal account belongs to you, even when you serve in several ministries.",
@@ -6672,7 +6704,7 @@
       "authentication": "Authentication",
       "emailCode": "Email code",
       "preferences": "Account preferences",
-      "automatic": "Browser language",
+      "automatic": "Automatic",
       "information": "Account information",
       "accountType": "Account type",
       "personal": "Personal",
@@ -6747,7 +6779,9 @@
       "modules/crm": "People",
       "modules/social": "Inbox",
       "modules/newsletter": "Newsletter",
-      "modules/giving": "Giving"
+      "modules/giving": "Giving",
+      "data/danger": "Danger zone",
+      "help/soon": "Coming soon"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6925,7 +6959,9 @@
         "data": "export import csv records migration",
         "purchases": "receipts orders courses payments",
         "saved": "bookmarks saved posts",
-        "help": "support questions faq contact"
+        "help": "support questions faq contact",
+        "data/danger": "danger zone transfer ownership export delete",
+        "help/soon": "coming soon"
       }
     },
     "panels": {
@@ -6968,7 +7004,93 @@
         "purchases": "Purchases and receipts",
         "saved": "Saved items",
         "help": "Help and support"
-      }
+      },
+      "dangerIntro": "These actions affect the entire ministry. Review their consequences carefully.",
+      "ownershipGroup": "Ownership",
+      "beforeDeleting": "Before you go",
+      "exportData": "Export ministry data"
+    },
+    "rootGroups": {
+      "ministry": "Ministry",
+      "team": "Team",
+      "general": "General",
+      "finance": "Finance",
+      "organization": "Organization",
+      "subscription": "Subscription",
+      "administration": "Administration",
+      "identity": "Identity",
+      "preferences": "Preferences",
+      "privacy": "Privacy",
+      "memberships": "Memberships",
+      "activity": "Activity",
+      "support": "Support",
+      "actions": "Account actions"
+    },
+    "rootRows": {
+      "ministry": "Ministry details",
+      "public": "Public identity",
+      "branding": "Branding",
+      "locations": "Locations and service times",
+      "members": "Members and access",
+      "invitations": "Invitations",
+      "ownership": "Ownership",
+      "general": "General preferences",
+      "modules": "Module setup",
+      "connections": "Connections",
+      "finance": "Financial preferences",
+      "payments": "Payment connections",
+      "network": "Church network",
+      "referrals": "Referrals",
+      "plan": "Plan and usage",
+      "billing": "Billing",
+      "data": "Data management",
+      "audit": "Activity and audit history",
+      "danger": "Danger zone",
+      "profile": "Profile",
+      "account": "Account",
+      "communities": "Community profiles",
+      "appearance": "Appearance",
+      "notifications": "Notifications",
+      "language": "Language and region",
+      "calendar": "Calendar sync",
+      "privacy": "Privacy and permissions",
+      "security": "Security and devices",
+      "personal-data": "Personal data",
+      "ministries": "My ministries",
+      "apps": "Connected applications",
+      "purchases": "Purchases and receipts",
+      "help": "Help and support",
+      "legal": "Terms and privacy",
+      "about": "About Harvest"
+    },
+    "phoneNames": {
+      "ministry": "Ministry details",
+      "data": "Data management",
+      "modules": "Module setup"
+    },
+    "linked": "{count} linked",
+    "comingSoon": "Coming soon",
+    "soon": {
+      "title": {
+        "payments": "Payment connections are coming soon",
+        "billing": "Billing is coming soon",
+        "audit": "Activity and audit history is coming soon",
+        "apps": "Connected applications are coming soon",
+        "legal": "Terms and privacy is coming soon",
+        "about": "About Harvest is coming soon",
+        "purchases": "Purchases and receipts are coming soon",
+        "referrals": "Referrals are coming soon",
+        "calendar": "Calendar sync is coming soon",
+        "finance": "Financial preferences is coming soon"
+      },
+      "line": "We are still building this.",
+      "billingLine": "You are using Harvest Free. There is no payment method or subscription to manage.",
+      "billingInformation": "Billing information",
+      "currentPlan": "Current plan",
+      "paymentMethod": "Payment method",
+      "invoices": "Invoices",
+      "none": "None",
+      "viewPlan": "View plan and usage"
     }
   },
   "MembersSettings": {
@@ -12491,6 +12613,7 @@
     }
   },
   "WaysToGive": {
+    "chipRecent": "Recent",
     "title": "Ways to give",
     "description": "Your ministry's own giving accounts, shown on your public pages.",
     "add": "Add method",
@@ -12708,6 +12831,13 @@
     "resetFilters": "Reset filters"
   },
   "Fundraising": {
+    "phoneRaised": "{amount} raised",
+    "phoneKind": "Fundraiser",
+    "chipAll": "All",
+    "chipRecent": "Recent",
+    "phoneRaisedOfGoal": "{raised} of {goal}",
+    "phoneGoal": "Goal {goal}",
+    "phoneSearch": "Search giving…",
     "title": "Fundraising campaigns",
     "metaTitle": "Fundraising",
     "notFound": "Fundraising campaign not found",
@@ -12899,7 +13029,6 @@
     "notSet": "Not set",
     "recordsSummary": "{gifts}, {pledges}",
     "characterCount": "{count}/{max}",
-    "phoneKind": "Fundraiser",
     "moreActions": "More actions",
     "phoneAll": "All",
     "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
@@ -13241,10 +13370,11 @@
     }
   },
   "Ledger": {
+    "byProject": "By project",
     "title": "Income and expenses",
     "moneyIn": "+{amount}",
     "search": "Search entries",
-    "phoneSearch": "Search entries",
+    "phoneSearch": "Search finance…",
     "phoneCount": "{count, plural, one {# entry} other {# entries}}",
     "listLabel": "Income and expenses",
     "typeTabs": "Entry type",
@@ -13678,7 +13808,7 @@
     "updated": "Updated {date, date, medium}"
   },
   "Library": {
-    "views": "Library views",
+    "views": "Resource views",
     "viewAll": "All files",
     "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
@@ -13701,7 +13831,6 @@
     "back": "Back",
     "preview": "Preview",
     "details": "Details",
-    "views": "Resource views",
     "noPreview": "No preview for this file",
     "previewFailed": "The preview could not be loaded.",
     "loadingPreview": "Loading preview",
@@ -14155,8 +14284,11 @@
       "addEvent": "+ Event",
       "addEventLabel": "Add event",
       "connect": "Connect calendar",
-      "empty": "Nothing scheduled today",
+      "empty": "Nothing scheduled",
       "search": "Search schedule",
+      "searchPlaceholder": "Search calendar…",
+      "tomorrow": "Tomorrow",
+      "recent": "Recent",
       "filterLabel": "Show schedule",
       "all": "All",
       "events": "Events",
@@ -14428,6 +14560,14 @@
       "upcomingEvents": "Upcoming events",
       "recentlySaved": "Recently saved",
       "noSaved": "Nothing saved yet",
+      "members": "{count} members",
+      "savedPin": {
+        "note": "Note",
+        "prayer": "Prayer",
+        "reminder": "Reminder"
+      },
+      "untitled": "Untitled",
+      "eventLine": "{day} · {time}",
       "newCount": "{count, plural, one {# new} other {# new}}",
       "lessonsDone": "{done} of {total} lessons",
       "lessonLine": "Lesson {number} · {title}",
@@ -14470,6 +14610,12 @@
     "noPurchases": "Nothing purchased yet",
     "purchasesTitle": "Purchases",
     "activity": {
+      "own": {
+        "ownNote": "Note",
+        "prayer": "Prayer",
+        "reminder": "Reminder",
+        "church": "Followed church"
+      },
       "title": "Your activity",
       "filters": "Show",
       "all": "All",
@@ -14583,6 +14729,10 @@
     "cancel": "Cancel"
   },
   "ManualGiving": {
+    "showList": "Show",
+    "chipAll": "All",
+    "chipRecent": "Recent",
+    "phoneSearch": "Search giving…",
     "title": "Gifts",
     "listLabel": "Gifts",
     "search": "Search gifts",
@@ -15306,7 +15456,7 @@
     },
     "liaisons": {
       "title": "Referral contacts",
-    "intro": "Choose who receives referrals from linked churches.",
+      "intro": "Choose who receives referrals from linked churches.",
       "find": "Find people",
       "noMatch": "No people match.",
       "chosen": "Chosen",
@@ -15773,7 +15923,9 @@
     "pillRead": "Read",
     "pillPlans": "Plans",
     "pillSaved": "Saved",
-    "biblePages": "Bible pages"
+    "biblePages": "Bible pages",
+    "loadFailed": "Couldn't load the Bible",
+    "tryAgain": "Try again"
   },
   "AccountMenu": {
     "harvestAccount": "Harvest account",
@@ -16540,11 +16692,6 @@
       "lesson3of8": "Lesson 3 of 8",
       "myCommunities": "My communities",
       "youngAdults": "Young Adults",
-      "matthew5": "Matthew 5",
-      "v14": "14",
-      "verse14": "Ye are the light of the world. A city that is set on an hill cannot be hid.",
-      "v16": "16",
-      "verse16Mark": "Let your light so shine before men",
       "ellipsis": "…",
       "kjv": "King James Version",
       "highlight": "Highlight",
@@ -16733,6 +16880,16 @@
     "emptyFiltered": "Nothing here"
   },
   "QuickCreate": {
+    "personalMessage": "Personal · Direct message",
+    "personalNoteOnlyYou": "Personal · Only you",
+    "personalNoteSaved": "Note saved",
+    "prayerTitle": "New prayer",
+    "prayerFor": "Prayer for",
+    "details": "Details",
+    "prayerOnlyYou": "Only you can see this prayer.",
+    "savePrayer": "Save prayer",
+    "prayerSaved": "Prayer saved",
+    "personalReminderTitle": "Reminder",
     "giftSaved": "Gift recorded",
     "followUpTitle": "Follow-up",
     "reminderTitle": "Reminder",
@@ -16863,5 +17020,25 @@
     "emptyDescription": "Verified churches that choose to be listed appear here.",
     "emptyFollowing": "You are not following any church",
     "emptyFiltered": "No church matches"
+  },
+  "MyServing": {
+    "title": "Serving",
+    "search": "Search serving",
+    "searchPlaceholder": "Search serving…",
+    "clearSearch": "Clear search",
+    "chipsLabel": "Show shifts",
+    "chips": {
+      "all": "All",
+      "weekend": "Weekend"
+    },
+    "yourShifts": "Your shifts",
+    "pastShifts": "Past 30 days",
+    "now": "Now",
+    "empty": "No shifts yet",
+    "emptyDescription": "Shifts your ministry schedules you for appear here.",
+    "emptyFiltered": "No matching shifts",
+    "detailsTitle": "Shift details",
+    "timeRange": "{start} – {end}",
+    "meta": "{ministry} · {day}, {time}"
   }
 }

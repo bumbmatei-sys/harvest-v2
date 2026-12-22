@@ -14,6 +14,7 @@ import { createGivingMethod } from "../../src/server/ways-to-give";
 import { withTenant } from "../../src/server/tenancy";
 import { giveReservedSlugs, giveSlugProblem } from "../../src/lib/give-page";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { amountIn } from "../amount-pattern";
 
 // Public fundraising page (/give/<slug>, migration 0124): slug rules, the published-only definers and their allow-listed answers, small-group suppression,
 // raised net of reversals, row security and grants, the report route's limits and the production guard. Restricted (non-superuser) migration owner.
@@ -232,7 +233,8 @@ describe("public page", () => {
     expect(await staffTotal()).toBe(net);
     // No names, pledge or gift detail anywhere in the public answers.
     const everything = JSON.stringify([await f.db.execute(sql`select public.give_public_page('christmas-meals') r`), await f.db.execute(sql`select public.give_public_giving('christmas-meals') r`)]);
-    for (const secret of ["Synthetic Supporter", "Cash at the door", "supporter-", pledge.id, pledged.id, "9000"]) expect(everything).not.toContain(secret);
+    for (const secret of ["Synthetic Supporter", "Cash at the door", "supporter-", pledge.id, pledged.id]) expect(everything).not.toContain(secret);
+    expect(everything).not.toMatch(amountIn("9000"));
     // The owner preview shows the same released figure.
     expect((await givePagePreview(db(), people.owner, people.tenant, fund))?.view.amount?.raisedCents).toBe(net);
   });

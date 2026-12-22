@@ -2,12 +2,14 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Building2, Kanban, Pencil, Plus, UserRound, X } from "lucide-react";
+import Link from "next/link";
+import { Building2, ChevronRight, Kanban, Pencil, Plus, UserRound, X } from "lucide-react";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { instantToZoned, taskPriorities, type TaskPriority } from "@/lib/crm-tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useCreateIntent } from "@/hooks/use-create-intent";
+import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -20,21 +22,28 @@ export type Relation = { id: string; label: string } | null;
 export type EditableTask = { id: string; version: number; title: string; body: string; priority: TaskPriority; dueAt: Date | string | null; assigneeUserId: string | null;
   contact: Relation; company: Relation; deal: Relation };
 
+/** What the phone row's task sheet shows and does (navigation reference, `taskDetail()`). */
+export type TaskSheetInfo = { done: boolean; busy: boolean; line: string; links: readonly { href: string; label: string; kind: "person" | "company" | "deal" }[]; onToggle: () => void };
+const sheetLink = { person: UserRound, company: Building2, deal: Kanban } as const;
+const sheetButton = "h-12 rounded-[13px] text-sm font-semibold";
+
 /**
  * Create or edit a task. From a record page the record is pre-linked (and kept);
  * from the Tasks page a person and/or company can be picked, or none for a personal task.
  */
-export function TaskDialog({ tenantId, members, currentUserId, task = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false }: {
+export function TaskDialog({ tenantId, members, currentUserId, task = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false, sheet, readOnly = false }: {
   tenantId: string; members: { id: string; name: string }[]; currentUserId: string; task?: EditableTask | null;
   contact?: Relation; company?: Relation; deal?: Relation; variant?: "default" | "outline" | "ghost"; compact?: boolean; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean;
   /** On the phone list, an edit task's row opens it (prototype) instead of the pencil button; the row's `li` must be `relative`. */ rowCover?: boolean;
+  /** With `rowCover`: the row opens the task sheet (complete, edit, close) before the edit form. */ sheet?: TaskSheetInfo;
+  /** A member without tasks:write: only the sheet, with Close. */ readOnly?: boolean;
 }) {
   const t = useTranslations("Tasks");
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
-  const [stale, setStale] = useState(false);
+  const [stale, setStale] = useState(false), [peek, setPeek] = useState(false);
   // Only the plain "Add task" of the Tasks page answers the phone create menu (`?create=task`), never an edit or a record's own tasks panel.
   useCreateIntent("task", () => change(true), !task && !contact && !company && !deal);
   function change(value: boolean) { if (busy) return; setOpen(value); if (value) { setError(""); setStale(false); setLinks(initial()); } }
@@ -68,11 +77,31 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   };
   const due = task?.dueAt ? instantToZoned(new Date(task.dueAt)) : "";
   const title = task ? t("editTask") : t("newTask");
+  const peekSheet = rowCover && task && sheet ?     <PhoneSheet open={peek} onOpenChange={setPeek}>
+      <PhoneSheetTrigger asChild><button type="button" data-task-row-open aria-label={t("openTaskNamed", { task: task.title })} className="absolute inset-0 hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring phone-list:block" /></PhoneSheetTrigger>
+      <PhoneSheetContent title={t("task")} closeLabel={t("close")} data-task-sheet="" className="overflow-y-auto">
+        <p className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{task.title}</p>
+        {sheet.line && <p data-task-sheet-line="" className="mt-2 text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{sheet.line}</p>}
+        {task.body && <p className="mt-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{task.body}</p>}
+        {sheet.links.length > 0 && <div role="list" className="mt-3 divide-y">{sheet.links.map((link) => { const Icon = sheetLink[link.kind]; return <div role="listitem" key={link.href}>
+          <Link href={link.href} className="flex min-h-14 items-center gap-3 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <Icon className="size-5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{link.label}</span><span className="block text-xs text-muted-foreground">{t(link.kind === "person" ? "person" : link.kind === "company" ? "company" : "deal")}</span></span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link></div>; })}</div>}
+        <div className="mt-5 flex flex-col gap-3">
+          {!readOnly && <PhoneSheetClose asChild><Button type="button" size="lg" disabled={sheet.busy} onClick={sheet.onToggle} className={`${sheetButton} bg-foreground text-background hover:bg-foreground/90`}>{sheet.done ? t("markIncomplete") : t("completeAction")}</Button></PhoneSheetClose>}
+          {!readOnly && <Button type="button" size="lg" variant="secondary" className={`${sheetButton} border`} onClick={() => { setPeek(false); change(true); }}>{t("editTask")}</Button>}
+          <PhoneSheetClose asChild><Button type="button" size="lg" variant="secondary" className={`${sheetButton} border`}>{t("close")}</Button></PhoneSheetClose>
+        </div>
+      </PhoneSheetContent>
+    </PhoneSheet> : null;
+  if (readOnly) return peekSheet;
   return <Dialog open={open} onOpenChange={change}>
     <DialogTrigger asChild>{task
       ? <Button type="button" size="icon-sm" variant="ghost" aria-label={t("editTaskNamed", { task: task.title })} className={rowCover ? "phone-list:hidden" : undefined}><Pencil aria-hidden="true" /></Button>
       : <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
-    {rowCover && task && <DialogTrigger asChild><button type="button" data-task-row-open aria-label={t("editTaskNamed", { task: task.title })} className="absolute inset-0 hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring phone-list:block" /></DialogTrigger>}
+    {peekSheet}
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription")}</DialogDescription></DialogHeader>

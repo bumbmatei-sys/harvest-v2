@@ -778,3 +778,12 @@ export const glisseProvenance = {
   source: "glisse", version: "1.0.2", license: "MIT", url: "https://github.com/0kzh/glisse", requestedBy: "founder", requestedOn: "2026-12-22",
   door: "src/components/ui/glass.tsx", consumers: ["src/components/ui/switch.tsx"],
 } as const;
+
+/** The phone shell's icons (docs/ui-sources.md, "Rounded phone shell icons"): packages and the one attributed drawing. */
+export const iconProvenance = {
+  file: "src/lib/phone-icons.tsx",
+  approvedBy: "founder",
+  approvedOn: "2026-12-22",
+  packages: [{ name: "@hugeicons/core-free-icons", version: "4.5.1", license: "MIT" }, { name: "@hugeicons/react", version: "1.1.11", license: "MIT" }],
+  attribution: 'Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.',
+} as const;
