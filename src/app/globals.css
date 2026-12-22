@@ -277,9 +277,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
    slides the tab bar out and moves the whole dock down by the tab bar's height plus the dock gap (--phone-tabs-space), so the pill row and the +
    land where the tab bar was, above the bottom safe area; scrolling up reverses it as one movement. A page's own bottom control marked
    data-scroll-chrome="bottom" moves with the pill row; data-scroll-chrome="top" controls slide up and fade out. The content keeps the shown dock's
-   bottom space: the tab bar always shows at the very end of the page, so the last row clears it there, and nothing jumps while scrolling.
+   bottom space at the end of the page, so the last row is clear whether the bar is shown or hidden, and nothing jumps while scrolling.
    Transform and opacity only, 200ms (--chrome-duration, 0 with reduced motion). */
 :root { --phone-tabs-space: 3.25rem; }
+/* The app dock is taller (15px inset and a 60px bar): a page's bottom control sits 8px above it, and moves down by as much while it is away. */
+:root:has([data-app-dock]) { --phone-tabs-space: 71px; }
 /* The community shell's floating bar (CommunityDock): 44px tall 12px above the bottom, so its own bottom buttons (16px to 32px above it) move down
    by the bar and its inset (3.5rem) and keep the same space from the screen edge that they had from the bar. */
 [data-community-dock] { --scroll-chrome-shift: 3.5rem; }
