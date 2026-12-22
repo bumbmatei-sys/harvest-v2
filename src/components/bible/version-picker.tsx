@@ -103,7 +103,7 @@ export function LanguagePicker() {
     <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={t("selectLanguage")} backLabel={t("back")} onBack={() => router.back()} /></div>
     <h1 className="max-lg:sr-only mb-6 text-page-title font-semibold tracking-tight">{t("selectLanguage")}</h1>
     {failed ? <BibleLoadError onRetry={retry} /> : !groups ? <BibleListLoading /> : <Tabs defaultValue="suggested">
-      <TabsList className="grid w-full grid-cols-2">
+      <TabsList compact className="grid w-full grid-cols-2">
         <TabsTrigger value="suggested">{t("suggested")}</TabsTrigger>
         <TabsTrigger value="all">{t("all")}</TabsTrigger>
       </TabsList>

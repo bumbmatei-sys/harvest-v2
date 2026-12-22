@@ -132,9 +132,9 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     </header>
     <main className="px-[15px] max-lg:px-0">
       <Tabs value={tab} onValueChange={(value) => changeTab(value as "finance" | "budget")} className="gap-0">
-        <div className="mb-[15px] flex items-center gap-2 border-b border-[var(--money-line)] max-lg:hidden">
-          <TabsList variant="line" aria-label={t("tabs")} className="h-11 min-w-0 flex-1 justify-start gap-5 overflow-auto rounded-none bg-transparent p-0 max-lg:group-data-[orientation=horizontal]/tabs:my-0 max-lg:group-data-[orientation=horizontal]/tabs:h-11 max-lg:group-data-[orientation=horizontal]/tabs:py-0 max-lg:group-data-[orientation=horizontal]/tabs:rounded-none">
-            {(["finance", "budget"] as const).map((value) => <TabsTrigger key={value} value={value} className="group-data-[orientation=horizontal]/tabs:h-11 text-[13px] font-semibold text-[var(--money-muted)] data-[state=active]:text-[var(--money-text)] max-lg:group-data-[orientation=horizontal]/tabs:my-0 max-lg:group-data-[orientation=horizontal]/tabs:py-0">{t(`title.${value}`)}</TabsTrigger>)}
+        <div className="mb-[15px] flex items-center gap-2 max-lg:hidden">
+          <TabsList aria-label={t("tabs")} className="min-w-0 flex-1 justify-start">
+            {(["finance", "budget"] as const).map((value) => <TabsTrigger key={value} value={value}>{t(`title.${value}`)}</TabsTrigger>)}
           </TabsList>
         </div>
         {(["finance", "budget"] as const).map((value) => <TabsContent key={value} value={value} className="outline-none">

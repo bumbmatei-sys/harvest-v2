@@ -15,7 +15,7 @@ export function PhonePagePills({ section }: { section: PhoneSection }) {
 }
 
 /** A pill is a link (`href`), or an in-page button (`onSelect`, an editor's steps on a phone); `active` marks the open page or step. */
-export type PillRowItem = { id: string; label: string; icon: LucideIcon; active: boolean } & ({ href: string; onSelect?: never } | { href?: never; onSelect: () => void });
+export type PillRowItem = { id: string; label: string; icon?: LucideIcon; active: boolean } & ({ href: string; onSelect?: never } | { href?: never; onSelect: () => void });
 /**
  * The page pill row itself, for any list of links with already translated labels (the phone page pills above, the Discover type pills, the lesson views). `id` names the
  * set, so the current pill scrolls into view when the set or the current pill changes.

@@ -24,7 +24,7 @@ export function ModeSwitcher(props: { modes: readonly NavMode[]; active: NavMode
 export function ModeSwitcherView({ modes, active, controls, onSelect, rail, tooltips }: { modes: readonly NavMode[]; active: NavMode; controls?: string; onSelect: (mode: NavMode) => void; rail: boolean; tooltips: boolean }) {
   const t = useTranslations("ComponentsAppShell");
   return <Tabs value={active} onValueChange={(value) => onSelect(value as NavMode)} orientation={rail ? "vertical" : "horizontal"} className="shrink-0 gap-0">
-    <TabsList aria-label={t("modeSwitcher")} data-mode-switcher className="inline-flex h-auto w-auto gap-0.5 rounded-lg bg-muted p-0.5 group-data-[orientation=horizontal]/tabs:h-auto group-data-[orientation=vertical]/tabs:w-auto group-data-[collapsible=icon]:flex-col">
+    <TabsList compact aria-label={t("modeSwitcher")} data-mode-switcher className="inline-flex h-auto w-auto gap-0.5 rounded-lg bg-muted p-0.5 group-data-[orientation=horizontal]/tabs:h-auto group-data-[orientation=vertical]/tabs:w-auto group-data-[collapsible=icon]:flex-col">
       {modes.map((mode) => {
         const Icon = icons[mode], label = t(labelKeys[mode]), shortcut = navModes.indexOf(mode) + 1;
         const trigger = <TabsTrigger value={mode} aria-label={label} aria-controls={controls} aria-keyshortcuts={`Control+Alt+${shortcut} Meta+Alt+${shortcut}`} data-mode={mode}
