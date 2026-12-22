@@ -1,4 +1,4 @@
-/** Harvest-owned composition, no kit code of its own: shadcn Item and Button, the shared StatusBadge and FormSection. Notes: docs/ui-sources.md. */
+/** Harvest-owned composition, no kit code of its own: the shared Button and StatusBadge. Notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -8,13 +8,13 @@ import { Pencil } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import { useCrmRequest } from "@/components/crm/request";
+import { cn } from "@/lib/utils";
 
 type Contact = { value: string; showOnPublicPage: boolean };
 type Read = { details: { denomination?: string; description?: string; website?: string; serviceTimes?: string[]; email?: Contact; phone?: Contact;
-  locations?: { id: string; name: string; address1: string; city: string }[] }; hidden?: string[] };
+  locations?: { id: string; name: string; address1: string; city: string }[] }; hidden?: string[]; canEditContacts?: boolean };
 
 /**
  * The page editor's facts, read only (founder, 22 Dec 2026): Settings holds the one form for them, and Edit opens it over this step. What is marked
@@ -41,7 +41,7 @@ export function MinistryDetailsStep({ tenantId, canEdit }: { tenantId: string; c
   if (failed) return <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("failed")}
     <Button type="button" variant="outline" className="min-h-11" onClick={() => setAttempt((value) => value + 1)}>{t("retry")}</Button></AlertDescription></Alert>;
   if (!read) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner decorative size="sm" />{t("loading")}</p>;
-  const { details, hidden = [] } = read;
+  const { details, hidden = [], canEditContacts: owner = false } = read;
   const rows: { id: string; label: string; value: string; hidden: boolean }[] = [
     { id: "denomination", label: t("denomination"), value: details.denomination ?? "", hidden: hidden.includes("tradition") },
     { id: "description", label: t("description"), value: details.description ?? "", hidden: hidden.includes("description") },
@@ -52,15 +52,18 @@ export function MinistryDetailsStep({ tenantId, canEdit }: { tenantId: string; c
     { id: "email", label: t("email"), value: details.email?.value ?? "", hidden: Boolean(details.email) && !details.email!.showOnPublicPage },
     { id: "phone", label: t("phone"), value: details.phone?.value ?? "", hidden: Boolean(details.phone) && !details.phone!.showOnPublicPage },
   ];
+  // Only an owner is sent email, phone and hidden facts. Anyone else sees what is filled in and public, and is never told something is "Not added".
+  const shown = owner ? rows : rows.filter((row) => row.id !== "email" && row.id !== "phone" && row.value !== "");
   const next = new URLSearchParams(params.toString()); next.set("settings", "ministry");
-  return <div className="space-y-4" data-ministry-details="">
-    <ul className="divide-y">{rows.map((row) => <li key={row.id}><Item className="rounded-none border-0 px-0 py-3" data-detail={row.id}>
-      <ItemContent className="min-w-0 gap-0.5">
-        <ItemTitle className="text-xs font-normal text-muted-foreground">{row.label}</ItemTitle>
-        <ItemDescription className="line-clamp-none break-words text-sm text-foreground">{row.value || t("notAdded")}</ItemDescription>
-      </ItemContent>
-      {row.value && row.hidden && <ItemActions><StatusBadge tone="neutral" label={t("hidden")} /></ItemActions>}
-    </Item></li>)}</ul>
-    {canEdit && <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`${pathname}?${next}`} scroll={false}><Pencil aria-hidden="true" />{t("edit")}</Link></Button>}
+  return <div data-ministry-details="">
+    {/* Top right of the card from 1024px, first in the step on phones: in view without scrolling. */}
+    {canEdit && <div className="flex justify-end lg:absolute lg:end-6 lg:top-4"><Button asChild variant="outline" className="min-h-11"><Link href={`${pathname}?${next}`} scroll={false}><Pencil aria-hidden="true" />{t("edit")}</Link></Button></div>}
+    <dl className="divide-y">{shown.map((row) => <div key={row.id} className="grid gap-x-4 gap-y-0.5 py-2.5 lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-baseline" data-detail={row.id}>
+      <dt className="text-xs text-muted-foreground lg:text-sm">{row.label}</dt>
+      <dd className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm">
+        <span className={cn("min-w-0 break-words", !row.value && "text-muted-foreground")}>{row.value || t("notAdded")}</span>
+        {row.value && row.hidden && <StatusBadge tone="neutral" label={t("hidden")} />}
+      </dd>
+    </div>)}</dl>
   </div>;
 }

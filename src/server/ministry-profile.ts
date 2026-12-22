@@ -112,12 +112,14 @@ export function readMinistryDetails(db: Database, user: string, tenant: string) 
   });
 }
 
+const publicContact = (contact: unknown) => { const item = contact as { value?: string; showOnPublicPage?: boolean } | undefined; return item?.showOnPublicPage ? item.value : undefined; };
 /** The part of a details read that is on the public page. */
 export function publicFacts({ details, hidden }: { details: Record<string, unknown>; hidden: string[] }) {
   const shown = (field: string, value: unknown) => hidden.includes(field) ? undefined : value;
   const places = (details.locations ?? []) as { id: string; name: string; serviceTimes: string[] }[];
   return { description: shown("description", details.description), denomination: shown("tradition", details.denomination), serviceTimes: shown("serviceTimes", details.serviceTimes),
-    locations: places.filter((place) => !hidden.includes(`location:${place.id}`)).map(({ name, serviceTimes }) => ({ name, serviceTimes })) };
+    locations: places.filter((place) => !hidden.includes(`location:${place.id}`)).map(({ name, serviceTimes }) => ({ name, serviceTimes })),
+    website: shown("website", details.website), email: publicContact(details.email), phone: publicContact(details.phone) };
 }
 
 /** Only the ministry's logo address (for the phone header's mark), read as this member; null when there is none or they may not read the profile. */

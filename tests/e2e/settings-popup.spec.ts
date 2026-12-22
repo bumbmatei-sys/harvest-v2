@@ -199,11 +199,11 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await openSection(page, "Pages");
     await expect(page).toHaveURL(`${base}/church-profile`);
     await expect(pageMenuTrigger(page)).toBeVisible();
-    await (await tabItem(page, "Link in bio")).click(); // not openTab: the editor takes the page over, so the title is asserted after
+    await (await tabItem(page, "Your page")).click(); // not openTab: the editor takes the page over, so the title is asserted after
     await expect(page).toHaveURL(`${base}/link-in-bio`);
-    await expect(page.getByRole("group", { name: "Editing Link in bio" })).toBeVisible();
-    await expect(pageMenuTrigger(page)).toHaveText("Link in bio"); // the editor keeps the header, so Pages stays reachable from its title dropdown
-    expect(await tabNames(page)).toEqual(["Ministry page", "Link in bio"]);
+    await expect(page.getByRole("group", { name: "Editing Your page" })).toBeVisible();
+    await expect(pageMenuTrigger(page)).toHaveText("Your page"); // the editor keeps the header, so Pages stays reachable from its title dropdown
+    expect(await tabNames(page)).toEqual(["Ministry page", "Your page"]);
     await page.goto(`${base}/social/planner`); await ready(page);
   } else {
     await page.getByRole("tab", { name: "Public", exact: true }).click();

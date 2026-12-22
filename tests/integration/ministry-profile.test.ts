@@ -218,3 +218,11 @@ it("tells the page editor which facts are not on the public page, so hidden stay
   expect(read.hidden.sort()).toEqual(["description", `location:${staffPlace.id}`]);
   expect(read.details).toMatchObject({ email: { showOnPublicPage: false } });
 });
+
+it("sends an admin no contacts or hidden facts, and says which of the two reads it is", async () => {
+  const read = await readMinistryDetails(f.db, admin, tenant);
+  expect(read.canEditContacts).toBe(false);
+  expect(read.details).not.toHaveProperty("email");
+  expect(read.details).not.toHaveProperty("phone");
+  expect(read.hidden).toEqual([]);
+});

@@ -43,10 +43,26 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await page.goBack();
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
 
+  // With unsaved page edits, Edit details opens without a warning, and the edit and the step are still there after.
+  await page.getByRole("button", { name: "Back" }).last().click();
+  await page.getByLabel("Name", { exact: true }).fill("Unsaved name");
+  await page.getByRole("button", { name: "Next" }).last().click();
+  await page.getByRole("link", { name: "Edit details" }).click();
+  await expect(page).toHaveURL(/settings=ministry/);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).last().click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Unsaved name");
+  await page.getByLabel("Name", { exact: true }).fill("Synthetic Fellowship");
+  await page.getByRole("button", { name: "Next" }).last().click();
+
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
   await shots(page, "page-details", 1440);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.reload();
+  // The open step is in the address; start again from the page's summary.
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
   await page.locator("[data-bio-edit]").click();
   await page.getByLabel("Name", { exact: true }).fill("Synthetic Fellowship changed");

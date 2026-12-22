@@ -68,7 +68,7 @@ test("editor, public page, click counts, Message me and messages", async ({ page
 
   // Navigation: the entry sits in Public > Website for owners (shell modes on) and the editor opens with a draft.
   await page.goto(editor);
-  await expect(page.getByRole("heading", { name: "Link in bio", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your page", exact: true })).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Grace Community Church");
   await expect(page.locator("[data-bio-preview]")).toBeVisible();
 
