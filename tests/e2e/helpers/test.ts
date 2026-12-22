@@ -1,4 +1,4 @@
-import { test as base, type APIRequestContext, type BrowserContext } from "@playwright/test";
+import { test as base, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 
 export * from "@playwright/test";
 
@@ -20,6 +20,14 @@ const watchMessages = (context: BrowserContext) => context.on("console", (messag
   if (message.type() === "error" && message.text().includes("MISSING_MESSAGE")) missingMessages.push(`${message.page()?.url() ?? ""} ${message.text().slice(0, 200)}`);
 });
 
+// A screenshot hides the caret by default, by adding style="caret-color: transparent" to every field. On a page that has not hydrated yet, React then
+// reports a hydration mismatch that no person ever sees. So page screenshots leave the caret alone unless a spec asks for it.
+const keepCaret = (page: Page) => {
+  const screenshot = page.screenshot.bind(page);
+  page.screenshot = (options) => screenshot({ caret: "initial", ...options });
+};
+const watchPages = (context: BrowserContext) => { context.pages().forEach(keepCaret); context.on("page", keepCaret); };
+
 export const test = base.extend<{ noMissingMessages: void }>({
   noMissingMessages: [async ({}, provide) => {
     missingMessages.length = 0;
@@ -30,6 +38,7 @@ export const test = base.extend<{ noMissingMessages: void }>({
   context: async ({ context }, provide) => {
     withRequestRetry(context.request);
     watchMessages(context);
+    watchPages(context);
     await provide(context);
   },
   // Cover specs that create additional signed-in browser contexts or pages.
@@ -40,12 +49,14 @@ export const test = base.extend<{ noMissingMessages: void }>({
       const context = await newContext(options);
       withRequestRetry(context.request);
       watchMessages(context);
+      watchPages(context);
       return context;
     };
     browser.newPage = async (options) => {
       const page = await newPage(options);
       withRequestRetry(page.request);
       watchMessages(page.context());
+      keepCaret(page);
       return page;
     };
     try {
