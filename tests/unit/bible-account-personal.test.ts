@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { createServerBibleClient } from "../../src/lib/bible/server-client";
+import { bibleDeviceKey } from "../../src/lib/bible/device-store";
+import { syntheticBibleFetch } from "../fixtures/bible/fetch";
+
+function memoryStorage() {
+  const data = new Map<string, string>();
+  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key),
+    key: (index: number) => [...data.keys()][index] ?? null, get length() { return data.size; }, data };
+}
+const range = { book: "JHN", chapter: 1, verse: 1 };
+const onDevice = { id: "device-1", kind: "bookmark", version: "KJV", range, createdAt: "2026-12-01T10:00:00.000Z" };
+const serverItem = { id: "11111111-1111-4111-8111-111111111111", kind: "reflection", version: "KJV", range: { ...range, verse: 2 }, text: "Kept on the server", createdAt: "2026-12-02T10:00:00.000Z", updatedAt: "2026-12-02T10:00:00.000Z" };
+
+function server(options: { uploadFails?: boolean } = {}) {
+  const calls: { method: string; path: string; body?: unknown }[] = [], text = syntheticBibleFetch();
+  let failing = options.uploadFails ?? false;
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), "https://harvest.example.invalid");
+    if (!url.pathname.startsWith("/api/account/")) return text(input);
+    const method = init?.method ?? "GET", body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ method, path: url.pathname + url.search, ...(body ? { body } : {}) });
+    if (url.pathname.endsWith("/upload")) return failing ? new Response(null, { status: 503 }) : Response.json({ uploaded: body.items.length });
+    if (method === "GET") return Response.json({ saved: [serverItem] });
+    return Response.json(method === "DELETE" ? { id: body.id, removed: true } : { ...body, id: serverItem.id, createdAt: serverItem.createdAt });
+  }) as typeof fetch;
+  return { fetcher, calls, recover: () => { failing = false; } };
+}
+const stored = () => {
+  const storage = memoryStorage();
+  storage.setItem(bibleDeviceKey("ana"), JSON.stringify({ saved: [onDevice], settings: { theme: "sepia" }, last: { version: "KJV", book: "PSA", chapter: 23 } }));
+  return storage;
+};
+const onThisDevice = (storage: ReturnType<typeof memoryStorage>) => JSON.parse(storage.getItem(bibleDeviceKey("ana"))!) as { saved: unknown[]; settings: { theme: string } };
+
+describe("a signed-in person's saved verses", () => {
+  it("moves what the device kept to the server once, keeping settings and position on the device", async () => {
+    const storage = stored(), { fetcher, calls } = server();
+    const client = createServerBibleClient({ fetcher, storage, owner: "ana" });
+    expect(await client.personal.listSaved()).toEqual([serverItem]);
+    await client.personal.listForChapter("KJV", { book: "JHN", chapter: 1 });
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /api/account/bible/saved/upload", "GET /api/account/bible/saved", "GET /api/account/bible/saved?version=KJV&book=JHN&chapter=1"]);
+    expect(calls[0].body).toEqual({ items: [onDevice] });
+    expect(onThisDevice(storage)).toMatchObject({ saved: [], settings: { theme: "sepia" } });
+    expect(await client.personal.getLastPosition()).toMatchObject({ book: "PSA" });
+  });
+
+  it("keeps the device copy when the upload fails and sends it again", async () => {
+    const storage = stored(), { fetcher, calls, recover } = server({ uploadFails: true });
+    const client = createServerBibleClient({ fetcher, storage, owner: "ana" });
+    await expect(client.personal.listSaved()).rejects.toThrow();
+    expect(onThisDevice(storage).saved).toHaveLength(1);
+    recover();
+    expect(await client.personal.listSaved()).toEqual([serverItem]);
+    expect(calls.filter((call) => call.path.endsWith("/upload"))).toHaveLength(2);
+    expect(onThisDevice(storage).saved).toEqual([]);
+  });
+
+  it("saves, edits and removes through the account routes", async () => {
+    const { fetcher, calls } = server(), client = createServerBibleClient({ fetcher, storage: memoryStorage(), owner: "ana" });
+    await client.personal.addBookmark("KJV", range);
+    await client.personal.setHighlight("KJV", range, "rose");
+    await client.personal.saveReflection("KJV", range, "Edited", serverItem.id);
+    await client.personal.remove(serverItem.id);
+    expect(calls.map((call) => [call.method, call.body])).toEqual([
+      ["POST", { kind: "bookmark", version: "KJV", range }], ["POST", { kind: "highlight", version: "KJV", range, color: "rose" }],
+      ["POST", { kind: "reflection", version: "KJV", range, text: "Edited", id: serverItem.id }], ["DELETE", { id: serverItem.id }]]);
+  });
+
+  it("never sends a visitor's requests to the account routes", async () => {
+    const { fetcher, calls } = server(), client = createServerBibleClient({ fetcher, storage: memoryStorage(), owner: null });
+    expect(await client.personal.listSaved()).toEqual([]);
+    expect(await client.personal.listForChapter("KJV", { book: "JHN", chapter: 1 })).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+});

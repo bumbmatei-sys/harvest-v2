@@ -5931,3 +5931,26 @@ export const ministryPlanChanges = pgTable("ministry_plan_changes", {
 }, (t) => [index("ministry_plan_changes_tenant_idx").on(t.tenantId, t.createdAt),
   check("ministry_plan_change_from", sql`${t.fromPlan} in ('free', 'starter', 'pro', 'organization')`),
   check("ministry_plan_change_to", sql`${t.toPlan} in ('free', 'starter', 'pro', 'organization')`)]);
+
+/** A person's saved verses: bookmarks, highlights and reflections. References only, never the Scripture text. Owner-only (0274). */
+export const personalBibleSaved = pgTable("personal_bible_saved", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").defaultRandom().notNull(),
+  kind: text("kind", { enum: ["bookmark", "highlight", "reflection"] }).notNull(),
+  version: text("version").notNull(),
+  book: text("book").notNull(),
+  chapter: integer("chapter").notNull(),
+  verse: integer("verse").notNull(),
+  endVerse: integer("end_verse").notNull(),
+  color: text("color", { enum: ["sage", "sand", "blue", "violet", "rose"] }),
+  body: text("body"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.userId, t.id] }),
+  check("personal_bible_saved_kind", sql`${t.kind} in ('bookmark', 'highlight', 'reflection')`),
+  check("personal_bible_saved_passage", sql`${t.version} ~ '^[A-Z0-9]{2,12}$' and ${t.book} ~ '^[A-Z0-9]{3}$' and ${t.chapter} between 1 and 200 and ${t.verse} between 1 and 200 and ${t.endVerse} between ${t.verse} and 200`),
+  check("personal_bible_saved_content", sql`(${t.kind} = 'highlight') = (${t.color} is not null) and (${t.color} is null or ${t.color} in ('sage', 'sand', 'blue', 'violet', 'rose')) and (${t.kind} = 'reflection') = (${t.body} is not null) and (${t.body} is null or char_length(${t.body}) between 1 and 5000)`),
+  uniqueIndex("personal_bible_saved_mark_idx").on(t.userId, t.kind, t.version, t.book, t.chapter, t.verse, t.endVerse).where(sql`${t.kind} <> 'reflection'`),
+  index("personal_bible_saved_chapter_idx").on(t.userId, t.version, t.book, t.chapter),
+]);

@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import type { MatrixCase } from "./cases";
 
@@ -15,6 +15,17 @@ const ownsMinistry = (actor: Actor) => ministryOwners.includes(actor.label);
 export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/activity", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ activity: [] }) },
+  { path: "/api/account/bible/saved", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ saved: [] }) },
+  { path: "/api/account/bible/saved", method: "POST", ...account, tables: [personalBibleSaved],
+    prepare: () => ({ body: { kind: "bookmark", version: "KJV", range: { book: "JHN", chapter: 1, verse: 1 } } }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ kind: "bookmark", version: "KJV" }) },
+  { path: "/api/account/bible/saved", method: "DELETE", ...account, tables: [personalBibleSaved],
+    prepare: () => ({ body: { id: "00000000-0000-4000-8000-000000000003" } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ id: "00000000-0000-4000-8000-000000000003", removed: true }) },
+  { path: "/api/account/bible/saved/upload", method: "POST", ...account, tables: [personalBibleSaved],
+    prepare: () => ({ body: { items: [] } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ uploaded: 0 }) },
   { path: "/api/account/serving", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/calendar", method: "GET", ...account,

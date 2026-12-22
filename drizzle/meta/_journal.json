@@ -1807,6 +1807,13 @@
       "when": 1797848641821,
       "tag": "0268_community_member_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1797931010867,
+      "tag": "0274_personal_bible",
+      "breakpoints": true
     }
   ]
 }

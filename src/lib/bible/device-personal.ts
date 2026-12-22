@@ -9,9 +9,23 @@ type Store = { saved: BibleSavedItem[]; settings: ReadingSettings; last: LastPos
 const textOf = (verse: BibleVerse) => verse.segments.map((segment) => segment.text).join("");
 const sameRange = (a: VerseRange, b: VerseRange) => sameChapter(a, b) && a.verse === b.verse && (a.endVerse ?? a.verse) === (b.endVerse ?? b.verse);
 
+/** The kinds and words a saved list is narrowed by, newest first. */
+export async function matchingSaved(saved: readonly BibleSavedItem[], filter: SavedFilter, getVerses: BibleClient["getVerses"]) {
+  const query = filter.query?.trim().toLowerCase() ?? "";
+  const items = saved.filter((item) => !filter.kinds?.length || filter.kinds.includes(item.kind)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (!query) return items;
+  const matches = await Promise.all(items.map(async (item) => {
+    // A search also reads the verse's words; when they cannot be fetched, the reference and the reflection are still searched.
+    const text = (await getVerses(item.version, item.range).catch(() => [])).map(textOf).join(" ");
+    const name = bookByCode(item.range.book)?.name ?? "";
+    return `${name} ${item.range.chapter}:${item.range.verse} ${text} ${item.kind === "reflection" ? item.text : ""}`.toLowerCase().includes(query);
+  }));
+  return items.filter((_, index) => matches[index]);
+}
+
 /** `owner` is the signed-in person's id (null for a visitor): their data has its own key, and other people's keys on this device are deleted. */
 export function createDevicePersonal({ storage, now, owner, getVerses }:
-  { storage: DeviceStorage | null; now: () => Date; owner: string | null; getVerses: BibleClient["getVerses"] }): BibleClient["personal"] {
+  { storage: DeviceStorage | null; now: () => Date; owner: string | null; getVerses: BibleClient["getVerses"] }) {
   let memory: Store | null = null;
   const storageKey = bibleDeviceKey(owner);
   forgetOtherBibleData(owner, storage);
@@ -24,19 +38,13 @@ export function createDevicePersonal({ storage, now, owner, getVerses }:
   };
   const save = (store: Store) => { memory = store; try { storage?.setItem(storageKey, JSON.stringify(store)); } catch { /* memory only */ } };
   const id = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
-  return {
-    async listSaved(filter: SavedFilter = {}) {
-      const query = filter.query?.trim().toLowerCase() ?? "";
-      const items = [...load().saved].filter((item) => !filter.kinds?.length || filter.kinds.includes(item.kind)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      if (!query) return items;
-      const matches = await Promise.all(items.map(async (item) => {
-        // A search also reads the verse's words; when they cannot be fetched, the reference and the reflection are still searched.
-        const text = (await getVerses(item.version, item.range).catch(() => [])).map(textOf).join(" ");
-        const name = bookByCode(item.range.book)?.name ?? "";
-        return `${name} ${item.range.chapter}:${item.range.verse} ${text} ${item.kind === "reflection" ? item.text : ""}`.toLowerCase().includes(query);
-      }));
-      return items.filter((_, index) => matches[index]);
-    },
+  const device = {
+    /** Saved verses still held only here, and forgetting them once the server has them. */
+    pending: () => load().saved,
+    forget: (ids: ReadonlySet<string>) => { const store = load(); save({ ...store, saved: store.saved.filter((item) => !ids.has(item.id)) }); },
+  };
+  const personal: BibleClient["personal"] = {
+    async listSaved(filter: SavedFilter = {}) { return matchingSaved(load().saved, filter, getVerses); },
     async listForChapter(version, ref) {
       return load().saved.filter((item) => item.version === version && sameChapter(item.range, ref));
     },
@@ -65,4 +73,5 @@ export function createDevicePersonal({ storage, now, owner, getVerses }:
     async getLastPosition() { return load().last; },
     async saveLastPosition(position) { save({ ...load(), last: position }); },
   };
+  return { personal, ...device };
 }
