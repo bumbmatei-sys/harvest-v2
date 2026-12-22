@@ -26,7 +26,8 @@ async function checkScreen(page: Page, name: string, { targets = true }: { targe
   const width = page.viewportSize()!.width;
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
-    await page.screenshot({ path: `${dir}/connect-${name}-${width}-${mode}.png` });
+    // The caret is left as it is: hiding it restyles inputs, which React reports as a hydration mismatch when the shot lands before hydration.
+    await page.screenshot({ path: `${dir}/connect-${name}-${width}-${mode}.png`, caret: "initial" });
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${width} ${mode} sideways scroll`).toBe(true);
     if (targets && width < 1024) expect.soft(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true }), `${name} ${width} ${mode} targets under 44px`).toEqual([]);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
