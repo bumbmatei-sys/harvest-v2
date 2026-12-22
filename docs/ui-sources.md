@@ -1983,3 +1983,7 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 ### Area 4 match: People and Inbox on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+## Page and step chips (founder, 22 Dec 2026)
+
+`PillRow` (src/components/phone-nav/page-pills.tsx, scroll-shadow11) no longer draws a box, shadow or coloured icons: each item is the shared `FilterChip` (src/components/discover/discover-chips.tsx) in a sideways row with soft edges. Below 1024px the shadcn `Tabs` draw the same separate pills.

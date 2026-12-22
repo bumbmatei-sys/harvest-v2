@@ -52,34 +52,23 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
       aria-label={label}
     >
       {!labelHidden && <span aria-hidden="true" className="text-muted-foreground me-1 shrink-0 text-xs">{label}</span>}
-      {chips.map((chip) => chip.href
-        ? <Button
-          key={chip.id}
-          variant={chip.active ? "secondary" : "outline"}
-          size="responsive"
-          data-chip=""
-          data-testid={chip.testId}
-          className={cn("shrink-0 rounded-full [[data-unified-phone]_&]:max-lg:border-[var(--hv-line)]", chip.active && activeChip)}
-          asChild
-        >
-          <Link href={chip.href} prefetch={false} aria-current={chip.active ? "page" : undefined}>
-            {chip.icon && <chip.icon aria-hidden className="size-[15px]" />}{chip.label}
-            {chip.count !== undefined && <span className={cn("text-xs", !chip.active && "text-muted-foreground")}>{chip.count}</span>}
-          </Link>
-        </Button>
-        : <Button
-          key={chip.id}
-          type="button"
-          variant={chip.active ? "secondary" : "outline"}
-          size="responsive"
-          aria-pressed={chip.active}
-          onClick={chip.onSelect}
-          data-chip=""
-          data-testid={chip.testId}
-          className={cn("shrink-0 rounded-full [[data-unified-phone]_&]:max-lg:border-[var(--hv-line)]", chip.active && activeChip)}
-        >
-          {chip.icon && <chip.icon aria-hidden className="size-[15px]" />}{chip.label}
-        </Button>)}
+      {chips.map((chip) => <FilterChip key={chip.id} chip={chip} />)}
     </nav>
   );
+}
+
+/**
+ * One filter chip, the look every chip row shares (ChipRow here, and PillRow's page and step rows): separate pills with a hairline border, a soft grey
+ * fill on the open one. A chip with an `href` is a link, else a button. `current` says what an open button is (`step`); without it the button is a toggle.
+ */
+export function FilterChip({ chip, current, scroll, className, ...props }: { chip: Omit<Chip, "id">; current?: "step"; /** false keeps the page where it is when a link chip is chosen. */ scroll?: boolean; className?: string } & { "data-phone-page-button"?: string }) {
+  const look = cn("shrink-0 rounded-full [[data-unified-phone]_&]:max-lg:border-[var(--hv-line)]", chip.active && activeChip, className);
+  const inner = <>{chip.icon && <chip.icon aria-hidden className="size-[15px]" />}{chip.label}
+    {chip.count !== undefined && <span className={cn("text-xs", !chip.active && "text-muted-foreground")}>{chip.count}</span>}</>;
+  return chip.href
+    ? <Button variant={chip.active ? "secondary" : "outline"} size="responsive" data-chip="" data-testid={chip.testId} className={look} asChild {...props}>
+      <Link href={chip.href} scroll={scroll} prefetch={false} aria-current={chip.active ? "page" : undefined}>{inner}</Link>
+    </Button>
+    : <Button type="button" variant={chip.active ? "secondary" : "outline"} size="responsive" aria-pressed={current ? undefined : chip.active} aria-current={current && chip.active ? current : undefined}
+      onClick={chip.onSelect} data-chip="" data-testid={chip.testId} className={look} {...props}>{inner}</Button>;
 }

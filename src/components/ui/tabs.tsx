@@ -31,7 +31,7 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-muted",
+        default: "bg-muted max-lg:group-data-[orientation=horizontal]/tabs:bg-transparent max-lg:group-data-[orientation=horizontal]/tabs:gap-1 max-lg:group-data-[orientation=horizontal]/tabs:px-0!",
         line: "gap-1 bg-transparent",
       },
     },
@@ -82,6 +82,9 @@ function TabsTrigger({
           "group-focus-visible/tab:border-ring group-focus-visible/tab:ring-[3px] group-focus-visible/tab:ring-ring/50 group-focus-visible/tab:outline-1 group-focus-visible/tab:outline-ring",
           "group-data-[state=active]/tab:bg-background group-data-[variant=default]/tabs-list:group-data-[state=active]/tab:shadow-sm dark:group-data-[state=active]/tab:border-input dark:group-data-[state=active]/tab:bg-input/30",
           "group-data-[variant=line]/tabs-list:group-data-[state=active]/tab:bg-transparent group-data-[variant=line]/tabs-list:group-data-[state=active]/tab:shadow-none dark:group-data-[variant=line]/tabs-list:group-data-[state=active]/tab:border-transparent dark:group-data-[variant=line]/tabs-list:group-data-[state=active]/tab:bg-transparent",
+          // Below lg a row of tabs looks like the filter chips (founder, 22 Dec 2026): separate pills with a hairline border, a soft grey fill on the open one.
+          "max-lg:group-data-[orientation=horizontal]/tabs:rounded-full max-lg:group-data-[orientation=horizontal]/tabs:border-border! max-lg:group-data-[orientation=horizontal]/tabs:shadow-none! max-lg:group-data-[orientation=horizontal]/tabs:after:hidden",
+          "max-lg:group-data-[orientation=horizontal]/tabs:group-data-[state=active]/tab:bg-foreground/10!",
           "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:-bottom-px group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:group-data-[state=active]/tab:after:opacity-100"
         )}
       >
