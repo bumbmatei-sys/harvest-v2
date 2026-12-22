@@ -7,6 +7,7 @@ import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import { historyGuardBootstrap } from "@/lib/history-guard";
+import { titleFallbackBootstrap } from "@/lib/title-fallback";
 import { themeBootstrap } from "@/lib/theme";
 import { headers } from "next/headers";
 import { requestSession } from "@/server/request-session";
@@ -31,6 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
+  const titleFallback = (await getTranslations("Metadata"))("title");
   // Only what the shell's client components read; each section adds its own (src/i18n/scoped-messages.tsx). Server components keep the whole catalogue.
   const messages = pickMessages(await getMessages(), rootNamespaces);
   let brandTheme: BrandTheme = "original";
@@ -44,5 +46,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       if (!(error instanceof AccessError)) console.error("workspace_theme_load_failed");
     }
   }
-  return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider>{children}</MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider>{children}</MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }

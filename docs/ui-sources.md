@@ -1993,3 +1993,7 @@ Calendar review changes (22 Dec): + and ••• open the Personal event sheet 
 ## Personal Notes (22 Dec 2026)
 
 No new kit item and no kit code copied. Layout source: the Notes list in `docs/design/reference/navigation/nav-reference.html`. The list is the shared `ToolScreen` (search, ••• sheet with folders, All/Recent/Favorites chips) with the person's notes and lesson notes together; pinning is the Favorites filter. The editor (`src/components/notes/note-editor.tsx`) is the Docs editor surface in its `basic` form (only what Markdown keeps, no files or media) with its phone keyboard row and insert drawer, plus `PhoneSheet` for note actions and `ConfirmDialog`. Text is Markdown in the existing `body` column; no migration.
+
+### Area 4 match: People and Inbox on phones (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
