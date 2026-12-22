@@ -56,7 +56,7 @@ export function MinistryCalendar({ tenantId, entries, truncated, timeZone, view,
   const byKey = useMemo(() => new Map(items.map((item) => [`${item.kind}:${item.id}`, item])), [items]);
   const list = useMemo<CalendarEvent[]>(() => items.map((item) => {
     const start = item.allDay ? startOfDay(new Date(`${item.start}T00:00:00`)) : wallClock(item.start, timeZone);
-    const end = item.allDay ? endOfDay(start) : item.end ? wallClock(item.end, timeZone) : addMinutes(start, 60);
+    const end = item.allDay ? endOfDay(start) : item.end ? wallClock(item.end, timeZone) : new Date(Math.min(addMinutes(start, 60).getTime(), endOfDay(start).getTime()));
     return { id: `${item.kind}:${item.id}`, title: item.title, start, end, allDay: item.allDay, status: item.draft ? "draft" as const : "published" as const, ended: false };
   }).sort((a, b) => a.start.getTime() - b.start.getTime()), [items, timeZone]);
 
@@ -74,7 +74,7 @@ export function MinistryCalendar({ tenantId, entries, truncated, timeZone, view,
   // A week block has room: the time on its own line, the title over up to three, on the same tint as the month's entries in both themes.
   const block = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
     return <span className="bg-primary/10 -m-1 flex flex-1 flex-col gap-0.5 overflow-hidden p-1"><span className="flex items-center gap-1.5 text-muted-foreground"><Icon aria-hidden="true" className="size-3 shrink-0" />{time(event)}</span>
-      <span className="line-clamp-3 break-words font-medium">{event.title || t("untitled")}</span></span>; };
+      <span className="line-clamp-2 break-words font-medium">{event.title || t("untitled")}</span></span>; };
   const open = (event: CalendarEvent) => { const item = byKey.get(event.id); if (item) router.push(item.href); };
   const rowFor = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
     return <Link key={event.id} href={item.href} prefetch={false} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50">

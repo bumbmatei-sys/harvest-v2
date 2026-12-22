@@ -76,6 +76,17 @@ test("desktop calendar without a connected account: events and tasks, month and 
   await page.goto(`${root}/calendar?date=${new Date(long.getTime() + 86_400_000).toISOString().slice(0, 10)}`);
   await expect(calendar.locator("section[aria-labelledby=ministry-day]")).toContainText("Synthetic three day conference");
 
+  // A task late in the evening stays on its own day, although it is drawn with an hour.
+  const late = new Date(soon.getTime() + 9 * 86_400_000);
+  for (const [title, minutes] of [["Synthetic eleven at night", 0], ["Synthetic half past eleven", 30]] as const) {
+    const at = new Date(late); at.setUTCHours(23, minutes, 0, 0);
+    expect((await page.request.post(`${api}/crm/tasks`, { headers, data: { title, assigneeUserId: userId, dueAt: at.toISOString() } })).status()).toBe(201);
+  }
+  await page.goto(`${root}/calendar?date=${late.toISOString().slice(0, 10)}`);
+  for (const title of ["Synthetic eleven at night", "Synthetic half past eleven"]) await expect(calendar.locator("[data-slot=month-view]").getByText(title)).toHaveCount(1);
+  await page.goto(`${root}/calendar?date=${new Date(late.getTime() + 86_400_000).toISOString().slice(0, 10)}`);
+  await expect(calendar.locator("section[aria-labelledby=ministry-day]")).not.toContainText("Synthetic eleven at night");
+
   // Posts: every page of the planner is read; one that never ends says so.
   const post = (id: string, summary: string) => ({ id, draftId: randomUUID(), accountId: null, platform: "facebook", handle: "", status: "scheduled", at: soon.toISOString(), atKind: "scheduled", summary, format: "feed", media: false, errorClass: null, editable: false, approval: "none", pausedReason: null });
   let endless = false;
