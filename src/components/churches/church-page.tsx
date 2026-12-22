@@ -4,20 +4,22 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Globe, Home, Mail, MapPin, Navigation, Phone, UserRound, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Globe, Home, Mail, MapPin, Navigation, Phone, UsersRound } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { BioCover } from "@/components/link-in-bio/bio-header";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { LazyChurchMap } from "@/components/churches/church-map-preview-lazy";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { networkOf } from "@/lib/creator-page";
-import { appleMapsLink, geoLink, googleMapsLink, mapsPlatform, type Destination } from "@/lib/directions";
+import { addressLine, appleMapsLink, geoLink, googleMapsLink, mapsPlatform, type Destination } from "@/lib/directions";
 import type { PublicEvent } from "@/lib/public-ministry";
 import { notify } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import type { ChurchPageCard } from "@/server/home-church";
 
 export type ChurchPageData = {
@@ -27,30 +29,35 @@ export type ChurchPageData = {
   serving: { shifts: { id: string; roleName: string; title: string; startsAt: string }[]; canAssign: boolean };
 };
 
-type Row = { key: string; icon: React.ReactNode; title: React.ReactNode; detail?: React.ReactNode; href?: string; external?: boolean };
+type Row = { key: string; icon?: React.ReactNode; title: React.ReactNode; detail?: React.ReactNode; href?: string; external?: boolean };
 const text = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null;
 const web = (value: string | null) => value && /^https:\/\//i.test(value) ? value : null;
 const tall = "min-h-12 w-full";
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase();
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="space-y-2" aria-label={title}><h2 className="text-sm font-medium text-muted-foreground">{title}</h2>{children}</section>;
+/** One section: a title and one card, its rows parted by thin lines. */
+function Section({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+  return <section className={cn("space-y-2", className)} aria-label={title}><h2 className="px-1 text-sm font-medium text-muted-foreground">{title}</h2>
+    <Card className="gap-0 overflow-hidden py-0">{children}</Card></section>;
 }
-function Rows({ title, rows }: { title: string; rows: Row[] }) {
-  if (!rows.length) return null;
-  return <Section title={title}>
-    <ItemGroup className="gap-2">{rows.map((row) => <div key={row.key} role="listitem"><Item asChild={!!row.href} size="sm" variant="outline" className="min-h-14 flex-nowrap">
-      {!row.href ? <RowContent row={row} />
-        : row.external ? <a href={row.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><RowContent row={row} /></a>
-          : <Link href={row.href}><RowContent row={row} /></Link>}
-    </Item></div>)}</ItemGroup>
-  </Section>;
+function Rows({ rows }: { rows: Row[] }) {
+  return <ul className="divide-y">{rows.map((row) => <li key={row.key}>
+    {!row.href ? <div className={line}><RowContent row={row} /></div>
+      : row.external ? <a href={row.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className={cn(line, pressable)}><RowContent row={row} /></a>
+        : <Link href={row.href} className={cn(line, pressable)}><RowContent row={row} /></Link>}
+  </li>)}</ul>;
 }
+const line = "flex min-h-13 items-center gap-3 px-4 py-2.5";
+const pressable = "outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
 function RowContent({ row }: { row: Row }) {
   return <>
-    <ItemMedia variant="icon">{row.icon}</ItemMedia>
-    <ItemContent className="min-w-0"><ItemTitle className="w-full break-words">{row.title}</ItemTitle>{row.detail && <ItemDescription>{row.detail}</ItemDescription>}</ItemContent>
-    {row.href && <ItemActions><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" /></ItemActions>}
+    {row.icon && <span className="flex shrink-0 text-muted-foreground [&_svg]:size-[18px]">{row.icon}</span>}
+    <span className="min-w-0 flex-1 text-sm break-words">{row.title}{row.detail && <span className="block text-muted-foreground">{row.detail}</span>}</span>
+    {row.href && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />}
   </>;
+}
+function ListSection({ title, rows, className }: { title: string; rows: Row[]; className?: string }) {
+  return rows.length ? <Section title={title} className={className}><Rows rows={rows} /></Section> : null;
 }
 
 /**
@@ -74,8 +81,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   }
 
   const fields = church.fields, place = church.locations[0];
-  const address = (location: ChurchPageCard["locations"][number]) => [location.address1, location.address2, location.city, location.country].filter(Boolean).join(", ");
-  const destination: Destination | null = place ? { name: church.name, address: address(place),
+  const destination: Destination | null = place ? { name: church.name, address: addressLine(place),
     pin: place.latitude != null && place.longitude != null ? { latitude: place.latitude, longitude: place.longitude } : null } : null;
   function directions() {
     const platform = mapsPlatform(navigator.userAgent, navigator.maxTouchPoints);
@@ -89,12 +95,19 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const clock = (time: string) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2024-01-01T${time}:00Z`));
   const services = church.locations.flatMap((location, index) => (location.services ?? []).map((service) => ({ ...service, where: church.locations.length > 1 ? location.name : null, key: `${index}-${service.day}-${service.time}-${service.name}` })))
     .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
-  const serviceRows = (list: typeof services, withDay: boolean) => list.map((service) => ({ key: service.key, icon: <CalendarDays aria-hidden="true" />, title: service.name,
-    detail: <span suppressHydrationWarning>{[withDay ? weekday(service.day) : null, clock(service.time), service.where].filter(Boolean).join(" · ")}</span> }));
-  const lines = [...new Set([...(Array.isArray(fields.serviceTimes) ? fields.serviceTimes as string[] : []), ...church.locations.flatMap((location) => location.serviceTimes)])];
+  // The old free lines stay until a place has services in the new form; the ministry-wide lines only while no public place has any.
+  const lines = [...new Set([...(services.length === 0 && Array.isArray(fields.serviceTimes) ? fields.serviceTimes as string[] : []),
+    ...church.locations.filter((location) => !location.services?.length).flatMap((location) => location.serviceTimes)])];
+  const sunday = services.filter((service) => service.day === 7), week = services.filter((service) => service.day !== 7);
+  const serviceList = (list: typeof services) => <ul className="divide-y">{list.map((service) => <li key={service.key} className={line}>
+    <span className="w-24 shrink-0 text-sm text-muted-foreground" suppressHydrationWarning>{weekday(service.day)}</span>
+    <span className="min-w-0 flex-1 text-sm break-words">{service.name}{service.where && <span className="block text-muted-foreground">{service.where}</span>}</span>
+    <span className="shrink-0 text-sm font-medium tabular-nums" suppressHydrationWarning>{clock(service.time)}</span>
+  </li>)}</ul>;
 
-  const links = (Array.isArray(fields.socialLinks) ? fields.socialLinks as { label: string; url: string }[] : []).filter((link) => web(link.url));
   const phone = text(fields.phone), email = text(fields.email), website = web(text(fields.website));
+  // The website has its own row; it is not drawn a second time among the icons.
+  const links = (Array.isArray(fields.socialLinks) ? fields.socialLinks as { label: string; url: string }[] : []).filter((link) => web(link.url) && link.url !== website);
   const contact: Row[] = [
     ...(phone ? [{ key: "phone", icon: <Phone aria-hidden="true" />, title: phone, href: `tel:${phone.replace(/\s+/g, "")}`, external: true }] : []),
     ...(email ? [{ key: "email", icon: <Mail aria-hidden="true" />, title: email, href: `mailto:${email}`, external: true }] : []),
@@ -102,9 +115,15 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   ];
   const when = (value: string, timeZone: string) => <span suppressHydrationWarning>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value))}</span>;
 
-  return <div className="space-y-6" data-church-page="">
+  const pastor = text(fields.pastor), about = text(fields.description);
+  const hasServices = services.length > 0 || lines.length > 0, hasContact = contact.length > 0 || links.length > 0, hasServing = serving.canAssign || serving.shifts.length > 0;
+  // Two columns on a wide screen only when both have something; otherwise one centred column. On a phone the order classes give one list.
+  const two = (hasServices || !!about || !!pastor || hasServing || communities.length > 0 || !!eventsHandle) && (hasContact || !!destination?.pin);
+  const column = cn("max-lg:contents", two && "lg:flex lg:min-w-0 lg:flex-col lg:gap-6");
+
+  return <div className="space-y-5" data-church-page="">
     <div>
-      <div className="overflow-hidden rounded-2xl" data-church-cover={church.cover ? "image" : "none"}><BioCover cover={church.cover} /></div>
+      <div className="-mx-4 overflow-hidden lg:mx-0 lg:rounded-2xl" data-church-cover={church.cover ? "image" : "none"}><BioCover cover={church.cover} className="h-48 @md:h-48 lg:h-60" /></div>
       <div className="-mt-12 flex flex-col items-center gap-1 text-center">
         <Avatar aria-hidden="true" className="relative size-24 ring-4 ring-background">{church.logo && <AvatarImage src={church.logo} alt="" className="object-cover" />}<AvatarFallback><Church className="size-9" /></AvatarFallback></Avatar>
         <h2 className="pt-2 text-2xl font-semibold tracking-tight break-words">{church.name}</h2>
@@ -112,7 +131,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
       </div>
     </div>
 
-    <div className="space-y-2">
+    <div className="mx-auto w-full max-w-sm space-y-2">
       {destination && <Button type="button" className={tall} onClick={directions}><Navigation aria-hidden="true" />{t("directions")}</Button>}
       {mine
         ? <div className="flex items-center justify-center gap-1 text-sm text-muted-foreground">
@@ -122,7 +141,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
             <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}>{t("removeHome")}</DropdownMenuItem></DropdownMenuContent>
           </DropdownMenu>
         </div>
-        : <Button type="button" variant="outline" className={tall} disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button>}
+        : <Button type="button" variant="secondary" className={tall} disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button>}
     </div>
     <ConfirmDialog tone="neutral" open={asking} onOpenChange={setAsking} title={t("replaceTitle", { name: church.name })} description={t("replaceDescription", { current: home?.name ?? "" })}
       confirmLabel={t("replace")} cancelLabel={t("cancel")} onConfirm={async () => { if (!await send("PUT")) return t("failed"); }} />
@@ -135,29 +154,42 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
       </PhoneSheetContent>
     </PhoneSheet>}
 
-    <Rows title={t("serving")} rows={serving.canAssign ? [{ key: "assign", icon: <UsersRound aria-hidden="true" />, title: t("assign"), href: `/workspaces/${church.ministryId}/volunteers` }] : []} />
-    <Rows title={t("yourShifts")} rows={serving.shifts.map((shift) => ({ key: shift.id, icon: <CalendarDays aria-hidden="true" />, title: shift.title,
-      detail: <>{shift.roleName}<br />{when(shift.startsAt, church.timeZone)}</> }))} />
-
-    {(services.length > 0 || lines.length > 0) && <div className="space-y-4" data-church-services="">
-      <Rows title={t("sunday")} rows={serviceRows(services.filter((service) => service.day === 7), false)} />
-      <Rows title={t("week")} rows={serviceRows(services.filter((service) => service.day !== 7), true)} />
-      {lines.length > 0 && <Section title={t("otherTimes")}><ul className="space-y-1 text-sm">{lines.map((line) => <li key={line}>{line}</li>)}</ul></Section>}
-    </div>}
-    <Rows title={t("address")} rows={church.locations.map((location, index) => ({ key: `${index}-${location.address1}`, icon: <MapPin aria-hidden="true" />, title: address(location) }))} />
-    <Rows title={t("pastor")} rows={text(fields.pastor) ? [{ key: "pastor", icon: <UserRound aria-hidden="true" />, title: text(fields.pastor) }] : []} />
-    {text(fields.description) && <Section title={t("about")}><p className="text-sm whitespace-pre-line break-words">{text(fields.description)}</p></Section>}
-    {(contact.length > 0 || links.length > 0) && <div className="space-y-3">
-      <Rows title={t("contact")} rows={contact} />
-      {links.length > 0 && <ul className="flex flex-wrap justify-center gap-2" data-church-socials="">{links.map((link) => {
-        const network = networkOf(link.url);
-        return <li key={link.url}><a href={link.url} target="_blank" rel="nofollow noopener noreferrer" referrerPolicy="no-referrer"
-          aria-label={network === "website" ? link.label : bio("socialLabel", { name: church.name, network: bio(`networks.${network}`) })}
-          className="flex size-11 items-center justify-center rounded-full border bg-card text-card-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <NetworkMark network={network} /></a></li>;
-      })}</ul>}
-    </div>}
-    <Rows title={t("communities")} rows={communities.map((community) => ({ key: community.id, icon: <UsersRound aria-hidden="true" />, title: community.name, detail: community.summary ?? undefined, href: `/communities/${community.slug}` }))} />
-    <Rows title={t("events")} rows={eventsHandle ? events.map((event) => ({ key: event.slug, icon: <CalendarDays aria-hidden="true" />, title: event.title, detail: when(event.startsAt, event.timeZone), href: `/@${eventsHandle}/events/${event.slug}` })) : []} />
+    <div className={cn("flex flex-col gap-5", two ? "lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:pt-2" : "mx-auto w-full max-w-xl")}>
+      <div className={column}>
+        {hasServing && <div className="order-1 space-y-5">
+          <ListSection title={t("serving")} rows={serving.canAssign ? [{ key: "assign", icon: <UsersRound aria-hidden="true" />, title: t("assign"), href: `/workspaces/${church.ministryId}/volunteers` }] : []} />
+          <ListSection title={t("yourShifts")} rows={serving.shifts.map((shift) => ({ key: shift.id, icon: <CalendarDays aria-hidden="true" />, title: shift.title,
+            detail: <>{shift.roleName}<br />{when(shift.startsAt, church.timeZone)}</> }))} />
+        </div>}
+        {hasServices && <Section title={t("services")} className="order-2">
+          {sunday.length > 0 && <div role="group" aria-label={t("sunday")}>{serviceList(sunday)}</div>}
+          {week.length > 0 && <div role="group" aria-label={t("week")} className={cn(sunday.length > 0 && "border-t")}>
+            <h3 className="px-4 pt-3 text-xs font-medium text-muted-foreground uppercase">{t("week")}</h3>{serviceList(week)}</div>}
+          {lines.length > 0 && <ul aria-label={t("otherTimes")} className={cn("divide-y", services.length > 0 && "border-t")}>{lines.map((item) => <li key={item} className={cn(line, "text-sm break-words")}>{item}</li>)}</ul>}
+        </Section>}
+        {pastor && <Section title={t("pastor")} className="order-4"><div className={line}>
+          <Avatar aria-hidden="true" className="size-9"><AvatarFallback className="text-xs font-semibold">{initials(pastor)}</AvatarFallback></Avatar>
+          <p className="min-w-0 text-sm break-words">{pastor}</p></div></Section>}
+        {about && <Section title={t("about")} className="order-5"><p className="px-4 py-3 text-sm whitespace-pre-line break-words">{about}</p></Section>}
+        <ListSection title={t("communities")} className="order-7" rows={communities.map((community) => ({ key: community.id, icon: <UsersRound aria-hidden="true" />, title: community.name, detail: community.summary ?? undefined, href: `/communities/${community.slug}` }))} />
+        <ListSection title={t("events")} className="order-8" rows={eventsHandle ? events.map((event) => ({ key: event.slug, icon: <CalendarDays aria-hidden="true" />, title: event.title, detail: when(event.startsAt, event.timeZone), href: `/@${eventsHandle}/events/${event.slug}` })) : []} />
+      </div>
+      <div className={column}>
+        {church.locations.length > 0 && <Section title={t("address")} className="order-3">
+          {destination?.pin && <LazyChurchMap {...destination.pin} label={t("mapPreview")} onDirections={directions} />}
+          <Rows rows={church.locations.map((location, index) => ({ key: `${index}-${location.address1}`, icon: <MapPin aria-hidden="true" />, title: addressLine(location) }))} />
+        </Section>}
+        {hasContact && <Section title={t("contact")} className="order-6">
+          <Rows rows={contact} />
+          {links.length > 0 && <ul className={cn("flex flex-wrap justify-center gap-2 p-3", contact.length > 0 && "border-t")} data-church-socials="">{links.map((link) => {
+            const network = networkOf(link.url);
+            return <li key={link.url}><a href={link.url} target="_blank" rel="nofollow noopener noreferrer" referrerPolicy="no-referrer"
+              aria-label={network === "website" ? link.label : bio("socialLabel", { name: church.name, network: bio(`networks.${network}`) })}
+              className="flex size-11 items-center justify-center rounded-full border outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <NetworkMark network={network} /></a></li>;
+          })}</ul>}
+        </Section>}
+      </div>
+    </div>
   </div>;
 }

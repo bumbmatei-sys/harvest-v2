@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { expect as check, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { discoverAdmin } from "./helpers/discover";
@@ -24,10 +24,17 @@ async function audit(page: Page, name: string, scheme: string) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-/** A synthetic picture for the cover and the logo: no upload, the two image addresses are answered in the browser. */
-const picture = (from: string, to: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="320" cy="180" r="90" fill="white" opacity=".35"/></svg>`;
+/** Our own drawings for the cover and the logo (no upload): the two image addresses are answered in the browser, and the map from the test extract. */
+const art = (name: string) => readFileSync(`tests/fixtures/church/${name}.svg`, "utf8");
+const extract = readFileSync("tests/fixtures/map/city.pmtiles");
 async function servePictures(page: Page) {
-  await page.route("**/api/public/ministries/*/profile/images/*", (route) => route.fulfill({ contentType: "image/svg+xml", body: route.request().url().endsWith("cover") ? picture("#5a7ee6", "#7a5de0") : picture("#2f9a96", "#1f5f5d") }));
+  await page.route("**/api/public/ministries/*/profile/images/*", (route) => route.fulfill({ contentType: "image/svg+xml", body: art(route.request().url().endsWith("cover") ? "cover" : "logo") }));
+  await page.route("**/map-dev/city.pmtiles", (route) => {
+    const [, start, end] = /bytes=(\d+)-(\d+)/.exec(route.request().headers()["range"] ?? "") ?? [];
+    if (!start) return route.fulfill({ status: 416 });
+    const last = Math.min(Number(end), extract.length - 1);
+    return route.fulfill({ status: 206, body: extract.subarray(Number(start), last + 1), contentType: "application/octet-stream", headers: { "content-range": `bytes ${start}-${last}/${extract.length}`, "accept-ranges": "bytes" } });
+  });
 }
 
 type Church = { id: string; name: string };
@@ -39,7 +46,7 @@ async function churches(browser: Browser, kinds: ("full" | "plain" | "bare")[]):
       const context = await browser.newContext({ baseURL: origin });
       const owner = await context.newPage();
       await signIn(owner, `hc-${randomUUID()}@example.invalid`);
-      const name = `${kind === "full" ? "Grace" : kind === "plain" ? "Hope" : "River"} Chapel ${randomUUID().slice(0, 4)}`;
+      const name = `${kind === "full" ? "Grace" : kind === "plain" ? "Hope" : "River"} Chapel`;
       const id = (await (await owner.request.post("/api/workspaces", { headers, data: { name, audience: "church" } })).json()).tenantId as string;
       const open = (value: unknown) => ({ value, visibility: "public" });
       const extra = kind === "bare" ? {} : {
@@ -50,7 +57,8 @@ async function churches(browser: Browser, kinds: ("full" | "plain" | "bare")[]):
       };
       const services = kind === "bare" ? [] : [{ day: 7, time: "10:00", name: "Morning service" }, { day: 7, time: "18:00", name: "Evening service" }, { day: 3, time: "19:30", name: "Prayer evening" }];
       const saved = await owner.request.put(`/api/workspaces/${id}/profile`, { headers, data: { version: 0, published: true, fields: { name: open(name), ...extra },
-        locations: [{ name: "Hall", address1: "1 Example Road", city: "Exampleton", country: "Testland", primary: true, visibility: "public", services }] } });
+        locations: [{ name: "Hall", address1: "1 Example Road", city: "Valletta", region: "South East", postalCode: "VLT 0000", country: "Malta", primary: true, visibility: "public", services,
+          ...(kind === "bare" ? {} : { latitude: 35.8989, longitude: 14.5137 }) }] } });
       expect(saved.ok(), await saved.text()).toBe(true);
       expect((await owner.request.put(`/api/workspaces/${id}/church-directory`, { headers, data: { optedIn: true } })).ok()).toBe(true);
       await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [id]);
@@ -78,14 +86,23 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto(`/account/churches/${full.id}`);
     await expect(screen(page).getByRole("heading", { name: full.name })).toBeVisible();
     await expect(screen(page).locator('[data-church-cover="image"] img')).toBeVisible();
-    await expect(screen(page).getByRole("region", { name: "Sunday" })).toContainText("Morning service");
-    await expect(screen(page).getByRole("region", { name: "During the week" })).toContainText("Wednesday");
+    await expect(screen(page).getByRole("group", { name: "Sunday" })).toContainText(/Sunday.*Morning service.*10:00/);
+    await expect(screen(page).getByRole("group", { name: "During the week" })).toContainText(/Wednesday.*Prayer evening/);
+    // A still street map around the pin, only where there is one; tapping it starts directions. No coordinates are written anywhere.
+    await expect(screen(page).locator("[data-church-map] [data-map-loaded]")).toBeVisible();
+    await expect(screen(page).getByRole("button", { name: "Directions on the map" })).toBeVisible();
+    await expect(screen(page)).not.toContainText(/35\.89|14\.51/);
+    // Centred on a wide screen, inside the free app's shell.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const column = (await screen(page).boundingBox())!, main = (await page.locator("#main-content").boundingBox())!;
+    expect(Math.abs((column.x - main.x) - (main.x + main.width - column.x - column.width))).toBeLessThanOrEqual(2);
+    await page.setViewportSize({ width: 390, height: 844 });
     await expect(screen(page).getByRole("region", { name: "Pastor" })).toContainText("Pastor Sample");
     await expect(screen(page).locator("[data-church-socials] a")).toHaveCount(4);
     await expect(screen(page).getByRole("link", { name: `${full.name} on Instagram` })).toHaveAttribute("referrerpolicy", "no-referrer");
     await expect(screen(page).getByRole("link", { name: "Podcast notes" })).toBeVisible();
     await expect(screen(page).getByRole("heading", { name: "Serving" })).toHaveCount(0);
-    for (const control of [screen(page).getByRole("button", { name: "Directions" }), screen(page).getByRole("button", { name: "Set as my home church" }), screen(page).locator("[data-church-socials] a").first()])
+    for (const control of [screen(page).getByRole("button", { name: "Directions", exact: true }), screen(page).getByRole("button", { name: "Set as my home church" }), screen(page).locator("[data-church-socials] a").first()])
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await audit(page, "church-profile", scheme);
 
@@ -108,7 +125,8 @@ for (const scheme of ["light", "dark"] as const) {
     // Very little data: nothing empty is drawn.
     await page.goto(`/account/churches/${bare.id}`);
     await expect(screen(page).getByRole("heading", { name: bare.name })).toBeVisible();
-    for (const name of ["Sunday", "Pastor", "About", "Contact", "Communities", "Events"]) await expect(screen(page).getByRole("heading", { name })).toHaveCount(0);
+    for (const name of ["Services", "Pastor", "About", "Contact", "Communities", "Events"]) await expect(screen(page).getByRole("heading", { name })).toHaveCount(0);
+    await expect(screen(page).locator("[data-church-map]")).toHaveCount(0);
     await audit(page, "church-profile-little", scheme);
   });
 }
@@ -133,12 +151,12 @@ test("Directions opens the maps app of the device and sends no position of ours"
     });
     await signIn(page, `hc-${randomUUID()}@example.invalid`);
     await page.goto(`/account/churches/${church.id}`);
-    const directions = screen(page).getByRole("button", { name: "Directions" });
+    const directions = screen(page).getByRole("button", { name: "Directions", exact: true });
     await expect(directions).toBeVisible();
     if (device === "desktop") {
       await directions.click();
       const [url] = await page.evaluate(() => (window as unknown as { opened: string[] }).opened);
-      expect(new URL(url).searchParams.get("destination")).toContain("1 Example Road");
+      expect(new URL(url).searchParams.get("destination")).toContain("35.8989");
       expect(url).not.toContain("origin=");
     } else if (device === "iPhone") {
       await directions.click();

@@ -5,6 +5,10 @@
 export type Destination = { name: string; address: string; pin: { latitude: number; longitude: number } | null };
 export type MapsPlatform = "android" | "apple" | "other";
 
+/** The whole postal address: without the region and postal code, a town that shares its name would do. */
+export const addressLine = (place: { address1: string; address2?: string | null; city: string; region?: string | null; postalCode?: string | null; country: string }) =>
+  [place.address1, place.address2, place.city, place.region, place.postalCode, place.country].filter(Boolean).join(", ");
+
 export function mapsPlatform(userAgent: string, touchPoints = 0): MapsPlatform {
   if (/android/i.test(userAgent)) return "android";
   // iPadOS says it is a Mac; a Mac has no touch screen.

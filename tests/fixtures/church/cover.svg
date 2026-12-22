@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" preserveAspectRatio="xMidYMid slice">
+<!-- Harvest's own drawing for test pictures: a chapel in wheat fields at sunset. -->
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#3d5a86"/><stop offset=".55" stop-color="#c98a7a"/><stop offset="1" stop-color="#f3c98b"/></linearGradient>
+<linearGradient id="field" x2="0" y2="1"><stop stop-color="#c99a4a"/><stop offset="1" stop-color="#6f5326"/></linearGradient></defs>
+<rect width="1200" height="480" fill="url(#sky)"/><circle cx="860" cy="262" r="58" fill="#ffe3ad"/>
+<path d="M0 300 C180 240 330 250 480 292 S820 318 1200 250 V480 H0Z" fill="#5d6b52"/>
+<path d="M0 340 C240 292 420 350 640 330 S980 300 1200 338 V480 H0Z" fill="url(#field)"/>
+<g fill="#f6efe2"><path d="M330 342V262l62-48 62 48v80Z"/><path d="M286 342V212l24-30 24 30v130Z"/></g>
+<g fill="#6b3f36"><path d="M320 266l72-58 72 58-8 8-64-50-64 50Z"/><path d="M280 214l30-40 30 40h-9l-21-27-21 27Z"/><path d="M307 136h6v16h12v6h-12v20h-6v-20h-12v-6h12Z"/><path d="M378 342v-38a14 14 0 0128 0v38Z"/><path d="M302 250a8 8 0 0116 0v22h-16Z"/></g>
+<g stroke="#f0d28c" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M40 470v-52M70 478v-66M104 468v-44M560 476v-58M600 470v-42M1010 478v-70M1046 472v-50M1150 476v-60M760 478v-46M210 476v-50"/></g>
+</svg>
