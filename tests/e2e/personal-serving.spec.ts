@@ -38,15 +38,16 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(page.getByRole("button", { name: "Your shifts" })).toBeVisible();
   await audit(page, "serving-empty");
 
-  // Seed through the roster's own API: the person's ministry, a team, two shifts they sign themselves up for.
+  // Seed through the roster's own API: the person's ministry, a team, two shifts they are assigned to (nobody signs themselves up).
   const name = `Grace Church ${randomUUID().slice(0, 6)}`;
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name, audience: "church" } })).json()).tenantId as string;
   const api = `/api/workspaces/${tenant}/volunteers`;
+  const me = async () => (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
   const roleId = (await (await page.request.post(api, { headers, data: { action: "role", name: "Welcome team" } })).json()).id as string;
   for (const [title, inDays] of [["Sunday welcome", 3], ["Midweek prayer evening", 5]] as const) {
     const startsAt = new Date(Date.now() + inDays * 86_400_000), endsAt = new Date(startsAt.getTime() + 3_600_000);
     const slotId = (await (await page.request.post(api, { headers, data: { action: "slot", roleId, title, needed: 2, open: true, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } })).json()).id as string;
-    expect((await page.request.post(api, { headers, data: { action: "signup", slotId } })).ok()).toBe(true);
+    expect((await page.request.post(api, { headers, data: { action: "assign", slotId, userId: await me() } })).ok()).toBe(true);
   }
 
   await page.goto("/account/serving");
@@ -56,8 +57,8 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(rows.first()).toContainText(name);
   await audit(page, "serving-list");
 
-  // A shift in progress and one that ended: assigned by the owner (nobody can sign up for a shift that has started).
-  const userId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+  // A shift in progress and one that ended.
+  const userId = await me();
   for (const [title, startHours] of [["Food pantry now", -0.5], ["Last week's welcome", -7 * 24]] as const) {
     const startsAt = new Date(Date.now() + startHours * 3_600_000), endsAt = new Date(startsAt.getTime() + 3_600_000);
     const slotId = (await (await page.request.post(api, { headers, data: { action: "slot", roleId, title, needed: 2, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } })).json()).id as string;
