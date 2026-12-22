@@ -74,6 +74,13 @@ it("gives the owner every block from this ministry only", async () => {
   expect(home.notifications?.items.every((row) => row.unread)).toBe(true);
 });
 
+it("adds the later dated tasks for the phone Calendar, still only the member's own and only what they may read", async () => {
+  const mine = await ministryHomeOverview(f.db, owner, tenant, now, { schedule: true });
+  expect(mine.focus?.map((row) => [row.title, row.overdue])).toEqual([["Overdue task", true], ["Due a moment ago", true], ["Later task", false]]);
+  const theirs = await ministryHomeOverview(f.db, viewer, tenant, now, { schedule: true });
+  expect(theirs.focus?.map((row) => row.title)).toEqual(["Viewer's own task"]);
+});
+
 it("shows a viewer no Contacts figure and no giving, only their own tasks", async () => {
   const home = await ministryHomeOverview(f.db, viewer, tenant, now);
   expect(home).not.toHaveProperty("contacts");
