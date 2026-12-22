@@ -6,7 +6,7 @@ import type { CalendarEvent } from "@/lib/event-view";
 /**
  * The last moment an entry covers. An end is where it stops, so one that ends at 00:00 does not belong to the day that is only beginning.
  */
-export function lastMoment(event: CalendarEvent): Date {
+export function lastMoment(event: Pick<CalendarEvent, "start" | "end">): Date {
   const start = new Date(event.start), end = new Date(event.end);
   const midnight = end > start && end.getHours() === 0 && end.getMinutes() === 0 && end.getSeconds() === 0 && end.getMilliseconds() === 0;
   return midnight ? new Date(end.getTime() - 1) : end;
@@ -99,7 +99,7 @@ export function getAgendaEventsForDay(events: CalendarEvent[], day: Date): Calen
  * All-day and multi-day entries sit in their own row above the grid, so they do not count.
  */
 export function openingHour(events: readonly Pick<CalendarEvent, "start" | "end" | "allDay">[], from: Date, to: Date, latest = 7): number {
-  const hours = events.filter((event) => !event.allDay && event.start.getDate() === event.end.getDate() && event.start >= from && event.start < to).map((event) => event.start.getHours());
+  const hours = events.filter((event) => !event.allDay && isSameDay(event.start, lastMoment(event)) && event.start >= from && event.start < to).map((event) => event.start.getHours());
   return Math.max(0, Math.min(latest + 1, ...hours) - 1);
 }
 
