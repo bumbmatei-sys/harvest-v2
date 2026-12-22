@@ -98,7 +98,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   function directions() {
     const platform = mapsPlatform(navigator.userAgent, navigator.maxTouchPoints);
     if (platform === "apple") setChoosing(true);
-    else if (platform === "android") window.location.href = geoLink(destination!);
+    else if (platform === "android") window.location.assign(geoLink(destination!));
     else window.open(googleMapsLink(destination!), "_blank", "noopener,noreferrer");
   }
 
@@ -143,10 +143,11 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
       </div>
     </div>
 
-    <div className="mx-auto w-full max-w-sm space-y-2">
+    {/* Stacked on a phone; from 1024px Directions and the home church choice sit side by side, equal widths, centred. */}
+    <div className={cn("mx-auto w-full max-w-sm space-y-2", destination && "lg:grid lg:max-w-xl lg:items-center lg:gap-2 lg:space-y-0 [&>*]:lg:min-w-0", destination && (church.listed || following || mine ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" : "lg:grid-cols-2"))} data-church-primary="">
       {destination && <Button type="button" className={tall} onClick={directions}><Navigation aria-hidden="true" />{t("directions")}</Button>}
       {/* The home church choice; following, a visit and removal are in the ••• menu. */}
-      <div className="flex items-center justify-center gap-2">
+      <div className={cn("flex items-center justify-center gap-2", destination && "lg:contents")}>
         {mine
           ? <p className="flex min-h-12 flex-1 items-center justify-center gap-1.5 text-sm text-muted-foreground"><Check aria-hidden="true" className="size-4" />{t("yourHome")}</p>
           : <Button type="button" variant="outline" className="min-h-12 flex-1" disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button>}

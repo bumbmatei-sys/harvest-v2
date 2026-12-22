@@ -97,6 +97,10 @@ for (const scheme of ["light", "dark"] as const) {
     // Centred on a wide screen, inside the free app's shell.
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/account/churches");
+    // Directions and the home church choice side by side, equal widths.
+    const [go, choose] = await Promise.all(["Directions", "Set as my home church"].map((name) => screen(page).getByRole("button", { name, exact: true }).boundingBox()));
+    expect([go!.y, go!.height]).toEqual([choose!.y, choose!.height]);
+    expect(Math.abs(go!.width - choose!.width)).toBeLessThanOrEqual(1);
     const column = (await screen(page).boundingBox())!, main = (await page.locator("#main-content").boundingBox())!;
     expect(Math.abs((column.x - main.x) - (main.x + main.width - column.x - column.width))).toBeLessThanOrEqual(2);
     await page.setViewportSize({ width: 390, height: 844 });
