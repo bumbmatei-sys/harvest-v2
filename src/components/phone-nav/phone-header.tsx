@@ -13,6 +13,7 @@ import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PhoneNotifications, requestNotifications } from "./notifications-button";
+import { PhoneHeaderActions } from "./header-actions";
 import { customizeHomeHref, requestCustomizeHome } from "@/components/home/customize-home-event";
 import { usePathname, useRouter } from "next/navigation";
 import type { PillRowItem } from "./page-pills";
@@ -55,13 +56,13 @@ export function PhoneHeaderRow({ home, title, pages = [], ministryName, ministri
       <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : title}</span>
       <ArrowDownIcon className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{picker ? t("phonePages") : t("phoneSwitchAccountHint")}</span>
     </button>
-    <div className="ms-auto flex shrink-0 items-center gap-1.5">
+    <PhoneHeaderActions className="ms-auto">
       <PhoneNotifications tenantId={tenantId} />
       <button type="button" data-phone-account="" aria-label={t("accountMenu")} aria-haspopup="dialog" onClick={() => setSheet("account")}
         className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <ProfileAvatar name={name} size="header" online />
       </button>
-    </div>
+    </PhoneHeaderActions>
     {picker && <PagesSheet open={sheet === "pages"} onClose={close} title={title} pages={pages} />}
     <SwitcherSheet open={sheet === "switcher"} onClose={close} name={name} ministries={ministries} selected={selected} />
     <AccountSheet open={sheet === "account"} onClose={close} onSwitch={() => setSheet("switcher")} name={name} email={email} ministries={ministries} selected={selected} tenantId={tenantId} busy={busy} onSignOut={onSignOut} />

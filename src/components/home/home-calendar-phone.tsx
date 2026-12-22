@@ -8,7 +8,7 @@ import { ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from 
 import { EmptyState } from "@/components/empty-state";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { AppTile } from "@/components/phone-nav/app-dock";
-import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneListHead, phoneListBody, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { recordChevron, recordDetail, recordList, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
 import { phoneAppPresentation } from "@/lib/phone-apps";
@@ -81,8 +81,7 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, cale
             ]} />
         </div>
         <p data-phone-count {...phoneListSlot("count")} className="sr-only">{t("count", { count: visible.length })}</p>
-      </PhoneListHead>
-
+      <div {...phoneListBody}>
       {visible.length > 0 ? (
         <ul data-calendar-list="" className={recordList}>
           {visible.map((row) => (
@@ -101,6 +100,8 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, cale
       ) : (
         <EmptyState icon={CalendarDays} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("empty")} />
       )}
+      </div>
+      </PhoneListHead>
     </div>
     {open && <div aria-hidden="true" className="fixed inset-0 z-50 bg-[var(--hv-shade)] lg:hidden" onClick={() => setOpen(false)} />}
     <div ref={panel} tabIndex={open ? -1 : undefined} role={open ? "dialog" : undefined} aria-modal={open ? true : undefined} aria-label={open ? t("connect") : undefined}
