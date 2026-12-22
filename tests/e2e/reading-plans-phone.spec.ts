@@ -3,7 +3,6 @@ import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
-import { signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
@@ -25,6 +24,19 @@ async function audit(page: Page, name: string) {
   }
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.evaluate(() => { const root = document.documentElement; root.dataset.theme = "light"; root.classList.remove("dark"); });
+}
+
+/** Signs in on the sign-in page itself, so the return path it was opened with is the one used. */
+async function signInHere(page: Page, email: string) {
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  let code = "";
+  await expect.poll(async () => {
+    const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+    code = lines.map((line) => JSON.parse(line)).find((mail) => mail.to === email)?.text.match(/\b\d{6}\b/)?.[0] ?? "";
+    return code.length;
+  }).toBe(6);
+  await page.locator('input[autocomplete="one-time-code"]').fill(code);
 }
 
 /** One approved plan of a synthetic ministry, written directly: review has its own integration tests. */
@@ -56,26 +68,41 @@ test("reading plans: browse, follow, tick off a day and stop", async ({ page }) 
   await expect(page.getByRole("link", { name: "Sign in to follow this plan" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/bible/plans/${planId}`)}`);
   await expect(page.getByRole("button", { name: /^Day \d read$/ })).toHaveCount(0);
 
-  await signIn(page);
+  // Signing in through that link comes back to the plan.
+  const email = `plans-${randomUUID()}@example.test`;
+  await page.getByRole("link", { name: "Sign in to follow this plan" }).click();
+  await signInHere(page, email);
+  await expect(page).toHaveURL(new RegExp(`/bible/plans/${planId}$`));
+  await expect(page.getByRole("button", { name: "Follow this plan" })).toBeVisible();
   await page.goto("/bible/plans");
   await audit(page, "plans");
   await page.getByRole("link", { name: new RegExp(title) }).click();
-  await page.getByRole("button", { name: "Follow plan" }).click();
-  await expect(page.getByRole("button", { name: "Stop following" })).toBeVisible();
+  await page.getByRole("button", { name: "Follow this plan" }).click();
+  await expect(page.getByRole("button", { name: "Follow this plan" })).toHaveCount(0);
   const day = page.getByRole("button", { name: "Day 2 read" });
   await day.click();
   await expect(day).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("1 of 3 days")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Day 2 read" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("link", { name: "John 1:1–14" })).toHaveAttribute("href", "/bible?v=KJV&ref=JHN.1&verse=1");
-  await expect(page.getByRole("link", { name: /^Psalms? 117$/ })).toHaveAttribute("href", "/bible?v=KJV&ref=PSA.117");
+  await expect(page.getByRole("link", { name: "John 1:1–14" })).toHaveAttribute("href", "/bible?ref=JHN.1&verse=1");
+  await expect(page.getByRole("link", { name: /^Psalms? 117$/ })).toHaveAttribute("href", "/bible?ref=PSA.117");
+  for (const link of await page.locator("[data-plan-day] a").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await audit(page, "plan");
+  await page.getByRole("button", { name: "Day 1 read" }).click();
+  await page.getByRole("button", { name: "Day 3 read" }).click();
+  await expect(page.getByText("Plan completed")).toBeVisible();
+  await audit(page, "plan-completed");
+  await page.getByRole("button", { name: "Day 3 read" }).click();
+  await expect(page.getByText("Plan completed")).toHaveCount(0);
+  await page.getByRole("button", { name: "Day 1 read" }).click();
+  await expect(page.getByText("1 of 3 days")).toBeVisible();
   await page.goto("/bible/plans");
   await expect(page.locator("[data-home-group=yours]")).toContainText("1 of 3 days");
   await audit(page, "plans-following");
   await page.getByRole("link", { name: new RegExp(title) }).click();
-  await page.getByRole("button", { name: "Stop following" }).click();
-  await expect(page.getByRole("button", { name: "Follow plan" })).toBeVisible();
+  await page.getByRole("button", { name: "Plan options" }).click();
+  await page.getByRole("menuitem", { name: "Stop following" }).click();
+  await expect(page.getByRole("button", { name: "Follow this plan" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Day \d read$/ })).toHaveCount(0);
 });

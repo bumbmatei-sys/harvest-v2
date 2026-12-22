@@ -14,7 +14,7 @@ export const metadata = { robots: { index: false, follow: false } };
 /** One reading plan. A followed plan that is no longer published says so and can still be removed. */
 export default async function PlanPage({ params }: { params: Promise<{ planId: string }> }) {
   if (!bibleScreensEnabled()) notFound();
-  const { planId } = await params, session = await optionalSession().catch(() => null), db = getDb();
+  const planId = (await params).planId.toLowerCase(), session = await optionalSession().catch(() => null), db = getDb();
   const plan = await getPublishedReadingPlan(db, planId).catch((error) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
   const mine = session ? (await listMyReadingPlans(db, session.user.id)).find((item) => item.planId === planId) : undefined;
   if (!plan && !mine) notFound();
