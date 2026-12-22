@@ -1898,6 +1898,13 @@
       "when": 1797953003000,
       "tag": "0286_invite_to_serve",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1797953004000,
+      "tag": "0287_campaign_links",
+      "breakpoints": true
     }
   ]
 }

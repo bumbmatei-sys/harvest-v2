@@ -6020,3 +6020,25 @@ export const volunteerInviteBlocks = pgTable("volunteer_invite_blocks", {
   accountId: text("account_id").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }), unique("volunteer_invite_blocks_account").on(t.tenantId, t.accountId)]);
+// Project links (U02-04, 0287): an existing course or download, file, doc, article, form or person placed on a campaign. Each row points at the one
+// canonical record through its own tenant-composite reference; removing a link never touches the record. Events, QR links and fundraisers keep their own links.
+export const campaignLinks = pgTable("campaign_links", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), campaignId: uuid("campaign_id").notNull(),
+  courseId: uuid("course_id"), fileId: uuid("file_id"), docId: uuid("doc_id"), articleId: uuid("article_id"), formId: uuid("form_id"), contactId: uuid("contact_id"),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
+  foreignKey({ name: "campaign_links_course_fk", columns: [t.tenantId, t.courseId], foreignColumns: [catalogItems.tenantId, catalogItems.id] }).onDelete("cascade"),
+  foreignKey({ name: "campaign_links_file_fk", columns: [t.tenantId, t.fileId], foreignColumns: [files.tenantId, files.id] }).onDelete("cascade"),
+  foreignKey({ name: "campaign_links_doc_fk", columns: [t.tenantId, t.docId], foreignColumns: [docs.tenantId, docs.id] }).onDelete("cascade"),
+  foreignKey({ name: "campaign_links_article_fk", columns: [t.tenantId, t.articleId], foreignColumns: [blogPosts.tenantId, blogPosts.id] }).onDelete("cascade"),
+  foreignKey({ name: "campaign_links_form_fk", columns: [t.tenantId, t.formId], foreignColumns: [forms.tenantId, forms.id] }).onDelete("cascade"),
+  // Erasure re-keys a person to a tombstone, which the link follows (and is then hidden); a merge moves it to the survivor first (0287).
+  foreignKey({ name: "campaign_links_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
+  unique("campaign_links_course").on(t.tenantId, t.campaignId, t.courseId), unique("campaign_links_file").on(t.tenantId, t.campaignId, t.fileId),
+  unique("campaign_links_doc").on(t.tenantId, t.campaignId, t.docId), unique("campaign_links_article").on(t.tenantId, t.campaignId, t.articleId),
+  unique("campaign_links_form").on(t.tenantId, t.campaignId, t.formId), unique("campaign_links_contact").on(t.tenantId, t.campaignId, t.contactId),
+  check("campaign_link_one_target", sql`num_nonnulls(${t.courseId}, ${t.fileId}, ${t.docId}, ${t.articleId}, ${t.formId}, ${t.contactId}) = 1`),
+]);
+

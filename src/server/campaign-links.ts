@@ -1,0 +1,112 @@
+import { and, asc, eq, ilike, inArray, isNull, notInArray, type SQL } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import { z } from "zod";
+import type { Database, Transaction } from "../db/client";
+import { auditLogs, blogPosts, campaignLinks, campaigns, catalogItems, contacts, docs, files, forms } from "../db/schema";
+import { message } from "../i18n/messages";
+import { uuidInput } from "../lib/contact-input";
+import { parseRoleToken } from "../lib/access-areas";
+import { blogEnabled } from "./blog-mode";
+import { docsEnabled } from "./docs-access";
+import { AccessError, can } from "./permissions";
+import { withTenant } from "./tenancy";
+
+export const linkKinds = ["course", "file", "doc", "article", "form", "person"] as const;
+export type CampaignLinkKind = typeof linkKinds[number];
+export type CampaignLinkRow = { id: string; kind: CampaignLinkKind; targetId: string; label: string };
+export type CampaignLinkTarget = { id: string; label: string };
+
+type Source = {
+  table: PgTable & { tenantId: PgColumn; id: PgColumn }; label: PgColumn;
+  column: "courseId" | "fileId" | "docId" | "articleId" | "formId" | "contactId";
+  /** The module's own read rule for this person; its row policies apply on top, inside the same transaction. */
+  allowed: (access: string) => boolean;
+  /** Records the module no longer offers (deleted, erased, archived, not ready). */
+  live?: () => SQL | undefined;
+};
+
+// Files follow listFiles: a collaborator or guest needs Files access; social uploads and unfinished uploads are never offered.
+const fileReader = (access: string) => {
+  const { role } = parseRoleToken(access);
+  return can(access, "workspace:read") && (!["collaborator", "guest", "campaign_guest"].includes(role) || can(access, "office:files"));
+};
+
+const sources: Record<CampaignLinkKind, Source> = {
+  course: { table: catalogItems, label: catalogItems.title, column: "courseId", allowed: (access) => can(access, "catalog:read") },
+  file: { table: files, label: files.name, column: "fileId", allowed: fileReader, live: () => and(eq(files.status, "ready"), eq(files.socialUpload, false)) },
+  doc: { table: docs, label: docs.title, column: "docId", allowed: (access) => docsEnabled() && can(access, "docs:read"), live: () => isNull(docs.deletedAt) },
+  article: { table: blogPosts, label: blogPosts.title, column: "articleId", allowed: (access) => blogEnabled() && can(access, "blog:manage") },
+  form: { table: forms, label: forms.name, column: "formId", allowed: (access) => can(access, "crm:forms_manage"), live: () => isNull(forms.archivedAt) },
+  person: { table: contacts, label: contacts.name, column: "contactId", allowed: (access) => can(access, "contacts:read"), live: () => isNull(contacts.erasedAt) },
+};
+
+const changeInput = z.strictObject({ kind: z.enum(linkKinds), targetId: z.uuid(), linked: z.boolean() });
+const searchInput = z.strictObject({ kind: z.enum(linkKinds), q: z.string().trim().max(80).default("") });
+const missing = () => new AccessError(404, message("Campaigns.notFound"));
+const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+async function checkCampaign(tx: Transaction, tenantId: string, id: string) {
+  const [row] = await tx.select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id), isNull(campaigns.archivedAt)));
+  if (!row) throw missing();
+}
+
+/** Names of the targets this person may see, by id. A kind they may not read returns nothing. */
+async function visible(tx: Transaction, tenantId: string, access: string, kind: CampaignLinkKind, ids: string[]) {
+  const source = sources[kind];
+  if (!ids.length || !source.allowed(access)) return new Map<string, string>();
+  const rows = await tx.select({ id: source.table.id, label: source.label }).from(source.table as PgTable)
+    .where(and(eq(source.table.tenantId, tenantId), inArray(source.table.id, ids), source.live?.()));
+  return new Map(rows.map((row) => [row.id as string, row.label as string]));
+}
+
+async function linksOf(tx: Transaction, tenantId: string, access: string, campaignId: string): Promise<{ links: CampaignLinkRow[]; kinds: CampaignLinkKind[] }> {
+  const rows = await tx.select().from(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks.campaignId, campaignId)))
+    .orderBy(asc(campaignLinks.createdAt), asc(campaignLinks.id)).limit(500);
+  const links: CampaignLinkRow[] = [];
+  for (const kind of linkKinds) {
+    const own = rows.flatMap((row) => { const targetId = row[sources[kind].column]; return targetId ? [{ id: row.id, targetId }] : []; });
+    const names = await visible(tx, tenantId, access, kind, own.map((row) => row.targetId));
+    // A link whose target the person may not see is left out whole, so not even its existence or count shows.
+    for (const row of own) if (names.has(row.targetId)) links.push({ id: row.id, kind, targetId: row.targetId, label: names.get(row.targetId)! });
+  }
+  return { links, kinds: linkKinds.filter((kind) => sources[kind].allowed(access)) };
+}
+
+export function listCampaignLinks(db: Database, userId: string, workspace: string, campaign: string) {
+  const id = uuidInput.parse(campaign);
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId, _role, access) => {
+    await checkCampaign(tx, tenantId, id);
+    return { ...await linksOf(tx, tenantId, access, id), manage: can(access, "campaigns:write") };
+  });
+}
+
+/** What can still be added: up to 20 records of one kind, by name, that the person may see and that are not on the project yet. */
+export function campaignLinkCandidates(db: Database, userId: string, workspace: string, campaign: string, raw: unknown): Promise<CampaignLinkTarget[]> {
+  const id = uuidInput.parse(campaign), { kind, q } = searchInput.parse(raw), source = sources[kind];
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, _role, access) => {
+    if (!source.allowed(access)) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+    await checkCampaign(tx, tenantId, id);
+    const linked = (await tx.select().from(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks.campaignId, id))))
+      .flatMap((row) => row[source.column] ?? []);
+    const rows = await tx.select({ id: source.table.id, label: source.label }).from(source.table as PgTable)
+      .where(and(eq(source.table.tenantId, tenantId), source.live?.(), q ? ilike(source.label, like(q)) : undefined, linked.length ? notInArray(source.table.id, linked) : undefined))
+      .orderBy(asc(source.label), asc(source.table.id)).limit(20);
+    return rows.map((row) => ({ id: row.id as string, label: row.label as string }));
+  });
+}
+
+/** Adds an existing record to the project or removes the link. The record itself is never changed or deleted. Audited when something changed. */
+export function changeCampaignLink(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
+  const id = uuidInput.parse(campaign), { kind, targetId, linked } = changeInput.parse(raw), source = sources[kind];
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, _role, access) => {
+    if (!source.allowed(access)) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+    await checkCampaign(tx, tenantId, id);
+    // Linking and unlinking both need the record to be one this person may see: a hidden record cannot be probed by its id.
+    if (!(await visible(tx, tenantId, access, kind, [targetId])).has(targetId)) throw missing();
+    const changed = linked
+      ? await tx.insert(campaignLinks).values({ tenantId, campaignId: id, [source.column]: targetId, createdBy: userId }).onConflictDoNothing().returning({ id: campaignLinks.id })
+      : await tx.delete(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks.campaignId, id), eq(campaignLinks[source.column], targetId))).returning({ id: campaignLinks.id });
+    if (changed.length) await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: linked ? "campaign.link.add" : "campaign.link.remove", targetId: id, metadata: { kind, targetId } });
+    return { ...await linksOf(tx, tenantId, access, id), manage: true };
+  });
+}
