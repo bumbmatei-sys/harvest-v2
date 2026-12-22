@@ -6679,7 +6679,7 @@
       "information": "Account information",
       "accountType": "Account type",
       "personal": "Personal",
-      "note": "Your email is used to sign in to both your personal account and ministry workspaces."
+      "note": "Your email is used to sign in to both your personal account and your ministries."
     },
     "email": {
       "current": "Email address",
@@ -16324,7 +16324,7 @@
       },
       "ministry": {
         "workspace": {
-          "eyebrow": "Your workspace",
+          "eyebrow": "Your ministry",
           "title": "Bring your ministry together",
           "body": "Keep your people, projects, and next steps in one place."
         },
@@ -16416,9 +16416,9 @@
       }
     },
     "type": {
-      "eyebrow": "Ministry workspace",
+      "eyebrow": "Your ministry",
       "title": "What kind of ministry is it?",
-      "lead": "We’ll tailor your workspace to you. You can change this later.",
+      "lead": "We’ll tailor Harvest to your ministry. You can change this later.",
       "types": {
         "church": "Church",
         "evangelist": "Evangelist",
@@ -16505,7 +16505,7 @@
     },
     "plans": {
       "title": "Plans are coming soon",
-      "lead": "For now, you can get started with the free workspace.",
+      "lead": "For now, you can get started with the free ministry plan.",
       "eyebrow": "Harvest for ministries",
       "freeBody": "Everything you need to begin organizing your ministry.",
       "available": "Available",
@@ -16513,7 +16513,7 @@
       "paidBody": "More room for your team, projects, contacts, and communication.",
       "ticks": {
         "0": "Additional team members",
-        "1": "Higher workspace limits",
+        "1": "Higher limits",
         "2": "Social publishing and newsletters",
         "3": "More storage and automation"
       },
@@ -16583,7 +16583,7 @@
       "volunteersWelcome": "Volunteers welcome",
       "hospitality": "Hospitality team",
       "exploreWays": "Explore ways to help",
-      "everythingInOne": "Everything in one workspace",
+      "everythingInOne": "Everything in one place",
       "jordanSmith": "Jordan Smith",
       "ministryPartner": "Ministry partner",
       "lastConversation": "Last conversation",
@@ -16622,8 +16622,8 @@
       "draftSaved": "Draft saved"
     },
     "draft": {
-      "badge": "Free workspace",
-      "lead": "Your workspace is ready. Let’s take your first step.",
+      "badge": "Free ministry plan",
+      "lead": "Your ministry is ready. Let’s take your first step.",
       "name": "Name or title",
       "namePlaceholder": "Enter a name",
       "tools": "Available project tools",
