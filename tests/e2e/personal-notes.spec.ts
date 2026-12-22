@@ -85,6 +85,20 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(body.locator('[data-type="taskList"] input')).not.toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
+  // Two to-dos: each row is at least 44px, and the lower edge of the first one's tap area ticks only the first.
+  await body.locator('[data-type="taskList"] p').first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("give thanks");
+  const todos = body.locator('[data-type="taskList"] > li'), ticks = todos.locator("input");
+  await expect(todos).toHaveCount(2);
+  const row = (await todos.first().boundingBox())!, mark = (await ticks.first().boundingBox())!;
+  expect(row.height, "to-do row").toBeGreaterThanOrEqual(44);
+  await page.mouse.click(mark.x + mark.width / 2, row.y + row.height - 2);
+  await expect(ticks.first()).toBeChecked();
+  await expect(ticks.nth(1)).not.toBeChecked();
+  await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  await expect(ticks.first()).not.toBeChecked();
 
   // Pin it and file it; a reload keeps the text and its formatting.
   await editor.getByRole("button", { name: "Note actions" }).click();
@@ -96,7 +110,7 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   await expect.poll(async () => { const row = (await notes(page)).notes[0]; return [row.pinned, !!row.folderId]; }).toEqual([true, true]);
   await page.reload();
   await expect(body.getByRole("heading", { level: 1, name: "Faith" })).toBeVisible();
-  await expect(body.locator('[data-type="taskList"] li')).toContainText("pray");
+  await expect(body.locator('[data-type="taskList"] li').first()).toContainText("pray");
 
   // Back to the list: the row, Favorites and the folder; then delete.
   await editor.getByRole("button", { name: "Back to notes" }).click();
