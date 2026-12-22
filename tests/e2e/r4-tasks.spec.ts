@@ -29,7 +29,7 @@ async function audit(page: Page, name: string) {
   await scheme(page, "light");
 }
 
-test("Tasks on phones: count cards, chips, rows, assignee behind •••", async ({ page }) => {
+test("Tasks on phones: count cards, chips, rows, assignee behind •••", async ({ page, browser }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -63,6 +63,23 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   await expect(main.getByRole("button", { name: "Filters", exact: true })).toHaveCount(0);
   await expect(main.locator('[data-phone-slot="count"]')).toHaveClass(/sr-only/);
   await audit(page, "tasks");
+  // The reference's rows: the time (or Overdue) at the end, and a row opens the task sheet with Complete, Edit and Close.
+  await expect(main.locator("li", { hasText: "Send the volunteer rota" }).locator("[data-task-end]")).toHaveText("Overdue");
+  await main.locator("li", { hasText: "Order welcome packs" }).locator("[data-task-row-open]").click();
+  const taskSheet = page.getByRole("dialog", { name: "Task" });
+  await expect(taskSheet).toContainText("Order welcome packs");
+  await expect(taskSheet.locator("[data-task-sheet-line]")).toContainText(/\d{2}:\d{2}/);
+  await expect(taskSheet.getByRole("button", { name: "Complete task" })).toBeVisible();
+  await expect(taskSheet.getByRole("button", { name: "Edit task" })).toBeVisible();
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    expect.soft((await new AxeBuilder({ page }).include("[data-task-sheet]").analyze()).violations.map((v) => v.id), `task sheet ${mode} axe`).toEqual([]);
+    await page.screenshot({ path: `${dir}/task-sheet-390-${mode}.png` });
+  }
+  await scheme(page, "light");
+  await taskSheet.getByRole("button", { name: "Edit task" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit task" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // A card opens the list with that chip: Overdue shows only the overdue task.
   await main.locator('[data-task-quick-card="overdue"]').click();
@@ -73,6 +90,18 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   await chips.getByRole("button", { name: "Completed" }).click();
   await expect(main.getByText("Thank the welcome team")).toBeVisible();
   await audit(page, "tasks-completed");
+
+  // A view-only member opens the same sheet, with Close only.
+  const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }), viewer = await context.newPage();
+  const email = await signIn(viewer, `viewer-${Date.now()}@example.test`);
+  expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role: "viewer" } })).status()).toBe(200);
+  await viewer.goto(`/workspaces/${tenant}/crm/tasks?assignee=any`);
+  await viewer.locator("main li", { hasText: "Send the volunteer rota" }).locator("[data-task-row-open]").click();
+  const view = viewer.getByRole("dialog", { name: "Task" });
+  await expect(view.locator("[data-task-sheet-line]")).toContainText(/Overdue · .+\d{2}:\d{2}/);
+  await expect(view.getByRole("button", { name: "Close" }).last()).toBeVisible();
+  await expect(view.getByRole("button", { name: /Complete task|Edit task/ })).toHaveCount(0);
+  await context.close();
 
   // The assignee choice and the add are behind •••.
   await main.locator("[data-phone-more]").click();

@@ -24,8 +24,11 @@ async function shots(page: Page, name: string) {
   await scheme(page, "light");
 }
 async function openGrid(page: Page) {
-  await dock(page).getByRole("button", { name: "Open applications" }).click();
-  await expect(grid(page)).toBeVisible();
+  // A click before the page has hydrated does nothing on a slow (dev) server, so the open is retried.
+  await expect(async () => {
+    if (!(await grid(page).isVisible())) await dock(page).getByRole("button", { name: "Open applications" }).click();
+    await expect(grid(page)).toBeVisible({ timeout: 3_000 });
+  }).toPass();
 }
 
 test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calendar open their real screens", async ({ page }) => {
@@ -42,14 +45,15 @@ test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calend
   await openGrid(page);
   const labels = (await grid(page).locator("li").allInnerTexts()).map((text) => text.trim());
   expect(labels).toEqual(["Bible", "Library", "Learning", "Notes", "Saved", "Events", "Serving", "Prayer", "Churches", "My communities", "Calendar", "Settings"]);
-  await expect(grid(page).getByRole("button", { name: "Serving, coming soon" })).toBeDisabled();
   // Phone rules: 44px tap targets and at least 12px text in the grid.
   for (const box of await grid(page).locator("a, button").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
-  for (const size of await grid(page).locator("li span.truncate").evaluateAll((nodes) => nodes.map((n) => parseFloat(getComputedStyle(n).fontSize)))) expect(size).toBeGreaterThanOrEqual(12);
+  const sizes = await grid(page).locator("[data-app-label]").evaluateAll((nodes) => nodes.map((n) => parseFloat(getComputedStyle(n).fontSize)));
+  expect(sizes.length).toBe(12);
+  for (const size of sizes) expect(size).toBeGreaterThanOrEqual(12);
   await shots(page, "personal-grid-390");
   await page.keyboard.press("Escape");
 
-  const routes = [["Saved", "/account/saved"], ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["My communities", "/account/communities"], ["Calendar", "/account/calendar"]] as const;
+  const routes = [["Saved", "/account/saved"], ["Serving", "/account/serving"], ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["My communities", "/account/communities"], ["Calendar", "/account/calendar"]] as const;
   for (const [name, path] of routes) {
     await page.goto("/account/welcome");
     await openGrid(page);
