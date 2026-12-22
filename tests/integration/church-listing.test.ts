@@ -3,7 +3,7 @@ vi.mock("server-only", () => ({}));
 import { users } from "../../src/db/schema";
 import { claimChurchListing, confirmChurchListing, readChurchListing, reportChurchListing, searchChurchDirectory, directoryChurch } from "../../src/server/church-directory";
 import { staffChurchDirectoryQueue, staffDecideChurch, staffVerifyChurch } from "../../src/server/platform/church-directory";
-import { saveMinistryProfile } from "../../src/server/ministry-profile";
+import { readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 
@@ -47,13 +47,28 @@ it("goes from waiting to rejected to listed, and staff see likely duplicates", a
   expect(await listed()).toEqual([tenant]);
 });
 
-it("expires after 12 months and comes back when the owner confirms", async () => {
-  await f.admin.query("update church_directory_entries set verified_at = now() - interval '13 months' where tenant_id = $1", [tenant]);
+it("reminds before the year ends, stays through 30 days of grace, then hides until the owner confirms", async () => {
+  await f.admin.query("update church_directory_entries set verified_at = now() - interval '11 months 10 days' where tenant_id = $1", [tenant]);
+  expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "due" });
+  await f.admin.query("update church_directory_entries set verified_at = now() - interval '12 months 20 days' where tenant_id = $1", [tenant]);
+  expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "due" });
+  expect(await listed()).toEqual([tenant]);
+  await f.admin.query("update church_directory_entries set verified_at = now() - interval '14 months' where tenant_id = $1", [tenant]);
   expect(await listed()).toEqual([]);
   await expect(directoryChurch(f.db, tenant)).rejects.toMatchObject({ status: 404 });
   expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "expired" });
   expect(await confirmChurchListing(f.db, owner, tenant)).toMatchObject({ state: "listed" });
   expect(await listed()).toEqual([tenant]);
+});
+
+it("queues a changed address again without hiding the listing", async () => {
+  const version = (await readMinistryProfile(f.db, owner, tenant) as { version: number }).version;
+  await saveMinistryProfile(f.db, owner, tenant, { version, locations: [{ name: "Chapel", address1: "2 Other Road", city: "Lincoln", region: "Midlands", country: "GB", primary: true, visibility: "public" }] });
+  expect(await listed()).toEqual([tenant]);
+  const changed = (await staffChurchDirectoryQueue(f.db, staffAdmin, "pending")).items.find(item => item.ministryId === tenant);
+  expect(changed).toMatchObject({ changed: true });
+  await staffVerifyChurch(f.db, staffAdmin, tenant, { verified: true });
+  expect((await staffChurchDirectoryQueue(f.db, staffAdmin, "pending")).items.map(item => item.ministryId)).not.toContain(tenant);
 });
 
 it("takes reports without naming the reporter, and a suspended listing cannot bring itself back", async () => {

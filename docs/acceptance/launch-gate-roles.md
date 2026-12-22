@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 850 |
-| Role matrix | 747 |
+| Explicit API methods | 851 |
+| Role matrix | 748 |
 | Not covered by ministry roles | 103 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |

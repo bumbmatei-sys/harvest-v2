@@ -28,7 +28,7 @@ async function staff<T>(db: Database, user: string, run: (tx: Parameters<Paramet
 
 export type StaffChurchListing = {
   ministryId: string; name: string; verifiedAt: string | null;
-  expired: boolean; suspended: boolean; reason: string | null;
+  expired: boolean; changed: boolean; suspended: boolean; reason: string | null;
   method: "website" | "contact" | "manual" | null; evidence: string | null; publicVenues: boolean;
   locations: Array<{ name: string; city: string; region: string | null; country: string }>;
   reports: Array<{ kind: string; detail: string; createdAt: string }>;

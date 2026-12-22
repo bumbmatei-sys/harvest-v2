@@ -119,14 +119,14 @@ export function ChurchesScreen({ initial }: { initial: ChurchRow[] }) {
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
       <div className={cn("flex min-w-0 flex-col gap-4", map && "lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-5")}>
         {/* The list: beside the map from lg, the whole screen when there is no map. */}
-        <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem)] lg:overflow-y-auto")} data-church-list="">
+        <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem-var(--churches-above,0px))] lg:overflow-y-auto")} data-church-list="">
           {search("max-lg:hidden shrink-0")}
           {chipRow}
           {locateButton}
           {problemNote}
           {rows}
         </div>
-        {map && <div className="relative h-[calc(100dvh-15rem)] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]" data-church-map-all="">
+        {map && <div className="relative h-[calc(100dvh-15rem-var(--churches-above,0px))] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem-var(--churches-above,0px))]" data-church-map-all="">
           <ChurchesMap style={style} position={position} only={wanted || filter === "following" ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onError={() => setFailed(true)} />
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}</Button>

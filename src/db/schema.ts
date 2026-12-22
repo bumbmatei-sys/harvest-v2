@@ -5567,6 +5567,8 @@ export const churchDirectoryEntries = pgTable("church_directory_entries", {
   submittedAt: timestamp("submitted_at", { withTimezone: true }),
   rejectedReason: text("rejected_reason"),
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  // The public name and addresses staff approved (a hash): a later change queues the listing again.
+  verifiedFingerprint: text("verified_fingerprint"),
 }, t => [check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
 
 // A signed-in person's report about one listing (migration 0315): private to them and Harvest staff.

@@ -17523,6 +17523,107 @@
     "contact": "Contact",
     "address": "Address",
     "communities": "Communities",
-    "events": "Events"
+    "events": "Events",
+    "share": "Share",
+    "linkCopied": "Link copied",
+    "reportListing": "Report this listing",
+    "report": {
+      "title": "Report this listing",
+      "kind": "What is wrong?",
+      "kinds": {
+        "wrong_details": "Wrong details",
+        "closed": "Closed",
+        "moved": "Moved",
+        "duplicate": "Listed twice",
+        "not_a_church": "Not a church",
+        "private_place": "A private home or private meeting"
+      },
+      "detail": "Details",
+      "cancel": "Cancel",
+      "send": "Send report",
+      "sent": "Report sent"
+    },
+    "contactChurch": "Contact this church",
+    "contactForm": {
+      "title": "Contact this church",
+      "purpose": "What would you like?",
+      "purposes": {
+        "contact": "To be contacted",
+        "visit": "To visit"
+      },
+      "message": "Message",
+      "shareEmail": "Share my email address with this church",
+      "cancel": "Cancel",
+      "send": "Send",
+      "sent": "Sent",
+      "pending": "Your earlier request is still waiting for an answer.",
+      "unavailable": "This church cannot take requests right now."
+    }
+  },
+  "ChurchListing": {
+    "title": "Church directory",
+    "states": {
+      "off": "Not listed",
+      "pending": "Waiting for review",
+      "listed": "Listed",
+      "expired": "Hidden until confirmed",
+      "rejected": "Not accepted",
+      "suspended": "Removed by Harvest",
+      "due": "Needs confirming"
+    },
+    "until": "Listed until {date} unless confirmed again",
+    "method": "How can we check it is your church?",
+    "methods": {
+      "website": "Official website",
+      "contact": "Public phone or email",
+      "manual": "Ask us to check"
+    },
+    "evidence": {
+      "website": "Website address",
+      "contact": "Phone number or email"
+    },
+    "publicVenues": "Every public meeting place is a public venue, not a private home or a confidential meeting.",
+    "send": "Send for review",
+    "confirm": "Details are still correct",
+    "withdraw": "Withdraw",
+    "remove": "Remove listing",
+    "due": "Confirm the details are still correct. Without that the listing is hidden on {date}."
+  },
+  "ChurchStaff": {
+    "title": "Church listings",
+    "skip": "Skip to content",
+    "role": "Admin",
+    "states": {
+      "pending": "Waiting",
+      "reported": "Reported",
+      "verified": "Listed",
+      "suspended": "Suspended"
+    },
+    "empty": "Nothing here.",
+    "expired": "Needs confirming",
+    "methods": {
+      "website": "Official website",
+      "contact": "Public phone or email",
+      "manual": "Asked us to check"
+    },
+    "venuesConfirmed": "Meeting places confirmed public",
+    "venuesUnconfirmed": "Meeting places not confirmed public",
+    "duplicates": "Possibly listed twice: {names}",
+    "kinds": {
+      "wrong_details": "Wrong details",
+      "closed": "Closed",
+      "moved": "Moved",
+      "duplicate": "Listed twice",
+      "not_a_church": "Not a church",
+      "private_place": "A private home or private meeting"
+    },
+    "verify": "Verify",
+    "reject": "Reject",
+    "suspend": "Suspend",
+    "dismiss": "Dismiss reports",
+    "reason": "Reason (the church sees it)",
+    "cancel": "Cancel",
+    "changed": "Changed",
+    "approve": "Approve change"
   }
 }

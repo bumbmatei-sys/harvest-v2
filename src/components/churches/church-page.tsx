@@ -4,11 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, UsersRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, MapPin, MessageCircle, Navigation, Phone, Share2, UsersRound } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { BioCover } from "@/components/link-in-bio/bio-header";
+import { ContactChurchDialog } from "@/components/churches/contact-church-dialog";
+import { ChurchReportDialog } from "@/components/churches/church-report-dialog";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { sundayTime, VisitSheet } from "@/components/churches/visit-sheet";
 import { LazyChurchMap } from "@/components/churches/church-map-preview-lazy";
@@ -72,6 +74,14 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const [following, setFollowing] = useState(data.following), [visit, setVisit] = useState(false);
   const [home, setHome] = useState(currentHome), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [choosing, setChoosing] = useState(false);
   const mine = home?.id === church.ministryId;
+  const [reporting, setReporting] = useState(false), [contacting, setContacting] = useState(false);
+
+  // The device's own share sheet where there is one; otherwise the link is copied.
+  async function share() {
+    const url = window.location.href;
+    if (navigator.share) { await navigator.share({ title: church.name, url }).catch(() => {}); return; }
+    try { await navigator.clipboard.writeText(url); notify.success(t("linkCopied")); } catch { notify.error(t("failed")); }
+  }
 
   async function send(method: "PUT" | "DELETE") {
     setBusy(true);
@@ -157,12 +167,17 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
           <DropdownMenuContent align="end">
             {(church.listed || following) && <DropdownMenuItem className="min-h-11" onSelect={() => void follow()}>{list(following ? "unfollow" : "follow")}</DropdownMenuItem>}
             <DropdownMenuItem className="min-h-11" onSelect={() => setVisit(true)}>{list("planVisit")}</DropdownMenuItem>
+            {church.listed && <DropdownMenuItem className="min-h-11" onSelect={() => setContacting(true)}><MessageCircle aria-hidden="true" />{t("contactChurch")}</DropdownMenuItem>}
+            {church.listed && <DropdownMenuItem className="min-h-11" onSelect={() => void share()}><Share2 aria-hidden="true" />{t("share")}</DropdownMenuItem>}
+            {church.listed && <DropdownMenuItem className="min-h-11" onSelect={() => setReporting(true)}><Flag aria-hidden="true" />{t("reportListing")}</DropdownMenuItem>}
             {mine && <DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}>{t("removeHome")}</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>}
       </div>
     </div>
     <VisitSheet open={visit} onOpenChange={setVisit} church={church.name} time={sundayTime(services, lines)} />
+    <ChurchReportDialog tenantId={church.ministryId} open={reporting} onOpenChange={setReporting} />
+    <ContactChurchDialog tenantId={church.ministryId} open={contacting} onOpenChange={setContacting} />
     <ConfirmDialog tone="neutral" open={asking} onOpenChange={setAsking} title={t("replaceTitle", { name: church.name })} description={t("replaceDescription", { current: home?.name ?? "" })}
       confirmLabel={t("replace")} cancelLabel={t("cancel")} onConfirm={async () => { if (!await send("PUT")) return t("failed"); }} />
     {destination && <PhoneSheet open={choosing} onOpenChange={setChoosing}>

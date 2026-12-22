@@ -10,8 +10,9 @@ import { uuidInput } from "@/lib/contact-input";
 import { ministryPageManage, type MinistryPageRead } from "@/lib/ministry-page";
 import { AccessState } from "@/components/access-state";
 import { Button } from "@/components/ui/button";
-import { churchDirectoryListingEnabled } from "@/server/church-directory";
+import { churchDirectoryListingEnabled, readChurchListing } from "@/server/church-directory";
 import { churchInquiries } from "@/server/inquiries";
+import { ChurchListingCard } from "@/components/churches/church-listing-card";
 import { MinistryPageEditor } from "@/components/ministry-page/ministry-page-editor";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,9 @@ export default async function MinistryPage({ params }: { params: Promise<{ tenan
   if (!initial || !("settings" in initial)) return <AccessState />;
   // The way to the contact and visit requests, only for a church that is verified and listed (the database decides).
   const requests = churchDirectoryListingEnabled() && await churchInquiries(db, user, tenantId).then((found) => found.items.filter((item) => item.status === "sent").length, denied);
-  const editor = <MinistryPageEditor tenantId={tenantId} initial={initial} owner={workspace.role === "owner"} />;
+  const owner = workspace.role === "owner";
+  const listing = owner && workspace.audience === "church" && churchDirectoryListingEnabled() ? await readChurchListing(db, user, tenantId) : null;
+  const editor = <MinistryPageEditor tenantId={tenantId} initial={initial} owner={owner} directory={listing && <ChurchListingCard tenantId={tenantId} initial={listing} />} />;
   if (requests === false || requests === null) return editor;
   const t = await getTranslations("Requests");
   return <>

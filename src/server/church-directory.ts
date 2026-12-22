@@ -56,9 +56,9 @@ export const listingReportKinds = ["wrong_details", "closed", "moved", "duplicat
 const listingReport = z.strictObject({ kind: z.enum(listingReportKinds), detail: z.string().trim().max(500).default("") });
 
 export type ChurchListing = {
-  state: "off" | "pending" | "listed" | "expired" | "rejected" | "suspended";
+  state: "off" | "pending" | "listed" | "due" | "expired" | "rejected" | "suspended";
   optedIn: boolean; publicVenues: boolean; method?: "website" | "contact" | "manual" | null; evidence?: string | null;
-  verifiedAt?: string | null; expiresAt?: string | null; reason?: string | null;
+  verifiedAt?: string | null; expiresAt?: string | null; hiddenAt?: string | null; reason?: string | null;
 };
 
 async function ownerListing(db: Database, user: string, rawTenant: string, action: "read" | "claim" | "confirm", method: string | null = null, evidence: string | null = null) {

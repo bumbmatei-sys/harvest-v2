@@ -31,12 +31,15 @@ export default async function Churches() {
   return <DiscoverFrame signedIn tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 lg:!pb-0 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    {ministerDirectoryEnabled() && <div className="mx-auto mb-4 w-full max-w-5xl"><DirectorySwitch current="churches" /></div>}
-    <MyRequests names={Object.fromEntries(list.items.map((church) => [church.ministryId, church.name]))} />
-    <ChurchesScreen initial={list.items.map((church) => ({
-      ministryId: church.ministryId, name: church.name, following: church.following,
-      denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
-      places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
-    }))} />
+    {/* The switch takes its height off the full-height map. */}
+    <div className={ministerDirectoryEnabled() ? "[--churches-above:4.25rem]" : undefined}>
+      {ministerDirectoryEnabled() && <div className="mx-auto mb-4 w-full max-w-5xl"><DirectorySwitch current="churches" /></div>}
+      <MyRequests names={Object.fromEntries(list.items.map((church) => [church.ministryId, church.name]))} />
+      <ChurchesScreen initial={list.items.map((church) => ({
+        ministryId: church.ministryId, name: church.name, following: church.following,
+        denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
+        places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
+      }))} />
+    </div>
   </DiscoverFrame>;
 }
