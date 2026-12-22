@@ -31,7 +31,7 @@ const pollMs = 30_000;
  * assigned, done, starred) and the live conversation beside it. Message text is read live and never stored. Three panes from 1280px, list and thread from
  * 768px, one pane at a time on phones.
  */
-export function Inbox({ tenantId, canLink, canTask, me, sendEnabled, harvest = null, view }: { tenantId: string; me: string; sendEnabled: boolean; /** May link a person to a conversation, and make a task from it. */ canLink: boolean; canTask: boolean; /** The member's community conversations (the phone list's Harvest channel); null when they may not read them or chat is off. */ harvest?: HarvestRow[] | null; view: "inbox" | "settings" }) {
+export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled, harvest = null, view }: { tenantId: string; me: string; sendEnabled: boolean; /** May link a person to a conversation, and make a task from it. */ canLink: boolean; canProject: boolean; canTask: boolean; /** The member's community conversations (the phone list's Harvest channel); null when they may not read them or chat is off. */ harvest?: HarvestRow[] | null; view: "inbox" | "settings" }) {
   const t = useTranslations("SocialInbox"), nav = useTranslations("ComponentsAppShell");
   const { setOpenMobile } = useSidebar();
   const exit = contextExit(tenantId, "inbox");
@@ -190,7 +190,7 @@ export function Inbox({ tenantId, canLink, canTask, me, sendEnabled, harvest = n
       </SheetContent>
     </Sheet>
     {selected && <section className="fixed inset-0 z-50 flex flex-col bg-background" aria-label={t("thread.label")} data-testid="thread-pane">
-      <InboxThread key={selected} canLink={canLink} canTask={canTask} phone tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
+      <InboxThread key={selected} canLink={canLink} canProject={canProject} canTask={canTask} phone tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
     </section>}
   </div>;
   return <div className="space-y-4">
@@ -201,7 +201,7 @@ export function Inbox({ tenantId, canLink, canTask, me, sendEnabled, harvest = n
       list={<InboxList tenantId={tenantId} view={list} filters={filters} search={search} selected={selected} me={me} accountCount={accountCount}
         onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)} hosted={hosted} onCollapse={() => toggleList(false)} collapseRef={listToggle} />}
       thread={selected
-        ? <InboxThread key={selected} canLink={canLink} canTask={canTask} tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
+        ? <InboxThread key={selected} canLink={canLink} canProject={canProject} canTask={canTask} tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
         : <div className="flex flex-1 items-center justify-center p-6"><EmptyState size="compact" icon={MessagesSquare} title={t("thread.selectTitle")} description={t("thread.select")} /></div>} />
   </div>;
 }

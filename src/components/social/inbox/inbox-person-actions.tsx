@@ -14,7 +14,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
 
-/** Both forms open in the shared bottom sheet on phones and in a dialog on wider screens. */
+/** The conversation's forms open in the shared bottom sheet on phones and in a dialog on wider screens. */
 function Panel({ phone, title, help, testId, onClose, children }: { phone: boolean; title: string; help: string; testId: string; onClose: () => void; children: React.ReactNode }) {
   const shell = useTranslations("ComponentsAppShell");
   const change = (open: boolean) => { if (!open) onClose(); };
@@ -49,6 +49,28 @@ export function LinkPersonDialog({ phone, tenantId, contactId, busy, onLink, onC
       <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={contactId ? [contactId] : []} align="end"
         title={t("person.title")} placeholder={tasks("searchPeople")} emptyLabel={tasks("noRecordsFound")}
         trigger={<Button type="button" className="min-h-11" disabled={busy}>{contactId ? t("person.change") : t("person.choose")}</Button>} onSelect={(item) => { onLink(item.id); }} />
+    </DialogFooter>
+  </Panel>;
+}
+
+/** The project a conversation is linked to: open it, choose another, or remove the link. */
+export function LinkProjectDialog({ phone, tenantId, campaignId, busy, onLink, onClose }: { phone: boolean; tenantId: string; campaignId: string | null; busy: boolean; onLink: (campaignId: string | null) => void; onClose: () => void }) {
+  const t = useTranslations("SocialInbox"), request = useRequest();
+  const [known, setKnown] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!campaignId) return;
+    let live = true;
+    void request<{ name: string }>(`/api/workspaces/${tenantId}/campaigns/${campaignId}`, { method: "GET" }).then((result) => { if (live && result.ok) setKnown({ id: campaignId, name: result.data.name }); });
+    return () => { live = false; };
+  }, [request, tenantId, campaignId]);
+  const name = campaignId && known?.id === campaignId ? known.name : null;
+  return <Panel phone={phone} title={t("project.title")} help={t("project.help")} testId="link-project" onClose={onClose}>
+    {campaignId && <Link href={`/workspaces/${tenantId}/campaigns/${campaignId}`} prefetch={false} className="flex min-h-11 items-center text-sm font-medium underline underline-offset-4"><span className="truncate">{name ?? t("project.open")}</span></Link>}
+    <DialogFooter className="gap-2">
+      {campaignId && <Button type="button" variant="ghost" className="min-h-11 text-destructive hover:text-destructive sm:me-auto" disabled={busy} onClick={() => onLink(null)}>{t("project.remove")}</Button>}
+      <RecordPicker endpoint={`/api/workspaces/${tenantId}/campaigns/picker`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={campaignId ? [campaignId] : []} align="end"
+        title={t("project.title")} placeholder={t("project.search")} emptyLabel={t("project.none")}
+        trigger={<Button type="button" className="min-h-11" disabled={busy}>{campaignId ? t("project.change") : t("project.choose")}</Button>} onSelect={(item) => { onLink(item.id); }} />
     </DialogFooter>
   </Panel>;
 }

@@ -3,12 +3,12 @@ import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 
-// Quick actions on a conversation (link a person, make a task) on phone and desktop, and Mark all read with Undo. The non-production fake
+// Quick actions on a conversation (link a person or a project, make a task) on phone and desktop, and Mark all read with Undo. The non-production fake
 // provider's synthetic conversations only; nothing is sent.
 const dir = process.env.R4_SHOTS ?? "audit-shots";
 const releaseAfter = releaseSocialConnectionsAfterEach();
 
-test("link a person, add a task and undo mark all read", async ({ page }) => {
+test("link a person and a project, add a task and undo mark all read", async ({ page }) => {
   test.setTimeout(400_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -18,6 +18,8 @@ test("link a person, add a task and undo mark all read", async ({ page }) => {
   const api = `/api/workspaces/${tenant}`;
   expect((await page.request.post(`${api}/contacts`, { headers: { origin }, data: { name: "Maria Santos Person" } })).ok()).toBe(true);
   expect((await page.request.post(`${api}/social/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-instagram" } })).status()).toBe(201);
+  expect((await page.request.post(`${api}/campaigns`, { headers: { origin, "Idempotency-Key": crypto.randomUUID() },
+    data: { type: "conference", name: "Harvest Conference", country: "US", cityRegion: "Example City", startDate: "2099-03-01", endDate: "2099-03-03", timeZone: "UTC", structure: "single" } })).status()).toBe(201);
   const rows = page.getByTestId("row"), markAll = page.getByTestId("mark-all-read");
   await page.goto(`/workspaces/${tenant}/social/inbox`);
   await expect(rows.first()).toBeVisible({ timeout: 90_000 });
@@ -50,6 +52,19 @@ test("link a person, add a task and undo mark all read", async ({ page }) => {
   await page.keyboard.press("Escape");
 
   await actions.click();
+  await page.getByRole("menuitem", { name: "Link project" }).click();
+  const project = page.getByTestId("link-project");
+  await expect(project).toHaveAttribute("data-slot", "phone-sheet");
+  await project.getByRole("button", { name: "Choose project" }).click();
+  await page.getByRole("option", { name: "Harvest Conference" }).click();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Linked project" }).click();
+  await expect(project.getByRole("link", { name: "Harvest Conference" })).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${dir}/inbox-project-390.png` });
+  await page.keyboard.press("Escape");
+
+  await actions.click();
   await page.getByRole("menuitem", { name: "Add task" }).click();
   const task = page.getByTestId("conversation-task");
   await task.getByLabel("Title").fill("Call about Sunday");
@@ -63,6 +78,11 @@ test("link a person, add a task and undo mark all read", async ({ page }) => {
   // Desktop: the same two actions sit in the conversation's action bar, and the task carries the linked person.
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole("button", { name: "Linked person" })).toBeVisible();
+  // The project link is removed on desktop.
+  await page.getByRole("button", { name: "Linked project" }).click();
+  await page.screenshot({ path: `${dir}/inbox-project-1440.png` });
+  await project.getByRole("button", { name: "Remove link" }).click();
+  await expect(page.getByRole("button", { name: "Link project" })).toBeVisible();
   await page.getByRole("button", { name: "Add task" }).click();
   await task.getByLabel("Title").fill("Send the welcome note");
   await page.waitForTimeout(700);
