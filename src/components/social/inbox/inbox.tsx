@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, MessagesSquare, PanelLeftOpen, Settings2 } from "lucide-react";
+import { ArrowLeft, MessagesSquare, Settings2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { InboxFrame, useCollapsibleList } from "@/components/inbox/inbox-frame";
@@ -37,7 +37,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
   const exit = contextExit(tenantId, "inbox");
   // The folders and accounts panel is the whole sidebar while the Inbox is open (back arrow on top); without the shell-modes flag it stays inline as before.
   const { hosted, slot } = useContextualSidebar(view === "inbox" && exit ? { title: t("title"), back: { href: exit.href, label: nav(exit.label) }, label: t("sidebarLabel") } : null);
-  const { listOpen, toggleList, listToggle, reopen } = useCollapsibleList();
+  const { listOpen, toggleList, toggleRef } = useCollapsibleList();
   const mobile = useIsMobile();
   const api = useMemo(() => inboxApi(tenantId), [tenantId]);
   const router = useRouter(), pathname = usePathname(), params = useSearchParams(), selected = params.get("item");
@@ -167,7 +167,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
   const accounts = sidebar.data?.platforms.flatMap((group) => group.accounts) ?? [];
   const accountCount = sidebar.data ? accounts.length : null;
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{view === "settings" ? t("settings.title") : t("title")}</h1>{!mobile && <p className="mt-1 text-sm text-muted-foreground">{view === "settings" ? t("settings.subtitle") : t("subtitle")}</p>}</div>
+    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{view === "settings" ? t("settings.title") : t("title")}</h1>{!mobile && view === "settings" && <p className="mt-1 text-sm text-muted-foreground">{t("settings.subtitle")}</p>}</div>
     {view === "settings"
       ? <Button asChild variant="outline" size="responsive"><Link href={pathname} prefetch={false}><ArrowLeft aria-hidden="true" />{t("settings.back")}</Link></Button>
       : <Button asChild variant="outline" size="responsive"><Link href={`${pathname}?view=settings`} prefetch={false}><Settings2 aria-hidden="true" />{t("settings.open")}</Link></Button>}
@@ -180,6 +180,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
     />;
   // Phones (below 1024px, Harvest Mobile M7): the chat list, then the open conversation full screen over the page (bottom bar hidden, reply pinned).
   if (mobile) return <div className="space-y-4" data-testid="inbox">
+    <h1 className="sr-only">{t("title")}</h1>
     <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accountCount={accountCount}
       platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvest={harvestRows} harvestOnly={harvestOnly} onHarvestOnly={setHarvestOnly} settingsHref={`${pathname}?view=settings`} onMarkAllRead={() => void markAllRead()}
       onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
@@ -193,13 +194,12 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
       <InboxThread key={selected} canLink={canLink} canProject={canProject} canTask={canTask} phone tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
     </section>}
   </div>;
-  return <div className="space-y-4">
-    {header}
+  return <div>
     <InboxFrame hosted={hosted} slot={slot} filterPane={filterPane} labels={{ filters: t("filters"), filtersDescription: t("filtersDescription"), thread: t("thread.label") }}
       paneOpen={paneOpen} onPaneOpenChange={setPaneOpen} selected={!!selected} listOpen={listOpen}
-      reopenBar={<Button ref={reopen} type="button" variant="outline" size="responsive" aria-expanded={false} aria-controls="inbox-list-pane" onClick={() => toggleList(true)} data-testid="list-expand"><PanelLeftOpen aria-hidden="true" />{t("list.expand")}</Button>}
+      toggleRef={toggleRef} onToggleList={hosted ? toggleList : undefined} toggleLabels={{ show: t("list.expand"), hide: t("list.collapse") }}
       list={<InboxList tenantId={tenantId} view={list} filters={filters} search={search} selected={selected} me={me} accountCount={accountCount}
-        onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)} hosted={hosted} onCollapse={() => toggleList(false)} collapseRef={listToggle} />}
+        onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)} hosted={hosted} settingsHref={`${pathname}?view=settings`} />}
       thread={selected
         ? <InboxThread key={selected} canLink={canLink} canProject={canProject} canTask={canTask} tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
         : <div className="flex flex-1 items-center justify-center p-6"><EmptyState size="compact" icon={MessagesSquare} title={t("thread.selectTitle")} description={t("thread.select")} /></div>} />

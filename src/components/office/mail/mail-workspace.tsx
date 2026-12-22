@@ -2,7 +2,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { MailOpen, PanelLeftOpen, RotateCw } from "lucide-react";
+import { MailOpen, RotateCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -33,7 +33,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const { setOpenMobile } = useSidebar();
   const exit = contextExit(tenantId, "mail");
   const { hosted, slot } = useContextualSidebar(exit ? { title: t("title"), back: { href: exit.href, label: nav(exit.label) }, label: t("sidebarLabel") } : null);
-  const { listOpen, toggleList, listToggle, reopen } = useCollapsibleList();
+  const { listOpen, toggleList, toggleRef } = useCollapsibleList();
   const small = useIsMobile();
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const threadRef = params.get("thread"), folderParam = params.get("folder"), drafts = params.get("view") === "drafts";
@@ -161,6 +161,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
 
   // Phones (below 1024px, Harvest Mobile M5): the prototype's list with the folders in a bottom sheet, then the open message or draft full screen over the page.
   if (mobile) return <div data-testid="mail">
+    <h1 className="sr-only">{folderName}</h1>
     <div hidden={!!threadRef || !!composer}>
       <PhoneMailList key={placeKey} mode={mode} threads={threads} drafts={draftList} search={search} folderName={folderName} onSearch={setSearch} onSelect={mode === "drafts" ? selectDraft : selectThread}
         onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }} onCompose={() => openComposer({})} onFolderPane={() => setPaneOpen(true)} />
@@ -179,11 +180,11 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   return <>
     <InboxFrame testId="mail" hosted={hosted} slot={slot} filterPane={filterPane} labels={{ filters: t("folders"), filtersDescription: t("foldersDescription"), thread: t("thread.label") }}
       paneOpen={paneOpen} onPaneOpenChange={setPaneOpen} selected={!!threadRef || !!composer} listOpen={listOpen}
-      reopenBar={<Button ref={reopen} type="button" variant="outline" size="responsive" aria-expanded={false} aria-controls="inbox-list-pane" onClick={() => toggleList(true)} data-testid="list-expand"><PanelLeftOpen aria-hidden="true" />{t("list.expand")}</Button>}
+      toggleRef={toggleRef} onToggleList={hosted ? toggleList : undefined} toggleLabels={{ show: t("list.expand"), hide: t("list.collapse") }} headerless={!threadRef || !!composer}
       list={<MailList key={placeKey} mode={mode} threads={threads} drafts={draftList} search={search} selected={selectedId}
         onSearch={setSearch} onSelect={mode === "drafts" ? selectDraft : selectThread} onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }}
         onRefresh={refresh} onCompose={() => openComposer({})} onFolderPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)}
-        onCollapse={() => toggleList(false)} collapseRef={listToggle} hosted={hosted} folderName={folderName} />}
+        hosted={hosted} folderName={folderName} />}
       thread={composerPane || threadPane || <div className="flex flex-1 items-center justify-center p-6"><EmptyState size="compact" icon={MailOpen} title={t("thread.selectTitle")} description={t("thread.select")} /></div>} />
     {discardDialog}
   </>;

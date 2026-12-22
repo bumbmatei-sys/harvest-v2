@@ -6219,7 +6219,6 @@
   "SocialInbox": {
     "project": {
       "title": "Project",
-      "help": "Keep this conversation with the project it belongs to.",
       "open": "Open project",
       "choose": "Choose project",
       "change": "Change project",
@@ -6242,7 +6241,6 @@
       "view": "View"
     },
     "title": "Inbox",
-    "subtitle": "Messages, comments and mentions from every connected account.",
     "filters": "Filters",
     "filtersDescription": "Choose a folder, account or label.",
     "retry": "Try again",

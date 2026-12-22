@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-display.tsx and mail-display-mobile.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, MailCheck, MailOpen, MoreHorizontal, Reply, ShieldAlert, Star } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -104,6 +105,7 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
     <header className="flex flex-wrap items-center gap-2 border-b p-2 md:px-3">
       <Button type="button" variant="ghost" size="icon-responsive" className="md:hidden" aria-label={th("back")} onClick={onBack} data-testid="thread-back"><ArrowLeft aria-hidden="true" /></Button>
+      <ListToggleSlot />
       <h2 ref={title} tabIndex={-1} className="min-w-0 flex-1 basis-40 truncate text-base font-semibold outline-none" data-testid="thread-subject">{data.subject || t("list.noSubject")}</h2>
       <Button type="button" variant="outline" size="icon-responsive" aria-pressed={marker.starred} disabled={busy} aria-label={marker.starred ? th("unstar") : th("star")} onClick={() => void change({ starred: !marker.starred })} data-testid="star-toggle">
         <Star className={marker.starred ? "fill-current text-warning" : undefined} aria-hidden="true" /></Button>

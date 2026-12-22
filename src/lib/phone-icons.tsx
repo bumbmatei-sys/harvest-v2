@@ -5,7 +5,7 @@
  */
 import { forwardRef, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { createLucideIcon } from "lucide-react";
+import { Bell, createLucideIcon } from "lucide-react";
 import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import Logout01Icon from "@hugeicons/core-free-icons/Logout01Icon";
 import LiveStreaming01Icon from "@hugeicons/core-free-icons/LiveStreaming01Icon";
@@ -46,7 +46,6 @@ import Mail01Icon from "@hugeicons/core-free-icons/Mail01Icon";
 import Mortarboard01Icon from "@hugeicons/core-free-icons/Mortarboard01Icon";
 import NoteEditIcon from "@hugeicons/core-free-icons/NoteEditIcon";
 import Notebook01Icon from "@hugeicons/core-free-icons/Notebook01Icon";
-import Notification03Icon from "@hugeicons/core-free-icons/Notification03Icon";
 import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import QrCodeIcon from "@hugeicons/core-free-icons/QrCodeIcon";
 import SentIcon from "@hugeicons/core-free-icons/SentIcon";
@@ -114,7 +113,10 @@ export const ForumIcon = icon(Comment01Icon);
 export const PointsIcon = icon(Award01Icon);
 export const AboutIcon = icon(InformationCircleIcon);
 export const ModerationIcon = icon(SecurityCheckIcon);
-export const BellIcon = icon(Notification03Icon);
+/** The desktop's bell, at the phone set's stroke (founder, 22 Dec 2026: one bell everywhere). */
+export const BellIcon: AppIcon = forwardRef<SVGSVGElement, Omit<SVGProps<SVGSVGElement>, "ref" | "strokeWidth"> & { strokeWidth?: number }>(function ShellBell({ strokeWidth = 1.75, ...props }, ref) {
+  return <Bell ref={ref} strokeWidth={strokeWidth} aria-hidden="true" {...props} />;
+});
 
 /** Home everywhere (dock, app grid, desktop menu). A lucide-shaped component, because the desktop navigation registry is typed as one. */
 export const HomeIcon = createLucideIcon("HomeSmile", [

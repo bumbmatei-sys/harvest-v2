@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/dashboard/(auth)/apps/mail/components/mail-display.tsx and apps/chat/components/chat-header.tsx, chat-bubbles.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, CheckCheck, EyeOff, Mail, MailOpen, Paperclip, RotateCw, ShieldAlert, Star, TriangleAlert, UserRound, ListPlus, UserRoundPlus, FolderPlus } from "lucide-react";
@@ -191,6 +192,7 @@ function Header({ back, children }: { back: () => void; children?: React.ReactNo
   const t = useTranslations("SocialInbox");
   return <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
     <Button type="button" variant="ghost" size="icon-responsive" className="md:hidden" aria-label={t("thread.back")} onClick={back}><ArrowLeft aria-hidden="true" /></Button>
+    <ListToggleSlot />
     {children}
   </header>;
 }
