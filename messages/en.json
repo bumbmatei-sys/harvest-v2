@@ -16827,11 +16827,13 @@
     "noFund": "No campaign",
     "received": "Received",
     "method": "Method",
+    "otherMethod": "Other method",
     "methods": {
       "cash": "Cash",
       "transfer": "Transfer",
       "check": "Check",
-      "card": "Card"
+      "card": "Card",
+      "other": "Other"
     },
     "reference": "Reference (optional)",
     "moreDetails": "More details",
