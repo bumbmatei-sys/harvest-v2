@@ -1,19 +1,20 @@
-/** Derived from Shadcn UI Kit item list-block24 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the divided team list (initials tile, name, a count line, an outline badge and an avatar group at the end). Kit layout and markup, rewritten for Harvest data; local changes: docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item list-block24 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the divided team list (an icon tile, name, a count line, an outline badge and an avatar group at the end, then a chevron; on a phone flat rows with the tile and chevron only, like the other phone lists). Kit layout and markup, rewritten for Harvest data; local changes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Archive, ArchiveRestore, CalendarClock, Ellipsis, FolderOpen, Pencil, Search, UserMinus, UsersRound } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarClock, ChevronRight, Ellipsis, FolderOpen, Pencil, Search, UserMinus, UsersRound } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { dayDate, initials, stopDate, teamPeople, volunteerName, type RosterRole, type RosterVolunteer } from "@/lib/volunteer-roster-ui";
+import { dayDate, stopDate, teamPeople, volunteerName, type RosterRole, type RosterVolunteer } from "@/lib/volunteer-roster-ui";
 import { EmptyState } from "@/components/empty-state";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AddPeople } from "./add-people";
 import { PersonAvatars, PersonRow } from "./people";
@@ -60,23 +61,25 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
 
   return <>
     {!shown.length && <EmptyState icon={Search} title={t("teams.noMatches")} size="compact" action={<Button variant="outline" onClick={onClearSearch}>{t("clearSearch")}</Button>} />}
-    {shown.length > 0 && <Card className="gap-0 py-0" data-teams="">
-      <ItemGroup aria-label={t("teams.listLabel")} className="gap-0 has-data-[size=sm]:gap-0">
+    {/* Flat rows on a phone (tile, name, count, chevron) like the other lists; a card from 1024px. */}
+    {shown.length > 0 && <Card className="gap-0 py-0 max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none" data-teams="">
+      <ItemGroup aria-label={t("teams.listLabel")} data-phone-rows="" className="gap-0 has-data-[size=sm]:gap-0">
         {shown.map((item) => {
           const people = serving(item.id);
-          return <div key={item.id} role="listitem" className="border-b last:border-b-0"><Item size="sm" variant="outline" className="min-h-14 w-full rounded-none border-0 px-4" asChild>
+          return <div key={item.id} role="listitem" className="border-b last:border-b-0"><Item size="sm" variant="outline" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-4 max-lg:px-0" asChild>
             <button type="button" onClick={() => setOpen(item.id)} data-team-row={item.name}>
-              <ItemMedia className="size-8 rounded-md border bg-muted text-xs font-medium text-muted-foreground">{initials(item.name)}</ItemMedia>
+              <AppTile app={{ icon: UsersRound, tone: "blue" }} className="size-10 rounded-xl" />
               <ItemContent className="min-w-0 text-start">
-                <ItemTitle className="truncate">{item.name}</ItemTitle>
+                <ItemTitle className="block w-full truncate">{item.name}</ItemTitle>
                 <ItemDescription className="flex items-center gap-2 text-xs">
                   {counted && <span className="tabular-nums" data-team-count="">{t("teams.count", { count: people.length })}</span>}
                   {item.archived && <Badge variant="secondary" className="h-5 px-1.5 text-xs">{t("teams.archived")}</Badge>}
                 </ItemDescription>
               </ItemContent>
-              <ItemActions>
-                {item.department && <Badge variant="outline" className="hidden sm:inline-flex">{departments(item.department)}</Badge>}
-                <PersonAvatars names={people.map((volunteer) => volunteerName(volunteer, names))} />
+              <ItemActions className="shrink-0">
+                {item.department && <Badge variant="outline" className="hidden lg:inline-flex">{departments(item.department)}</Badge>}
+                <span className="max-lg:hidden"><PersonAvatars names={people.map((volunteer) => volunteerName(volunteer, names))} /></span>
+                <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
               </ItemActions>
             </button>
           </Item></div>;
