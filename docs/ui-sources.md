@@ -1993,3 +1993,7 @@ Map data: no outside map service or key. The outline comes from the `world-atlas
 ### U06 minister profile (22 Dec 2026)
 
 No new kit item. `/account/minister` follows the personal profile page (`PublicFrame`, `AccountPhoneHeader`). `src/components/ministers/minister-profile-form.tsx` composes `ui/card`, `radio-group`, `switch`, `checkbox`, `field`, `input`, `textarea`, `native-select`, `toggle-group` (filled), `dialog` (full screen on a phone), `alert`, `button` and the shared `ConfirmDialog`. `minister-card.tsx` (the preview, later the directory detail) composes `ui/avatar` and `ui/badge`.
+
+### U06 church page (22 Dec 2026)
+
+No new kit item. `/account/churches/[tenantId]` follows the founder's profile brief (cover, round logo, name, denomination; Directions first, then the home church choice) and composes `BioCover` and `NetworkMark` from link in bio (the calm cover when a church has none, and the network icons), `ui/avatar`, `ui/button`, `ui/item` rows, `ui/dropdown-menu` for the ••• menu, the shared `PhoneSheet` (map choice on iPhone) and `ConfirmDialog`.
