@@ -1,6 +1,6 @@
 # Restore deletion record: design (U01-11)
 
-Status: **design for review, nothing built.** Policy: [pack §4a](../../decisions/hc-02-policy-pack.md). Migration 0283 (provisional).
+Status: **design for review, nothing built.** Revised after the first review. Policy: [pack §4a](../../decisions/hc-02-policy-pack.md). Migration 0283 (provisional).
 
 ## Problem
 
@@ -8,9 +8,10 @@ Erasing a person re-keys them and blanks audit targets on purpose. After a resto
 
 ## Table
 
-`restore_journal(seq bigserial, kind text, tenant_id uuid, subject_id text, into_id uuid, purpose text, channel text, day date)`.
-- Row security enabled and forced; **no grant** to the app or worker role; no foreign keys; checked list of kinds; `into_id` only for merges, `purpose`/`channel` only for contact withdrawals.
-- No names, addresses, free text, hashes, "new" ids or times.
+`restore_journal(seq bigserial, kind text, tenant_id uuid, scope_id text, subject_id text, into_id text, purpose text, channel text, day date)`.
+- Row security enabled and forced; **no grant** to the app or worker role; no foreign keys; a checked list of kinds, so a new kind is one line, not a new table.
+- `scope_id` is the community, or the owning account for personal items; `into_id` only for merges; `purpose` and `channel` only where the kind needs them.
+- `day` is a UTC day. No names, addresses, free text, hashes, new ids or times.
 - Written by definer triggers in the same transaction as the act. A failed insert fails the act.
 - A row lives only until its export is confirmed, then is deleted.
 
@@ -18,17 +19,27 @@ Erasing a person re-keys them and blanks audit targets on purpose. After a resto
 
 ## Kinds
 
-| Kind | Recorded from | Note |
-| --- | --- | --- |
-| `contact_erased` | `contacts.erased_at` set (old id, before the re-key) | |
-| `contact_merged` | the merge path (from, into) | merge sets a transaction flag so its internal erase records a merge, **not** an erase |
-| `account_deleted` | insert into `account_deletions` | |
-| `consent_withdrawn` | withdrawn row in `contact_consents` (contact, purpose, channel) | includes newsletter and community unsubscribes where they write consent |
-| `connect_response_erased`, `connect_response_withdrawn` | the two Connect paths | |
-| `referral_withdrawn`, `referral_erased` | referral paths (required by hc-18) | |
-| `own_deletion` | a person deleting their own sent message, private note, prayer, form or bio message | the row's id and a sub-kind |
+All approved by the founder on 22 December 2026 ([pack §4a](../../decisions/hc-02-policy-pack.md)).
 
-**Not covered by the approval, so left out until the founder says:** access removals (removed member, revoked collaborator, banned person), contact restrictions and objections (0176), newsletter hard bounces and complaints, automatic-DM opt-outs, community email preferences that write no consent. Without them a restore can undo them.
+| Kind | Ids | Recorded from |
+| --- | --- | --- |
+| `contact_erased` | contact | `contacts.erased_at` set (old id, before the re-key) |
+| `contact_merged` | from, into | the merge path; it sets a transaction flag so its internal erase records a merge, **not** an erase |
+| `account_deleted` | account | insert into `account_deletions` |
+| `consent_withdrawn` | contact, purpose, channel | withdrawn row in `contact_consents` |
+| `connect_response_erased`, `connect_response_withdrawn` | response | the two Connect paths |
+| `referral_withdrawn`, `referral_erased` | referral | referral paths (hc-18) |
+| `contact_restricted` | contact | limits and objections |
+| `community_email_off` | community, account | a member turns community email off |
+| `ministry_member_removed` | account (ministry in `tenant_id`) | removal or leaving, collaborators included |
+| `community_member_removed`, `community_member_banned` | community, account | removal, ban |
+| `own_message_deleted`, `own_note_deleted`, `own_prayer_deleted`, `own_form_deleted`, `own_bio_message_deleted` | the row, plus its community or account | a person deleting their own item; message and prayer kinds split per table when built |
+
+Two approved kinds **cannot be replayed from internal ids** and are not recorded:
+- **Blocked newsletter and community addresses** (hard bounces, complaints) are keyed by a hash of the address. A block made after the restore point does not exist in the copy, and an id cannot recreate it. Covered by re-importing the mail provider's bounce and complaint list (replay step 7). Recording the keyed hash instead needs the founder's agreement.
+- **Automatic-DM opt-outs**: a STOP reply is matched and that job skipped; nothing lasting is stored today, so there is nothing to lose or replay. When an opt-out list is built it adds a kind here.
+
+A lowered role or area permission is not a removal and is not recorded.
 
 ## Export
 
@@ -37,20 +48,50 @@ A worker job every 5 minutes (code and runbook only; creating the job and bucket
 2. writes one object `epoch/first-seq-last-seq`, encrypted with a key kept only for this, never overwriting (`If-None-Match: *`); the job's storage credential can only add objects;
 3. after the upload is confirmed, deletes those rows.
 
-Objects expire 30 days after their newest row's day. The job alerts when the newest export is more than 15 minutes old while rows are waiting.
+An object expires **30 days after its upload**, not after its newest row's day (see "Second restore"). The job alerts when the newest export is more than 15 minutes old while rows are waiting.
 
 ## Replay (restore runbook)
 
-1. Restore into an isolated branch. App, workers, schedules and outbound mail stay off.
+1. Restore into an isolated branch. App, workers, schedules, outbound mail and automatic DMs stay off.
 2. Fetch the exported objects, plus the unexported tail from the old database if it is readable. If it is not, up to 5 minutes is lost: write it down and tell the founder.
 3. New epoch.
-4. Replay in `(export time, epoch, seq)` order through a **replay-only entry point** the app role cannot call, audited as a restore replay (never as an owner). Contact erasure goes through the server code, which opens sealed identifiers to scrub import rows. Merges replay as merges.
-5. A withdrawal is written with its original day. If the restored data has a grant for the same person, purpose and channel on a **later** day, skip it; same day or earlier, withdraw. A row already present is skipped (safe to run twice).
-6. Result: applied, already absent, **blocked** (for example a deletion that would leave no owner). The app stays closed until blocked is zero.
-7. Delete the erased people's stored files; run retention; delete **all sessions and pending sign-in codes**; review restored jobs and outbox rows so mail already sent is not sent again; owners confirm their member lists (access removals are not recorded); run the checks; open.
+4. Replay in `(export time, epoch, seq)` order through a **replay-only entry point** the app role cannot call, audited as a restore replay (never as an owner). Contact erasure goes through the server code, which opens sealed identifiers to scrub import rows.
+5. Result of each row: applied, already absent, linked (a merge with an absent side), or **blocked** (for example a deletion that would leave no owner). The app stays closed until blocked is zero. A row already applied is skipped, so running twice is safe.
+6. Delete the erased people's stored files; run retention; delete **all sessions and pending sign-in codes**; review restored jobs and outbox rows so mail already sent is not sent again.
+7. Re-import the mail provider's bounce and complaint list. Outbound mail and automatic DMs stay off until it is in.
+8. Run the checks; open.
 
-Point to settle in review: the consent clock guard (0008) stamps `recorded_at` itself; the replay entry point needs a narrow way to set the original day.
+### Merges
+
+`merge_contacts` moves the consents to the target without writing them again, so an id can stand for a person the copy knows by another id. Replay keeps a group of ids per person, built as merge rows are reached:
+- a `contact_merged` row joins the groups of `from` and `into`, **whether or not either id exists in the copy**. Both present: merge them. Only one present: that contact stays the living person and answers to both ids.
+- A withdrawal is held on the group. It applies to the contacts present now, and to any contact that joins the group later through a merge (that is what moving the consents did).
+- An erasure applies to every contact present in the group at that point.
+- Rows are processed in order, so nothing reaches a contact through a link made after the act unless the real merge would have carried it there. An erased contact can never be merged afterwards.
+
+### Withdrawals
+
+`recorded_at` stays `now()`, as migration 0008 stamps it (true: it is recorded at the restore). The original day goes in `occurred_at`. No restored grant can then have a later `recorded_at`, so the withdrawal holds, and a new grant after opening wins again. It is skipped only if the copy has a grant for the same person, purpose and channel whose UTC days (`occurred_at` and `recorded_at`) are both **later** than the withdrawal's day: same day counts as withdrawn.
+
+`guard_contact_child` requires `recorded_by` to be the acting user. It gets one narrow branch, as referrals have (0222): `recorded_by` may be null only for the replay function's owner with the notice version `restore-replay-v1`. Every reader of the ledger is checked to accept that version.
+
+### Removals, restrictions and email settings
+
+A removal, ban or "email off" applies only if the restored row is not newer than the act's day (a person added again later keeps their place). A later lifting of a ban or restriction is not recorded, so it stays in force after a restore: the safe direction, and the owner can lift it again.
+
+### Second restore
+
+Replay writes each row into the journal again with its **original day**, so it is exported again. Because an object lasts 30 days from upload, a copy restored a few weeks ago still has a record to replay if it is itself restored later. That meets "removed once no backup from before the deletion exists": the restored copy is such a backup.
 
 ## Tests (on a real earlier copy)
 
-Erase; merge then erase; merge only (the living person keeps everything); withdraw then a later grant, and a same-day grant; account deletion blocked as last owner; two overlapping transactions around an export; replay twice; a second restore after the first; no message sent during any of it.
+- Erase.
+- Merge only (the living person keeps everything).
+- Merge chains: the copy has the source only, then merge into a new id, erase it; the copy has the target only, the new source withdraws, then merges in; a two-step chain; an act on an unrelated id before a merge touches nobody else.
+- Withdraw, then a later-day grant; a same-day grant; a new grant after opening.
+- Removal followed by a re-add before the restore point.
+- Account deletion blocked as last owner.
+- Two overlapping transactions around an export.
+- Replay twice.
+- Deletion on day 1, restore on day 28 from an older copy, first object expired on day 31, second restore on day 35 to a point before the replay: the person stays gone.
+- No message is sent during any of it.

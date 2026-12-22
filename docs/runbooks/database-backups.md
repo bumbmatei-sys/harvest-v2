@@ -17,7 +17,7 @@ Founder approval for this drill: 11 Dec 2026. Production data was never changed.
 
 ## Thirty days at most (founder, 22 Dec 2026)
 
-Every backup copy is deleted within 30 days: restore-point branches, `pre-launch-YYYYMMDD`, `prod-before-restore-YYYYMMDD-HHMM`, temporary restore branches and any nightly dump. The deletion record that removes erased people again after a restore ([policy pack §4a](../decisions/hc-02-policy-pack.md)) can only expire if no older copy survives it.
+Every backup copy is deleted within 30 days, counted from **the moment its data shows**, not from when the copy was made (a branch made today from a point 7 days back has 23 days left): restore-point branches, `pre-launch-YYYYMMDD`, `prod-before-restore-YYYYMMDD-HHMM`, temporary restore branches and any nightly dump. The deletion record that removes erased people again after a restore ([policy pack §4a](../decisions/hc-02-policy-pack.md)) can only expire if no older copy survives it.
 
 This replaces "stays until the launch is accepted" for `pre-launch-…`: accept the launch within 30 days or take a new restore point. **Nothing enforces this yet.** The founder, or whoever runs a restore, deletes the branches by hand and notes it in the drill log.
 

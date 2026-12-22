@@ -137,6 +137,8 @@ Restoring a backup would bring back people who had since been erased. The founde
 
 Approved additions the same day: the **purpose and channel of a contact withdrawal**, and the **two internal IDs (from and into) of a merge**.
 
+Also approved the same day (relayed by the coordinating session, the founder's answer "Yes ok"), for the same record: limits and objections; blocked newsletter addresses (hard bounces, complaints); stopped automatic messages (auto-DM opt-outs); turned-off community emails; removed or banned people (the person's internal ID plus the ministry or community internal ID); and things people deleted themselves (message, note, prayer, form, bio message). Internal IDs, kind, day, channel for messages; no names or addresses. This approves building only: no production activation and no migration run. What each kind can and cannot replay is in [the design](../superpowers/specs/2026-12-22-restore-journal-design.md#kinds).
+
 Limits that follow from that text:
 - the day only, for every kind; on replay a withdrawal and a new consent on the same day count as withdrawn;
 - never used for reports or support; in the live database only until the export is confirmed, then deleted;
