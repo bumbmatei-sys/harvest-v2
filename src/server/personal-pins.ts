@@ -5,6 +5,7 @@ import type { Database } from "../db/client";
 import { personalNotes, personalPins as pins, personalPrayers, personalReminders } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
+import { requireAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
 const target = z.object({
@@ -28,6 +29,7 @@ export function listPersonalPins(db: Database, userId: string) {
 export function addPersonalPin(db: Database, userId: string, raw: unknown) {
   const input = target.parse(raw);
   return withUser(db, userId, async (tx) => {
+    await requireAccount(tx, userId);
     const source = { note: personalNotes, prayer: personalPrayers, reminder: personalReminders }[input.itemType];
     const [item] = await tx.select({ id: source.id }).from(source)
       .where(and(eq(source.userId, userId), eq(source.id, input.itemId))).for("key share");
