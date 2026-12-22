@@ -1,0 +1,60 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// Public page editor (U05-02, U05-05): the Ministry details step shows the facts Settings holds and opens that form over the step; the shared Save
+// bar sits above the phone's bottom tabs (13 Dec staging fix 4). Synthetic data only; screenshots go to audit-shots/.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", actionTimeout: 30_000, navigationTimeout: 120_000 });
+
+async function shots(page: Page, name: string, width: number) {
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+    await settleForAxe(page);
+    expect.soft((await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${width} ${mode} axe`).toEqual([]);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${mode} scrolls sideways`).toBe(true);
+    await page.screenshot({ caret: "initial", path: `audit-shots/${name}-${width}-${mode}.png` });
+  }
+}
+
+test("page editor: ministry details, and the Save bar above the phone dock", async ({ page }) => {
+  test.setTimeout(400_000);
+  await mkdir("audit-shots", { recursive: true });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { audience: "church", name: "Synthetic Fellowship" } })).json()).tenantId as string;
+  const saved = await page.request.put(`/api/workspaces/${tenant}/profile`, { headers: { origin }, data: { version: 0, details: { denomination: "Baptist", website: "https://example.org", serviceTimes: ["Sundays 10:00"],
+    email: { value: "office@example.org", showOnPublicPage: false } } } });
+  expect(saved.ok()).toBe(true);
+
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+  await page.getByRole("button", { name: "Ministry details" }).first().click();
+  await expect(page.locator('[data-detail="denomination"]')).toContainText("Baptist");
+  await expect(page.locator('[data-detail="email"]')).toContainText("Hidden");
+  await expect(page.locator('[data-detail="phone"]')).toContainText("Not added");
+  await shots(page, "page-details", 390);
+  // Edit opens the one form in Settings; closing it comes back to the same step.
+  await page.getByRole("link", { name: "Edit details" }).click();
+  await expect(page).toHaveURL(/settings=ministry/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shots(page, "page-details", 1440);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+  await page.locator("[data-bio-edit]").click();
+  await page.getByLabel("Name", { exact: true }).fill("Synthetic Fellowship changed");
+  const bar = page.locator('[data-slot="sticky-save-bar"]'), dock = page.locator("[data-phone-dock]");
+  await expect(bar).toBeVisible();
+  if (await dock.count()) {
+    const save = (await bar.boundingBox())!, tabs = (await dock.boundingBox())!;
+    expect(save.y + save.height).toBeLessThanOrEqual(tabs.y + 1);
+  }
+  await page.screenshot({ caret: "initial", path: "audit-shots/page-save-bar-390.png" });
+});

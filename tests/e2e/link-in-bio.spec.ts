@@ -167,6 +167,11 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.getByTestId("bio-prefix")).toHaveText(/\/@$/);
   await expect(page.getByLabel("Address name")).toBeDisabled();
   await expect(page.getByText("Your address is permanent once published.")).toBeVisible();
+  // Beside the link: the share sheet, with a QR code to download.
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.locator("[data-bio-share-dialog] img, [data-bio-share-dialog] a[download]").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-bio-share-dialog]")).toHaveCount(0);
 
   // Public page: anonymous visitor, noindex-free published page, light and dark, three widths.
   // A unique visitor address: the per-visitor message limits must not be shared with other specs on the same server.

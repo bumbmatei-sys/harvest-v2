@@ -10101,8 +10101,24 @@
     "stepsLabel": "Link in bio steps",
     "preview": "Preview",
     "previewHeading": "Page preview",
+    "details": {
+      "denomination": "Denomination",
+      "description": "Description",
+      "website": "Website",
+      "serviceTimes": "Service times",
+      "locations": "Locations",
+      "email": "Email",
+      "phone": "Phone",
+      "notAdded": "Not added",
+      "hidden": "Hidden",
+      "edit": "Edit details",
+      "loading": "Loading",
+      "failed": "Could not load the details.",
+      "retry": "Try again"
+    },
     "steps": {
       "profile": "Profile",
+      "details": "Ministry details",
       "content": "Links and blocks",
       "design": "Design",
       "publish": "Publish"
@@ -10131,6 +10147,7 @@
     "messages": "Messages",
     "messagesNew": "Messages ({count} new)",
     "openPage": "Open page",
+    "share": "Share",
     "copyLink": "Copy link",
     "linkCopied": "Link copied.",
     "profile": {

@@ -93,17 +93,22 @@ export function readMinistryDetails(db: Database, user: string, tenant: string) 
     // The JSONB mapper can parse numeric phone strings a second time. Keep the driver's decoded value.
     const rows = await tx.select({ field: ministryProfileFields.field, visibility: ministryProfileFields.visibility,
       value: sql<unknown>`${ministryProfileFields.value}` }).from(ministryProfileFields).where(eq(ministryProfileFields.tenantId, id));
+    // Which of the facts returned here are not on the public page, so the page editor can say so.
+    const hidden: string[] = [];
     for (const { field, value, visibility } of rows) {
       if (role !== "owner" && visibility !== "public") continue;
+      if (visibility !== "public" && field !== "email" && field !== "phone") hidden.push(field);
       if (field === "email" || field === "phone") {
         if (role === "owner") details[field] = { value, showOnPublicPage: visibility === "public" };
       } else if (field === "tradition") details.denomination = denominations.find(item => item === value) ?? "Other";
       else if (["description", "website", "serviceTimes"].includes(field)) details[field] = value;
     }
-    details.locations = (await profileLocations(tx, id)).filter(row => role === "owner" || row.visibility === "public")
+    const places = (await profileLocations(tx, id)).filter(row => role === "owner" || row.visibility === "public");
+    hidden.push(...places.filter(row => row.visibility !== "public").map(row => `location:${row.id}`));
+    details.locations = places
       .map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary, latitude, longitude }) =>
         ({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary, latitude, longitude }));
-    return { version: profile?.version ?? 0, published: profile?.published ?? false, details, canEditContacts: role === "owner" };
+    return { version: profile?.version ?? 0, published: profile?.published ?? false, details, hidden, canEditContacts: role === "owner" };
   });
 }
 

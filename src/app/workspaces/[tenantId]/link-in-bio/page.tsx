@@ -7,7 +7,7 @@ import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { bioChoices, getBioPage } from "@/server/link-in-bio";
 import { linkInBioEnabled } from "@/server/link-in-bio-mode";
-import { AccessError } from "@/server/permissions";
+import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { BioEditor } from "@/components/link-in-bio/bio-editor";
@@ -27,5 +27,5 @@ export default async function LinkInBioPage({ params }: { params: Promise<{ tena
     bioChoices(db, user, tenantId).catch(() => ({ communities: [], signups: [] }))]);
   if (!workspace) return <AccessState />;
   if (!page) return <AccessState />;
-  return <BioEditor origin={marketingOrigin()} tenantId={tenantId} initial={page} choices={choices} ministryName={workspace.name} brandTheme={workspace.brandTheme} base="" messagesHref={`/workspaces/${tenantId}/link-in-bio/messages`} />;
+  return <BioEditor origin={marketingOrigin()} tenantId={tenantId} initial={page} choices={choices} ministryName={workspace.name} brandTheme={workspace.brandTheme} base="" messagesHref={`/workspaces/${tenantId}/link-in-bio/messages`} canEditDetails={can(workspace.role, "settings:write")} />;
 }
