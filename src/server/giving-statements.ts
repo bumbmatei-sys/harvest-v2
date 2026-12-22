@@ -127,7 +127,7 @@ async function getSuggestions(tx: Transaction, tenantId: string, rows: PendingRo
       recurringContactIds.length ? inArray(contacts.id, recurringContactIds) : undefined)));
   const byId = new Map(people.map((person) => [person.id, person.name]));
   const byName = Map.groupBy(people, (person) => person.normalizedName);
-  const byAmount = Map.groupBy(occurrences.filter((due) => due.status !== "settled"), (due) => {
+  const byAmount = Map.groupBy(occurrences.filter((due) => due.status !== "settled" && due.status !== "skipped"), (due) => {
     const schedule = scheduleById.get(due.recurrenceId)!;
     return `${schedule.currency}:${schedule.amountCents}`;
   });

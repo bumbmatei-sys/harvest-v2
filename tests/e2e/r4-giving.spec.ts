@@ -124,6 +124,26 @@ test("Giving tool lists on unified phone: Fundraising and Recurring flat rows, c
   await expect(main.locator("[data-recurring-expected]")).toBeVisible();
   await audit(page, "giving-recurring");
 
+  // Skip one date: it leaves "not recorded yet" and stays in the history with the name of who skipped it.
+  const expectedRows = main.locator("[data-expected-row]");
+  const before = await expectedRows.count();
+  await expectedRows.first().getByRole("button", { name: /^More for / }).click();
+  await page.getByRole("menuitem", { name: "Skip this date" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Skip this date" }).click();
+  await expect(expectedRows).toHaveCount(before - 1);
+  await expect(main.locator("[data-skipped-row]")).toHaveCount(1);
+  await expect(main.locator("[data-recurring-skipped]")).toContainText("skipped by");
+
+  // Change the amount: the past dates keep the old one, the new one starts at the next due date.
+  await recList.getByRole("button", { name: "Actions for Partner Group" }).click();
+  await page.getByRole("menuitem", { name: "Change amount" }).click();
+  const terms = page.getByRole("dialog", { name: "Change amount" });
+  await terms.getByLabel("Amount").fill("75");
+  await terms.getByRole("button", { name: "Save" }).click();
+  await expect(terms).toBeHidden();
+  await expect(recList).toContainText("$75.00");
+  await audit(page, "giving-recurring-skipped");
+
   // The status filters sit in •••; All clears the picked one.
   const chips = main.getByRole("navigation", { name: "Status" });
   // Only one choice until a filter is picked, so no chip row.

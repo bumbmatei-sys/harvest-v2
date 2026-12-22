@@ -12,7 +12,7 @@ import { listNotifications, markNotificationsRead, unreadNotificationCount } fro
 import { correctGeneralGift, createFundraising, recordGeneralGift, recordGift, recordPledge } from "../../src/server/fundraising";
 import { donorGivingHistory } from "../../src/server/giving-history";
 import { giftReceipt, saveReceiptFooter, yearlyGivingStatement } from "../../src/server/giving-receipts";
-import { changeGivingRecurrenceEnd, createGivingRecurrence, listGivingRecurrences } from "../../src/server/giving-recurrences";
+import { changeGivingRecurrenceEnd, changeGivingRecurrenceTerms, createGivingRecurrence, listGivingRecurrences, skipGivingOccurrence } from "../../src/server/giving-recurrences";
 import { listMinistryLedger } from "../../src/server/ministry-ledger";
 import { saveMinistryProfile } from "../../src/server/ministry-profile";
 import { withTenant } from "../../src/server/tenancy";
@@ -155,6 +155,31 @@ it("matches one gift per occurrence through the seventh day and generates one be
     .toMatchObject([{ dueOn: "2026-01-01", status: "settled" }, { dueOn: "2026-01-08", status: "expected" }]);
   await changeGivingRecurrenceEnd(db, admin, tenant, named.id, { endsOn: "2026-01-01" });
   expect((await listGivingRecurrences(db, owner, tenant, at("2026-02-08"))).occurrences.filter((item) => item.recurrenceId === named.id)).toHaveLength(1);
+});
+
+it("changes a schedule's terms from its next due date, and skips a date that keeps its name in the history", async () => {
+  const { db } = fixture, { owner, admin, member, outsider, tenant, other } = people;
+  const at = (date: string) => new Date(`${date}T12:00:00Z`);
+  const rows = async (id: string, date: string) => (await listGivingRecurrences(db, owner, tenant, at(date))).occurrences.filter((item) => item.recurrenceId === id);
+  const started = await createGivingRecurrence(db, owner, tenant, { ...monthly, supporterName: "Synthetic Terms", startsOn: "2026-01-10" });
+  const replaced = await changeGivingRecurrenceTerms(db, admin, tenant, started.id, { amountCents: "900" }, at("2026-02-15"));
+  expect(replaced.id).not.toBe(started.id);
+  // The old amount keeps its past dates; the new one starts on the next due date.
+  expect((await rows(started.id, "2026-04-20")).map((item) => item.dueOn)).toEqual(["2026-01-10", "2026-02-10"]);
+  expect((await rows(replaced.id, "2026-04-20")).map((item) => item.dueOn)).toEqual(["2026-03-10", "2026-04-10"]);
+  const future = await createGivingRecurrence(db, owner, tenant, { ...monthly, supporterName: "Synthetic Future", startsOn: "2026-06-01" });
+  expect(await changeGivingRecurrenceTerms(db, owner, tenant, future.id, { frequency: "weekly" }, at("2026-05-01"))).toEqual({ id: future.id });
+
+  await expect(skipGivingOccurrence(db, member, tenant, started.id, { dueOn: "2026-01-10" }, at("2026-04-20"))).rejects.toMatchObject({ status: 403 });
+  await expect(skipGivingOccurrence(db, outsider, other, started.id, { dueOn: "2026-01-10" }, at("2026-04-20"))).rejects.toMatchObject({ status: 404 });
+  await expect(skipGivingOccurrence(db, owner, tenant, started.id, { dueOn: "2026-01-11" }, at("2026-04-20"))).rejects.toMatchObject({ status: 404 });
+  await skipGivingOccurrence(db, admin, tenant, started.id, { dueOn: "2026-01-10" }, at("2026-04-20"));
+  // A skipped date takes no gift: the gift settles the next one.
+  await general({ supporterName: "Synthetic Terms", giftDate: "2026-02-10" });
+  expect(await rows(started.id, "2026-04-20")).toMatchObject([
+    { dueOn: "2026-01-10", status: "skipped", skippedBy: expect.any(String) }, { dueOn: "2026-02-10", status: "settled" },
+  ]);
+  await expect(skipGivingOccurrence(db, owner, tenant, started.id, { dueOn: "2026-02-10" }, at("2026-04-20"))).rejects.toMatchObject({ status: 409 });
 });
 
 it("exports person-linked giving and erases attribution, statement references and reminders while retaining financial rows", async () => {

@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { message } from "../i18n/messages";
 import type { Database, Transaction } from "../db/client";
-import { givingRecurrences, givingReminders } from "../db/schema";
+import { givingRecurrences, givingRecurrenceSkips, givingReminders, users } from "../db/schema";
 import { centsInput, fundraisingCurrencies } from "../lib/fundraising";
 import { uuidInput } from "../lib/contact-input";
 import { loadLiveContact } from "./contacts";
@@ -47,6 +47,49 @@ export function changeGivingRecurrenceEnd(db: Database, user: string, workspace:
   });
 }
 
+const termsInput = z.object({ amountCents: centsInput.optional(), frequency: z.enum(["weekly", "monthly", "quarterly", "yearly"]).optional() })
+  .strict().refine((value) => value.amountCents !== undefined || value.frequency !== undefined);
+
+/**
+ * Change a schedule's amount or frequency. One that has not started is corrected in place. A started one keeps its history: it ends the day before its next
+ * due date and a new schedule with the new terms starts on that date, in one transaction.
+ */
+export function changeGivingRecurrenceTerms(db: Database, user: string, workspace: string, recurrenceId: string, data: unknown, now = new Date()) {
+  const id = uuidInput.parse(recurrenceId), input = termsInput.parse(data);
+  return withTenant(db, user, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
+    const where = and(eq(givingRecurrences.tenantId, tenantId), eq(givingRecurrences.id, id));
+    const [current] = await tx.select().from(givingRecurrences).where(where).for("update");
+    if (!current) throw new AccessError(404, message("Errors.theRelatedRecordIsNotAvailable"));
+    const amountCents = input.amountCents === undefined ? current.amountCents : BigInt(input.amountCents), frequency = input.frequency ?? current.frequency;
+    if (amountCents === current.amountCents && frequency === current.frequency) return { id };
+    const today = iso(now);
+    if (current.startsOn > today) {
+      await tx.update(givingRecurrences).set({ amountCents, frequency }).where(where);
+      return { id };
+    }
+    let next = current.startsOn;
+    for (let i = 1; next <= today; i++) next = dueDate(current, i);
+    if (current.endsOn && next > current.endsOn) throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
+    await tx.update(givingRecurrences).set({ endsOn: addDays(next, -1) }).where(where);
+    const [row] = await tx.insert(givingRecurrences).values({ tenantId, contactId: current.contactId, supporterName: current.supporterName, amountCents,
+      currency: current.currency, frequency, startsOn: next, endsOn: current.endsOn }).returning({ id: givingRecurrences.id });
+    return row;
+  });
+}
+
+/** Leave one past due date unrecorded on purpose. It stays in the history with who skipped it. */
+export function skipGivingOccurrence(db: Database, user: string, workspace: string, recurrenceId: string, data: unknown, now = new Date()) {
+  const id = uuidInput.parse(recurrenceId), { dueOn } = z.object({ dueOn: date }).strict().parse(data);
+  return withTenant(db, user, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
+    const { occurrences } = await givingSchedule(tx, tenantId, iso(now));
+    const due = occurrences.find((row) => row.recurrenceId === id && row.dueOn === dueOn);
+    if (!due) throw new AccessError(404, message("Errors.theRelatedRecordIsNotAvailable"));
+    if (due.status === "settled") throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
+    await tx.insert(givingRecurrenceSkips).values({ tenantId, recurrenceId: id, dueOn, skippedBy: user }).onConflictDoNothing();
+    return { id, dueOn };
+  });
+}
+
 const DAY = 86_400_000;
 const GRACE_DAYS = 7;
 const iso = (value: number | Date) => new Date(value).toISOString().slice(0, 10);
@@ -63,7 +106,7 @@ function dueDate(recurrence: Recurrence, occurrence: number) {
   return iso(Date.UTC(year, targetMonth, Math.min(start.getUTCDate(), lastDay)));
 }
 
-type Due = { recurrenceId: string; dueOn: string; graceThrough: string; status: "due" | "expected" | "settled"; giftId: string | null };
+type Due = { recurrenceId: string; dueOn: string; graceThrough: string; status: "due" | "expected" | "settled" | "skipped"; giftId: string | null; skippedBy?: string | null; skippedAt?: string };
 type MatchingGift = { id: string; contactId: string | null; supporterName: string | null; amountCents: string; currency: string; date: string };
 
 function matchKey(row: Pick<MatchingGift, "contactId" | "supporterName" | "currency"> & { amountCents: bigint | string }) {
@@ -77,6 +120,9 @@ export async function givingSchedule(tx: Transaction, tenant: string, through: s
       select 1 from public.contacts c where (c.tenant_id, c.id) = (${givingRecurrences.tenantId}, ${givingRecurrences.contactId}) and c.erased_at is null
     ))`)).orderBy(asc(givingRecurrences.startsOn), asc(givingRecurrences.id));
   const first = schedules[0]?.startsOn;
+  const skips = new Map((await tx.select({ recurrenceId: givingRecurrenceSkips.recurrenceId, dueOn: givingRecurrenceSkips.dueOn, at: givingRecurrenceSkips.skippedAt, by: users.name })
+    .from(givingRecurrenceSkips).leftJoin(users, eq(users.id, givingRecurrenceSkips.skippedBy)).where(eq(givingRecurrenceSkips.tenantId, tenant)))
+    .map((row) => [`${row.recurrenceId}:${row.dueOn}`, row]));
   const pending: Array<{ key: string; recurrenceId: string; dueOn: string; graceThrough: string }> = [];
   for (const schedule of schedules) {
     for (let i = 0; ; i++) {
@@ -103,6 +149,9 @@ export async function givingSchedule(tx: Transaction, tenant: string, through: s
   }
   pending.sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.recurrenceId.localeCompare(b.recurrenceId));
   const occurrences = pending.map(({ key, ...due }): Due => {
+    // A skipped date takes no gift: the next gift settles the next date.
+    const skip = skips.get(`${due.recurrenceId}:${due.dueOn}`);
+    if (skip) return { ...due, status: "skipped", giftId: null, skippedBy: skip.by, skippedAt: skip.at.toISOString() };
     const group = gifts.get(key);
     if (group) {
       while (group.next < group.rows.length && group.rows[group.next].date < due.dueOn) group.next++;

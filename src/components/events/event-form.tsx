@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Ban, Copy, Ellipsis, Users } from "lucide-react";
+import { Ban, Copy, Ellipsis, Trash2, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter(), hosted = useEditorHosted();
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<EventStep>("details"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
-  const [touched, setTouched] = useState(false), [confirmCancel, setConfirmCancel] = useState(false), [coverBusy, setCoverBusy] = useState(false);
+  const [touched, setTouched] = useState(false), [confirmCancel, setConfirmCancel] = useState(false), [confirmDelete, setConfirmDelete] = useState(false), [coverBusy, setCoverBusy] = useState(false);
   const endpoint = `/api/workspaces/${tenantId}/events/${eventId}`;
   const cancelled = data?.status === "cancelled", dirty = !same(fields, saved);
   const problems = fieldProblems(fields), shown = (problem: FieldProblem) => touched && problems.includes(problem);
@@ -87,6 +87,15 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     setConfirmCancel(false); setBusy(false);
   }
 
+  async function remove() {
+    setBusy(true); setError(""); setStale(false);
+    const result = await request(endpoint, { method: "DELETE" });
+    setConfirmDelete(false);
+    // The draft is gone, so there is nothing left to guard against leaving.
+    if (result.ok) { setSaved(fields); router.replace(listHref); return; }
+    fail(result); setBusy(false);
+  }
+
   const done = { details: !!fields.title.trim(), schedule: !problems.includes("start") && !problems.includes("end") && !problems.includes("order"), access: !problems.includes("capacity") && !problems.includes("join") };
   const steps = eventSteps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && (id === "details" ? problems.includes("title") : id === "schedule" ? !done.schedule : !done.access) }));
   // On a phone the summary above the form carries the status (with the date tile), so the header badge is desktop only.
@@ -98,6 +107,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     {rosterHref && <Button asChild variant="outline" className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("roster")}</Link></Button>}
     {data && !cancelled && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setConfirmCancel(true)}>{t("cancelEvent")}</Button>}
     {data && <Button asChild variant="outline" className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></Button>}
+    {data?.status === "draft" && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setConfirmDelete(true)}><Trash2 aria-hidden="true" />{t("deleteDraft")}</Button>}
     {publishable && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void run("publish")}>{t("publish")}</Button>}
   </div>;
   const phoneMenu = (rosterHref || data) && <ShellHeaderPortal><div className="ms-auto lg:hidden" data-event-phone-actions="">
@@ -105,6 +115,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
       <DropdownMenuContent align="end" className="w-52">
         {rosterHref && <DropdownMenuItem asChild className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("attendees")}</Link></DropdownMenuItem>}
         {data && <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></DropdownMenuItem>}
+        {data?.status === "draft" && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => setConfirmDelete(true)}><Trash2 aria-hidden="true" />{t("deleteDraft")}</DropdownMenuItem>}
         {data && !cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => setConfirmCancel(true)}><Ban aria-hidden="true" />{t("cancelEvent")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
   </div></ShellHeaderPortal>;
@@ -176,6 +187,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     {publishable && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={busy} onClick={() => void run("publish")} data-event-phone-publish="">{t("publish")}</Button>}
     {!cancelled && <StickySaveBar guard={false} dirty={dirty || (!data && touched)} busy={busy && dirty} onSave={() => void run("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />}
     <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={t("cancelTitle")} description={t("cancelBody")} cancelLabel={t("keepEvent")} confirmLabel={t("cancelEvent")} onConfirm={cancel} />
+    <ConfirmDialog tone="destructive" open={confirmDelete} onOpenChange={setConfirmDelete} title={t("deleteDraftTitle")} description={t("deleteDraftBody")} cancelLabel={t("keepDraft")} confirmLabel={t("deleteDraft")} onConfirm={remove} />
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </EditorShell>;
 }

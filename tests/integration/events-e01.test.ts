@@ -11,7 +11,7 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
 import { withTenant } from "../../src/server/tenancy";
 import { dispatchOutbox } from "../../src/server/jobs/outbox";
-import { downloadEvent, eventJoinLink, eventReminderCandidates, eventRoster, getEvent, listEvents, rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
+import { downloadEvent, eventJoinLink, eventReminderCandidates, eventRoster, getEvent, listEvents, rsvpEvent, saveEvent, setEventPlacement, transitionEvent, deleteDraftEvent } from "../../src/server/events";
 
 const people = ["event-owner", "event-admin", "event-member", "event-viewer", "reader-a", "reader-b", "other-owner"];
 const url = "https://meeting.example.test/private";
@@ -187,6 +187,20 @@ it("keeps never-published cancellations private and rejects a stale RSVP retry",
   expect(await rsvp("reader-a", id, "not_going", 1)).toMatchObject({ event: { rsvpVersion: 2 } });
   await expect(rsvp("reader-a", id, "going", 0)).rejects.toMatchObject({ status: 409 });
   expect(await summary("reader-a", id)).toMatchObject({ rsvp: "not_going", available: 1 });
+});
+
+it("deletes only a draft that was never published and has no replies, for managers only", async () => {
+  const draft = randomUUID();
+  await saveEvent(fixture.db, "event-owner", tenant, draft, input());
+  await attach(draft, community);
+  await expect(deleteDraftEvent(fixture.db, "event-viewer", tenant, draft)).rejects.toMatchObject(missing);
+  await expect(deleteDraftEvent(fixture.db, "other-owner", other, draft)).rejects.toMatchObject(missing);
+  const published = await create();
+  await expect(deleteDraftEvent(fixture.db, "event-owner", tenant, published)).rejects.toMatchObject({ status: 409 });
+  expect(await deleteDraftEvent(fixture.db, "event-admin", tenant, draft)).toEqual({ id: draft });
+  await expect(deleteDraftEvent(fixture.db, "event-admin", tenant, draft)).rejects.toMatchObject(missing);
+  expect((await fixture.admin.query("select 1 from community_event_links where event_id=$1", [draft])).rows).toEqual([]);
+  expect((await fixture.admin.query("select actor_id from audit_logs where action='events.delete' and target_id=$1", [draft])).rows).toEqual([{ actor_id: "event-admin" }]);
 });
 
 it("does not revive a released reservation when a community is republished", async () => {

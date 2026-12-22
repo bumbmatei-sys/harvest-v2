@@ -4968,6 +4968,18 @@ export const givingRecurrences = pgTable("giving_recurrences", {
   check("giving_recurrence_amount", sql`${t.amountCents} between 1 and 1000000000000 and ${t.currency} in ('USD','EUR','GBP','CAD','AUD','NZD','CHF','ZAR','BRL','MXN','INR','PHP','KES','NGN','GHS','RON')`),
 ]);
 
+/** A due date of a recurring gift that staff chose not to record ("Skip"), with who and when; it stays in the history. */
+export const givingRecurrenceSkips = pgTable("giving_recurrence_skips", {
+  tenantId: uuid("tenant_id").notNull(),
+  recurrenceId: uuid("recurrence_id").notNull(),
+  dueOn: date("due_on").notNull(),
+  skippedBy: text("skipped_by").references(() => users.id, { onDelete: "set null" }),
+  skippedAt: timestamp("skipped_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.recurrenceId, t.dueOn] }),
+  foreignKey({ name: "giving_skip_recurrence_fk", columns: [t.tenantId, t.recurrenceId], foreignColumns: [givingRecurrences.tenantId, givingRecurrences.id] }).onDelete("cascade"),
+]);
+
 export const givingReminders = pgTable("giving_reminders", {
   tenantId: uuid("tenant_id").notNull(),
   recurrenceId: uuid("recurrence_id").notNull(),

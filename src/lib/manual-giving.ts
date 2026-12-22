@@ -76,7 +76,7 @@ export type RecurrenceSchedule = {
   id: string; contactId: string | null; supporterName: string | null; amountCents: string; currency: string;
   frequency: RecurrenceFrequency; startsOn: string; endsOn: string | null;
 };
-export type RecurrenceOccurrence = { recurrenceId: string; dueOn: string; graceThrough: string; status: "due" | "expected" | "settled"; giftId: string | null };
+export type RecurrenceOccurrence = { recurrenceId: string; dueOn: string; graceThrough: string; status: "due" | "expected" | "settled" | "skipped"; giftId: string | null; /** Skipped dates only: who skipped it and when. */ skippedBy?: string | null; skippedAt?: string };
 export type RecurrenceList = { schedules: RecurrenceSchedule[]; occurrences: RecurrenceOccurrence[] };
 
 /** Per schedule: how many due dates were settled by a gift, how many are past their grace days with no gift, and the open (due) one if any. */
@@ -88,7 +88,7 @@ export function recurrenceSummary(list: RecurrenceList) {
     if (!row) continue;
     if (occurrence.status === "settled") row.settled++;
     else if (occurrence.status === "expected") row.expected.push(occurrence);
-    else row.due = occurrence;
+    else if (occurrence.status === "due") row.due = occurrence;
     if (!row.last || occurrence.dueOn > row.last.dueOn) row.last = occurrence;
   }
   return summary;

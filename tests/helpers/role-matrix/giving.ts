@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
   fundraisingCampaigns, fundraisingPages, fundraisingPledges, givingContactLinks, givingLedgerEntries, givingMethods,
-  givingReceiptNumbers, givingReceiptSettings, givingRecurrences, givingReminders, ministryExpenses,
+  givingReceiptNumbers, givingReceiptSettings, givingRecurrences, givingRecurrenceSkips, givingReminders, ministryExpenses,
 } from "@/db/schema";
 import { createContact } from "@/server/contacts";
 import { createFundraising, recordGeneralGift, recordGift, recordPledge } from "@/server/fundraising";
@@ -146,6 +146,13 @@ export const givingCases = areaCases<Records>("", [
     prepare: async ({ db, people }) => {
       const row = await createGivingRecurrence(db, people.owner, people.tenant, { ...recurrence, supporterName: local });
       return { params: { recurrenceId: row.id }, body: { endsOn: "2027-03-01" } };
+    },
+  },
+  {
+    path: "/giving/recurrences/[recurrenceId]", method: "POST", ...finance, tables: [givingRecurrences, givingRecurrenceSkips],
+    prepare: async ({ db, people }) => {
+      const row = await createGivingRecurrence(db, people.owner, people.tenant, { ...recurrence, supporterName: local, startsOn: "2026-01-05" });
+      return { params: { recurrenceId: row.id }, body: { dueOn: "2026-01-05" } };
     },
   },
   { path: "/giving/ledger/export", method: "GET", ...finance, prepare: own, verify: showsLocal },

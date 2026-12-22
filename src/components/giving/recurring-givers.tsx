@@ -10,6 +10,8 @@ import {
   CalendarClock,
   CalendarX,
   HandCoins,
+  Coins,
+  SkipForward,
   Heart,
   ListFilter,
   MoreHorizontal,
@@ -61,7 +63,7 @@ import { DataTable, type DataTableColumn, type DataTableRow } from "@/components
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { GeneralGiftDialog, RecurrenceDialog, RecurrenceEndDialog, type GiftDefaults } from "@/components/fundraising/giving-dialogs";
+import { GeneralGiftDialog, RecurrenceDialog, RecurrenceEndDialog, RecurrenceTermsDialog, type GiftDefaults } from "@/components/fundraising/giving-dialogs";
 import { formatCents } from "@/lib/fundraising";
 import { joinParts } from "@/lib/social/join";
 import { dayDate } from "@/lib/ministry-ledger";
@@ -100,6 +102,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
   const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
   const [creating, setCreating] = React.useState(false), [ending, setEnding] = React.useState<RecurrenceSchedule | null>(null);
   const [changing, setChanging] = React.useState<RecurrenceSchedule | null>(null), [recording, setRecording] = React.useState<GiftDefaults | null>(null);
+  const [terms, setTerms] = React.useState<RecurrenceSchedule | null>(null), [skipping, setSkipping] = React.useState<{ recurrenceId: string; dueOn: string } | null>(null);
   useCreateIntent("recurring", () => setCreating(true));
   const endpoint = `/api/workspaces/${tenantId}/giving/recurrences`;
   const summary = React.useMemo(() => recurrenceSummary(list), [list]);
@@ -129,6 +132,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- donor and getStatus read the same list, names and summary
   }, [list, names, query, statusFilter, summary]);
   const expected = list.occurrences.filter((occurrence) => occurrence.status === "expected");
+  const skipped = list.occurrences.filter((occurrence) => occurrence.status === "skipped").reverse();
   const schedules = new Map(list.schedules.map((schedule) => [schedule.id, schedule]));
   const totals = {
     active: list.schedules.filter((schedule) => recurrenceActive(schedule, today)).length,
@@ -197,6 +201,10 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                   <HandCoins />
                   {t("recordGift")}
                 </DropdownMenuItem>
+                <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setTerms(schedule)}>
+                  <Coins />
+                  {t("recurring.terms")}
+                </DropdownMenuItem>
                 <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setChanging(schedule)}>
                   <CalendarClock />
                   {t("recurring.endChange")}
@@ -212,6 +220,11 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
       },
     };
   });
+
+  const skipMenu = (name: string, due: { recurrenceId: string; dueOn: string }) => <DropdownMenu>
+    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="size-11 lg:size-9" aria-label={t("recurring.moreFor", { name, date: day(due.dueOn) })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-44"><DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setSkipping(due)}><SkipForward aria-hidden="true" />{t("recurring.skip")}</DropdownMenuItem></DropdownMenuContent>
+  </DropdownMenu>;
 
   const add = <Button className="max-lg:min-h-11" onClick={() => setCreating(true)}><Plus />{t("recurring.add")}</Button>;
 
@@ -360,6 +373,10 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                                 <HandCoins aria-hidden="true" />
                                 {t("recordGift")}
                               </DropdownMenuItem>
+                              <DropdownMenuItem className="min-h-11" onSelect={() => setTerms(schedule)}>
+                                <Coins aria-hidden="true" />
+                                {t("recurring.terms")}
+                              </DropdownMenuItem>
                               <DropdownMenuItem className="min-h-11" onSelect={() => setChanging(schedule)}>
                                 <CalendarClock aria-hidden="true" />
                                 {t("recurring.endChange")}
@@ -406,12 +423,13 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                         <ItemTitle className={recordTitle}>{name}</ItemTitle>
                         <ItemDescription className={recordDetail}>{t("recurring.dueLine", { date: day(due.dueOn), amount: formatCents(schedule.amountCents, schedule.currency, locale) })}</ItemDescription>
                       </ItemContent>
-                      <ItemActions className="shrink-0">
+                      <ItemActions className="shrink-0 gap-1">
                         <Button size="sm" variant="outline" className="min-h-11" aria-label={t("recurring.recordFor", { name, date: day(due.dueOn) })}
                           onClick={() => record(schedule, due)}>
                           <HandCoins aria-hidden="true" />
                           {t("recordGift")}
                         </Button>
+                        {skipMenu(name, due)}
                       </ItemActions>
                     </Item>
                   </div>
@@ -436,11 +454,14 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                       <p className="truncate text-sm font-medium">{donor(schedule)}</p>
                       <p className="text-muted-foreground text-xs">{t("recurring.dueLine", { date: day(due.dueOn), amount: formatCents(schedule.amountCents, schedule.currency, locale) })}</p>
                     </div>
-                    <Button size="sm" variant="outline" className="max-lg:min-h-11" aria-label={t("recurring.recordFor", { name: donor(schedule), date: day(due.dueOn) })}
-                      onClick={() => record(schedule, due)}>
-                      <HandCoins />
-                      {t("recordGift")}
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button size="sm" variant="outline" className="max-lg:min-h-11" aria-label={t("recurring.recordFor", { name: donor(schedule), date: day(due.dueOn) })}
+                        onClick={() => record(schedule, due)}>
+                        <HandCoins />
+                        {t("recordGift")}
+                      </Button>
+                      {skipMenu(donor(schedule), due)}
+                    </div>
                   </li>
                 );
               })}
@@ -452,6 +473,25 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
       <RecurrenceDialog endpoint={endpoint} tenantId={tenantId} open={creating} onOpenChange={setCreating} onSaved={refresh} />
       {changing && <RecurrenceEndDialog key={changing.id} endpoint={`${endpoint}/${changing.id}`} endsOn={changing.endsOn} open
         onOpenChange={(value) => { if (!value) setChanging(null); }} onSaved={() => { setChanging(null); refresh(); }} />}
+      {skipped.length > 0 && <section className="flex flex-col gap-1" data-recurring-skipped="" aria-label={t("recurring.skippedTitle")}>
+        <h2 className="text-muted-foreground flex min-h-11 items-center border-t border-[var(--hv-row-line)] text-[13px] font-[550]">{t("recurring.skippedTitle")}</h2>
+        <ul className="flex flex-col divide-y divide-[var(--hv-row-line)]">
+          {skipped.map((due) => <li key={`${due.recurrenceId}:${due.dueOn}`} className="py-2" data-skipped-row={due.dueOn}>
+            <p className="truncate text-sm font-medium">{donor(schedules.get(due.recurrenceId)!)}</p>
+            <p className="text-muted-foreground text-xs">{t("recurring.skippedLine", { date: day(due.dueOn), name: due.skippedBy ?? t("recurring.formerStaff"), on: day(due.skippedAt!.slice(0, 10)) })}</p>
+          </li>)}
+        </ul>
+      </section>}
+      {terms && <RecurrenceTermsDialog key={terms.id} endpoint={`${endpoint}/${terms.id}`} amountCents={terms.amountCents} currency={terms.currency} frequency={terms.frequency} open
+        onOpenChange={(value) => { if (!value) setTerms(null); }} onSaved={() => { setTerms(null); refresh(); }} />}
+      <ConfirmDialog open={skipping !== null} onOpenChange={(value) => { if (!value) setSkipping(null); }} title={t("recurring.skipTitle")} description={t("recurring.skipDescription")}
+        confirmLabel={t("recurring.skip")} cancelLabel={t("cancel")} busyLabel={t("recurring.skipping")} failedLabel={t("recurring.skipFailed")}
+        onConfirm={async () => {
+          if (!skipping) return;
+          const result = await request(`${endpoint}/${skipping.recurrenceId}`, { method: "POST", body: { dueOn: skipping.dueOn } });
+          if (!result.ok) return result.error;
+          setSkipping(null); refresh();
+        }} />
       {recording && <GeneralGiftDialog key={JSON.stringify(recording)} endpoint={`/api/workspaces/${tenantId}/giving`} tenantId={tenantId} campaigns={campaigns} defaults={recording} open
         onOpenChange={(value) => { if (!value) setRecording(null); }} onSaved={() => { setRecording(null); refresh(); }} />}
       <ConfirmDialog open={ending !== null} onOpenChange={(value) => { if (!value) setEnding(null); }} title={t("recurring.endTitle")} description={t("recurring.endDescription")}

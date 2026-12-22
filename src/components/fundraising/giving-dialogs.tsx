@@ -696,6 +696,24 @@ export function RecurrenceEndDialog({ endpoint, open, onOpenChange, endsOn, onSa
   </FormDialog>;
 }
 
+/** Change a recurring gift's amount or how often; a started schedule keeps its history and a new one begins at its next due date. */
+export function RecurrenceTermsDialog({ endpoint, open, onOpenChange, amountCents, currency, frequency, onSaved }: Common & { amountCents: string; currency: string; frequency: string; onSaved: () => void }) {
+  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
+  return <FormDialog open={open} onOpenChange={onOpenChange} title={t("recurring.termsTitle")} submitLabel={t("recurring.save")} busyLabel={f("saving")}
+    onSubmit={async (form) => {
+      const next = parseCents(String(form.get("amount") ?? ""));
+      if (!next) return f("invalidAmount");
+      const result = await request(endpoint, { method: "PATCH", body: { amountCents: next, frequency: form.get("frequency") } });
+      if (!result.ok) return result.error;
+      onSaved(); return null;
+    }}>
+    <FieldGroup className="grid sm:grid-cols-2">
+      <AmountField name="amount" label={f("fields.amount")} currency={currency} defaultValue={(Number(BigInt(amountCents)) / 100).toFixed(2)} />
+      <OptionField name="frequency" label={t("fields.frequency")} defaultValue={frequency} options={recurrenceFrequencies.map((value) => ({ value, label: t(`recurring.frequencies.${value}`) }))} />
+    </FieldGroup>
+  </FormDialog>;
+}
+
 /** Router refresh helper shared by the dialogs' callers. */
 export function useRefresh() { const router = useRouter(); return () => router.refresh(); }
 

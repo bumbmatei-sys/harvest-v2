@@ -130,6 +130,16 @@ test("Events on unified phone: rows with tile, search, chips, views behind â€¢â€
   await expect(page).toHaveURL(new RegExp(`/events/new\\?from=${pastId}$`));
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Harvest supper");
 
+  // A draft that was never published can be deleted from its menu.
+  await page.goto(`/workspaces/${tenant}/events?filter=drafts`);
+  await expect(main.locator("[data-events-phone-rows]")).toBeVisible();
+  await main.locator('[data-event-row="Youth night"]').getByRole("link").click();
+  await page.getByRole("button", { name: "Event actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete draft" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete draft" }).click();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/events$`));
+  await expect(main.locator('[data-event-row="Youth night"]')).toHaveCount(0);
+
   // Desktop stays unchanged.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/workspaces/${tenant}/events`);

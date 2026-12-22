@@ -90,6 +90,16 @@ export async function transitionEvent(db: Database, user: string, tenantId: stri
   const { action, ...input } = z.object({ action: z.enum(["publish", "cancel"]), version: version.min(1) }).strict().parse(raw);
   return resultData(await operate<EventRecord>(db, user, tenantId, id, action, input));
 }
+/** Delete a draft that was never published and has no replies (public.events_delete_draft decides, for managers only). */
+export async function deleteDraftEvent(db: Database, user: string, tenantId: string, id: string) {
+  if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));
+  const tenant = uuid.parse(tenantId), event = uuid.parse(id);
+  const outcome = await withEventActor(db, user, tenant, async (tx) =>
+    (await tx.execute<{ result: string }>(sql`select public.events_delete_draft(${tenant}::uuid, ${event}::uuid) as result`)).rows[0].result);
+  if (outcome === "ok") return { id: event };
+  if (outcome === "not_found") throw new AccessError(404, message("Errors.communityNotFound"));
+  throw new AccessError(409, message(outcome === "cover" ? "Events.deleteBlockedCover" : "Events.deleteBlocked"));
+}
 export async function setEventPlacement(db: Database, user: string, tenantId: string, id: string, communityId: string, linked: boolean) {
   const target = uuid.safeParse(communityId);
   if (!target.success) throw new AccessError(404, message("Errors.communityNotFound"));

@@ -96,6 +96,10 @@ export const eventCases = areaCases<Records>("/events", [
     }),
   },
   {
+    path: event, method: "DELETE", ...manage, tables: stateTables,
+    prepare: async (fixture) => ({ params: { eventId: (await makeDraftEvent(fixture, local)).eventId } }),
+  },
+  {
     path: event + "/calendar", method: "GET", ...manage, staff: ["owner", "admin", "member", "viewer"],
     prepare: own, foreign: otherEvent, verify: showsEvent,
   },
