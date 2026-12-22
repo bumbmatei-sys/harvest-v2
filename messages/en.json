@@ -6689,7 +6689,9 @@
       "publicBranding": "Public branding",
       "visibleSections": "Visible sections",
       "ministryId": "Ministry ID",
-      "discovery": "Discovery"
+      "discovery": "Discovery",
+      "websiteNotHttps": "The address must start with https://.",
+      "websiteInvalid": "Enter a valid address without spaces or sign-in details."
     },
     "appearance": {
       "mode": "Mode",
@@ -15676,7 +15678,7 @@
   "AccountScreens": {
     "back": "Back",
     "preferences": {
-      "title": "Preferences",
+      "title": "Settings",
       "groupSettings": "Settings",
       "groupData": "Your data",
       "groupAccount": "Account",

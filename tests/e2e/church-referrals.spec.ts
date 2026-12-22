@@ -226,6 +226,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     await page.setViewportSize({ width: 390, height: 844 });
     await bPage.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${baseA}/connect/referrals`);
+    await expect(page.locator('[data-layout="cards"]').first()).toBeVisible();
     await audit(page, "referrals-390-sent", true);
     await page.locator("[data-refer-church-open]").click();
     await refer.locator(`[data-referral-church="${hope}"]`).click();
@@ -241,6 +242,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     await page.keyboard.press("Escape");
     await expect(refer).toHaveCount(0);
     await bPage.goto(`${baseB}/connect/referrals`);
+    await expect(bPage.locator('[data-layout="cards"]').first()).toBeVisible();
     await audit(bPage, "inbox-390", true);
     await bPage.goto(`${baseB}/connect/referrals/${acceptId}`);
     await expect(bPage.locator(`[data-referral-detail="${acceptId}"]`)).toBeVisible();
