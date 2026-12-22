@@ -1,14 +1,19 @@
 import { spawn, type SpawnOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { testDatabase } from "../tests/database";
 import { storageMock } from "../tests/storage-mock";
+import { readFile, writeFile } from "node:fs/promises";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "../src/db/schema";
+import { importBible, readBibleSource } from "./import-bible";
 const productionBuild = process.env.E2E_SERVER === "production";
 if (productionBuild && (process.env.VERCEL_ENV !== undefined || process.env.VERCEL_TARGET_ENV !== undefined)) {
   throw new Error("The E2E production runner requires a local test environment.");
 }
 const database = await testDatabase();
+// The reader and the Home verse read the committed King James text, as a preview does.
+await importBible(drizzle(database.admin, { schema }), JSON.parse(await readFile("data/bible/kjv.manifest.json", "utf8")), await readBibleSource("data/bible/kjv.json.gz"), "preview");
 const storage = await storageMock();
 // Browser tests may simulate a slow database (for loading states) on this disposable DB only.
 if (process.env.HARVEST_E2E_MAILBOX) await writeFile(`${process.env.HARVEST_E2E_MAILBOX}.database`, database.appURL, { mode: 0o600 });

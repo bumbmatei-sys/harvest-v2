@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq, sql } from "drizzle-orm";
@@ -27,6 +28,8 @@ const bibleManifest = z.object({
   licenseReview: z.object({
     reference: label,
     globalPublicationApproved: z.boolean(),
+    /** Development, CI, preview and staging only, while global publication is still pending. */
+    previewPublicationApproved: z.boolean().optional(),
   }),
 });
 
@@ -46,9 +49,18 @@ const bundle = z.object({
     .refine((books) => new Set(books.map(({ code }) => code)).size === books.length, "Duplicate book code"),
 });
 
-export async function importBible(db: Database, metadata: unknown, source: Buffer, publish = false) {
+/** The normalized text of a local edition file, unpacked when it is gzipped. The manifest's digest is of this text. */
+export async function readBibleSource(path: string) {
+  const bytes = await readFile(path);
+  return path.endsWith(".gz") ? gunzipSync(bytes) : bytes;
+}
+
+export async function importBible(db: Database, metadata: unknown, source: Buffer, publish: boolean | "preview" = false) {
   const { language, licenseReview, ...version } = bibleManifest.parse(metadata);
-  if (publish && !licenseReview.globalPublicationApproved) throw new Error("Global publication requires a recorded licence review.");
+  if (publish === "preview") {
+    if (!licenseReview.previewPublicationApproved) throw new Error("Preview publication requires a recorded licence review.");
+    if (process.env.HARVEST_ENV === "production" || process.env.VERCEL_ENV === "production") throw new Error("Preview publication is not allowed in production.");
+  } else if (publish && !licenseReview.globalPublicationApproved) throw new Error("Global publication requires a recorded licence review.");
   if (createHash("sha256").update(source).digest("hex") !== version.sourceSha256) {
     throw new Error("File digest differs from the reviewed manifest.");
   }
@@ -90,15 +102,15 @@ export async function importBible(db: Database, metadata: unknown, source: Buffe
 
 async function main() {
   const [manifestPath, sourcePath, flag, ...rest] = process.argv.slice(2);
-  if (!manifestPath || !sourcePath || (flag && flag !== "--publish") || rest.length) {
-    throw new Error("Usage: npx tsx scripts/import-bible.ts <manifest.json> <local-text.json> [--publish]");
+  if (!manifestPath || !sourcePath || (flag && flag !== "--publish" && flag !== "--publish-preview") || rest.length) {
+    throw new Error("Usage: npx tsx scripts/import-bible.ts <manifest.json> <local-text.json[.gz]> [--publish | --publish-preview]");
   }
   const connectionString = process.env.DATABASE_URL_UNPOOLED;
   if (!connectionString) throw new Error("Set DATABASE_URL_UNPOOLED to the migration-owner connection.");
-  const [manifest, source] = await Promise.all([readFile(manifestPath, "utf8"), readFile(sourcePath)]);
+  const [manifest, source] = await Promise.all([readFile(manifestPath, "utf8"), readBibleSource(sourcePath)]);
   const pool = new Pool({ connectionString, max: 1 });
   try {
-    const { code, status } = await importBible(drizzle(pool, { schema }), JSON.parse(manifest), source, flag === "--publish");
+    const { code, status } = await importBible(drizzle(pool, { schema }), JSON.parse(manifest), source, flag === "--publish-preview" ? "preview" : flag === "--publish");
     console.log(`Bible version ${code} is ${status}.`);
   } finally {
     await pool.end();

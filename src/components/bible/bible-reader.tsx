@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ChapterText } from "./chapter-text";
+import { BibleLoadError } from "./load-error";
 import { onPage, ReaderToolbar } from "./reader-toolbar";
 import { ReaderSettingsSheet } from "./reader-settings";
 import { VerseActions } from "./verse-actions";
@@ -50,7 +51,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const [current, setCurrent] = useState<ChapterRef | null>(null);
   const [selected, setSelected] = useState<{ ref: ChapterRef; verse: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [ended, setEnded] = useState(false);
+  const [ended, setEnded] = useState(false), [failed, setFailed] = useState(false);
   const end = useRef<HTMLDivElement>(null), loading = useRef(false), touch = useRef<{ x: number; y: number } | null>(null);
   const verseParam = Number(params.get("verse")) || null;
 
@@ -85,9 +86,9 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     let live = true;
     void load(start.ref).then((first) => {
       if (!live) return;
-      setLoaded([first]); setCurrent(start.ref); setEnded(false); setSelected(null);
+      setFailed(false); setLoaded([first]); setCurrent(start.ref); setEnded(false); setSelected(null);
       void client.personal.saveLastPosition({ version: start.version, ...start.ref, ...(verseParam ? { verse: verseParam } : {}) });
-    });
+    }, () => { if (live) { setFailed(true); setLoaded([]); setCurrent(start.ref); } });
     return () => { live = false; };
   }, [start, load, client, verseParam]);
 
@@ -110,8 +111,10 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     const observer = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting || loading.current || !last.chapter?.next) return;
       loading.current = true;
-      const next = await load(last.chapter.next);
+      // A failed read leaves the text as it is; reaching the end again asks once more.
+      const next = await load(last.chapter.next).catch(() => null);
       loading.current = false;
+      if (!next) return;
       if (next.chapter) setLoaded((items) => items.some((item) => sameChapter(item.ref, next.ref)) ? items : [...items, next]);
       else setEnded(true);
     }, { rootMargin: "0px 0px 600px 0px" });
@@ -187,7 +190,8 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     <div aria-hidden="true" className="h-16 lg:hidden" />
     <h1 className="sr-only">{label || t("title")}</h1>
     <article className="mx-auto max-w-[40rem] pb-6 break-words" style={style} {...swipe} data-reader-text="">
-      {!loaded.length ? <div className="space-y-4" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
+      {failed ? <BibleLoadError onRetry={() => { setFailed(false); setStart((value) => value && { ...value }); }} />
+        : !loaded.length ? <div className="space-y-4" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
         : loaded.map((item) => item.chapter
           ? <ChapterText key={chapterKey(item.ref)} chapter={item.chapter} saved={item.saved} title={formatReference(item.ref)}
             selected={selected && sameChapter(selected.ref, item.ref) ? selected.verse : null} onVerse={(verse) => setSelected({ ref: item.ref, verse })} />
