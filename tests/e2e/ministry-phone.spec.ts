@@ -146,9 +146,9 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       for (const name of ["Autumn Welcome", "City outreach"]) await expect(phone.locator(`[data-campaign-card="${name}"]`)).toContainText(/ · /);
       await audit(phone, `campaigns-${width}`, true);
     }
-    await phone.getByRole("searchbox", { name: "Search campaigns" }).fill("city");
+    await phone.getByRole("searchbox", { name: "Search projects…" }).fill("city");
     await expect(phone.locator("[data-campaign-card]")).toHaveCount(1);
-    await phone.getByRole("searchbox", { name: "Search campaigns" }).fill("");
+    await phone.getByRole("searchbox", { name: "Search projects…" }).fill("");
     await phone.getByRole("navigation", { name: "Show campaigns" }).getByRole("button", { name: "Active" }).click();
     await expect(phone.locator("[data-campaign-card]")).toHaveCount(0);
     await phone.getByRole("navigation", { name: "Show campaigns" }).getByRole("button", { name: "All" }).click();
