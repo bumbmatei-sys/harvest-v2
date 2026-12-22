@@ -33,11 +33,15 @@ async function get<T>(url: string, signal: AbortSignal, etag?: string): Promise<
  * Polling follows the acceptance record: If-None-Match with the last ETag, the previous data is reused on 304, Retry-After is respected, and polling
  * pauses while the screen is hidden. Polling never shows a loading state and never replays the entrance.
  */
-export function useAnalytics(tenantId: string, range: { from: string; to: string }, timezone: string, scope: Scope): AnalyticsData {
-  const [data, setData] = useState<Omit<AnalyticsData, "retry">>({ status: "loading", reloading: false, report: null, previous: null, series: {}, accounts: [] });
+export function useAnalytics(tenantId: string, range: { from: string; to: string }, timezone: string, scope: Scope,
+  /** Read by the server for the first paint; loaded again here in the browser's time zone. */
+  first?: { report: AnalyticsReport | null; previous: Summary | null; series: AnalyticsData["series"] } | null): AnalyticsData {
+  const [data, setData] = useState<Omit<AnalyticsData, "retry">>(() => first?.report
+    ? { status: "ready", reloading: false, report: first.report, previous: first.previous, series: first.series, accounts: first.report.accounts }
+    : { status: "loading", reloading: false, report: null, previous: null, series: {}, accounts: [] });
   const [version, setVersion] = useState(0);
   const etag = useRef<{ key: string; value: string } | null>(null);
-  const accountsRef = useRef<AccountReport[]>([]);
+  const accountsRef = useRef<AccountReport[]>(first?.report?.accounts ?? []);
   const scopeKey = scope.kind === "all" ? "all" : scope.kind === "platform" ? `p:${scope.platform}` : `a:${scope.id}`;
   const rangeKey = `${range.from}:${range.to}`;
 

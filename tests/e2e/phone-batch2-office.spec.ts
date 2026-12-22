@@ -93,7 +93,8 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     // Reports: on unified phone, flat summary rows, period chip row, and CSV exports in ••• sheet; legacy phone keeps period button, scope badge, More menu, and paired stat cards.
     await page.goto(`${root}/crm/reports`);
     if (unifiedNavOn) {
-      const unified = main.locator("[data-reports-unified]");
+      await main.locator('[data-report-row="overview"] button').click();
+      const unified = page.locator("[data-reports-unified]");
       await expect(unified).toBeVisible();
       const chips = unified.getByRole("navigation", { name: "Reporting period" });
       await expect(chips.getByRole("button")).toHaveText(["7 days", "30 days", "90 days", "This month", "Last month"]);
@@ -104,10 +105,10 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
       expect(second.y).toBeGreaterThan(first.y);
       await checkScreen(page, "reports");
       if (full) {
-        await main.locator("[data-phone-more]").click();
-        const dialog = page.getByRole("dialog");
-        await expect(dialog.getByRole("link")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
-        await checkScreen(page, "reports-more", { scope: "[role=dialog]", axe: false });
+        await page.locator("[data-report-detail]").getByRole("button", { name: "More actions" }).click();
+        const dialog = page.getByRole("menu");
+        await expect(dialog.getByRole("menuitem")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
+        await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
         await page.keyboard.press("Escape");
         await chips.getByRole("button", { name: "7 days" }).click();
         await expect(unified).toHaveAttribute("data-period", "last7");
@@ -157,11 +158,49 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     // The form builder: no breadcrumb; More and the Publish pill in the top bar; the add-question menu in the bottom drawer.
     await page.goto(`${root}/crm/forms/${prayer}`);
     await expect(main.getByRole("navigation", { name: "Breadcrumb" })).toBeHidden();
-    await expect(page.locator("[data-phone-title]")).toHaveText("Form");
+    await expect(page.locator("[data-phone-title]")).toHaveText("");
     const formBar = page.locator("[data-form-phone-bar]");
     await expect(formBar.getByRole("button", { name: "More actions" })).toBeVisible();
     await expect(main.locator("[data-publish]")).toBeHidden();
+    // The founder's 13 Dec decisions: Saved, Undo and Redo in the top bar; the view pills; no response count or Draft label; the end screen in Settings.
+    await expect(formBar.locator("[data-phone-save-status]")).toHaveAttribute("data-phone-save-status", "saved");
+    for (const name of ["Undo", "Redo"]) await expect(formBar.getByRole("button", { name, exact: true })).toBeDisabled();
+    await expect(formBar.locator("[data-published-phone]")).toHaveText("Published");
+    const bar = (await formBar.boundingBox())!;
+    expect(bar.x, `top bar fits at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(bar.x + bar.width, `top bar fits at ${width}`).toBeLessThanOrEqual(width);
+    await expect(main.locator("[data-responses]")).toBeHidden();
+    await expect(main.locator("[data-publication-state]")).toBeHidden();
     await checkScreen(page, "form", { scope: "body" });
+    // The narrowest phone, live and then with unpublished changes (the last width: the edit stays unpublished): the whole top bar stays on screen.
+    if (!full) {
+      const fits = async (state: string) => {
+        const box = (await formBar.boundingBox())!;
+        expect(box.x + box.width, `${state} fits at 320`).toBeLessThanOrEqual(320);
+      };
+      await page.setViewportSize({ width: 320, height: 844 });
+      await fits("Published");
+      const description = main.getByRole("textbox", { name: "Form description" });
+      const before = await description.inputValue();
+      await description.fill(`${before} Updated.`);
+      await expect(formBar.locator("[data-publish-phone]")).toHaveText("Publish changes");
+      await fits("Publish changes");
+      await page.screenshot({ path: `${dir}/b2-form-320-changes.png` });
+      await description.fill(before);
+      await page.setViewportSize({ width, height: 844 });
+    }
+    const views = main.locator("[data-form-views]");
+    await views.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(main.locator('[data-settings-section="end"] input')).toBeVisible();
+    for (const name of ["Add", "Insert name"]) expect((await main.getByRole("button", { name, exact: true }).boundingBox())!.height, `${name} at ${width}`).toBeGreaterThanOrEqual(44);
+    await checkScreen(page, "form-settings", { scope: "body" });
+    await views.getByRole("button", { name: "Build", exact: true }).click();
+    // One row per question: handle, type, •••; no separate "Edit" word, the question itself opens it.
+    const card = main.locator("[data-question-list] > li").first();
+    await expect(card.getByText("Edit", { exact: true })).toHaveCount(0);
+    await card.getByRole("button", { name: /^Actions for/ }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Move up", "Move down", "Delete"]);
+    await page.keyboard.press("Escape");
     if (full) {
       await formBar.getByRole("button", { name: "More actions" }).click();
       await expect(page.getByRole("menuitem")).toHaveText(["Open form", "Copy link", "Unpublish"]);

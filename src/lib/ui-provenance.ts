@@ -21,6 +21,8 @@ export type KitItemRecord = {
 
 const approved = { registryRetrieved: "2026-11-16", installed: "2026-11-16", approvedBy: "founder", approvedOn: "2026-11-16" } as const;
 export const kitProvenance: readonly KitItemRecord[] = [
+  { item: "map-view1", tier: "premium", registryRetrieved: "2026-12-22", installed: "2026-12-22", approvedBy: "founder", approvedOn: "2026-12-22", files: ["src/components/ui/map.tsx"],
+    localChanges: "Kit code from the item's components/ui/map.tsx, trimmed to Map, MapMarker, MarkerContent and zoom MapControls. Removed: the outside basemap styles (the caller passes a style built from our own data), popups, routes, arcs, clusters, tooltips, locate and fullscreen controls. Changed: listeners attached in effects, rotation off, onError when the map cannot start, 44px controls on phones." },
   { ...approved, item: "toast1", tier: "free", files: ["src/components/dev/kit-toast-example.tsx"],
     localChanges: "The kit demo (a button that shows a toast with a description and an Undo action) is kept as the showcase example; copy from the catalogue, no sample date. The sonner wrapper (src/components/ui/sonner.tsx) and helper (src/lib/toast.ts) are Harvest-written, not kit code: theme tokens instead of next-themes, catalogue strings, 44px action target." },
   { ...approved, item: "spinner1", tier: "free", files: ["src/components/dev/kit-spinner-example.tsx"],
@@ -596,6 +598,8 @@ export const adsKitApprovals = {
  * header the tests check) in the PR that actually copies it.
  */
 export const kitApprovals = [
+  { feature: "U06 maps: the church map and the pin screen", approvedOn: "2026-12-22", approvedBy: "founder",
+    items: ["map-view1", "map-view7"], note: "Founder approval of 22 Dec 2026, relayed by the orchestrator: map-view1 (its map component, ui/map.tsx) and map-view7 (the church map's layout). On phones the list sits in the shared drawer over the map; on desktop it is a panel beside the app sidebar. See docs/acceptance/u06.md." },
   { feature: "Start a ministry wizard (launch slice step 2: /workspaces/new)", approvedOn: "2026-12-17", approvedBy: "founder",
     items: ["onboarding-screen3"],
     note: "Founder approval of 17 Dec 2026 of onboarding-screen3 under the kit item approval gate. Free forever: no trial, no card, no billing UI. The item has a kitProvenance row. See docs/ui-sources.md, Start a ministry wizard."},
@@ -773,4 +777,13 @@ export const givingLogoProvenance = {
 export const settingsMembersShadcnSources = {
   file: "src/components/settings/screens/members-screens.tsx",
   pieces: { rows: "SettingsList over ui/item", chips: "ChipRow", roleSelect: "ui/native-select", access: "ui/toggle-group via GrantRows", switch: "ui/switch", invite: "ui/dialog via InviteDialog", manageInvitation: "ui/dialog", confirmations: "ui/alert-dialog via ConfirmDialog", loading: "ui/skeleton" },
+} as const;
+
+/** The phone shell's icons (docs/ui-sources.md, "Rounded phone shell icons"): packages and the one attributed drawing. */
+export const iconProvenance = {
+  file: "src/lib/phone-icons.tsx",
+  approvedBy: "founder",
+  approvedOn: "2026-12-22",
+  packages: [{ name: "@hugeicons/core-free-icons", version: "4.5.1", license: "MIT" }, { name: "@hugeicons/react", version: "1.1.11", license: "MIT" }],
+  attribution: 'Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.',
 } as const;

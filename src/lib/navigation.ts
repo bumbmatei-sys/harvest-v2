@@ -1,4 +1,5 @@
-import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, House, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -13,7 +14,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "modeOperations" | "modePublic" | "modeAssistant"
   | "volunteersRota" | "volunteersTeams" | "volunteersRequests" | "volunteersAvailability"
   | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity" | "phoneYourAccess" | "phoneAnalytics"
-  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createReminder" | "createInvite" | "createQr" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
+  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createReminder" | "createPrayer" | "createNewMessage" | "createPersonal" | "createInvite" | "createQr" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
@@ -340,7 +341,7 @@ export type PhoneTabId = "home" | "people" | "assistant" | "publish" | "store";
  */
 export type PhoneSectionDef = { id: string; label: NavLabelKey; groups: readonly NavGroupId[] };
 export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly PhoneSectionDef[] }[] = [
-  { id: "home", label: "phoneHome", icon: House, sections: [{ id: "overview", label: "overview", groups: ["home"] }, { id: "office", label: "office", groups: ["office"] }, { id: "ministry", label: "workspace", groups: ["workspace"] }] },
+  { id: "home", label: "phoneHome", icon: HomeIcon, sections: [{ id: "overview", label: "overview", groups: ["home"] }, { id: "office", label: "office", groups: ["office"] }, { id: "ministry", label: "workspace", groups: ["workspace"] }] },
   { id: "people", label: "people", icon: UsersRound, sections: [{ id: "crm", label: "crm", groups: ["crm"] }, { id: "connect", label: "connect", groups: ["connect"] }, { id: "giving", label: "giving", groups: ["giving"] }] },
   { id: "assistant", label: "modeAssistant", icon: Sparkles, sections: [{ id: "chat", label: "chat", groups: ["chat"] }] },
   { id: "publish", label: "phonePublish", icon: Send, sections: [{ id: "social", label: "phoneSocial", groups: ["publishing", "discover"] }, { id: "newsletter", label: "newsletter", groups: ["newsletter"] }, { id: "website", label: "website", groups: ["website"] }] },
@@ -353,7 +354,7 @@ export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: Luc
  * opens that page's existing create dialog once; see use-create-intent.ts). Kinds with no create path yet (donation, pledge, fund, coupon,
  * coaching, membership, workshop, volunteer, livestream, spreadsheet, appointment, email, QR and link outside a campaign, single follow-up) stay out.
  */
-export type PhoneCreateGroupId = "office" | "ministry" | "people" | "giving" | "publish" | "store" | "communityPost";
+export type PhoneCreateGroupId = "office" | "ministry" | "people" | "giving" | "publish" | "store" | "communityPost" | "personal";
 /** Prototype order; `tab` is the bottom tab whose group comes first (Home puts Office first). */
 export const phoneCreateGroups: readonly { id: PhoneCreateGroupId; label: NavLabelKey; tab?: PhoneTabId }[] = [
   { id: "office", label: "office", tab: "home" }, { id: "ministry", label: "workspace" }, { id: "people", label: "people", tab: "people" },
@@ -527,9 +528,9 @@ export type FreePageDef = { id: string; label: NavLabelKey; icon: LucideIcon; hr
 export type FreeSectionDef = { id: string; label: NavLabelKey; /** Drawn in the bottom tab's hold menu (prototype: Overview a house, Communities people). */ icon?: LucideIcon; pages: readonly FreePageDef[] };
 export type FreeDiscoverPage = "all" | "community" | "course" | "product";
 export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly FreeSectionDef[] }[] = [
-  { id: "home", label: "phoneHome", icon: House, sections: [
+  { id: "home", label: "phoneHome", icon: HomeIcon, sections: [
     // FA-8: Activity is assembled from the person's own notes, course progress and memberships (`personalActivity`).
-    { id: "overview", label: "overview", icon: House, pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" },
+    { id: "overview", label: "overview", icon: HomeIcon, pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" },
       { id: "activity", label: "phoneActivity", icon: Activity, href: "/account/activity" }] },
     { id: "communities", label: "communities", icon: UsersRound, pages: [{ id: "yours", label: "phoneYours", icon: MessagesSquare, href: "/account/communities" }, { id: "discoverCommunities", label: "discover", icon: Compass, href: "/discover?type=community" }] },
   ] },
@@ -558,7 +559,7 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
 export type FreeRailId = FreeTabId | "communities" | "profile";
 export type FreeRailItem = { id: FreeRailId; label: NavLabelKey; icon: LucideIcon; href: string | null; /** Pinned to the bottom of the rail. */ end?: true };
 export const freeRail: readonly FreeRailItem[] = [
-  { id: "home", label: "phoneHome", icon: House, href: "/account/welcome" },
+  { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
   { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
@@ -592,7 +593,8 @@ export function resolveFreePhoneNavigation({ tab: current, page: currentPage, si
   });
   const tabs = build(false), tab = tabs.find((item) => item.active) ?? null;
   const section = tab?.sections.find((item) => item.active) ?? null;
-  const create = signedIn && options && freeCreateEligible(tab, section, unified) ? freeCreateGroups(options) : [];
+  const create = !signedIn ? [] : unified ? [personalCreateGroup(options?.message), ...freeCreateGroups(options ?? { communities: [] })]
+    : options && freeCreateEligible(tab, section) ? freeCreateGroups(options) : [];
   return { nav: { tabs, tab, section, create, ...(unified ? { pagePills: false as const } : {}), dock: true, landing: section !== null && phoneSectionPage(section) === null, createHere: true }, search: build(true).filter((item) => item.sections.length > 0) };
 }
 
@@ -608,17 +610,30 @@ export function freeTabRow(tab: PhoneTab): PhoneTab {
 }
 
 /**
- * The free app's floating + (founder rule, 18 Dec 2026): only where there is a real create action and the list has items. Today that is a post in a joined
- * community, offered on Home > Communities (its list of joined communities); every other screen has no + (the groups are empty when nothing can be created).
+ * Where the earlier free menu (flag off) shows its +: the main screens, not Home > Communities or Library > Learning (the prototype leaves them out). The unified
+ * menu shows the + on every signed-in screen (founder's navigation reference, 19 Dec 2026): a reminder and a prayer can always be created.
  */
-export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: PhoneSection | null, unified = true): boolean {
+export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: PhoneSection | null): boolean {
   if (!tab || !section) return false;
-  // The earlier menu (flag off): the + on the main screens, not on Home > Communities or Library > Learning (the prototype leaves them out).
-  if (!unified) return section.id !== "communities" && !section.items.some((item) => item.active && item.id === "learning");
-  return section.id === "communities" && section.items.some((item) => item.active && item.id === "yours");
+  // Nor Library > Learning and Resources, Discover's pages or the Bible: the earlier menu never had a + there.
+  return section.id !== "communities" && !section.items.some((item) => item.active && ["learning", "resources", "read", "all", "community", "course", "product"].includes(item.id));
 }
 /** What a free account can create, read by the page (server) from data that already exists: joined communities whose forum lets this person post. */
-export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[] };
+export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[]; /** Communities where a private message can start. */ message?: readonly { slug: string; name: string }[] };
+/**
+ * The personal + sheet's own rows (missing-screens reference, Personal → Create), in its order, each a form over an existing service: a private note, a private
+ * message to a member of one of the person's communities (only when there is one), a private prayer and a personal reminder. Personal event and Bookmark have
+ * nothing to save to yet.
+ */
+export function personalCreateGroup(message: FreeCreateOptions["message"] = []): PhoneCreateGroup {
+  const items: PhoneCreateItem[] = [
+    { id: "personalNote", label: "createNote", icon: NotebookPen, href: "/account/notes", active: false, tone: 3, quick: { kind: "myNote", tenantId: "" } },
+    ...(message.length ? [{ id: "newMessage", label: "createNewMessage" as const, icon: MessageSquareText, href: "/account/connect", active: false, tone: 0 as const, quick: { kind: "message" as const, tenantId: "", communities: message } }] : []),
+    { id: "prayer", label: "createPrayer", icon: HeartHandshake, href: "/account/prayer", active: false, tone: 2, quick: { kind: "prayer", tenantId: "" } },
+    { id: "personalReminder", label: "createReminder", icon: AlarmClock, href: "/account/calendar", active: false, tone: 1, quick: { kind: "myReminder", tenantId: "" } },
+  ];
+  return { id: "personal", label: "createPersonal", items };
+}
 /**
  * The free + sheet's groups. A community post opens that community's forum with its existing composer open on a category the person may post in
  * (`?new=<category>`, the forum's own entry point). One pill per community, named by the community.

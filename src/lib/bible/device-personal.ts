@@ -1,0 +1,68 @@
+/** The person's saved verses, reading settings and position, kept on this device under their own key until the server keeps them. */
+import { bookByCode } from "./books";
+import { bibleDeviceKey, forgetOtherBibleData, type DeviceStorage } from "./device-store";
+import { sameChapter } from "./reference";
+import { normaliseSettings } from "./settings";
+import type { BibleClient, BibleSavedItem, BibleVerse, HighlightColor, LastPosition, ReadingSettings, SavedFilter, VerseRange } from "./types";
+
+type Store = { saved: BibleSavedItem[]; settings: ReadingSettings; last: LastPosition | null };
+const textOf = (verse: BibleVerse) => verse.segments.map((segment) => segment.text).join("");
+const sameRange = (a: VerseRange, b: VerseRange) => sameChapter(a, b) && a.verse === b.verse && (a.endVerse ?? a.verse) === (b.endVerse ?? b.verse);
+
+/** `owner` is the signed-in person's id (null for a visitor): their data has its own key, and other people's keys on this device are deleted. */
+export function createDevicePersonal({ storage, now, owner, getVerses }:
+  { storage: DeviceStorage | null; now: () => Date; owner: string | null; getVerses: BibleClient["getVerses"] }): BibleClient["personal"] {
+  let memory: Store | null = null;
+  const storageKey = bibleDeviceKey(owner);
+  forgetOtherBibleData(owner, storage);
+  const load = (): Store => {
+    if (memory) return memory;
+    let stored: Partial<Store> = {};
+    try { stored = JSON.parse(storage?.getItem(storageKey) ?? "{}") as Partial<Store>; } catch { stored = {}; }
+    memory = { saved: Array.isArray(stored.saved) ? stored.saved : [], settings: normaliseSettings(stored.settings), last: stored.last ?? null };
+    return memory;
+  };
+  const save = (store: Store) => { memory = store; try { storage?.setItem(storageKey, JSON.stringify(store)); } catch { /* memory only */ } };
+  const id = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
+  return {
+    async listSaved(filter: SavedFilter = {}) {
+      const query = filter.query?.trim().toLowerCase() ?? "";
+      const items = [...load().saved].filter((item) => !filter.kinds?.length || filter.kinds.includes(item.kind)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      if (!query) return items;
+      const matches = await Promise.all(items.map(async (item) => {
+        // A search also reads the verse's words; when they cannot be fetched, the reference and the reflection are still searched.
+        const text = (await getVerses(item.version, item.range).catch(() => [])).map(textOf).join(" ");
+        const name = bookByCode(item.range.book)?.name ?? "";
+        return `${name} ${item.range.chapter}:${item.range.verse} ${text} ${item.kind === "reflection" ? item.text : ""}`.toLowerCase().includes(query);
+      }));
+      return items.filter((_, index) => matches[index]);
+    },
+    async listForChapter(version, ref) {
+      return load().saved.filter((item) => item.version === version && sameChapter(item.range, ref));
+    },
+    async addBookmark(version, range) {
+      const store = load(), existing = store.saved.find((item) => item.kind === "bookmark" && item.version === version && sameRange(item.range, range));
+      if (existing && existing.kind === "bookmark") return existing;
+      const item = { id: id(), kind: "bookmark" as const, version, range, createdAt: now().toISOString() };
+      save({ ...store, saved: [...store.saved, item] });
+      return item;
+    },
+    async setHighlight(version, range, color: HighlightColor) {
+      const store = load(), others = store.saved.filter((item) => !(item.kind === "highlight" && item.version === version && sameRange(item.range, range)));
+      const item = { id: id(), kind: "highlight" as const, version, range, color, createdAt: now().toISOString() };
+      save({ ...store, saved: [...others, item] });
+      return item;
+    },
+    async saveReflection(version, range, text, existing) {
+      const store = load(), at = now().toISOString(), before = store.saved.find((item) => item.id === existing && item.kind === "reflection");
+      const item = { id: before?.id ?? id(), kind: "reflection" as const, version, range, text, createdAt: before?.createdAt ?? at, updatedAt: at };
+      save({ ...store, saved: [...store.saved.filter((entry) => entry.id !== item.id), item] });
+      return item;
+    },
+    async remove(target) { const store = load(); save({ ...store, saved: store.saved.filter((item) => item.id !== target) }); },
+    async getSettings() { return load().settings; },
+    async saveSettings(settings) { const store = load(), next = normaliseSettings({ ...store.settings, ...settings }); save({ ...store, settings: next }); return next; },
+    async getLastPosition() { return load().last; },
+    async saveLastPosition(position) { save({ ...load(), last: position }); },
+  };
+}

@@ -33,7 +33,7 @@ export async function CatalogListPage({ params, searchParams, kind }: { params: 
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const db = getDb(), denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const workspace = await getWorkspace(db, session.user.id, tenantId).catch(denied);
-  const items = workspace ? await listCatalog(db, session.user.id, tenantId, null).catch(denied) : null;
+  const items = workspace ? await listCatalog(db, session.user.id, tenantId, null, kind === "all" ? null : kind).catch(denied) : null;
   if (!workspace || !items) return <AccessState />;
   const purchased = (await searchParams)?.view === "purchased", root = `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, v = await getTranslations("ViewPills");
   const views = <ViewPills id={`catalog-views-${kind}`} label={v("catalogLabel")} items={[

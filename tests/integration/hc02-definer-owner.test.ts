@@ -31,7 +31,7 @@ async function seed(name: string, purposes: string[]) {
 }
 
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(["owner-o", "member-o", "owner-p"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
   tenant = (await createWorkspace(fixture.db, "owner-o", "Definer owner")).tenantId;
   other = (await createWorkspace(fixture.db, "owner-p", "Other workspace")).tenantId;
