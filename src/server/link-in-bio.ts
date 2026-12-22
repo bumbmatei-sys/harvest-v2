@@ -88,11 +88,19 @@ async function publicFacts(tx: Transaction, tenantId: string) {
   return new Map(rows.map((item) => [item.field, item.value]));
 }
 
+/** Whether Settings holds a public logo and cover: yes or no from a definer, because a Website collaborator may not read those rows. */
+async function settingsPictures(tx: Transaction, tenantId: string) {
+  const { rows: [row] } = await tx.execute<{ v: { logo: boolean; cover: boolean } }>(sql`select public.bio_settings_pictures(${tenantId}::uuid) as v`);
+  return row.v;
+}
+
 export type MinistryIdentity = {
   handle: string; status: "draft" | "published"; visibility: "public" | "unlisted";
   name: string; bio: string; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null;
+  /** Whether the page shows a picture, its own or the Settings one, also for someone who is not told which file that is. */
+  hasLogo: boolean; hasCover: boolean;
   /** What Settings holds, and which of it this page replaces with its own. */
-  settings: IdentityFacts; overrides: { name: boolean; bio: boolean; socials: boolean; logo: boolean; cover: boolean };
+  settings: IdentityFacts & { hasLogo: boolean; hasCover: boolean }; overrides: { name: boolean; bio: boolean; socials: boolean; logo: boolean; cover: boolean };
 };
 /**
  * A ministry's identity as its page shows it. The facts live in Settings (the ministry profile); the link-in-bio header inherits name, short text,
@@ -106,8 +114,9 @@ export async function ministryIdentity(db: Database, user: string, workspace: st
     const [row] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
     if (!row) return null;
     const parsed = bioDefinitionSchema.safeParse(row.draft), header = parsed.success ? parsed.data : row.draft;
-    const facts = await publicFacts(tx, tenantId);
-    const settings: IdentityFacts = {
+    const facts = await publicFacts(tx, tenantId), pictures = await settingsPictures(tx, tenantId);
+    const settings: MinistryIdentity["settings"] = {
+      hasLogo: pictures.logo, hasCover: pictures.cover,
       name: factText(facts.get("name")), bio: factLine(facts.get("description")), socials: factSocials(facts.get("socialLinks")),
       logoFileId: factText(facts.get("logo")), coverFileId: factText(facts.get("cover")),
     };
@@ -124,6 +133,7 @@ export async function ministryIdentity(db: Database, user: string, workspace: st
       name: overrides.name ? header.name : settings.name ?? "", bio: overrides.bio ? header.bio : settings.bio ?? "",
       socials: overrides.socials ? header.socials : settings.socials,
       logoFileId: row.photoFileId ?? settings.logoFileId, coverFileId: row.coverFileId ?? settings.coverFileId,
+      hasLogo: overrides.logo || pictures.logo, hasCover: overrides.cover || pictures.cover,
     };
   });
 }
@@ -236,7 +246,7 @@ export async function transitionBioPage(db: Database, user: string, workspace: s
       const facts = await publicFacts(tx, tenantId);
       // The page is published if what it will show is complete: its own name and picture, or the ones it follows from Settings.
       const missing = definition.success ? publishIssues({ ...definition.data, name: definition.data.name || factText(facts.get("name")) || "" },
-        { hasPhoto: current.photoFileId !== null || factText(facts.get("logo")) !== null }) : [];
+        { hasPhoto: current.photoFileId !== null || (await settingsPictures(tx, tenantId)).logo }) : [];
       if (missing.includes("photo")) throw new AccessError(400, message("Errors.linkInBioPhotoMissing"));
       if (!definition.success || missing.length || Object.keys(fieldIssues(definition.data)).length) throw new AccessError(400, message("Errors.linkInBioNotReady"));
       await checkReferences(tx, tenantId, definition.data);

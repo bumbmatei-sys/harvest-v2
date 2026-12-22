@@ -1,11 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sql } from "drizzle-orm";
+import { users } from "../../src/db/schema";
 import { bioReservedHandles, emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { blankMinisterProfile } from "../../src/lib/minister-profile";
 import { saveBlogSettings, getBlog } from "../../src/server/blog";
 import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
 import { checkBioHandle, getBioPage, getPublicBio, lookupPublicBio, ministryIdentity, peekBioHandle, saveBioDraft, setBioVisibility, transitionBioPage } from "../../src/server/link-in-bio";
 import { removeMinisterProfile, saveMinisterProfile } from "../../src/server/minister-profile";
+import { changeMemberAccess } from "../../src/server/access";
+import { withTenant } from "../../src/server/tenancy";
+import { putMember } from "../../src/server/workspaces";
 import { bioIsUnlisted, getPersonAddress, publicPerson, setPersonAddress, setPersonWebPage } from "../../src/server/public-address";
 import { testDatabase } from "../database";
 import { seedPeople } from "./social-layer-fixture";
@@ -184,6 +189,32 @@ describe("a published page follows Settings where it stores nothing", () => {
     await saveBioDraft(db(), people.outsider, people.other, { version: await version(people.outsider, people.other), definition });
     await transitionBioPage(db(), people.outsider, people.other, { action: "publish", version: await version(people.outsider, people.other) });
     expect((await page())?.name).toBe("Own Name");
+  });
+});
+
+describe("a Website collaborator, who may not read the Settings pictures", () => {
+  const fact = (field: string, value: unknown) => fixture.admin.query(
+    `insert into ministry_profile_fields (tenant_id, field, value, visibility) values ($1, $2, $3, 'public')
+     on conflict (tenant_id, field) do update set value = excluded.value, visibility = 'public'`, [people.other, field, JSON.stringify(value)]);
+  const editor = "addr-web-editor";
+
+  it("publishes a page whose picture comes from Settings, is told there is one, and still cannot read the row", async () => {
+    await fixture.db.insert(users).values({ id: editor, name: editor, email: `${editor}@example.invalid`, emailVerified: true });
+    await putMember(fixture.db, people.outsider, people.other, `${editor}@example.invalid`, "viewer");
+    await changeMemberAccess(fixture.db, people.outsider, people.other, { userId: editor, role: "collaborator", grants: { website: "manage" } });
+    await fixture.admin.query("update bio_pages set photo_file_id = null, published_photo_file_id = null where tenant_id = $1", [people.other]);
+    await fact("logo", randomUUID());
+    await fact("cover", randomUUID());
+    await transitionBioPage(db(), editor, people.other, { action: "publish", version: await version(editor, people.other) });
+    expect(await ministryIdentity(db(), editor, people.other)).toMatchObject({ hasLogo: true, hasCover: true, logoFileId: null, coverFileId: null, settings: { hasLogo: true, hasCover: true, logoFileId: null } });
+    expect(await ministryIdentity(db(), people.outsider, people.other)).toMatchObject({ hasLogo: true, hasCover: true, logoFileId: expect.any(String) });
+    const seen = await withTenant(db(), editor, people.other, "bio:manage", async (tx) => (await tx.execute(sql`select 1 from ministry_profile_fields where field in ('logo','cover')`)).rows);
+    expect(seen).toEqual([]);
+    // Without a picture anywhere it is still refused.
+    await fixture.admin.query("delete from ministry_profile_fields where tenant_id = $1 and field = 'logo'", [people.other]);
+    await expect(transitionBioPage(db(), editor, people.other, { action: "publish", version: await version(editor, people.other) })).rejects.toMatchObject({ status: 400 });
+    // The answer is for people who edit this page only.
+    await expect(withTenant(db(), people.outsider, people.other, "bio:manage", (tx) => tx.execute(sql`select public.bio_settings_pictures(${people.tenant}::uuid)`))).rejects.toThrow();
   });
 });
 

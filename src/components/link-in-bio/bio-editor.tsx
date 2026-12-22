@@ -136,7 +136,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const galleryUrls = useGalleryUrls(endpoint, galleryIds);
   // The page's own picture, else the one Settings holds.
   const photoSrc = data.photoFileId ? photo.url : settings.logo, coverSrc = data.coverFileId ? banner.url : settings.cover;
-  const hasPhoto = data.photoFileId !== null || settings.logo !== null;
+  const hasPhoto = data.photoFileId !== null || settings.hasLogo;
   const { definition } = fields, issues = fieldIssues(definition), checklist = publishIssues({ ...definition, name: definition.name.trim() || settings.name || "" }, { hasPhoto });
   const tabName = (x: BioDefinition["tabs"][number]) => x.label.trim() || (isLegacyTabId(x.id) ? t(`tabs.${x.id}`) : "");
   const tabOptions = definition.layout === "tabs" ? definition.tabs.map((x, i) => ({ id: x.id, name: tabName(x) || t("tabsEditor.untitled", { position: i + 1 }) })) : null;

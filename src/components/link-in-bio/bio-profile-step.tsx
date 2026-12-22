@@ -25,7 +25,7 @@ function ProfileRow({ title, htmlFor, children }: { title: string; htmlFor?: str
 }
 
 /** What Settings holds for the header, public facts only. A page follows it until it sets its own. */
-export type BioSettingsIdentity = { name: string | null; bio: string | null; socials: BioDefinition["socials"]; logo: string | null; cover: string | null };
+export type BioSettingsIdentity = { name: string | null; bio: string | null; socials: BioDefinition["socials"]; logo: string | null; cover: string | null; /** A picture will show, also where this person may not read the file itself. */ hasLogo: boolean };
 
 const socialKey = (list: BioDefinition["socials"]) => list.map((social) => `${social.network} ${social.url}`).sort().join("\n");
 /** A value equal to the public one in Settings counts as following it, and is kept empty so a change there shows on the page. */
