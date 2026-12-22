@@ -285,8 +285,6 @@
     "phoneNotificationsUnread": "Notifications, {count} unread",
     "createDescriptions": {
       "gift": "Record financial support",
-      "prayer": "Add a personal prayer",
-      "personalReminder": "Set a personal reminder",
       "note": "Capture a thought or conversation",
       "message": "Start a conversation",
       "followUp": "Remember to reconnect",
@@ -459,6 +457,7 @@
     "navNewsletterAnalytics": "Newsletter analytics",
     "createReminder": "Reminder",
     "createPrayer": "Prayer",
+    "createNewMessage": "New message",
     "createPersonal": "Personal",
     "createInvite": "Invite someone",
     "createQr": "QR code"
@@ -16738,6 +16737,8 @@
     "emptyFiltered": "Nothing here"
   },
   "QuickCreate": {
+    "personalNoteOnlyYou": "Personal · Only you",
+    "personalNoteSaved": "Note saved",
     "prayerTitle": "New prayer",
     "prayerFor": "Prayer for",
     "details": "Details",

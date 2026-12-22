@@ -43,17 +43,27 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await page.goto("/account/welcome");
   await openCreate(page);
   const rows = sheet(page).locator("[data-create-kind]");
-  await expect(rows).toHaveCount(2); // Reminder and Prayer; no community to message in yet
-  await expect(sheet(page).locator("[data-create-kind='personalReminder']")).toContainText("Set a personal reminder");
-  await expect(sheet(page).locator("[data-create-kind='prayer']")).toContainText("Add a personal prayer");
+  // Note, Prayer, Reminder; no community to message in yet. No search or descriptions (missing-screens reference).
+  await expect(rows).toHaveText(["Note", "Prayer", "Reminder"]);
+  await expect(sheet(page).getByRole("combobox")).toHaveCount(0);
   await audit(page, "personal-create");
   await page.keyboard.press("Escape");
 
-  // Prayer, added from the + on the Prayer screen: suggested first, saved, and listed without a reload.
+  // A private note saves through the person's notes.
+  await openCreate(page);
+  await rows.filter({ hasText: "Note" }).click();
+  await sheet(page).getByLabel("Title").fill("Synthetic sermon notes");
+  await sheet(page).getByLabel("Note", { exact: true }).fill("Be still.");
+  await audit(page, "personal-create-note");
+  await sheet(page).getByRole("button", { name: "Save note" }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  const saved = await (await page.request.get("/api/account/notes")).json();
+  expect(saved.notes.map((note: { title: string; body: string }) => [note.title, note.body])).toEqual([["Synthetic sermon notes", "Be still."]]);
+
+  // Prayer, added from the + on the Prayer screen: listed first, saved, and listed without a reload.
   await page.goto("/account/prayer");
   await openCreate(page);
   await expect(rows.first()).toHaveAttribute("data-create-kind", "prayer");
-  await expect(rows.first().locator("[data-suggested]")).toBeVisible();
   await rows.first().click();
   await sheet(page).getByLabel("Prayer for").fill("Synthetic outreach");
   await audit(page, "personal-create-prayer");

@@ -12,7 +12,7 @@ import { PhoneCreateMenu } from "./create-menu";
 import { PhoneAppDock, dockPlusClass } from "./app-dock";
 
 /** The row each personal screen suggests first in the + sheet (navigation reference, `create()`): the open tool or dock destination. */
-const suggestedHere: Record<string, readonly string[]> = { connect: ["message"], calendar: ["personalReminder"], prayer: ["prayer"] };
+const suggestedHere: Record<string, readonly string[]> = { connect: ["newMessage"], calendar: ["personalReminder"], prayer: ["prayer"], notes: ["personalNote"] };
 
 /**
  * The personal app\'s phone dock (founder\'s navigation reference): Home, Discover, Connect and the app grid, with the same component as the ministry\'s; the page groups come from the compact navigation model (`resolveCompactPhone`)
@@ -42,5 +42,5 @@ export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?:
     void fetch("/api/account/home-prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids }) }).catch(() => undefined);
   };
   return <PhoneAppDock mode="personal" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
-    create={create.length ? <PhoneCreateMenu groups={create} suggested={suggested} suggestedFirst trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><Plus aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
+    create={create.length ? <PhoneCreateMenu groups={create} suggested={suggested} personal trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><Plus aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
 }
