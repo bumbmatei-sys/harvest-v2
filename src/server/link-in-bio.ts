@@ -8,7 +8,7 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, bioClicks, bioMessages, bioPages, bioPageViews, ministryProfiles, catalogItems, communities } from "../db/schema";
 import { message } from "../i18n/messages";
 import { isBrandTheme } from "../lib/theme-registry";
-import { bioDefinitionSchema, bioHandleSchema, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
+import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttpsUrl, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
   type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock } from "../lib/link-in-bio";
 import type { GivingPublicMethod } from "../lib/ways-to-give";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
@@ -71,20 +71,44 @@ async function project(tx: Transaction, row: typeof bioPages.$inferSelect): Prom
     clicks: Object.fromEntries(counts.map((c) => [c.block, Number(c.clicks)])), pageViews: views.map(({ day, views }) => ({ day, views: suppressSmall(views) })), newMessages: Number(unread?.n ?? 0) };
 }
 
+type IdentityFacts = { name: string | null; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null };
 export type MinistryIdentity = {
-  handle: string; status: "draft" | "published"; visibility: "public" | "unlisted";
-  name: string; bio: string; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null;
+  handle: string; status: "draft" | "published"; visibility: "public" | "unlisted"; bio: string;
+  name: string; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null;
+  /** What Settings holds, and which of it this page replaces with its own. */
+  settings: IdentityFacts; overrides: { name: boolean; socials: boolean; logo: boolean; cover: boolean };
 };
-/** A ministry's public identity, read from the one place that holds it: the link-in-bio page's header. An uploaded picture wins over the one carried
- * over from the older ministry profile. A read that creates nothing; null while there is no page. What visitors see is the published copy (getPublicBio). */
+/**
+ * A ministry's identity as its page shows it. The facts live in Settings (the ministry profile); the link-in-bio header inherits name, logo, cover
+ * and links from them and may replace any of them for this page only. Only facts Settings marks public are inherited, so nothing hidden is shown.
+ * `logoFileId` and `coverFileId` are the page's own file when `overrides` says so, else the Settings file. The short bio belongs to the page.
+ * A read that creates nothing; null while there is no page.
+ */
 export async function ministryIdentity(db: Database, user: string, workspace: string): Promise<MinistryIdentity | null> {
   requireLinkInBioEnabled();
   return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
     const [row] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
     if (!row) return null;
     const parsed = bioDefinitionSchema.safeParse(row.draft), header = parsed.success ? parsed.data : row.draft;
-    return { handle: row.handle, status: row.status, visibility: row.visibility, name: header.name, bio: header.bio, socials: header.socials,
-      logoFileId: row.photoFileId ?? row.profileLogoId, coverFileId: row.coverFileId ?? row.profileCoverId };
+    const { rows } = await tx.execute<{ field: string; value: unknown }>(sql`select field, value from ministry_profile_fields
+      where tenant_id = ${tenantId} and visibility = 'public' and field in ('name','logo','cover','socialLinks')`);
+    const facts = new Map(rows.map((item) => [item.field, item.value]));
+    const text = (field: string) => { const value = facts.get(field); return typeof value === "string" && value.trim() ? value.trim() : null; };
+    const links = facts.get("socialLinks");
+    const settings: IdentityFacts = {
+      name: text("name"), logoFileId: text("logo"), coverFileId: text("cover"),
+      // Settings keeps a label and an address; the page knows a fixed list of networks, so other labels are not inherited.
+      socials: (Array.isArray(links) ? links as { label: string; url: string }[] : []).flatMap((link) => {
+        const network = bioNetworks.find((known) => known === link.label.toLowerCase()), url = safeHttpsUrl(link.url);
+        return network && url ? [{ network, url }] : [];
+      }).filter((social, at, all) => all.findIndex((other) => other.network === social.network) === at).slice(0, bioLimits.socials),
+    };
+    const overrides = { name: header.name.trim() !== "", socials: header.socials.length > 0, logo: row.photoFileId !== null, cover: row.coverFileId !== null };
+    return {
+      handle: row.handle, status: row.status, visibility: row.visibility, bio: header.bio, settings, overrides,
+      name: overrides.name ? header.name : settings.name ?? "", socials: overrides.socials ? header.socials : settings.socials,
+      logoFileId: row.photoFileId ?? settings.logoFileId, coverFileId: row.coverFileId ?? settings.coverFileId,
+    };
   });
 }
 
