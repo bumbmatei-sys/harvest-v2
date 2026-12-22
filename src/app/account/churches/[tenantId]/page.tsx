@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AccountPhoneHeader } from "@/components/account/account-phone-header";
 import { ChurchPage } from "@/components/churches/church-page";
+import { RecordBackLink } from "@/components/crm/record-layout";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { getDb } from "@/db/client";
 import { churchDirectoryListingEnabled } from "@/server/church-directory";
@@ -23,6 +24,7 @@ export default async function Church({ params }: { params: Promise<{ tenantId: s
     <div className="@container mx-auto w-full max-w-4xl" data-account-screen="church">
       <AccountPhoneHeader title={t("title")} backHref="/account/churches" backLabel={screens("back")} />
       <h1 className="sr-only">{t("title")}</h1>
+      <div className="mb-2 max-lg:hidden"><RecordBackLink href="/account/churches" label={screens("back")} /></div>
       <ChurchPage data={data} currentHome={current} />
     </div>
   </DiscoverFrame>;
