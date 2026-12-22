@@ -1,0 +1,16 @@
+{
+  "code": "KJV",
+  "name": "King James Version",
+  "language": { "code": "en", "name": "English" },
+  "licenseName": "Public domain (Crown rights in the United Kingdom)",
+  "licenseUrl": "https://www.cambridge.org/bibles/about/rights-and-permissions",
+  "attributionText": "King James Version, standardized text of 1769. Text courtesy of the CrossWire Bible Society and eBible.org. Printing it in the United Kingdom needs the Crown patentee's permission.",
+  "sourceUrl": "https://ebible.org/Scriptures/eng-kjv2006_usfm.zip",
+  "sourceEdition": "eBible.org eng-kjv2006, source files dated 15 November 2026",
+  "sourceSha256": "d4d6260336987b30fe487325867feec12f153a58904a2f8f391c69f91f96c8fd",
+  "licenseReview": {
+    "reference": "Founder, 22 December 2026: development, CI, preview and staging. Global publication pending (UK Crown rights).",
+    "globalPublicationApproved": false,
+    "previewPublicationApproved": true
+  }
+}

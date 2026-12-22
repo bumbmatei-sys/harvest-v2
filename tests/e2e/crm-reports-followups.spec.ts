@@ -40,15 +40,18 @@ async function api(page: Page, method: "get" | "post" | "put" | "patch", path: s
   return { status: response.status(), body: await response.json().catch(() => ({})) };
 }
 const ready = (page: Page) => async () => { await expect(page.getByTestId("reports-page")).toHaveAttribute("data-ready", "true"); };
-// The unified phone shows the report list first; the report itself (and its ready marker) is inside the opened row.
+// Below 1024px the unified phone shows the report list first; the report is the opened row. Only the hydrated phone screens count here: the server's
+// first paint still draws the wider report until the screen size is known, and a check made on it would not be checking the phone.
 const overviewRow = (page: Page) => page.locator('main [data-report-row="overview"] button');
-const readyOpened = (page: Page) => async () => {
-  if (unifiedNavOn && page.viewportSize()!.width < 1024) {
-    await expect(overviewRow(page).or(page.getByTestId("reports-page")).first()).toBeVisible();
-    if (!(await page.getByTestId("reports-page").isVisible())) await overviewRow(page).click();
-  }
-  await ready(page)();
-};
+const onPhoneList = (page: Page) => unifiedNavOn && page.viewportSize()!.width < 1024;
+async function openReport(page: Page) {
+  if (!onPhoneList(page)) return;
+  const opened = page.locator("[data-reports-unified]");
+  await expect(overviewRow(page).or(opened).first()).toBeVisible();
+  if (!(await opened.isVisible())) await overviewRow(page).click();
+  await expect(opened).toBeVisible();
+}
+const readyOpened = (page: Page) => async () => { await openReport(page); await ready(page)(); };
 
 test("CRM reports follow-ups: time zone, stage movement and export", async ({ page, browser }) => {
   test.setTimeout(600_000);
@@ -113,7 +116,7 @@ test("CRM reports follow-ups: time zone, stage movement and export", async ({ pa
     await page.setViewportSize({ width, height });
     for (const mode of ["light", "dark"] as const) {
       await setMode(page, mode);
-      if (unifiedNavOn && width === 360) await capture(page, `reports-list-owner-${width}-${mode}`, async () => { await expect(overviewRow(page)).toBeVisible(); });
+      if (onPhoneList(page)) await capture(page, `reports-list-owner-${width}-${mode}`, async () => { await expect(overviewRow(page)).toBeVisible(); });
       await capture(page, `reports-owner-${width}-${mode}`, readyOpened(page));
     }
   }

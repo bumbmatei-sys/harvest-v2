@@ -139,7 +139,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
   const chartTotal = page.totals.find((total) => total.currency === chartCurrency);
   const totals = chartTotal && <div data-ledger-totals="" data-ledger-currency={chartTotal.currency}>
     <div className="phone-list:hidden"><LedgerCharts aggregates={page} total={chartTotal} currencies={currencies} ranged={Boolean(filters.from || filters.to)} onCurrency={setCurrency} /></div>
-    <div className="hidden phone-list:block">{!unified && <LedgerPhoneStats aggregates={page} total={chartTotal} />}</div>
+    <div className="hidden phone-list:block [[data-unified-phone]_&]:hidden">{!unified && <LedgerPhoneStats aggregates={page} total={chartTotal} />}</div>
   </div>;
 
   const empty = filtered

@@ -3,7 +3,7 @@
  * (production, Vercel production and Harvest production are all excluded).
  */
 export function e2eDiagnosticsOn(env: Record<string, string | undefined> = process.env) {
-  return env.HARVEST_E2E_MOCK_EMAIL === "1" && env.NODE_ENV !== "production" && env.VERCEL_ENV !== "production" && env.HARVEST_ENV !== "production";
+  return env.HARVEST_E2E_MOCK_EMAIL === "1" && env.NODE_ENV !== "production" && env.VERCEL_ENV !== "production" && env.VERCEL_TARGET_ENV !== "production" && env.HARVEST_ENV !== "production";
 }
 export const e2eReason = (reason: string, env: Record<string, string | undefined> = process.env) => e2eDiagnosticsOn(env) ? { reason } : undefined;
 /** Table, routine and message of a refused statement (no values), or undefined outside the browser-test server. */

@@ -122,7 +122,9 @@ test("giving on phones: Fundraising cards and detail, Ways to give and Recurring
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/giving/recurring`);
   await expect(main.locator("[data-phone-count]")).toHaveText("1 recurring giver");
-  expect(await phoneListOrderProblems(page)).toEqual([]);
+  // With the unified menu a lone "All" chip is not drawn (review of #716): the row appears only once a status is picked from •••. The earlier menu keeps its chips.
+  if (unifiedNavOn) await expect(main.locator('[data-phone-slot="chips"]')).toHaveCount(0);
+  expect(await phoneListOrderProblems(page, { chips: !unifiedNavOn })).toEqual([]);
   await expect(main.locator("[data-recurring-summary]")).toBeHidden();
   await audit(page, "recurring", [390, 360]);
 
