@@ -7,7 +7,7 @@ import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
  */
 export type MapColors = { land: string; water: string; park: string; road: string; roadEdge: string; building: string; label: string; halo: string };
 
-export const mapCredit = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>';
+export const mapCredit = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>';
 
 // Shops, points of interest, house numbers, road shields, arrows and land cover are clutter here (and the first three would need icons).
 const dropped = /^(pois|address_label|roads_oneway|roads_shields|landcover)$/;
@@ -43,6 +43,9 @@ export function streetStyle({ tiles, colors, base, lang }: { tiles: string | und
     layers: drawn,
   };
 }
+
+/** Whether there is a street map to show. Without one the ground is empty, and nobody should place a pin on it by eye. */
+export const hasStreets = (style: StyleSpecification) => "streets" in style.sources;
 
 /** A CSS custom property (it may mix other tokens) as the plain colour the map understands. Browser only. */
 export function themeColor(token: string): string {

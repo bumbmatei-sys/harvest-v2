@@ -52,7 +52,7 @@ async function imported(email: string, fill = false) {
 }
 
 beforeAll(async () => {
-  f = await testDatabase();
+  f = await testDatabase({ migrationOwner: false });
   vi.stubEnv("DATABASE_URL", f.appURL);
   vi.stubEnv("NODE_ENV", "test"); vi.stubEnv("HARVEST_CONNECT_INTAKE", "synthetic"); vi.stubEnv("HARVEST_CONNECT_TEST_KEY", "a".repeat(64));
   await f.db.insert(users).values(["s-owner", "s-admin", "s-member", "s-viewer", "s-foreign"].map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));

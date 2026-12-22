@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ChevronLeft, LocateFixed, MapPin } from "lucide-react";
 
 import { useMapStyle } from "@/components/map/use-map-style";
+import { hasStreets } from "@/lib/map-style";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Map, MapControls, useMap } from "@/components/ui/map";
@@ -51,7 +52,7 @@ export default function PinPicker({ name, address, value, onClose, onSave }: { n
   const style = useMapStyle();
   const [start, setStart] = useState<View | null>(value ? { ...value, zoom: 16 } : null);
   const [view, setView] = useState<View | null>(start), [target, setTarget] = useState<View | null>(null), [chosen, setChosen] = useState(!!value);
-  const [failed, setFailed] = useState(false), [locating, setLocating] = useState(false), [problem, setProblem] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false), [located, setLocated] = useState<Pin | null>(null), [locating, setLocating] = useState(false), [problem, setProblem] = useState<string | null>(null);
   const [place] = useState(() => () => { setProblem(null); setChosen(true); });
   const { city, country } = address;
 
@@ -73,13 +74,19 @@ export default function PinPicker({ name, address, value, onClose, onSave }: { n
     if (!("geolocation" in navigator)) { setProblem(t("locateFailed")); return; }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { setLocating(false); setChosen(true); setTarget({ latitude: coords.latitude, longitude: coords.longitude, zoom: 16 }); },
+      ({ coords }) => {
+        setLocating(false); setChosen(true); setLocated({ latitude: coords.latitude, longitude: coords.longitude });
+        setTarget({ latitude: coords.latitude, longitude: coords.longitude, zoom: 16 });
+      },
       () => { setLocating(false); setProblem(t("locateFailed")); },
       { enableHighAccuracy: true, timeout: 15_000 },
     );
   }
 
-  const close = !!view && view.zoom >= closeEnough;
+  // Without a street map nobody places a pin by eye: only this device's own position can be saved then.
+  const unavailable = failed || (!!style && !hasStreets(style));
+  const chosenPin: Pin | null = unavailable ? located : chosen && view && view.zoom >= closeEnough ? { latitude: view.latitude, longitude: view.longitude } : null;
+  const tooFar = !unavailable && !!view && view.zoom < closeEnough;
   const written = [address.address1, city, country].filter((part) => part.trim()).join(", ");
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -90,19 +97,19 @@ export default function PinPicker({ name, address, value, onClose, onSave }: { n
           <DialogTitle asChild><h1>{name.trim() || t("title")}</h1></DialogTitle>
         </header>
         <div className="relative min-h-0 flex-1">
-          {failed ? <p role="status" className="flex h-full items-center justify-center p-4 text-center text-sm">{t("mapUnavailable")}</p>
+          {unavailable ? <p role="status" className="flex h-full items-center justify-center p-4 text-center text-sm">{t("mapUnavailable")}</p>
             : !style || !start ? <div className="flex h-full items-center justify-center"><Spinner /></div>
             : <Map style={style} onError={() => setFailed(true)} center={[start.longitude, start.latitude]} zoom={start.zoom}>
               <PinEvents target={target} onMove={setView} onPlace={place} />
               <MapControls labels={{ zoomIn: t("zoomIn"), zoomOut: t("zoomOut") }} />
             </Map>}
-          {!failed && start && <MapPin aria-hidden="true" data-center-pin="" className="pointer-events-none absolute top-1/2 left-1/2 size-10 -translate-x-1/2 -translate-y-[92%] fill-primary text-primary-foreground drop-shadow-md" />}
+          {!unavailable && start && <MapPin aria-hidden="true" data-center-pin="" className="pointer-events-none absolute top-1/2 left-1/2 size-10 -translate-x-1/2 -translate-y-[92%] fill-primary text-primary-foreground drop-shadow-md" />}
           {written && <p className="bg-card text-card-foreground pointer-events-none absolute inset-x-3 top-3 rounded-xl border px-3 py-2 text-center text-sm break-words shadow-sm" data-pin-address="">{written}</p>}
         </div>
         <div className="flex flex-col gap-1 p-4">
           {problem && <p role="alert" className="st-note st-danger">{problem}</p>}
-          <Button type="button" className="min-h-12 w-full" disabled={!chosen || !close || failed}
-            onClick={() => view && onSave({ latitude: view.latitude, longitude: view.longitude })}>{view && !close ? t("zoomCloser") : t("save")}</Button>
+          <Button type="button" className="min-h-12 w-full" disabled={!chosenPin}
+            onClick={() => chosenPin && onSave(chosenPin)}>{tooFar ? t("zoomCloser") : t("save")}</Button>
           <button type="button" className="st-textbtn" disabled={locating} onClick={locate}>{locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useMyLocation")}</button>
           {value && <button type="button" className="st-textbtn st-danger" onClick={() => onSave(null)}>{t("remove")}</button>}
         </div>

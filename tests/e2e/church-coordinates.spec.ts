@@ -83,7 +83,7 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(picker(page).locator("input")).toHaveCount(0);
     // A street map read by byte range from our own file, credited in words with no logo or library badge; the credit folds into (i).
     const attribution = picker(page).locator(".maplibregl-ctrl-attrib");
-    await expect(attribution.getByRole("link", { name: "© OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+    await expect(attribution.getByRole("link", { name: "© OpenStreetMap contributors" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
     await expect(attribution).not.toContainText(/MapLibre|Protomaps/);
     await expect(picker(page).locator(".maplibregl-ctrl-logo")).toHaveCount(0);
     await expect(attribution).toHaveClass(/maplibregl-compact-show/);
@@ -132,6 +132,23 @@ for (const scheme of ["light", "dark"] as const) {
     expect(outside).toEqual([]);
   });
 }
+
+test("a tile file that cannot be read shows no empty map to place a pin on", async ({ page }) => {
+  test.setTimeout(90_000);
+  const tenant = await church(page);
+  await page.route("**/map-dev/city.pmtiles", (route) => route.fulfill({ status: 404 }));
+  await openLocation(page, tenant);
+  await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (ok) => ok({ coords: { latitude: 35.89, longitude: 14.5 } } as GeolocationPosition); });
+  await page.getByRole("button", { name: /^Map pin/ }).click();
+  await expect(picker(page).getByText("The map is not available")).toBeVisible();
+  await expect(picker(page).locator(".maplibregl-canvas")).toHaveCount(0);
+  await expect(picker(page).locator("[data-center-pin]")).toHaveCount(0);
+  await expect(save(page)).toBeDisabled();
+  // The device's own position is not a guess: it can still be saved.
+  await picker(page).getByRole("button", { name: "Use my location" }).click();
+  await save(page).click();
+  await expect.poll(() => pinOf(page, tenant)).toEqual([35.89, 14.5]);
+});
 
 test("the device position is asked for only on tap: a refusal leaves the map usable, a position can be saved", async ({ page }) => {
   test.setTimeout(90_000);

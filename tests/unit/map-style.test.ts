@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { streetStyle, type MapColors } from "@/lib/map-style";
+import { hasStreets, streetStyle, type MapColors } from "@/lib/map-style";
 
 const colors = Object.fromEntries(["land", "water", "park", "road", "roadEdge", "building", "label", "halo"].map((name, index) => [name, `rgb(${index}, 1, 2)`])) as MapColors;
 const origin = "https://app.example.test";
@@ -27,5 +27,8 @@ describe("the street map style", () => {
     expect(style.sources).toEqual({});
     expect(style.layers).toHaveLength(1);
     expect(style.glyphs).toBeUndefined();
+    // The pin screen says the map is not available instead of showing this empty ground.
+    expect(hasStreets(style)).toBe(false);
+    expect(hasStreets(streetStyle({ tiles: "/streets.pmtiles", colors, base: origin, lang: "en" }))).toBe(true);
   });
 });
