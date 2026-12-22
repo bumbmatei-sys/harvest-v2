@@ -69,7 +69,7 @@ const reviewedNotExported = {
     account_erase_grants: "user_id",
     account_export_requests: "user_id",
     // Who sent an invitation is staff accountability.
-    volunteer_invitations: "created_by",
+    volunteer_invitations: "created_by invited_member_id",
     email_change_requests: "user_id",
     accounts: "user_id",
     ai_tool_approvals: "requested_by",

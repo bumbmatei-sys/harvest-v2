@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { appendFile } from "node:fs/promises";
-import { and, asc, desc, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { users, volunteerInvitations, volunteerRoles, volunteerSlots, workspaceMembers } from "../db/schema";
@@ -66,9 +66,13 @@ const asLeader = <T>(db: Database, actor: string, workspace: string, run: (tx: T
     return run(tx, tenantId);
   });
 
+/** "Don't invite me again": the invitation is kept and reads like any other, but no mail leaves. */
+const blocked = async (tx: Transaction, tenantId: string, email: string) =>
+  (await tx.execute<{ blocked: boolean }>(sql`select public.serving_mail_blocked(${tenantId}::uuid, ${email}) as blocked`)).rows[0].blocked;
+
 /** Ended invitations keep no address. */
 async function expire(tx: Transaction, tenantId: string) {
-  await tx.update(volunteerInvitations).set({ status: "expired", email: null })
+  await tx.update(volunteerInvitations).set({ status: "expired", email: null, invitedMemberId: null })
     .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.status, "pending"), lte(volunteerInvitations.expiresAt, new Date())));
 }
 
@@ -90,6 +94,7 @@ export async function inviteToServe(db: Database, actor: string, workspace: stri
     const [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.id, input.roleId)));
     if (!role || role.archived || role.campaignId) throw missing();
     let email = input.email;
+    const invitedMemberId = input.userId ?? null;
     if (input.userId) {
       const [member] = await tx.select({ email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
         .where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, input.userId)));
@@ -104,14 +109,16 @@ export async function inviteToServe(db: Database, actor: string, workspace: stri
     }
     await expire(tx, tenantId);
     const [open] = await tx.select().from(volunteerInvitations).where(and(eq(volunteerInvitations.tenantId, tenantId),
-      eq(volunteerInvitations.roleId, role.id), eq(volunteerInvitations.email, email!), eq(volunteerInvitations.status, "pending")));
+      eq(volunteerInvitations.roleId, role.id), eq(volunteerInvitations.email, email!), eq(volunteerInvitations.status, "pending"),
+      // An address a leader typed and a member they picked stay two invitations, so neither answer reveals the other.
+      invitedMemberId ? eq(volunteerInvitations.invitedMemberId, invitedMemberId) : isNull(volunteerInvitations.invitedMemberId)));
     const [row] = open
       ? await tx.update(volunteerInvitations).set({ tokenHash: hash(token), slotIds, expiresAt: expiry(), sendCount: Math.min(SENDS, open.sendCount + 1) })
           .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.id, open.id))).returning({ id: volunteerInvitations.id })
-      : await tx.insert(volunteerInvitations).values({ tenantId, roleId: role.id, slotIds, email, tokenHash: hash(token), expiresAt: expiry(), createdBy: actor, sendCount: 1 })
+      : await tx.insert(volunteerInvitations).values({ tenantId, roleId: role.id, slotIds, email, tokenHash: hash(token), expiresAt: expiry(), createdBy: actor, sendCount: 1, invitedMemberId })
           .returning({ id: volunteerInvitations.id });
     await audit(tx, tenantId, actor, "volunteers.invite", row.id);
-    return { id: row.id, mail: open && open.sendCount >= SENDS ? null : { email: email!, token } };
+    return { id: row.id, mail: (open && open.sendCount >= SENDS) || await blocked(tx, tenantId, email!) ? null : { email: email!, token } };
   });
   await send(db, created.mail, sender);
   return { id: created.id };
@@ -128,12 +135,12 @@ export async function changeServingInvitation(db: Database, actor: string, works
     if (!row) throw missing();
     await audit(tx, tenantId, actor, `volunteers.invite.${action}`, id);
     if (action === "withdraw") {
-      await tx.update(volunteerInvitations).set({ status: "revoked", email: null, respondedAt: new Date() }).where(where);
+      await tx.update(volunteerInvitations).set({ status: "revoked", email: null, invitedMemberId: null, respondedAt: new Date() }).where(where);
       return null;
     }
     if (row.sendCount >= SENDS) throw new AccessError(429, message("Errors.servingInviteLimited"));
     await tx.update(volunteerInvitations).set({ tokenHash: hash(token), expiresAt: expiry(), sendCount: row.sendCount + 1 }).where(where);
-    return { email: row.email!, token };
+    return await blocked(tx, tenantId, row.email!) ? null : { email: row.email!, token };
   });
   await send(db, mail, sender);
   return { ok: true };
@@ -144,12 +151,14 @@ export function listServingInvitations(db: Database, actor: string, workspace: s
   return asLeader(db, actor, workspace, async (tx, tenantId) => {
     const roleId = uuid.parse(role);
     await expire(tx, tenantId);
+    // One of the two is ever set: who accepted, or the member a leader picked.
     const rows = await tx.select({ row: volunteerInvitations, name: users.name }).from(volunteerInvitations)
-      .leftJoin(users, eq(users.id, volunteerInvitations.acceptedBy))
+      .leftJoin(users, eq(users.id, sql`coalesce(${volunteerInvitations.acceptedBy}, ${volunteerInvitations.invitedMemberId})`))
       .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.roleId, roleId)))
       .orderBy(desc(volunteerInvitations.createdAt), asc(volunteerInvitations.id)).limit(100);
     return rows.map(({ row, name }) => ({ id: row.id, createdAt: row.createdAt.toISOString(),
-      ...(row.status === "pending" ? { state: "pending" as const, email: row.email, expiresAt: row.expiresAt.toISOString(), canResend: row.sendCount < SENDS }
+      ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: name ?? "" } : { email: row.email }),
+          expiresAt: row.expiresAt.toISOString(), canResend: row.sendCount < SENDS }
         : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "" } : { state: "notAccepted" as const }) }));
   });
 }
