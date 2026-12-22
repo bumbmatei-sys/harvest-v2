@@ -6185,8 +6185,8 @@
       "remove": "Remove link"
     },
     "task": {
-      "title": "New task from this conversation",
-      "help": "The task is linked to the conversation's person, if there is one.",
+      "title": "New task",
+      "help": "From this conversation. It is linked to the person, if there is one.",
       "saved": "Task added",
       "view": "View"
     },

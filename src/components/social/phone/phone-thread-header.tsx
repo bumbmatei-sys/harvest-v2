@@ -23,7 +23,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { SocialPlatform } from "@/lib/social/platforms";
@@ -50,7 +49,7 @@ export function PhoneThreadHeader({ title, meta, markers, me, assignees, busy, a
         <DropdownMenuTrigger asChild>
           <PhoneRoundButton label={t("actions.label")} disabled={busy} data-testid="thread-actions"><MoreHorizontalIcon aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuContent align="end" className="w-60" sheetTitle={title}>
           <DropdownMenuItem className="min-h-11" onSelect={onRead}>
             {markers.read ? <MailIcon /> : <MailOpenIcon />}
             {markers.read ? t("actions.markUnread") : t("actions.markRead")}
@@ -65,7 +64,7 @@ export function PhoneThreadHeader({ title, meta, markers, me, assignees, busy, a
           </DropdownMenuItem>
           {onLinkPerson && <DropdownMenuItem className="min-h-11" onSelect={onLinkPerson}><UserRoundPlusIcon />{linked ? t("actions.linkedPerson") : t("actions.linkPerson")}</DropdownMenuItem>}
           {onAddTask && <DropdownMenuItem className="min-h-11" onSelect={onAddTask}><ListPlusIcon />{t("actions.addTask")}</DropdownMenuItem>}
-          <DropdownMenuSeparator />
+          {/* No separator: the sheet's rows are already divided. */}
           <DropdownMenuLabel className="flex items-center gap-2"><UserRoundIcon className="size-4" aria-hidden="true" />{t("actions.assign")}</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={markers.assigneeId ?? ""} onValueChange={(value) => onAssign?.(value || null)}>
             <DropdownMenuRadioItem value="" className="min-h-11" data-testid="assign-none">{t("actions.unassigned")}</DropdownMenuRadioItem>

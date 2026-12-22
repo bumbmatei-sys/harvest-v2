@@ -156,9 +156,9 @@ export function InboxThread({ tenantId, canLink = false, canTask = false, api, i
     </div>
     </>}
 
-    {panel === "person" && <LinkPersonDialog tenantId={tenantId} contactId={local.contactId} busy={busy} onClose={() => setPanel(null)}
+    {panel === "person" && <LinkPersonDialog phone={phone} tenantId={tenantId} contactId={local.contactId} busy={busy} onClose={() => setPanel(null)}
       onLink={(contactId) => { setPanel(null); void change({ action: "linkContact", contactId }, { contactId }); }} />}
-    {panel === "task" && <ConversationTaskDialog tenantId={tenantId} me={me} create={createTask} onClose={() => setPanel(null)} />}
+    {panel === "task" && <ConversationTaskDialog phone={phone} tenantId={tenantId} me={me} create={createTask} onClose={() => setPanel(null)} />}
 
     {problem && <div className="p-4"><Alert variant="attention" role="alert" data-testid="thread-problem"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">{t(`thread.problem.${problem}`)}
       {(problem === "expired" || problem === "unhealthy" || problem === "disabled") && <Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false} className="font-medium underline underline-offset-2">{t("manageAccounts")}</Link>}</AlertDescription></Alert></div>}

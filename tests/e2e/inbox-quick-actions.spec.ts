@@ -33,8 +33,13 @@ test("link a person, add a task and undo mark all read", async ({ page }) => {
   await rows.first().click();
   const actions = page.getByTestId("thread-actions");
   await actions.click();
+  await page.waitForTimeout(700);
+  // The ••• sheet is titled with the person's name.
+  await expect(page.locator("[data-sheet-title]")).toContainText("Maria Santos");
+  await page.screenshot({ path: `${dir}/inbox-menu-390.png` });
   await page.getByRole("menuitem", { name: "Link person" }).click();
   const link = page.getByTestId("link-person");
+  await expect(link).toHaveAttribute("data-slot", "phone-sheet");
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${dir}/inbox-link-390.png` });
   await link.getByRole("button", { name: "Choose person" }).click();
