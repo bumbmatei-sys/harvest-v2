@@ -118,6 +118,8 @@ DECLARE actor text := nullif(current_setting('app.user_id', true), ''); plan pub
 BEGIN
   IF public.platform_staff_role(actor) IS NULL THEN RAISE EXCEPTION 'not staff' USING ERRCODE = 'P0001'; END IF;
   IF p_decision IS NULL OR p_decision NOT IN ('approve', 'reject', 'suspend', 'reinstate') THEN RAISE EXCEPTION 'invalid review decision'; END IF;
+  -- Any reviewer may stop a plan at once; only an admin may lift that, as in Discover.
+  IF p_decision = 'reinstate' AND public.platform_staff_role(actor) <> 'admin' THEN RAISE EXCEPTION 'not staff' USING ERRCODE = 'P0001'; END IF;
   PERFORM set_config('app.reading_plans', 'on', true);
   SELECT * INTO plan FROM public.reading_plans r WHERE r.id = p_id FOR UPDATE;
   IF NOT FOUND THEN outcome := 'not_found';
