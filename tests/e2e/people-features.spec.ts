@@ -46,8 +46,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.screenshot({ path: `${dir}/people-features-menu-${width}.png` });
     await page.keyboard.press("Escape");
     // Reports, Tasks and Imports follow the switches.
-    await page.goto(`/workspaces/${tenant}/crm/reports`);
-    const report = page.getByRole("main");
+    await page.goto(`/workspaces/${tenant}/crm/reports${width < 1024 ? "?report=overview" : ""}`);
+    const report = width < 1024 ? page.getByTestId("reports-page").filter({ visible: true }) : page.getByRole("main");
     await expect(report.getByText("Tasks completed").first()).toBeVisible();
     for (const text of ["Deals created", "Pipeline conversion", "Contacts with a deal", "Deals by outcome", "Ministry totals"]) await expect(report.getByText(text, { exact: true })).toHaveCount(0);
     await page.screenshot({ path: `${dir}/people-features-reports-${width}.png` });
