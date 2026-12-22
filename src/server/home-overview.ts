@@ -161,8 +161,8 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
       }
     }
     if (blocks.crmTasks || blocks.campaignTasks || blocks.events) {
-      // Overdue first, then by time; at most five rows on Home (the prototype's card stays short).
-      home.focus = focus.sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.at ?? "").localeCompare(b.at ?? "")).slice(0, schedule ? scheduleLimit : focusLimit);
+      // At most five rows on Home (the prototype's card stays short); the phone Calendar keeps them all.
+      home.focus = schedule ? focus.sort(byDay(timeZone)) : focus.sort(byDay(timeZone)).slice(0, focusLimit);
     }
     return { home, blocks };
   });
@@ -171,7 +171,7 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
     const coming = (await listEvents(db, actor, tenantId, upcomingRange(now.getTime()))).filter((event) => event.status === "published");
     const rows: OverviewFocus[] = coming.map((event) => ({ id: event.id, kind: "event", title: event.title, at: event.startsAt, allDay: false, overdue: false, updatedAt: event.updatedAt,
       href: `/workspaces/${tenantId}/events/${event.id}` }));
-    home.focus = [...(home.focus ?? []), ...rows].sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.at ?? "").localeCompare(b.at ?? "")).slice(0, scheduleLimit);
+    home.focus = [...(home.focus ?? []), ...rows].sort(byDay(home.timeZone));
   }
   if (blocks.notifications) {
     const { items, unread } = await listNotifications(db, actor, tenantId);
@@ -180,5 +180,11 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
   }
   return home;
 }
+
+/** Overdue first, then the day in the ministry's zone, then the time (a campaign task has a day only and leads it). */
+const byDay = (timeZone: string) => {
+  const key = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? row.at : `${dayKey(row.at, timeZone)}T${row.at}`;
+  return (a: OverviewFocus, b: OverviewFocus) => Number(b.overdue) - Number(a.overdue) || key(a).localeCompare(key(b));
+};
 
 const campaignDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;

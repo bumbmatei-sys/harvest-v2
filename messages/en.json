@@ -2085,6 +2085,7 @@
   },
   "CrmReports": {
     "phone": {
+      "searchLabel": "Search reports",
       "overview": "Ministry overview",
       "overviewDetail": "People and activity",
       "givingReport": "Giving report",
@@ -13258,6 +13259,7 @@
     }
   },
   "Ledger": {
+    "byProject": "By project",
     "title": "Income and expenses",
     "moneyIn": "+{amount}",
     "search": "Search entries",

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, CalendarPlus, CalendarSync, ChevronRight, ListPlus, Search, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, CalendarSync, ChevronRight, ListChecks, ListPlus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -56,15 +56,16 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, cale
   }, [open]);
 
   return <>
-    <div data-home-calendar-phone className="flex flex-col space-y-3 lg:hidden">
+    <div data-home-calendar-phone className="flex flex-col lg:hidden">
       <PhoneListHead className="space-y-2.5">
+        <h1 className="sr-only">{t("title")}</h1>
         <div {...phoneListSlot("lead")} className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("searchPlaceholder")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" />
         </div>
         <div {...phoneListSlot("actions")} className="flex items-center gap-1.5">
             <PhoneMoreSheet title={t("title")} actions={[
-              ...kinds.map((kind) => ({ id: kind, label: t(kind), checked: view === kind, onSelect: () => setView(view === kind ? null : kind) })),
+              ...kinds.map((kind) => ({ id: kind, label: t(kind), icon: kind === "events" ? CalendarDays : ListChecks, checked: view === kind, onSelect: () => setView(view === kind ? null : kind) })),
               { id: "add", label: t("addEventLabel"), icon: CalendarPlus, href: addEventHref ?? undefined, hidden: !addEventHref },
               { id: "add-task", label: t("addTaskLabel"), icon: ListPlus, href: addTaskHref ?? undefined, hidden: !addTaskHref },
               { id: "connect", label: t("connect"), icon: CalendarSync, onSelect: () => setOpen(true) },

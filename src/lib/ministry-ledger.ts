@@ -39,6 +39,9 @@ export type LedgerFilters = { type?: LedgerType; from?: string; to?: string; cat
 
 export const LEDGER_PAGE_SIZE = 50;
 
+/** A negative amount with the minus sign (−$800.00) rather than a hyphen, as the phone shows it. */
+export const withMinus = (formatted: string) => formatted.replace(/^-/, "\u2212");
+
 /** Money as it moves: gifts and reversals keep their own sign, expenses go out. */
 export function signedCents(entry: Pick<LedgerEntry, "type" | "amountCents">): string {
   const value = BigInt(entry.amountCents);

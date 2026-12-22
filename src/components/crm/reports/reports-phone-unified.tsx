@@ -29,7 +29,7 @@ import { ReportBarsCard } from "@/components/charts/lazy-charts";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { AppTile } from "@/components/phone-nav/app-dock";
-import { recordChevron, recordDetail, recordList, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
+import { recordChevron, recordDetail, recordList, recordMedia, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
@@ -217,14 +217,14 @@ export function ReportsPhoneUnified({
         <h1 className="sr-only">{t("title")}</h1>
         <div {...phoneListSlot("lead")} className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("phone.search")} placeholder={t("phone.search")} className="min-h-11 ps-9" />
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("phone.searchLabel")} placeholder={t("phone.search")} className="min-h-11 ps-9" />
         </div>
       </div>
       {reports.length === 0 ? <EmptyState icon={Search} size="compact" title={t("phone.noMatch")} /> : (
-        <ul aria-label={t("title")} data-phone-rows="" className={cn(recordList, "pt-2")}>
+        <ul aria-label={t("title")} data-phone-rows="" className={recordList}>
           {reports.map((item) => {
             const inner = <>
-              <ItemMedia><AppTile app={phoneAppPresentation("reports")} className={recordTile} /></ItemMedia>
+              <ItemMedia className={recordMedia}><AppTile app={phoneAppPresentation("reports")} className={recordTile} /></ItemMedia>
               <ItemContent className="min-w-0 gap-0.5">
                 <ItemTitle className={recordTitle}>{item.title}</ItemTitle>
                 <ItemDescription className={recordDetail}>{item.detail}</ItemDescription>
@@ -295,12 +295,12 @@ export function ReportsPhoneUnified({
                           size="sm"
                           className={recordRow}
                         >
-                          <ItemMedia>
+                          <ItemMedia className={recordMedia}>
                             <AppTile app={{ icon: visual.icon, tone: visual.tone }} className={recordTile} />
                           </ItemMedia>
                           <ItemContent className="min-w-0 gap-0.5">
                             <ItemTitle className={recordTitle}>{stat.name}</ItemTitle>
-                            {stat.target && <ItemDescription className="text-xs line-clamp-1">{stat.target}</ItemDescription>}
+                            {stat.target && <ItemDescription className={recordDetail}>{stat.target}</ItemDescription>}
                           </ItemContent>
                           <ItemActions className="shrink-0">
                             {stat.value === null ? (
@@ -339,7 +339,7 @@ export function ReportsPhoneUnified({
                             size="sm"
                             className={cn(recordRow, "relative")}
                           >
-                            <ItemMedia>
+                            <ItemMedia className={recordMedia}>
                               <AppTile app={{ icon: item.icon, tone: item.tone }} className={recordTile} />
                             </ItemMedia>
                             <ItemContent className="min-w-0 gap-0.5">
@@ -354,7 +354,7 @@ export function ReportsPhoneUnified({
                                   {item.title}
                                 </button>
                               </ItemTitle>
-                              <ItemDescription className="text-xs line-clamp-1">{item.description}</ItemDescription>
+                              <ItemDescription className={recordDetail}>{item.description}</ItemDescription>
                             </ItemContent>
                             <ItemActions className="pointer-events-none shrink-0 text-muted-foreground">
                               <ChevronDown className={cn("size-4 transition-transform", isOpen && "rotate-180")} aria-hidden="true" />

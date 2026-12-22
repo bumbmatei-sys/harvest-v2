@@ -67,7 +67,7 @@ test("Reports on unified phone: list of reports, the overview with summary and b
   const list = main.locator("[data-reports-list] [data-report-row]");
   await expect(list).toHaveText([/Ministry overview.*People and activity/, /Giving report.*Income and expenses/, /Project progress.*Active projects/]);
   await audit(page, "reports-list");
-  const search = main.getByRole("searchbox", { name: "Search reports" });
+  const search = main.getByRole("searchbox", { name: "Search reports", exact: true });
   await search.fill("giving");
   await expect(list).toHaveCount(1);
   await search.fill("zzzz-no-match");
