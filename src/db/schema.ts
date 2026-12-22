@@ -3505,6 +3505,8 @@ export const socialInboxItems = pgTable("social_inbox_items", {
   starred: boolean("starred").notNull().default(false),
   snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
   contactId: uuid("contact_id"),
+  // The project (campaign) this conversation belongs to (U03-05).
+  campaignId: uuid("campaign_id"),
   version: integer("version").notNull().default(1),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
@@ -3512,6 +3514,8 @@ export const socialInboxItems = pgTable("social_inbox_items", {
   foreignKey({ name: "social_inbox_item_connection_fk", columns: [t.tenantId, t.connectionId], foreignColumns: [socialConnections.tenantId, socialConnections.id] }),
   foreignKey({ name: "social_inbox_item_assignee_fk", columns: [t.tenantId, t.assigneeId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
   foreignKey({ name: "social_inbox_item_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
+  foreignKey({ name: "social_inbox_item_campaign_fk", columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
+  index("social_inbox_item_campaign_idx").on(t.tenantId, t.campaignId).where(sql`${t.campaignId} is not null`),
   index("social_inbox_item_activity_idx").on(t.tenantId, t.activityAt, t.id),
   // CRM inactivity review (0175): a conversation linked to a person is activity for them.
   index("social_inbox_item_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),

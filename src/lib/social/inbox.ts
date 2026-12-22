@@ -11,7 +11,7 @@ export type InboxAccount = {
 };
 export type InboxItem = {
   id: string; connectionId: string; kind: InboxKind; activityAt: string | null; status: "open" | "done"; assigneeId: string | null; starred: boolean;
-  snoozedUntil: string | null; version: number; contactId: string | null; labelIds: string[]; readInHarvest: boolean; account: InboxAccount;
+  snoozedUntil: string | null; version: number; contactId: string | null; campaignId: string | null; labelIds: string[]; readInHarvest: boolean; account: InboxAccount;
   /** Live from the provider; absent in local metadata search results. */
   title?: string | null; preview?: string | null;
 };
@@ -36,6 +36,7 @@ export type Conversation = {
 export type ItemChange = { action: "read"; value: boolean } | { action: "assign"; assigneeId: string | null } | { action: "status"; value: "open" | "done" } | { action: "star"; value: boolean };
 /** A change the single-item route takes and the bulk route does not. */
 export type LinkContactChange = { action: "linkContact"; contactId: string | null };
+export type LinkProjectChange = { action: "linkProject"; campaignId: string | null };
 export type Hours = { connectionId: string; version: number; timezone: string; hours: { day: number; start: string; end: string }[]; awayTemplate: string | null };
 export type Receipt = { id: string; itemId: string; mode: ReplyMode; state: string; version: number; retryAt: string | null; firstAttemptAt: string | null };
 export type Filters = { folder: InboxFolder; platform?: SocialPlatform; account?: string; kind?: InboxKind; label?: string };
@@ -46,7 +47,7 @@ export const inboxApi = (tenantId: string) => ({
   conversation: (id: string, cursor?: string, signal?: AbortSignal) => cursor
     ? socialRequest<Conversation>(tenantId, `/inbox/items/${id}/conversation`, { method: "POST", body: { cursor }, signal })
     : socialRequest<Conversation>(tenantId, `/inbox/items/${id}/conversation`, { signal }),
-  change: (id: string, version: number, change: ItemChange | LinkContactChange) => socialRequest<{ id: string; version: number }>(tenantId, `/inbox/items/${id}`, { method: "PATCH", body: { version, change } }),
+  change: (id: string, version: number, change: ItemChange | LinkContactChange | LinkProjectChange) => socialRequest<{ id: string; version: number }>(tenantId, `/inbox/items/${id}`, { method: "PATCH", body: { version, change } }),
   /** One change for up to 25 items (the phone's "Mark all read"); each result says whether it applied. */
   bulk: (items: { id: string; version: number }[], change: ItemChange) => socialRequest<{ results: { id: string; version?: number; status: "updated" | "unavailable" | "stale" }[] }>(tenantId, "/inbox/bulk", { method: "POST", body: { items, change } }),
   /** A task made from the conversation; the server links the conversation's person to it. */

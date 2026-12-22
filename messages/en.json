@@ -6176,6 +6176,16 @@
     "noMatches": "No rules match"
   },
   "SocialInbox": {
+    "project": {
+      "title": "Project",
+      "help": "Keep this conversation with the project it belongs to.",
+      "open": "Open project",
+      "choose": "Choose project",
+      "change": "Change project",
+      "remove": "Remove link",
+      "search": "Search projects",
+      "none": "No projects found"
+    },
     "person": {
       "title": "Link a person",
       "help": "Links this conversation to someone in People. Nothing from the conversation is copied.",
@@ -6361,6 +6371,8 @@
     },
     "actions": {
       "linkPerson": "Link person",
+      "linkProject": "Link project",
+      "linkedProject": "Linked project",
       "linkedPerson": "Linked person",
       "addTask": "Add task",
       "label": "Conversation actions",

@@ -1863,6 +1863,13 @@
       "when": 1797932603909,
       "tag": "0276_minister_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1797959801260,
+      "tag": "0298_inbox_project",
+      "breakpoints": true
     }
   ]
 }

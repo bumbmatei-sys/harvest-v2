@@ -2056,3 +2056,7 @@ No new kit item. Link a person and Add task sit in the existing conversation •
 ### Area 4: Inbox quick actions (22 Dec 2026)
 
 No new kit item. Link a person and Add task sit in the existing conversation ••• (phone) and action bar (desktop) and open shadcn `Dialog`s with the existing `RecordPicker` and quick-create `QuickField`. "Mark all read" gets the shared toast with Undo.
+
+### Area 4: link a conversation to a project (22 Dec 2026)
+
+No new kit item. The inbox thread's "Link project" uses the same sheet or dialog panel and `RecordPicker` as "Link person".
