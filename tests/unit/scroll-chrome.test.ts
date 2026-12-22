@@ -43,6 +43,11 @@ describe("phone scroll chrome", () => {
     expect(nextChrome(up, { y: 300, max: 2400 }).hidden).toBe(true);
     expect(nextChrome(hidden, { y: 600, max: 2400 }).hidden).toBe(false);
   });
+  it("after a reset, where the page is put is only the starting point; scrolling counts from there", () => {
+    const back = nextChrome({ hidden: false, anchor: 0, fresh: true }, { y: 652, max: 2000 });
+    expect(back).toMatchObject({ hidden: false, anchor: 652 });
+    expect(nextChrome(back, { y: 700, max: 2000 }).hidden).toBe(true);
+  });
   it("a page too short to scroll past the edges never hides", () => {
     expect(run([0, 3, 6], 6).hidden).toBe(false);
   });

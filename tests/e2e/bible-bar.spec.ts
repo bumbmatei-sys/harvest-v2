@@ -57,3 +57,77 @@ for (const width of [390, 320]) {
     await expect(html).not.toHaveAttribute("data-chrome-hidden");
   });
 }
+
+test("coming back to a scrolled chapter, or opening a verse, shows the bar until someone scrolls", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const html = page.locator("html"), cdp = await page.context().newCDPSession(page);
+  const shownThenHides = async () => {
+    await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeAttached();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    await still(page);
+    await expect(html).not.toHaveAttribute("data-chrome-hidden");
+    // Then scrolling works as ever (up a little first: a verse near the end can open the page at its end).
+    await drag(cdp, 300);
+    await still(page);
+    await expect(html).not.toHaveAttribute("data-chrome-hidden");
+    await drag(cdp, -300);
+    await expect(html).toHaveAttribute("data-chrome-hidden", "");
+  };
+
+  await page.goto("/bible");
+  await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeVisible();
+  await still(page);
+  await drag(cdp, -420);
+  await drag(cdp, -420);
+  await expect(html).toHaveAttribute("data-chrome-hidden", "");
+  await still(page);
+  await drag(cdp, 200);
+  await expect(html).not.toHaveAttribute("data-chrome-hidden");
+  await still(page);
+  await page.waitForFunction(() => Object.keys(document.querySelector('a[href="/coming-soon/bible"]') ?? {}).some((key) => key.startsWith("__reactProps")));
+  await page.locator('a[href="/coming-soon/bible"]').filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/coming-soon/);
+  await still(page);
+  await page.goBack();
+  await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeAttached();
+  await still(page);
+  // The browser only puts the position back when the chapter is there in time; otherwise make the same jump it would, with nobody touching.
+  await page.evaluate(() => { if (scrollY === 0) scrollTo(0, 650); });
+  await shownThenHides();
+
+  await page.goto("/bible?ref=JHN.1&verse=14");
+  await shownThenHides();
+
+  // The verse sheet: after it closes, a slow scroll up shows the bar once and it stays.
+  await still(page);
+  const verse = await page.evaluate(() => [...document.querySelectorAll('[data-reader-text] [data-verse]')].find((node) => { const box = node.getBoundingClientRect(); return box.top > 200 && box.top < 500; })!.getAttribute("data-verse"));
+  await page.locator(`[data-reader-text] [data-verse="${verse}"]`).first().tap();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await still(page);
+  await page.evaluate(() => {
+    const seen: string[] = []; (window as unknown as { chrome: string[] }).chrome = seen;
+    new MutationObserver(() => seen.push(document.documentElement.hasAttribute("data-chrome-hidden") ? "hide" : "show")).observe(document.documentElement, { attributes: true, attributeFilter: ["data-chrome-hidden"] });
+  });
+  for (let i = 0; i < 6; i++) { await drag(cdp, 40); await still(page); }
+  expect(await page.evaluate(() => (window as unknown as { chrome: string[] }).chrome)).toEqual([]);
+  await expect(html).not.toHaveAttribute("data-chrome-hidden");
+});
+
+test("a short chapter keeps the bar", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await page.context().newCDPSession(page);
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode });
+    await page.goto("/bible?ref=PSA.117");
+    await expect(page.locator('[data-reader-text] [data-verse="2"]').first()).toBeVisible();
+    await still(page);
+    for (const dy of [-420, -420, 300, -60]) { await drag(cdp, dy); await still(page); }
+    await expect(page.locator("html")).not.toHaveAttribute("data-chrome-hidden");
+    await expect(page.locator("[data-phone-tabs]")).toBeInViewport();
+    await page.screenshot({ path: `audit-shots/bible-bar-short-${mode}.png` });
+  }
+});

@@ -4,7 +4,8 @@
  * (src/components/phone-nav/scroll-chrome.ts) and its unit test.
  */
 export type ChromeState = { hidden: boolean; /** Scroll position of the last change (or reset); deltas are measured from here. */ anchor: number;
-  /** Where the last scroll left the page, to tell a page that changed size (a chapter loading, the browser bar) from a person scrolling. */ last?: number; max?: number; view?: number };
+  /** Where the last scroll left the page, to tell a page that changed size (a chapter loading, the browser bar) from a person scrolling. */ last?: number; max?: number; view?: number;
+  /** Just reset (a new page, back to one, a sheet) and nobody has touched it since: a scroll only says where the page was put. */ fresh?: boolean };
 export type ChromeInput = {
   /** The scroller's scrollTop (may be negative or past `max` during an overscroll bounce). */ y: number;
   /** The scroller's largest scrollTop (scrollHeight - clientHeight). */ max: number;
@@ -34,7 +35,7 @@ export function nextChrome(state: ChromeState, { y: raw, max, view, blocked = fa
   const byThePage = (state.view !== view || grew !== 0) && ((grew < 0 && y >= max - 1) || (grew > 0 && Math.abs(moved - grew) <= 2));
   // At the top, or on a page with nothing to scroll.
   if (blocked || y <= chromeEdge) return to(false, y);
-  if (byThePage) return to(state.hidden, y);
+  if (byThePage || state.fresh) return to(state.hidden, y);
   const delta = y - state.anchor;
   // The anchor follows the furthest point in the direction already taken, so "a scroll up" is measured from where the person turned round.
   if (state.hidden ? delta >= 0 : delta <= 0) return to(state.hidden, y);
