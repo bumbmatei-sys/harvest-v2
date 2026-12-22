@@ -80,7 +80,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
 
   const version = start?.version ?? settings?.version ?? "KJV";
   const load = useCallback(async (ref: ChapterRef): Promise<Loaded> => {
-    const [chapter, saved] = await Promise.all([client.getChapter(version, ref), client.personal.listForChapter(version, ref)]);
+    const [chapter, saved] = await Promise.all([client.getChapter(version, ref), client.personal.listForChapter(version, ref).catch(() => [])]);
     return { ref, chapter, saved };
   }, [client, version]);
 
@@ -151,7 +151,8 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const nextRef = shownChapter ? shownChapter.next : shown ? adjacentChapter(shown, 1) : null;
   const go = useCallback((ref: ChapterRef | null) => { if (ref) router.push(readerHref(version, ref)); }, [router, version]);
   const refresh = useCallback(async (ref: ChapterRef) => {
-    const saved = await client.personal.listForChapter(version, ref);
+    const saved = await client.personal.listForChapter(version, ref).catch(() => null);
+    if (!saved) return;
     setLoaded((items) => items.map((item) => sameChapter(item.ref, ref) ? { ...item, saved } : item));
   }, [client, version]);
 

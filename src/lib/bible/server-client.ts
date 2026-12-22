@@ -1,7 +1,8 @@
-/** The Bible screens' data: the public text routes, and the person's own saved items on this device until the server keeps them. */
+/** The Bible screens' data: the public text routes, and for a signed-in person their own saved verses. */
 import { bookByCode } from "./books";
 import { deviceStorage, type DeviceStorage } from "./device-store";
 import { createDevicePersonal } from "./device-personal";
+import { createAccountPersonal } from "./account-personal";
 import type { BibleBook, BibleClient, BibleLanguageGroup, BibleSearchPage, BibleVerse, ChapterRef, VerseSegment } from "./types";
 
 /** The text could not be read (offline, rate limited or a server fault). Screens offer to try again. */
@@ -43,6 +44,8 @@ export function createServerBibleClient({ fetcher = (input, init) => fetch(input
     return found?.verses.map(toVerse) ?? [];
   };
 
+  const device = createDevicePersonal({ storage, now, owner, getVerses });
+
   return {
     source: "server",
     async listVersions() {
@@ -74,6 +77,6 @@ export function createServerBibleClient({ fetcher = (input, init) => fetch(input
       return { total: found.total, nextCursor: found.next,
         hits: found.items.map(({ book, chapter, verse, snippet, marks }) => ({ reference: { book, chapter, verse }, snippet: { text: snippet, marks } })) };
     },
-    personal: createDevicePersonal({ storage, now, owner, getVerses }),
+    personal: owner ? createAccountPersonal({ fetcher, device, getVerses }) : device.personal,
   };
 }

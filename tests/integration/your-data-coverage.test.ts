@@ -12,6 +12,7 @@ const exported = {
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
     personal_notes: "user_id",
+    personal_bible_saved: "user_id",
     personal_pins: "user_id",
     minister_profiles: "user_id",
     personal_reminders: "user_id",

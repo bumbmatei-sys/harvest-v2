@@ -102,6 +102,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | Route | Exported methods | Role matrix methods |
 | --- | --- | --- |
 | `/api/account/activity` | GET | GET |
+| `/api/account/bible/saved` | GET, POST, DELETE | GET, POST, DELETE |
+| `/api/account/bible/saved/upload` | POST | POST |
 | `/api/account/calendar` | GET | GET |
 | `/api/account/churches` | GET, POST | GET, POST |
 | `/api/account/churches/[tenantId]` | GET | GET |

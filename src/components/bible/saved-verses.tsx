@@ -12,6 +12,7 @@ import { formatReference, readerHref } from "@/lib/bible/reference";
 import { highlightSwatch } from "@/lib/bible/theme";
 import type { BibleSavedItem, BibleSavedKind, BibleVerse } from "@/lib/bible/types";
 import { cn } from "@/lib/utils";
+import { BibleLoadError } from "./load-error";
 import { VerseList, VerseListEmpty, VerseSearch } from "./verse-list";
 
 const kinds = ["bookmark", "highlight", "reflection"] as const satisfies readonly BibleSavedKind[];
@@ -25,15 +26,18 @@ export function SavedVerses() {
   const t = useTranslations("Bible"), format = useFormatter(), client = useBibleClient();
   const [filter, setFilter] = useState<BibleSavedKind | "all">("all"), [query, setQuery] = useState("");
   const [items, setItems] = useState<{ item: BibleSavedItem; text: string }[] | null>(null), [any, setAny] = useState(false);
+  const [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     const timer = window.setTimeout(async () => {
-      const [found, all] = await Promise.all([client.personal.listSaved({ kinds: filter === "all" ? undefined : [filter], query }), client.personal.listSaved()]);
+      const lists = await Promise.all([client.personal.listSaved({ kinds: filter === "all" ? undefined : [filter], query }), client.personal.listSaved()]).catch(() => null);
+      if (!lists) { if (live) setFailed(true); return; }
+      const [found, all] = lists;
       const withText = await Promise.all(found.map(async (item) => ({ item, text: item.kind === "reflection" ? item.text : textOf(await client.getVerses(item.version, item.range).catch(() => [])) })));
-      if (live) { setItems(withText); setAny(all.length > 0); }
+      if (live) { setFailed(false); setItems(withText); setAny(all.length > 0); }
     }, 150);
     return () => { live = false; window.clearTimeout(timer); };
-  }, [client, filter, query]);
+  }, [client, filter, query, attempt]);
   const icon = (item: BibleSavedItem) => item.kind === "bookmark" ? <Bookmark /> : item.kind === "reflection" ? <NotebookPen />
     : <span className="relative inline-flex"><Highlighter /><span className={cn("absolute -end-0.5 -bottom-0.5 size-2 rounded-full", highlightSwatch[item.color])} /></span>;
 
@@ -42,7 +46,8 @@ export function SavedVerses() {
       <h1 className="text-page-title font-semibold tracking-tight">{t("savedVerses")}</h1>
       {items && <p className="text-sm text-muted-foreground" data-saved-count="">{t("savedCount", { count: items.length })}</p>}
     </div>
-    {items && !any ? <EmptyState icon={Bookmark} headingLevel={2} title={t("savedEmpty")}
+    {failed ? <BibleLoadError onRetry={() => { setFailed(false); setAttempt((value) => value + 1); }} />
+      : items && !any ? <EmptyState icon={Bookmark} headingLevel={2} title={t("savedEmpty")}
       action={<Button asChild className="min-h-11"><Link href="/bible" prefetch={false}>{t("openReader")}</Link></Button>} />
       : <>
         <VerseSearch label={t("searchSaved")} value={query} onChange={setQuery} />
