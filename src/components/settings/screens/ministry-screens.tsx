@@ -33,7 +33,7 @@ function useHandle(ministry: MinistryShell) {
   useEffect(() => {
     if (!ministry.linkInBio) return;
     let cancelled = false;
-    void (async () => { const result = await request<{ handle: string }>(`/api/workspaces/${ministry.tenantId}/link-in-bio`, { method: "GET" }); if (!cancelled && result.ok) setHandle(result.data.handle); })();
+    void (async () => { const result = await request<{ handle: string | null }>(`/api/workspaces/${ministry.tenantId}/link-in-bio?peek=1`, { method: "GET" }); if (!cancelled && result.ok) setHandle(result.data.handle ?? ""); })();
     return () => { cancelled = true; };
   }, [ministry.tenantId, ministry.linkInBio, request]);
   return handle;
