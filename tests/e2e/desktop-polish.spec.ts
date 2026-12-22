@@ -39,6 +39,10 @@ test("desktop polish: store, events, audience, forms and connect at 1280", async
   }).toPass();
   await noSideways();
 
+  await page.goto(`${root}/products/new/course`);
+  await expect(page.getByRole("button", { name: /Access/ }).filter({ visible: true }).first()).toContainText("Not started");
+  await expect(ticked).toHaveCount(0);
+
   await page.goto(`${root}/newsletter/audience`);
   await expect(page.getByRole("heading", { name: /^Audience/ })).toBeVisible();
   await noSideways();
