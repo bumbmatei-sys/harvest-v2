@@ -48,6 +48,7 @@ The founder, or an engineer the founder names. Use a Neon API key scoped to the 
   - `select count(*), max(created_at) from drizzle.__drizzle_migrations;` should list the same migrations.
   - Row counts for `workspaces`, `users`, `contacts` and `communities` should equal the source, or be lower by the changes made after the restore time.
 - Sign in once on the restored copy before switching traffic to it.
+- **Before anything sends again:** re-import the mail provider's bounce and complaint list into the restored copy. If you cannot get that list, **sending stays off** (newsletters, community email, automatic messages) and you tell the founder.
 
 ## Drill log
 

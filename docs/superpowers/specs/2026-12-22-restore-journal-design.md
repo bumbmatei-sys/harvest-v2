@@ -30,14 +30,17 @@ All approved by the founder on 22 December 2026 ([pack §4a](../../decisions/hc-
 | `connect_response_erased`, `connect_response_withdrawn` | response | the two Connect paths |
 | `referral_withdrawn`, `referral_erased` | referral | referral paths (hc-18) |
 | `contact_restricted` | contact | limits and objections |
+| `newsletter_list_unsubscribed` | contact, list | a subscription set to `unsubscribed` by the person's link or the provider's event (no consent row is written for one list) |
+| `newsletter_blocked` | contact, reason | hard bounce, complaint, unsubscribe from everything, or a staff block (`newsletter_subscribers.suppressed`, a hashed block record) |
+| `community_email_blocked` | account, reason | community delivery feedback (the delivery names the account) |
 | `community_email_off` | community, account | a member turns community email off |
 | `ministry_member_removed` | account (ministry in `tenant_id`) | removal or leaving, collaborators included |
 | `community_member_removed`, `community_member_banned` | community, account | removal, ban |
 | `own_message_deleted`, `own_note_deleted`, `own_prayer_deleted`, `own_form_deleted`, `own_bio_message_deleted` | the row, plus its community or account | a person deleting their own item; message and prayer kinds split per table when built |
 
-Two approved kinds **cannot be replayed from internal ids** and are not recorded:
-- **Blocked newsletter and community addresses** (hard bounces, complaints) are keyed by a hash of the address. A block made after the restore point does not exist in the copy, and an id cannot recreate it. Covered by re-importing the mail provider's bounce and complaint list (replay step 7). Recording the keyed hash instead needs the founder's agreement.
-- **Automatic-DM opt-outs**: a STOP reply is matched and that job skipped; nothing lasting is stored today, so there is nothing to lose or replay. When an opt-out list is built it adds a kind here.
+**Address blocks are replayed from ids, not hashes.** Replay looks up the person's address in the copy, makes the block record the way the live path does (`newsletter_suppression_digests`, the community feedback hash) and sets the subscriber flag or subscription state. When the person or address is not in the copy, the mail provider's list covers it (replay step 7). Every block Harvest makes itself (unsubscribe, staff block, community email off) has an internal id; no address or hash is stored.
+
+**Automatic-DM opt-outs: nothing to record yet, and a gap.** A STOP reply is matched and that one job skipped; nothing lasting is stored. It must be stored before automatic DMs are switched on (a blocking item in the activation register), and then adds a kind here.
 
 A lowered role or area permission is not a removal and is not recorded.
 
@@ -53,19 +56,19 @@ An object expires **30 days after its upload**, not after its newest row's day (
 ## Replay (restore runbook)
 
 1. Restore into an isolated branch. App, workers, schedules, outbound mail and automatic DMs stay off.
-2. Fetch the exported objects, plus the unexported tail from the old database if it is readable. If it is not, up to 5 minutes is lost: write it down and tell the founder.
+2. Fetch the exported objects. **Skip every object whose upload was confirmed before the restore point** (with 5 minutes of margin, replaying when in doubt): its rows were committed before that, so the copy already has the act and everything done after it, including anything undone since. Also fetch the unexported tail from the old database if it is readable. If it is not, up to 5 minutes is lost: write it down and tell the founder.
 3. New epoch.
 4. Replay in `(export time, epoch, seq)` order through a **replay-only entry point** the app role cannot call, audited as a restore replay (never as an owner). Contact erasure goes through the server code, which opens sealed identifiers to scrub import rows.
 5. Result of each row: applied, already absent, linked (a merge with an absent side), or **blocked** (for example a deletion that would leave no owner). The app stays closed until blocked is zero. A row already applied is skipped, so running twice is safe.
 6. Delete the erased people's stored files; run retention; delete **all sessions and pending sign-in codes**; review restored jobs and outbox rows so mail already sent is not sent again.
-7. Re-import the mail provider's bounce and complaint list. Outbound mail and automatic DMs stay off until it is in.
+7. **Hard step:** re-import the mail provider's bounce and complaint list. No sending of any kind restarts before it is in. If the list cannot be obtained, sending stays off and the founder is told.
 8. Run the checks; open.
 
 ### Merges
 
 `merge_contacts` moves the consents to the target without writing them again, so an id can stand for a person the copy knows by another id. Replay keeps a group of ids per person, built as merge rows are reached:
 - a `contact_merged` row joins the groups of `from` and `into`, **whether or not either id exists in the copy**. Both present: merge them. Only one present: that contact stays the living person and answers to both ids.
-- A withdrawal is held on the group. It applies to the contacts present now, and to any contact that joins the group later through a merge (that is what moving the consents did).
+- Every act the real merge carries to the survivor is held on the group: withdrawals, `contact_restricted` (0176) and both newsletter kinds (0073 moves subscribers). It applies to the contacts present now, and to any contact that joins the group later through a merge. The newsletter kinds record the contact id, not the subscriber id, for this reason.
 - An erasure applies to every contact present in the group at that point.
 - Rows are processed in order, so nothing reaches a contact through a link made after the act unless the real merge would have carried it there. An erased contact can never be merged afterwards.
 
@@ -89,7 +92,10 @@ Replay writes each row into the journal again with its **original day**, so it i
 - Merge only (the living person keeps everything).
 - Merge chains: the copy has the source only, then merge into a new id, erase it; the copy has the target only, the new source withdraws, then merges in; a two-step chain; an act on an unrelated id before a merge touches nobody else.
 - Withdraw, then a later-day grant; a same-day grant; a new grant after opening.
-- Removal followed by a re-add before the restore point.
+- Removal followed by a re-add before the restore point; removed and re-added on the same day before the point.
+- A restriction set and lifted before the point stays lifted; community email off and on again stays on.
+- One-list unsubscribe, unsubscribe from everything, bounce, complaint and staff block, each restored from a copy without it.
+- A contact new since the copy is restricted, then merged into an existing one: the survivor is restricted.
 - Account deletion blocked as last owner.
 - Two overlapping transactions around an export.
 - Replay twice.
