@@ -31,7 +31,8 @@ export default async function Saved() {
   const discoverOpen = discoverGateOpen();
   const db = getDb();
   const [pins, page, courses, create] = await Promise.all([
-    listPersonalPins(db, session.user.id),
+    // Pins point at notes, prayers and reminders: none are shown where those screens are closed.
+    freeCatalogEnabled() ? listPersonalPins(db, session.user.id) : Promise.resolve([]),
     discoverOpen
       ? searchDiscover(db, new URLSearchParams({ saved: "1" }), discoverRouteDeps(), session.user.id)
       : Promise.resolve({ items: [], next: null }),

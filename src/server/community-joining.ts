@@ -9,7 +9,7 @@ import { leaveReasons } from "../lib/community-stats";
 import type { Answers, Question } from "../lib/questions";
 import { can } from "../lib/permissions";
 import { message } from "../i18n/messages";
-import { communitySlug, listCommunities } from "./communities";
+import { communitySlug, listCommunities, changedOnConflict } from "./communities";
 import { withCommunityPictures } from "./community-pictures-public";
 import { countLandingJoin } from "./connect-landing";
 import { landingJoinCode } from "../lib/connect-landing";
@@ -67,7 +67,7 @@ export async function enterCommunity(db: Database, userId: string, slug: string,
     // C20: a new open join from a QR page's recommended community adds one to that page's count (no person is linked; a failure never blocks the join).
     if (o === "joined" && input.qr && !input.invite && !input.inviteId) await countLandingJoin(tx, input.qr, parsed);
     return o;
-  });
+  }).catch(changedOnConflict);
   if (outcome === "joined" || outcome === "already_member" || outcome === "applied") return { outcome } as const;
   throw (refusals[outcome as keyof typeof refusals] ?? refusals.not_allowed)();
 }

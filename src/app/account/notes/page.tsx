@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -24,6 +25,7 @@ export const metadata = { robots: { index: false, follow: false } };
 
 /** The signed-in person's private lesson notes across every course, newest first. Only they can read them; owners never can. */
 export default async function MyNotes() {
+  if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), t = await getTranslations("MyNotes");
   const [notes, create, own] = await Promise.all([freeCatalogEnabled() ? listMyNotes(getDb(), session.user.id) : Promise.resolve([]), freeCreateOptions(getDb(), session.user.id), listNotes(getDb(), session.user.id, new URLSearchParams())]);
   // "Recent" is a note changed in the last 30 days.

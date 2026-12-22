@@ -25,8 +25,9 @@ export type FreePhoneProps = { /** The unified menu (default); false is the earl
   discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions;
   /** The header title of a screen outside the free navigation (Serving), which no page of the menu names. */ title?: string };
 
-function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true }: FreePhoneProps) {
-  return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create, unified }), [tab, page, signedIn, discover, create, unified]);
+function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true, apps }: FreePhoneProps) {
+  const tools = apps?.tools === true;
+  return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create, unified, tools }), [tab, page, signedIn, discover, create, unified, tools]);
 }
 /**
  * The free app's one-row header (founder's People reference, 18 Dec 2026): the profile button, the open tab as the title and search, then the open tab's pages as
