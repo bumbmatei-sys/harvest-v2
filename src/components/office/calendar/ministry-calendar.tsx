@@ -14,6 +14,7 @@ import { MonthCalendar } from "@/components/events/month-calendar";
 import { WeekView } from "@/components/calendar/week-view";
 import { dayKey, wallClock, type CalendarEvent } from "@/lib/event-view";
 import { socialApi, type PlannerItem } from "@/lib/social/api";
+import { cn } from "@/lib/utils";
 import { getAllEventsForDay } from "@/lib/calendar-days";
 import { overlayStatuses, plannerHref } from "@/lib/office/calendar";
 import type { CalendarEntry } from "@/server/ministry-calendar";
@@ -23,6 +24,9 @@ type Item = CalendarEntry | { id: string; kind: "post"; title: string; start: st
 /** The most planner pages read for one window (100 posts each). */
 const pageCap = 10;
 const icons = { event: CalendarDays, task: ListChecks, post: Send } as const;
+// The one app-colour map (events gold, tasks violet, social posts fuchsia), as a tint on the card and a coloured mark beside the foreground text.
+const tints = { event: "bg-[color-mix(in_srgb,var(--hv-tile-gold)_20%,var(--card))]", task: "bg-[color-mix(in_srgb,var(--hv-tile-violet)_20%,var(--card))]", post: "bg-[color-mix(in_srgb,var(--hv-tile-fuchsia)_20%,var(--card))]" } as const;
+const marks = { event: "text-[var(--hv-tile-gold)]", task: "text-[var(--hv-tile-violet)]", post: "text-[var(--hv-tile-fuchsia)]" } as const;
 // The chosen filter or view, clear in both themes; hover stays the toggle's own muted fill.
 const choice = "px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground";
 
@@ -69,16 +73,19 @@ export function MinistryCalendar({ tenantId, entries, truncated, timeZone, view,
   const title = view === "month" ? new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(date)
     : `${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(weekStart)} – ${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric" }).format(addDays(weekStart, 6))}`;
   const time = (event: CalendarEvent) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(event.start);
-  const chip = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
-    return <span className="flex min-w-0 items-center gap-1.5"><Icon aria-hidden="true" className="size-3 shrink-0" /><span className="truncate">{event.allDay ? "" : `${time(event)} `}{event.title || t("untitled")}</span></span>; };
+  const marked = (event: CalendarEvent, className: string) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
+    return <span data-kind={item.kind} className={cn("flex min-w-0 items-center gap-1.5 rounded", tints[item.kind], className)}><Icon aria-hidden="true" className={cn("size-3 shrink-0", marks[item.kind])} /><span className="truncate">{event.allDay ? "" : `${time(event)} `}{event.title || t("untitled")}</span></span>; };
+  // In the month the tint fills the grid's own chip; the all-day row of the week has its own button around it.
+  const chip = (event: CalendarEvent) => marked(event, "-mx-2 h-full w-[calc(100%+1rem)] px-2");
+  const allDayChip = (event: CalendarEvent) => marked(event, "flex-1 self-stretch px-1");
   // A week block has room: the time on its own line, the title over up to three, on the same tint as the month's entries in both themes.
   const block = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
-    return <span className="bg-primary/10 -m-1 flex flex-1 flex-col gap-0.5 overflow-hidden p-1"><span className="flex items-center gap-1.5 text-muted-foreground"><Icon aria-hidden="true" className="size-3 shrink-0" />{time(event)}</span>
+    return <span data-kind={item.kind} className={cn("-m-1 flex flex-1 flex-col gap-0.5 overflow-hidden p-1", tints[item.kind])}><span className="flex items-center gap-1.5"><Icon aria-hidden="true" className={cn("size-3 shrink-0", marks[item.kind])} />{time(event)}</span>
       <span className="line-clamp-2 break-words font-medium">{event.title || t("untitled")}</span></span>; };
   const open = (event: CalendarEvent) => { const item = byKey.get(event.id); if (item) router.push(item.href); };
   const rowFor = (event: CalendarEvent) => { const item = byKey.get(event.id); if (!item) return null; const Icon = icons[item.kind];
     return <Link key={event.id} href={item.href} prefetch={false} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{item.draft ? t("draftTitle", { title: event.title }) : event.title || t("untitled")}</span>
+      <Icon aria-hidden="true" className={cn("size-4 shrink-0", marks[item.kind])} /><span className="min-w-0 flex-1 truncate">{item.draft ? t("draftTitle", { title: event.title }) : event.title || t("untitled")}</span>
       <span className="shrink-0 text-xs text-muted-foreground">{event.allDay ? t("allDay") : time(event)}</span></Link>; };
   // The grid's own rule, so an event of several days is listed on each of them.
   const dayList = getAllEventsForDay(list, date);
@@ -118,13 +125,13 @@ export function MinistryCalendar({ tenantId, entries, truncated, timeZone, view,
     {(truncated || postsCut) && <p role="status" data-calendar-truncated="" className="text-sm text-muted-foreground">{t("truncated")}</p>}
     {postsFailed && <p role="status" className="text-sm text-muted-foreground">{t("postsFailed")}</p>}
     {view === "month" ? <>
-      <div className="overflow-hidden rounded-xl border bg-card"><MonthCalendar hideHeader weekStartsOn={1} namespace="OfficeCalendar.month" currentDate={date} events={list} selectedDay={date} renderChip={chip} monthHref={() => pathname} onDaySelect={(next) => go({ date: next })} /></div>
+      <MonthCalendar hideHeader weekStartsOn={1} namespace="OfficeCalendar.month" currentDate={date} events={list} selectedDay={date} renderChip={chip} monthHref={() => pathname} onDaySelect={(next) => go({ date: next })} />
       <section aria-labelledby="ministry-day" className="rounded-xl border bg-card p-2">
         <h3 id="ministry-day" className="px-3 py-2 text-sm font-medium">{new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(date)}</h3>
         {dayList.length ? dayList.map(rowFor) : <EmptyState icon={CalendarDays} size="compact" title={t("emptyDay")} />}
       </section>
-    </> : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("week")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <WeekView mode="week" openAt={8} currentDate={weekStart} events={list} label={t("week")} zoneLabel={timeZone.split("/").pop()!.replaceAll("_", " ")} renderChip={block} allDay={{ label: t("allDay"), render: chip }} onEventSelect={open}
+    </> : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("week")} className="max-h-[42rem] overflow-y-auto rounded-xl outline-none [&_[data-slot=week-view]>div:first-child]:rounded-t-xl focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <WeekView mode="week" openAt={8} currentDate={weekStart} events={list} label={t("week")} zoneLabel={timeZone.split("/").pop()!.replaceAll("_", " ")} renderChip={block} allDay={{ label: t("allDay"), render: allDayChip }} onEventSelect={open}
         overlap={{ moreLabel: (count) => t("moreAt", { count }), moreText: (count) => t("more_count", { count }), title: t("together"), renderRow: rowFor }} /></div></div>}
   </div>;
 }

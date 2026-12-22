@@ -60,6 +60,9 @@ test("desktop calendar without a connected account: events and tasks, month and 
   await expect(calendar).toHaveAttribute("data-view", "week");
   await expect(calendar).toContainText("Synthetic partner call");
   await shots(page, "week");
+  // Events and tasks have their own colours.
+  const tint = (kind: string) => calendar.locator(`[data-kind="${kind}"]`).first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(await tint("event")).not.toBe(await tint("task"));
 
   await calendar.getByRole("button", { name: "New" }).click();
   await expect(page.getByRole("menuitem", { name: "Task" })).toHaveAttribute("href", `${root}/crm/tasks?create=task`);
@@ -68,6 +71,11 @@ test("desktop calendar without a connected account: events and tasks, month and 
   await page.getByRole("menuitem", { name: "Connect your calendar" }).click();
   await expect(page).toHaveURL(/connect=1/);
   await expect(page.locator("[data-ministry-calendar]")).toHaveCount(0);
+
+  // A row of the day list opens the event.
+  await page.goto(`${root}/calendar?date=${day}`);
+  await calendar.locator("section[aria-labelledby=ministry-day]").getByRole("link", { name: /Synthetic Sunday gathering/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/events/${eventUrl.split("/").pop()}$`));
 
   // An event of several days is listed on a day in its middle.
   const long = new Date(soon.getTime() + 3 * 86_400_000), longUrl = `${api}/events/${randomUUID()}`;
