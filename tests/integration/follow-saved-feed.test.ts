@@ -9,6 +9,9 @@ import { followByHandle, followedMinistries, ministryFollowerTotal } from "../..
 import { followedActivity, markActivityRead } from "../../src/server/followed-feed";
 import { listSavedPosts, setSavedPost } from "../../src/server/saved-posts";
 import { setChurchFollow } from "../../src/server/personal-churches";
+import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
+import { saveMinistryProfile } from "../../src/server/ministry-profile";
+import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
@@ -143,4 +146,26 @@ it("tells owners and admins how many follow, never who, and nothing below five",
   await f.admin.query("insert into church_follows (user_id, tenant_id) values ($1, $2)", [followers[4], tenant]);
   expect(await ministryFollowerTotal(f.db, owner, tenant)).toEqual({ total: 5 });
   expect((await withUser(f.db, owner, (tx) => tx.execute(sql`select 1 from church_follows`))).rows).toEqual([]);
+});
+
+it("follows a church without a page exactly while the directory shows it", async () => {
+  const pastor = "fsf-pastor", staff = "fsf-staff";
+  await f.db.insert(users).values([pastor, staff].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  const church = (await createWorkspace(f.db, pastor, "Old listing", "church")).tenantId;
+  await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);
+  await saveMinistryProfile(f.db, pastor, church, { version: 0, published: true, fields: { name: { value: "Old Listing", visibility: "public" } },
+    locations: [{ name: "Hall", address1: "2 Example Road", city: "Lincoln", region: "Midlands", country: "GB", primary: true, visibility: "public" }] });
+  await setChurchDirectoryOptIn(f.db, pastor, church, { optedIn: true });
+  await staffVerifyChurch(f.db, staff, church, { verified: true });
+  await f.admin.query("update church_directory_entries set verified_at = now() - interval '2 years' where tenant_id = $1", [church]);
+  // Whatever the directory's rule says about an old listing, following and naming say the same.
+  const { rows: [{ shown }] } = await f.admin.query("select set_config('app.church_directory_read', 'on', false), public.church_directory_card($1) is not null as shown", [church]);
+  const followed = await setChurchFollow(f.db, bob, { tenantId: church, follow: true }).then(() => true, () => false);
+  expect(followed).toBe(shown);
+  await f.admin.query("insert into church_follows (user_id, tenant_id) values ($1, $2) on conflict do nothing", [bob, church]);
+  expect((await followedMinistries(f.db, bob)).find((row) => row.tenantId === church)?.name).toBe(shown ? "Old Listing" : null);
+  // A listing the directory no longer shows gives neither.
+  await f.admin.query("delete from church_follows where user_id = $1 and tenant_id = $2", [bob, church]);
+  await setChurchDirectoryOptIn(f.db, pastor, church, { optedIn: false });
+  await expect(setChurchFollow(f.db, bob, { tenantId: church, follow: true })).rejects.toMatchObject({ status: 404 });
 });

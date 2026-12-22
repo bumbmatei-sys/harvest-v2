@@ -91,11 +91,9 @@ BEGIN
   PERFORM set_config('app.user_id', actor, true);
   PERFORM set_config('app.church_directory_read', 'on', true);
   PERFORM set_config('app.bio_tenant', p_tenant::text, true);
-  -- The directory's own predicate, or a page anyone can already open.
-  listed := EXISTS (SELECT FROM public.church_directory_entries e
-      JOIN public.ministry_profiles p ON p.tenant_id = e.tenant_id AND p.published
-      JOIN public.ministry_profile_fields n ON n.tenant_id = e.tenant_id AND n.field = 'name' AND n.visibility = 'public'
-      WHERE e.tenant_id = p_tenant AND e.opted_in AND e.verified_at IS NOT NULL)
+  -- A church the directory shows, or a page anyone can already open. The directory's own card decides what it shows, so a later change to that rule
+  -- (0288 ends a listing that was not confirmed) applies here too.
+  listed := public.church_directory_card(p_tenant) IS NOT NULL
     OR EXISTS (SELECT FROM public.bio_pages WHERE tenant_id = p_tenant AND status = 'published');
   IF listed THEN
     INSERT INTO public.church_follows (user_id, tenant_id) VALUES (actor, p_tenant) ON CONFLICT DO NOTHING;
@@ -122,9 +120,15 @@ BEGIN
     -- Read through jsonb: a page's "unlisted" choice is a later column, and a page without it is public.
     SELECT b.handle, nullif(btrim(b.published->>'name'), ''), coalesce(to_jsonb(b)->>'visibility', '') = 'unlisted' INTO address, header, unlisted
       FROM public.bio_pages b WHERE b.tenant_id = follow.tenant_id AND b.status = 'published';
-    SELECT nullif(btrim(f.value #>> '{}'), '') INTO shown FROM public.ministry_profile_fields f
-      JOIN public.ministry_profiles p ON p.tenant_id = f.tenant_id AND p.published
-      WHERE f.tenant_id = follow.tenant_id AND f.field = 'name' AND f.visibility = 'public';
+    -- With a page of its own the profile's public name may fill in; without one, only a listing the directory still shows gives a name.
+    shown := NULL;
+    IF address IS NOT NULL THEN
+      SELECT nullif(btrim(f.value #>> '{}'), '') INTO shown FROM public.ministry_profile_fields f
+        JOIN public.ministry_profiles p ON p.tenant_id = f.tenant_id AND p.published
+        WHERE f.tenant_id = follow.tenant_id AND f.field = 'name' AND f.visibility = 'public';
+    ELSE
+      shown := nullif(btrim(public.church_directory_card(follow.tenant_id) ->> 'name'), '');
+    END IF;
     -- An unlisted page shows like one that is offline: the follow stays and can be removed.
     IF unlisted IS TRUE THEN address := NULL; header := NULL; shown := NULL; END IF;
     -- A published page with no name of its own or in Settings goes by its address.
