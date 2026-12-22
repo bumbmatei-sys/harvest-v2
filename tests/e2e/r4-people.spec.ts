@@ -71,7 +71,23 @@ test("People on phones: chips with Follow-ups, flat rows, the filter behind â€¢â
   // Gradient avatars (the mockup's four tones), light text.
   const tones = await main.locator("[data-phone-rows] [data-avatar-tone]").evaluateAll((nodes) => new Set(nodes.map((node) => getComputedStyle(node).backgroundImage)).size);
   expect(tones).toBeGreaterThan(1);
+  // Every row ends with the viewer's star (founder decision, 21 Dec 2026), never a chevron.
+  await expect(main.locator("[data-phone-rows] li [data-person-star]")).toHaveCount(await main.locator("[data-phone-rows] li").count());
   await audit(page, "people");
+  // The person page offers the reference's two follow-on actions, each opening the quick-create form with this person filled in.
+  const first = main.locator("[data-phone-rows] li a").first(), name = (await first.locator("span.truncate").first().innerText()).trim();
+  await first.click();
+  await expect(main.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(main.getByRole("button", { name: /Schedule follow-up/ })).toBeVisible();
+  await expect(main.getByRole("button", { name: /Record gift/ })).toBeVisible();
+  await audit(page, "person");
+  await main.getByRole("button", { name: /Schedule follow-up/ }).click();
+  await expect(page.getByRole("dialog", { name: "Follow-up" })).toContainText(name);
+  await page.keyboard.press("Escape");
+  await main.getByRole("button", { name: /Record gift/ }).click();
+  await expect(page.getByRole("dialog").locator("[data-gift-person]")).toHaveText(name);
+  await page.keyboard.press("Escape");
+  await page.goto(`${root}/crm/people`);
 
   await chips.getByRole("button", { name: "Follow-ups" }).click();
   await expect(page).toHaveURL(/follow_up(~|%7E)is(~|%7E)true/);
