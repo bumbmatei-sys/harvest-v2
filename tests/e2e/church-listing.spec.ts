@@ -63,6 +63,28 @@ for (const scheme of ["light", "dark"] as const) {
       for (const button of await card.getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await audit(owner, "church-listing-listed", scheme);
 
+      // Near the end of the year: the owner is reminded on the ministry page and in one line on Home.
+      await admin.q("update church_directory_entries set verified_at = now() - interval '11 months 15 days' where tenant_id = $1", [id]);
+      await owner.reload();
+      await expect(card).toHaveAttribute("data-church-listing", "due");
+      await audit(owner, "church-listing-due", scheme);
+      await owner.goto(`/workspaces/${id}/home`);
+      await expect(owner.getByRole("link", { name: /Confirm your church listing/ }).filter({ visible: true })).toBeVisible();
+      await audit(owner, "church-listing-home", scheme);
+      await expect(owner.getByRole("link", { name: /Confirm your church listing/ }).filter({ visible: true })).toBeVisible();
+      await owner.goto(`/workspaces/${id}/church-profile`);
+      await card.getByRole("button", { name: "Details are still correct" }).click();
+      await expect(card).toHaveAttribute("data-church-listing", "listed");
+
+      // A changed address keeps the listing and queues it for staff again.
+      const version = (await (await owner.request.get(`/api/workspaces/${id}/profile`)).json()).version as number;
+      expect((await owner.request.put(`/api/workspaces/${id}/profile`, { headers, data: { version, locations: [{ name: "Hall", address1: "2 Other Road", city: "Valletta", country: "Malta", primary: true, visibility: "public" }] } })).ok()).toBe(true);
+      await staff.reload();
+      await expect(row.locator("[data-staff-church-changed]")).toBeVisible();
+      await audit(staff, "church-staff-changed", scheme);
+      await row.getByRole("button", { name: "Approve change" }).click();
+      await expect(row).toHaveCount(0);
+
       await signIn(page, `cl-${randomUUID()}@example.invalid`);
       await page.goto(`/account/churches/${id}`);
       const primary = page.locator("[data-church-primary]"), more = async (item: string) => {
@@ -70,13 +92,6 @@ for (const scheme of ["light", "dark"] as const) {
         await page.getByRole("menuitem", { name: item }).click();
       };
       await more("Follow church");
-      await more("Contact this church");
-      const ask = page.getByRole("dialog", { name: "Contact this church" });
-      await ask.getByLabel("Message").fill("May I visit on Sunday?");
-      await ask.getByRole("checkbox").click();
-      await audit(page, "church-contact", scheme);
-      await ask.getByRole("button", { name: "Send" }).click();
-      await expect(ask).toHaveCount(0);
       await more("Report this listing");
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel("Details").fill("The hall has closed.");

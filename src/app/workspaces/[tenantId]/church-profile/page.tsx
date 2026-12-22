@@ -30,8 +30,8 @@ export default async function MinistryPage({ params }: { params: Promise<{ tenan
   // The way to the contact and visit requests, only for a church that is verified and listed (the database decides).
   const requests = churchDirectoryListingEnabled() && await churchInquiries(db, user, tenantId).then((found) => found.items.filter((item) => item.status === "sent").length, denied);
   const owner = workspace.role === "owner";
-  const listing = owner && workspace.audience === "church" && churchDirectoryListingEnabled() ? await readChurchListing(db, user, tenantId) : null;
-  const editor = <MinistryPageEditor tenantId={tenantId} initial={initial} owner={owner} directory={listing && <ChurchListingCard tenantId={tenantId} initial={listing} />} />;
+  const listing = workspace.audience === "church" && churchDirectoryListingEnabled() ? await readChurchListing(db, user, tenantId) : null;
+  const editor = <MinistryPageEditor tenantId={tenantId} initial={initial} owner={owner} directory={listing && <ChurchListingCard tenantId={tenantId} initial={listing} owner={owner} />} />;
   if (requests === false || requests === null) return editor;
   const t = await getTranslations("Requests");
   return <>

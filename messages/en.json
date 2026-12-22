@@ -14751,7 +14751,12 @@
       "noProjectTasks": "No tasks yet",
       "document": "Document"
     },
-    "savedDraft": "Saved draft"
+    "savedDraft": "Saved draft",
+    "listing": {
+      "due": "Confirm your church listing",
+      "hidden": "Your church listing is hidden until confirmed",
+      "type": "Church directory"
+    }
   },
   "CampaignCharts": {
     "title": "Project charts",

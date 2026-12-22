@@ -14,6 +14,7 @@ import { canAccessFeature, featureAccessFor } from "./feature-access";
 import { fundraisingEnabled } from "./fundraising";
 import { withTenant } from "./tenancy";
 import { givingLedgerOnce } from "./giving-ledger-once";
+import { churchDirectoryListingEnabled, readChurchListing } from "./church-directory";
 
 /**
  * Whether the member (role token `access`) may read with `permission` in `tenant`: the capability, plus a collaborator's area grant at the level
@@ -66,6 +67,8 @@ export type MinistryHomeOverview = {
   giving?: OverviewGiving | null;
   notifications?: { items: OverviewNotification[]; unread: number };
   focus?: OverviewFocus[];
+  /** A church's directory listing that waits for its yearly confirmation, or is hidden for want of it. Owners and admins only. */
+  listing?: { hidden: boolean; since: string };
 };
 const focusLimit = 5, scheduleLimit = 30, communityLimit = 8, noticeLimit = 3;
 /** Weeks in a figure card's trend line. */
@@ -92,9 +95,9 @@ export function trendOf(weeks: readonly string[], firstWeek: string, values: Rea
 export async function ministryHomeOverview(db: Database, actor: string, workspace: string, now = new Date(), { schedule = false } = {}): Promise<MinistryHomeOverview> {
   const tenantId = uuidInput.parse(workspace);
   const switches: OverviewSwitches = { communities: communitiesEnabled(), events: eventsEnabled(), giving: fundraisingEnabled() };
-  const { home, blocks } = await withTenant(db, actor, tenantId, "workspace:read", async (tx, tenant, _role, access) => {
+  const { home, blocks, listed } = await withTenant(db, actor, tenantId, "workspace:read", async (tx, tenant, role, access) => {
     const blocks = overviewBlocks((permission) => mayRead(tenant, access, permission), switches);
-    const [ministry] = await tx.select({ tz: workspaces.timeZone, createdAt: workspaces.createdAt }).from(workspaces).where(eq(workspaces.tenantId, tenant));
+    const [ministry] = await tx.select({ tz: workspaces.timeZone, createdAt: workspaces.createdAt, audience: workspaces.audience }).from(workspaces).where(eq(workspaces.tenantId, tenant));
     const timeZone = timeZoneOrDefault(ministry?.tz);
     const today = dayKey(now.toISOString(), timeZone);
     const root = `/workspaces/${tenant}`;
@@ -167,8 +170,13 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
       // At most five rows on Home (the prototype's card stays short); the phone Calendar keeps them all.
       home.focus = schedule ? focus.sort(byDay(timeZone)) : focus.sort(byDay(timeZone)).slice(0, focusLimit);
     }
-    return { home, blocks };
+    return { home, blocks, listed: ministry?.audience === "church" && (role === "owner" || role === "admin") };
   });
+  if (!schedule && listed && churchDirectoryListingEnabled()) {
+    const listing = await readChurchListing(db, actor, tenantId);
+    if (listing.state === "due" && listing.expiresAt) home.listing = { hidden: false, since: new Date(Date.parse(listing.expiresAt) - 30 * 86_400_000).toISOString() };
+    if (listing.state === "expired" && listing.hiddenAt) home.listing = { hidden: true, since: new Date(listing.hiddenAt).toISOString() };
+  }
   if (schedule && blocks.events) {
     // The events list answers for this person exactly as the chart does (drafts only for managers, left out here).
     const coming = (await listEvents(db, actor, tenantId, upcomingRange(now.getTime()))).filter((event) => event.status === "published");

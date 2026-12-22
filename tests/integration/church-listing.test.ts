@@ -4,6 +4,7 @@ import { users } from "../../src/db/schema";
 import { claimChurchListing, confirmChurchListing, readChurchListing, reportChurchListing, searchChurchDirectory, directoryChurch } from "../../src/server/church-directory";
 import { staffChurchDirectoryQueue, staffDecideChurch, staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
+import { ministryHomeOverview } from "../../src/server/home-overview";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 
@@ -50,11 +51,13 @@ it("goes from waiting to rejected to listed, and staff see likely duplicates", a
 it("reminds before the year ends, stays through 30 days of grace, then hides until the owner confirms", async () => {
   await f.admin.query("update church_directory_entries set verified_at = now() - interval '11 months 10 days' where tenant_id = $1", [tenant]);
   expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "due" });
+  expect((await ministryHomeOverview(f.db, owner, tenant)).listing).toMatchObject({ hidden: false });
   await f.admin.query("update church_directory_entries set verified_at = now() - interval '12 months 20 days' where tenant_id = $1", [tenant]);
   expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "due" });
   expect(await listed()).toEqual([tenant]);
   await f.admin.query("update church_directory_entries set verified_at = now() - interval '14 months' where tenant_id = $1", [tenant]);
   expect(await listed()).toEqual([]);
+  expect((await ministryHomeOverview(f.db, owner, tenant)).listing).toMatchObject({ hidden: true });
   await expect(directoryChurch(f.db, tenant)).rejects.toMatchObject({ status: 404 });
   expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "expired" });
   expect(await confirmChurchListing(f.db, owner, tenant)).toMatchObject({ state: "listed" });

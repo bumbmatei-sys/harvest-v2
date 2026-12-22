@@ -17,8 +17,8 @@ import type { ChurchListing } from "@/server/church-directory";
 
 const methods = ["website", "contact", "manual"] as const;
 
-/** Ministry page, church owners only: the church's directory listing. Claim it, see where the check stands, confirm the details each year or remove it. */
-export function ChurchListingCard({ tenantId, initial }: { tenantId: string; initial: ChurchListing }) {
+/** Ministry page of a church: its directory listing. Admins see where it stands; only an owner changes it. Claim it, see where the check stands, confirm the details each year or remove it. */
+export function ChurchListingCard({ tenantId, initial, owner }: { tenantId: string; initial: ChurchListing; owner: boolean }) {
   const t = useTranslations("ChurchListing"), format = useFormatter(), request = useRequest();
   const endpoint = `/api/workspaces/${tenantId}/church-directory`;
   const [listing, setListing] = useState(initial);
@@ -43,7 +43,7 @@ export function ChurchListingCard({ tenantId, initial }: { tenantId: string; ini
       {listing.reason && (state === "rejected" || state === "suspended") && <p className="text-sm break-words" data-church-listing-reason="">{listing.reason}</p>}
       {state === "due" && listing.hiddenAt && <Alert role="status" data-church-listing-due=""><AlertDescription suppressHydrationWarning>{t("due", { date: date(listing.hiddenAt) })}</AlertDescription></Alert>}
       {state === "listed" && listing.expiresAt && <p className="text-sm text-muted-foreground" suppressHydrationWarning>{t("until", { date: date(listing.expiresAt) })}</p>}
-      {claiming && <>
+      {owner && claiming && <>
         <Field><FieldLabel htmlFor="church-method">{t("method")}</FieldLabel>
           <Select value={method} onValueChange={(value) => { setMethod(value as typeof method); setEvidence(""); }}>
             <SelectTrigger id="church-method" className="min-h-11 w-full lg:min-h-9"><SelectValue /></SelectTrigger>
@@ -56,7 +56,7 @@ export function ChurchListingCard({ tenantId, initial }: { tenantId: string; ini
         <Button type="button" size="responsive" className="min-h-11 lg:min-h-9" disabled={busy || !publicVenues || (method !== "manual" && !evidence.trim())}
           onClick={() => void send("PUT", { optedIn: true, method, evidence: method === "manual" ? "" : evidence.trim(), publicVenues: true })}>{t("send")}</Button>
       </>}
-      {(state === "listed" || state === "due" || state === "expired" || state === "pending") && <div className="flex flex-wrap gap-2">
+      {owner && (state === "listed" || state === "due" || state === "expired" || state === "pending") && <div className="flex flex-wrap gap-2">
         {state !== "pending" && <Button type="button" size="responsive" className="min-h-11 lg:min-h-9" variant={state === "listed" ? "outline" : "default"} disabled={busy} onClick={() => void send("POST")}>{t("confirm")}</Button>}
         <Button type="button" size="responsive" className="min-h-11 lg:min-h-9" variant="ghost" disabled={busy} onClick={() => void send("PUT", { optedIn: false })}>{t(state === "pending" ? "withdraw" : "remove")}</Button>
       </div>}
