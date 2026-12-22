@@ -43,6 +43,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   const form = page.locator("[data-calendar-form]");
   await form.getByLabel("Event name").fill("Call Paul Grant");
   await form.getByLabel("Time").fill("09:30");
+  await form.getByLabel("Location (optional)").fill("  Main hall  ");
   await audit(page, "calendar-form", "[data-calendar-form]");
   await form.getByRole("button", { name: "Add to calendar" }).click();
   await expect(form).toBeHidden();
@@ -50,6 +51,8 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Call Paul Grant");
   await expect(rows.first()).toContainText("09:30");
+  // The place is trimmed, shown on the row and in the item's sheet.
+  await expect(rows.first()).toContainText("09:30 · Main hall");
   await expect(page.locator(`[data-day="${today}"]`)).toBeVisible();
   await audit(page, "calendar-day");
 

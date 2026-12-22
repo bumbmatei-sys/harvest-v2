@@ -6447,6 +6447,7 @@
     "date": "Date",
     "time": "Time",
     "timeOptional": "Time (optional)",
+    "locationOptional": "Location (optional)",
     "saving": "Saving",
     "markDone": "Mark done",
     "markNotDone": "Mark not done",
