@@ -144,11 +144,11 @@ test("profile editing in Settings: every field, links, visibility on the profile
     await expect(panel(ruth).getByRole("alert").filter({ hasText: "Add a label." })).toBeVisible();
     await expect(panel(ruth).getByRole("alert").filter({ hasText: "sign-in details" })).toBeVisible();
     expect(sent.filter((body) => body.includes("http://") || body.includes("secret")), "invalid links are never sent").toEqual([]);
-    await expect(panel(ruth).getByText("Changes not saved")).toBeVisible();
+    await expect(panel(ruth).getByText("Not saved yet")).toBeVisible();
     // Another change still saves while a link is unfinished: the stored links stay.
     await radio(ruth, /^Private/).check();
     await saved(ruth, slug, { visibility: "private", links: [{ label: "Blog", url: "https://example.org/blog" }, { label: "Church", url: "https://example.org" }] });
-    await expect(panel(ruth).getByText("Changes not saved")).toBeVisible();
+    await expect(panel(ruth).getByText("Not saved yet")).toBeVisible();
     await radio(ruth, /^Members/).check();
     await saved(ruth, slug, { visibility: "members" });
     await scenes(ruth, "link-errors");

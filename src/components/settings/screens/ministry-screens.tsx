@@ -67,7 +67,7 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
   if (page.state.status === "error") return <Problem reload={page.reload} />;
   const { draft, conflict, imageUrls } = page.state;
   const text = (field: "description" | "website" | "email" | "phone" | "tradition") => draft.text[field].value;
-  const states = [rename.state, type.state, page.saving], saving = states.includes("saving") ? "saving" : states.includes("error") ? "error" : states.includes("saved") ? "saved" : "idle";
+  const states = [rename.state, type.state, page.saving], saving = states.includes("incomplete") ? "incomplete" : states.includes("saving") ? "saving" : states.includes("error") ? "error" : states.includes("saved") ? "saved" : "idle";
   return <div className="max-w-xl" data-settings-screen="ministry">
     {conflict && <Problem reload={page.reload} conflict />}
     {problem && <p role="alert" className="mb-3 text-sm text-destructive">{problem}</p>}
@@ -285,6 +285,6 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
     ]} />
     <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{bio !== "error" ? t("handleNote") : t("visibilityNote")}</p>
     <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={page.state.imageUrls.logo} cover={page.state.imageUrls.cover} />
-    <SavedStatus state={[page.saving, handleSave.state].includes("saving") ? "saving" : [page.saving, handleSave.state].includes("error") ? "error" : [page.saving, handleSave.state].includes("saved") ? "saved" : "idle"} />
+    <SavedStatus state={page.saving === "incomplete" ? "incomplete" : [page.saving, handleSave.state].includes("saving") ? "saving" : [page.saving, handleSave.state].includes("error") ? "error" : [page.saving, handleSave.state].includes("saved") ? "saved" : "idle"} />
   </div>;
 }

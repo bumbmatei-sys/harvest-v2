@@ -191,6 +191,6 @@ function CommunityProfileForm({ slug, communityName, userId, onDirtyChange }: { 
       <ConfirmDialog title={t("clearTitle")} description={t("clearBody") + lostEdits} confirmLabel={t("clearConfirm")} cancelLabel={t("cancel")}
         trigger={<Button type="button" variant="outline" size="responsive" className="text-destructive hover:text-destructive">{t("clear")}</Button>} onConfirm={() => change("erase")} />
     </div>
-    <SavedStatus state={stuck ? "error" : saving} />
+    <SavedStatus state={stuck ? (saving === "error" ? "error" : "incomplete") : saving} />
   </div>;
 }

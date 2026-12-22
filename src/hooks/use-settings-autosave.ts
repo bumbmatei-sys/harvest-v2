@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type SettingsAutosaveState = "idle" | "saving" | "saved" | "error";
+/** `incomplete`: something on the screen is unfinished and has not been stored (the screens report it, this hook never does). */
+export type SettingsAutosaveState = "idle" | "saving" | "saved" | "error" | "incomplete";
 
 /**
  * Autosave for a settings page (no Save button): `schedule(value)` waits `delay` ms after the last change, then calls `save` with the latest value.

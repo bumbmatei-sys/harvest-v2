@@ -26,6 +26,8 @@ async function scheme(page: Page, mode: "light" | "dark") {
   await settleForAxe(page);
 }
 async function audit(page: Page, name: string, phone: boolean, scope = "main") {
+  // The server draws the lists as tables; a phone turns them into cards once the page is live. Audit what the person ends up with.
+  if (phone) await expect(page.locator('[data-slot="data-table-results"][data-layout="table"]')).toHaveCount(0);
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);

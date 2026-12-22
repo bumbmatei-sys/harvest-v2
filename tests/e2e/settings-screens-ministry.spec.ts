@@ -137,3 +137,17 @@ test("an admin sees the contact email and phone read-only, with the owner-only l
   await expect(content(page).getByLabel("Contact email")).not.toHaveAttribute("readonly", "");
   await context.close();
 });
+
+test("an unfinished address never reads as saved: the rest still saves, and leaving asks", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Website").fill("https://example.org");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org");
+  await content(page).getByLabel("Website").fill("http://exa");
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await content(page).getByLabel("Description").fill("Saved beside an unfinished address.");
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.settings?.description?.value, p.settings?.website?.value]; }).toEqual(["Saved beside an unfinished address.", "https://example.org"]);
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
+});

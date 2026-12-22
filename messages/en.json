@@ -6715,7 +6715,7 @@
     "sections": "Settings sections",
     "inboxSettings": "Inbox settings",
     "discardTitle": "Discard your changes?",
-    "discardBody": "Your unsaved profile changes will be lost.",
+    "discardBody": "Your unsaved changes will be lost.",
     "keepEditing": "Keep editing",
     "discard": "Discard",
     "groups": {
@@ -6876,7 +6876,8 @@
       "saving": "Saving…",
       "saved": "Changes saved",
       "idle": "Changes save automatically",
-      "failed": "Changes not saved. Try again."
+      "failed": "Changes not saved. Try again.",
+      "incomplete": "Not saved yet"
     },
     "views": {
       "label": "Settings view",

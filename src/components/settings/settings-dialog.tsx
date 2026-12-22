@@ -8,6 +8,7 @@ import { phoneSettingsQuery, sectionsForContext, settingsHome, type SettingsCont
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SettingsUnsaved } from "@/components/settings/settings-unsaved";
 import { SettingsSearch } from "@/components/settings/settings-search";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
@@ -56,7 +57,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
   const dirtyRef = useRef(false), [pending, setPending] = useState<(() => void) | null>(null);
   const setDirty = useCallback((next: boolean) => { dirtyRef.current = next; }, []);
   const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, []);
-  return <ReferenceChrome.Provider value><Dialog open={open} onOpenChange={(next) => { if (!next) guard(onClose); }}>
+  return <SettingsUnsaved.Provider value={setDirty}><ReferenceChrome.Provider value><Dialog open={open} onOpenChange={(next) => { if (!next) guard(onClose); }}>
     <DialogContent data-settings-dialog data-settings-view={list ? "list" : detail ? "section" : undefined} showCloseButton={!phone} onCloseAutoFocus={onCloseAutoFocus}
       // A phone opens like a native screen: focus rests on the screen itself, not on its first row (which would show a focus ring on Profile).
       onOpenAutoFocus={(event) => { if (phone) { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); } }}
@@ -104,7 +105,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
     <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
-  </Dialog></ReferenceChrome.Provider>;
+  </Dialog></ReferenceChrome.Provider></SettingsUnsaved.Provider>;
 }
 
 function MinistryScreens({ ministry, screen, item, onOpen }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void }) {
