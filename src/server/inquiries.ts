@@ -48,8 +48,8 @@ export async function withdrawInvitation(db: Database, userId: string, tenantId:
 
 export async function sendChurchInquiry(db: Database, userId: string, churchId: string, body: unknown) {
   open(churchDirectoryListingEnabled());
-  const tenant = uuid(churchId), { purpose, message: text, shareEmail } = churchInquiryInput.parse(body);
-  return outcome(await withUser(db, userId, (tx) => value<string>(tx, sql`select public.inquiry_church_send(${tenant}::uuid, ${purpose}, ${text}, ${shareEmail}) as v`)));
+  const tenant = uuid(churchId), { purpose, message: text, shareEmail, visitOn } = churchInquiryInput.parse(body);
+  return outcome(await withUser(db, userId, (tx) => value<string>(tx, sql`select public.inquiry_church_send(${tenant}::uuid, ${purpose}, ${text}, ${shareEmail}, ${visitOn}::date) as v`)));
 }
 
 export async function churchInquiries(db: Database, userId: string, tenantId: string) {

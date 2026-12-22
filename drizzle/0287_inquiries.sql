@@ -207,7 +207,7 @@ BEGIN
 END $$;
 --> statement-breakpoint
 -- A signed-in person asks a listed church for contact or a visit. Their name is always shown; their address only when they say so.
-CREATE FUNCTION public.inquiry_church_send(p_tenant uuid, p_purpose text, p_message text, p_share_email boolean) RETURNS text
+CREATE FUNCTION public.inquiry_church_send(p_tenant uuid, p_purpose text, p_message text, p_share_email boolean, p_on date) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); outcome text := 'missing'; listed boolean; person record;
 BEGIN
@@ -231,8 +231,8 @@ BEGIN
     ELSIF (SELECT count(*) FROM public.inquiries i WHERE i.sender_id = actor AND i.church_id IS NOT NULL AND i.created_at > now() - interval '1 day') >= 10 THEN
       outcome := 'limited';
     ELSE
-      INSERT INTO public.inquiries (church_id, sender_id, sender_name, sender_email, purpose, message)
-        VALUES (p_tenant, actor, person.name, CASE WHEN p_share_email THEN person.email ELSE '' END, p_purpose, p_message);
+      INSERT INTO public.inquiries (church_id, sender_id, sender_name, sender_email, purpose, message, starts_on)
+        VALUES (p_tenant, actor, person.name, CASE WHEN p_share_email THEN person.email ELSE '' END, p_purpose, p_message, CASE WHEN p_purpose = 'visit' THEN p_on END);
       outcome := 'sent';
     END IF;
   END IF;
@@ -246,7 +246,7 @@ DECLARE result jsonb;
 BEGIN
   IF public.inquiry_church_actor(p_tenant) IS NOT NULL THEN
     SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'name', i.sender_name, 'email', nullif(i.sender_email, ''), 'purpose', i.purpose,
-      'message', i.message, 'status', i.status, 'reply', i.reply, 'createdAt', i.created_at) ORDER BY i.created_at DESC, i.id), '[]')
+      'visitOn', i.starts_on, 'message', i.message, 'status', i.status, 'reply', i.reply, 'createdAt', i.created_at) ORDER BY i.created_at DESC, i.id), '[]')
     INTO result FROM (SELECT * FROM public.inquiries WHERE church_id = p_tenant AND status <> 'withdrawn' ORDER BY created_at DESC, id LIMIT 100) i;
   END IF;
   PERFORM public.inquiry_close();
@@ -299,7 +299,7 @@ BEGIN
         WHERE m.user_id = actor AND x.status <> 'withdrawn'
           AND NOT EXISTS (SELECT FROM public.inquiry_blocks b WHERE b.blocker_user_id = actor AND b.blocked_tenant_id = x.sender_tenant_id)
         ORDER BY x.created_at DESC, x.id LIMIT 100) i), '[]'),
-    'sent', coalesce((SELECT jsonb_agg(jsonb_build_object('id', i.id, 'ministryId', i.church_id, 'purpose', i.purpose, 'message', i.message,
+    'sent', coalesce((SELECT jsonb_agg(jsonb_build_object('id', i.id, 'ministryId', i.church_id, 'purpose', i.purpose, 'visitOn', i.starts_on, 'message', i.message,
         'status', i.status, 'reply', i.reply, 'createdAt', i.created_at) ORDER BY i.created_at DESC, i.id)
       FROM (SELECT * FROM public.inquiries WHERE sender_id = actor AND church_id IS NOT NULL AND status <> 'withdrawn' ORDER BY created_at DESC, id LIMIT 100) i), '[]'))
   INTO result WHERE actor IS NOT NULL;
@@ -392,11 +392,11 @@ BEGIN
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.inquiry_export(), public.inquiry_invite(uuid, uuid, jsonb), public.inquiry_invitations(uuid), public.inquiry_withdraw(uuid, uuid),
-  public.inquiry_church_send(uuid, text, text, boolean), public.inquiry_church_list(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
+  public.inquiry_church_send(uuid, text, text, boolean, date), public.inquiry_church_list(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
   public.inquiry_church_block(uuid, uuid), public.inquiry_mine(), public.inquiry_mine_act(uuid, text, text, text), public.inquiry_mine_withdraw(uuid),
   public.platform_inquiry_reports(timestamptz, uuid), public.platform_inquiry_resolve(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.inquiry_invite(uuid, uuid, jsonb), public.inquiry_invitations(uuid), public.inquiry_withdraw(uuid, uuid),
-  public.inquiry_church_send(uuid, text, text, boolean), public.inquiry_church_list(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
+  public.inquiry_church_send(uuid, text, text, boolean, date), public.inquiry_church_list(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
   public.inquiry_church_block(uuid, uuid), public.inquiry_mine(), public.inquiry_mine_act(uuid, text, text, text), public.inquiry_mine_withdraw(uuid),
   public.platform_inquiry_reports(timestamptz, uuid), public.platform_inquiry_resolve(uuid) TO harvest_app;
 --> statement-breakpoint

@@ -8,6 +8,7 @@ import { Bookmark, ChevronRight, Flag, Search, SlidersHorizontal, UserRound } fr
 import { EmptyState } from "@/components/empty-state";
 import { InvitePanel } from "@/components/ministers/invitations";
 import { MinisterCard } from "@/components/ministers/minister-card";
+import { ResponsivePanel } from "@/components/responsive-panel";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -164,9 +165,11 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
         </DialogContent>
       </Dialog>}
 
-    <PhoneSheet open={filtering} onOpenChange={setFiltering}>
-      <PhoneSheetContent title={t("filters")} closeLabel={shell("phoneBack")} className="mx-auto max-h-[90dvh] max-w-md" data-minister-filters="">
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-3 [&>*]:shrink-0">
+    <ResponsivePanel open={filtering} onOpenChange={setFiltering} title={t("filters")} name="data-minister-filters" footer={<div className="grid grid-cols-2 gap-3">
+      <Button type="button" variant="outline" className="min-h-11" disabled={!active} onClick={() => setFilters(none)}>{t("reset")}</Button>
+      <Button type="button" className="min-h-11" onClick={() => setFiltering(false)}>{t("done")}</Button>
+    </div>}>
+      <div className="flex flex-col gap-4">
           {canShortlist && <label htmlFor="ministers-shortlisted" className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">{t("onlyShortlisted")}
             <Switch id="ministers-shortlisted" checked={filters.shortlisted} onCheckedChange={(on) => setFilters({ ...filters, shortlisted: on })} /></label>}
           {select("role", t("role"), ministerRoles.map((role) => [role, profile(`roles.${role}`)] as const))}
@@ -176,14 +179,8 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
           {select("denomination", profile("denomination"), denominations.map((value) => [value, value] as const))}
           {words("skill", t("skill"))}
           <div>{check("available", t("availableNow"))}{check("travel", profile("travel"))}{check("online", profile("online"))}</div>
-        </div>
-        {/* Stays at the sheet's foot; the list above scrolls under it. */}
-        <div className="grid shrink-0 grid-cols-2 gap-3 border-t pt-3">
-          <Button type="button" variant="outline" className="min-h-11" disabled={!active} onClick={() => setFilters(none)}>{t("reset")}</Button>
-          <Button type="button" className="min-h-11" onClick={() => setFiltering(false)}>{t("done")}</Button>
-        </div>
-      </PhoneSheetContent>
-    </PhoneSheet>
+      </div>
+    </ResponsivePanel>
 
     {desktop ? <Dialog open={reporting} onOpenChange={setReporting}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined} data-minister-report="">

@@ -18,11 +18,13 @@ type Cursor = { after: string; afterAt: string } | null;
 export function StaffDirectoryReports() {
   const t = useTranslations("DirectoryReports"), reports = useTranslations("Ministers"), locale = useLocale();
   const [ministers, setMinisters] = useState<StaffMinisterReport[]>([]), [invitations, setInvitations] = useState<StaffInquiryReport[]>([]);
-  const [next, setNext] = useState<Cursor>(null), [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [next, setNext] = useState<Cursor>(null), [state, setState] = useState<"loading" | "ready" | "failed" | "stale">("loading");
   const day = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
 
   const load = useCallback(async () => {
     const [first, second] = await Promise.all(["/api/platform/ministers/reports", "/api/platform/inquiries/reports"].map((url) => fetch(url, { cache: "no-store" }).catch(() => null)));
+    // Staff reports need a sign-in from the last 15 minutes.
+    if (first?.status === 401 || second?.status === 401) { setState("stale"); return; }
     if (!first?.ok || !second?.ok) { setState("failed"); return; }
     setMinisters((await first.json() as { items: StaffMinisterReport[] }).items);
     const page = await second.json() as { items: StaffInquiryReport[]; next: Cursor };
@@ -40,11 +42,12 @@ export function StaffDirectoryReports() {
     if (!response?.ok) notify.error(t("failed"));
     await load();
   }
+  if (state === "stale") return <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-3">{t("signInAgain")}<Button asChild className="min-h-11"><a href="/sign-in">{t("signIn")}</a></Button></AlertDescription></Alert>;
   if (state === "failed") return <Alert variant="destructive" role="alert"><AlertDescription>{t("failed")}</AlertDescription></Alert>;
   if (state === "loading") return <p aria-busy="true" className="text-sm text-muted-foreground">{t("loading")}</p>;
   if (!ministers.length && !invitations.length) return <EmptyState icon={Flag} title={t("empty")} />;
   const card = (key: string, title: string, reason: string, at: string, lines: (string | null)[], actions: React.ReactNode) => <li key={key}><Card className="gap-2 px-4 py-4" data-report="">
-    <div className="flex flex-wrap items-center gap-2"><h3 className="min-w-0 flex-1 truncate font-medium">{title}</h3><Badge variant="secondary">{reason}</Badge><span className="text-xs text-muted-foreground">{day(at)}</span></div>
+    <div className="flex flex-wrap items-center gap-2"><h3 className="min-w-0 basis-full truncate font-medium sm:basis-0 sm:grow">{title}</h3><Badge variant="secondary">{reason}</Badge><span className="text-xs text-muted-foreground">{day(at)}</span></div>
     {lines.filter(Boolean).map((line, index) => <p key={index} className="text-sm whitespace-pre-line break-words">{line}</p>)}
     <div className="flex flex-wrap justify-end gap-3">{actions}</div>
   </Card></li>;

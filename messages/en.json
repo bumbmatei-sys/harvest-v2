@@ -13365,7 +13365,6 @@
     "title": "Requests",
     "waiting": "Requests ({count})",
     "empty": "No requests yet",
-    "mine": "Your requests",
     "aChurch": "A church",
     "aPerson": "A person",
     "block": "Block this person",
@@ -13373,7 +13372,20 @@
     "purposes": {
       "contact": "Asks to be contacted",
       "visit": "Asks to visit"
-    }
+    },
+    "yours": "Your request",
+    "askVisit": "Ask to visit",
+    "contact": "Contact",
+    "visitDate": "Date",
+    "shareEmail": "Share my email",
+    "emailShared": "Your name and email are shared",
+    "nameOnly": "Only your name is shared",
+    "sent": "Request sent",
+    "alreadySent": "You already have a request waiting",
+    "cannotReceive": "This church cannot receive requests right now",
+    "withdrawTitle": "Withdraw this request?",
+    "withdrawDescription": "Your message and email are removed.",
+    "cancel": "Cancel"
   },
   "DirectoryReports": {
     "title": "Directory reports",
@@ -13387,7 +13399,9 @@
     "keep": "Keep listed",
     "takeDown": "Take down",
     "decided": "Mark decided",
-    "more": "Show more"
+    "more": "Show more",
+    "signInAgain": "Sign in again to see reports.",
+    "signIn": "Sign in"
   },
   "Inquiries": {
     "invite": "Invite to serve",

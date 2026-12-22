@@ -20,7 +20,7 @@ const invite = (user: string, tenant: string, id: string, message = "Please prea
 const invitations = (user: string, tenant: string) => run<Record<string, unknown>[] | null>(user, sql`select public.inquiry_invitations(${tenant}::uuid) as v`);
 const mine = (user: string) => run<{ received: Record<string, unknown>[]; sent: Record<string, unknown>[] }>(user, sql`select public.inquiry_mine() as v`);
 const act = (user: string, id: unknown, action: string, reply = "", reason: string | null = null) => run<boolean>(user, sql`select public.inquiry_mine_act(${id}::uuid, ${action}, ${reply}, ${reason}) as v`);
-const contact = (user: string, tenant: string, email = false) => run<string>(user, sql`select public.inquiry_church_send(${tenant}::uuid, 'visit', 'May I visit?', ${email}) as v`);
+const contact = (user: string, tenant: string, email = false) => run<string>(user, sql`select public.inquiry_church_send(${tenant}::uuid, 'visit', 'May I visit?', ${email}, '2027-01-10') as v`);
 const inbox = (user: string, tenant: string) => run<Record<string, unknown>[] | null>(user, sql`select public.inquiry_church_list(${tenant}::uuid) as v`);
 
 async function ministry(owner: string, verified: boolean) {
@@ -92,7 +92,7 @@ it("lets a person ask a listed church, sharing the address only on request, and 
   expect(await inbox(member, church)).toBeNull();
   expect(await inbox(other, church)).toBeNull();
   const [first] = (await inbox(pastor, church))!;
-  expect(first).toMatchObject({ name: asker, email: null, purpose: "visit" });
+  expect(first).toMatchObject({ name: asker, email: null, purpose: "visit", visitOn: "2027-01-10" });
   expect(await run<boolean>(pastor, sql`select public.inquiry_church_answer(${church}::uuid, ${first.id}::uuid, 'accepted', 'Sunday at ten') as v`)).toBe(true);
   expect((await mine(asker)).sent[0]).toMatchObject({ status: "accepted", reply: "Sunday at ten" });
   expect(await contact(asker, church, true)).toBe("sent");
