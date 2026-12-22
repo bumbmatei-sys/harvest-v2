@@ -2,7 +2,8 @@
 --  * the daily expiry deletes every record older than the approved 30 days, whether or not anything was exported;
 --  * the export takes rows not yet exported, and deletes them once the caller has stored them safely (same transaction).
 -- Nothing is scheduled or switched on by this migration.
--- One row naming the current life of the database; replaced at every restore so that reused sequence numbers never name the same object.
+-- One row naming the current life of the database; to be replaced by the replay step after a restore, so that reused sequence numbers never
+-- name the same object.
 CREATE TABLE public.restore_epoch (one boolean PRIMARY KEY DEFAULT true CHECK (one), id uuid NOT NULL DEFAULT gen_random_uuid());--> statement-breakpoint
 INSERT INTO public.restore_epoch DEFAULT VALUES;--> statement-breakpoint
 ALTER TABLE public.restore_epoch ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -19,8 +20,8 @@ DECLARE removed integer;
 BEGIN
   IF session_user <> 'harvest_worker' THEN RAISE insufficient_privilege; END IF;
   PERFORM set_config('app.restore_journal', 'on', true);
-  -- Days, run daily: a row written on day D is gone by the run of day D+30.
-  DELETE FROM public.restore_journal WHERE day <= (now() AT TIME ZONE 'UTC')::date - 30;
+  -- A backup from late on day D (before the act) lives until late on day D+30, so the record must outlive that day: gone by the run of D+31.
+  DELETE FROM public.restore_journal WHERE day < (now() AT TIME ZONE 'UTC')::date - 30;
   GET DIAGNOSTICS removed = ROW_COUNT;
   PERFORM set_config('app.restore_journal', '', true);
   RETURN removed;
