@@ -1807,6 +1807,13 @@
       "when": 1797848641821,
       "tag": "0268_community_member_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1797921180519,
+      "tag": "0270_restricted_owner_row_locks",
+      "breakpoints": true
     }
   ]
 }

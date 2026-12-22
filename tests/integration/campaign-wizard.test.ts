@@ -35,7 +35,8 @@ const status = async (promise: Promise<unknown>) => promise.then(() => 200, (err
 
 beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_URL", "https://app.example.invalid");
-  fixture = await testDatabase();
+  // The restricted migration owner, as on staging and production: a superuser owner bypasses row security and hid that no invitation could be accepted.
+  fixture = await testDatabase({ migrationOwner: true });
   await fixture.db.insert(users).values(["owner-a", "owner-b", "member-a", "member-a2", "admin-a", "viewer-a", "outsider", "temp-a"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Wizard A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Wizard B")).tenantId;
@@ -60,9 +61,12 @@ describe("campaign wizard database shape", () => {
     expect((await fixture.admin.query("select proname, proconfig, has_function_privilege('harvest_app', oid, 'EXECUTE') as app, has_function_privilege('public', oid, 'EXECUTE') as pub from pg_proc where prosecdef and proname <> 'campaign_list_progress' and (prosrc ilike '%campaign_draft%' or prosrc ilike '%campaign_files%') order by proname")).rows)
       .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_team_sync", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false }]);
     const summary = await fixture.admin.query(`select roles, cmd, qual from pg_policies where tablename='campaign_drafts'
-      and policyname='budget_summary' and roles = array[current_user]::name[]`);
+      and policyname='budget_summary' and roles = array[(select tableowner from pg_tables where tablename='campaign_drafts')]::name[]`);
     expect(summary.rows).toEqual([expect.objectContaining({ cmd: "SELECT", qual: expect.stringMatching(/app.campaign_budget_tenant.*app.tenant_id/) })]);
-    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') and policyname not in ('campaign_list_progress_read','budget_summary') order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
+    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') and policyname not in ('campaign_list_progress_read','budget_summary','campaign_invitations_definer_drafts_lock') order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
+    // The invitation definer may lock the draft it reads, never write it (0270).
+    expect((await fixture.admin.query("select cmd, with_check, roles::text like '%harvest_app%' as app from pg_policies where policyname='campaign_invitations_definer_drafts_lock'")).rows)
+      .toEqual([{ cmd: "UPDATE", with_check: "false", app: false }]);
   });
   it("references no CRM contact, so erasing or merging a contact has nothing to re-key", async () => {
     const refs = await fixture.admin.query(`select conrelid::regclass::text as t, confrelid::regclass::text as target from pg_constraint

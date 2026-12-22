@@ -26,8 +26,15 @@ const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
  * ministry, and the query also filters by the verified user id). No other statement runs before that check, and a failed check throws,
  * which rolls the transaction (and both settings, which are SET LOCAL) back.
  */
+/**
+ * Serialises everything that can change who owns a ministry (leave, remove, role change, ownership transfer, account deletion). It must be taken
+ * before any membership row lock: two owners who each hold their own row and then want the other's would deadlock. public.account_delete (0270)
+ * takes the same key.
+ */
+export const lockOwnership = (tx: Transaction, tenantId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace-owners:' || ${tenantId.toLowerCase()}, 0))`);
 export async function withTenant<T>(db: Database, userId: string, workspaceHint: string, permission: Permission,
-  run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>) {
+  run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>, options: { changesOwnership?: boolean } = {}) {
   if (!userId) throw new AccessError(401, message("Errors.signInToContinue"));
   // Not a ministry id: no membership can match, so refuse before any database work.
   if (typeof workspaceHint !== "string" || !uuidShape.test(workspaceHint)) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
@@ -36,6 +43,7 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
   return db.transaction(async (tx) => {
     // Parameterized set_config(..., true) is SET LOCAL and resets on commit/rollback.
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenant}, true)`);
+    if (options.changesOwnership) await lockOwnership(tx, tenant);
     const [locked] = await tx.select(member).from(workspaceMembers).where(and(
       eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, tenant),
     )).for("share");
