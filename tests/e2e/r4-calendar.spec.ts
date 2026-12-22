@@ -70,6 +70,7 @@ test("Ministry Calendar on unified phones: search, chips, flat list, Connect cal
   const rows = phone.locator("[data-calendar-list] [data-home-sheet-row]");
   await expect(rows).toHaveText([/Sunday gathering/, /Partner call.*Tomorrow ·/, /Team meeting.*day ·/]);
 
+  await expect(phone.getByRole("heading", { level: 1, name: "Calendar" })).toHaveCount(1);
   await audit(page, "calendar");
 
   // Recent puts the newest edit first (the second task was added last).
