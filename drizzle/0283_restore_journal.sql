@@ -26,6 +26,9 @@ DO $$ BEGIN
   END IF;
   EXECUTE format($p$CREATE POLICY restore_journal_owner ON public.restore_journal TO %I
     USING (current_setting('app.restore_journal', true) = 'on') WITH CHECK (current_setting('app.restore_journal', true) = 'on')$p$, current_user);
+  -- The trigger reads which person a subscriber is, on paths where the owner has no other sight of it: that ministry's rows, only while asking.
+  EXECUTE format($p$CREATE POLICY restore_journal_subscriber ON public.newsletter_subscribers FOR SELECT TO %I
+    USING (tenant_id::text = current_setting('app.restore_journal', true))$p$, current_user);
 END $$;--> statement-breakpoint
 CREATE FUNCTION public.restore_journal_add(p_kind text, p_tenant uuid, p_scope text, p_subject text, p_into text DEFAULT NULL,
   p_purpose text DEFAULT NULL, p_channel text DEFAULT NULL) RETURNS void
@@ -43,7 +46,7 @@ REVOKE ALL ON FUNCTION public.restore_journal_add(text,uuid,text,text,text,text,
 -- One trigger function; the trigger's WHEN clause says which rows are acts, and its argument says the kind.
 CREATE FUNCTION public.restore_journal_trigger() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE kind constant text := TG_ARGV[0]; merged_into text; person text; delivery record;
+DECLARE kind constant text := TG_ARGV[0]; merged_into text; person text; delivery record; previous text;
 BEGIN
   CASE kind
   WHEN 'contact_erased' THEN
@@ -59,7 +62,10 @@ BEGIN
   WHEN 'referral_erased' THEN PERFORM public.restore_journal_add(kind, OLD.sending_tenant, NULL, OLD.id::text);
   WHEN 'contact_restricted' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NULL, NEW.contact_id::text);
   WHEN 'newsletter_list_unsubscribed' THEN
+    previous := coalesce(current_setting('app.restore_journal', true), '');
+    PERFORM set_config('app.restore_journal', NEW.tenant_id::text, true);
     SELECT s.contact_id::text INTO person FROM public.newsletter_subscribers s WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.subscriber_id;
+    PERFORM set_config('app.restore_journal', previous, true);
     -- Row security hiding the subscriber must not lose the record silently.
     IF person IS NULL THEN RAISE EXCEPTION 'restore journal: subscriber not readable'; END IF;
     PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.list_id::text, person, NULL, NULL, 'email');
@@ -124,3 +130,22 @@ BEGIN
     'PERFORM pg_catalog.set_config(''app.restore_merge_into'', p_target::text, true); ' || anchor || ' PERFORM pg_catalog.set_config(''app.restore_merge_into'', '''', true);');
 END
 $patch$;
+--> statement-breakpoint
+-- The owner policy above reads app.restore_journal, so every scope reset that clears the definer flags clears it too (the 0268 pattern).
+DO $reset$
+DECLARE signature text; definition text;
+  anchor constant text := quote_literal('app.photo_owner') || ',';
+  addition constant text := quote_literal('app.restore_journal') || ',';
+BEGIN
+  FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_catalog.pg_get_functiondef(signature::regprocedure);
+    IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, anchor, '')) <> pg_catalog.length(anchor) THEN
+      RAISE EXCEPTION 'expected one photo_owner anchor in %', signature;
+    END IF;
+    EXECUTE pg_catalog.replace(definition, anchor, anchor || addition);
+  END LOOP;
+END
+$reset$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.blog_scope_clear() FROM PUBLIC, harvest_app;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.account_self_reset() FROM PUBLIC, harvest_app;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.community_definer_reset() FROM PUBLIC, harvest_app;

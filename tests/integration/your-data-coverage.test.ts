@@ -302,6 +302,9 @@ ORDER BY 1
 // Every current base table must have an explicit entry. Classifications refer
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
+  // The deletion record for restores (0283, policy pack section 4a). Its id columns have no foreign key and hold account ids for some kinds; it
+  // is used only to do a deletion again after a restore, never for reports, support or export, and leaves the database once exported.
+  "restore_journal",
   // Account, credentials and abuse-control metadata.
   "otp_cooldowns",
   "rate_limits",
