@@ -24,6 +24,7 @@ export default async function MyServing() {
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    {/* Invitations go here, above the list: `<MyServing invitationsOnly />` (@/components/serving/my-serving, with the invite server work). */}
     <ServingScreen shifts={shifts.map(iso)} />
   </DiscoverFrame>;
 }
