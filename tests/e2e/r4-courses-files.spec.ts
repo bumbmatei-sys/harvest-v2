@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import type { Page } from "@playwright/test";
@@ -46,6 +47,7 @@ test("Courses ••• sits on the search row and Files has no helper line, wit
 
   await expect(page.locator("main [data-tool-rows]")).toContainText("Free course");
   await shoot(page, "courses");
+  await expectToolScreen(page, "Courses");
 
   await page.goto(`/workspaces/${tenant}/files`);
   await expect(page.locator("main").getByText("prayer-guide.txt").first()).toBeVisible();

@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
@@ -55,6 +56,7 @@ test("Store / Products on phones: flat unified rows, chips, search, New product 
   await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Romans study");
   await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Free course");
   await audit(page, "store-products");
+  await expectToolScreen(page, "Store");
 
   const chips = main.getByRole("navigation", { name: "Type" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
