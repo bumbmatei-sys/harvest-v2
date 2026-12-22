@@ -68,7 +68,7 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
   return <div data-saved-phone="">
     <ToolScreen search={{ value: query, onChange: setQuery, label: t("searchLabel"), placeholder: t("searchPlaceholder") }} more={moreActions} moreTitle={t("heading")}>
       {entries.length === 0 && !resume
-        ? <EmptyState icon={Bookmark} illustration="emptyList" size="compact" headingLevel={2} title={t("empty")}
+        ? <EmptyState icon={Bookmark} size="compact" headingLevel={2} title={t("empty")}
           action={discoverOpen ? <Button asChild className="min-h-11"><Link href="/discover" prefetch={false}>{t("explore")}</Link></Button> : undefined} />
         : <>
           <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />

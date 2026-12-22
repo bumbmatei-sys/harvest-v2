@@ -9,8 +9,6 @@ import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
-import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
-import { cn } from "@/lib/utils";
 import { PrayerScreen } from "@/components/prayer/prayer-screen";
 
 export const dynamic = "force-dynamic";

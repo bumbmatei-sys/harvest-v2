@@ -32,9 +32,11 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
     setBusy(event.id);
     const response = await fetch(`/api/workspaces/${event.tenantId ?? tenantId}/events/${event.id}/rsvp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: next, expectedVersion: own(event).version }) }).catch(() => null);
     setBusy(null);
-    if (!response?.ok) { notify.error(t("failed")); router.refresh(); return; }
+    // The event changed elsewhere: forget what this screen held for it, so the refreshed values are the ones sent next.
+    const forget = () => setState((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== event.id)));
+    if (!response?.ok) { notify.error(t("failed")); forget(); router.refresh(); return; }
     const data = await response.json().catch(() => null) as { outcome?: string; event?: { rsvp: EventState | null; rsvpVersion: number; capacity: number | null; available: number | null } } | null;
-    if (data?.outcome === "full" || !data?.event) { notify.error(t("full")); router.refresh(); return; }
+    if (data?.outcome === "full" || !data?.event) { notify.error(t("full")); forget(); router.refresh(); return; }
     const updated = data.event;
     setState((all) => ({ ...all, [event.id]: { rsvp: updated.rsvp, version: updated.rsvpVersion, going: updated.capacity !== null && updated.available !== null ? updated.capacity - updated.available : (all[event.id] ?? own(event)).going } }));
     notify.success(t(next === "going" ? "youGoing" : next === "waitlisted" ? "waitlisted" : "cancelled"));

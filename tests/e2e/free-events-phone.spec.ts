@@ -112,6 +112,24 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await cards.first().click();
   await expect(member.getByRole("dialog").getByRole("link", { name: "Open event page" })).toHaveAttribute("href", `/communities/${slug}/events/${ids.sunday}`);
   await member.keyboard.press("Escape");
+  // The answer changes elsewhere: the next tap is refused, and the one after it works without reopening the page.
+  const held = (await (await member.request.get(`/api/workspaces/${tenant}/events/${ids.sunday}`)).json()) as { rsvpVersion: number };
+  for (const [state, version] of [["not_going", held.rsvpVersion], ["going", held.rsvpVersion + 1]] as const)
+    expect((await member.request.put(`/api/workspaces/${tenant}/events/${ids.sunday}/rsvp`, { headers: { origin }, data: { state, expectedVersion: version } })).ok()).toBe(true);
+  await cards.first().click();
+  const sheet = member.getByRole("dialog"), answer = sheet.getByRole("button", { name: "Going", exact: true });
+  const refused = member.waitForResponse((response) => response.url().endsWith("/rsvp"));
+  await answer.click();
+  expect((await refused).status()).toBe(409);
+  await expect(async () => {
+    const accepted = member.waitForResponse((response) => response.url().endsWith("/rsvp"), { timeout: 5_000 });
+    await answer.click();
+    expect((await accepted).status()).toBe(200);
+  }).toPass({ timeout: 30_000 });
+  await expect(sheet.getByRole("button", { name: "RSVP", exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "RSVP", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await member.keyboard.press("Escape");
   await member.reload();
   await audit(member, "events-upcoming");
 

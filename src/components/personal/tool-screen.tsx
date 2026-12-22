@@ -9,9 +9,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet, type PhoneAction } from "@/components/phone-nav/phone-more-sheet";
-import type { PhoneTone } from "@/lib/phone-apps";
+import type { PhoneApp } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
-import type { LucideIcon } from "lucide-react";
 
 /**
  * The top of a personal tool screen on phones, as the navigation reference draws it: the header band with the search and, when the screen has
@@ -57,7 +56,7 @@ export function ToolRows({ label, children }: { label: string; children: ReactNo
 }
 
 export function ToolRow({ app, title, titleClassName, subtitle, end, href, onOpen, data, compact = false }: {
-  app: { icon: LucideIcon; tone: PhoneTone }; title: string; titleClassName?: string; subtitle: string; /** Default: a chevron. */ end?: ReactNode;
+  app: Pick<PhoneApp, "icon" | "tone">; title: string; titleClassName?: string; subtitle: string; /** Default: a chevron. */ end?: ReactNode;
   href?: string; onOpen?: () => void; /** The reference's small list line: a 24px tile in a 56px row. */ compact?: boolean; /** Test hooks and state the screen keeps on the row. */ data?: Record<string, string | boolean>;
 }) {
   const body = <>
