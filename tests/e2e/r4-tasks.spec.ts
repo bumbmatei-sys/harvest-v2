@@ -89,6 +89,8 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   await expect(page.getByText("Task completed")).toBeVisible();
   await undo.click();
   await expect(packs).toHaveCount(1);
+  await expect(packs.getByRole("checkbox")).not.toBeChecked();
+  await expect(packs.getByRole("checkbox")).toBeEnabled();
   await expect(undo).toHaveCount(0);
   await packs.locator("[data-task-row-open]").click();
   await taskSheet.getByRole("button", { name: "Delete task" }).click();
