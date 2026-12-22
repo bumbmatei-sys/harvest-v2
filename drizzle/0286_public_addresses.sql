@@ -409,4 +409,31 @@ BEGIN
     RAISE EXCEPTION 'expected one name condition in bio_transition_scoped';
   END IF;
   EXECUTE replace(definition, condition, '');
+END $$;--> statement-breakpoint
+-- Whether Settings holds a public logo and cover, for whoever may edit the page. A Website collaborator may not read those rows (0256), yet publishes
+-- a page that follows them; this answers yes or no and never a file.
+CREATE FUNCTION public.bio_settings_pictures(p_tenant uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+  actor text := nullif(current_setting('app.user_id', true), '');
+  scope uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+  prior jsonb := public.bio_scope_clear(true);
+  result jsonb;
+BEGIN
+  IF actor IS NULL OR p_tenant IS DISTINCT FROM scope THEN RAISE insufficient_privilege; END IF;
+  PERFORM set_config('app.bio_tenant', p_tenant::text, true);
+  -- access_role reads a collaborator's grant only for the current ministry.
+  PERFORM set_config('app.tenant_id', p_tenant::text, true);
+  PERFORM 1 FROM public.workspace_members WHERE tenant_id = p_tenant AND user_id = actor
+    AND public.bio_role_can(public.access_role(tenant_id, user_id, 'website', role_id));
+  IF NOT FOUND THEN RAISE insufficient_privilege; END IF;
+  SELECT jsonb_build_object(
+    'logo', coalesce(bool_or(field = 'logo'), false),
+    'cover', coalesce(bool_or(field = 'cover'), false)) INTO result
+  FROM public.ministry_profile_fields
+  WHERE tenant_id = p_tenant AND visibility = 'public' AND field IN ('logo','cover') AND btrim(coalesce(value #>> '{}', '')) <> '';
+  PERFORM public.bio_scope_restore(prior);
+  RETURN result;
 END $$;
+REVOKE ALL ON FUNCTION public.bio_settings_pictures(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.bio_settings_pictures(uuid) TO harvest_app;
