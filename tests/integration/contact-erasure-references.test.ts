@@ -114,3 +114,81 @@ it("lists every reference to a person that does not follow a re-keyed id", async
   // And nothing stays on the list after it is gone.
   expect(Object.keys(handledElsewhere).filter((name) => !found.some((row) => row.reference === name))).toEqual([]);
 });
+
+const note = async (itemId: string) => rows("insert into social_inbox_notes(tenant_id,item_id,author_id,note) values ($1,$2,$3,'Synthetic staff note about them') returning id", [tenant, itemId, owner]);
+
+it("deletes the staff notes on a linked conversation when the person is erased, and keeps them through a merge", async () => {
+  const subject = await person("Synthetic writer"), source = await person("Synthetic writer twin"), target = await person("Synthetic writer kept");
+  const erased = await conversation(subject.id), merged = await conversation(source.id), unrelated = await conversation(target.id);
+  // The note guard asks for the signed-in author, which this seeding connection is not.
+  await f.admin.query("alter table social_inbox_notes disable trigger user");
+  for (const item of [erased, merged, unrelated]) await note(item);
+  await f.admin.query("alter table social_inbox_notes enable trigger user");
+  await eraseContact(f.db, owner, tenant, subject.id);
+  await merge(source, target);
+  expect((await rows("select item_id from social_inbox_notes where item_id in ($1,$2,$3)", [erased, merged, unrelated])).map((row) => row.item_id).sort()).toEqual([merged, unrelated].sort());
+});
+
+const records = (roleId: string) => rows("select id, start_date::text as start, end_date::text as end, note from volunteers where tenant_id=$1 and role_id=$2 order by end_date nulls last, start_date", [tenant, roleId]);
+const record = async (roleId: string, contactId: string, start: string, text: string | null) =>
+  (await rows("insert into volunteers(tenant_id,role_id,contact_id,start_date,note) values($1,$2,$3,$4,$5) returning id", [tenant, roleId, contactId, start, text]))[0].id as string;
+
+it("keeps the earlier start and both notes when two open records become one", async () => {
+  const source = await person("Synthetic early"), target = await person("Synthetic late");
+  const team = (await roster({ action: "role", name: "Synthetic notes team" })).id!;
+  await record(team, source.id, day(-40), "Has a key to the hall"); const kept = await record(team, target.id, day(-10), "Prefers mornings");
+  await merge(source, target);
+  expect(await records(team)).toEqual([{ id: kept, start: day(-40), end: null, note: "Has a key to the hall\nPrefers mornings" }]);
+});
+
+it("keeps the older record as history when both notes do not fit, and cuts neither", async () => {
+  const source = await person("Synthetic long early"), target = await person("Synthetic long late");
+  const team = (await roster({ action: "role", name: "Synthetic long notes team" })).id!;
+  const older = await record(team, source.id, day(-40), "a".repeat(1500)), newer = await record(team, target.id, day(-10), "b".repeat(600));
+  const slot = await shiftFor(team);
+  await assign(slot, older);
+  await merge(source, target);
+  expect(await records(team)).toEqual([
+    { id: older, start: day(-40), end: day(-1), note: "a".repeat(1500) },
+    { id: newer, start: day(-40), end: null, note: "b".repeat(600) },
+  ]);
+  expect(await rows("select volunteer_id from volunteer_assignments where slot_id=$1", [slot])).toEqual([{ volunteer_id: newer }]);
+});
+
+const outcome = (promise: Promise<unknown>) => promise.then(() => "ok", (error: { status?: number; cause?: { code?: string; message?: string } }) => String(error.status ?? error.cause?.code ?? error));
+const pause = () => new Promise((resolve) => setTimeout(resolve, 400));
+/** Holds the roster's lock as a change to the roster does, so what another action does meanwhile can be seen. */
+async function holdingRoster(run: (insert: (contactId: string) => Promise<string>) => Promise<void>) {
+  const client = await f.admin.connect();
+  const role = (await roster({ action: "role", name: `Synthetic locked team ${randomUUID().slice(0, 8)}` })).id!;
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtextextended('volunteer:' || $1, 0))", [tenant]);
+    await run((contactId) => outcome(client.query("insert into volunteers(tenant_id,role_id,contact_id,start_date) values($1,$2,$3,$4)", [tenant, role, contactId, day(0)])));
+    await client.query("commit");
+  } finally { await client.query("rollback").catch(() => undefined); client.release(); }
+}
+
+it.each(["merge", "erase"] as const)("waits for the roster before it locks people, so a %s never deadlocks with adding them", async (action) => {
+  const source = await person(`Synthetic locked ${action}`), target = await person(`Synthetic lock keeper ${action}`);
+  let running: Promise<string> | undefined, added = "";
+  await holdingRoster(async (insert) => {
+    running = outcome(action === "merge" ? merge(source, target) : eraseContact(f.db, owner, tenant, source.id));
+    await pause();
+    added = await insert(source.id);
+  });
+  expect([added, await running]).toEqual(["ok", "ok"]);
+  expect(await rows("select count(*)::int as n from volunteers where tenant_id=$1 and contact_id=$2", [tenant, source.id])).toEqual([{ n: 0 }]);
+});
+
+it("answers not found, not a server error, when a person is erased while being added to a team", async () => {
+  const gone = await person("Synthetic leaver"), team = (await roster({ action: "role", name: "Synthetic leaving team" })).id!;
+  let erased: Promise<string> | undefined, added: Promise<string> | undefined;
+  await holdingRoster(async () => {
+    erased = outcome(eraseContact(f.db, owner, tenant, gone.id));
+    await pause();
+    added = outcome(serve(team, gone.id));
+    await pause();
+  });
+  expect([await erased, await added]).toEqual(["ok", "404"]);
+});
