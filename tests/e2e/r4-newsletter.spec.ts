@@ -70,9 +70,9 @@ test("Newsletter on phones: flat rows, search, chips, Create and Sort behind •
   await expectToolScreen(page, "Newsletter");
   // One choice is no choice: no chip row until a filter is on.
   await expect(main.locator("[data-phone-slot=chips]")).toHaveCount(0);
-  // With no chips the first row keeps the reference's 16px under the header band.
+  // With no chips the first row keeps the reference's 16px under the header band, which ends 12px below the search box.
   const band = (await main.locator("[data-phone-slot=lead]").boundingBox())!, first = (await rows.first().boundingBox())!;
-  expect(first.y - (band.y + band.height)).toBeGreaterThanOrEqual(16);
+  expect(first.y - (band.y + band.height)).toBeGreaterThanOrEqual(27);
 
   // The status filter sits behind •••, shows as a chip while it is on, and that chip clears it.
   const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };

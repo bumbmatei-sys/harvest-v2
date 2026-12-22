@@ -110,7 +110,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
       {(!unified || tool.chips.length > 0) && <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "draft", "scheduled", "sent"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>}
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{tp("count", { count: rows.length })}</span></p>
     </div>
-    {phone && <div className={unified && tool.chips.length === 0 ? "hidden pt-4 phone-list:block" : "hidden phone-list:block"}>{rows.length ? unified ? (
+    {phone && <div className={unified && tool.chips.length === 0 ? "hidden pt-7 phone-list:block" : "hidden phone-list:block"}>{rows.length ? unified ? (
       <ToolRows app="newsletter" label={t("heading")} data-newsletter-phone-rows="" rows={rows.map((c) => ({
         id: c.id, title: c.name, href: `${base}/${c.id}`, data: { "data-campaign-row": c.id },
         subtitle: [t(`status.${c.state}` as "status.draft"), c.scheduledAt && when(c)], optionsLabel: t("menu", { name: c.name }),

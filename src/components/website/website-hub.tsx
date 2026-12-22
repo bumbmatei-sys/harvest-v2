@@ -26,7 +26,7 @@ export function WebsiteHub({ rows, publicPage }: { rows: readonly WebsiteRow[]; 
       <PhoneMoreSheet title={t("title")} actions={[{ id: "view", label: t("viewPage"), icon: ExternalLink, href: publicPage, external: true }]} />
     </div>}
     {shown.length
-      ? <ToolRows className="pt-4" app="website" label={t("title")} rows={shown.map((row) => ({ id: row.id, title: row.title, subtitle: [row.detail], href: row.href, data: { "data-website-row": row.id } }))} />
+      ? <ToolRows className="pt-7" app="website" label={t("title")} rows={shown.map((row) => ({ id: row.id, title: row.title, subtitle: [row.detail], href: row.href, data: { "data-website-row": row.id } }))} />
       : <EmptyState icon={Search} size="compact" title={t("noMatch")} />}
   </PhoneListHead>;
 }
