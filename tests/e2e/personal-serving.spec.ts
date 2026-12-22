@@ -73,6 +73,11 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   const now = rows.filter({ hasText: "Now" });
   await expect(now).toHaveCount(1);
   await audit(page, "serving-now");
+  // The list screens' header: the search in the band, then the small chips.
+  expect((await page.locator("[data-phone-slot=chips] button").first().boundingBox())!.height).toBeLessThanOrEqual(33);
+  await page.goto("/account/welcome");
+  await expect(page.locator("[data-home-serving] a:visible")).toContainText("Welcome team · Now");
+  await page.goto("/account/serving");
   const past = page.locator('[data-home-group="serving-past"]');
   await expect(past.getByTestId("serving-row")).toHaveCount(1);
   await past.scrollIntoViewIfNeeded();

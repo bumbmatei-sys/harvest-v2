@@ -66,14 +66,15 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
   const tile = phoneAppPresentation("serving");
   // The Home's foldable group (chevron and divider); an empty list says why inside it, so search, chips and heading stay on screen.
   const list = (id: "coming" | "past", title: string, rows: (Shift)[]) => <HomeGroup id={`serving-${id}`} title={title} open={!folded[id]} onOpenChange={(open) => setFolded((now) => ({ ...now, [id]: !open }))}>
-    {rows.length === 0 ? <EmptyState icon={HandHeart} title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} description={shifts.length === 0 ? t("emptyDescription") : undefined} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => { const key = shift.id, status = shift.status; return <ChatListRow key={key} active={null} onSelect={() => { setError(""); setPicked(shift); setOpenId(key); }}
+    {rows.length === 0 ? <EmptyState icon={HandHeart} className="[&_[data-slot=empty-icon]]:max-lg:bg-[var(--hv-tile-rose)]" title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} description={shifts.length === 0 ? t("emptyDescription") : undefined} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => { const key = shift.id, status = shift.status; return <ChatListRow key={key} active={null} onSelect={() => { setError(""); setPicked(shift); setOpenId(key); }}
       className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "serving-row", "data-status": status }}
       avatar={<AppTile app={tile} />} name={shift.roleName}
       preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{when(shift)}</span>}
       trailing={<span className="flex items-center gap-1.5">{status === "ongoing" && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />; })}</ul>}
   </HomeGroup>;
   const chips = (["all", "weekend"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
-  return <div className="space-y-4">
+  // The list screens' header (founder rule), as on Discover: the search sits in the band under the title, the chips under it.
+  return <div className="space-y-4 [--phone-list-top:calc(env(safe-area-inset-top)+57px)]" data-phone-shell="list" data-unified-phone="">
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         <div role="search" {...phoneListSlot("lead")}>
@@ -83,7 +84,7 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
             {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="size-11" aria-label={t("clearSearch")} onClick={() => setText("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
           </InputGroup>
         </div>
-        <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
+        <div {...phoneListSlot("chips")} className="mb-0!"><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
     <div>
       {(coming.length > 0 || past.length === 0) && list("coming", t("yourShifts"), coming)}

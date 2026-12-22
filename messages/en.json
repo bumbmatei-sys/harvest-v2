@@ -14501,7 +14501,8 @@
       "findChurch": "Find a church",
       "yourServing": "Your serving",
       "yourServingNext": "Your serving: {line}",
-      "servingLine": "{team} · {day} · {time}"
+      "servingLine": "{team} · {day} · {time}",
+      "servingNow": "{team} · Now"
     },
     "apps": {
       "bible": "Bible",

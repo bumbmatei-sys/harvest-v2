@@ -90,6 +90,7 @@ async function nextServing(db:ReturnType<typeof getDb>,userId:string){
  const shift=(await listPersonalServing(db,userId).catch(()=>[])).find((item)=>item.status!=="recent");
  if(!shift)return null;
  const t=await getTranslations("PersonalHome.body"),format=await getFormatter(),timeZone=shift.timeZone;
+ if(shift.status==="ongoing")return{line:t("servingNow",{team:shift.roleName})};
  return{line:t("servingLine",{team:shift.roleName,day:format.dateTime(shift.startsAt,{weekday:"short",day:"numeric",month:"short",timeZone}),time:format.dateTime(shift.startsAt,{hour:"numeric",minute:"2-digit",timeZone})})};
 }
 
