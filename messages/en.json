@@ -1944,6 +1944,23 @@
     "recordSections": "Deal sections"
   },
   "Tasks": {
+    "subtasks": "Subtasks",
+    "addSubtask": "Add subtask",
+    "subtaskNumber": "Subtask {number}",
+    "subtaskDone": "Subtask {number} done",
+    "removeSubtask": "Remove subtask {number}",
+    "repeat": "Repeat",
+    "repeats": {
+      "none": "Does not repeat",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month"
+    },
+    "repeatLine": {
+      "daily": "Repeats daily",
+      "weekly": "Repeats weekly",
+      "monthly": "Repeats monthly"
+    },
     "undo": "Undo",
     "deleteTask": "Delete task",
     "deletedToast": "Task deleted",

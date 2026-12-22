@@ -21,7 +21,7 @@ export type TaskRowData = {
   id: string; version: number; title: string; body: string; status: TaskStatus; priority: TaskPriority; dueAt: Date | string | null;
   assigneeUserId: string | null; assigneeName: string | null; contactId: string | null; contactName: string | null;
   companyId: string | null; companyName: string | null; opportunityId: string | null; dealName: string | null;
-  projectName?: string | null;
+  projectName?: string | null; repeat?: string;
 };
 
 /**
@@ -85,10 +85,10 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
       ].filter((item): item is { href: string; label: string } => !!item);
       // Phone list (navigation reference): one quiet line under the title (project or linked record, another assignee, a high priority) and the due
       // time at the end; the whole row opens the task sheet, the check stays above that cover.
-      const context = [task.projectName, ...links.map((link) => link.label), task.assigneeUserId && task.assigneeUserId !== currentUserId ? task.assigneeName : null, task.priority === "high" ? t("priorities.high") : null]
+      const context = [task.repeat && task.repeat !== "none" ? t(`repeatLine.${task.repeat}` as "repeatLine.daily") : null, task.projectName, ...links.map((link) => link.label), task.assigneeUserId && task.assigneeUserId !== currentUserId ? task.assigneeName : null, task.priority === "high" ? t("priorities.high") : null]
         .filter(Boolean).join(" · ");
       const end = dueEnd(task.dueAt, overdue);
-      const line = [dueFull(task.dueAt, overdue), task.projectName, task.priority === "high" ? t("phoneHighPriority") : null, task.assigneeUserId && task.assigneeUserId !== currentUserId ? task.assigneeName : null]
+      const line = [dueFull(task.dueAt, overdue), task.repeat && task.repeat !== "none" ? t(`repeatLine.${task.repeat}` as "repeatLine.daily") : null, task.projectName, task.priority === "high" ? t("phoneHighPriority") : null, task.assigneeUserId && task.assigneeUserId !== currentUserId ? task.assigneeName : null]
         .filter(Boolean).join(" · ");
       const sheetLinks = [
         task.contactId && task.contactName ? { href: `${base}/people/${task.contactId}`, label: task.contactName, kind: "person" as const } : null,
