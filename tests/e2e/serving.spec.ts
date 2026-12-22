@@ -34,7 +34,8 @@ test("an invited person accepts and looks after only their own serving", async (
   try {
     const helper = await context.newPage();
     await signIn(helper, email);
-    await helper.goto("/account/serving");
+    // The link an invitation mail carries opens the Serving page on the invitation.
+    await helper.goto("/account/serving#invitation=synthetic");
     const card = helper.locator('[data-serving-invitation="Welcome team"]');
     await expect(card.getByText("Grace Community Church · invited by Grace Owner")).toBeVisible();
     await expect(card.getByText("Sunday welcome")).toBeVisible();
@@ -75,7 +76,7 @@ test("an invited person accepts and looks after only their own serving", async (
     await helper.getByRole("button", { name: "Actions for Welcome team" }).click();
     await helper.getByRole("menuitem", { name: "Leave team" }).click();
     await helper.getByRole("alertdialog").getByRole("button", { name: "Leave team" }).click();
-    await expect(helper.getByText("No serving yet")).toBeVisible();
+    await expect(helper.locator("[data-my-serving]")).toHaveCount(0);
   } finally {
     await context.close();
   }

@@ -25,9 +25,10 @@ type Ministry = ServingMine["ministries"][number];
 /**
  * A person's own serving: invitations waiting for their answer, and per ministry their teams, coming shifts and away dates. It reads only what is theirs.
  * `ministryId` keeps one ministry (the church page); `invitationsOnly` shows just what waits for an answer (Home and the bell), and nothing when none does.
+ * `withOutside` adds, to that, the ministries the person serves without being a member, which their other screens do not list.
  */
-export function MyServing({ ministryId, invitationsOnly = false }: { ministryId?: string; invitationsOnly?: boolean }) {
-  const t = useTranslations("MyServing"), request = useRequest();
+export function MyServing({ ministryId, invitationsOnly = false, withOutside = false }: { ministryId?: string; invitationsOnly?: boolean; withOutside?: boolean }) {
+  const t = useTranslations("ServingInvites"), screen = useTranslations("MyServing"), request = useRequest();
   const [data, setData] = useState<ServingMine | null>(null), [failed, setFailed] = useState(false), [version, setVersion] = useState(0), [busy, setBusy] = useState(false);
   useEffect(() => {
     let current = true;
@@ -48,8 +49,8 @@ export function MyServing({ ministryId, invitationsOnly = false }: { ministryId?
   if (failed) return invitationsOnly ? null : <p className="text-sm text-muted-foreground" role="alert">{t("loadFailed")}</p>;
   if (!data) return null;
   const invitations = data.invitations.filter((item) => !ministryId || item.ministryId === ministryId);
-  const ministries = invitationsOnly ? [] : data.ministries.filter((item) => !ministryId || item.ministryId === ministryId);
-  if (!invitations.length && !ministries.length) return invitationsOnly || ministryId ? null : <EmptyState icon={HeartHandshake} title={t("empty")} size="compact" />;
+  const ministries = data.ministries.filter((item) => (!ministryId || item.ministryId === ministryId) && (!invitationsOnly || (withOutside && !item.member)));
+  if (!invitations.length && !ministries.length) return invitationsOnly || ministryId ? null : <EmptyState icon={HeartHandshake} title={screen("empty")} size="compact" />;
 
   return <div className="space-y-6" data-my-serving="">
     {invitations.map((invitation) => <InvitationCard key={invitation.id} invitation={invitation} busy={busy} change={change} />)}
@@ -66,7 +67,7 @@ function useShiftTime() {
 }
 
 function InvitationCard({ invitation, busy, change }: { invitation: Invitation; busy: boolean; change: Change }) {
-  const t = useTranslations("MyServing"), when = useShiftTime();
+  const t = useTranslations("ServingInvites"), when = useShiftTime();
   const [adult, setAdult] = useState(false), [blocking, setBlocking] = useState(false);
   const answer = (action: "accept" | "decline" | "block") => change("POST", { id: invitation.id, action, adult }, t(action === "accept" ? "accepted" : "declined"));
   return <Card className="gap-4 p-4" data-serving-invitation={invitation.team}>
@@ -106,7 +107,7 @@ function InvitationCard({ invitation, busy, change }: { invitation: Invitation; 
 }
 
 function MinistryServing({ ministry, heading, busy, change }: { ministry: Ministry; heading: boolean; busy: boolean; change: Change }) {
-  const t = useTranslations("MyServing"), format = useFormatter(), when = useShiftTime();
+  const t = useTranslations("ServingInvites"), format = useFormatter(), when = useShiftTime();
   const [leaving, setLeaving] = useState<Ministry["teams"][number] | null>(null), [date, setDate] = useState("");
   const today = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short" }).format(new Date());
   const ministryId = ministry.ministryId;

@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Copy, Ellipsis, Mail, Send, X } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
-import { cn } from "@/lib/utils";
-import { phoneFormDialog } from "@/lib/phone-form";
 import { notify } from "@/lib/toast";
 import { dayDate, addDays, type Roster } from "@/lib/volunteer-roster-ui";
 import { SERVING_INVITATION_LIVE_DELIVERY } from "@/lib/serving-delivery";
@@ -13,12 +11,13 @@ import { CopyButton } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogFooter } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { FormFrame } from "./form-frame";
 import { PersonRow } from "./people";
 import type { RosterContext } from "./volunteers-screen";
 
@@ -102,9 +101,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
         </PersonRow></li>;
       })}</ul>
     </div>}
-    <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
-      <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto sm:max-w-md", phoneFormDialog)} data-invite-dialog="">
-        <DialogHeader><DialogTitle>{t("open")}</DialogTitle></DialogHeader>
+    <FormFrame open={open} onOpenChange={(next) => { if (!next) close(); }} title={t("open")} className="sm:max-w-md" data-invite-dialog="">
         {shared ? <div className="space-y-4" data-invite-shared="">
           <p className="text-sm">{t("invited")}</p>
           <p className="text-sm text-muted-foreground">{t("shareNote")}</p>
@@ -138,7 +135,6 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
             <Button type="submit" className="min-h-11 lg:min-h-9" disabled={busy}>{t(SERVING_INVITATION_LIVE_DELIVERY ? "send" : "open")}</Button>
           </DialogFooter>
         </form>}
-      </DialogContent>
-    </Dialog>
+    </FormFrame>
   </>;
 }

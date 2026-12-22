@@ -9,7 +9,7 @@ import { listPendingResponseSummaries } from "../../src/server/connect-responses
 
 it("upgrades a post-CRM-08 database: existing campaigns, people and erasure keep working, then Connect builds on them", async () => {
   const tenant = "26262626-2626-4626-8626-262626262626", campaign = "37373737-3737-4737-8737-373737373737", person = "48484848-4848-4848-8848-484848484848";
-  const fixture = await testDatabase({ beforeHc02Migration: async (admin) => {
+  const fixture = await testDatabase({ migrationOwner: false, beforeHc02Migration: async (admin) => {
     expect((await admin.query("select count(*)::int as count from drizzle.__drizzle_migrations")).rows[0].count).toBe(26);
     expect((await admin.query("select to_regclass('public.campaign_responses') is null and to_regclass('public.forms') is null as absent")).rows[0].absent).toBe(true);
     await admin.query("insert into users (id,name,email) values ('hc02-upgrade','Owner','hc02-upgrade@example.test')");

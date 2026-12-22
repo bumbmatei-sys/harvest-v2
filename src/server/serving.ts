@@ -166,7 +166,7 @@ export function listServingInvitations(db: Database, actor: string, workspace: s
 export type ServingShift = { slotId: string; title: string; startsAt: string; endsAt: string };
 export type ServingMine = {
   invitations: { id: string; ministryId: string; ministryName: string; timeZone: string; team: string; invitedBy: string; expiresAt: string; shifts: ServingShift[] }[];
-  ministries: { ministryId: string; ministryName: string; timeZone: string; teams: { roleId: string; name: string }[];
+  ministries: { ministryId: string; ministryName: string; timeZone: string; member: boolean; teams: { roleId: string; name: string }[];
     shifts: (ServingShift & { assignmentId: string; roleId: string; team: string; declineRequested: boolean })[]; unavailable: string[] }[];
 };
 

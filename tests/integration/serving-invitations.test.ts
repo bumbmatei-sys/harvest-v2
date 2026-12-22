@@ -84,7 +84,7 @@ it("invites an address, shows it only to its verified owner, and opens only thei
   await expect(accept(person.id, id)).rejects.toMatchObject(missing);
   await expect(respondToServing(f.db, person.id, { id, action: "decline" })).rejects.toMatchObject(missing);
   const after = await servingMine(f.db, person.id);
-  expect(after).toEqual({ invitations: [], ministries: [{ ministryId: tenant, ministryName: "Serving ministry", timeZone: expect.any(String), teams: [{ roleId: team, name: "Welcome team" }],
+  expect(after).toEqual({ invitations: [], ministries: [{ ministryId: tenant, ministryName: "Serving ministry", timeZone: expect.any(String), member: false, teams: [{ roleId: team, name: "Welcome team" }],
     shifts: [expect.objectContaining({ slotId, team: "Welcome team", title: "Front door", declineRequested: false })], unavailable: [] }] });
   expect(JSON.stringify(after)).not.toMatch(/Staff note|Synthetic person|serve-member/);
   // No membership and no way into the ministry's records.

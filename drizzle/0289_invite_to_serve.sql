@@ -151,7 +151,7 @@ BEGIN
       SELECT coalesce(jsonb_agg(x.unavailable_date ORDER BY x.unavailable_date), '[]') INTO dates FROM public.volunteer_availability x
         WHERE x.tenant_id = tenant AND x.user_id = me.id AND x.unavailable_date >= today;
       IF teams <> '[]'::jsonb OR shifts <> '[]'::jsonb THEN
-        ministries := ministries || jsonb_build_array(jsonb_build_object('ministryId', tenant, 'ministryName', ministry, 'timeZone', zone, 'teams', teams, 'shifts', shifts, 'unavailable', dates));
+        ministries := ministries || jsonb_build_array(jsonb_build_object('ministryId', tenant, 'ministryName', ministry, 'timeZone', zone, 'member', member, 'teams', teams, 'shifts', shifts, 'unavailable', dates));
       END IF;
       -- An address invitation and a by-member one for the same team show as one, with the shifts of both.
       SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'ministryId', tenant, 'ministryName', ministry, 'timeZone', zone, 'team', r.name,

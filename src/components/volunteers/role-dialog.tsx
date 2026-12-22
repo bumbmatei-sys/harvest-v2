@@ -2,15 +2,14 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
-import { phoneFormDialog } from "@/lib/phone-form";
 import { departmentKeys } from "@/lib/campaign-wizard";
 import { X } from "lucide-react";
 import type { RosterRole } from "@/lib/volunteer-roster-ui";
+import { FormFrame } from "./form-frame";
 import { AddPeople, type NewPerson } from "./add-people";
 import { PersonRow } from "./people";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -36,9 +35,7 @@ export function RoleDialog({ open, onOpenChange, role, context }: { open: boolea
     if (ok) close(false);
   }
 
-  return <Dialog open={open} onOpenChange={close}>
-    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto sm:max-w-lg", phoneFormDialog)} data-role-dialog="">
-      <DialogHeader><DialogTitle>{role ? t("roleForm.editTitle") : t("roleForm.newTitle")}</DialogTitle></DialogHeader>
+  return <FormFrame open={open} onOpenChange={close} title={role ? t("roleForm.editTitle") : t("roleForm.newTitle")} className="sm:max-w-lg" data-role-dialog="">
       <form onSubmit={(event) => void save(event)} noValidate className="space-y-6">
         <FieldGroup className="gap-5">
           <Field data-invalid={invalid || undefined}>
@@ -77,6 +74,5 @@ export function RoleDialog({ open, onOpenChange, role, context }: { open: boolea
           <Button type="submit" className="min-h-11 w-full sm:w-auto lg:min-h-9" disabled={busy}>{busy && <Spinner />}{busy ? t("form.saving") : t("form.save")}</Button>
         </DialogFooter>
       </form>
-    </DialogContent>
-  </Dialog>;
+  </FormFrame>;
 }

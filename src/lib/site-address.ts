@@ -3,6 +3,7 @@ import { blogPath } from "./blog";
 import { publicLinkUrls } from "./connect-links";
 import { publicFilePath } from "./files";
 import { bioPath } from "./link-in-bio";
+import { supportEmail } from "./support";
 
 export interface SiteAddressEnvironment {
   BETTER_AUTH_URL?: string;
@@ -79,7 +80,7 @@ export function metadataBase() {
 
 /**
  * Optional address settings in a Worker deploy file (cloudflare/staging.json, cloudflare/production.json), named
- * `<prefix>_MARKETING_ORIGIN`, `<prefix>_LEGACY_ORIGINS` and `<prefix>_AUTH_COOKIE_DOMAIN`. Empty or missing values
+ * `<prefix>_MARKETING_ORIGIN`, `<prefix>_LEGACY_ORIGINS`, `<prefix>_AUTH_COOKIE_DOMAIN` and `<prefix>_SUPPORT_EMAIL`. Empty or missing values
  * are left out, so the app keeps today's defaults. The result is checked with the same rules the app applies at runtime.
  */
 export function deploySiteAddressVars(settings: Record<string, unknown>, prefix: string, app: string,
@@ -100,7 +101,11 @@ export function deploySiteAddressVars(settings: Record<string, unknown>, prefix:
       (addresses.cookieDomain && refuse(addresses.cookieDomain, "cookie"))) {
     throw new Error("SITE_ADDRESS_SETTINGS_REFUSED", { cause: prefix });
   }
-  return vars;
+  const support = settings[`${prefix}_SUPPORT_EMAIL`];
+  if (support === undefined || support === "") return vars;
+  const address = typeof support === "string" ? supportEmail({ SUPPORT_EMAIL: support }) : null;
+  if (!address) throw new Error("SITE_ADDRESS_SETTINGS_INVALID", { cause: `${prefix}_SUPPORT_EMAIL` });
+  return { ...vars, SUPPORT_EMAIL: address };
 }
 
 export function newsletterOrigin() {
