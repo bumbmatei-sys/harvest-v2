@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/account/serving/route";
 import { createContact } from "@/server/contacts";
 import { assignFollowUpCase, transitionFollowUpCase } from "@/server/follow-up-cases";
-import { listOpenShifts, listPersonalServing } from "@/server/personal-serving";
+import { listPersonalServing } from "@/server/personal-serving";
 import { changeVolunteerRoster } from "@/server/volunteer-roster";
 import { putMember } from "@/server/workspaces";
 import { hc13Fixture } from "./hc13-fixture";
@@ -102,20 +102,12 @@ it("caps tied shifts globally and orders them consistently across ministries", a
   expect(new Set(keys).size).toBe(100);
 });
 
-it("offers open shifts only where the roster lets the person sign up, and marks a shift they asked to leave", async () => {
+it("marks a shift the person asked to leave", async () => {
   const run = (user: string, input: unknown) => changeVolunteerRoster(ctx.f.db, user, ctx.tenantA, input);
   const roleId = (await run(owner, { action: "role", name: "Welcome open" })).id;
   const add = async (title: string, date: string, open: boolean) => (await run(owner, { action: "slot", roleId, title, ...times(date), needed: 1, open })).id!;
   const free = await add("Open one", day(4), true);
-  await add("Closed", day(4), false);
-  await add("Started", day(-1), true);
-  const full = await add("Full", day(5), true);
-  await run(owner, { action: "assign", slotId: full, userId: owner });
-  expect((await listOpenShifts(ctx.f.db, member)).map((shift) => [shift.slotId, shift.roleName, shift.timeZone])).toEqual([[free, "Welcome open", "America/New_York"]]);
-  expect(await listOpenShifts(ctx.f.db, "d-stranger")).toEqual([]);
-
   await run(member, { action: "signup", slotId: free });
-  expect(await listOpenShifts(ctx.f.db, member)).toEqual([]);
   await run(member, { action: "decline", slotId: free });
   expect((await listPersonalServing(ctx.f.db, member, { status: "upcoming" })).filter((shift) => shift.slotId === free).map((shift) => shift.pending)).toEqual(["decline"]);
 

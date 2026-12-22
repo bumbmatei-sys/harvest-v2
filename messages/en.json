@@ -16954,12 +16954,9 @@
     "emptyFiltered": "No church matches"
   },
   "MyServing": {
-    "signedUp": "You’re signed up",
     "requestSent": "Request sent",
     "swapPending": "Waiting for your swap to be answered",
-    "openShifts": "Open shifts",
     "onNow": "{ministry} · {time}",
-    "signUp": "Sign up",
     "cantServe": "I can’t serve",
     "cantServeTitle": "Ask to step back from this shift?",
     "cantServeDescription": "Your ministry is asked to take you off. You stay on the shift until they answer.",

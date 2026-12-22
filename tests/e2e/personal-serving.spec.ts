@@ -25,7 +25,7 @@ async function audit(page: Page, name: string, scope = "main") {
   }
 }
 
-test("Serving: empty, then the person's own shift with its details", async ({ page, browser }) => {
+test("Serving: empty, then the person's own shift with its details", async ({ page }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -101,36 +101,11 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await audit(page, "serving-decline-pending", "[data-serving-detail]");
   await page.keyboard.press("Escape");
 
-  // An open shift: listed apart, signed up to from its sheet, then among the person's own.
+  // A shift that is open to the whole ministry and not assigned to the person is not listed: no open shifts and no self sign-up.
   const startsAt = new Date(Date.now() + 9 * 86_400_000), endsAt = new Date(startsAt.getTime() + 3_600_000);
   expect((await page.request.post(api, { headers, data: { action: "slot", roleId, title: "Parking help", needed: 2, open: true, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } })).ok()).toBe(true);
   await page.reload();
-  const openGroup = page.locator('[data-home-group="serving-open"]');
-  await expect(openGroup.getByTestId("serving-row")).toHaveCount(1);
-  await audit(page, "serving-open");
-  await openGroup.getByTestId("serving-row").click();
-  await expect(detail).toContainText("Parking help");
-  await audit(page, "serving-signup", "[data-serving-detail]");
-  await detail.getByRole("button", { name: "Sign up" }).click();
-  await expect(page.getByText("You’re signed up")).toBeVisible();
-  await expect(openGroup).toHaveCount(0);
-  await expect(page.locator('[data-home-group="serving-coming"]').getByTestId("serving-row")).toHaveCount(4);
-
-  // The last place is taken from another account while the sheet is open: the message stays in the sheet.
-  const late = new Date(Date.now() + 11 * 86_400_000);
-  const lastId = (await (await page.request.post(api, { headers, data: { action: "slot", roleId, title: "Last place", needed: 1, open: true, startsAt: late.toISOString(), endsAt: new Date(late.getTime() + 3_600_000).toISOString() } })).json()).id as string;
-  await page.reload();
-  await openGroup.getByTestId("serving-row").click();
-  const context = await browser.newContext({ baseURL: origin });
-  try {
-    const other = await context.newPage(), email = `serving-other-${randomUUID()}@example.invalid`;
-    await signIn(other, email);
-    expect((await other.request.put("/api/account/profile", { headers, data: { name: "Ana Pop", locale: null, cityRegion: null } })).ok()).toBe(true);
-    expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers, data: { email, role: "member" } })).status()).toBe(200);
-    expect((await other.request.post(api, { headers, data: { action: "signup", slotId: lastId } })).ok()).toBe(true);
-  } finally { await context.close(); }
-  await detail.getByRole("button", { name: "Sign up" }).click();
-  await expect(detail.getByRole("alert")).toContainText("This shift is full.");
-  await expect(detail.getByRole("button", { name: "Sign up" })).toHaveCount(0);
-  await audit(page, "serving-full", "[data-serving-detail]");
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByText("Parking help")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign up" })).toHaveCount(0);
 });

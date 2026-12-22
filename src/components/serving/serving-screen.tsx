@@ -19,56 +19,54 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { conflictKey, type RosterWarning } from "@/lib/volunteer-roster-ui";
 import { notify } from "@/lib/toast";
-import type { listOpenShifts, listPersonalServing } from "@/server/personal-serving";
+import type { listPersonalServing } from "@/server/personal-serving";
 
 type Times = { startsAt: string; endsAt: string };
 type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], keyof Times> & Times;
-type OpenShift = Omit<Awaited<ReturnType<typeof listOpenShifts>>[number], keyof Times> & Times;
 
 /**
- * Serving (missing-screens reference, Personal → Serving): the person's own shifts from their ministries' volunteer rosters and the open shifts they can sign up to,
- * with All and Weekend chips, a search and a detail sheet (sign up, or ask not to serve, which the ministry answers). The reference's public opportunities, Interested and bookmark controls have no feature behind them and are left out. Times are shown in the
- * ministry's time zone.
+ * Serving (missing-screens reference, Personal → Serving): only the person's own shifts from their ministries' volunteer rosters (founder, 22 Dec 2026: no
+ * open shifts and no self sign-up in the free app), with All and Weekend chips, a search and a detail sheet (ask not to serve, which the ministry
+ * answers). Times are shown in the ministry's time zone.
  */
-export function ServingScreen({ shifts, open }: { shifts: Shift[]; open: OpenShift[] }) {
+export function ServingScreen({ shifts }: { shifts: Shift[] }) {
   const router = useRouter(), request = useRequest(), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const roster = useTranslations("Volunteers");
-  // The open shift the sheet shows stays on screen (with its message) even when a refresh takes it off the list.
-  const [picked, setPicked] = useState<Shift | OpenShift | null>(null);
+  // The shift the sheet shows stays on screen (with its message) even when a refresh takes it off the list.
+  const [picked, setPicked] = useState<Shift | null>(null);
   const t = useTranslations("MyServing"), shell = useTranslations("ComponentsAppShell"), format = useFormatter();
-  const [folded, setFolded] = useState({ coming: false, past: false, open: false });
+  const [folded, setFolded] = useState({ coming: false, past: false });
   const [filter, setFilter] = useState<"all" | "weekend">("all"), [text, setText] = useState(""), [openId, setOpenId] = useState<string | null>(null);
-  const day = (shift: Shift | OpenShift) => format.dateTime(new Date(shift.startsAt), { weekday: "short", day: "numeric", month: "short", timeZone: shift.timeZone });
+  const day = (shift: Shift) => format.dateTime(new Date(shift.startsAt), { weekday: "short", day: "numeric", month: "short", timeZone: shift.timeZone });
   const time = (iso: string, timeZone: string) => format.dateTime(new Date(iso), { hour: "numeric", minute: "2-digit", timeZone });
-  const weekend = (shift: Shift | OpenShift) => /^S/.test(new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: shift.timeZone }).format(new Date(shift.startsAt)));
+  const weekend = (shift: Shift) => /^S/.test(new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: shift.timeZone }).format(new Date(shift.startsAt)));
   const wanted = text.trim().toLocaleLowerCase();
-  const matches = (shift: Shift | OpenShift) => (filter === "all" || weekend(shift))
+  const matches = (shift: Shift) => (filter === "all" || weekend(shift))
     && (!wanted || [shift.roleName, shift.title, shift.ministryName].some((value) => value.toLocaleLowerCase().includes(wanted)));
-  const shown = shifts.filter(matches), shownOpen = open.filter(matches);
+  const shown = shifts.filter(matches);
   const coming = shown.filter((shift) => shift.status !== "recent"), past = shown.filter((shift) => shift.status === "recent").reverse();
   const assigned = shifts.find((shift) => shift.id === openId) ?? null;
-  const offered = open.find((shift) => shift.slotId === openId) ?? null;
-  const current = assigned ?? offered ?? (openId ? picked : null);
+  const current = assigned ?? (openId ? picked : null);
   // A shift on now says only its times: the date is today, and the row has its Now badge.
-  const when = (shift: Shift | OpenShift) => "status" in shift && shift.status === "ongoing"
+  const when = (shift: Shift) => shift.status === "ongoing"
     ? t("onNow", { ministry: shift.ministryName, time: t("timeRange", { start: time(shift.startsAt, shift.timeZone), end: time(shift.endsAt, shift.timeZone) }) })
     : t("meta", { ministry: shift.ministryName, day: day(shift), time: time(shift.startsAt, shift.timeZone) });
-  async function change(action: "signup" | "decline", shift: Shift | OpenShift) {
+  async function change(shift: Shift) {
     setBusy(true); setError("");
-    const result = await request<{ warnings?: RosterWarning[] }>(`/api/workspaces/${shift.ministryId}/volunteers`, { method: "POST", body: { action, slotId: shift.slotId } });
+    const result = await request<{ warnings?: RosterWarning[] }>(`/api/workspaces/${shift.ministryId}/volunteers`, { method: "POST", body: { action: "decline", slotId: shift.slotId } });
     setBusy(false);
     if (!result.ok) {
       const failed = result.status === 409 ? roster(`errors.${conflictKey(result.details?.code)}`) : result.error;
       setError(failed); router.refresh(); return failed;
     }
     const warning = result.data.warnings?.[0];
-    if (warning) notify.info(roster("warned", { warning: roster(`warnings.${warning}`) })); else notify.success(action === "signup" ? t("signedUp") : t("requestSent"));
+    if (warning) notify.info(roster("warned", { warning: roster(`warnings.${warning}`) })); else notify.success(t("requestSent"));
     setOpenId(null); router.refresh();
   }
   const tile = phoneAppPresentation("serving");
   // The Home's foldable group (chevron and divider); an empty list says why inside it, so search, chips and heading stay on screen.
-  const list = (id: "coming" | "past" | "open", title: string, rows: (Shift | OpenShift)[]) => <HomeGroup id={`serving-${id}`} title={title} open={!folded[id]} onOpenChange={(open) => setFolded((now) => ({ ...now, [id]: !open }))}>
-    {rows.length === 0 ? <EmptyState icon={HandHeart} title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} description={shifts.length === 0 ? t("emptyDescription") : undefined} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => { const key = "id" in shift ? shift.id : shift.slotId, status = "status" in shift ? shift.status : "open"; return <ChatListRow key={key} active={null} onSelect={() => { setError(""); setPicked(shift); setOpenId(key); }}
+  const list = (id: "coming" | "past", title: string, rows: (Shift)[]) => <HomeGroup id={`serving-${id}`} title={title} open={!folded[id]} onOpenChange={(open) => setFolded((now) => ({ ...now, [id]: !open }))}>
+    {rows.length === 0 ? <EmptyState icon={HandHeart} title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} description={shifts.length === 0 ? t("emptyDescription") : undefined} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => { const key = shift.id, status = shift.status; return <ChatListRow key={key} active={null} onSelect={() => { setError(""); setPicked(shift); setOpenId(key); }}
       className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "serving-row", "data-status": status }}
       avatar={<AppTile app={tile} />} name={shift.roleName}
       preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{when(shift)}</span>}
@@ -89,7 +87,6 @@ export function ServingScreen({ shifts, open }: { shifts: Shift[]; open: OpenShi
     </PhoneListHead>
     <div>
       {(coming.length > 0 || past.length === 0) && list("coming", t("yourShifts"), coming)}
-      {shownOpen.length > 0 && list("open", t("openShifts"), shownOpen)}
       {past.length > 0 && list("past", t("pastShifts"), past)}
     </div>
 
@@ -102,10 +99,9 @@ export function ServingScreen({ shifts, open }: { shifts: Shift[]; open: OpenShi
             {current.title && current.title !== current.roleName && <p className="text-muted-foreground mt-3 text-[13px] leading-relaxed break-words">{current.title}</p>}
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          {!assigned && offered && <Button type="button" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90" onClick={() => void change("signup", current)}>{t("signUp")}</Button>}
           {assigned?.pending && <p role="status" className="text-muted-foreground text-sm">{assigned.pending === "swap" ? t("swapPending") : t("declinePending")}</p>}
           {assigned && assigned.status === "upcoming" && !assigned.pending && <ConfirmDialog trigger={<Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold">{t("cantServe")}</Button>}
-            title={t("cantServeTitle")} description={t("cantServeDescription")} confirmLabel={t("cantServeConfirm")} cancelLabel={t("cancel")} onConfirm={() => change("decline", assigned)} />}
+            title={t("cantServeTitle")} description={t("cantServeDescription")} confirmLabel={t("cantServeConfirm")} cancelLabel={t("cancel")} onConfirm={() => change(assigned)} />}
         </div>
       </PhoneSheetContent>}
     </PhoneSheet>

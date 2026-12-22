@@ -44,16 +44,16 @@ test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calend
   await expect(dock(page).getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/account/connect");
   await openGrid(page);
   const labels = (await grid(page).locator("li").allInnerTexts()).map((text) => text.trim());
-  expect(labels).toEqual(["Bible", "Library", "Learning", "Notes", "Saved", "Events", "Serving", "Prayer", "Churches", "My communities", "Calendar", "Settings"]);
+  expect(labels).toEqual(["Bible", "Library", "Learning", "Notes", "Saved", "Events", "Prayer", "Churches", "My communities", "Calendar", "Settings"]);
   // Phone rules: 44px tap targets and at least 12px text in the grid.
   for (const box of await grid(page).locator("a, button").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   const sizes = await grid(page).locator("[data-app-label]").evaluateAll((nodes) => nodes.map((n) => parseFloat(getComputedStyle(n).fontSize)));
-  expect(sizes.length).toBe(12);
+  expect(sizes.length).toBe(11);
   for (const size of sizes) expect(size).toBeGreaterThanOrEqual(12);
   await shots(page, "personal-grid-390");
   await page.keyboard.press("Escape");
 
-  const routes = [["Saved", "/account/saved"], ["Serving", "/account/serving"], ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["My communities", "/account/communities"], ["Calendar", "/account/calendar"]] as const;
+  const routes = [["Saved", "/account/saved"], ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["My communities", "/account/communities"], ["Calendar", "/account/calendar"]] as const;
   for (const [name, path] of routes) {
     await page.goto("/account/welcome");
     await openGrid(page);
