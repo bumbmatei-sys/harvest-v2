@@ -9,7 +9,8 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SettingsUnsaved } from "@/components/settings/settings-unsaved";
-import { SettingsSearch } from "@/components/settings/settings-search";
+import { SettingsSearch, SettingsSideResults } from "@/components/settings/settings-search";
+import { Input } from "@/components/ui/input";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { navEntries, visibleTo } from "@/lib/navigation";
@@ -48,7 +49,8 @@ type Props = {
  * opened from it full screen with the round back button. Radix traps focus and closes on Escape; the desktop section list handles the arrow keys.
  */
 export function SettingsDialog({ open, section, screen, item, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
-  const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery);
+  const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery), wide = useMediaQuery("(min-width: 1024px)");
+  const [query, setQuery] = useState("");
   const list = phone && home, detail = phone && !home;
   // Full-screen headers say what the root row says.
   // The Coming soon screen is one screen for every such row: its title is the row's, and back returns to the list.
@@ -88,10 +90,11 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
             <DialogDescription className="sr-only">{t("description")}</DialogDescription></DialogHeader>
           <div className="flex items-center gap-1 px-2 md:px-3">
             {hasMinistry && <SettingsViewTabs view={view} onView={showView} className="flex-1" />}
-            <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-9" aria-label={t("search.open")} onClick={() => setSearching(true)}><Search aria-hidden="true" className="size-4" /></Button>
+            {!wide && <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-9" aria-label={t("search.open")} onClick={() => setSearching(true)}><Search aria-hidden="true" className="size-4" /></Button>}
           </div>
-          <SettingsSideList sections={sections} view={view} shell={shell} current={section && (soon ? `help/soon/${soon}` : screen ? `${section}/${screen}` : section)}
-            onSelect={(next) => guard(() => onSection(next))} />
+          {wide && <div className="px-3 pt-3"><Input type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search.placeholder")} aria-label={t("search.placeholder")} autoComplete="off" data-settings-side-search="" /></div>}
+          {wide && query.trim() ? <SettingsSideResults query={query} sections={sections} shell={shell} onSelect={(next) => guard(() => { setQuery(""); onSection(next); })} /> : <SettingsSideList sections={sections} view={view} shell={shell} current={section && (soon ? `help/soon/${soon}` : screen ? `${section}/${screen}` : section)}
+            onSelect={(next) => guard(() => onSection(next))} />}
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={(next) => { setRootKey(next); onSection(next); }} /></div>}

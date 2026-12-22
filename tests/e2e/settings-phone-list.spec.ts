@@ -203,9 +203,20 @@ test("phone settings list: groups and values, a section full screen with back, a
   await expect(page).toHaveURL(/[?&]settings=ministry/);
   await expect(settings(page).getByRole("heading", { name: "Ministry details", level: 2, exact: true })).toBeVisible();
   const nav = settings(page).getByRole("navigation", { name: "Settings sections" });
-  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Public identity", "Locations and service times", "Members and access", "Ownership", "Financial preferences", "Billing", "Activity and audit history"]));
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Public identity", "Locations", "Members and access", "Ownership", "Financial preferences", "Billing", "Activity and audit history"]));
   await expect(home(page)).toHaveCount(0);
   await expect(settings(page).getByTestId("settings-back-bar")).toHaveCount(0);
+  // The open item is marked with the app side menu's own darker fill, not the list's background.
+  const fill = (element: Element) => { for (let at: Element | null = element; at; at = at.parentElement) { const colour = getComputedStyle(at).backgroundColor; if (colour !== "rgba(0, 0, 0, 0)") return colour; } return ""; };
+  expect(await nav.locator('[aria-current="page"]').evaluate(fill)).not.toBe(await nav.evaluate(fill));
+  // Search is a field over the side list: results take the sections' place and no drawer opens.
+  await settings(page).getByPlaceholder("Find a setting").fill("billing");
+  await expect(page.locator("[data-settings-search-sheet]")).toHaveCount(0);
+  await expect(nav).toHaveCount(0);
+  await settings(page).locator("[data-settings-results]").getByRole("button", { name: "Plan and usage", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]settings=plan/);
+  await expect(nav).toBeVisible();
+  await expect(settings(page).getByPlaceholder("Find a setting")).toHaveValue("");
   await page.goto(`${root}/crm/people?settings=home`); await ready(page);
   await expect(settings(page).getByRole("navigation", { name: "Settings sections" })).toBeVisible();
   await expect(home(page)).toHaveCount(0);
