@@ -25,6 +25,23 @@ function hasSqlState(error: unknown, codes: string[]): boolean {
   if (!error || typeof error !== "object") return false;
   return ("code" in error && typeof error.code === "string" && codes.includes(error.code)) || ("cause" in error && hasSqlState(error.cause, codes));
 }
+/** The database's five-character error code, if any: it says what kind of failure it was and carries no value from the row or the request. */
+function sqlState(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  if ("code" in error && typeof error.code === "string" && /^[0-9A-Z]{5}$/.test(error.code)) return error.code;
+  return "cause" in error ? sqlState(error.cause) : undefined;
+}
+// U01-12. One line per failed request: the route's shape (never its ids) and the database code. Never the error's message.
+function logFailure(error: unknown) {
+  const code = sqlState(error) ?? "none";
+  try {
+    const requestHeaders = headers();
+    after(async () => {
+      const route = (await requestHeaders).get(apiDenialRouteHeader);
+      console.error("request_failed", { route: route && apiDenialRoute(route) === route ? route : "/api/:route", code });
+    });
+  } catch { console.error("request_failed", { code }); }
+}
 function logDenial(reason: "permission_denied" | "origin_denied" | "row_policy_denied") {
   try {
     const requestHeaders = headers();
@@ -54,7 +71,7 @@ export function errorResponse(error: unknown) {
   // P0429: a database write limit (0129 community_write_rate_guard). The same answer whatever the limit or the record.
   if (hasSqlState(error, ["P0429"])) return Response.json({ error: message("Errors.communityWriteLimited") }, { status: 429, headers: { "Retry-After": "600" } });
   if (hasSqlState(error, ["40P01", "40001"])) return Response.json({ error: message("Errors.thisRecordChangedReloadAndTryAgain"), details: { reason: "stale" } }, { status: 409 });
-  console.error("request_failed");
+  logFailure(error);
   return Response.json({ error: message("Errors.somethingWentWrongPleaseTryAgain") }, { status: 500 });
 }
 /** Search params as a record, keeping repeated keys (such as f=) as arrays. */
