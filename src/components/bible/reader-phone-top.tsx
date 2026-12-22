@@ -26,7 +26,7 @@ export function ReaderPhoneTop({ phone, searchHref, onSettings }: { phone: FreeP
 /** The line above the text: the chapter (opens the book and chapter picker) and the version as a small pill (opens the version picker). */
 export function ReaderPhoneReference({ label, chooseLabel, chapterHref, version, versionsHref }: { label: string; chooseLabel: string; chapterHref: string; version: string; versionsHref: string }) {
   const t = useTranslations("Bible");
-  return <div data-reader-reference="" className="flex items-center justify-between gap-3 pb-2 font-sans lg:hidden">
+  return <div data-reader-reference="" className="flex items-center justify-between gap-3 pt-2.5 pb-2 font-sans lg:hidden">
     <Link href={chapterHref} prefetch={false} aria-label={chooseLabel} data-reader-heading="" className="flex min-h-11 min-w-0 items-center text-[17px] font-semibold outline-none focus-visible:underline"><span className="truncate">{label}</span></Link>
     <Button asChild variant="outline" className="h-11 rounded-full border-[var(--reading-border,var(--border))] bg-transparent px-4 text-xs font-semibold text-[var(--reading-fg,var(--foreground))] shadow-none">
       <Link href={versionsHref} prefetch={false} aria-label={t("versionPill", { version })} data-reader-version="">{version}</Link>

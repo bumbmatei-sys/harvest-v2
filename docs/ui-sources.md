@@ -1993,3 +1993,7 @@ Calendar review changes (22 Dec): + and ••• open the Personal event sheet 
 ### Match: Bible reader top (22 Dec 2026)
 
 No new kit item. `src/components/bible/reader-phone-top.tsx` composes the shared free phone header (`FreePhoneHeader`), shadcn `Button` and the `PhoneMoreSheet`, as the navigation reference draws every tool screen; the desktop keeps `ReaderToolbar`.
+
+### Area 4 match: People and Inbox on phones (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
