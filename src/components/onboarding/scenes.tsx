@@ -3,7 +3,7 @@
  * The first-run illustrations, ported from the founder's mockup (docs/design/reference/onboarding/onboarding-reference.html): the welcome cards' hero art and the tour's scenes.
  * Everything visible is a message (Onboarding.scene), every colour a --ob-* token, every icon a Lucide icon at the mockup's stroke.
  */
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Landscape } from "@/components/brand/landscape";
 import { useTranslations } from "next-intl";
 import { Bookmark, BookOpen, CalendarDays, Check, Church, Clock, Folder, Globe, Heart, LayoutGrid, Mail, MessageSquare, Mic, Pencil, Search, UsersRound, UserRound, Video, DollarSign, Lock, type LucideIcon } from "lucide-react";
