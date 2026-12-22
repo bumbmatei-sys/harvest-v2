@@ -14,6 +14,7 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { useApplicationSettings } from "@/components/personal/application-settings";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { request } from "@/hooks/use-request";
+import type { FollowedMinistry } from "@/server/follows";
 import type { PersonalChurch } from "@/server/personal-churches";
 
 const tile = { icon: Church, tone: "teal" as const };
@@ -38,15 +39,25 @@ const times = (church: PersonalChurch) => church.locations.flatMap((location) =>
  * Churches (navigation reference, Personal → Churches): the verified directory as a list with All and Following chips, a search, a detail sheet and a Follow button.
  * The directory has no coordinates or language, so there is no distance and no language chip. Following is the person's own (`/api/account/churches`).
  */
-export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
+export function ChurchesScreen({ initial, others = [] }: { initial: PersonalChurch[]; others?: FollowedMinistry[] }) {
   const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches");
   const [churches, setChurches] = useState(initial), [filter, setFilter] = useState<"all" | "following">("all"), [text, setText] = useState("");
   const [openId, setOpenId] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [visit, setVisit] = useState(false), [planned, setPlanned] = useState(false);
+  const [ministries, setMinistries] = useState(others), [openMinistry, setOpenMinistry] = useState<string | null>(null);
   const wanted = text.trim().toLocaleLowerCase();
   const shown = churches.filter((church) => (filter === "all" || church.following)
     && (!wanted || [church.name, ...church.locations.flatMap((location) => [location.city, location.region ?? ""])].some((value) => value.toLocaleLowerCase().includes(wanted))));
   const current = churches.find((church) => church.ministryId === openId) ?? null;
+  const followedShown = filter === "following" ? ministries.filter((ministry) => !wanted || (ministry.name ?? "").toLocaleLowerCase().includes(wanted)) : [];
+  const ministry = ministries.find((item) => item.tenantId === openMinistry) ?? null;
+  async function unfollow(tenantId: string) {
+    setBusy(true); setError("");
+    const result = await request("/api/account/churches", { method: "POST", body: { tenantId, follow: false } });
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    setMinistries((list) => list.filter((item) => item.tenantId !== tenantId)); setOpenMinistry(null);
+  }
   async function toggle(church: PersonalChurch) {
     setBusy(true); setError("");
     const result = await request<{ tenantId: string; following: boolean }>("/api/account/churches", { method: "POST", body: { tenantId: church.ministryId, follow: !church.following } });
@@ -73,11 +84,14 @@ export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
       </div>
       <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />
       <ToolGroup title={filter === "following" ? t("chips.following") : t("listTitle")}>
-        {shown.length === 0 ? <EmptyState icon={Church} size="compact" title={t(churches.length === 0 ? "empty" : filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")} description={churches.length === 0 ? t("emptyDescription") : undefined} />
+        {shown.length === 0 && followedShown.length === 0 ? <EmptyState icon={Church} size="compact" title={t(churches.length === 0 ? "empty" : filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")} description={churches.length === 0 ? t("emptyDescription") : undefined} />
           : <ToolRows label={t("title")}>{shown.map((church) => <ToolRow key={church.ministryId} app={tile} title={church.name}
             subtitle={[place(church), times(church)[0]].filter(Boolean).join(" · ") || t("noDetails")} onOpen={() => { setError(""); setVisit(false); setPlanned(false); setOpenId(church.ministryId); }}
             data={{ "data-testid": "church-row", "data-following": church.following }}
-            end={church.following ? <Check className="size-4" role="img" aria-label={t("following")} /> : <ChevronRight className="size-4" aria-hidden="true" />} />)}</ToolRows>}
+            end={church.following ? <Check className="size-4" role="img" aria-label={t("following")} /> : <ChevronRight className="size-4" aria-hidden="true" />} />)}
+            {followedShown.map((item) => <ToolRow key={item.tenantId} app={tile} title={item.name ?? t("noLongerPublic")} subtitle={item.handle ? t("handle", { handle: item.handle }) : t("noDetails")}
+              onOpen={() => { setError(""); setOpenMinistry(item.tenantId); }} data={{ "data-testid": "ministry-row", "data-following": true }}
+              end={<Check className="size-4" role="img" aria-label={t("following")} />} />)}</ToolRows>}
       </ToolGroup>
     </ToolScreen>
 
@@ -98,6 +112,19 @@ export function ChurchesScreen({ initial }: { initial: PersonalChurch[] }) {
           <Button type="button" disabled={busy} variant={current.following ? "secondary" : "default"} className={current.following ? sheetSecondary : sheetPrimary}
             onClick={() => void toggle(current)}>{current.following ? t("unfollow") : t("follow")}</Button>
           <Button type="button" variant="secondary" className={sheetSecondary} onClick={() => { setError(""); setPlanned(false); setVisit(true); }}>{t("planVisit")}</Button>
+        </div>
+      </PhoneSheetContent>}
+    </PhoneSheet>
+    <PhoneSheet open={!!ministry} onOpenChange={(open) => { if (!open) { setOpenMinistry(null); setError(""); } }}>
+      {ministry && <PhoneSheetContent title={t("ministryTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-ministry-detail>
+        <div className="flex flex-col gap-3 pb-2">
+          <SheetPanel>
+            <AppTile app={tile} className="size-10 rounded-[12px] [&_svg]:size-6" />
+            <h2 className="pt-1.5 text-[17px] font-semibold break-words">{ministry.name ?? t("noLongerPublic")}</h2>
+          </SheetPanel>
+          {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+          {ministry.handle && ministry.name !== null && <Button asChild className={sheetPrimary}><a href={`/@${encodeURIComponent(ministry.handle)}/ministry`}>{t("viewPage")}</a></Button>}
+          <Button type="button" variant="secondary" className={sheetSecondary} disabled={busy} onClick={() => void unfollow(ministry.tenantId)}>{t("unfollow")}</Button>
         </div>
       </PhoneSheetContent>}
     </PhoneSheet>

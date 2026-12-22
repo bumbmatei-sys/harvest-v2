@@ -4,6 +4,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { ArrowLeft, FileText } from "lucide-react";
 import { getDb } from "@/db/client";
 import { getPost, memberDirectory } from "@/server/community-forum";
+import { savedPostIds } from "@/server/saved-posts";
 import { pageSession } from "@/server/page-session";
 import { serverNow } from "@/server/event-page";
 import { communitiesEnabled } from "@/server/communities-mode";
@@ -35,6 +36,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const isAuthor = post.authorId === me, muted = context.mutedUntil, myName = session.user.name?.trim() || t("unnamed");
   const category = context.categories.find((c) => c.id === post.categoryId);
   const canReply = !post.held && !post.commentsOff && !muted;
+  const saved = (await savedPostIds(getDb(), me)).includes(post.id);
   const canEdit = isAuthor && !muted, details = post.postDetails;
   const people = canEdit ? (await memberDirectory(getDb(), me, slug)).members.filter((m) => m.userId !== me).map((m) => ({ id: m.userId, name: m.name })) : [];
   const body = <>
@@ -49,7 +51,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
     : muted ? <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(muted, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>
     : <ReplyForm slug={context.slug} postId={post.id} me={myName} />;
   const tp = await getTranslations("CommunityPhone.forum"), tpp = await getTranslations("CommunityPhone.post"), now = serverNow();
-  const postMenu = <PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={isAuthor} canModerate={context.canModerate}
+  const postMenu = <PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={isAuthor} canModerate={context.canModerate} saved={saved}
     edit={canEdit ? { categories: context.categories, author: myName, people, initial: { id: post.id, categoryId: post.categoryId, title: post.title, body: post.body, videoUrl: post.videoUrl,
       cover: post.coverFileId ? { id: post.coverFileId, name: t("currentCover") } : null, attachments: attachments.map((a) => ({ id: a.id, name: a.name })),
       commentsOff: post.commentsOff, likesOff: post.likesOff, details: { photos: details.photos.map((p) => ({ id: p.id, name: p.name })), location: details.location, feeling: details.feeling,
@@ -103,7 +105,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <span className="text-muted-foreground text-xs">{t("edited")}</span>
         {context.canModerate && <EditHistory slug={context.slug} targetType="post" targetId={post.id} name={post.title} compact />}
       </>}
-      menu={<PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={isAuthor} canModerate={context.canModerate} detail
+      menu={<PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={isAuthor} canModerate={context.canModerate} detail saved={saved}
         edit={canEdit ? { categories: context.categories, author: myName, people, initial: { id: post.id, categoryId: post.categoryId, title: post.title, body: post.body, videoUrl: post.videoUrl,
           cover: post.coverFileId ? { id: post.coverFileId, name: t("currentCover") } : null, attachments: attachments.map((a) => ({ id: a.id, name: a.name })),
           commentsOff: post.commentsOff, likesOff: post.likesOff, details: { photos: details.photos.map((p) => ({ id: p.id, name: p.name })), location: details.location, feeling: details.feeling,

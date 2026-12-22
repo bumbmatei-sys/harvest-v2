@@ -48,6 +48,24 @@ async function audit(pub: Page, name: string) {
   await pub.setViewportSize({ width: 1280, height: 900 });
 }
 
+/** The person's own pages at 390 and 1440 in both schemes: axe, no sideways scroll, and a screenshot. */
+async function accountAudit(me: Page, name: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await me.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await me.evaluate((mode) => { const d = document.documentElement; d.dataset.theme = mode; d.classList.toggle("dark", mode === "dark"); }, scheme);
+    for (const [label, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as const) {
+      await me.setViewportSize({ width, height });
+      await settleForAxe(me);
+      const found = (await new AxeBuilder({ page: me }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations;
+      expect(found.map((v) => `${name} ${label}/${scheme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+      expect(await me.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await me.screenshot({ path: `${evidence}/${name}-${label}-${scheme}.png` });
+    }
+  }
+  await me.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await me.setViewportSize({ width: 390, height: 844 });
+}
+
 test("public ministry page", async ({ page, browser }) => {
   test.setTimeout(600000);
   const handle = `open-fields-${Date.now().toString(36)}`;
@@ -172,5 +190,39 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(pub.getByRole("button", { name: "Copy link" })).toBeVisible();
   await pub.keyboard.press("Escape");
   await audit(pub, "ministry");
+  // A visitor who is not signed in has no Follow button.
+  await expect(pub.getByRole("button", { name: "Follow", exact: true })).toHaveCount(0);
   await visitor.close();
+
+  // A signed-in person follows the ministry, finds it under Churches > Following, sees its events on Activity, marks them read and unfollows.
+  const follower = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+  const me = await follower.newPage();
+  await signIn(me);
+  expect((await post(me, "/api/account/onboarding", { action: "save", name: "Ruth Example", locale: null, cityRegion: null })).ok()).toBe(true);
+  await me.goto(`/@${handle}/ministry`);
+  await me.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(me.getByRole("button", { name: "Following", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await audit(me, "ministry-followed");
+  await me.setViewportSize({ width: 390, height: 844 });
+  await me.goto("/account/activity?kind=ministries");
+  const rows = me.locator('[data-activity-row="feedEvent"]');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Open Fields Ministry");
+  await expect(rows.first()).toContainText("New");
+  await accountAudit(me, "activity-ministries");
+  await me.getByRole("button", { name: "Mark all read" }).click();
+  await expect(me.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
+  await expect(rows.first()).not.toContainText("New");
+  await me.goto("/account/churches");
+  await me.getByRole("button", { name: "Following", exact: true }).click();
+  const row = me.getByTestId("ministry-row");
+  await expect(row).toContainText("Open Fields Ministry");
+  await accountAudit(me, "churches-following");
+  await row.click();
+  await expect(me.locator("[data-ministry-detail]").getByRole("link", { name: "View page" })).toHaveAttribute("href", `/@${handle}/ministry`);
+  await me.locator("[data-ministry-detail]").getByRole("button", { name: "Unfollow" }).click();
+  await expect(row).toHaveCount(0);
+  await me.goto("/account/activity?kind=ministries");
+  await expect(me.locator("[data-activity-row]")).toHaveCount(0);
+  await follower.close();
 });

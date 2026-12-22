@@ -4101,7 +4101,11 @@
     "priceFree": "Free",
     "unavailableItem": "Unavailable item",
     "morePhotos": "+{count}",
-    "photoAlt": "Photo {n} of {total}"
+    "photoAlt": "Photo {n} of {total}",
+    "savePost": "Save",
+    "unsavePost": "Remove from saved",
+    "postSaved": "Saved",
+    "postUnsaved": "Removed from saved"
   },
   "RichText": {
     "toolbar": "Formatting",
@@ -14839,20 +14843,25 @@
         "ownNote": "Note",
         "prayer": "Prayer",
         "reminder": "Reminder",
-        "church": "Followed church"
+        "church": "Followed ministry"
       },
       "title": "Your activity",
       "filters": "Show",
       "all": "All",
-      "learning": "Learning",
-      "community": "Community",
-      "notes": "Notes",
       "note": "Lesson note",
       "noteIn": "Lesson note · {course}",
       "lessons": "{count, plural, one {# lesson completed} other {# lessons completed}}",
       "member": "A community you belong to",
       "untitled": "Untitled lesson",
-      "empty": "Nothing here yet"
+      "empty": "Nothing here yet",
+      "ministries": "Ministries",
+      "communities": "Communities",
+      "markRead": "Mark all read",
+      "unread": "New",
+      "feedPost": "Post · {from} · {date}",
+      "feedEvent": "Event · {from} · {date}",
+      "feedCourse": "Course · {from} · {date}",
+      "feedReply": "Reply in {from} · {date}"
     }
   },
   "ComponentsPhoneDrawer": {
@@ -16485,7 +16494,10 @@
     "rsvpFailed": "Could not save your answer.",
     "backToMinistry": "Back to {name}",
     "eventEnded": "This event has ended.",
-    "goingOf": "{hasCapacity, select, yes {{going} going of {capacity} places} other {{going} going}}"
+    "goingOf": "{hasCapacity, select, yes {{going} going of {capacity} places} other {{going} going}}",
+    "follow": "Follow",
+    "following": "Following",
+    "followFailed": "That did not save. Try again."
   },
   "PublicGive": {
     "title": "Give",
@@ -17373,7 +17385,11 @@
     "empty": "No churches listed yet",
     "emptyDescription": "Verified churches that choose to be listed appear here.",
     "emptyFollowing": "You are not following any church",
-    "emptyFiltered": "No church matches"
+    "emptyFiltered": "No church matches",
+    "ministryTitle": "Ministry",
+    "noLongerPublic": "No longer public",
+    "handle": "@{handle}",
+    "viewPage": "View page"
   },
   "MyServing": {
     "title": "Serving",

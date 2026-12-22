@@ -166,12 +166,12 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   }
   await audit(member, "home");
 
-  // Activity: the note, the course progress and the membership, with category chips.
+  // Activity: the note, the course progress and the membership, with All, Ministries and Communities chips.
   await member.goto("/account/activity"); // Home has no page picker: Activity is reached from the grid and Home's cards
   await expect(member).toHaveURL(/\/account\/activity$/);
   await expect(member.getByRole("heading", { name: "Your activity", level: 1 })).toBeVisible();
   const chips = member.getByRole("navigation", { name: "Show" });
-  await expect(chips.getByRole("link")).toHaveText(["All", "Learning", "Community", "Notes"]);
+  await expect(chips.getByRole("link")).toHaveText(["All", "Ministries", "Communities"]);
   const rows = member.locator("[data-activity-row]");
   expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-activity-row")))).toEqual(["note", "course", "community"]);
   await expect(rows.nth(0)).toContainText("Prayer");
@@ -180,14 +180,26 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   await expect(rows.nth(2)).toContainText("A community you belong to");
   await expect(rows.nth(2).getByRole("link")).toHaveAttribute("href", `/communities/${slug}/forum`);
   await audit(member, "activity");
-  await chips.getByRole("link", { name: "Notes" }).click();
-  await expect(member).toHaveURL(/\/account\/activity\?kind=notes$/);
-  await expect(chips.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
-  expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-activity-row")))).toEqual(["note"]);
-  await chips.getByRole("link", { name: "Community" }).click();
-  await expect(member).toHaveURL(/\/account\/activity\?kind=community$/);
-  await expect(chips.getByRole("link", { name: "Community" })).toHaveAttribute("aria-current", "page");
+  await chips.getByRole("link", { name: "Ministries" }).click();
+  await expect(member).toHaveURL(/\/account\/activity\?kind=ministries$/);
+  await expect(chips.getByRole("link", { name: "Ministries" })).toHaveAttribute("aria-current", "page");
+  await expect(rows).toHaveCount(0);
+  await chips.getByRole("link", { name: "Communities" }).click();
+  await expect(member).toHaveURL(/\/account\/activity\?kind=communities$/);
+  await expect(chips.getByRole("link", { name: "Communities" })).toHaveAttribute("aria-current", "page");
   expect(await member.locator("[data-activity-row]").evaluateAll((items) => items.map((item) => item.getAttribute("data-activity-row")))).toEqual(["community"]);
+
+  // Save a post from its menu; the menu then offers to remove it.
+  await member.goto(`/communities/${slug}/forum`);
+  const more = () => member.locator("button:visible").and(member.getByRole("button", { name: /Camp registration is open/ })).first();
+  await more().click();
+  await member.getByRole("menuitem", { name: "Save", exact: true }).click();
+  await expect(member.getByText("Saved", { exact: true }).first()).toBeVisible();
+  await more().click();
+  await expect(member.getByRole("menuitem", { name: "Remove from saved" })).toBeVisible();
+  await member.screenshot({ path: `${shots}/post-saved-menu-390.png` });
+  await member.keyboard.press("Escape");
+  expect((await (await member.request.get("/api/account/saved-posts")).json()).items).toMatchObject([{ available: true, title: "Camp registration is open" }]);
 
   // Desktop 1440 is unchanged: the welcome page with its buttons; no phone Home.
   await member.setViewportSize({ width: 1440, height: 1000 });
