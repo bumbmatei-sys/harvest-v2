@@ -65,20 +65,27 @@ test("Ministry Calendar on unified phones: search, chips, flat list, Connect cal
   await expect(search).toBeVisible();
 
   const chips = phone.getByRole("navigation", { name: "Show schedule" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Events", "Tasks"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
 
   const rows = phone.locator("[data-calendar-list] [data-home-sheet-row]");
   await expect(rows).toHaveText([/Sunday gathering/, /Partner call.*Tomorrow ·/, /Team meeting.*day ·/]);
 
   await audit(page, "calendar");
 
-  await chips.getByRole("button", { name: "Events" }).click();
-  await expect(chips.getByRole("button", { name: "Events" })).toHaveAttribute("aria-pressed", "true");
-  await expect(rows).toHaveCount(1);
-  await chips.getByRole("button", { name: "Tasks" }).click();
-  await expect(chips.getByRole("button", { name: "Tasks" })).toHaveAttribute("aria-pressed", "true");
-  await expect(rows).toHaveCount(2);
+  // Recent puts the newest edit first (the second task was added last).
+  await chips.getByRole("button", { name: "Recent" }).click();
+  await expect(rows.first()).toContainText("Team meeting");
   await chips.getByRole("button", { name: "All" }).click();
+
+  // Events only and Tasks only are filters in •••; the picked one shows as a chip and All clears it.
+  for (const [name, count] of [["Events", 1], ["Tasks", 2]] as const) {
+    await phone.locator("[data-phone-more]").click();
+    await page.getByRole("dialog").getByRole("button", { name }).click();
+    await expect(chips.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveCount(count);
+    await chips.getByRole("button", { name: "All" }).click();
+    await expect(rows).toHaveCount(3);
+  }
 
   await search.fill("Nonexistent synthetic item");
   await expect(phone).toContainText("No matching items");

@@ -5158,6 +5158,8 @@
     "emptyWeek": "No events this week.",
     "search": "Search events",
     "searchPlaceholder": "Search events…",
+    "all": "All",
+    "recent": "Recent",
     "filtersLabel": "Show events",
     "filters": {
       "upcoming": "Upcoming",
@@ -14159,6 +14161,7 @@
       "search": "Search schedule",
       "searchPlaceholder": "Search calendar…",
       "tomorrow": "Tomorrow",
+      "recent": "Recent",
       "filterLabel": "Show schedule",
       "all": "All",
       "events": "Events",

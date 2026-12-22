@@ -9,6 +9,8 @@ import { AccessError, can } from "@/server/permissions";
 import { getFormatter } from "next-intl/server";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { calendarAddEventHref } from "@/server/home-calendar";
+import { listEvents } from "@/server/events";
+import { upcomingRange } from "@/server/event-page";
 import { ministryHomeOverview, type OverviewFocus } from "@/server/home-overview";
 import { HomeCalendarPhone } from "@/components/home/home-calendar-phone";
 import type { FocusRow } from "@/components/home/home-focus";
@@ -47,7 +49,11 @@ export default async function CalendarPage({ params }: { params: Promise<{ tenan
       : key === today ? t("focusToday") : key === tomorrow ? t("calendarTab.tomorrow") : format.dateTime(at, { weekday: "long", timeZone: zone });
     return row.allDay ? day : `${day} · ${format.dateTime(at, { hour: "numeric", minute: "2-digit", timeZone })}`;
   };
-  const rows: FocusRow[] = (home?.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,
+  // Events carry their own edit time in the events list (the Home figures do not); without it they sort last under Recent.
+  const edited = new Map(home?.focus?.some((row) => row.kind === "event")
+    ? (await listEvents(getDb(), session.user.id, tenantId, upcomingRange(now.getTime())).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; })).map((event) => [event.id, event.updatedAt] as const)
+    : []);
+  const rows: FocusRow[] = (home?.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href, updatedAt: row.updatedAt ?? edited.get(row.id),
     meta: row.overdue ? t("focusOverdue", { when: when(row) }) : when(row) }));
   return <HomeCalendarPhone rows={rows} calendar={calendar} sheet={{ tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") }}
     addEventHref={calendarAddEventHref(tenantId, workspace.role)} />;
