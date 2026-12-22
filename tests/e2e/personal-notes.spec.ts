@@ -112,6 +112,16 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   await expect(body.getByRole("heading", { level: 1, name: "Faith" })).toBeVisible();
   await expect(body.locator('[data-type="taskList"] li').first()).toContainText("pray");
 
+  // A narrow phone with the keyboard open: the line being typed stays above the formatting row.
+  await page.setViewportSize({ width: 320, height: 420 });
+  await body.locator("p").last().click();
+  await page.keyboard.press("End");
+  for (let line = 0; line < 6; line += 1) { await page.keyboard.press("Enter"); await page.keyboard.type(`line ${line}`); }
+  const bar = page.locator("[data-docs-keyboard-bar]");
+  await expect.poll(async () => { const last = (await body.locator("p").last().boundingBox())!; return (await bar.boundingBox())!.y - (last.y + last.height); }).toBeGreaterThanOrEqual(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(editor.locator("[data-note-status=saved]")).toBeVisible();
+
   // Back to the list: the row, Favorites and the folder; then delete.
   await editor.getByRole("button", { name: "Back to notes" }).click();
   await expect(page).toHaveURL(/\/account\/notes$/);

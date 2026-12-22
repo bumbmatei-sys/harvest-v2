@@ -104,6 +104,9 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
     // Typing without a pause is still saved every few seconds.
     longest.current ??= window.setTimeout(() => void flush(), 4000);
   }, [flush]);
+  // Until the screen is live, the server's title field takes no typing: it would land in front of the old title.
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const start = window.setTimeout(() => setReady(true)); return () => window.clearTimeout(start); }, []);
   // The title is as tall as its text (older iPhones have no `field-sizing`).
   const heading = useRef<HTMLTextAreaElement | null>(null);
   const fit = useCallback((element: HTMLTextAreaElement | null) => {
@@ -189,7 +192,7 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
     {content && <DocEditorSurface content={content} readOnly={false} showToolbar basic pasteHtml={notePasteHtml} onPasteFiles={() => setNoFiles(true)} handleRef={surface} label={t("body")} mentions={false} slashExclude={excluded}
       mentionSource={async () => []} onNewPage={() => {}} onInsert={() => {}} onOutline={() => {}} onStats={() => {}}
       onChange={(reader) => { read.current = reader; changed(); }} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-24"
-      header={<textarea ref={fit} rows={1} aria-label={t("title")} placeholder={t("titlePlaceholder")} maxLength={300} value={title} autoComplete="off"
+      header={<textarea ref={fit} readOnly={!ready} rows={1} aria-label={t("title")} placeholder={t("titlePlaceholder")} maxLength={300} value={title} autoComplete="off"
         onChange={(event) => { const next = event.target.value.replace(/\n/g, " "); setTitle(next); data.current.title = next; changed(); }}
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); surface.current?.focusStart(); } }}
         className="mt-3 min-h-11 w-full resize-none overflow-hidden bg-transparent py-1.5 text-2xl font-semibold tracking-tight break-words outline-none placeholder:text-muted-foreground" />} />}
