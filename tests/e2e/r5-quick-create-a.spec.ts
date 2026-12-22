@@ -49,14 +49,31 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   await expect(gift).toBeVisible();
   await expect(page).toHaveURL(/\/home/);
   await audit(page, "quick-gift");
+  // No gift yet: the currency is asked for in view.
+  await gift.getByLabel("Currency").selectOption("RON");
   await gift.getByLabel("Amount").fill("150.00");
   await gift.getByRole("button", { name: "More details" }).click();
   await gift.getByLabel(/^Name/).fill("Maria Santos");
   await gift.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
+  // The server records the gift but its answer is lost: the sheet says so, and saving again records nothing twice.
+  let lose = true;
+  await page.route("**/giving/gifts", async (route) => {
+    if (route.request().method() !== "POST" || !lose) return route.continue();
+    lose = false; await route.fetch(); await route.abort();
+  });
+  await gift.getByRole("button", { name: "Record gift" }).click();
+  await expect(gift.getByRole("alert")).toContainText("may already be recorded");
+  await expect(gift.getByRole("link", { name: "Open Gifts" })).toBeVisible();
   await gift.getByRole("button", { name: "Record gift" }).click();
   await expect(gift).toBeHidden();
-  const gifts = await (await page.request.get(`${api}/giving/gifts`)).json() as { items?: { amountCents: string | number }[]; entries?: unknown[] };
-  expect(JSON.stringify(gifts)).toContain("15000");
+  const gifts = await (await page.request.get(`${api}/giving/gifts`)).json() as { entries: { amountCents: string; currency: string }[] };
+  expect(gifts.entries.map((entry) => [String(entry.amountCents), entry.currency])).toEqual([["15000", "RON"]]);
+  // The next gift opens in the newest gift's currency.
+  await openCreate(page, "gift");
+  await expect(page.getByRole("dialog").getByLabel("Amount · RON")).toBeVisible();
+  await expect(page.getByRole("dialog").getByLabel("Currency")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   // Follow-up: a task linked to the person, "How" as the title's first words.
   await openCreate(page, "followUp");
