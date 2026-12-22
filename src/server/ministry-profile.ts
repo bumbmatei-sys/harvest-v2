@@ -17,7 +17,7 @@ type Image = { key: string; name: string; mime: ImageMime };
 type ImageField = z.infer<typeof profileImageField>;
 type Location = Omit<typeof ministryLocations.$inferSelect, "tenantId" | "createdAt">;
 type Profile = { fields: Record<string, unknown>; locations: Location[] };
-type PublicLocation = Omit<Location, "visibility" | "latitude" | "longitude">;
+type PublicLocation = Omit<Location, "visibility" | "latitude" | "longitude" | "pinCheck">;
 type PublicProjection = {
   fields: Record<string, unknown>;
   locations: Array<{ id: string; name: string; address1: string; address2: string | null; city: string; region: string | null;
@@ -126,9 +126,9 @@ export function readMinistryProfile(db: Database, user: string, tenant: string) 
     const rawLocations = await tx.select().from(ministryLocations).where(eq(ministryLocations.tenantId, id))
       .orderBy(desc(ministryLocations.primary), asc(ministryLocations.name), asc(ministryLocations.id));
     const fields = Object.fromEntries(rows.map(({ field, value }) => [field, value]));
-    const locations = rawLocations.map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary, visibility, latitude, longitude }) => ({
+    const locations = rawLocations.map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary, visibility, latitude, longitude, pinCheck }) => ({
       id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary,
-      ...(staff(role) ? { visibility, latitude, longitude } : {}),
+      ...(staff(role) ? { visibility, latitude, longitude, pinCheck } : {}),
     }));
     const result = presented(id, { fields, locations }, false);
     if (!staff(role)) return result;
@@ -142,7 +142,7 @@ function profileLocations(tx: Transaction, id: string) {
 }
 
 function locationChanges(before: Awaited<ReturnType<typeof profileLocations>>, after: Awaited<ReturnType<typeof profileLocations>>) {
-  const editable = new Set<string>(["name", "address1", "address2", "city", "region", "postalCode", "country", "serviceTimes", "primary", "visibility", "latitude", "longitude"]);
+  const editable = new Set<string>(["name", "address1", "address2", "city", "region", "postalCode", "country", "serviceTimes", "primary", "visibility", "latitude", "longitude", "pinCheck"]);
   const changes: { id: string; action: "add" | "edit" | "remove"; fields?: string[] }[] = [];
   const byId = new Map(before.map(row => [row.id, row]));
   for (const row of after) {
@@ -203,20 +203,16 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
       const removedIds = existing.filter(row => !submittedIds.has(row.id)).map(row => row.id);
       if (removedIds.length) await tx.delete(ministryLocations).where(and(scope, inArray(ministryLocations.id, removedIds)));
 
-      // A pin says where people should go, so only the owner places or moves one. An admin who changes the address drops the old pin
-      // rather than leave it pointing at the previous place.
+      for (const row of input.locations) delete row.pinCheck;
+      // A pin says where people should go, so only the owner places, moves or confirms one (the database holds the same rule).
       if (role !== "owner") for (const row of input.locations) {
         const previous = row.id ? byId.get(row.id) : undefined;
-        if (row.latitude != null && (row.latitude !== previous?.latitude || row.longitude !== previous?.longitude)) throw missing();
-        if (previous?.latitude != null && (["address1", "address2", "city", "region", "postalCode", "country"] as const).some(field => row[field] !== previous[field])) {
-          row.latitude = null;
-          row.longitude = null;
-        }
+        if (row.confirmPin || (row.latitude != null && (row.latitude !== previous?.latitude || row.longitude !== previous?.longitude))) throw missing();
       }
 
       // The unique primary index is immediate. Demote the old primary before any promotion or insert.
       const ordered = [...input.locations].sort((a, b) => Number(a.primary) - Number(b.primary));
-      for (const { id: locationId, ...values } of ordered) {
+      for (const { id: locationId, confirmPin, ...values } of ordered) {
         if (!locationId) {
           await tx.insert(ministryLocations).values({ ...values, tenantId: id });
           continue;
@@ -226,6 +222,8 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
         if (fields.some(field => !isDeepStrictEqual(values[field], previous[field]))) {
           await tx.update(ministryLocations).set(values).where(and(scope, eq(ministryLocations.id, locationId)));
         }
+        // After the address is written, so the database has already marked the pin for checking.
+        if (confirmPin) await tx.update(ministryLocations).set({ pinCheck: false }).where(and(scope, eq(ministryLocations.id, locationId), eq(ministryLocations.pinCheck, true)));
       }
     }
     const published = input.published ?? current.published;
