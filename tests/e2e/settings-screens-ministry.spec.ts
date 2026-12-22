@@ -274,7 +274,8 @@ test("an unfinished social link never keeps the links public: switching them off
   await expect(content(page).getByText("Changes saved")).toHaveCount(0);
 });
 
-test("church profile: each part has its own switch, and what is typed once is what the preview shows", async ({ page }) => {
+test("church profile: what is switched on is on the church page, what is off is not", async ({ page }) => {
+  test.setTimeout(90_000);
   const tenant = await ministry(page);
   await open(page, tenant, "ministry/locations");
   await addLocation(page, "Main campus", "Cluj-Napoca");
@@ -282,21 +283,64 @@ test("church profile: each part has its own switch, and what is typed once is wh
   await open(page, tenant, "ministry");
   await content(page).getByRole("button", { name: "Church profile" }).click();
   await expect(content(page).getByRole("button", { name: /Main campus/ })).toContainText("1 Church Street");
-  await content(page).getByLabel("Pastor", { exact: true }).fill("Daniel Brooks");
-  await content(page).getByRole("switch", { name: "Show Pastor on church profile" }).click();
-  await content(page).getByLabel("Website", { exact: true }).fill("https://example.org");
-  await content(page).getByRole("switch", { name: "Show Website on church profile" }).click();
+  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
   await content(page).getByRole("button", { name: "Add service" }).click();
   await content(page).getByLabel("Service name").fill("Sunday service");
   await content(page).getByRole("switch", { name: "Show address and services on church profile" }).click();
+  await content(page).getByLabel("Website", { exact: true }).fill("https://example.org");
+  await content(page).getByRole("switch", { name: "Show website on church profile" }).click();
   await addSocial(page, "WhatsApp");
   await content(page).getByLabel("WhatsApp", { exact: true }).fill("+40 700 000 000");
   await content(page).getByRole("switch", { name: "Show social links on church profile" }).click();
-  await expect.poll(async () => { const p = await profile(page, tenant); return [p.settings?.pastor, p.settings?.website?.visibility, p.settings?.socialLinks, p.locations?.[0]?.visibility, p.locations?.[0]?.services]; })
-    .toEqual([{ value: "Daniel Brooks", visibility: "public" }, "public", { value: [{ label: "WhatsApp", url: "https://wa.me/40700000000" }], visibility: "public" }, "public", [{ day: 7, time: "10:00", name: "Sunday service" }]]);
-  await content(page).getByRole("button", { name: "Preview public page" }).click();
-  const preview = page.locator("[data-ministry-preview]");
-  for (const text of ["Daniel Brooks", "https://example.org", "Sunday 10:00 · Sunday service", "WhatsApp"]) await expect(preview.getByText(text, { exact: false }).first()).toBeVisible();
+  await content(page).getByLabel("Pastor", { exact: true }).fill("Daniel Brooks");
+  await content(page).getByRole("switch", { name: "Show pastor on church profile" }).click();
+  // Typed but left switched off.
+  await content(page).getByLabel("Email (optional)").fill("office@example.org");
+  await content(page).getByLabel("Phone (optional)").fill("+40 711 111 111");
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.published, p.settings?.pastor, p.settings?.website?.visibility, p.settings?.socialLinks, p.settings?.email?.visibility, p.settings?.phone?.value, p.locations?.[0]?.visibility, p.locations?.[0]?.services]; })
+    .toEqual([true, { value: "Daniel Brooks", visibility: "public" }, "public", { value: [{ label: "WhatsApp", url: "https://wa.me/40700000000" }], visibility: "public" }, "staff", "+40 711 111 111", "public", [{ day: 7, time: "10:00", name: "Sunday service" }]]);
+
+  const shown = async (scope: ReturnType<Page["locator"]>) => {
+    for (const text of ["Daniel Brooks", "Sunday service", "1 Church Street", "Website"]) await expect(scope.getByText(text, { exact: false }).first()).toBeVisible();
+    await expect(scope.locator('a[href="https://wa.me/40700000000"]')).toHaveCount(1);
+    for (const hidden of ["office@example.org", "+40 711 111 111"]) await expect(scope.getByText(hidden)).toHaveCount(0);
+  };
+  await content(page).getByRole("button", { name: "Preview church profile" }).click();
+  await shown(page.locator("[data-church-preview]"));
   await page.keyboard.press("Escape");
   await audit(page, "church-profile", "light");
+  await page.goto(`/account/churches/${tenant}`);
+  await shown(page.locator("[data-church-page]"));
+  // Switching a part off takes it off the page.
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("switch", { name: "Show pastor on church profile" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.pastor?.visibility).toBe("staff");
+  await page.goto(`/account/churches/${tenant}`);
+  await expect(page.locator("[data-church-page]").getByText("Sunday service")).toBeVisible();
+  await expect(page.locator("[data-church-page]").getByText("Daniel Brooks")).toHaveCount(0);
 });
+
+for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`church profile on desktop ${width} ${scheme}: centred form and the page preview`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: scheme });
+      const tenant = await ministry(page), open_ = (value: unknown) => ({ value, visibility: "public" });
+      // A filled, published church, so the pictures show what a real one looks like.
+      expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: true,
+        fields: { name: open_("Grace Community Church"), tradition: open_("Baptist"), pastor: open_("Daniel Brooks"), website: open_("https://example.org"), email: open_("office@example.org"),
+          socialLinks: open_([{ label: "Instagram", url: "https://instagram.com/grace" }, { label: "YouTube", url: "https://youtube.com/@grace" }]) },
+        locations: [{ name: "Main campus", address1: "1 Church Street", city: "Cluj-Napoca", country: "Romania", serviceTimes: [], primary: true, visibility: "public",
+          services: [{ day: 7, time: "10:00", name: "Sunday service" }, { day: 3, time: "19:00", name: "Bible study" }] }] } })).status()).toBe(200);
+      await open(page, tenant, "ministry/church");
+      const form = (await content(page).locator('[data-settings-screen="ministry/church"]').boundingBox())!, area = (await content(page).boundingBox())!;
+      expect(Math.abs((form.x - area.x) - (area.x + area.width - form.x - form.width)), "centred").toBeLessThanOrEqual(16);
+      await settleForAxe(page);
+      expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+      if (shots) { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: `${shots}/church-form-${width}-${scheme}.png`, animations: "disabled" }); }
+      await content(page).getByRole("button", { name: "Preview church profile" }).click();
+      await expect(page.locator("[data-church-preview] [data-church-page]")).toBeVisible();
+      if (shots) await page.screenshot({ path: `${shots}/church-preview-${width}-${scheme}.png`, animations: "disabled" });
+    });
+  }
+}

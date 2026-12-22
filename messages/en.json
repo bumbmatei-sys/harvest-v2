@@ -6820,12 +6820,20 @@
       "showPlace": "Show address and services on church profile",
       "fields": {
         "logo": "profile image",
-        "cover": "cover",
+        "cover": "cover image",
+        "pastor": "pastor",
+        "website": "website",
+        "email": "email",
+        "phone": "phone",
+        "social": "social links"
+      },
+      "publish": "Publish church profile",
+      "preview": "Preview church profile",
+      "labels": {
         "pastor": "Pastor",
         "website": "Website",
-        "email": "Email",
-        "phone": "Phone",
-        "social": "social links"
+        "email": "Email (optional)",
+        "phone": "Phone (optional)"
       }
     }
   },

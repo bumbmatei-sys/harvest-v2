@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, ImagePlus, Map as MapIcon, MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { MinistryPagePreview } from "@/components/ministry-page/ministry-page-preview";
+import { ChurchPreview } from "@/components/settings/church-preview";
 import { CardField, FieldCard } from "@/components/settings/field-card";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { ServiceRows } from "@/components/settings/service-rows";
@@ -40,14 +40,16 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
   const show = (id: string, checked: boolean, onCheckedChange: (on: boolean) => void, label = t("show"), disabled = false): SettingsListRow => ({ id, kind: "switch", plain: true, icon: Eye, label, checked, disabled, onCheckedChange });
   const toggle = (rows: SettingsListRow[]) => <SettingsList groups={[{ id: rows[0].id, rows }]} />;
   const field = (key: TextField, options: { type?: string; max: number; readOnly?: boolean }) => <>
-    <FieldCard><CardField label={t(`fields.${key}`)}>{(id) => <Input id={id} type={options.type ?? "text"} dir={options.type ? "ltr" : undefined} value={draft.text[key].value} maxLength={options.max} readOnly={options.readOnly}
+    <FieldCard><CardField label={t(`labels.${key as "pastor"}`)}>{(id) => <Input id={id} type={options.type ?? "text"} dir={options.type ? "ltr" : undefined} value={draft.text[key].value} maxLength={options.max} readOnly={options.readOnly}
       onChange={(event) => page.setText(key, { value: event.target.value })} onBlur={page.flush} />}</CardField></FieldCard>
     {toggle([show(`show-${key}`, draft.text[key].visibility === "public", (on) => page.setText(key, { visibility: on ? "public" : "staff" }, true), t("showPart", { part: t(`fields.${key}`) }), options.readOnly || !draft.text[key].value.trim())])}
   </>;
   const setPlace = (change: Partial<NonNullable<typeof place>>) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: d.locations.map((location) => location.key === place?.key ? { ...location, ...change } : location) }));
-  return <div className="max-w-xl" data-settings-screen="ministry/church">
+  return <div className="mx-auto w-full max-w-xl" data-settings-screen="ministry/church">
     {conflict && <Alert variant="destructive" role="alert" className="mb-3"><AlertDescription>{shared("conflict")} <Button type="button" variant="link" onClick={page.reload}>{shared("reload")}</Button></AlertDescription></Alert>}
     <p className="st-intro">{t("intro")}</p>
+    {/* The church page shows nothing until the profile is published; the name and denomination are then always shown. */}
+    {toggle([show("publish", draft.published, (on) => page.edit((d: MinistryPageDraft) => ({ ...d, published: on, text: { ...d.text, name: { ...d.text.name, visibility: "public" }, tradition: { ...d.text.tradition, visibility: "public" } } }), true), t("publish"))])}
     <SettingsList groups={[{ id: "images", label: t("images"), rows: [{ id: "images", kind: "open", icon: ImagePlus, label: t("changeImages"), onSelect: () => onOpen("ministry/branding") }] }]} />
     {toggle([
       show("show-logo", draft.images.logo.visibility === "public", (on) => page.setImage("logo", { visibility: on ? "public" : "staff" }), t("showPart", { part: t("fields.logo") }), !draft.images.logo.value),
@@ -69,14 +71,14 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
       <ServiceRows key={place.key} rows={place.services} onChange={(services) => setPlace({ services })} onBlur={page.flush} />
       {toggle([show("show-place", place.visibility === "public", (on) => { setPlace({ visibility: on ? "public" : "staff" }); page.flush(); }, t("showPlace"))])}
     </>}
-    {field("pastor", { max: ministryPageLimits.pastor })}
     {field("website", { type: "url", max: ministryPageLimits.website })}
     <SocialLinkRows items={draft.socialLinks.items} onChange={(items) => page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, items } }))} onBlur={page.flush} />
     {toggle([show("show-social", draft.socialLinks.visibility === "public", (on) => page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, visibility: on ? "public" : "staff" } }), true), t("showPart", { part: t("fields.social") }), draft.socialLinks.items.length === 0)])}
+    {field("pastor", { max: ministryPageLimits.pastor })}
     {field("email", { type: "email", max: ministryPageLimits.email, readOnly: !owner })}
     {field("phone", { type: "tel", max: ministryPageLimits.phone, readOnly: !owner })}
-    <div className="st-stack"><button type="button" className="st-button" onClick={() => setPreview(true)}><Eye aria-hidden="true" className="size-4" />{shared("previewPage")}</button></div>
+    <div className="st-stack"><button type="button" className="st-button" onClick={() => setPreview(true)}><Eye aria-hidden="true" className="size-4" />{t("preview")}</button></div>
     <SavedStatus state={[rename.state, page.saving].includes("error") ? "error" : page.saving} />
-    <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />
+    <ChurchPreview open={preview} onOpenChange={setPreview} tenantId={ministry.tenantId} name={name} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />
   </div>;
 }
