@@ -19,6 +19,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { AddPeople } from "./add-people";
 import { PersonAvatars, PersonRow } from "./people";
 import { RoleDialog } from "./role-dialog";
+import { InviteButton, TeamInvitations } from "./invite-dialog";
 import type { RosterContext } from "./volunteers-screen";
 
 /**
@@ -28,7 +29,7 @@ import type { RosterContext } from "./volunteers-screen";
 export function TeamsView({ context, query, onClearSearch, onCreate }: { context: RosterContext; query: string; onClearSearch: () => void; onCreate?: () => void }) {
   const t = useTranslations("Volunteers"), departments = useTranslations("CampaignWizard.departments"), format = useFormatter();
   const { roster, names, manage, today, act } = context;
-  const [open, setOpen] = useState<string | null>(null), [editing, setEditing] = useState<RosterRole | null>(null);
+  const [open, setOpen] = useState<string | null>(null), [editing, setEditing] = useState<RosterRole | null>(null), [inviting, setInviting] = useState(false);
   const phone = useMediaQuery("(max-width: 1023.98px)");
   const directory = roster.volunteers ?? [];
   const roles = [...roster.roles].sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name));
@@ -115,11 +116,12 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
             </dl>;
           })()}
           {counted && <section aria-label={t("teams.volunteers")} className="space-y-1 px-4 pb-6">
-            <div className="flex min-h-11 items-center justify-between gap-2">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{t("teams.volunteers")}</h3>
-              <div className="flex flex-wrap items-center justify-end gap-1">
+              <div className="flex flex-wrap items-center justify-end gap-1 max-lg:w-full max-lg:justify-start">
               {editable && !role.archived && <AddPeople context={context}
                 exclude={serving(role.id)} onAdd={async (person) => add(role.id, person)} />}
+              {manage && !role.campaignId && !role.archived && <InviteButton onClick={() => setInviting(true)} />}
               </div>
             </div>
             {serving(role.id).length ? <ul className="divide-y">{serving(role.id).map((volunteer) => <li key={volunteer.id}>
@@ -129,6 +131,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
                   onClick={() => void stop(volunteer)}><UserMinus aria-hidden="true" /></Button>}
               </PersonRow>
             </li>)}</ul> : <p className="py-2 text-sm text-muted-foreground">{t("teams.noVolunteers")}</p>}
+            {manage && !role.campaignId && <TeamInvitations key={role.id} context={context} roleId={role.id} open={inviting} onOpenChange={setInviting} />}
           </section>}
         </>}
       </SheetContent>

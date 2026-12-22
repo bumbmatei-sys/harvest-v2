@@ -15,7 +15,9 @@ export function AddPeople({ context, exclude, onAdd }: {
   onAdd: (person: NewPerson, name: string) => Promise<boolean> | boolean;
 }) {
   const t = useTranslations("Volunteers");
-  const members = Object.entries(context.names.users).filter(([userId]) => !exclude.some((person) => person.userId === userId)).sort((a, b) => a[1].localeCompare(b[1]));
+  // Someone who joined by invitation is not a member and comes back only by invitation.
+  const invited = new Set((context.roster.volunteers ?? []).filter((volunteer) => volunteer.invited).map((volunteer) => volunteer.userId));
+  const members = Object.entries(context.names.users).filter(([userId]) => !invited.has(userId) && !exclude.some((person) => person.userId === userId)).sort((a, b) => a[1].localeCompare(b[1]));
   return <>
     {context.people && <RecordPicker endpoint={`/api/workspaces/${context.tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })}
       exclude={exclude.flatMap((person) => person.contactId ? [person.contactId] : [])} align="end"
