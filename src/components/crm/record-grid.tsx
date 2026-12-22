@@ -139,7 +139,7 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
   }
   const rowHeight = density === "compact" ? "h-9" : "h-12";
   // Phone list pages (prototype, founder 3 Dec 2026): plain rows with an avatar or icon, the name, a caption line and a chevron; the grid card is hidden.
-  // People rows (founder, 4 Dec 2026) end with the viewer's star toggle beside the link instead of the chevron.
+  // People rows (founder, 4 Dec 2026) end with the viewer's star toggle beside the link instead of the chevron; the desktop table has it by the name.
   const phoneRows = <ul aria-label={label} data-phone-rows className="hidden phone-list:block">
     {rows.map((row) => <li key={row.id} className="flex items-center gap-1 border-b last:border-b-0">
       <Link href={row.href} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 outline-none [[data-unified-phone]_&]:min-h-14 [[data-unified-phone]_&]:py-2 focus-visible:ring-2 focus-visible:ring-ring">
@@ -169,6 +169,7 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
             <span className="min-w-0"><span className="block truncate">{row.name}</span>{row.secondary && <span className="block truncate text-xs font-normal text-muted-foreground @xl:hidden">{row.secondary}</span>}</span>
           </Link>
           {/* Phase 0 S5: a person opens in the shared side pane beside the list (the record page stays one click on the name). */}
+          {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} className="relative z-10 -my-2 lg:size-7" />}
           {objectType === "person" && <SidePaneButton target={{ view: "person", id: row.id }} name={row.name} className="relative z-10 -my-2 lg:size-7" />}</div>
           {row.summary && <RowSummary data={row.summary} indent={density === "compact" ? "pl-9" : "pl-10 lg:pl-11"} />}
         </TableCell>

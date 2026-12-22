@@ -17,6 +17,9 @@ import { fundraisingEnabled } from "@/server/fundraising";
 import { donorGivingHistory } from "@/server/giving-history";
 import { givingNames } from "@/server/giving-page-data";
 import { DonorGivingCard } from "@/components/giving/donor-giving-card";
+import { PersonStar } from "@/components/crm/person-star";
+import { starredAmong } from "@/server/crm-stars";
+import { withTenant } from "@/server/tenancy";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import type { ConsentLabel } from "@/lib/consent-labels";
@@ -73,6 +76,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
   const givingT = await getTranslations("ManualGiving");
   const value = (kind: "email" | "phone" | "social") => contact.identifiers.find((item) => item.kind === kind)?.value ?? "";
   const primary = contact.companies.find((item) => item.isPrimary);
+  const starred = await withTenant(getDb(), session.user.id, tenantId, "contacts:read", async (tx, tenant) => (await starredAmong(tx, tenant, session.user.id, [contact.id])).has(contact.id));
   noteRecentOpen(session.user.id, tenantId, "contact", contactId);
   // Phone (Harvest Mobile M4, prototype contactDetail): a centred profile, the Email, Call and Note buttons, then Overview, Activity and Consent
   // history as pill tabs over the same regions. Desktop keeps the side-by-side regions.
@@ -91,7 +95,11 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
             <ContactActions email={value("email")} phone={value("phone")} />
           </div>
         </div>
-        {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu />}
+        <div className="flex items-center gap-1 empty:hidden">
+          {/* The viewer's own star, as on the People list (wide screens; the phone stars from the list). */}
+          <PersonStar tenantId={tenantId} contactId={contact.id} name={contact.name} starred={starred} className="max-lg:hidden" />
+          {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu />}
+        </div>
       </RecordHeader>
       <PhoneContactActions email={value("email")} phone={value("phone")} note={can(workspace.role, "notes:write")} />
       <PersonPhoneActions tenantId={tenantId} person={{ id: contact.id, label: contact.name }} followUp={can(workspace.role, "tasks:write")} gift={fundraisingEnabled() && can(workspace.role, "giving:record")} />
