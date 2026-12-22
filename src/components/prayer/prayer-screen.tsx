@@ -17,6 +17,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { forgetOpenItem, stillAsked } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import type { Prayer } from "@/server/personal-prayers";
 
@@ -34,6 +35,9 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
   const [openId, setOpenId] = useState<string | null>(open ?? null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day, known only in the browser: until then no prayer counts as prayed.
   const [day, setDay] = useState<string | null>(null);
+  useEffect(() => { if (openId === null) forgetOpenItem(); }, [openId]);
+  // Back to an address that no longer asks for the prayer (it was closed): do not reopen it. Read after the router has updated the address.
+  useEffect(() => { const check = () => { if (open && !stillAsked(open)) setOpenId(null); }; check(); }, [open]);
   useEffect(() => { const update = () => setDay(today()); update(); const timer = setInterval(update, 60_000); return () => clearInterval(timer); }, []);
   const active = useMemo(() => rows.filter((row) => !row.answeredAt), [rows]);
   const prayed = (row: Row) => day !== null && row.lastPrayedOn === day;

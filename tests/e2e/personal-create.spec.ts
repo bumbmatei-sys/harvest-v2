@@ -102,9 +102,29 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Personal");
   await page.locator('[data-activity-row="prayer"] a').click();
   await expect(page.locator("[data-prayer-detail]")).toContainText("Synthetic outreach");
+  // Closing it drops it from the address: adding another prayer (which remounts the list) does not reopen it.
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/account\/prayer$/);
+  await openCreate(page);
+  await rows.first().click();
+  await sheet(page).getByLabel("Prayer for").fill("Second synthetic prayer");
+  await sheet(page).getByRole("button", { name: "Save prayer" }).click();
+  await expect(page.getByTestId("prayer-row").filter({ hasText: "Second synthetic prayer" })).toBeVisible();
+  await expect(page.locator("[data-prayer-detail]")).toHaveCount(0);
+  // Nor does Back after leaving the screen.
+  await page.locator("[data-app-dock]").getByRole("link", { name: "Home" }).click();
+  await expect(page).toHaveURL(/\/account\/welcome$/);
+  await page.goBack();
+  await expect(page.getByTestId("prayer-row").first()).toBeVisible();
+  await expect(page.locator("[data-prayer-detail]")).toHaveCount(0);
   await page.goto("/account/activity");
   await page.locator('[data-activity-row="reminder"] a').click();
   await expect(page.locator("[data-calendar-detail]")).toContainText("Call the prayer team");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/account\/calendar$/);
+  // A day that does not exist in the address is ignored.
+  await page.goto("/account/calendar?day=2026-99-99");
+  await expect(page.locator("[data-calendar-week]")).toBeVisible();
 });
 
 test("personal Create with a community: New message (people load) and Post in the community", async ({ page, browser }) => {

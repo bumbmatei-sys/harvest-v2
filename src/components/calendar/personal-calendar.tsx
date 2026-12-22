@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, HeartHandshake, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addDays, dayOf, isDay, reminderSavedEvent, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
+import { addDays, dayOf, forgetOpenItem, isDay, reminderSavedEvent, stillAsked, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import type { PersonalCalendar as Loaded } from "@/server/personal-calendar";
 import { ChatListRow } from "@/components/chat/chat-list-row";
@@ -32,7 +32,11 @@ export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to
   const router = useRouter(), t = useTranslations("MyCalendar"), shell = useTranslations("ComponentsAppShell"), locale = useLocale();
   const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(startDay && isDay(startDay) ? startDay : null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
-  const [openKey, setOpenKey] = useState<string | null>(openReminder ? `reminder:${openReminder}` : null), [editing, setEditing] = useState(false), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(openReminder ? `reminder:${openReminder}` : null);
+  // The reminder being edited, as it was when Edit was tapped: the form and the save use only this, so a failed read or a newer version never turns it into a new one.
+  const [editing, setEditing] = useState<{ id: string; version: number; title: string; day: string; time: string | null } | null>(null), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  useEffect(() => { if (openKey === null) forgetOpenItem(); }, [openKey]);
+  useEffect(() => { const check = () => { if (openReminder && !stillAsked(openReminder)) setOpenKey(null); }; check(); }, [openReminder]);
   // The person's own calendar day is known only in the browser.
   useEffect(() => { const start = () => { const now = dayOf(new Date()); setToday(now); setDay((current) => current ?? now); }; start(); }, []);
   // The + sheet saves a reminder outside this screen: read the window again.
@@ -82,8 +86,7 @@ export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to
     const dueTime = String(form.get("time") ?? ""), dueOn = String(form.get("date") ?? "");
     if (!isDay(dueOn)) return;
     const fields = { title: String(form.get("title") ?? "").trim(), dueOn, dueTime: dueTime || null };
-    const edited = editing && open?.kind === "reminder" ? open : null;
-    if (await write(edited ? { action: "save", id: edited.id, version: edited.version, ...fields } : { action: "create", ...fields })) { setDay(dueOn); setAdding(false); setEditing(false); setOpenKey(null); }
+    if (await write(editing ? { action: "save", id: editing.id, version: editing.version, ...fields } : { action: "create", ...fields })) { setDay(dueOn); setAdding(false); setEditing(null); setOpenKey(null); }
   }
   const chips = (["day", "week"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: view === id, onSelect: () => setView(id) }));
   const round = "bg-[var(--hv-slot)] size-11 rounded-full";
@@ -138,7 +141,7 @@ export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="button" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90"
             onClick={async () => { if (await write({ action: "done", id: open.id, version: open.version, done: !open.done })) setOpenKey(null); }}>{open.done ? t("markNotDone") : t("markDone")}</Button>
-          <Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold" onClick={() => { setError(""); setEditing(true); }}>{t("editReminder")}</Button>
+          <Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold" onClick={() => { setError(""); setEditing({ id: open.id!, version: open.version!, title: open.title, day: open.day, time: open.time }); }}>{t("editReminder")}</Button>
           <ConfirmDialog trigger={<Button type="button" variant="ghost" className="text-destructive h-12 w-full rounded-[13px] text-sm font-semibold">{t("deleteReminder")}</Button>}
             title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("deleteReminder")} cancelLabel={t("cancel")}
             onConfirm={async () => { if (!(await write({ action: "delete", id: open.id, version: open.version }))) return error || t("deleteFailed"); setOpenKey(null); }} />
@@ -146,13 +149,13 @@ export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to
       </PhoneSheetContent>}
     </PhoneSheet>
 
-    <PhoneSheet open={adding || editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(false); setError(""); } }}>
+    <PhoneSheet open={adding || !!editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(null); setError(""); } }}>
       {(adding || editing) && <PhoneSheetContent title={t(editing ? "editReminder" : "newReminderTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
-          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("reminderFor")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing ? open?.title : ""} /></Field>
+          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("reminderFor")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={editing ? open?.day : day} /></Field>
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("time")}<span className="text-muted-foreground ms-1 text-xs font-normal">{t("optional")}</span></FieldLabel><Input id="cal-time" name="time" type="time" defaultValue={editing ? open?.time ?? "" : ""} /></Field>
+            <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={editing?.day ?? day} /></Field>
+            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("time")}<span className="text-muted-foreground ms-1 text-xs font-normal">{t("optional")}</span></FieldLabel><Input id="cal-time" name="time" type="time" defaultValue={editing?.time ?? ""} /></Field>
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="submit" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40">{busy ? t("saving") : t(editing ? "saveChanges" : "saveReminder")}</Button>
