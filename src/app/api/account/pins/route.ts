@@ -1,6 +1,7 @@
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { addPersonalPin, listPersonalPins, removePersonalPin } from "@/server/personal-pins";
+import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 
 const headers = { "Cache-Control": "private, no-store" };
 function failure(error: unknown) {
@@ -10,6 +11,7 @@ function failure(error: unknown) {
 }
 
 export async function GET(request: Request) {
+  if (!freeCatalogEnabled()) return new Response(null, { status: 404 });
   try {
     const user = await verifiedUser(request);
     return Response.json({ pins: await listPersonalPins(getDb(), user) }, { headers });
@@ -17,6 +19,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!freeCatalogEnabled()) return new Response(null, { status: 404 });
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
@@ -25,6 +28,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!freeCatalogEnabled()) return new Response(null, { status: 404 });
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);

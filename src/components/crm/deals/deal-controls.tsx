@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { InlineField } from "../inline-field";
 import { useRecord } from "../record-context";
 import { RecordPicker } from "../record-picker";
+import { useOrganizationsOn } from "@/components/crm/people-features";
 
 function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
   return <div className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] items-start gap-x-3 py-0.5 sm:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)]">
@@ -96,15 +97,18 @@ export function DealOwnerControl({ ownerUserId, ownerName, members }: { ownerUse
 /** Company or person link: pick from this workspace (server-searched) or clear it. */
 export function DealRelationControl({ kind, tenantId, value, name, otherLinked }: { kind: "company" | "person"; tenantId: string; value: string | null; name: string | null; otherLinked: boolean }) {
   const t = useTranslations("Deals");
-  const { save, writable } = useRecord();
+  const record = useRecord(), { save } = record, organizations = useOrganizationsOn();
+  // With Organizations off the organization is read-only, and the row is left out when there is none.
+  const writable = record.writable && (kind !== "company" || organizations);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const field = kind === "company" ? "companyId" : "contactId";
   async function set(next: string) { setBusy(true); setError(""); const failure = await save({ [field]: next }); setBusy(false); if (failure) setError(failure); return failure; }
   const href = value && name ? `/workspaces/${tenantId}/crm/${kind === "company" ? "companies" : "people"}/${value}` : undefined;
   const label = kind === "company" ? t("company") : t("person");
+  if (kind === "company" && !organizations && !value) return null;
   return <Row label={label}>
     <div className="flex min-h-8 items-center gap-1">
-      {href ? <Link href={href} className="min-w-0 truncate rounded-sm px-2 py-1 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">{name}</Link>
+      {href ? <Link href={href} className="min-w-0 truncate rounded-sm px-2 py-1 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><span className="truncate">{name}</span></Link>
         : <span className="min-w-0 truncate px-2 py-1 text-sm text-muted-foreground">{value ? t("unavailableRecord") : kind === "company" ? t("noCompany") : t("noPerson")}</span>}
       {writable && <span className="ml-auto flex shrink-0 items-center">
         <RecordPicker endpoint={`/api/workspaces/${tenantId}/${kind === "company" ? "companies" : "contacts"}`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value] : []}

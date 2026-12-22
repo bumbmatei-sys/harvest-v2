@@ -1,4 +1,5 @@
 "use client";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { RecordPicker } from "../record-picker";
 import { useCrmRequest } from "../request";
+import { useOrganizationsOn } from "@/components/crm/people-features";
 
 export type Relation = { id: string; label: string } | null;
 export type EditableTask = { id: string; version: number; title: string; body: string; priority: TaskPriority; dueAt: Date | string | null; assigneeUserId: string | null;
@@ -39,9 +41,11 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   /** A member without tasks:write: only the sheet, with Close. */ readOnly?: boolean;
 }) {
   const t = useTranslations("Tasks");
+  const timeZone = useMinistryTimeZone();
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
+  const organizations = useOrganizationsOn();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
   const [stale, setStale] = useState(false), [peek, setPeek] = useState(false);
   // Only the plain "Add task" of the Tasks page answers the phone create menu (`?create=task`), never an edit or a record's own tasks panel.
@@ -65,6 +69,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   }
   const picker = (kind: "contact" | "company", value: Relation) => {
     const label = kind === "contact" ? t("person") : t("company");
+    // With Organizations off the form offers none: a link already there is shown, read-only, and saved as it is.
+    if (kind === "company" && !organizations) return value && <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{value.label}</span></div>;
     return <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
       {kind === "contact" ? <UserRound className="size-4 text-muted-foreground" aria-hidden="true" /> : <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />}
       <span className={value ? "min-w-0 flex-1 truncate text-sm" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>{value?.label ?? (kind === "contact" ? t("noPerson") : t("noCompany"))}</span>
@@ -75,7 +81,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
       {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("removeRecord", { kind: label })} onClick={() => setLinks((current) => ({ ...current, [kind]: null }))}><X aria-hidden="true" /></Button>}
     </div>;
   };
-  const due = task?.dueAt ? instantToZoned(new Date(task.dueAt)) : "";
+  const due = task?.dueAt ? instantToZoned(new Date(task.dueAt), timeZone) : "";
   const title = task ? t("editTask") : t("newTask");
   const peekSheet = rowCover && task && sheet ?     <PhoneSheet open={peek} onOpenChange={setPeek}>
       <PhoneSheetTrigger asChild><button type="button" data-task-row-open aria-label={t("openTaskNamed", { task: task.title })} className="absolute inset-0 hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring phone-list:block" /></PhoneSheetTrigger>
@@ -104,7 +110,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
     {peekSheet}
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription")}</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription", { zone: timeZone })}</DialogDescription></DialogHeader>
       {/* Phones: every field and button is a 44px target (the dialog sits outside the compact content region). */}
       <form onSubmit={submit} className="space-y-4 max-lg:[&_input]:h-11 max-lg:[&_select]:h-11 max-lg:[&_button]:min-h-11">
         {error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">{error}{stale && <Button type="button" size="sm" variant="outline" onClick={() => { setOpen(false); router.refresh(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}

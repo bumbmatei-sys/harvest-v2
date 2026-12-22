@@ -69,7 +69,7 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     verify: (text) => expect(JSON.parse(text).timeZone).toBe("America/Denver"),
   },
   {
-    path: "/people-features", method: "PATCH", ...settings, tables: [workspaces],
+    path: "/people-features", method: "PATCH", ...manageMembers, tables: [workspaces],
     prepare: () => ({ body: { organizations: true, pipelines: true } }),
     verify: (text) => expect(JSON.parse(text)).toEqual({ organizations: true, pipelines: true }),
   },

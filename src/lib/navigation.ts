@@ -574,12 +574,12 @@ const signInFirst = (href: string) => `/sign-in?next=${encodeURIComponent(href)}
  * The free app's phone menu for one screen. `discover` gives the Discover pills' links (the open search with each type, so the page URL stays the
  * state) and the open type. `search` is the same tabs with only built pages, for the header's search sheet.
  */
-export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options, unified = true }: { tab: FreeTabId; page?: string; signedIn: boolean; /** false (HARVEST_UNIFIED_NAV=disabled): the earlier menu with the dock page pills. */ unified?: boolean;
+export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options, unified = true, tools = true }: { tab: FreeTabId; page?: string; signedIn: boolean; /** false: the Notes screen is closed here, so no menu or search lists it. */ tools?: boolean; /** false (HARVEST_UNIFIED_NAV=disabled): the earlier menu with the dock page pills. */ unified?: boolean;
   discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions }): { nav: PhoneNavigation; search: PhoneTab[] } {
   const build = (builtOnly: boolean) => freeTabs.map((tab): PhoneTab => {
     const open = tab.id === current;
     const sections = tab.sections.map((sectionDef, sectionIndex): PhoneSection => {
-      const pages = sectionDef.pages.filter((page) => !builtOnly || page.href !== null);
+      const pages = sectionDef.pages.filter((page) => (!builtOnly || page.href !== null) && (tools || page.id !== "notes"));
       const items = pages.map((page, pageIndex): NavItem => {
         const raw = tab.id === "discover" && discover ? discover.hrefs[page.id as FreeDiscoverPage] : page.href ?? freeComingSoonHref(tab.id);
         const href = !signedIn && raw.startsWith("/account/") ? signInFirst(raw) : raw;
@@ -592,7 +592,9 @@ export function resolveFreePhoneNavigation({ tab: current, page: currentPage, si
   });
   const tabs = build(false), tab = tabs.find((item) => item.active) ?? null;
   const section = tab?.sections.find((item) => item.active) ?? null;
-  const create = !signedIn ? [] : unified ? [personalCreateGroup(options?.message), ...freeCreateGroups(options ?? { communities: [] })]
+  // Where Notes, Prayer and Calendar are closed, the + offers none of their forms.
+  const own = personalCreateGroup(options?.message), mine = tools ? own : { ...own, items: own.items.filter((item) => item.id === "newMessage") };
+  const create = !signedIn ? [] : unified ? [...(mine.items.length ? [mine] : []), ...freeCreateGroups(options ?? { communities: [] })]
     : options && freeCreateEligible(tab, section) ? freeCreateGroups(options) : [];
   return { nav: { tabs, tab, section, create, ...(unified ? { pagePills: false as const } : {}), dock: true, landing: section !== null && phoneSectionPage(section) === null, createHere: true }, search: build(true).filter((item) => item.sections.length > 0) };
 }

@@ -45,6 +45,13 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     expect(await listed(page, "Pipelines", width < 1024)).toBe(0);
     await page.screenshot({ path: `${dir}/people-features-menu-${width}.png` });
     await page.keyboard.press("Escape");
+    // Forms offer no organization while the feature is off.
+    await page.goto(`/workspaces/${tenant}/crm/tasks`);
+    await page.locator("main [data-list-add], main button:has-text('Add task')").first().evaluate((button) => (button as HTMLElement).click());
+    const form = page.getByRole("dialog").filter({ has: page.locator("#task-title") });
+    await expect(form.getByRole("button", { name: "Choose Person" })).toBeVisible();
+    await expect(form.getByRole("button", { name: "Choose Organization" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     // A direct link still opens the record.
     await page.goto(`/workspaces/${tenant}/crm/companies/${company.id}`);
     await expect(page.locator("main").getByText("Hope Bakery").first()).toBeVisible();
