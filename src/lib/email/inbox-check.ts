@@ -9,7 +9,7 @@ export function inboxCheck(input: { subject: string; preheader: string | null | 
   const checks: InboxCheck[] = [];
   checks.push({ id: "subject", level: !subject ? "fail" : subject.length > 60 ? "warn" : "pass" });
   checks.push({ id: "preview", level: input.preheader?.trim() ? "pass" : "warn" });
-  checks.push({ id: "address", level: doc.brand.address.trim() ? "pass" : "fail" });
+  checks.push({ id: "address", level: doc.brand?.address?.trim() ? "pass" : "fail" });
   // The unsubscribe link is appended by the renderer to every message; the check records that it cannot be missing.
   checks.push({ id: "unsubscribe", level: "pass" });
   const missingAlt = doc.blocks.filter(block => { const p = blockPicture(block); return p && (p.imageUrl || p.fileId) && !p.decorative && !p.alt.trim(); }).length

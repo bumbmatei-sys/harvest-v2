@@ -1,7 +1,7 @@
 import { sharedMessage } from "../../i18n/errors";
 import type { RichBlock, RichInline } from "../rich-text";
 import { emailColors as K } from "./email-theme-registry";
-import { fontStacks, httpsUrl, radiusPx, type EmailBlock, type EmailDocument } from "./blocks";
+import { defaultBrand, fontStacks, httpsUrl, radiusPx, type EmailBlock, type EmailDocument } from "./blocks";
 
 export type RenderContext = { preheader?: string | null; firstName?: string; ministryName?: string; unsubscribe: string;
   /** Public address of each uploaded image (file id to URL), supplied by the server only for ready, public images. */
@@ -48,7 +48,7 @@ export const spacing = { small: 12, medium: 28, large: 52 } as const;
 export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const unsubscribe = httpsUrl(context.unsubscribe);
   if (!unsubscribe || /[<>]/.test(unsubscribe)) throw new Error("NEWSLETTER_UNSUBSCRIBE_UNAVAILABLE");
-  const brand = doc.brand;
+  const brand = { ...defaultBrand, ...doc.brand };
   const primary = clamp(brand.primary, K.defaultPrimary), accent = clamp(brand.accent, K.defaultAccent), canvas = clamp(brand.canvas, K.defaultCanvas);
   const font = fontStacks[brand.font] ?? fontStacks.helvetica;
   const ink = K.ink, muted = K.muted;

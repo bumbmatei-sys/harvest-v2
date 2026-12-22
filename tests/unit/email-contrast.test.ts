@@ -20,3 +20,10 @@ describe("brand colours in newsletter emails", () => {
   });
   it("keeps a colour that already reads", () => expect(readable(K.defaultPrimary, K.white)).toBe(K.defaultPrimary));
 });
+
+describe("a stored email without its brand details", () => {
+  it("renders with the plain defaults instead of failing", () => {
+    const doc = { version: 2, blocks: [{ id: "h", type: "header", title: "Grace Community Church", showLogo: true, align: "left" }] } as unknown as EmailDocument;
+    expect(renderEmail(doc, { unsubscribe: "https://example.org/u" }).html).toContain("Grace Community Church");
+  });
+});
