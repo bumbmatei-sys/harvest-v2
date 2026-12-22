@@ -43,7 +43,7 @@ After opening a PR, push only for a reviewer's finding, a red check or a request
 - Desktop frame (founder approved, 22 Dec 2026): `@shadcnuikit/dashboard-page-layout1`, inset: a sidebar without a box on the phone's header colour, the content as one sheet with 20px corners, no lines. It is built once for both apps (area 1). On every desktop page: no outer card around the page; content centred or full width, never stuck to the left with empty space.
 - A new desktop sidebar like the phone's is coming from the founder: nobody restyles the sidebar until then. The floating pill with options (`PillRow`) becomes the new chip style everywhere; area 1 changes it in one place.
 - What is open on desktop: `docs/plans/desktop-parity.md`.
-- No migrations without a number from the orchestrator. The next free one is 0269.
+- No migrations without a number from the orchestrator. Numbers move quickly: ask for one, never assume the next one in the journal is free.
 - Never weaken a permission check or a test. No skipped tests, force pushes or empty commits.
 - The repository is public: synthetic data only, and no secrets, personal emails, kit tokens or model names. Never commit `next-env.d.ts`, `tsconfig.json`, `public/offline.*`, screenshots or `node_modules`.
 - Send nothing real (email, SMS, webhooks). Do not merge, deploy or change settings.
