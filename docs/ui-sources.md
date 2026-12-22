@@ -2027,3 +2027,13 @@ No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with thei
 ### Personal Create sheet (22 Dec 2026)
 
 No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
+
+## Phone header curve (founder, 22 Dec 2026)
+
+Harvest-owned CSS, no kit code: `.phone-header-curve` and the list search band in `src/app/globals.css`. Every phone header uses the theme header colour and ends in two 20px inverse corners; a list title row and its search are one band with one curve. Checks: `tests/e2e/r5-header-curve.spec.ts`, `tests/e2e/r5-header-one-band.spec.ts`.
+
+## Phone header actions (founder, 22 Dec 2026)
+
+`src/components/phone-nav/header-actions.tsx`: Harvest composition of shadcn `ButtonGroup`, no kit code. Used by the ministry and personal header rows and the Bible reader toolbar; styling `.phone-actions` in `src/app/globals.css`.
+
+The curve also covers the detail headers (course learner, product page, library resource, my answers, challenge, live control room). Left out on purpose: the live stream (full-screen video) and bottom sheets. Everything is off with the earlier menus (`HARVEST_UNIFIED_NAV=disabled`).
