@@ -67,13 +67,14 @@ describe("ministry reading plans", () => {
     expect(await status(followReadingPlan(f.db, reader, made.id))).toBe(404);
     await submitReadingPlan(f.db, people.owner, people.tenant, made.id, { version: 1 });
     await decideReadingPlan(f.db, staff, made.id, { decision: "approve", version: 2 });
-    await followReadingPlan(f.db, reader, made.id);
-    await followReadingPlan(f.db, reader, made.id);
+    expect(await followReadingPlan(f.db, reader, made.id)).toEqual({ planId: made.id, following: true, done: [] });
+    await followReadingPlan(f.db, reader, made.id.toUpperCase());
     await setReadingDay(f.db, reader, made.id, { day: 2, done: true });
     await setReadingDay(f.db, reader, made.id, { day: 1, done: true });
     await setReadingDay(f.db, reader, made.id, { day: 2, done: true });
     expect(await status(setReadingDay(f.db, reader, made.id, { day: 4, done: true }))).toBe(400);
     expect(await listMyReadingPlans(f.db, reader)).toEqual([expect.objectContaining({ planId: made.id, title: "Followed", done: [1, 2], available: true, ministry: "rp ministry" })]);
+    expect(await followReadingPlan(f.db, reader, made.id.toUpperCase())).toEqual({ planId: made.id, following: true, done: [1, 2] });
     await setReadingDay(f.db, reader, made.id, { day: 2, done: false });
     expect((await listMyReadingPlans(f.db, reader))[0].done).toEqual([1]);
     expect(await listMyReadingPlans(f.db, people.owner)).toEqual([]);
@@ -147,10 +148,15 @@ describe("moderation, followers and history", () => {
     await saveReadingPlan(f.db, people.owner, people.tenant, made.id, { ...plan("Shrinking", 1), version: made.version });
     await submitReadingPlan(f.db, people.owner, people.tenant, made.id, { version: made.version + 1 });
     await decideReadingPlan(f.db, staff, made.id, { decision: "approve", version: made.version + 2 });
-    expect(await setReadingDay(f.db, people.member, made.id, { day: 3, done: false })).toMatchObject({ done: [2] });
+    // Days the shorter edition no longer has are not counted, in the list or in the answer.
+    expect((await listMyReadingPlans(f.db, people.member)).find((item) => item.planId === made.id)).toMatchObject({ done: [], days: [expect.anything()] });
+    expect(await setReadingDay(f.db, people.member, made.id, { day: 1, done: true })).toMatchObject({ done: [1] });
+    expect(await setReadingDay(f.db, people.member, made.id, { day: 3, done: false })).toMatchObject({ done: [1] });
+    expect(await setReadingDay(f.db, people.member, made.id, { day: 1, done: false })).toMatchObject({ done: [] });
     expect(await status(setReadingDay(f.db, people.member, made.id, { day: 3, done: true }))).toBe(400);
     await decideReadingPlan(f.db, staff, made.id, { decision: "suspend", reason: "Synthetic reason" });
     expect(await setReadingDay(f.db, people.member, made.id, { day: 2, done: false })).toMatchObject({ done: [] });
+    // Following again keeps what was read, and an id in capitals is the same plan.
     expect(await status(setReadingDay(f.db, people.member, made.id, { day: 1, done: true }))).toBe(404);
   });
 

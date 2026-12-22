@@ -201,12 +201,30 @@ BEGIN
   RETURN coalesce(open, false);
 END $$;
 --> statement-breakpoint
+-- The caller's own followed plans in one read, each with its published copy where there still is one.
+CREATE FUNCTION public.my_reading_plans() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb;
+BEGIN
+  IF actor IS NULL THEN RETURN '[]'::jsonb; END IF;
+  PERFORM set_config('app.reading_plans', 'on', true);
+  SELECT coalesce(jsonb_agg(q.item ORDER BY q.started_at DESC, q.plan_id), '[]'::jsonb) INTO result FROM (
+    SELECT p.started_at, p.plan_id, jsonb_build_object('planId', p.plan_id, 'done', to_jsonb(p.done), 'startedAt', p.started_at, 'title', r.published->>'title',
+      'description', r.published->>'description', 'ministry', w.name, 'days', r.published->'days') AS item
+    FROM public.personal_reading_plans p
+      LEFT JOIN public.reading_plans r ON r.id = p.plan_id AND r.published IS NOT NULL
+      LEFT JOIN public.workspaces w ON w.tenant_id = r.tenant_id
+    WHERE p.user_id = actor) q;
+  PERFORM set_config('app.reading_plans', '', true);
+  RETURN result;
+END $$;
+--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.reading_plan_transition(uuid, uuid, text, integer), public.platform_reading_plan_queue(integer),
   public.platform_reading_plan_decide(uuid, text, text, integer), public.platform_reading_plan_published(integer), public.reading_plan_followers(uuid),
-  public.reading_plans_published(uuid, integer), public.reading_plan_follow(uuid) FROM PUBLIC;
+  public.reading_plans_published(uuid, integer), public.reading_plan_follow(uuid), public.my_reading_plans() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.reading_plan_transition(uuid, uuid, text, integer), public.platform_reading_plan_queue(integer),
   public.platform_reading_plan_decide(uuid, text, text, integer), public.platform_reading_plan_published(integer), public.reading_plan_followers(uuid),
-  public.reading_plans_published(uuid, integer), public.reading_plan_follow(uuid) TO harvest_app;
+  public.reading_plans_published(uuid, integer), public.reading_plan_follow(uuid), public.my_reading_plans() TO harvest_app;
 --> statement-breakpoint
 -- Add the new flag exactly once to each reset function, found by name so the latest body is the one changed.
 DO $$ DECLARE fn text; def text; marker constant text := '''app.events_tenant''';

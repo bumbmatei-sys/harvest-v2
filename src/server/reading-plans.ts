@@ -22,7 +22,7 @@ export type ReadingPlanContent = z.output<typeof content>;
 const version = z.number().int().min(1).max(2_147_483_646);
 const missing = () => new AccessError(404, message("Errors.workspaceUnavailable"));
 const stale = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
-const uuid = (value: string) => { const parsed = z.uuid().safeParse(value); if (!parsed.success) throw missing(); return parsed.data; };
+const uuid = (value: string) => { const parsed = z.uuid().safeParse(value); if (!parsed.success) throw missing(); return parsed.data.toLowerCase(); };
 
 type Row = typeof plans.$inferSelect;
 const view = (row: Row) => ({ id: row.id, status: row.status, version: row.version, reviewReason: row.reviewReason,
@@ -131,38 +131,43 @@ export async function getPublishedReadingPlan(db: Database, id: string) {
   return found;
 }
 
+/** Days a newer, shorter edition no longer has are not counted. A plan taken down keeps them all. */
+const counted = (done: number[], days: unknown[] | null) => [...done].sort((a, b) => a - b).filter((day) => !days || day <= days.length);
+const own = (userId: string, planId: string) => and(eq(followed.userId, userId), eq(followed.planId, planId));
+const published = (db: Database, id: string) => getPublishedReadingPlan(db, id).catch((error) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
+
+/** Following again changes nothing and answers with what has been read. */
 export async function followReadingPlan(db: Database, userId: string, id: string) {
   const target = uuid(id);
-  const open = await withUser(db, userId, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select public.reading_plan_follow(${target}::uuid) as ok`)).rows[0].ok);
-  if (!open) throw missing();
-  return { planId: target, following: true };
+  const row = await withUser(db, userId, async (tx) => {
+    const open = (await tx.execute<{ ok: boolean }>(sql`select public.reading_plan_follow(${target}::uuid) as ok`)).rows[0].ok;
+    return open ? (await tx.select().from(followed).where(own(userId, target)))[0] : undefined;
+  });
+  if (!row) throw missing();
+  return { planId: target, following: true, done: counted(row.done, (await published(db, target))?.days ?? null) };
 }
 export async function unfollowReadingPlan(db: Database, userId: string, id: string) {
   const target = uuid(id);
-  await withUser(db, userId, (tx) => tx.delete(followed).where(and(eq(followed.userId, userId), eq(followed.planId, target))));
+  await withUser(db, userId, (tx) => tx.delete(followed).where(own(userId, target)));
   return { planId: target, following: false };
 }
+type Mine = { planId: string; done: number[]; startedAt: string; title: string | null; description: string | null; ministry: string | null; days: ReadingPlanContent["days"] | null };
 /** The person's plans. A plan that is no longer published stays listed with their progress, marked unavailable. */
 export async function listMyReadingPlans(db: Database, userId: string) {
-  const rows = await withUser(db, userId, (tx) => tx.select().from(followed).where(eq(followed.userId, userId)).orderBy(desc(followed.startedAt), asc(followed.planId)));
-  return Promise.all(rows.map(async (row) => {
-    const plan = await getPublishedReadingPlan(db, row.planId).catch((error) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
-    const done = [...row.done].sort((a, b) => a - b);
-    return { planId: row.planId, done, startedAt: row.startedAt.toISOString(), available: Boolean(plan),
-      title: plan?.title ?? null, description: plan?.description ?? null, ministry: plan?.ministry ?? null, days: plan?.days ?? null };
-  }));
+  const rows = await withUser(db, userId, async (tx) => (await tx.execute<{ p: Mine[] }>(sql`select public.my_reading_plans() as p`)).rows[0].p);
+  return rows.map((row) => ({ ...row, available: row.days !== null, done: counted(row.done, row.days), startedAt: new Date(row.startedAt).toISOString() }));
 }
 export async function setReadingDay(db: Database, userId: string, id: string, raw: unknown) {
   const { day, done } = z.strictObject({ day: z.number().int().min(1).max(366), done: z.boolean() }).parse(raw), target = uuid(id);
   // Unticking always works, also for a day a newer version dropped or a plan that was taken down.
-  const plan = done ? await getPublishedReadingPlan(db, target) : null;
-  const own = and(eq(followed.userId, userId), eq(followed.planId, target));
+  const plan = await published(db, target);
+  if (done && !plan) throw missing();
   return withUser(db, userId, async (tx) => {
-    const [row] = await tx.select().from(followed).where(own).for("update");
+    const [row] = await tx.select().from(followed).where(own(userId, target)).for("update");
     if (!row) throw missing();
-    if (plan && day > plan.days.length) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+    if (done && day > plan!.days.length) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
     const days = done ? [...new Set([...row.done, day])] : row.done.filter((value) => value !== day);
-    await tx.update(followed).set({ done: days.sort((a, b) => a - b), updatedAt: sql`now()` }).where(own);
-    return { planId: target, done: days };
+    await tx.update(followed).set({ done: days.sort((a, b) => a - b), updatedAt: sql`now()` }).where(own(userId, target));
+    return { planId: target, done: counted(days, plan?.days ?? null) };
   });
 }
