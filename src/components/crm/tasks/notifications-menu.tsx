@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CRM_TIME_ZONE } from "@/lib/crm-deals";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -19,7 +19,7 @@ import { useTaskNotifications } from "@/hooks/use-task-notifications";
  */
 export function NotificationsMenu({ tenantId }: { tenantId: string }) {
   const t = useTranslations("Tasks");
-  const format = useFormatter();
+  const format = useFormatter(), timeZone = useMinistryTimeZone();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Refresh on navigation, so the badge follows assignments made elsewhere in the app (up to 30 s late: page changes reuse a recent read; opening the bell reads fresh).
@@ -43,7 +43,7 @@ export function NotificationsMenu({ tenantId }: { tenantId: string }) {
         <Link href={item.givingReminder ? `/workspaces/${tenantId}/giving/recurring` : `/workspaces/${tenantId}/crm/tasks?assignee=me&status=all`} onClick={() => setOpen(false)} className={cn("block px-3 py-2 text-sm hover:bg-muted", !item.readAt && "bg-selected/50")}
           data-giving-reminder={item.givingReminder ? item.givingReminder.dueOn : undefined}>
           <span className="block">{t.rich(item.kind === "task_due" ? "taskDue" : item.kind === "task_overdue" ? "taskOverdue" : "assignedYou", { actor: item.actorName ?? t("aWorkspaceMember"), task: () => <span className="font-medium">{item.taskTitle}</span> })}</span>
-          <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground"><time dateTime={item.createdAt}>{format.dateTime(new Date(item.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: CRM_TIME_ZONE })}</time>
+          <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground"><time dateTime={item.createdAt}>{format.dateTime(new Date(item.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone })}</time>
             {!item.readAt && <span>{t("unread")}</span>}{item.taskStatus === "done" && <span>{t("statuses.done")}</span>}</span>
         </Link></li>)}</ul></ScrollArea>}
       {data && <div className="space-y-1 border-t px-3 py-2">{(["due", "overdue"] as const).map((key) => <label key={key} className="flex min-h-11 items-center justify-between gap-2 text-sm">

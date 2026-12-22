@@ -60,6 +60,7 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
   }
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setDone(false);
     const body = current(), parsed = ministerProfileInput.safeParse(body);
     const [problem] = listingProblems(body, today);
     if (problem) { setError(t(`problems.${problem}`)); return; }
