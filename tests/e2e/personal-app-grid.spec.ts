@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { reactReady } from "./helpers/unified-nav";
 
 // Personal app grid links (navigation reference, Personal: Home · Discover · Connect · [last tool ▾]): the dock's Connect opens the person's chats and the grid's
 // Saved, Prayer, Churches, My communities and Calendar tiles open their real screens. The test server runs with every screen gate open; the closed gates are
@@ -24,6 +25,7 @@ async function shots(page: Page, name: string) {
   await scheme(page, "light");
 }
 async function openGrid(page: Page) {
+  await reactReady(dock(page).getByRole("button", { name: "Open applications" }));
   await dock(page).getByRole("button", { name: "Open applications" }).click();
   await expect(grid(page)).toBeVisible();
 }

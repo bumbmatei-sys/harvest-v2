@@ -126,9 +126,14 @@ export async function pressHidden(locator: ReturnType<Page["locator"]>) {
 
 /** The phone dock (R1, founder's navigation reference): Home, Inbox, People, the tools button and the +. */
 export const phoneDock = (page: Page) => page.locator("[data-app-dock]");
+/** React has taken over the element: a click made before that is heard by nobody. */
+export async function reactReady(locator: ReturnType<Page["locator"]>) {
+  await expect.poll(() => locator.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps")))).toBe(true);
+}
 /** Opens an app from the dock's grid the way a person does: the tools button, then the app. */
 export async function openDockApp(page: Page, name: string) {
   const tools = phoneDock(page).getByRole("button", { name: "Open applications" });
+  await reactReady(tools);
   if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
   await page.locator("[data-app-grid]").getByRole("link", { name, exact: true }).click();
 }
