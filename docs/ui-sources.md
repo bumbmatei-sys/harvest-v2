@@ -1985,3 +1985,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 ### Finance, Giving and Reports matched to the mockup (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`finance()` and the tool screen's `line()` rows). Finance's "Transactions" uses the shared `HomeGroup` (fold and +); the Giving and Reports lists are the shadcn `Item` rows they were, drawn with the class strings in `src/components/phone-nav/record-row.ts` and the shared `AppTile`.
+
+### Chips, ••• filters and the Reports list (22 Dec 2026)
+
+No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with their status filters as `PhoneMoreSheet` actions. Reports' first level is a list of shadcn `Item` rows; the ministry overview opens in the shadcn `Sheet` with the shared `PhoneDetailHeader` and `DropdownMenu`, as the ledger entry does.

@@ -120,7 +120,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
   const unifiedPhone = useUnifiedPhone();
   const [creating, setCreating] = React.useState(false);
   useCreateIntent("fundraiser", () => setCreating(true), canManage);
-  const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
+  const [statusFilter, setStatusFilter] = React.useState<Status[]>([]), [recent, setRecent] = React.useState(false);
   const root = `/workspaces/${tenantId}/giving/fundraising`, endpoint = `/api/workspaces/${tenantId}/fundraising`;
   const label = (status: Status) => t(`statuses.${status}`);
 
@@ -133,13 +133,14 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
 
   const rows = React.useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return initialRows.filter((row) =>
+    const listed = initialRows.filter((row) =>
       (!statusFilter.length || statusFilter.includes(row.status)) &&
       (!needle || [row.title, row.campaignName ?? ""].some((field) =>
         field.toLowerCase().includes(needle),
       )),
     );
-  }, [initialRows, query, statusFilter]);
+    return unifiedPhone && recent ? listed.sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) : listed;
+  }, [initialRows, query, statusFilter, unifiedPhone, recent]);
   const showRaised = initialRows.some((row) => row.totals);
   const hasFilters = query !== "" || statusFilter.length > 0;
 
@@ -234,9 +235,14 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("phoneSearch")} aria-label={t("search")} /></InputGroup>
       </div>
       {(canManage || unifiedPhone) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-        <PhoneMoreSheet title={t("title")} />
+        <PhoneMoreSheet title={t("title")} actions={fundraisingStatuses.map((status) => ({ id: status, label: label(status), checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
         {canManage && <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}</div>}
-      <div {...phoneListSlot("chips")}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={phoneChips} /></div>
+      <div {...phoneListSlot("chips")}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
+        { id: "all", label: t("chipAll"), active: !statusFilter.length && !recent, onSelect: () => { setStatusFilter([]); setRecent(false); } },
+        { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
+        // The statuses picked from •••, so they are visible; tapping one clears it.
+        ...statusFilter.map((status) => ({ id: status, label: label(status), active: true, onSelect: () => toggleStatus(status) })),
+      ] : phoneChips} /></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: rows.length })}</span></p>
     </div>
     <div className="hidden phone-list:block" data-fundraising-phone="">
@@ -251,7 +257,9 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
                     <ItemContent className="min-w-0 flex-1 gap-0.5">
                       <ItemTitle className={recordTitle}>{row.title}</ItemTitle>
                       <ItemDescription className={recordDetail}>
-                        {joinParts([row.campaignName ?? t("phoneKind"), row.totals ? t("phoneRaised", { amount: formatCents(row.totals.raisedCents, row.currency, locale) }) : undefined])}
+                        {joinParts([row.campaignName ?? undefined, row.totals
+                          ? t("phoneRaisedOfGoal", { raised: formatCents(row.totals.raisedCents, row.currency, locale), goal: formatCents(row.goalCents, row.currency, locale) })
+                          : t("phoneGoal", { goal: formatCents(row.goalCents, row.currency, locale) })])}
                       </ItemDescription>
                     </ItemContent>
                     <ItemActions className="shrink-0 gap-1.5">

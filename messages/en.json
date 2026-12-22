@@ -2085,6 +2085,13 @@
   },
   "CrmReports": {
     "phone": {
+      "overview": "Ministry overview",
+      "overviewDetail": "People and activity",
+      "givingReport": "Giving report",
+      "givingReportDetail": "Income and expenses",
+      "projects": "Project progress",
+      "projectsDetail": "Active projects",
+      "back": "Back",
       "periodButton": "Reporting period: {period}",
       "more": "More actions",
       "exports": "Download as CSV",
@@ -12494,6 +12501,7 @@
     }
   },
   "WaysToGive": {
+    "chipRecent": "Recent",
     "title": "Ways to give",
     "description": "Your ministry's own giving accounts, shown on your public pages.",
     "add": "Add method",
@@ -12713,6 +12721,10 @@
   "Fundraising": {
     "phoneRaised": "{amount} raised",
     "phoneKind": "Fundraiser",
+    "chipAll": "All",
+    "chipRecent": "Recent",
+    "phoneRaisedOfGoal": "{raised} of {goal}",
+    "phoneGoal": "Goal {goal}",
     "phoneSearch": "Search giving…",
     "title": "Fundraising campaigns",
     "metaTitle": "Fundraising",
@@ -12905,7 +12917,6 @@
     "notSet": "Not set",
     "recordsSummary": "{gifts}, {pledges}",
     "characterCount": "{count}/{max}",
-    "phoneKind": "Fundraiser",
     "moreActions": "More actions",
     "phoneAll": "All",
     "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
@@ -14591,6 +14602,9 @@
     "cancel": "Cancel"
   },
   "ManualGiving": {
+    "showList": "Show",
+    "chipAll": "All",
+    "chipRecent": "Recent",
     "phoneSearch": "Search giving…",
     "title": "Gifts",
     "listLabel": "Gifts",

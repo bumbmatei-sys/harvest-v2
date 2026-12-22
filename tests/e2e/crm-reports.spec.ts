@@ -121,12 +121,14 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   await page.setViewportSize({ width: 360, height: 800 });
   if (unifiedNavOn) {
     // R4 unified phone: the five periods are horizontal chips, each a 44px target (31px chip plus its ::after hit extension, counted by the shared check).
+    await page.locator('main [data-report-row="overview"] button').click();
     const chips = page.locator("[data-reports-unified]").getByRole("navigation", { name: "Reporting period" });
     await expect(chips.getByRole("button")).toHaveText(["7 days", "30 days", "90 days", "This month", "Last month"]);
     for (const label of ["7 days", "30 days", "90 days", "This month", "Last month"]) {
       await chips.getByRole("button", { name: label }).scrollIntoViewIfNeeded();
       expect(await smallTouchTargets(page, { scope: '[data-reports-unified] nav[aria-label="Reporting period"]', heightOnly: true }), label).toEqual([]);
     }
+    await page.getByTestId("phone-detail-back").click();
   } else {
     // Phones (phone batch 2, 10 Dec 2026): one period button opens the five periods as 44px menu items.
     const periodButton = page.locator("[data-report-period-button]");

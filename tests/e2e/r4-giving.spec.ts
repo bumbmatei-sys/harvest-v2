@@ -88,7 +88,22 @@ test("Giving tool lists on unified phone: Fundraising and Recurring flat rows, c
   await expect(main.locator("[data-phone-count]")).toHaveText("2 fundraisers");
   await expect(fundList.locator(`[data-fundraising-row="${fundEur.id}"]`)).toContainText("Winter warmth");
   await expect(fundList.locator(`[data-fundraising-row="${fundUsd.id}"]`)).toContainText("Community pantry");
+  // The goal stays on the row, with what has been raised.
+  await expect(fundList.locator(`[data-fundraising-row="${fundEur.id}"]`)).toContainText("€0.00 of €5,000.00");
+  await expect(fundList.locator(`[data-fundraising-row="${fundUsd.id}"]`)).toContainText("$0.00 of $3,000.00");
   await audit(page, "giving-fundraising");
+
+  // All / Recent chips; the status filters sit in •••, and a picked one shows as a chip that clears it.
+  const fundChips = main.getByRole("navigation", { name: "Filter by status" });
+  await expect(fundChips.getByRole("button")).toHaveText(["All", "Recent"]);
+  await fundChips.getByRole("button", { name: "Recent" }).click();
+  await expect(fundList.getByRole("listitem").first()).toContainText("Community pantry");
+  await fundChips.getByRole("button", { name: "All" }).click();
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Closed" }).click();
+  await expect(fundList).toBeHidden();
+  await fundChips.getByRole("button", { name: "Closed" }).click();
+  await expect(fundList.getByRole("listitem")).toHaveCount(2);
 
   // Search and status chip filtering.
   await main.getByRole("searchbox").fill("Winter");
@@ -109,9 +124,11 @@ test("Giving tool lists on unified phone: Fundraising and Recurring flat rows, c
   await expect(main.locator("[data-recurring-expected]")).toBeVisible();
   await audit(page, "giving-recurring");
 
-  // Status chips filter recurring rows.
+  // The status filters sit in •••; All clears the picked one.
   const chips = main.getByRole("navigation", { name: "Status" });
-  await chips.getByRole("button", { name: "Ended" }).click();
+  await expect(chips.getByRole("button")).toHaveText(["All"]);
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ended" }).click();
   await expect(recList).toBeHidden();
   await chips.getByRole("button", { name: "All" }).click();
   await expect(recList.getByRole("listitem")).toHaveCount(2);

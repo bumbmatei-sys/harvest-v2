@@ -16,6 +16,8 @@ export type LedgerEntry = {
   note: string | null;
   version: number | null;
   voidedAt: string | null;
+  /** When it was added to the ledger (the phone's Recent order). */
+  createdAt?: string;
 };
 export type LedgerTotal = { currency: string; incomeCents: string; expenseCents: string; netCents: string };
 const cents = z.string().regex(/^-?\d{1,19}$/);
