@@ -31,7 +31,7 @@ async function audit(page: Page, name: string) {
   await scheme(page, "light");
 }
 
-test("Projects on phones: cards with progress, chips, Drafts behind •••", async ({ page }) => {
+test("Projects on phones: cards with progress, chips, Drafts behind •••", async ({ page, browser }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -94,6 +94,16 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(page.locator("[data-project-sheet]")).not.toContainText("Change status");
   await page.keyboard.press("Escape");
   await expect(main.getByRole("button", { name: /Activate|Checklist/ })).toHaveCount(0);
+  // The same for an admin of the ministry.
+  const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }), admin2 = await context.newPage();
+  const email = await signIn(admin2, `admin-${randomUUID()}@example.test`);
+  expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role: "admin" } })).status()).toBe(200);
+  await admin2.goto(page.url());
+  await expect(admin2.locator("main").getByText("Project details")).toBeVisible();
+  await admin2.locator("[data-project-options]").click();
+  await expect(admin2.locator("[data-project-sheet]")).toContainText("Back to projects");
+  await expect(admin2.locator("[data-project-sheet]")).not.toContainText("Change status");
+  await context.close();
   // Page two of Completed stays in Completed (more than one page of archived campaigns).
   for (let index = 0; index < 20; index += 1)
     expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: `Old campaign ${index}`, type: "conference" } })).status()).toBe(201);

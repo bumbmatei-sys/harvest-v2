@@ -4,10 +4,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronRight, Flag, FolderKanban, Search } from "lucide-react";
+import { ChevronRight, Flag, Search } from "lucide-react";
 
 
 import { AppTile } from "@/components/phone-nav/app-dock";
+import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -47,13 +48,13 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
         return <li key={campaign.id} data-campaign-card={campaign.name}>
           <Link href={`${root}/${campaign.id}`} className="bg-card block rounded-[15px] border p-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <span className="flex min-h-11 items-center gap-3">
-              <AppTile app={{ icon: FolderKanban, tone: "blue" }} className="size-8 rounded-[9px] [&>svg]:size-[18px]" />
+              <AppTile app={phoneAppPresentation("projects")} className="size-8 rounded-[9px] [&>svg]:size-[18px]" />
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-[550]">{campaign.name}</span>
                 <span className="text-muted-foreground block text-[13px]">{t("listRowTasks", { type: t(`types.${campaign.type}`), count: campaign.tasks })}</span></span>
               <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
             </span>
             {percent !== null && <span className="mt-3 flex flex-col gap-1.5">
-              <Progress value={percent} aria-label={t("percentComplete", { percent })} className="h-[5px]" />
+              <Progress value={percent} aria-label={t("percentComplete", { percent })} className="h-[5px] bg-muted" />
               <span className="text-muted-foreground text-xs">{t("percentComplete", { percent })}</span>
             </span>}
           </Link>

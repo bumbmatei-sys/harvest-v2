@@ -123,7 +123,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
       events={upcoming} tabs={projectTabIds.filter((id) => id !== "overview" && available(id))}
       milestones={milestones.map((milestone) => ({ id: milestone.id, title: milestone.title, dueDate: milestone.dueDate, department: departmentOf(milestone.board), tasks: milestone.tasks, tasksDone: milestone.tasksDone }))}
       description={campaign.description ?? ""} lead={campaign.ownerUserId === session.user.id ? t("you") : campaign.ownerName.trim() || t("workspaceMember")} />
-    {dashboard && <CampaignDashboard overview={dashboard} connectHref={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`} formHref={workspace && can(workspace.role, "crm:forms_manage") ? `/workspaces/${tenantId}/crm/forms` : null} />}
+    {dashboard && <CampaignDashboard overview={dashboard} connectHref={archived ? null : `/workspaces/${tenantId}/campaigns/${campaignId}/connect`} formHref={workspace && can(workspace.role, "crm:forms_manage") ? `/workspaces/${tenantId}/crm/forms` : null} />}
     {summary && <CampaignCharts summary={summary} />}
     {campaignEvents && <CampaignEvents tenantId={tenantId} campaignId={campaignId} view={archived ? { ...campaignEvents, manage: false } : campaignEvents} candidates={eventCandidates} now={serverNow()} />}
     {followUp && <CampaignFollowUp tenantId={tenantId} campaignId={campaignId} {...followUp} />}

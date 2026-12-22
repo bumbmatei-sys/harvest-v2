@@ -1999,6 +1999,8 @@
     "searchTasksPlaceholder": "Search titles and details",
     "searchTasksPhone": "Search tasks…",
     "phoneTomorrow": "Tomorrow",
+    "phoneToday": "Today",
+    "phoneHighPriority": "High priority",
     "task": "Task",
     "openTaskNamed": "Open task {task}",
     "completeAction": "Complete task",
