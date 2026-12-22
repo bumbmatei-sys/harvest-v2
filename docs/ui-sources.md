@@ -1985,3 +1985,7 @@ Harvest-owned code on the installed shadcn Sheet, no new kit item and no drawer 
 ### Area 4 match: People and Inbox on phones (22 Dec 2026)
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+### Area 4 match: Tasks and Projects on phones (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`taskPage`, `taskLine`, `taskDetail`, the Projects page). The task sheet is the shared `PhoneSheet` (shadcn Sheet) with shadcn `Button`, inside the existing `TaskDialog`; rows stay the existing `TaskRows` (shadcn `Checkbox`); the count cards are the shared `PhoneQuickCards` with a two-column size; campaign cards keep `AppTile` and shadcn `Progress` at the reference's sizes.
