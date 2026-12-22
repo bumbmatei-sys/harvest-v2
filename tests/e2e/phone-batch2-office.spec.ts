@@ -171,6 +171,23 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await expect(main.locator("[data-responses]")).toBeHidden();
     await expect(main.locator("[data-publication-state]")).toBeHidden();
     await checkScreen(page, "form", { scope: "body" });
+    // The narrowest phone, live and then with unpublished changes (the last width: the edit stays unpublished): the whole top bar stays on screen.
+    if (!full) {
+      const fits = async (state: string) => {
+        const box = (await formBar.boundingBox())!;
+        expect(box.x + box.width, `${state} fits at 320`).toBeLessThanOrEqual(320);
+      };
+      await page.setViewportSize({ width: 320, height: 844 });
+      await fits("Published");
+      const description = main.getByRole("textbox", { name: "Form description" });
+      const before = await description.inputValue();
+      await description.fill(`${before} Updated.`);
+      await expect(formBar.locator("[data-publish-phone]")).toHaveText("Publish changes");
+      await fits("Publish changes");
+      await page.screenshot({ path: `${dir}/b2-form-320-changes.png` });
+      await description.fill(before);
+      await page.setViewportSize({ width, height: 844 });
+    }
     const views = main.locator("[data-form-views]");
     await views.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(main.locator('[data-settings-section="end"] input')).toBeVisible();

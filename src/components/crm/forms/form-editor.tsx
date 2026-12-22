@@ -165,7 +165,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
     {/* Phones (founder, 13 Dec): the shell's top bar holds Saved, Undo, Redo, More (open, copy link, unpublish) and the Publish pill; the desktop rows are hidden there. */}
     <ShellHeaderPortal><div className="ms-auto flex shrink-0 items-center lg:hidden" data-form-phone-bar="">
       {mobile && <>
-        {/* One check in this bar (the Published pill's): a saved form says the word, where there is room for it. */}
+        {/* A saved form says the word, where there is room for it; only trouble and saving draw an icon. */}
         <span role="status" className={cn("inline-flex justify-center px-1 text-xs", shown === "error" || shown === "conflict" ? "text-destructive" : "text-muted-foreground")} data-phone-save-status={shown}>
           {shown !== "saved" && <StatusIcon className={cn("size-4", shown === "saving" && "animate-spin")} aria-hidden="true" />}<span className={shown === "saved" ? "max-[389px]:sr-only" : "sr-only"}>{status}</span></span>
         <PhoneRoundButton label={tb("undo")} disabled={!history.past.length} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
@@ -179,9 +179,9 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
           {published && <DropdownMenuItem className="min-h-11" disabled={acting} onSelect={() => openDialog("unpublish")}><Upload aria-hidden="true" className="rotate-180" />{tb("unpublish")}</DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
       {!available ? <Button type="button" variant="outline" className="min-h-11 rounded-full px-4" aria-disabled="true" onClick={unavailable} data-publish-phone="">{tb("publish")}</Button>
-        : (!published || pending) ? <Button type="button" className="min-h-11 rounded-full px-3" disabled={!readyToPublish} onClick={() => openDialog("publish")} data-publish-phone="">{published ? tb("republish") : tb("publish")}</Button>
+        : (!published || pending) ? <Button type="button" className="min-h-11 rounded-full px-3 max-[369px]:max-w-18 max-[369px]:px-2 max-[369px]:text-xs max-[369px]:leading-tight max-[369px]:whitespace-normal" disabled={!readyToPublish} onClick={() => openDialog("publish")} data-publish-phone="">{published ? tb("republish") : tb("publish")}</Button>
         // With the Draft label gone, the live and unchanged state shows here; it opens More.
-        : mobile && <Button type="button" variant="outline" className="min-h-11 rounded-full px-3" onClick={() => setMoreOpen(true)} data-published-phone=""><Check aria-hidden="true" />{tb("published")}</Button>}
+        : mobile && <Button type="button" variant="outline" className="min-h-11 rounded-full px-3" onClick={() => setMoreOpen(true)} data-published-phone="">{tb("published")}</Button>}
     </div></ShellHeaderPortal>
     {save === "conflict" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.conflict")}<Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("errors.reload")}</Button></AlertDescription></Alert>}
     {save === "rejected" && <Alert variant="destructive" role="alert"><AlertDescription>{t("errors.tooLarge")}</AlertDescription></Alert>}
