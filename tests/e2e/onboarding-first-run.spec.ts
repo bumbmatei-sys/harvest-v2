@@ -65,6 +65,10 @@ async function verifyEmail(page: Page, email: string, name: string) {
   // A narrow phone: the code boxes stay a full tap target.
   await page.setViewportSize({ width: 360, height: 800 });
   expect((await page.locator(".ob-codebox").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // The narrowest phone: the six boxes stay inside their row.
+  await page.setViewportSize({ width: 320, height: 700 });
+  const row = (await page.locator(".ob-codewrap").boundingBox())!, last = (await page.locator(".ob-codebox").last().boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
   await page.setViewportSize({ width: 390, height: 844 });
   const input = page.getByLabel("Six-digit verification code");
   await input.fill("000000");

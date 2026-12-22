@@ -113,7 +113,7 @@
 .ob-authfoot .ob-small { margin-top: 12px; display: block; color: var(--ob-small); font-size: 12px; }
 .ob-auth .ob-primary { border-radius: 12px; min-height: 49px; }
 .ob-codewrap { position: relative; width: 100%; display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
-.ob-codebox { aspect-ratio: 1.04; min-height: 44px; display: grid; place-items: center; background: var(--ob-codebox); border: 1px solid var(--ob-codebox-line); border-radius: 12px; font-size: 25px; font-weight: 500; transition: border .15s; }
+.ob-codebox { min-width: 0; height: 48px; display: grid; place-items: center; background: var(--ob-codebox); border: 1px solid var(--ob-codebox-line); border-radius: 12px; font-size: 25px; font-weight: 500; transition: border .15s; }
 .ob-codebox.ob-current { border: 2px solid var(--ob-codebox-cur); }
 .ob-codebox.ob-filled { border-color: var(--ob-codebox-fill); }
 .ob-codebox.ob-invalid { border-color: var(--ob-invalid); }
