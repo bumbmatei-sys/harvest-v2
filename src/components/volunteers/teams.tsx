@@ -1,8 +1,9 @@
 /** Derived from Shadcn UI Kit item list-block24 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the divided team list (initials tile, name, a count line, an outline badge and an avatar group at the end). Kit layout and markup, rewritten for Harvest data; local changes: docs/ui-sources.md. */
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Archive, ArchiveRestore, CalendarClock, Ellipsis, Pencil, Search, UserMinus, UsersRound } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarClock, Ellipsis, FolderOpen, Pencil, Search, UserMinus, UsersRound } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { dayDate, initials, stopDate, teamPeople, volunteerName, type RosterRole, type RosterVolunteer } from "@/lib/volunteer-roster-ui";
 import { EmptyState } from "@/components/empty-state";
@@ -97,6 +98,8 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
               {role.archived && <Badge variant="secondary">{t("teams.archived")}</Badge>}
             </div>
             {role.description && <p className="text-sm text-muted-foreground">{role.description}</p>}
+            {/* A project's team is read only here: its people are managed with the project. */}
+            {role.campaignId && context.projects && <Button asChild variant="outline" size="sm" className="w-fit max-lg:min-h-11"><Link href={`/workspaces/${context.tenantId}/campaigns/${role.campaignId}?tab=team`} data-team-project=""><FolderOpen aria-hidden="true" />{t("teams.openProject")}</Link></Button>}
           </SheetHeader>
           {(() => {
             const next = nextShift(role.id);

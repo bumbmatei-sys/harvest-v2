@@ -292,6 +292,21 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await audit(anaPhone, "vol-390-member-teams", true);
   await anaPhone.context().close();
 
+  // A project's team shows here read only, with the way to its project.
+  const drafts = `/api/workspaces/${tenant}/campaigns/drafts`;
+  const draft = await (await page.request.post(drafts, { headers: { origin, "Idempotency-Key": "volunteers-project-team" }, data: { type: "local_outreach" } })).json();
+  let version = draft.version as number;
+  for (const [step, data] of [["basics", { name: "Synthetic Spring Outreach", description: null, mission: null }], ["place", { country: "Chile", cityRegion: "Santiago", startDate: "2027-05-01", endDate: "2027-05-02", timeZone: "America/Santiago", structure: "single" }], ["leaders", { departments: ["prayer_intercession"] }]] as const)
+    version = (await (await page.request.patch(`${drafts}/${draft.id}`, { headers: { origin }, data: { version, step, data } })).json()).version;
+  const campaignId = (await (await page.request.post(`${drafts}/${draft.id}/finish`, { headers: { origin }, data: { version } })).json()).campaignId as string;
+  await page.goto(`${base}?tab=teams`);
+  await hydrated(page);
+  await page.locator("[data-team-row]").filter({ hasText: "Prayer" }).click();
+  await expect(teamSheet.locator("[data-team-project]")).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/${campaignId}?tab=team`);
+  await expect(teamSheet.locator("[data-team-add]")).toHaveCount(0);
+  await expect(teamSheet.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
   // A viewer: no menu entry, the neutral access state and a refused change.
   const viewer = await person(browser, page, tenant, "Vic Viewer", "viewer");
   await viewer.goto(base);

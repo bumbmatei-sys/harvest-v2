@@ -176,13 +176,22 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       const [active] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope), eq(volunteerRoles.id, roleId)));
       if (!active || active.campaignId || (!id && active.archived)) throw notFound();
       await checkPerson(tx, scope, { userId, contactId });
-      // Adding someone who already serves answers with their record, so a double click or a retry never counts them twice.
+      // Today in the ministry's time zone, decided here: a page left open past midnight sends yesterday's date.
+      const today = dayIn(await zoneOf(tx, scope), new Date());
+      // This person's records on the team that are still open: no end date, or one from today on that is not before the start.
+      const open = and(eq(volunteers.tenantId, scope), eq(volunteers.roleId, roleId),
+        userId ? eq(volunteers.userId, userId) : eq(volunteers.contactId, contactId!),
+        or(isNull(volunteers.endDate), and(gte(volunteers.endDate, today), gte(volunteers.endDate, volunteers.startDate))));
+      // Adding someone who already serves answers with their record, so a double click or a retry never counts them twice. A record that was
+      // due to end stays instead, so the person does not drop off the team on that day.
       if (!id) {
-        const [current] = await tx.select().from(volunteers).where(and(eq(volunteers.tenantId, scope), eq(volunteers.roleId, roleId),
-          userId ? eq(volunteers.userId, userId) : eq(volunteers.contactId, contactId!),
-          or(isNull(volunteers.endDate), and(gte(volunteers.endDate, startDate), gte(volunteers.endDate, volunteers.startDate))),
-        )).limit(1);
-        if (current) return current;
+        const [current] = await tx.select().from(volunteers).where(open).orderBy(sql`${volunteers.endDate} desc nulls first`).limit(1);
+        if (current) {
+          if (!current.endDate || endDate) return current;
+          const [kept] = await tx.update(volunteers).set({ endDate: null }).where(and(eq(volunteers.tenantId, scope), eq(volunteers.id, current.id))).returning();
+          await record(kept.id, ["endDate"]);
+          return kept;
+        }
       }
       const data = { roleId, userId: userId ?? null, contactId: contactId ?? null, startDate, endDate, note };
       const edits = { startDate, endDate, note };
@@ -193,6 +202,14 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
         await tx.insert(volunteers).values({ tenantId: scope, ...data }).returning();
       if (!saved) throw notFound();
       await record(saved.id, id ? changedFields(edits, previous) : changedFields(data));
+      // Stopping someone ends every other open record of theirs on the team too, so an older duplicate cannot keep them serving.
+      if (id && endDate && endDate < today) {
+        for (const other of await tx.select().from(volunteers).where(open)) {
+          const before = dayBefore(other.startDate);
+          await tx.update(volunteers).set({ endDate: endDate > before ? endDate : before }).where(and(eq(volunteers.tenantId, scope), eq(volunteers.id, other.id)));
+          await record(other.id, ["endDate"]);
+        }
+      }
       return saved;
     }
     if (action === "slot") {

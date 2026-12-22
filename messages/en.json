@@ -13035,6 +13035,7 @@
       "noneThisWeek": "Nothing this week",
       "listLabel": "Teams",
    "search": "Search teams",
+   "openProject": "Open project",
    "noMatches": "No teams match",
    "removeName": "Remove: {name}",
       "empty": "No teams yet",

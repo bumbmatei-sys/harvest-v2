@@ -25,15 +25,15 @@ import { RoleDialog } from "./role-dialog";
 
 const tabIcon = { rota: CalendarDays, teams: UsersRound, requests: ArrowLeftRight, availability: CalendarX2 } as const;
 export type RosterAct = (body: Record<string, unknown>) => Promise<boolean>;
-export type RosterContext = { roster: Roster; names: RosterNames; me: string; manage: boolean; people: boolean; timeZone: string; today: string; tenantId: string; act: RosterAct };
+export type RosterContext = { roster: Roster; names: RosterNames; me: string; manage: boolean; people: boolean; projects: boolean; timeZone: string; today: string; tenantId: string; act: RosterAct };
 
 /**
  * Ministry > Volunteers: the rota (a list by day, or a week grid from 1024px), teams, requests (staff) and availability, as page pills. Every change goes
  * to the roster API and the page reloads its data; the API decides who may do what, the screen only hides what a viewer cannot use.
  */
-export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roster, names, me, manage, people, timeZone }: {
+export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roster, names, me, manage, people, projects, timeZone }: {
   tenantId: string; tab: RosterTab; tabs: RosterTab[]; day: string; today: string; range: RosterRange; roster: Roster; names: RosterNames; me: string;
-  manage: boolean; people: boolean; timeZone: string;
+  manage: boolean; people: boolean; projects: boolean; timeZone: string;
 }) {
   const t = useTranslations("Volunteers"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), request = useRequest(), router = useRouter();
   const base = `/workspaces/${tenantId}/volunteers`, api = `/api/workspaces/${tenantId}/volunteers`;
@@ -48,7 +48,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
     router.refresh();
     return true;
   };
-  const context: RosterContext = { roster, names, me, manage, people, timeZone, today, tenantId, act };
+  const context: RosterContext = { roster, names, me, manage, people, projects, timeZone, today, tenantId, act };
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();

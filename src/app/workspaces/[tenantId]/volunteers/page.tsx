@@ -45,7 +45,7 @@ export default async function VolunteersPage({ params, searchParams }: Props) {
     for (const contact of await Promise.all(ids.map((id) => getContact(db, user, tenantId, id).catch(() => null)))) if (contact?.name) names.contacts[contact.id] = contact.name;
   }
   return <VolunteersScreen tenantId={tenantId} tab={tab} tabs={tabs} day={day} today={today} range={range} roster={roster} names={names} me={user}
-    manage={manage} people={can(workspace.role, "contacts:read")} timeZone={workspace.timeZone} />;
+    manage={manage} people={can(workspace.role, "contacts:read")} projects={can(workspace.role, "campaigns:read")} timeZone={workspace.timeZone} />;
 }
 
 function addMonths(day: string, months: number): string {

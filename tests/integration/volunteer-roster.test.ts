@@ -316,3 +316,29 @@ it("adds a person to a team once, and a stopped person can be added again", asyn
   const twoBefore = new Date(Date.parse(`${day}T00:00:00Z`) - 2 * 86_400_000).toISOString().slice(0, 10);
   expect(() => run(admin, { action: "volunteer", id: first.id, roleId: team.id, userId: member, startDate: day, endDate: twoBefore })).toThrow();
 });
+
+const shift = (days: number) => new Date(Date.parse(new Date().toISOString().slice(0, 10) + "T00:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);
+const insertRecord = (role: string, user: string, start: string, end: string | null) => f.admin.query("insert into volunteers(tenant_id,role_id,user_id,start_date,end_date) values($1,$2,$3,$4,$5) returning id", [tenant, role, user, start, end]).then((result) => result.rows[0].id as string);
+
+it("decides who already serves by today in the ministry's zone, and keeps someone re-added before their last day", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic midnight team" });
+  // A page left open since yesterday: the record ended yesterday, so adding again must add, whatever date the page sends.
+  const ended = await insertRecord(team.id!, member, shift(-5), shift(-1));
+  expect((await run(admin, { action: "volunteer", roleId: team.id, userId: member, startDate: shift(-1) })).id).not.toBe(ended);
+  // Someone whose record ends today or later stays on that record, without the end date.
+  for (const [user, end] of [[otherMember, shift(0)], [third, shift(3)]] as const) {
+    const due = await insertRecord(team.id!, user, shift(-5), end);
+    expect(await run(admin, { action: "volunteer", roleId: team.id, userId: user, startDate: shift(0) })).toMatchObject({ id: due, endDate: null });
+    expect((await f.admin.query("select count(*)::int as n from audit_logs where tenant_id=$1 and target_id=$2 and action='volunteers.volunteer'", [tenant, due])).rows[0].n).toBe(1);
+  }
+});
+
+it("stops every open record of a person on the team at once", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic doubled team" });
+  const first = await insertRecord(team.id!, member, shift(-9), null);
+  const second = await insertRecord(team.id!, member, shift(0), null);
+  await run(admin, { action: "volunteer", id: first, roleId: team.id, userId: member, startDate: shift(-9), endDate: shift(-1) });
+  const rows = (await f.admin.query("select id, end_date::text as end from volunteers where tenant_id=$1 and role_id=$2", [tenant, team.id])).rows;
+  expect(rows.find((row) => row.id === first)?.end).toBe(shift(-1));
+  expect(rows.find((row) => row.id === second)?.end).toBe(shift(-1));
+});
