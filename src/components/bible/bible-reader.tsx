@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, NotebookPen, Pencil } from "lucide-react";
 import { useBibleClient } from "@/lib/bible/client";
 import { readingFontFamily, readingFontVariables } from "@/lib/bible/fonts";
 import { adjacentChapter, chapterKey, DEFAULT_CHAPTER, formatReference, parseChapterKey, readerHref, sameChapter } from "@/lib/bible/reference";
@@ -50,6 +50,8 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const [loaded, setLoaded] = useState<Loaded[]>([]);
   const [current, setCurrent] = useState<ChapterRef | null>(null);
   const [selected, setSelected] = useState<{ ref: ChapterRef; verse: number } | null>(null);
+  // The phone's two buttons under the text act on the verse tapped last; with none yet, they ask for one.
+  const [lastVerse, setLastVerse] = useState<{ ref: ChapterRef; verse: number } | null>(null), [intent, setIntent] = useState<"highlight" | "note" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [ended, setEnded] = useState(false);
   const end = useRef<HTMLDivElement>(null), loading = useRef(false), touch = useRef<{ x: number; y: number } | null>(null);
@@ -86,7 +88,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     let live = true;
     void load(start.ref).then((first) => {
       if (!live) return;
-      setLoaded([first]); setCurrent(start.ref); setEnded(false); setSelected(null);
+      setLoaded([first]); setCurrent(start.ref); setEnded(false); setSelected(null); setLastVerse(null); setIntent(null);
       void client.personal.saveLastPosition({ version: start.version, ...start.ref, ...(verseParam ? { verse: verseParam } : {}) });
     });
     return () => { live = false; };
@@ -193,13 +195,20 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
       {!loaded.length ? <div className="space-y-4" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
         : loaded.map((item) => item.chapter
           ? <ChapterText key={chapterKey(item.ref)} chapter={item.chapter} saved={item.saved} title={formatReference(item.ref)}
-            selected={selected && sameChapter(selected.ref, item.ref) ? selected.verse : null} onVerse={(verse) => setSelected({ ref: item.ref, verse })} />
+            selected={selected && sameChapter(selected.ref, item.ref) ? selected.verse : null} onVerse={(verse) => { setSelected({ ref: item.ref, verse }); setLastVerse({ ref: item.ref, verse }); }} />
           : <div key={chapterKey(item.ref)} className="font-sans text-sm" data-reader-unavailable="">
             <EmptyState icon={BookOpen} headingLevel={2} title={t("unavailable", { reference: formatReference(item.ref), version })}
               action={<Button asChild variant="outline" className="min-h-11"><Link href={pick(item.ref)} prefetch={false}>{t("chooseAnother")}</Link></Button>} />
           </div>)}
       <div ref={end} aria-hidden="true" />
     </article>
+    {loaded.some((item) => item.chapter) && <div className="mx-auto flex max-w-[40rem] flex-col gap-2.5 pb-16 font-sans lg:hidden" data-reader-verse-buttons="">
+      {(["highlight", "note"] as const).map((kind) => <Button key={kind} type="button" variant="secondary" className="h-12 w-full gap-2 rounded-[13px] text-sm font-semibold"
+        onClick={() => { setIntent(kind); if (lastVerse) setSelected(lastVerse); }}>
+        {kind === "highlight" ? <><Pencil aria-hidden="true" />{lastVerse ? t("highlightVerse", { number: lastVerse.verse }) : t("highlightAVerse")}</> : <><NotebookPen aria-hidden="true" />{t("addNote")}</>}
+      </Button>)}
+      {intent && !lastVerse && <p role="status" className="text-center text-sm">{t("tapVerse")}</p>}
+    </div>}
     {/* Desktop: the same chapter pill and arrows under the text. */}
     <div className="mx-auto hidden max-w-[40rem] items-center gap-2 pb-10 font-sans lg:flex" data-reader-bar="desktop">
       {arrow("previous", onPage)}{pill("border-[var(--reading-border,var(--border))] bg-[var(--reading-surface,var(--card))] text-[var(--reading-fg,var(--foreground))] hover:bg-[var(--reading-border,var(--accent))] hover:text-[var(--reading-fg,var(--foreground))]")}{arrow("next", onPage)}
@@ -207,13 +216,13 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     <div className="font-sans text-foreground">
       {/* Phones: the chapter bar sits where the dock's pill row would, above the tab bar, and moves down into its place while reading. */}
       <div data-reader-bar="phone" data-scroll-chrome="bottom"
-        className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom)+var(--phone-tabs-space))] z-40 flex items-center gap-2 pr-[calc(0.875rem+env(safe-area-inset-right))] pl-[calc(0.875rem+env(safe-area-inset-left))] lg:hidden">
+        className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 pr-[calc(0.875rem+env(safe-area-inset-right))] pl-[calc(0.875rem+env(safe-area-inset-left))] lg:hidden">
         {arrow("previous")}{pill("bg-card shadow-soft dark:bg-card")}{arrow("next")}
       </div>
       <FreePhoneDock {...phone} returnTo={here} />
     </div>
     {settings && <ReaderSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onChange={updateSettings} />}
-    {selected && selectedVerse && <VerseActions open onOpenChange={(open) => { if (!open) setSelected(null); }} version={version} chapterRef={selected.ref}
+    {selected && selectedVerse && <VerseActions open startWriting={intent === "note"} onOpenChange={(open) => { if (!open) { setSelected(null); setIntent(null); } }} version={version} chapterRef={selected.ref}
       verse={selectedVerse} saved={selectedChapter?.saved ?? []} signedIn={phone.signedIn} shareBase={shareBase} onSaved={() => refresh(selected.ref)} />}
   </div>;
 }

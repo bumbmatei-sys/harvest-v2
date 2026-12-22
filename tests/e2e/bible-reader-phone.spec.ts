@@ -175,6 +175,21 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(actions.getByRole("button", { name: "Rose highlight" })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
 
+  // The two buttons under the text: with no verse chosen they ask for one, which then opens its sheet; the chapter bar sits clear of the dock.
+  await page.reload();
+  const under = page.locator("[data-reader-verse-buttons]");
+  await under.getByRole("button", { name: "Highlight a verse" }).click();
+  await expect(under.getByRole("status")).toHaveText("Tap the verse you want.");
+  await verse(page, 3).click();
+  await expect(page.locator("[data-verse-actions]").getByRole("heading", { name: "John 1:3" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await under.getByRole("button", { name: "Highlight verse 3" }).click();
+  await expect(page.locator("[data-verse-actions]").getByRole("heading", { name: "John 1:3" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await reveal(page);
+  const bar = (await page.locator("[data-reader-bar=phone]").boundingBox())!, dock = (await page.locator("[data-app-dock]").boundingBox())!;
+  expect(bar.y + bar.height, "chapter bar above the dock").toBeLessThanOrEqual(dock.y);
+
   // Fonts and settings: text size, line spacing, font, continuous scrolling, reading themes, All settings.
   await reveal(page); await openMore(page);
   // Saved verses is one of the title's pages, not a ••• action.
