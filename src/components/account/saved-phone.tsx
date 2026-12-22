@@ -70,10 +70,11 @@ export function SavedPhone({ items, more, pins, resume, discoverOpen }: { items:
         : <>
           <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />
           {featured && <Card className="relative isolate min-h-[172px] justify-between gap-6 overflow-hidden rounded-[18px] border-0 p-[17px] text-[var(--ob-cover-fg)]" data-saved-resume="">
-            <Landscape kind={0} className="absolute inset-0 -z-20 size-full" />
-            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[var(--ob-cover-shade)]" />
+            {/* The blue dusk of the mockup: the shade sits behind the words only and fades out to the right, so the sky and sun stay clear. */}
+            <Landscape kind={2} className="absolute inset-0 -z-20 size-full" />
+            <div aria-hidden="true" data-resume-shade="" className="absolute inset-0 -z-10 bg-linear-to-r from-[var(--ob-cover-shade)] from-0% via-[var(--ob-cover-shade)] via-40% to-transparent to-80%" />
             <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[1.6px]"><BookOpen aria-hidden="true" className="size-4" />{t("continueLesson")}</p>
-            <div><p className="font-serif text-[26px] leading-[1.1] break-words">{featured.title}</p>
+            <div className="max-w-[72%]"><p className="font-serif text-[26px] leading-[1.1] break-words">{featured.title}</p>
               <p className="mt-2 text-xs">{t("lessons", { done: featured.completed, total: featured.lessons })}</p></div>
             <Link href={`/courses/${encodeURIComponent(featured.slug)}/learn`} prefetch={false} className="flex min-h-11 items-center gap-1 self-start text-[13px] font-semibold outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-[3px] focus-visible:after:ring-inset focus-visible:after:ring-ring/50">{t("resume")}<ChevronRight aria-hidden="true" className="size-4" /></Link>
           </Card>}

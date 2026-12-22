@@ -19,6 +19,7 @@ async function scheme(page: Page, value: "light" | "dark") {
   await page.emulateMedia({ colorScheme: value, reducedMotion: "reduce" });
   await page.evaluate((v) => { const root = document.documentElement; root.dataset.theme = v; root.classList.toggle("dark", v === "dark"); }, value);
 }
+// Screenshots keep the caret as it is: hiding it injects a style into inputs that have not hydrated yet, which React then reports as a mismatch.
 /** axe, no sideways scroll, every visible control 44px tall, at 390 and 360 in light and dark, with a viewport screenshot each. */
 async function audit(page: Page, name: string) {
   for (const width of [390, 360]) {
@@ -29,7 +30,7 @@ async function audit(page: Page, name: string) {
       expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${value}`).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);
       expect(await smallTouchTargets(page, { heightOnly: true }), `${name} ${width} ${value} small targets`).toEqual([]);
-      await page.screenshot({ path: `${shots}/${name}-${width}-${value}.png` });
+      await page.screenshot({ caret: "initial", path: `${shots}/${name}-${width}-${value}.png` });
     }
   }
   await scheme(page, "light");
@@ -177,7 +178,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await audit(member, "saved");
   for (const value of ["light", "dark"] as const) {
     await scheme(member, value);
-    await member.screenshot({ path: `audit-shots/saved-resume-390-${value}.png` });
+    await member.screenshot({ caret: "initial", path: `audit-shots/saved-resume-390-${value}.png` });
   }
   await scheme(member, "light");
   await courseRow.click();
@@ -222,14 +223,14 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member.getByRole("heading", { name: "Your data" })).toBeVisible();
   await expect(member.getByRole("link", { name: "Back to your account" })).toBeVisible();
   await expect(member.getByRole("button", { name: "Save profile", exact: true })).toHaveCount(0);
-  await member.screenshot({ path: `${shots}/desktop-1440-profile.png`, fullPage: true });
+  await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-profile.png`, fullPage: true });
   await member.goto("/account/purchases");
   await expect(member.locator("[data-slot=my-purchases]").getByRole("heading", { name: "Walking with God" })).toBeVisible();
   await expect(member.getByRole("heading", { name: "Purchases", level: 1 })).toBeVisible();
-  await member.screenshot({ path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
+  await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
   await member.goto("/account/preferences");
   await expect(member.getByRole("heading", { name: "Preferences", level: 1 })).toBeVisible();
-  await member.screenshot({ path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
+  await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);
 });
