@@ -26,7 +26,7 @@ import { PlatformLogo } from "@/components/social/platform-logo";
 import { WeekView } from "@/components/calendar/week-view";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneListHead, phoneListBody, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
@@ -271,7 +271,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
             <ChipRow label={t("viewLabel")} labelHidden className="mx-0 px-0" chips={viewChips} />
           </div>
           <p data-phone-count {...phoneListSlot("count")} className="sr-only">{t("phone.count", { count: filteredList.length })}</p>
-        </PhoneListHead>
+        <div {...phoneListBody} className="space-y-3">
         <div className="flex items-center gap-1" role="toolbar" aria-label={t("toolbar")}>
           {events_ && <button type="button" onClick={() => setOptionsOpen(true)} aria-haspopup="dialog" aria-label={t("phone.calendarsPicker", { name: shownName })} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-testid="phone-calendars">
             <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 truncate">{shownName}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -304,6 +304,8 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
             {view === "agenda" && <div className="overflow-hidden rounded-xl border bg-card"><AgendaView unifiedPhone currentDate={date} events={filteredList} renderRow={unifiedRow} onEventSelect={(event) => setSelected(event.id)} /></div>}
             {weekGrid}
           </div>}
+        </div>
+        </PhoneListHead>
         {optionsSheet}
         {panels}
       </div>;
