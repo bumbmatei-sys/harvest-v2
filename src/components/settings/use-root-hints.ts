@@ -24,7 +24,7 @@ export function useRootHints({ tenantId, members, handle, page, plan, connection
       void get<MemberAccess[]>(`${base}/access`, (list) => { const owner = list.find((entry) => entry.role === "owner"); return { members: list.length, owner: owner ? owner.name || owner.email : undefined }; });
       void get<Invitation[]>(`${base}/invitations`, (list) => ({ invitations: openInvitations(list, new Date()).length }));
     }
-    if (tenantId && handle) void get<{ handle: string }>(`${base}/link-in-bio`, (data) => ({ handle: data.handle }));
+    if (tenantId && handle) void get<{ handle: string | null }>(`${base}/link-in-bio?peek=1`, (data) => ({ handle: data.handle ?? undefined }));
     if (tenantId && page) void get<MinistryPageRead>(`${base}/profile`, (read) => ({ locations: read.locations.length, logo: typeof read.fields.logo === "string" ? `${read.fields.logo}?v=${read.version}` : null }));
     if (tenantId && plan) void get<PlanUsageView>(`${base}/plan`, (usage) => ({ plan: usage.plan }));
     if (tenantId && connections) void get<{ connections: unknown[] }>(`${base}/social/connections`, (data) => ({ linked: data.connections.length }));

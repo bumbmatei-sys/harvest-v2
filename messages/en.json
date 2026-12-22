@@ -6752,7 +6752,8 @@
       "modules/crm": "People",
       "modules/social": "Inbox",
       "modules/newsletter": "Newsletter",
-      "modules/giving": "Giving"
+      "modules/giving": "Giving",
+      "data/danger": "Danger zone"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -6930,7 +6931,8 @@
         "data": "export import csv records migration",
         "purchases": "receipts orders courses payments",
         "saved": "bookmarks saved posts",
-        "help": "support questions faq contact"
+        "help": "support questions faq contact",
+        "data/danger": "danger zone transfer ownership export delete"
       }
     },
     "panels": {
@@ -6973,43 +6975,72 @@
         "purchases": "Purchases and receipts",
         "saved": "Saved items",
         "help": "Help and support"
-      }
+      },
+      "dangerIntro": "These actions affect the entire ministry. Review their consequences carefully.",
+      "ownershipGroup": "Ownership",
+      "beforeDeleting": "Before you go",
+      "exportData": "Export ministry data"
     },
     "rootGroups": {
       "ministry": "Ministry",
       "team": "Team",
-      "workspace": "Workspace",
+      "general": "General",
+      "finance": "Finance",
+      "organization": "Organization",
       "subscription": "Subscription",
       "administration": "Administration",
       "identity": "Identity",
       "preferences": "Preferences",
       "privacy": "Privacy",
       "memberships": "Memberships",
+      "activity": "Activity",
       "support": "Support",
       "actions": "Account actions"
     },
     "rootRows": {
       "ministry": "Ministry details",
+      "public": "Public identity",
+      "branding": "Branding",
+      "locations": "Locations and service times",
       "members": "Members and access",
-      "modules": "Applications",
+      "invitations": "Invitations",
+      "ownership": "Ownership",
+      "general": "General preferences",
+      "modules": "Module setup",
       "connections": "Connections",
+      "finance": "Financial preferences",
+      "payments": "Payment connections",
+      "network": "Church network",
+      "referrals": "Referrals",
       "plan": "Plan and usage",
+      "billing": "Billing",
       "data": "Data management",
+      "audit": "Activity and audit history",
+      "danger": "Danger zone",
       "profile": "Profile",
       "account": "Account",
+      "communities": "Community profiles",
       "appearance": "Appearance",
       "notifications": "Notifications",
+      "language": "Language and region",
       "calendar": "Calendar sync",
       "privacy": "Privacy and permissions",
       "security": "Security and devices",
+      "personal-data": "Personal data",
       "ministries": "My ministries",
-      "help": "Help and support"
+      "apps": "Connected applications",
+      "purchases": "Purchases and receipts",
+      "help": "Help and support",
+      "legal": "Terms and privacy",
+      "about": "About Harvest"
     },
     "phoneNames": {
       "ministry": "Ministry details",
-      "data": "Data management"
+      "data": "Data management",
+      "modules": "Module setup"
     },
-    "linked": "{count} linked"
+    "linked": "{count} linked",
+    "comingSoon": "Coming soon"
   },
   "MembersSettings": {
     "listLabel": "Members",

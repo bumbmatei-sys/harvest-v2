@@ -46,8 +46,10 @@ type Props = {
 export function SettingsDialog({ open, section, screen, item, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
   const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery);
   const list = phone && home, detail = phone && !home;
-  // The phone list uses the reference's names for two sections; their full-screen headers say the same.
-  const phoneName = (id: SettingsSectionId) => id === "ministry" || id === "data" ? t(`phoneNames.${id}`) : t(`sectionNames.${id}`);
+  // Full-screen headers say what the root row says.
+  const phoneName = (id: SettingsSectionId) => phone && (id === "ministry" || id === "data" || id === "modules") ? t(`phoneNames.${id}`) : t(`sectionNames.${id}`);
+  // A screen opened from the root list goes back to the list; opened from inside its section it goes back there.
+  const [rootKey, setRootKey] = useState<string | null>(null), fromRoot = screen !== null && item === null && rootKey === `${section}/${screen}`;
   // The view (Ministry or Personal) the list shows: a ministry's, while one is open; a section of the other view opens that view, so a deep link or a search result lands where it belongs.
   const [itemTitle, setItemTitle] = useState<string | null>(null), hasMinistry = sections.some((item) => item.group === "ministry"), [chosen, setChosen] = useState<SettingsContext>(hasMinistry ? "ministry" : "personal"), [searching, setSearching] = useState(false);
   const current = sections.find((item) => item.id === section);
@@ -74,8 +76,8 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           <SettingsNav sections={shown} section={section} onSection={(next) => { if (next !== section) guard(() => onSection(next)); }} />
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
-      {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={onSection} /></div>}
-      {detail && section && <SettingsHeader title={item && itemTitle ? itemTitle : item && section === "connections" && isSocialPlatform(item) ? platformLabels[item] : item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : phoneName(section)} backLabel={item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen ? phoneName(section) : t("home.back")} onBack={() => guard(() => onSection(item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : screen || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
+      {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={(next) => { setRootKey(next); onSection(next); }} /></div>}
+      {detail && section && <SettingsHeader title={item && itemTitle ? itemTitle : item && section === "connections" && isSocialPlatform(item) ? platformLabels[item] : item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : phoneName(section)} backLabel={item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen && !fromRoot ? phoneName(section) : t("home.back")} onBack={() => guard(() => onSection(item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : (screen && !fromRoot) || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
           {!phone && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
@@ -97,13 +99,13 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "privacy" && (screen === "data" ? <PersonalDataScreen shell={shell} /> : <PrivacyPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
           {section === "security" && <SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "data" && shell.tenantId && <DataPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "saved" && <PersonalLinksPanel kind="saved" />}
           {section === "help" && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
     </DialogContent>
-    <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} onSelect={(next) => guard(() => onSection(next))} />
+    <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} phoneShell={phone ? shell : null} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
   </Dialog></ReferenceChrome.Provider>;

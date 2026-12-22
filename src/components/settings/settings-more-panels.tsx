@@ -97,10 +97,15 @@ export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; 
  * Data and security, as far as it works today: Export (people and organizations as CSV), Import (the CRM import screen) and, for the owner, Administration with
  * Transfer ownership (the Ownership screen). Activity and audit history, Recently deleted, retention and Delete ministry have no backing yet and are not shown.
  */
-export function DataPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
+export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; screen?: string | null; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog.panels");
   const tenant = shell.tenantId;
   if (!tenant) return null;
+  // The reference's Danger zone, with what exists today: handing the ministry on, and taking the data out first. Deleting a ministry is not offered.
+  if (screen === "danger" && shell.role === "owner") return <div className="max-w-xl" data-settings-screen="data/danger"><p className="st-intro">{t("dangerIntro")}</p><SettingsList groups={[
+    rows("ownership", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, label: t("transferOwnership"), onSelect: () => onOpen("members/ownership") }], t("ownershipGroup")),
+    rows("before", [{ id: "export-data", kind: "open", icon: Download, label: t("exportData"), onSelect: () => onOpen("data") }], t("beforeDeleting")),
+  ]} /></div>;
   return <div className="max-w-xl"><SettingsList groups={[
     // The export routes answer with a CSV file (Content-Disposition), so a download link click saves it and leaves this page where it is.
     rows("export", [
