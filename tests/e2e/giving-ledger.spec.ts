@@ -216,6 +216,10 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
     await expect(phone.locator("[data-ledger-balance]")).toBeVisible();
     await expect(phone.locator("[data-money-screen]")).toHaveCount(0);
     await phone.getByRole("button", { name: "More actions" }).click();
+    await phone.getByRole("link", { name: "Record gift" }).click();
+    await expect(phone.getByRole("dialog", { name: "Record a gift" })).toBeVisible();
+    await phone.goto(`/workspaces/${tenant}/giving/ledger`);
+    await phone.getByRole("button", { name: "More actions" }).click();
     await phone.getByRole("link", { name: "By project" }).click();
     await expect(phone.locator("[data-money-screen]")).toBeVisible();
     // The phone + menu's Expense opens the Add expense form on that screen.

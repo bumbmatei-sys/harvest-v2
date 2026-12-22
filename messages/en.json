@@ -13259,6 +13259,7 @@
     }
   },
   "Ledger": {
+    "recordGift": "Record gift",
     "byProject": "By project",
     "title": "Income and expenses",
     "moneyIn": "+{amount}",
