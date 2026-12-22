@@ -22,6 +22,8 @@ On 27 Nov 2026 the founder approved the five policies in the [policy pack](hc-02
 | Retention (HC-DEC4) | 27 Nov 2026 | Founder (Matei), engineering-drafted policy, not legal advice | EU/EEA, UK and US | [Policy pack §5](hc-02-policy-pack.md#5-gate-4-retention-hc-dec4) and its table (incl. 24 months, 12 months, 3 years) | Same walkthrough |
 | Contact-method protection (HC-DEC5) | 27 Nov 2026 | Founder (Matei), engineering-drafted policy, not legal advice | EU/EEA, UK and US | [Policy pack §6](hc-02-policy-pack.md#6-gate-5-protecting-contact-details-hc-dec5) and its key plan | Same walkthrough |
 
+**Addition to Gate 3, 22 Dec 2026.** The founder approved a deletion record used only to delete people again after a restore, with its limits, in [policy pack §4a](hc-02-policy-pack.md#4a-deletion-record-for-restores-narrow-addition-to-gate-3-founder-22-dec-2026). It approves the rule and building it. It switches nothing on.
+
 The same walkthrough approved the related policies in §7 (rights requests), §8 (adults only), §9 (CRM visibility, audit retention, denial logging), §10 (transfers), §11 (G2 "Former member"), §12 (G7 prayer requests), §13 (Records of Processing), §14 (a DPIA before launch) and §15 (breach steps). The founder answered "Agreed" to the first checklist line and "Approve" to each of the other fifteen. Scope "EU/EEA, UK and US" follows the founder's "US and Europe" answer the same morning: GDPR stays the baseline, with the US additions in [policy pack §10a](hc-02-policy-pack.md#10a-us-additions).
 
 **Older documents.** Many specs, plans, reviews and acceptance records written before 27 Nov say the HC-02 gates are UNAPPROVED. Read them as: the policies are approved (27 Nov); activation is not.
