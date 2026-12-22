@@ -163,7 +163,7 @@ export function MinistryPageEditor({ tenantId, initial, owner }: { tenantId: str
     {section(t("sections.serviceTimes"), <ListRows draft={draft} setDraft={setDraft} issue={issue} kind="serviceTimes" />,
       <VisibilityMenu field={t("sections.serviceTimes")} value={draft.serviceTimes.visibility} onChange={(visibility) => setDraft((d) => ({ ...d, serviceTimes: { ...d.serviceTimes, visibility } }))} />, "serviceTimes")}
 
-    <MinistryLocations locations={draft.locations} onChange={(locations) => setDraft((d) => ({ ...d, locations }))} />
+    <MinistryLocations locations={draft.locations} canPin={owner} onChange={(locations) => setDraft((d) => ({ ...d, locations }))} />
 
     <StickySaveBar dirty={dirty} busy={busy} onSave={() => void save()} onDiscard={() => reset(read)} />
     <FilePicker open={picking !== null} onOpenChange={(open) => { if (!open) setPicking(null); }} tenantId={tenantId} imagesOnly
