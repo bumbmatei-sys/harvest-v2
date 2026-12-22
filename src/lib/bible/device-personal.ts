@@ -5,7 +5,8 @@ import { sameChapter } from "./reference";
 import { normaliseSettings } from "./settings";
 import type { BibleClient, BibleSavedItem, BibleVerse, HighlightColor, LastPosition, ReadingSettings, SavedFilter, VerseRange } from "./types";
 
-type Store = { saved: BibleSavedItem[]; settings: ReadingSettings; last: LastPosition | null };
+/** `refused` are saved items the server would not take: kept here, never sent again. */
+type Store = { saved: BibleSavedItem[]; settings: ReadingSettings; last: LastPosition | null; refused?: string[] };
 const textOf = (verse: BibleVerse) => verse.segments.map((segment) => segment.text).join("");
 const sameRange = (a: VerseRange, b: VerseRange) => sameChapter(a, b) && a.verse === b.verse && (a.endVerse ?? a.verse) === (b.endVerse ?? b.verse);
 
@@ -33,14 +34,16 @@ export function createDevicePersonal({ storage, now, owner, getVerses }:
     if (memory) return memory;
     let stored: Partial<Store> = {};
     try { stored = JSON.parse(storage?.getItem(storageKey) ?? "{}") as Partial<Store>; } catch { stored = {}; }
-    memory = { saved: Array.isArray(stored.saved) ? stored.saved : [], settings: normaliseSettings(stored.settings), last: stored.last ?? null };
+    memory = { saved: Array.isArray(stored.saved) ? stored.saved : [], settings: normaliseSettings(stored.settings), last: stored.last ?? null,
+      ...(Array.isArray(stored.refused) ? { refused: stored.refused } : {}) };
     return memory;
   };
   const save = (store: Store) => { memory = store; try { storage?.setItem(storageKey, JSON.stringify(store)); } catch { /* memory only */ } };
   const id = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
   const device = {
-    /** Saved verses still held only here, and forgetting them once the server has them. */
-    pending: () => load().saved,
+    /** Saved verses still to be sent, forgetting them once the server has them, and setting aside the ones it refuses. */
+    pending: () => { const { saved, refused } = load(); return refused ? saved.filter((item) => !refused.includes(item.id)) : saved; },
+    refuse: (ids: readonly string[]) => { if (ids.length) { const store = load(); save({ ...store, refused: [...new Set([...store.refused ?? [], ...ids])] }); } },
     forget: (ids: ReadonlySet<string>) => { const store = load(); save({ ...store, saved: store.saved.filter((item) => !ids.has(item.id)) }); },
   };
   const personal: BibleClient["personal"] = {

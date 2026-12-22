@@ -20,11 +20,13 @@ const item = z.discriminatedUnion("kind", [
 const time = z.iso.datetime({ offset: true });
 /** What a device kept before the server did: its own ids are not trusted and are dropped. */
 const stored = { id: z.string().max(100), version, range: passage, createdAt: time };
-const upload = z.strictObject({ items: z.array(z.discriminatedUnion("kind", [
+const storedItem = z.discriminatedUnion("kind", [
   z.strictObject({ ...stored, kind: z.literal("bookmark") }),
   z.strictObject({ ...stored, kind: z.literal("highlight"), color }),
   z.strictObject({ ...stored, kind: z.literal("reflection"), text: reflectionText, updatedAt: time }),
-])).max(500) });
+]);
+/** Each item is judged on its own, so one bad item cannot hold back the rest. */
+const upload = z.strictObject({ items: z.array(z.unknown()).max(500) });
 const filter = z.strictObject({ version: version.optional(), book: z.string().regex(/^[A-Z0-9]{3}$/).optional(), chapter: z.string().regex(/^[1-9][0-9]{0,2}$/).transform(Number).optional() });
 
 type Row = typeof saved.$inferSelect;
@@ -71,7 +73,7 @@ export async function removeBibleSaved(db: Database, userId: string, raw: unknow
   return { id, removed: true };
 }
 
-async function uploaded(tx: Transaction, userId: string, value: z.output<typeof upload>["items"][number]) {
+async function uploaded(tx: Transaction, userId: string, value: z.output<typeof storedItem>) {
   const created = new Date(value.createdAt), values = { userId, kind: value.kind, ...columns(value), createdAt: created,
     updatedAt: new Date(value.kind === "reflection" ? value.updatedAt : value.createdAt) };
   if (value.kind !== "reflection") {
@@ -83,13 +85,26 @@ async function uploaded(tx: Transaction, userId: string, value: z.output<typeof 
   if (!same) await tx.insert(saved).values({ ...values, body: value.text });
 }
 
-/** The one-time move from a device. Safe to send again: what is already saved is left as it is. */
+/** A value the database itself refuses (class 22 data, class 23 constraint), as opposed to a failure worth trying again. */
+const refusedValue = (error: unknown) => /^2[23]/.test(String((error as { cause?: { code?: unknown }; code?: unknown }).cause?.code ?? (error as { code?: unknown }).code));
+
+/**
+ * The one-time move from a device. Safe to send again: what is already saved is left as it is. Items that cannot be saved are named in `refused`, so
+ * the device keeps them and stops sending them.
+ */
 export async function uploadBibleSaved(db: Database, userId: string, raw: unknown) {
-  const { items } = upload.parse(raw);
+  const { items } = upload.parse(raw), refused: string[] = [];
+  let count = 0;
+  const refuse = (value: unknown) => { const id = (value as { id?: unknown } | null)?.id; if (typeof id === "string") refused.push(id.slice(0, 100)); };
   await withUser(db, userId, async (tx) => {
     // One upload at a time per person, so a repeated send cannot write a reflection twice.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bible-upload:${userId}`}, 0))`);
-    for (const value of items) await uploaded(tx, userId, value);
+    for (const value of items) {
+      const parsed = storedItem.safeParse(value);
+      if (!parsed.success) { refuse(value); continue; }
+      try { await tx.transaction((inner) => uploaded(inner, userId, parsed.data)); count++; }
+      catch (error) { if (!refusedValue(error)) throw error; refuse(value); }
+    }
   });
-  return { uploaded: items.length };
+  return { uploaded: count, refused };
 }

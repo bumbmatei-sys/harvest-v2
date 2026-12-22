@@ -78,3 +78,14 @@ it("is in the data export and goes with the account", async () => {
   expect((await f.admin.query("select 1 from personal_bible_saved where user_id=$1", [a])).rows).toEqual([]);
   expect((await f.admin.query("select 1 from personal_bible_saved where user_id=$1", [b])).rows.length).toBeGreaterThan(0);
 });
+
+it("saves the good items around a refused one and says which were refused", async () => {
+  const user = "bible-c";
+  await f.admin.query("insert into users(id,name,email) values ($1,$1,$2)", [user, user + "@example.invalid"]);
+  const at = "2026-12-01T10:00:00.000Z", good = (id: string, verse: number) => ({ id, kind: "bookmark", version: "KJV", range: { ...range, verse }, createdAt: at });
+  const result = await uploadBibleSaved(f.db, user, { items: [good("one", 1), { ...good("bad", 2), range: { book: "XYZ", chapter: 1, verse: 1 } }, good("three", 3)] });
+  expect(result).toEqual({ uploaded: 2, refused: ["bad"] });
+  expect((await listBibleSaved(f.db, user)).map((item) => item.range.verse).sort()).toEqual([1, 3]);
+  for (const bad of [{}, { items: "x" }, { items: [], userId: a }, { items: Array(501).fill(good("many", 1)) }]) expect(await status(uploadBibleSaved(f.db, user, bad))).toBe(400);
+});
+

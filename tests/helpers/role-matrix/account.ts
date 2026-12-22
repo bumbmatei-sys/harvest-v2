@@ -25,7 +25,7 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: text => expect(JSON.parse(text)).toEqual({ id: "00000000-0000-4000-8000-000000000003", removed: true }) },
   { path: "/api/account/bible/saved/upload", method: "POST", ...account, tables: [personalBibleSaved],
     prepare: () => ({ body: { items: [] } }),
-    verify: text => expect(JSON.parse(text)).toEqual({ uploaded: 0 }) },
+    verify: text => expect(JSON.parse(text)).toEqual({ uploaded: 0, refused: [] }) },
   { path: "/api/account/serving", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/calendar", method: "GET", ...account,

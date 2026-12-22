@@ -11,15 +11,17 @@ export function createAccountPersonal({ fetcher, device, getVerses }:
     if (!response.ok) throw new Error("BIBLE_SAVED_UNAVAILABLE");
     return await response.json() as T;
   }
-  // Verses saved on this device before the server kept them are sent once; a failed send keeps them here and is tried again.
+  // Verses saved on this device before the server kept them are sent once. A failed send never holds back reading or writing: they stay here and are
+  // tried again next time. Ones the server refuses are kept here and not sent again.
   let moving: Promise<void> | null = null;
   async function move() {
     for (let items = device.pending().slice(0, UPLOAD_MAX); items.length; items = device.pending().slice(0, UPLOAD_MAX)) {
-      await call(`${SAVED}/upload`, "POST", { items });
-      device.forget(new Set(items.map((item) => item.id)));
+      const { refused = [] } = await call<{ refused?: string[] }>(`${SAVED}/upload`, "POST", { items });
+      device.refuse(refused);
+      device.forget(new Set(items.map((item) => item.id).filter((id) => !refused.includes(id))));
     }
   }
-  const moved = () => moving ??= move().catch((error: unknown) => { moving = null; throw error; });
+  const moved = () => moving ??= move().catch(() => { moving = null; });
   async function list(query = "") {
     await moved();
     return (await call<{ saved: BibleSavedItem[] }>(`${SAVED}${query}`)).saved;
