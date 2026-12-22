@@ -1,5 +1,7 @@
 /** Derived from Shadcn UI Kit item dashboard-shell8 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 2); its Quick Create button (nav-main) retrieved and approved 2026-12-04 for the desktop Create button. Local changes: docs/ui-sources.md. */
 "use client";
+import { DesktopSearch } from "@/components/shell/desktop-search";
+import { MinistryHeader } from "@/components/shell/ministry-header";
 import { RailFace, railEntry } from "@/components/shell/icon-rail";
 import { ScrollFade } from "@/components/shell/scroll-fade";
 import { DiscoverIcon, GridIcon, HomeIcon, InboxMark, OrganizationIcon, PeopleIcon, PlusIcon, SocialIcon } from "@/lib/phone-icons";
@@ -309,10 +311,11 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
  * The unified menu's sidebar (founder direction, 17 Dec 2026): Create, the Discover shortcut, then the five destinations with their sections. It replaces
  * the three-mode switcher and its per-mode groups; the editor and page-owned contextual sidebars still take the list over exactly as they did.
  */
-function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create: PhoneCreateGroup[] }) {
+function UnifiedNavigationView({ nav, create, header, search }: { nav: UnifiedNavigation; create: PhoneCreateGroup[]; header?: React.ReactNode; search?: React.ReactNode }) {
   const t = useTranslations("ComponentsAppShell");
   const { editor, editing, portal, contextual } = useSidebarSwap(true);
   const entries = <nav id={modeNavId} aria-label={t("workspaceNavigation")} data-unified-nav="">
+    {search}
     <SidebarCreate groups={create} />
     <div data-mode-entries="">
       <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
@@ -327,14 +330,7 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
     </SidebarMenu></SidebarGroup>}
   </nav>;
   return <>
-    {!(editing || contextual) && <SidebarHeader className="gap-0 p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
-      <div className="flex h-[52px] items-center justify-between gap-2 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
-        <IntentLink href="/" className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none lg:min-h-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-          <HarvestLogo className="size-6 shrink-0" />
-          <span className="truncate text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
-        </IntentLink>
-      </div>
-    </SidebarHeader>}
+    {!(editing || contextual) && header}
     <SidebarContent className="gap-0 overflow-hidden pt-1">{editing && editor ? <EditingSidebar context={editor} id={modeNavId} />
       : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : <ScrollFade current={nav.destinations.find((destination) => destination.active)?.id}>{entries}</ScrollFade>}</SidebarContent>
   </>;
@@ -435,7 +431,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             <span className="text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
           </Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
         </SidebarHeader>}
-        {unified ? <UnifiedNavigationView nav={unified} create={createGroups} />
+        {unified && selected ? <UnifiedNavigationView nav={unified} create={createGroups}
+          header={<MinistryHeader ministries={workspaces.map((item) => (item.tenantId === selected ? { ...item, logoUrl: ministryLogo } : item))} selected={selected} name={workspace?.name ?? ""} logoUrl={ministryLogo} />}
+          search={phone ? <DesktopSearch tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : null} />
         : modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
         : <SidebarContent className="gap-0 pt-1"><nav aria-label={t("workspaceNavigation")}>
           <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">

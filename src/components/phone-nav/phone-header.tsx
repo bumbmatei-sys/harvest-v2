@@ -24,7 +24,7 @@ import type { PhoneApp } from "@/lib/phone-apps";
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase() || "?";
 const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-[image:var(--hv-logo-grad)] text-[var(--hv-logo-fg)]";
 /** The ministry's mark: its logo when it has one, else the pixel wheat (never initials). */
-function MinistryMark({ logoUrl }: { logoUrl?: string | null }) {
+export function MinistryMark({ logoUrl }: { logoUrl?: string | null }) {
   // eslint-disable-next-line @next/next/no-img-element
   return <span aria-hidden="true" className={logoTile}>{logoUrl ? <img src={logoUrl} alt="" className="size-full object-cover" /> : <HarvestLogo className="size-5" />}</span>;
 }

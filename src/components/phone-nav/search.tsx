@@ -29,15 +29,11 @@ const notPersonalSearch = new Set(["churches", "serving"]);
 /** No row is highlighted until there is hover or keyboard focus (cmdk selects the first row by itself; its highlight shows only after a key press). */
 const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]";
 
-/**
- * The phone's global search (navigation reference "Search"): a full-height sheet. Without a query it suggests the open screen's apps first; with one it lists apps whose
- * names match and, for a ministry, the records this person can already read (people, organizations, tasks, docs, files; `/api/workspaces/:id/search`, each source with its
- * own permission check). Modules without a query are reachable as apps only.
- */
-function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: PhoneTab[]; tenantId?: string; className: string; apps: readonly PhoneApp[] }) {
+/** What a search finds, shared by the phone sheet and the desktop palette: the records this person can read, then apps, then pages by name. */
+export function useAppSearch({ tabs, tenantId, apps: appList, open, query }: { tabs: PhoneTab[]; tenantId?: string; apps: readonly PhoneApp[]; open: boolean; query: string }) {
   const t = useTranslations("ComponentsAppShell");
-  const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [keyboard, setKeyboard] = useState(false), [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[] } | null>(null);
-  const router = useRouter(), wanted = query.trim();
+  const [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[] } | null>(null);
+  const wanted = query.trim();
   useEffect(() => {
     if (!tenantId || !open || wanted.length < 2) return;
     const controller = new AbortController();
@@ -60,7 +56,45 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: 
   }, [tabs, tenantId, query, wanted, t]);
   const records = found && found.q === wanted ? found.hits : [];
   const empty = apps.length === 0 && records.length === 0 && pages.length === 0;
-  const done = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setFound(null); setKeyboard(false); } };
+  return { wanted, records, apps, pages, empty, reset: () => setFound(null) };
+}
+
+/** The result groups inside a shadcn Command list. */
+export function SearchResults({ results: { wanted, records, apps, pages }, done }: { results: ReturnType<typeof useAppSearch>; done: () => void }) {
+  const t = useTranslations("ComponentsAppShell"), router = useRouter();
+  return <>
+          {records.length > 0 && <CommandGroup heading={t("phoneSearchRecords")} data-search-group="records" className="p-0">
+            {records.map((hit) => <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} asChild onSelect={() => { done(); router.push(hit.href); }} className={rowClass}>
+              <Link href={hit.href} onClick={() => done()} data-search-kind={hit.kind}><AppTile app={{ icon: recordIcon[hit.kind], tone: phoneAppPresentation(recordKindApp[hit.kind] ?? "more").tone }} />
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{hit.title}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(`phoneSearchKinds.${hit.kind}`)}</span></span></Link>
+            </CommandItem>)}
+          </CommandGroup>}
+          {apps.length > 0 && <CommandGroup heading={wanted ? t("phoneSearchApps") : t("phoneSuggested")} data-search-group="apps" className="p-0">
+            {apps.map((app) => <CommandItem key={app.id} value={`app-${app.id}`} asChild onSelect={() => { done(); router.push(app.href!); }} className={rowClass}>
+              <Link href={app.href!} onClick={() => done()} aria-current={app.active ? "page" : undefined}><AppTile app={app} />
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(`phoneApps.${app.label}` as never)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t("phoneSearchApplication")}</span></span>
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-count)]" /></Link>
+            </CommandItem>)}
+          </CommandGroup>}
+          {pages.length > 0 && <CommandGroup heading={t("phoneSearchPages")} data-search-group="pages" className="p-0">
+            {pages.map(({ id: page, href, label, icon: Icon, active, group }) => <CommandItem key={page} value={`page-${page}`} asChild onSelect={() => { done(); router.push(href); }} className={rowClass}>
+              <Link href={href} onClick={() => done()} aria-current={active ? "page" : undefined}><AppTile app={{ icon: Icon, tone: "slate" }} />
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group)}</span></span></Link>
+            </CommandItem>)}
+          </CommandGroup>}
+  </>;
+}
+
+/**
+ * The phone's global search (navigation reference "Search"): a full-height sheet. Without a query it suggests the open screen's apps first; with one it lists apps whose
+ * names match and, for a ministry, the records this person can already read (people, organizations, tasks, docs, files; `/api/workspaces/:id/search`, each source with its
+ * own permission check). Modules without a query are reachable as apps only.
+ */
+function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: PhoneTab[]; tenantId?: string; className: string; apps: readonly PhoneApp[] }) {
+  const t = useTranslations("ComponentsAppShell");
+  const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [keyboard, setKeyboard] = useState(false);
+  const results = useAppSearch({ tabs, tenantId, apps: appList, open, query });
+  const done = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); results.reset(); setKeyboard(false); } };
   return <PhoneSheet open={open} onOpenChange={done}>
     <PhoneSheetTrigger asChild><button type="button" data-phone-search="" aria-label={t("phoneSearch")} className={cn(className, "flex h-11 min-w-0 flex-1 items-center gap-[9px] rounded-[12px] border-0 bg-[var(--hv-search-fill,var(--muted))] px-3 text-left text-sm text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Search aria-hidden="true" className="size-[19px] shrink-0" /><span className="truncate">{t("phoneSearchPill")}</span></button></PhoneSheetTrigger>
     <PhoneSheetContent title={t("phoneSearchTitle")} closeLabel={t("phoneBack")} data-phone-search-menu="" className="h-[92dvh] max-h-[92dvh]">
@@ -69,28 +103,10 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: 
         <CommandInput autoFocus aria-label={t("phoneSearch")} placeholder={t("phoneSearchHarvest")} value={query} onValueChange={setQuery}
           wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />
         <CommandList className="max-h-none flex-1 overflow-y-auto">
-          {records.length > 0 && <CommandGroup heading={t("phoneSearchRecords")} data-search-group="records" className="p-0">
-            {records.map((hit) => <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} asChild onSelect={() => { done(false); router.push(hit.href); }} className={rowClass}>
-              <Link href={hit.href} onClick={() => done(false)} data-search-kind={hit.kind}><AppTile app={{ icon: recordIcon[hit.kind], tone: phoneAppPresentation(recordKindApp[hit.kind] ?? "more").tone }} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{hit.title}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(`phoneSearchKinds.${hit.kind}`)}</span></span></Link>
-            </CommandItem>)}
-          </CommandGroup>}
-          {apps.length > 0 && <CommandGroup heading={wanted ? t("phoneSearchApps") : t("phoneSuggested")} data-search-group="apps" className="p-0">
-            {apps.map((app) => <CommandItem key={app.id} value={`app-${app.id}`} asChild onSelect={() => { done(false); router.push(app.href!); }} className={rowClass}>
-              <Link href={app.href!} onClick={() => done(false)} aria-current={app.active ? "page" : undefined}><AppTile app={app} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(`phoneApps.${app.label}` as never)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t("phoneSearchApplication")}</span></span>
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-count)]" /></Link>
-            </CommandItem>)}
-          </CommandGroup>}
-          {pages.length > 0 && <CommandGroup heading={t("phoneSearchPages")} data-search-group="pages" className="p-0">
-            {pages.map(({ id: page, href, label, icon: Icon, active, group }) => <CommandItem key={page} value={`page-${page}`} asChild onSelect={() => { done(false); router.push(href); }} className={rowClass}>
-              <Link href={href} onClick={() => done(false)} aria-current={active ? "page" : undefined}><AppTile app={{ icon: Icon, tone: "slate" }} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group)}</span></span></Link>
-            </CommandItem>)}
-          </CommandGroup>}
+          <SearchResults results={results} done={() => done(false)} />
         </CommandList>
       </Command>
-      {empty && <div role="status"><EmptyState icon={Search} size="compact" title={t("phoneSearchNoMatch")} /></div>}
+      {results.empty && <div role="status"><EmptyState icon={Search} size="compact" title={t("phoneSearchNoMatch")} /></div>}
     </PhoneSheetContent>
   </PhoneSheet>;
 }
