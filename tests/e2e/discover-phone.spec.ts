@@ -178,6 +178,17 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await expect(search.locator('a[href^="/account/churches"], a[href^="/account/serving"]')).toHaveCount(0);
     await page.keyboard.press("Escape");
 
+    // Desktop keeps the same rules: listings only in Discover, and Home offers the way to a church.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/discover");
+    await expect(page.locator("[data-discover-desktop]")).toBeVisible();
+    await expect(page.locator('main a[href^="/account/churches"], main a[href^="/account/serving"]')).toHaveCount(0);
+    await page.screenshot({ path: `${dir}/discover-desktop-1440.png` });
+    await page.goto("/account/welcome");
+    await expect(page.getByRole("link", { name: "Find a church" }).filter({ visible: true })).toHaveAttribute("href", "/account/churches");
+    await page.screenshot({ path: `${dir}/home-desktop-1440.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+
     // A visitor sees the public sections only.
     const anon = await context.newPage();
     await anon.goto("/discover");
