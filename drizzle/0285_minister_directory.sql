@@ -47,6 +47,10 @@ DECLARE relation text; definition text; patched text;
   reading constant text := $r$current_setting('app.minister_directory_read', true) = 'on'$r$;
   staffing constant text := $r$current_setting('app.minister_directory_staff', true) = 'on'$r$;
   actor constant text := $a$nullif(current_setting('app.user_id', true), '')$a$;
+  -- The account deletion's own token, as the other erase policies test it (0136): 'app.account_erase' holds a random token, never 'on'.
+  live constant text := $l$(pg_catalog.current_setting('app.account_erase', true) <> '' AND EXISTS (SELECT 1 FROM public.account_erase_grants g
+      WHERE g.token::text = pg_catalog.current_setting('app.account_erase', true) AND g.user_id = nullif(pg_catalog.current_setting('app.user_id', true), '')
+        AND g.created_at = pg_catalog.now()))$l$;
 BEGIN
   FOREACH relation IN ARRAY ARRAY['minister_shortlists', 'minister_reports'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', relation);
@@ -63,7 +67,10 @@ BEGIN
   EXECUTE format('CREATE POLICY directory_workspace ON public.workspaces FOR SELECT TO %I USING (%s AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user, reading);
   EXECUTE format('CREATE POLICY directory_profile ON public.ministry_profiles FOR SELECT TO %I USING (%s AND published AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user, reading);
   EXECUTE format('CREATE POLICY directory_name ON public.ministry_profile_fields FOR SELECT TO %I USING (%s AND visibility = ''public'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user, reading);
-  EXECUTE format('CREATE POLICY shortlist_owner ON public.minister_shortlists TO %I USING (%s OR %s = ''on'') WITH CHECK (%s)', current_user, reading, $e$current_setting('app.account_erase', true)$e$, reading);
+  EXECUTE format('CREATE POLICY shortlist_owner ON public.minister_shortlists TO %I USING (%s) WITH CHECK (%s)', current_user, reading, reading);
+  -- Deletion detaches the person from what they shortlisted; the entry stays the ministry's. The detached row is visible to the same token only.
+  EXECUTE format('CREATE POLICY shortlist_erase ON public.minister_shortlists TO %I USING (%s AND (added_by = %s OR added_by IS NULL)) WITH CHECK (%s AND added_by IS NULL)',
+    current_user, live, actor, live);
   EXECUTE format('CREATE POLICY report_reader ON public.minister_reports TO %I USING (%s OR %s OR reporter_id = %s) WITH CHECK (%s OR %s)', current_user, reading, staffing, actor, reading, staffing);
   EXECUTE format($p$CREATE POLICY report_retention ON public.minister_reports TO %I
     USING (session_user = 'harvest_worker' AND current_setting('app.retention_jobs', true) = 'on') WITH CHECK (false)$p$, current_user);
@@ -80,6 +87,23 @@ BEGIN
   IF definition = patched THEN RAISE EXCEPTION 'missing minister reports deletion anchor'; END IF;
   EXECUTE patched;
 END $$;
+--> statement-breakpoint
+-- A profile with a report staff have not decided is emptied and hidden instead of deleted (as a taken-down one is), so deleting and listing
+-- again does not clear the reports. The function answers only about the caller's own profile.
+CREATE FUNCTION public.minister_report_open(p_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); prior text := current_setting('app.minister_directory_staff', true); found_one boolean;
+BEGIN
+  PERFORM set_config('app.minister_directory_staff', 'on', true);
+  found_one := EXISTS (SELECT FROM public.minister_profiles m JOIN public.minister_reports r ON r.minister_id = m.id
+    WHERE m.id = p_id AND m.user_id = actor AND r.resolved_at IS NULL);
+  PERFORM set_config('app.minister_directory_staff', coalesce(prior, ''), true);
+  RETURN found_one;
+END $$;
+REVOKE ALL ON FUNCTION public.minister_report_open(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.minister_report_open(uuid) TO harvest_app;
+DROP POLICY keep_takedown ON public.minister_profiles;
+CREATE POLICY keep_takedown ON public.minister_profiles AS RESTRICTIVE FOR DELETE TO harvest_app USING (suspended_at IS NULL AND NOT public.minister_report_open(id));
 --> statement-breakpoint
 -- What one viewer may see of one profile, or null. Invoker rights: only callable from the definers below, which set the read flag.
 CREATE FUNCTION public.minister_card(p_id uuid, p_church boolean) RETURNS jsonb
@@ -135,7 +159,7 @@ BEGIN
     FROM public.minister_profiles m
     WHERE NOT m.paused AND m.suspended_at IS NULL AND m.adult_confirmed_at IS NOT NULL
       AND (m.visibility = 'public' OR (church AND m.visibility = 'churches'))
-      AND (p_after IS NULL OR (lower(m.display_name), m.id) > (p_after_name, p_after))
+      AND (p_after IS NULL OR (lower(m.display_name), m.id) > (lower(p_after_name), p_after))
       AND (p_filters->>'name' IS NULL OR strpos(lower(m.display_name), lower(p_filters->>'name')) > 0)
       AND (p_filters->>'role' IS NULL OR p_filters->>'role' = ANY (m.roles))
       AND (p_filters->>'skill' IS NULL OR EXISTS (SELECT FROM unnest(m.skills) k WHERE strpos(lower(k), lower(p_filters->>'skill')) > 0))
@@ -187,7 +211,9 @@ DECLARE church boolean; actor text := nullif(current_setting('app.user_id', true
 BEGIN
   IF p_tenant IS NULL OR p_id IS NULL OR p_on IS NULL THEN RETURN false; END IF;
   church := public.minister_viewer(p_tenant);
-  IF church IS NOT NULL THEN
+  -- Changing the shortlist needs more than looking at it: a viewer role may not.
+  IF church IS NOT NULL AND EXISTS (SELECT FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor
+      AND public.access_role(p_tenant, actor, 'crm', m.role_id) IN ('owner', 'admin', 'member')) THEN
     IF NOT p_on THEN
       DELETE FROM public.minister_shortlists WHERE tenant_id = p_tenant AND minister_id = p_id;
       done := true;

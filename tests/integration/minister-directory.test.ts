@@ -6,14 +6,14 @@ import { blankMinisterProfile, dayAfter, type MinisterProfileInput } from "../..
 import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
 import { saveMinistryProfile } from "../../src/server/ministry-profile";
 import { directoryMinister, ministerPhoto, reportMinister, searchMinisters, shortlistMinister, type Viewer } from "../../src/server/minister-directory";
-import { saveMinisterProfile } from "../../src/server/minister-profile";
+import { removeMinisterProfile, saveMinisterProfile } from "../../src/server/minister-profile";
 import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { staffDecideMinister, staffMinisterReports } from "../../src/server/platform/minister-directory";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 
-const staff = "md-staff", person = "md-person", pastor = "md-pastor", member = "md-member", viewer = "md-viewer", other = "md-other";
+const staff = "md-staff", person = "md-person", pastor = "md-pastor", member = "md-member", viewer = "md-viewer", other = "md-other", looker = "md-looker";
 const today = new Date().toISOString().slice(0, 10);
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let church: string, unverified: string, nonprofit: string;
@@ -37,12 +37,13 @@ const names = async (who: Viewer, filters: Record<string, string> = {}) => (awai
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
-  await f.db.insert(users).values([staff, pastor, member, viewer, other].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  await f.db.insert(users).values([staff, pastor, member, viewer, other, looker].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);
   church = await ministry(pastor, "church", true);
   unverified = await ministry(other, "church", false);
   nonprofit = await ministry(viewer, "ministry_nonprofit", true);
   await putMember(f.db, pastor, church, `${member}@example.invalid`, "member");
+  await putMember(f.db, pastor, church, `${looker}@example.invalid`, "viewer");
   await add("public", listing("Public Person", { languages: ["ro"], skills: ["Youth work"], country: "RO", region: "North", travel: true }));
   await add("churchonly", listing("Church Only", { visibility: "churches", online: true }));
   await add("hidden", listing("Hidden Person", { visibility: "hidden" }));
@@ -116,6 +117,27 @@ it("keeps each ministry's shortlist private and drops a profile that hides", asy
   expect(await names(mine, { shortlisted: "1" })).toEqual(["Public Person"]);
 });
 
+it("refuses a viewer role a change to the shortlist, in the app and in the database", async () => {
+  for (const on of [false, true]) {
+    const tried = await withUser(f.db, looker, (tx) => tx.execute<{ ok: boolean }>(sql`select public.minister_shortlist_set(${church}::uuid, ${ids.public}::uuid, ${on}) as ok`));
+    expect(tried.rows[0].ok).toBe(false);
+  }
+  await expect(shortlistMinister(f.db, { userId: looker, tenantId: church }, ids.stale, { shortlisted: true })).rejects.toMatchObject({ status: 403 });
+});
+
+it("keeps a reported profile until staff decide: removing it only empties and hides it", async () => {
+  await add("reported", listing("Reported Person"));
+  await reportMinister(f.db, anyone, ids.reported, { reason: "false_information" });
+  await removeMinisterProfile(f.db, "md-reported");
+  const rows = (await f.admin.query("select display_name, visibility from minister_profiles where id = $1", [ids.reported])).rows;
+  expect(rows).toEqual([{ display_name: "", visibility: "hidden" }]);
+  expect((await f.admin.query("select count(*)::int as n from minister_reports where minister_id = $1", [ids.reported])).rows[0].n).toBe(1);
+  // Once staff have decided, removing really removes.
+  await staffDecideMinister(f.db, staff, ids.reported, { suspended: false });
+  await removeMinisterProfile(f.db, "md-reported");
+  expect((await f.admin.query("select count(*)::int as n from minister_profiles where id = $1", [ids.reported])).rows[0].n).toBe(0);
+});
+
 it("takes reports once each, and lets only staff take a profile down", async () => {
   await reportMinister(f.db, anyone, ids.public, { reason: "impersonation", note: "Not them" });
   await reportMinister(f.db, anyone, ids.public, { reason: "other" });
@@ -139,11 +161,14 @@ it("exports a person's reports, removes them with the account, and retention dro
   const exported = await withUser(f.db, person, (tx) => tx.execute<{ data: unknown }>(sql`select public.account_export() as data`));
   expect(JSON.stringify(exported.rows)).toContain("Not them");
   await reportMinister(f.db, { userId: member }, ids.public, { reason: "safety" });
+  await shortlistMinister(f.db, { userId: member, tenantId: church }, ids.stale, { shortlisted: true });
   await f.admin.query("update minister_reports set resolved_at = now() - interval '181 days' where reporter_id = $1", [person]);
   await f.workerPool.query("select public.retention_run_rule('minister_reports')");
   expect((await f.admin.query("select reporter_id from minister_reports")).rows).toEqual([{ reporter_id: member }]);
   await withUser(f.db, member, (tx) => tx.execute(sql`select public.account_delete('DELETE')`));
   expect((await f.admin.query("select count(*)::int as n from minister_reports")).rows[0].n).toBe(0);
+  // The church keeps what it shortlisted; the person who added it is gone from the entry.
+  expect((await f.admin.query("select added_by from minister_shortlists where tenant_id = $1 and minister_id = $2", [church, ids.stale])).rows).toEqual([{ added_by: null }]);
 });
 
 it("is closed in production", async () => {

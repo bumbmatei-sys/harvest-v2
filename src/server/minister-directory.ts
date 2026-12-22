@@ -26,7 +26,7 @@ const profileId = (raw: string) => { const id = z.uuid().safeParse(raw); if (!id
 export async function searchMinisters(db: Database, viewer: Viewer, raw: unknown) {
   const { after, afterName, ...filters } = ministerFilters.parse(raw);
   const rows = await as(db, viewer, async (tx, tenant) => (await tx.execute<{ items: MinisterListing[] | null }>(
-    sql`select public.minister_search(${tenant}::uuid, ${JSON.stringify(filters)}::jsonb, ${afterName?.toLowerCase() ?? null}, ${after ?? null}::uuid) as items`)).rows[0].items);
+    sql`select public.minister_search(${tenant}::uuid, ${JSON.stringify(filters)}::jsonb, ${afterName ?? null}, ${after ?? null}::uuid) as items`)).rows[0].items);
   if (!rows) throw missing();
   const items = rows.slice(0, pageSize), last = items.at(-1);
   return { items, next: rows.length > pageSize && last ? { after: last.id, afterName: last.displayName } : null };
