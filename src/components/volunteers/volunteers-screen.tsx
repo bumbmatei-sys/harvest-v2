@@ -102,7 +102,8 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
         <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} className="h-11" /></InputGroup></div>}
     <div {...phoneListSlot("chips")} className="min-w-0 [[data-unified-phone]_&]:max-lg:hidden" data-volunteers-tabs=""><PillRow id="volunteers" label={t("tabsLabel")} items={pills} className="w-fit max-w-full" /></div>
 
-    <div className="flex flex-wrap items-center justify-between gap-2">
+    {/* Unified phone: the header band reaches 12px below the search, so what follows starts 16px below the band. */}
+    <div className="flex flex-wrap items-center justify-between gap-2 [[data-unified-phone]_&]:max-lg:pt-7">
       {stepper}
       {searchable && <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
         <InputGroup className="w-56"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
@@ -115,8 +116,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
 
     {tab === "rota" && <RotaView context={context} days={slotsByDay(shown)} view={view} from={range.from} filtered={Boolean(query.trim())} onClearSearch={() => setQuery("")}
       onCreate={manage ? () => setCreating("shift") : undefined} onEdit={setEditing} />}
-    {/* Teams has no chips or count row under the phone search, so it keeps its own distance from the header. */}
-    {tab === "teams" && <div className="min-w-0 [[data-unified-phone]_&]:max-lg:pt-4"><TeamsView context={context} query={query} onClearSearch={() => setQuery("")} onCreate={manage ? () => setCreating("role") : undefined} /></div>}
+    {tab === "teams" && <TeamsView context={context} query={query} onClearSearch={() => setQuery("")} onCreate={manage ? () => setCreating("role") : undefined} />}
     {tab === "requests" && manage && <RequestsView context={context} />}
     {tab === "availability" && <AvailabilityView context={context} month={range.from} />}
 

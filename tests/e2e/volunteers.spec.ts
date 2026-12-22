@@ -19,6 +19,12 @@ const dir = process.env.VOL_SHOTS ?? "test-results/vol-shots";
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("main [data-volunteers-tabs] a"); return !!field && Object.keys(field).some((key) => key.startsWith("__react")); });
 
+/** The gap between the unified phone's search field and what follows it (the header band takes the first 12px). */
+const belowSearch = async (page: Page, selector: string) => {
+  const field = (await page.locator('[data-phone-list-head] [data-phone-slot="lead"]').boundingBox())!, next = (await page.locator(selector).boundingBox())!;
+  return next.y - (field.y + field.height);
+};
+
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
   await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
@@ -253,6 +259,7 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
       expect(await phone.locator("[data-volunteers-tabs] a").evaluateAll((pills) => pills.filter((pill) => { const r = pill.getBoundingClientRect(), list = pill.closest("ul")!.getBoundingClientRect(); return r.left < list.left - 0.5 || r.right > list.right + 0.5 || pill.scrollWidth > pill.clientWidth + 1; }).map((pill) => pill.textContent)), `${width} truncated pills`).toEqual([]);
       expect(await phoneListOrderProblems(phone), `${width} list order`).toEqual([]);
     }
+    if (unifiedNavOn) expect(await belowSearch(phone, "[data-volunteers-period]"), `${width} week row below the search band`).toBeGreaterThanOrEqual(27);
     await audit(phone, `vol-${width}-rota`, true, width === 360 ? ["light"] : ["light", "dark"]);
   }
   await phone.setViewportSize({ width: 390, height: 844 });
@@ -273,6 +280,7 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
     await phone.goto(`${base}?tab=${tab}&day=${day}`);
     await hydrated(phone);
     await audit(phone, `vol-390-${tab}`, true);
+    if (unifiedNavOn && tab === "teams") expect(await belowSearch(phone, "[data-teams]"), "teams list below the search band").toBeGreaterThanOrEqual(27);
     if (tab === "teams") for (const mode of ["light", "dark"] as const) { await scheme(phone, mode); await phone.screenshot({ path: `audit-shots/volunteers-teams-390-${mode}.png` }); }
   }
   await phone.context().close();
@@ -309,6 +317,11 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await expect(teamSheet.locator("[data-team-project]")).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/${campaignId}?tab=team`);
   await expect(teamSheet.locator("[data-team-add]")).toHaveCount(0);
   await expect(teamSheet.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
+  await expect(teamSheet.getByRole("link", { name: "Open project" })).toBeVisible();
+  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `audit-shots/volunteers-project-team-1280-${mode}.png` }); }
+  await scheme(page, "light");
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `audit-shots/volunteers-project-team-390-${mode}.png` }); }
   await page.keyboard.press("Escape");
 
   // A viewer: no menu entry, the neutral access state and a refused change.
