@@ -279,6 +279,22 @@ test("finance on a wide screen: income and no project still shows the balance an
   const [overview, categories] = await page.locator("[data-ledger-charts] > div").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect));
   expect(categories.top).toBeGreaterThanOrEqual(overview.bottom);
   await audit(page, "finance-1024", false);
+  // At 1200 and 1280 a long name and a five-figure amount are read whole: nothing sticks out of the categories card.
+  expect((await post(page, `/api/workspaces/${tenant}/giving/ledger/expenses`, { amountCents: "1234567", currency: "EUR", date: "2026-11-22", category: "Conference accommodation and volunteer equipment" }, { "Idempotency-Key": randomUUID() })).ok()).toBe(true);
+  for (const width of [1200, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.reload();
+    const card = page.getByTestId("report-card-ledger-categories");
+    await expect(card).toContainText("€12,345.67");
+    await expect.poll(() => card.evaluate((node) => { const box = node.getBoundingClientRect();
+      return [...node.querySelectorAll("th, td, svg text")].filter((part) => { const own = part.getBoundingClientRect(), edge = part.closest("svg")?.getBoundingClientRect() ?? box;
+        return own.width > 0 && (own.left < edge.left - 0.5 || own.right > edge.right + 0.5); }).length; })).toBe(0);
+    await audit(page, `finance-long-category-${width}`, false);
+  }
+  // The export and the search use the readable name too.
+  const ledger = `/api/workspaces/${tenant}/giving/ledger`;
+  expect(await (await page.request.get(`${ledger}/export`)).text()).toContain("Travel and transport");
+  expect((await (await page.request.get(`${ledger}?q=travel%20and`)).json()).count).toBe(1);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("[data-ledger-phone]")).toContainText("Travel and transport");
   await expect(page.locator("#main-content")).not.toContainText("travel_transport");

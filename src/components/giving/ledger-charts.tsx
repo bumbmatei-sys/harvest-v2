@@ -52,9 +52,10 @@ export function LedgerCharts({ aggregates, total, currencies, ranged, onCurrency
     </Select>
   ) : undefined;
   const period = t(ranged ? "charts.selectedPeriod" : "charts.lastYear");
+  // The cards sit side by side only when this area, not the screen, is wide enough for the categories to be read.
   return (
-    <div className="grid gap-4 min-[1200px]:grid-cols-3" data-ledger-charts="">
-      <div className="min-w-0 min-[1200px]:col-span-2">
+    <div className="@container/ledger"><div className="grid gap-4 @[1040px]/ledger:grid-cols-3" data-ledger-charts="">
+      <div className="min-w-0 @[1040px]/ledger:col-span-2">
         <ReportTrendCard id="ledger-months" title={t("charts.overview")} description={currencies.length > 1 ? period : t("charts.periodIn", { period, currency: total.currency })}
           caption={t("charts.monthsCaption", { currency: total.currency })} dayHeader={t("charts.month")} points={points} period="month" variant="area" format={money} action={select}
           series={[{ key: "income", label: t("totals.income"), color: incomeColor }, { key: "expenses", label: t("totals.expenses"), color: expenseColor }]}>
@@ -62,12 +63,12 @@ export function LedgerCharts({ aggregates, total, currencies, ranged, onCurrency
         </ReportTrendCard>
       </div>
       <div className="min-w-0">
-        <ReportBarsCard id="ledger-categories" title={t("charts.byCategory")} description={t("charts.inCurrency", { currency: total.currency })}
+        <ReportBarsCard wrapLabels id="ledger-categories" title={t("charts.byCategory")} description={t("charts.inCurrency", { currency: total.currency })}
           caption={t("charts.categoriesCaption", { currency: total.currency })} keyHeader={t("charts.category")} rows={bars} format={money}
           series={[{ key: "expenses", label: t("totals.expenses"), color: expenseColor }]}
           empty={<Empty className="p-4 md:p-6" data-ledger-no-expenses=""><EmptyHeader><EmptyTitle>{t("charts.noExpenses")}</EmptyTitle></EmptyHeader></Empty>} />
       </div>
-    </div>
+    </div></div>
   );
 }
 

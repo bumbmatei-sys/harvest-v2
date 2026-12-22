@@ -54,13 +54,13 @@ export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; t
  * The kit card's divided row of figures above the chart (two columns, four from `lg`), shared by the Home giving card and the ledger overview.
  * Extra `data-*` attributes go on the list.
  */
-export function TrendFigures({ stats, fourFrom = "lg", ...data }: { stats: readonly { label: string; value: string }[]; /** Where the four figures share one row: `wide` (1200px) beside a sidebar, where four of them would collide. */ fourFrom?: "lg" | "wide" } & { [key: `data-${string}`]: string }) {
-  return (
-    <dl className={cn("grid grid-cols-2 gap-y-4 border-b pb-4", fourFrom === "lg" ? "lg:grid-cols-4" : "min-[1200px]:grid-cols-4")} {...data}>
+export function TrendFigures({ stats, fourFrom = "lg", ...data }: { stats: readonly { label: string; value: string }[]; /** Where the four figures share one row: `wide` goes by the card's own width, so beside a sidebar or in a frame they never collide. */ fourFrom?: "lg" | "wide" } & { [key: `data-${string}`]: string }) {
+  const list = (
+    <dl className={cn("grid grid-cols-2 gap-y-4 border-b pb-4", fourFrom === "lg" ? "lg:grid-cols-4" : "@[48rem]/figures:grid-cols-4")} {...data}>
       {stats.map((stat) => (
         <div
           key={stat.label}
-          className={cn("space-y-1 border-l px-3 odd:border-l-0 odd:pl-0", fourFrom === "lg" ? "lg:nth-3:border-l lg:nth-3:pl-3" : "min-[1200px]:nth-3:border-l min-[1200px]:nth-3:pl-3")}
+          className={cn("space-y-1 border-l px-3 odd:border-l-0 odd:pl-0", fourFrom === "lg" ? "lg:nth-3:border-l lg:nth-3:pl-3" : "@[48rem]/figures:nth-3:border-l @[48rem]/figures:nth-3:pl-3")}
         >
           <dt className="text-muted-foreground text-xs">{stat.label}</dt>
           <dd className="text-xl font-semibold tracking-tight tabular-nums">
@@ -70,4 +70,5 @@ export function TrendFigures({ stats, fourFrom = "lg", ...data }: { stats: reado
       ))}
     </dl>
   );
+  return fourFrom === "wide" ? <div className="@container/figures">{list}</div> : list;
 }
