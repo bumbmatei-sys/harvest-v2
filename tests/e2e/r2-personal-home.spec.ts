@@ -70,6 +70,9 @@ test("personal Home body: verse save, favorites, learning, communities with unre
     videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
   expect((await member.request.post("/api/discover/saves", { headers: { origin }, data: { type: "course", id: created.id } })).ok()).toBe(true);
 
+  // A pinned prayer shows in Recently saved, and opens itself.
+  const prayer = await (await member.request.post("/api/account/prayers", { headers: { origin }, data: { action: "create", title: "Synthetic pinned prayer", body: "" } })).json() as { id: string };
+  expect((await member.request.post("/api/account/pins", { headers: { origin }, data: { itemType: "prayer", itemId: prayer.id } })).ok()).toBe(true);
   await member.goto("/account/welcome");
   const body = member.locator("[data-personal-home-body]");
   await expect(body).toBeVisible();
@@ -97,6 +100,9 @@ test("personal Home body: verse save, favorites, learning, communities with unre
   const communities = body.locator('[data-home-group="myCommunities"]');
   await expect(communities.getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
   await expect(communities).toContainText(/\d+ new/);
+  // Two members here: a count of 1 to 4 stays hidden.
+  await expect(communities).not.toContainText(/\d+ members/);
+  await expect(body.locator('[data-home-group="recentlySaved"]').getByRole("link", { name: /Synthetic pinned prayer/ })).toHaveAttribute("href", `/account/prayer?open=${prayer.id}`);
   await expect(body.locator("[data-home-event]")).toContainText("Sunday gathering");
   await expect(body.locator('[data-home-group="recentlySaved"]')).toContainText("Walking with God");
   // A group folds and opens again.
