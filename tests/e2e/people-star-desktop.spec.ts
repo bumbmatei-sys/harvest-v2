@@ -13,23 +13,23 @@ test("a person is starred from the desktop table and record", async ({ page }) =
   for (const name of ["Ana Dumitru", "Caleb Vasile"]) expect((await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers: { origin }, data: { name } })).ok()).toBe(true);
   await page.goto(`/workspaces/${tenant}/crm/people`);
   const table = page.getByRole("grid");
-  // The star takes its own keys: Enter sets it and stays on the list (it does not open the record).
-  const reloaded = () => page.waitForResponse((response) => response.url().includes("/crm/people") && response.request().headers()["rsc"] === "1").then((response) => response.finished());
-  let refreshed = reloaded();
-  await table.getByRole("button", { name: "Star Ana Dumitru" }).press("Enter");
-  const star = table.getByRole("button", { name: "Remove star from Ana Dumitru" });
+  // The star takes its own keys: Enter sets it and stays on the list (it does not open the record). Each press is proved by what a person
+  // sees after a reload, not by the page's background refresh (a production build also prefetches this list, so that request cannot be told apart).
+  const star = table.getByRole("button", { name: "Remove star from Ana Dumitru" }), unstarred = table.getByRole("button", { name: "Star Ana Dumitru" });
+  async function press(button: ReturnType<typeof table.getByRole>, key: "Enter" | "Space") {
+    const saved = page.waitForResponse((response) => response.url().endsWith("/star") && response.request().method() === "PUT");
+    await button.press(key);
+    expect((await saved).ok()).toBe(true);
+    await expect(page).toHaveURL(/\/crm\/people$/);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+  }
+  await press(unstarred, "Enter");
   await expect(star).toHaveAttribute("aria-pressed", "true");
-  await refreshed;
-  await expect(page).toHaveURL(/\/crm\/people$/);
-  refreshed = reloaded();
-  await star.press("Space");
-  await expect(table.getByRole("button", { name: "Star Ana Dumitru" })).toBeEnabled();
-  await refreshed;
-  refreshed = reloaded();
-  await table.getByRole("button", { name: "Star Ana Dumitru" }).press("Enter");
-  await expect(star).toBeEnabled();
-  // The page reloads its rows after a star; filtering before that would be undone by it.
-  await refreshed;
+  await press(star, "Space");
+  await expect(unstarred).toHaveAttribute("aria-pressed", "false");
+  await press(unstarred, "Enter");
+  await expect(star).toHaveAttribute("aria-pressed", "true");
   // The side pane button beside it keeps its keys too.
   await table.getByRole("row", { name: /Caleb Vasile/ }).locator("[data-side-pane-open]").press("Enter");
   await expect(page.locator("[data-side-pane]")).toContainText("Caleb Vasile");
