@@ -40,7 +40,11 @@ export async function setChurchDirectoryOptIn(db: Database, user: string, rawTen
   const { optedIn } = optInInput.parse(input);
   const { rows: [row] } = await withUser(db, user, tx => tx.execute<{ allowed: boolean }>(
     sql`select public.church_directory_opt_in(${tenant}::uuid, ${optedIn}) as allowed`,
-  ));
+  )).catch((error: { cause?: { constraint?: string } }) => {
+    // 0300: an unlisted link-in-bio page is in no directory.
+    if (error.cause?.constraint === "directory_page_unlisted") throw new AccessError(409, message("Errors.checkTheSuppliedDetails"), { reason: "page_unlisted" });
+    throw error;
+  });
   if (!row.allowed) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
   return { optedIn };
 }

@@ -30,7 +30,7 @@ const code = (error: unknown): string | undefined => {
 };
 
 export type BioOwnerView = {
-  id: string; handle: string; handleLocked: boolean; status: "draft" | "published"; version: number; draft: BioDefinition; photoFileId: string | null; coverFileId: string | null; publishedAt: string | null;
+  id: string; handle: string; visibility: "public" | "unlisted"; handleLocked: boolean; status: "draft" | "published"; version: number; draft: BioDefinition; photoFileId: string | null; coverFileId: string | null; publishedAt: string | null;
   /** The draft differs from what visitors see. */
   unpublishedChanges: boolean;
   /** "Message me" can be offered only where the synthetic message mode is on. */
@@ -66,9 +66,26 @@ async function project(tx: Transaction, row: typeof bioPages.$inferSelect): Prom
   const [unread] = await tx.select({ n: sql<number>`count(*)::int` }).from(bioMessages).where(and(eq(bioMessages.tenantId, row.tenantId), eq(bioMessages.status, "new"), sql`${bioMessages.expiresAt} > now()`));
   // Older drafts lack the fields added since (tab names, layout, cover switch, photo position, icon style): the schema's defaults fill them in.
   const draft = bioDefinitionSchema.safeParse(row.draft);
-  return { id: row.id, handle: row.handle, handleLocked: row.handleLocked, status: row.status, version: row.version, draft: draft.success ? draft.data : row.draft, photoFileId: row.photoFileId, coverFileId: row.coverFileId, publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+  return { id: row.id, handle: row.handle, visibility: row.visibility, handleLocked: row.handleLocked, status: row.status, version: row.version, draft: draft.success ? draft.data : row.draft, photoFileId: row.photoFileId, coverFileId: row.coverFileId, publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     unpublishedChanges: row.status === "published" && !sameDefinition(row.draft, row.published), messagesAvailable: bioMessagesKey() !== null,
     clicks: Object.fromEntries(counts.map((c) => [c.block, Number(c.clicks)])), pageViews: views.map(({ day, views }) => ({ day, views: suppressSmall(views) })), newMessages: Number(unread?.n ?? 0) };
+}
+
+export type MinistryIdentity = {
+  handle: string; status: "draft" | "published"; visibility: "public" | "unlisted";
+  name: string; bio: string; socials: BioDefinition["socials"]; logoFileId: string | null; coverFileId: string | null;
+};
+/** A ministry's public identity, read from the one place that holds it: the link-in-bio page's header. An uploaded picture wins over the one carried
+ * over from the older ministry profile. A read that creates nothing; null while there is no page. What visitors see is the published copy (getPublicBio). */
+export async function ministryIdentity(db: Database, user: string, workspace: string): Promise<MinistryIdentity | null> {
+  requireLinkInBioEnabled();
+  return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
+    const [row] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
+    if (!row) return null;
+    const parsed = bioDefinitionSchema.safeParse(row.draft), header = parsed.success ? parsed.data : row.draft;
+    return { handle: row.handle, status: row.status, visibility: row.visibility, name: header.name, bio: header.bio, socials: header.socials,
+      logoFileId: row.photoFileId ?? row.profileLogoId, coverFileId: row.coverFileId ?? row.profileCoverId };
+  });
 }
 
 /** The ministry's public handle for Settings rows: a read that creates nothing (no page, no reserved handle, no audit entry). Null while there is no page. */
@@ -187,6 +204,20 @@ export async function transitionBioPage(db: Database, user: string, workspace: s
     });
     const [fresh] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
     return project(tx, fresh);
+  });
+}
+
+const visibilityInput = z.object({ visibility: z.enum(["public", "unlisted"]) }).strict();
+/** Public, or Unlisted: the page still opens by its link, but search engines are told not to index it and no directory lists it (the database
+ * opts the ministry out). Applies at once, to the published page too; Draft is the unpublished state. */
+export async function setBioVisibility(db: Database, user: string, workspace: string, raw: unknown): Promise<BioOwnerView> {
+  requireLinkInBioEnabled();
+  const { visibility } = visibilityInput.parse(raw);
+  return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
+    const [row] = await tx.update(bioPages).set({ visibility, updatedAt: new Date() }).where(eq(bioPages.tenantId, tenantId)).returning();
+    if (!row) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
+    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "bio.visibility", targetId: row.id, metadata: { visibility } });
+    return project(tx, row);
   });
 }
 

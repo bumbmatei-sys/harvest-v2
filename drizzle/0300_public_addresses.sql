@@ -1,0 +1,269 @@
+CREATE TABLE "public_addresses" (
+	"handle" text PRIMARY KEY NOT NULL,
+	"skeleton" text NOT NULL,
+	"tenant_id" uuid,
+	"user_id" text,
+	"bio" boolean DEFAULT false NOT NULL,
+	"blog" boolean DEFAULT false NOT NULL,
+	"locked" boolean DEFAULT false NOT NULL,
+	"web_confirmed_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "public_addresses_owner" CHECK ("public_addresses"."tenant_id" is null or "public_addresses"."user_id" is null)
+);
+--> statement-breakpoint
+ALTER TABLE "bio_pages" ADD COLUMN "visibility" text DEFAULT 'public' NOT NULL;--> statement-breakpoint
+ALTER TABLE "public_addresses" ADD CONSTRAINT "public_addresses_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "public_addresses" ADD CONSTRAINT "public_addresses_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "public_addresses_skeleton_idx" ON "public_addresses" USING btree ("skeleton");--> statement-breakpoint
+CREATE INDEX "public_addresses_tenant_idx" ON "public_addresses" USING btree ("tenant_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "public_addresses_user_uq" ON "public_addresses" USING btree ("user_id");--> statement-breakpoint
+ALTER TABLE "bio_pages" ADD CONSTRAINT "bio_pages_visibility" CHECK ("bio_pages"."visibility" in ('public','unlisted'));--> statement-breakpoint
+GRANT UPDATE (visibility) ON public.bio_pages TO harvest_app;
+--> statement-breakpoint
+-- Only the database writes the registry: the app has no grant, and the definers and triggers below run as the migration owner.
+DO $$ BEGIN
+  ALTER TABLE public.public_addresses ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.public_addresses FORCE ROW LEVEL SECURITY;
+  REVOKE ALL ON public.public_addresses FROM PUBLIC, harvest_app;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_worker') THEN REVOKE ALL ON public.public_addresses FROM harvest_worker; END IF;
+  EXECUTE format('CREATE POLICY address_owner ON public.public_addresses TO %I USING (true) WITH CHECK (true)', current_user);
+END $$;
+--> statement-breakpoint
+-- Characters that read alike are folded: two owners may not hold addresses that differ only in them.
+CREATE FUNCTION public.public_address_skeleton(value text) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$
+  SELECT replace(replace(translate(value, '01-', 'ol'), 'rn', 'm'), 'vv', 'w')
+$$;
+--> statement-breakpoint
+-- Null when this owner may have the address, else why not. Names that could pass for Harvest or for its staff are never given out.
+CREATE FUNCTION public.public_address_problem(p_handle text, p_tenant uuid, p_user text) RETURNS text
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE found_row public.public_addresses; folded text := public.public_address_skeleton(p_handle);
+BEGIN
+  IF public.valid_bio_handle(p_handle) IS NOT TRUE THEN RETURN 'invalid'; END IF;
+  SELECT * INTO found_row FROM public.public_addresses WHERE handle = p_handle;
+  IF FOUND THEN
+    IF (found_row.tenant_id, found_row.user_id) IS NOT DISTINCT FROM (p_tenant, p_user) THEN RETURN NULL; END IF;
+    RETURN 'taken';
+  END IF;
+  IF EXISTS (SELECT FROM unnest(ARRAY['abuse','billing','donate','giving','harvest-official','harvest-staff','harvest-support','harvest-team',
+      'harvestapp','harvestos','legal','moderator','official','payments','privacy','root','security','staff','system','team','theharvest',
+      'theharvestos','verified','verify']) AS protected(name) WHERE public.public_address_skeleton(protected.name) = folded) THEN RETURN 'reserved'; END IF;
+  IF EXISTS (SELECT FROM public.public_addresses WHERE skeleton = folded AND (tenant_id, user_id) IS DISTINCT FROM (p_tenant, p_user)) THEN RETURN 'similar'; END IF;
+  RETURN NULL;
+END $$;
+--> statement-breakpoint
+CREATE FUNCTION public.public_address_claim(p_handle text, p_tenant uuid, p_user text, p_bio boolean, p_blog boolean) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  -- Two owners claiming look-alike addresses at once wait for each other here.
+  PERFORM pg_advisory_xact_lock(hashtextextended('public_address:' || public.public_address_skeleton(p_handle), 0));
+  IF public.public_address_problem(p_handle, p_tenant, p_user) IN ('taken', 'similar', 'reserved') THEN
+    RAISE EXCEPTION 'public address is not available' USING ERRCODE = '23505', CONSTRAINT = 'public_address_taken';
+  END IF;
+  INSERT INTO public.public_addresses AS a (handle, skeleton, tenant_id, user_id, bio, blog)
+  VALUES (p_handle, public.public_address_skeleton(p_handle), p_tenant, p_user, p_bio, p_blog)
+  ON CONFLICT (handle) DO UPDATE SET bio = a.bio OR excluded.bio, blog = a.blog OR excluded.blog;
+END $$;
+--> statement-breakpoint
+CREATE FUNCTION public.public_address_release(p_handle text, p_bio boolean, p_blog boolean) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  UPDATE public.public_addresses SET bio = bio AND NOT p_bio, blog = blog AND NOT p_blog WHERE handle = p_handle AND user_id IS NULL;
+  DELETE FROM public.public_addresses WHERE handle = p_handle AND user_id IS NULL AND tenant_id IS NOT NULL AND NOT bio AND NOT blog;
+END $$;
+REVOKE ALL ON FUNCTION public.public_address_problem(text, uuid, text), public.public_address_claim(text, uuid, text, boolean, boolean),
+  public.public_address_release(text, boolean, boolean) FROM PUBLIC, harvest_app;
+--> statement-breakpoint
+-- A page deleted after its address was published keeps the address: links already shared must not start opening someone else's page.
+CREATE FUNCTION public.address_of_bio_page() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF NOT OLD.handle_locked THEN PERFORM public.public_address_release(OLD.handle, true, false); END IF;
+    RETURN OLD;
+  END IF;
+  IF TG_OP = 'UPDATE' THEN PERFORM public.public_address_release(OLD.handle, true, false); END IF;
+  PERFORM public.public_address_claim(NEW.handle, NEW.tenant_id, NULL, true, false);
+  RETURN NEW;
+END $$;
+CREATE TRIGGER public_address_insert_delete AFTER INSERT OR DELETE ON public.bio_pages FOR EACH ROW EXECUTE FUNCTION public.address_of_bio_page();
+CREATE TRIGGER public_address_change AFTER UPDATE OF handle ON public.bio_pages FOR EACH ROW
+  WHEN (OLD.handle IS DISTINCT FROM NEW.handle) EXECUTE FUNCTION public.address_of_bio_page();
+--> statement-breakpoint
+CREATE FUNCTION public.address_of_blog() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.first_published_at IS NULL THEN PERFORM public.public_address_release(OLD.handle, false, true); END IF;
+    RETURN OLD;
+  END IF;
+  IF TG_OP = 'UPDATE' THEN PERFORM public.public_address_release(OLD.handle, false, true); END IF;
+  PERFORM public.public_address_claim(NEW.handle, NEW.tenant_id, NULL, false, true);
+  RETURN NEW;
+END $$;
+CREATE TRIGGER public_address_insert_delete AFTER INSERT OR DELETE ON public.blog_settings FOR EACH ROW EXECUTE FUNCTION public.address_of_blog();
+CREATE TRIGGER public_address_change AFTER UPDATE OF handle ON public.blog_settings FOR EACH ROW
+  WHEN (OLD.handle IS DISTINCT FROM NEW.handle) EXECUTE FUNCTION public.address_of_blog();
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.address_of_bio_page(), public.address_of_blog() FROM PUBLIC, harvest_app;
+--> statement-breakpoint
+-- The existing check, used to save, to check while typing and to suggest a free address, now asks the registry too.
+CREATE OR REPLACE FUNCTION public.bio_handle_taken_scoped(p_handle text, p_tenant uuid) RETURNS boolean
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF public.valid_bio_handle(p_handle) IS NOT TRUE THEN RETURN false; END IF;
+  IF public.public_address_problem(p_handle, p_tenant, NULL) IS NOT NULL THEN RETURN true; END IF;
+  PERFORM set_config('app.bio_handle', p_handle, true);
+  RETURN EXISTS (SELECT FROM public.bio_pages WHERE handle = p_handle AND tenant_id IS DISTINCT FROM p_tenant);
+END $$;
+--> statement-breakpoint
+CREATE FUNCTION public.bio_public_visibility(p_handle text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior jsonb := public.bio_scope_clear(false); result text;
+BEGIN
+  PERFORM set_config('app.bio_handle', p_handle, true);
+  SELECT visibility INTO result FROM public.bio_pages WHERE handle = p_handle AND status = 'published';
+  PERFORM public.bio_scope_restore(prior);
+  RETURN result;
+END $$;
+REVOKE ALL ON FUNCTION public.bio_public_visibility(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.bio_public_visibility(text) TO harvest_app;
+--> statement-breakpoint
+-- An unlisted page is in no directory: opting in is refused, and unlisting a page opts it out.
+CREATE FUNCTION public.directory_refuses_unlisted() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior jsonb := public.bio_scope_clear(true); unlisted boolean;
+BEGIN
+  PERFORM set_config('app.bio_tenant', NEW.tenant_id::text, true);
+  SELECT EXISTS (SELECT FROM public.bio_pages WHERE tenant_id = NEW.tenant_id AND visibility = 'unlisted') INTO unlisted;
+  PERFORM public.bio_scope_restore(prior);
+  IF unlisted THEN RAISE EXCEPTION 'an unlisted page cannot be listed' USING ERRCODE = '23514', CONSTRAINT = 'directory_page_unlisted'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER directory_refuses_unlisted BEFORE INSERT OR UPDATE OF opted_in ON public.church_directory_entries
+  FOR EACH ROW WHEN (NEW.opted_in) EXECUTE FUNCTION public.directory_refuses_unlisted();
+--> statement-breakpoint
+CREATE FUNCTION public.unlisted_leaves_directory() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior text := current_setting('app.access_tenant', true);
+BEGIN
+  PERFORM set_config('app.access_tenant', NEW.tenant_id::text, true);
+  UPDATE public.church_directory_entries SET opted_in = false WHERE tenant_id = NEW.tenant_id AND opted_in;
+  PERFORM set_config('app.access_tenant', coalesce(prior, ''), true);
+  RETURN NULL;
+END $$;
+CREATE TRIGGER unlisted_leaves_directory AFTER UPDATE OF visibility ON public.bio_pages FOR EACH ROW
+  WHEN (NEW.visibility = 'unlisted') EXECUTE FUNCTION public.unlisted_leaves_directory();
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.directory_refuses_unlisted(), public.unlisted_leaves_directory() FROM PUBLIC, harvest_app;
+--> statement-breakpoint
+-- A person's address. It belongs to the opt-in minister profile (adults only): an account alone has no public page.
+CREATE FUNCTION public.person_address_get() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE result jsonb;
+BEGIN
+  SELECT jsonb_build_object('handle', handle, 'locked', locked, 'webPage', web_confirmed_at IS NOT NULL) INTO result
+    FROM public.public_addresses WHERE user_id = nullif(current_setting('app.user_id', true), '');
+  RETURN coalesce(result, jsonb_build_object('handle', NULL, 'locked', false, 'webPage', false));
+END $$;
+--> statement-breakpoint
+CREATE FUNCTION public.person_address_set(p_handle text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); current_row public.public_addresses; problem text;
+BEGIN
+  IF actor IS NULL OR NOT public.account_lock_present(actor) THEN RETURN 'no_profile'; END IF;
+  PERFORM 1 FROM public.minister_profiles
+    WHERE user_id = actor AND adult_confirmed_at IS NOT NULL AND suspended_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RETURN 'no_profile'; END IF;
+  SELECT * INTO current_row FROM public.public_addresses WHERE user_id = actor FOR UPDATE;
+  IF current_row.handle = p_handle THEN RETURN 'ok'; END IF;
+  IF current_row.locked THEN RETURN 'locked'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('public_address:' || public.public_address_skeleton(p_handle), 0));
+  DELETE FROM public.public_addresses WHERE user_id = actor;
+  problem := public.public_address_problem(p_handle, NULL, actor);
+  IF problem IS NOT NULL THEN RAISE EXCEPTION 'public address is not available' USING ERRCODE = '23505', CONSTRAINT = 'public_address_taken'; END IF;
+  INSERT INTO public.public_addresses (handle, skeleton, user_id) VALUES (p_handle, public.public_address_skeleton(p_handle), actor);
+  RETURN 'ok';
+END $$;
+--> statement-breakpoint
+-- The signed-in ministers directory promised "public" means signed-in people. A page on the open web is more, so it has its own switch, off until
+-- the person turns it on. From then on the address is fixed.
+CREATE FUNCTION public.person_web_page_set(p_on boolean) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), '');
+BEGIN
+  IF actor IS NULL OR p_on IS NULL OR NOT public.account_lock_present(actor) THEN RETURN 'no_profile'; END IF;
+  IF p_on THEN
+    PERFORM 1 FROM public.minister_profiles
+      WHERE user_id = actor AND visibility = 'public' AND adult_confirmed_at IS NOT NULL AND suspended_at IS NULL FOR UPDATE;
+    IF NOT FOUND THEN RETURN 'no_profile'; END IF;
+    UPDATE public.public_addresses SET web_confirmed_at = coalesce(web_confirmed_at, now()), locked = true WHERE user_id = actor;
+    IF NOT FOUND THEN RETURN 'no_address'; END IF;
+  ELSE
+    UPDATE public.public_addresses SET web_confirmed_at = NULL WHERE user_id = actor;
+  END IF;
+  RETURN 'ok';
+END $$;
+--> statement-breakpoint
+-- A profile that stops being public takes the web page down with it: coming back needs the person's confirmation again.
+CREATE FUNCTION public.person_web_page_off() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  UPDATE public.public_addresses SET web_confirmed_at = NULL WHERE user_id = NEW.user_id AND web_confirmed_at IS NOT NULL;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER person_web_page_off AFTER UPDATE OF visibility ON public.minister_profiles FOR EACH ROW
+  WHEN (NEW.visibility <> 'public') EXECUTE FUNCTION public.person_web_page_off();
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.person_web_page_off() FROM PUBLIC, harvest_app;
+--> statement-breakpoint
+-- What a signed-out visitor may read of a person: the fields of the directory card, and only with the web page on and a public, unpaused,
+-- adult profile Harvest has not taken down. Never a user id, an email, a phone or an exact place.
+CREATE FUNCTION public.public_person(p_handle text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior text := current_setting('app.user_id', true); person text; result jsonb;
+BEGIN
+  SELECT user_id INTO person FROM public.public_addresses WHERE handle = p_handle AND user_id IS NOT NULL AND web_confirmed_at IS NOT NULL;
+  IF person IS NULL THEN RETURN NULL; END IF;
+  PERFORM set_config('app.user_id', person, true);
+  SELECT jsonb_build_object('displayName', display_name, 'roles', to_jsonb(roles), 'skills', to_jsonb(skills), 'languages', to_jsonb(languages),
+      'about', about, 'experience', experience, 'country', country, 'region', region, 'travel', travel, 'online', online, 'terms', to_jsonb(terms),
+      'availability', CASE WHEN availability = 'not_accepting' THEN 'not_accepting' WHEN available_until >= current_date THEN availability END,
+      'availableUntil', CASE WHEN availability <> 'not_accepting' AND available_until >= current_date THEN available_until END) INTO result
+    FROM public.minister_profiles
+    WHERE user_id = person AND visibility = 'public' AND NOT paused AND adult_confirmed_at IS NOT NULL AND suspended_at IS NULL;
+  PERFORM set_config('app.user_id', coalesce(prior, ''), true);
+  RETURN result;
+END $$;
+REVOKE ALL ON FUNCTION public.person_address_get(), public.person_address_set(text), public.person_web_page_set(boolean), public.public_person(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.person_address_get(), public.person_address_set(text), public.person_web_page_set(boolean), public.public_person(text) TO harvest_app;
+--> statement-breakpoint
+-- Addresses already in use. Where a blog holds the same address as another ministry's link in bio, the link in bio keeps it.
+CREATE POLICY address_backfill ON public.bio_pages FOR SELECT TO CURRENT_USER USING (true);
+CREATE POLICY address_backfill ON public.blog_settings FOR SELECT TO CURRENT_USER USING (true);
+INSERT INTO public.public_addresses (handle, skeleton, tenant_id, bio)
+  SELECT handle, public.public_address_skeleton(handle), tenant_id, true FROM public.bio_pages;
+INSERT INTO public.public_addresses AS a (handle, skeleton, tenant_id, blog)
+  SELECT handle, public.public_address_skeleton(handle), tenant_id, true FROM public.blog_settings
+  ON CONFLICT (handle) DO UPDATE SET blog = true WHERE a.tenant_id = excluded.tenant_id;
+DROP POLICY address_backfill ON public.bio_pages;
+DROP POLICY address_backfill ON public.blog_settings;
+--> statement-breakpoint
+-- A person's address is in their data export and goes with their account.
+DO $$ DECLARE definition text; patched text; BEGIN
+  definition := pg_get_functiondef('public.account_export()'::regprocedure);
+  patched := replace(definition, $p$SELECT 'personalPins',$p$, $p$SELECT 'publicAddress', coalesce(jsonb_agg(jsonb_build_object('handle', a.handle, 'createdAt', a.created_at, 'webPageSince', a.web_confirmed_at)),'[]') FROM public.public_addresses a WHERE a.user_id = actor
+    UNION ALL SELECT 'personalPins',$p$);
+  IF definition = patched THEN RAISE EXCEPTION 'missing address export anchor'; END IF;
+  EXECUTE patched;
+  definition := pg_get_functiondef('public.account_delete(text)'::regprocedure);
+  patched := replace(definition, 'DELETE FROM public.personal_pins WHERE user_id = actor;', $p$DELETE FROM public.public_addresses WHERE user_id = actor;
+  DELETE FROM public.personal_pins WHERE user_id = actor;$p$);
+  IF definition = patched THEN RAISE EXCEPTION 'missing address deletion anchor'; END IF;
+  EXECUTE patched;
+  -- The account guard of the deletion race (0282), where it is already applied.
+  IF to_regprocedure('public.account_guard_table(regclass,text)') IS NOT NULL THEN
+    EXECUTE $p$SELECT public.account_guard_table('public.public_addresses', 'user_id')$p$;
+  END IF;
+END $$;
