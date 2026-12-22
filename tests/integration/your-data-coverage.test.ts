@@ -15,6 +15,8 @@ const exported = {
     personal_pins: "user_id",
     minister_profiles: "user_id",
     minister_reports: "reporter_id",
+    inquiries: "sender_id",
+    inquiry_blocks: "blocker_user_id blocked_user_id",
     personal_reminders: "user_id",
     note_folders: "user_id",
     personal_prayers: "user_id",

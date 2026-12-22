@@ -63,6 +63,13 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/ministers/[ministerId]/report", method: "POST", ...account, tables: [ministerProfiles],
     prepare: async fixture => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
     verify: text => expect(JSON.parse(text)).toEqual({ reported: true }) },
+  // Contact and invitations (0310). The matrix ministry is not a listed church, and nobody has an invitation; behaviour is in inquiries.test.ts.
+  { path: "/api/account/inquiries", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ received: [], sent: [] }) },
+  { path: "/api/account/inquiries/[inquiryId]", method: "POST", ...account, status: 404,
+    prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" }, body: { action: "accept" } }) },
+  { path: "/api/account/churches/[tenantId]/inquiry", method: "POST", ...account, status: 404,
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" }, body: { purpose: "contact", message: "Hello" } }) },
   { path: "/api/account/prayers", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ prayers: [] }) },
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],

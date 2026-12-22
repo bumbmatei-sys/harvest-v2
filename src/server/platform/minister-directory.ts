@@ -31,6 +31,10 @@ export async function staffMinisterReports(db: Database, user: string) {
   return staff(db, user, async (tx) => ({ items: (await tx.execute<{ v: StaffMinisterReport[] }>(sql`select public.platform_minister_reports() as v`)).rows[0].v }));
 }
 
+export async function staffInquiryReports(db: Database, user: string) {
+  return staff(db, user, async (tx) => ({ items: (await tx.execute<{ v: unknown[] }>(sql`select public.platform_inquiry_reports() as v`)).rows[0].v }));
+}
+
 export async function staffDecideMinister(db: Database, user: string, rawId: string, raw: unknown) {
   const id = z.uuid().safeParse(rawId), body = z.strictObject({ suspended: z.boolean() }).safeParse(raw);
   if (!id.success || !body.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));

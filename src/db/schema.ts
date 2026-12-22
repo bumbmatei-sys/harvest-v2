@@ -6001,3 +6001,51 @@ export const ministerReports = pgTable("minister_reports", {
   check("minister_report_shape", sql`${t.reason} in ('impersonation','false_information','inappropriate','safety','other') and char_length(${t.note}) <= 500`),
   uniqueIndex("minister_reports_one_open").on(t.reporterId, t.ministerId).where(sql`${t.resolvedAt} is null`),
 ]);
+
+/** A message asking for contact or service: to a listed church, or from a verified church to a listed minister (0310). Definer access only. */
+export const inquiries = pgTable("inquiries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  churchId: uuid("church_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  ministerId: uuid("minister_id").references(() => ministerProfiles.id, { onDelete: "cascade" }),
+  senderId: text("sender_id").references(() => users.id, { onDelete: "set null" }),
+  senderTenantId: uuid("sender_tenant_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  senderName: text("sender_name").notNull(),
+  senderEmail: text("sender_email").notNull().default(""),
+  purpose: text("purpose", { enum: ["contact", "visit"] }),
+  role: text("role").notNull().default(""),
+  message: text("message").notNull(),
+  startsOn: date("starts_on"),
+  endsOn: date("ends_on"),
+  online: boolean("online").notNull().default(false),
+  place: text("place").notNull().default(""),
+  status: text("status", { enum: ["sent", "accepted", "declined", "withdrawn"] }).notNull().default("sent"),
+  reply: text("reply").notNull().default(""),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  reportReason: text("report_reason", { enum: ["impersonation", "false_information", "inappropriate", "safety", "other"] }),
+  reportedAt: timestamp("reported_at", { withTimezone: true }),
+}, (t) => [
+  check("inquiry_receiver", sql`(${t.churchId} is null) <> (${t.ministerId} is null)`),
+  check("inquiry_sender", sql`(${t.ministerId} is not null) = (${t.senderTenantId} is not null) and (${t.churchId} is not null) = (${t.purpose} is not null)`),
+  check("inquiry_shape", sql`${t.status} in ('sent','accepted','declined','withdrawn') and char_length(${t.message}) between 1 and 1000 and char_length(${t.reply}) <= 1000 and char_length(${t.role}) <= 80 and char_length(${t.place}) <= 120 and (${t.endsOn} is null or ${t.startsOn} <= ${t.endsOn})`),
+  uniqueIndex("inquiries_one_open_invitation").on(t.senderTenantId, t.ministerId).where(sql`${t.status} = 'sent' and ${t.ministerId} is not null`),
+  uniqueIndex("inquiries_one_open_contact").on(t.senderId, t.churchId).where(sql`${t.status} = 'sent' and ${t.churchId} is not null`),
+  index("inquiries_church").on(t.churchId, t.createdAt),
+  index("inquiries_minister").on(t.ministerId, t.createdAt),
+  index("inquiries_sender").on(t.senderId),
+]);
+
+/** A recipient blocking a sender (0310): a minister blocks a church, a church blocks a person. */
+export const inquiryBlocks = pgTable("inquiry_blocks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  blockerUserId: text("blocker_user_id").references(() => users.id, { onDelete: "cascade" }),
+  blockerTenantId: uuid("blocker_tenant_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  blockedUserId: text("blocked_user_id").references(() => users.id, { onDelete: "cascade" }),
+  blockedTenantId: uuid("blocked_tenant_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("inquiry_block_pair", sql`(${t.blockerUserId} is not null and ${t.blockedTenantId} is not null and ${t.blockerTenantId} is null and ${t.blockedUserId} is null)
+    or (${t.blockerTenantId} is not null and ${t.blockedUserId} is not null and ${t.blockerUserId} is null and ${t.blockedTenantId} is null)`),
+  uniqueIndex("inquiry_blocks_minister").on(t.blockerUserId, t.blockedTenantId),
+  uniqueIndex("inquiry_blocks_church").on(t.blockerTenantId, t.blockedUserId),
+]);

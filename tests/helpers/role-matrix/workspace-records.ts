@@ -136,6 +136,16 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/shortlist", method: "PUT", ...p("contacts:write", 403), tables: [ministerShortlists],
     prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { shortlisted: true } }),
     verify: (text) => expect(JSON.parse(text)).toEqual({ shortlisted: true }) },
+  // Invitations and contact requests (0310): the matrix ministry is not a verified church, so an allowed role is told there is nothing.
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "GET", ...p("contacts:read", 403), status: 404,
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "POST", ...p("contacts:read", 403), status: 404,
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { message: "Come and serve" } }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "DELETE", ...p("contacts:read", 403), status: 404,
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }) },
+  { path: "/api/workspaces/[tenantId]/inquiries", method: "GET", ...p("contacts:read", 403), status: 404 },
+  { path: "/api/workspaces/[tenantId]/inquiries/[inquiryId]", method: "POST", ...p("contacts:read", 403), status: 404,
+    prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" }, body: { action: "accept" } }) },
   // Account
   row("/api/account/delete", "POST", { allSignedIn: true }, 400, { confirm: "wrong" }),
   off("/api/account/donation-receipts", "GET"),
