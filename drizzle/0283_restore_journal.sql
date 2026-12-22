@@ -7,7 +7,9 @@ CREATE TABLE public.restore_journal (
   kind text NOT NULL CONSTRAINT restore_journal_kind CHECK (kind IN ('contact_erased','contact_merged','account_deleted','consent_withdrawn',
     'connect_response_erased','connect_response_withdrawn','referral_withdrawn','referral_erased','contact_restricted','newsletter_list_unsubscribed',
     'newsletter_blocked','community_email_blocked','community_email_off','ministry_member_removed','community_member_removed','community_member_banned',
-    'own_message_deleted','own_note_deleted','own_prayer_deleted')),
+    'own_message_deleted','own_note_deleted','own_prayer_deleted',
+    -- Written by the invitations-to-serve migration (0289) once its tables exist.
+    'serving_ended','invite_blocked')),
   tenant_id uuid,
   scope_id text,
   subject_id text NOT NULL,
