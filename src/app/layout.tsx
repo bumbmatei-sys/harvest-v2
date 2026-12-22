@@ -19,6 +19,7 @@ import { WebVitalsLoader } from "@/components/web-vitals-loader";
 import { appVersion, webVitalsEnabled } from "@/server/web-vitals";
 import { Toaster } from "@/components/ui/sonner";
 import { SignOutConfirmHost } from "@/components/sign-out-confirm";
+import { ThemeRestore } from "@/components/theme-restore";
 import { themeStyles } from "@/lib/theme-registry";
 import { metadataBase } from "@/lib/site-address";
 import "./globals.css";
@@ -44,5 +45,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       if (!(error instanceof AccessError)) console.error("workspace_theme_load_failed");
     }
   }
-  return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider>{children}</MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} /><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider>{children}</MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }
