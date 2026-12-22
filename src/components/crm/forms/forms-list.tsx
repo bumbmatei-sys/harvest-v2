@@ -134,7 +134,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
     <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")}>{unified
         ? <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tp("search")} aria-label={tp("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
+          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tp("search")} aria-label={tp("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-10 dark:bg-card" /></div>
         : <InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} /></InputGroup>}</div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">

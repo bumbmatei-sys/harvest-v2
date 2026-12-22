@@ -104,7 +104,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
         {/* Phone list (prototype, founder 3 Dec 2026): the search (with the page's round add button on its right), the type chips, the page's
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}
         <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={unifiedPhone ? phoneSearch : t("search")} placeholder={unifiedPhone ? phoneSearch : t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={unifiedPhone ? phoneSearch : t("search")} placeholder={unifiedPhone ? phoneSearch : t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-10 dark:bg-card" /></div>
         {(unifiedPhone || kind === "all") && <div {...phoneListSlot("chips")}><ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? tool.chips : (["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
         {phoneRows.length ? unifiedPhone
           ? <><ToolRows app={kind === "course" ? "courses" : "store"} label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-catalog-phone-unified="" rows={phoneRows.map((row) => ({

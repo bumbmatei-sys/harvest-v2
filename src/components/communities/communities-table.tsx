@@ -45,7 +45,7 @@ function CommunitiesPhoneHead({ views, query, onQuery, count, add, unified, view
     {unified ? (
       <div {...phoneListSlot("lead")} className="relative">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)} aria-label={t("phoneSearch")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" />
+        <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)} aria-label={t("phoneSearch")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-10 dark:bg-card" />
       </div>
     ) : (
       <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
