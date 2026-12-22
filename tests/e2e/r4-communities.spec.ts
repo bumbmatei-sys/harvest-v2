@@ -63,8 +63,9 @@ test("Communities on unified phones: flat rows, search, chips, ••• sheet",
   await expect(main.locator("[data-community-rows]")).toContainText("Sunday Volunteers");
 
   const chips = main.getByRole("navigation", { name: "Show" });
-  await expect(chips.getByRole("link", { name: "Created" })).toHaveAttribute("aria-current", "page");
-  await expect(chips.getByRole("link", { name: "Joined" })).toBeVisible();
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
+  // A community of one member shows no count (1 to 4 are withheld).
+  await expect(main.locator("[data-community-rows]")).not.toContainText("member");
   await expect(main.locator("[data-phone-count]")).toHaveText("2 communities");
 
   await audit(page, "communities-created");
@@ -88,10 +89,11 @@ test("Communities on unified phones: flat rows, search, chips, ••• sheet",
   await expect(dialog.getByRole("link", { name: "Joined" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Joined view keeps ••• sheet available and shows unified phone layout.
-  await chips.getByRole("link", { name: "Joined" }).click();
+  // Created and Joined sit behind •••; while Joined is open a chip says so and returns to Created.
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("link", { name: "Joined" }).click();
   await expect(page).toHaveURL(/view=joined/);
-  await expect(chips.getByRole("link", { name: "Joined" })).toHaveAttribute("aria-current", "page");
+  await expect(chips.getByTestId("tool-filter")).toHaveText("Joined");
   await expect(main.locator("[data-phone-more]")).toBeVisible();
   await audit(page, "communities-joined");
 });

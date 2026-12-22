@@ -14,7 +14,7 @@ const ministry = {
   social: ["socialPublish", "planner", "ads", "autoDm"],
   newsletter: ["newsletterCampaigns", "newsletterSender", "newsletterAutomations"],
   forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"],
-  store: ["storeDashboard", "products", "storeAccess"], events: ["events"],
+  store: ["products", "storeDashboard", "storeAccess"], events: ["events"],
   docs: ["documents"], files: ["files", "browser"],
   website: ["churchProfile", "linkInBio", "articles", "discover"],
   reports: ["crmReports", "socialDashboard", "socialAnalytics", "newsletterDashboard", "newsletterAnalytics", "storeAnalytics"],

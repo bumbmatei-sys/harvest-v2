@@ -143,7 +143,8 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await expect(main.locator(`[data-form-row="${prayer}"]`)).toContainText("Published");
     await expect(main.locator(`[data-form-row="${prayer}"]`)).toContainText("0 responses");
     await checkScreen(page, "forms");
-    await main.getByRole("navigation", { name: "Show" }).getByRole("button", { name: "Draft" }).click();
+    if (unifiedNavOn) { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: "Filter: Draft" }).click(); }
+    else await main.getByRole("navigation", { name: "Show" }).getByRole("button", { name: "Draft" }).click();
     await expect(main.locator("[data-phone-count]")).toHaveText("1 form");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("Event registration");

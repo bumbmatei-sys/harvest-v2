@@ -63,14 +63,31 @@ test("Forms on unified phones: flat rows, search, chips, Sort behind •••",
   await expect(rows.first()).toContainText(/\d+ fields? · \d+ responses?/);
 
   const chips = main.getByRole("navigation", { name: "Show" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Published", "Draft"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent", "Favorites"]);
 
   await audit(page, "forms");
 
-  await chips.getByRole("button", { name: "Published" }).click();
+  // The state filter sits behind •••, shows as a chip while it is on, and that chip clears it.
+  const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
+  await filterBy("Published");
   await expect(rows).toHaveCount(0);
-  await chips.getByRole("button", { name: "Draft" }).click();
+  await chips.getByTestId("tool-filter").click();
+  await filterBy("Draft");
   await expect(rows).toHaveCount(2);
+  await chips.getByTestId("tool-filter").click();
+
+  // The star stays reachable: a long press (or this keyboard button) opens the row's actions, and Favorites shows what is starred.
+  await chips.getByRole("button", { name: "Favorites" }).click();
+  await expect(rows).toHaveCount(0);
+  await chips.getByRole("button", { name: "All" }).click();
+  const title = (await rows.first().getByRole("link").locator("[data-slot=item-title]").innerText()).trim();
+  await rows.first().locator("[data-row-options]").press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: `Add ${title} to favorites` }).click();
+  await chips.getByRole("button", { name: "Favorites" }).click();
+  await expect(rows).toHaveCount(1);
+  await rows.first().dispatchEvent("contextmenu");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Duplicate" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await chips.getByRole("button", { name: "All" }).click();
   await expect(rows).toHaveCount(2);
 

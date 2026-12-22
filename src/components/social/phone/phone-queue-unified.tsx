@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
+import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet, type PhoneAction } from "@/components/phone-nav/phone-more-sheet";
@@ -105,7 +106,7 @@ export function PhoneQueueUnified({
   const router = useRouter();
 
   const [query, setQuery] = useState("");
-  const [show, setShow] = useState<Show>("all");
+  const [show, setShow] = useState<Show>("all"), [view, setView] = useState<ToolView>("all");
 
   const days = useMemo(
     () => ({ today: t("today"), yesterday: t("yesterday"), tomorrow: t("tomorrow") }),
@@ -178,23 +179,10 @@ export function PhoneQueueUnified({
     });
   }, [allRows, effectiveShow, query]);
 
-  const chips = useMemo(() => {
-    const list: { id: Show; label: string; active: boolean; onSelect: () => void }[] = [
-      { id: "all", label: u("chips.all"), active: effectiveShow === "all", onSelect: () => setShow("all") },
-      { id: "upcoming", label: u("chips.upcoming"), active: effectiveShow === "upcoming", onSelect: () => setShow("upcoming") },
-      { id: "drafts", label: u("chips.drafts"), active: effectiveShow === "drafts", onSelect: () => setShow("drafts") },
-      { id: "sent", label: u("chips.sent"), active: effectiveShow === "sent", onSelect: () => setShow("sent") },
-    ];
-    if (attention.length > 0) {
-      list.splice(1, 0, {
-        id: "attention",
-        label: u("chips.attention"),
-        active: effectiveShow === "attention",
-        onSelect: () => setShow("attention"),
-      });
-    }
-    return list;
-  }, [effectiveShow, attention.length, u]);
+  // All and Recent chips (founder's navigation reference); the state is a ••• filter, with failed posts offered only while there are any.
+  const tool = useToolChips<Exclude<Show, "all">>({ view, onView: setView, filter: effectiveShow === "all" ? null : effectiveShow, onFilter: (value) => setShow(value ?? "all"),
+    filters: ([attention.length > 0 && "attention", "upcoming", "drafts", "sent"] as const).filter((id) => id !== false).map((id) => ({ id, label: u(`chips.${id}`) })) });
+  const shownRows = useMemo(() => toolView(filtered, view, (row) => row.kind === "draft" ? row.draft.updatedAt : row.whenIso), [filtered, view]);
 
   const moreActions = useMemo<PhoneAction[]>(() => {
     const actions: PhoneAction[] = [
@@ -240,7 +228,7 @@ export function PhoneQueueUnified({
           />
         </div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-          <PhoneMoreSheet title={nav("label")} label={u("more")} actions={moreActions} />
+          <PhoneMoreSheet title={nav("label")} label={u("more")} actions={[...tool.actions, ...moreActions]} />
           <PhoneRoundButton
             label={p("newPost")}
             data-list-add=""
@@ -250,11 +238,11 @@ export function PhoneQueueUnified({
           </PhoneRoundButton>
         </div>
         <div {...phoneListSlot("chips")}>
-          <ChipRow label={u("show")} labelHidden className="mx-0 px-0" chips={chips} />
+          <ChipRow label={u("show")} labelHidden className="mx-0 px-0" chips={tool.chips} />
         </div>
         <div {...phoneListSlot("count")}>
           <p data-phone-count className="sr-only">
-            {u("count", { count: filtered.length })}
+            {u("count", { count: shownRows.length })}
           </p>
         </div>
       </div>
@@ -269,7 +257,7 @@ export function PhoneQueueUnified({
           <Skeleton className="h-14 w-full" />
           <Skeleton className="h-14 w-full" />
         </div>
-      ) : filtered.length === 0 ? (
+      ) : shownRows.length === 0 ? (
         <EmptyState
           icon={searchActive ? Search : CalendarClock}
           size="compact"
@@ -291,7 +279,7 @@ export function PhoneQueueUnified({
           app="social"
           label={p("queueLabel")}
           data-testid="queue-list"
-          rows={filtered.map((row): ToolRow => {
+          rows={shownRows.map((row): ToolRow => {
             const status = row.kind === "draft" ? t("draft") : row.bucket === "sent" ? p("sent") : s(row.first.status);
             const platforms = [...new Set(row.platforms)].map((platform) => platformLabels[platform]).join(", ");
             return {

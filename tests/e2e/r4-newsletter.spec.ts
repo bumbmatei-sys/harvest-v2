@@ -63,18 +63,26 @@ test("Newsletter on phones: flat rows, search, chips, Create and Sort behind •
   await expect(rows).toHaveCount(2);
 
   const chips = main.getByRole("navigation", { name: "Show campaigns" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Draft", "Scheduled", "Sent"]);
+  await expect(chips.getByRole("button")).toHaveText(["All"]);
   await expect(main.locator("[data-phone-count]")).toHaveText("2 campaigns");
 
   await audit(page, "newsletter");
 
-  // Filter chips.
-  await chips.getByRole("button", { name: "Sent", exact: true }).click();
+  // The status filter sits behind •••, shows as a chip while it is on, and that chip clears it.
+  const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
+  await filterBy("Sent");
   await expect(rows).toHaveCount(0);
-  await chips.getByRole("button", { name: "Draft", exact: true }).click();
+  await chips.getByTestId("tool-filter").click();
+  await filterBy("Draft");
   await expect(rows).toHaveCount(2);
-  await chips.getByRole("button", { name: "All", exact: true }).click();
+  await expect(chips.getByTestId("tool-filter")).toHaveText("Draft");
+  await chips.getByTestId("tool-filter").click();
   await expect(rows).toHaveCount(2);
+
+  // No action is lost with the row menu gone: the row's other actions open from the keyboard button or a long press.
+  await rows.first().locator("[data-row-options]").press("Enter");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Duplicate" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Search filter.
   const search = main.getByRole("searchbox", { name: "Search newsletter…" });

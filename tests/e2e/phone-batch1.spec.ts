@@ -151,7 +151,9 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   await page.goto(`${root}/communities`);
   await expect(main.locator("[data-phone-count]")).toHaveText("1 community");
   expect(await phoneListOrderProblems(page)).toEqual([]);
-  await expect(main.getByRole("link", { name: "Created" })).toHaveAttribute("aria-current", "page");
+  // With the unified menu the chips are All and Recent and the two views sit behind •••; the earlier menu has the views as pills.
+  if (unifiedNavOn) await expect(main.getByRole("navigation", { name: "Show" }).getByRole("button")).toHaveText(["All", "Recent"]);
+  else await expect(main.getByRole("link", { name: "Created" })).toHaveAttribute("aria-current", "page");
   await tapAdd(page, main);
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -160,9 +162,11 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   await main.getByRole("searchbox", { name: "Search communities" }).fill("");
   await audit(page, "communities", [390, 360]);
   await page.setViewportSize({ width: 390, height: 844 });
-  await main.getByRole("link", { name: "Joined" }).click();
+  if (unifiedNavOn) { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("link", { name: "Joined" }).click(); }
+  else await main.getByRole("link", { name: "Joined" }).click();
   await expect(page).toHaveURL(/view=joined/);
-  await expect(main.getByRole("link", { name: "Joined" })).toHaveAttribute("aria-current", "page");
+  if (unifiedNavOn) await expect(main.getByTestId("tool-filter")).toHaveText("Joined");
+  else await expect(main.getByRole("link", { name: "Joined" })).toHaveAttribute("aria-current", "page");
   expect(await phoneListOrderProblems(page)).toEqual([]);
   await audit(page, "communities-joined", [390]);
 

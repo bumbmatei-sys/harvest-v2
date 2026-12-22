@@ -8,6 +8,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import { ChevronRight, ExternalLink, Pencil, Plus, Search } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { ToolRows } from "@/components/phone-nav/tool-rows";
+import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,7 +30,7 @@ const pageSize = 50;
  * status badge, and the editor and the public page as row actions. The server pages by item id (50 at a time), so "Load more" follows its cursor.
  * Members and viewers see the same rows and no create or edit control.
  */
-export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: string; kind: KindFilter; initial: CatalogRow[]; canManage: boolean }) {
+export function CatalogList({ tenantId, kind, initial, canManage, add, start }: { tenantId: string; kind: KindFilter; initial: CatalogRow[]; canManage: boolean; /** The header's round add button. */ add?: React.ReactNode; /** The start steps, shown on phones while there is nothing to list. */ start?: React.ReactNode }) {
   const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList(), unifiedPhone = useUnifiedPhone();
   const [rows, setRows] = useState(initial), [more, setMore] = useState(initial.length === pageSize), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [tab, setTab] = useState<KindFilter>(kind), [query, setQuery] = useState("");
@@ -40,6 +42,20 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
     const needle = query.trim().toLowerCase();
     return rows.filter((row) => (tab === "all" || row.kind === tab) && (!needle || `${row.title} ${row.slug}`.toLowerCase().includes(needle)));
   }, [rows, tab, query]);
+
+  // The unified phone (founder's navigation reference): All and Recent chips; in the Store the kind is a ••• filter.
+  const [view, setView] = useState<ToolView>("all");
+  const tool = useToolChips<CatalogKind>({ view, onView: setView, filter: kind === "all" && tab !== "all" ? tab : null, onFilter: (value) => setTab(value ?? "all"),
+    filters: kind === "all" ? (["course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`) })) : [] });
+  const phoneRows = unifiedPhone ? toolView(shown, view, (row) => row.updatedAt) : shown;
+  /** "Digital resource · $9" or "Free resource": the price is the configured one; nothing here offers a payment. */
+  const offer = (row: CatalogRow) => row.kind === "course"
+    ? row.paid ? [t("offer.course"), row.priceLabel] : [t("offer.freeCourse")]
+    : row.paid ? [t("offer.resource"), row.priceLabel] : [t("offer.freeResource")];
+  const actions = <div {...phoneListSlot("actions")} className="hidden shrink-0 items-center gap-1 phone-list:flex">
+    <PhoneMoreSheet title={t(kind === "course" ? "coursesTitle" : "productsTitle")} actions={tool.actions} />
+    {add}
+  </div>;
 
   async function loadMore() {
     setLoading(true); setError("");
@@ -80,6 +96,8 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
   const none = rows.length === 0;
   return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+    {(canManage || kind === "all") && actions}
+    {none && start && <div className="hidden phone-list:block">{start}</div>}
     {none
       ? <EmptyState illustration="emptyCourses" title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} solid />
       : <><div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
@@ -87,12 +105,11 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}
         <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={unifiedPhone ? phoneSearch : t("search")} placeholder={unifiedPhone ? phoneSearch : t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
-        {kind === "all" && <div {...phoneListSlot("chips")}><ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={(["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
-        {shown.length ? unifiedPhone
-          ? <><ToolRows app={kind === "course" ? "courses" : "store"} label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-catalog-phone-unified="" className={kind === "course" ? "pt-4" : undefined} rows={shown.map((row) => ({
+        {(unifiedPhone || kind === "all") && <div {...phoneListSlot("chips")}><ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? tool.chips : (["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
+        {phoneRows.length ? unifiedPhone
+          ? <><ToolRows app={kind === "course" ? "courses" : "store"} label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-catalog-phone-unified="" rows={phoneRows.map((row) => ({
               id: row.id, title: row.title, href: `${root}/${row.id}`, data: { "data-product-row": row.id },
-              subtitle: [t(`states.${row.state}`), kind !== "course" && t(`kinds.${row.kind}`), row.priceLabel, row.visibility !== "listed" && t(`visibilities.${row.visibility}`)],
-              media: canManage && row.coverFileId ? <CatalogCover src={editorCoverSrc(tenantId, row.id, row.coverFileId)} kind={row.kind} className="size-6 shrink-0 rounded-[7px] border" /> : undefined,
+              subtitle: [row.state !== "published" && t(`states.${row.state}`), ...offer(row), row.visibility !== "listed" && t(`visibilities.${row.visibility}`)],
             }))} />{loadMoreButton}</>
           : <ul aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows>{shown.map((row) => <li key={row.id} className="border-b last:border-b-0">
           <Link href={`${root}/${row.id}`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
