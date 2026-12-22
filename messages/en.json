@@ -431,6 +431,11 @@
     "phoneSwitcherFooter": "One account · Two experiences",
     "phoneStartMinistry": "Start a ministry",
     "phoneStartMinistryDetail": "Set up another ministry",
+    "phoneStartFirstMinistryDetail": "Set up a ministry",
+    "ministriesLoading": "Loading your ministries",
+    "ministriesFailed": "Could not load your ministries.",
+    "ministriesRetry": "Try again",
+    "phonePersonalAccount": "Personal account",
     "phoneSwitcherMinistries": "Ministries",
     "phoneYourAccount": "Your account",
     "phoneSwitchDetail": "Personal or ministry",
@@ -5020,6 +5025,8 @@
     }
   },
   "Events": {
+    "duplicate": "Duplicate",
+    "loadOlder": "Load older",
     "title": "Events",
     "upcoming": "Upcoming events",
     "calendar": "Calendar",
@@ -5202,6 +5209,7 @@
     "pastEvents": "Past events",
     "moreActions": "More",
     "eventActions": "Event actions",
+    "copiedJoinLink": "Join link copied from the original: {link}",
     "attendees": "Attendees",
     "calendarSync": "Calendar sync",
     "publicListed": "Show on public page",
@@ -8039,6 +8047,31 @@
       "discard": "Discard"
     },
     "folderPicker": "Folders: {name}"
+  },
+  "MinistryCalendar": {
+    "title": "Calendar",
+    "new": "New",
+    "event": "Event",
+    "task": "Task",
+    "more": "More",
+    "connect": "Connect your calendar",
+    "today": "Today",
+    "previous": { "month": "Previous month", "week": "Previous week" },
+    "next": { "month": "Next month", "week": "Next week" },
+    "filter": "Show",
+    "kinds": { "all": "All", "event": "Events", "task": "Tasks", "post": "Posts" },
+    "view": "View",
+    "month": "Month",
+    "week": "Week",
+    "allDay": "All day",
+    "draftTitle": "{title} (draft)",
+    "untitled": "Untitled post",
+    "emptyDay": "Nothing on this day",
+    "postsFailed": "Scheduled posts could not be loaded.",
+    "truncated": "Not everything is shown.",
+    "moreAt": "{count} more at this time",
+    "more_count": "+{count}",
+    "together": "At the same time"
   },
   "OfficeCalendar": {
     "title": "Calendar",
@@ -13466,6 +13499,7 @@
     }
   },
   "Ledger": {
+    "recordGift": "Record gift",
     "byProject": "By project",
     "title": "Income and expenses",
     "moneyIn": "+{amount}",
@@ -14383,6 +14417,7 @@
       "empty": "Nothing scheduled",
       "search": "Search schedule",
       "searchPlaceholder": "Search calendar…",
+      "addTaskLabel": "Add task",
       "tomorrow": "Tomorrow",
       "recent": "Recent",
       "filterLabel": "Show schedule",
@@ -15729,7 +15764,12 @@
       "language": "Language",
       "email": "Email",
       "deleteAccount": "Delete account",
-      "calendarSync": "Calendar sync"
+      "calendarSync": "Calendar sync",
+      "profile": "Profile",
+      "groupActivity": "Your activity",
+      "purchases": "Purchases and receipts",
+      "groupSupport": "Support",
+      "resources": "Free resources"
     },
     "notifications": {
       "title": "Notifications",

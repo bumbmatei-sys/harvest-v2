@@ -1,7 +1,7 @@
 /** Reuse only: list-block2 rows and list-block3 switches through the shared SettingsList (approved 2026-12-05), the shared ConfirmDialog (alert-dialog1) behind Sign out everywhere. FA-4, founder approval 11–12 Dec 2026; no kit code in this file. Notes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { Bell, CalendarSync, Download, Languages, Mail, Palette, ShieldCheck, Trash2 } from "lucide-react";
+import { Bell, BookOpen, CalendarSync, Download, Languages, Mail, Palette, Receipt, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { useThemeControls } from "@/components/theme-controls";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
@@ -19,6 +19,7 @@ export function PreferencesHub({ email, language, rights, calendar = false }: { 
   const { hydrated, modePreference } = useThemeControls();
   const download = useDownloadMyData(), everywhere = useSignOutEverywhere();
   const settings: SettingsListRow[] = [
+    { id: "profile", kind: "link", icon: UserRound, label: t("profile"), href: "/account/profile" },
     { id: "appearance", kind: "link", icon: Palette, label: t("appearance"), value: hydrated ? modes(modeLabels[modePreference]) : undefined, href: "/account/preferences/appearance" },
     { id: "notifications", kind: "link", icon: Bell, label: t("notifications"), href: "/account/notifications" },
     ...(calendar ? [{ id: "calendar", kind: "link", icon: CalendarSync, label: t("calendarSync"), href: "/account/preferences/calendar" } as const] : []),
@@ -27,6 +28,13 @@ export function PreferencesHub({ email, language, rights, calendar = false }: { 
   ];
   const groups: SettingsListGroup[] = [
     { id: "settings", label: t("groupSettings"), rows: settings },
+    // The account sheet holds only the short list; these open from here so nothing is lost.
+    { id: "activity", label: t("groupActivity"), rows: [
+      { id: "purchases", kind: "link", icon: Receipt, label: t("purchases"), href: "/account/purchases" },
+    ] },
+    { id: "support", label: t("groupSupport"), rows: [
+      { id: "resources", kind: "link", icon: BookOpen, label: t("resources"), href: "/resources/start" },
+    ] },
     { id: "data", label: t("groupData"), rows: [
       { id: "download", kind: "open", icon: Download, label: download.busy ? data("preparing") : data("download"), disabled: !download.hydrated || download.busy, onSelect: () => void download.download() },
     ] },
