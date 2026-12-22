@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect as check, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
+import sharp from "sharp";
 import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
@@ -25,15 +26,37 @@ async function audit(page: Page, name: string, scheme: string) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-/** A synthetic person who lists themselves. */
-async function minister(browser: Browser, displayName: string, visibility: "public" | "churches") {
-  const context = await browser.newContext({ baseURL: origin });
-  const page = await context.newPage();
-  await signIn(page, `md-${randomUUID()}@example.invalid`);
-  const body = { ...blankMinisterProfile(displayName), visibility, adult: true, roles: ["teacher"], skills: ["Youth work"], languages: ["ro"], country: "RO", about: "I teach and help with young people." };
-  const saved = await page.request.put("/api/account/minister-profile", { headers, data: body });
-  expect(saved.ok(), await saved.text()).toBe(true);
-  await context.close();
+// Made-up people with drawn portraits: nothing here is a real person or a real photo.
+const people = [
+  { name: "Ana Verde", visibility: "public", roles: ["teacher"], skills: ["Youth work"], country: "RO", about: "I teach and help with young people.", colour: "#7c9a83" },
+  { name: "Ben Carter", visibility: "churches", roles: ["pastor"], skills: ["Preaching"], country: "GB", about: "I serve small congregations that are between pastors.", colour: "#8a86b0" },
+  { name: "Clara Mihai", visibility: "public", roles: ["worship_leader"], skills: ["Choir"], country: "RO", about: "I lead worship and train new singers.", colour: "#b98b6b" },
+  { name: "Daniel Okoro", visibility: "public", roles: ["evangelist"], skills: ["Outreach"], country: "NG", about: "I run street and campus outreach.", colour: "#6f93a8" },
+  { name: "Elena Novak", visibility: "public", roles: ["volunteer"], skills: ["Family care"], country: "PL", about: "I walk with couples and families.", colour: "#a87f92" },
+  { name: "Filip Stan", visibility: "public", roles: ["worker"], skills: ["Camps"], country: "MD", about: "I organise youth camps and weekends.", colour: "#8f9b6a" },
+] as const;
+
+const portrait = (colour: string) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="${colour}"/>
+  <circle cx="128" cy="104" r="50" fill="#f1e4d6"/><path d="M36 256c6-62 48-86 92-86s86 24 92 86z" fill="#f7f3ee"/><path d="M76 104c-2-44 24-66 56-66 30 0 52 20 48 62-16-4-30-14-40-30-14 20-38 32-64 34z" fill="#4a3b33"/></svg>`)).webp().toBuffer();
+
+/** The people list themselves through the app; the portrait is put on the account directly. Returns a function that hides them again. */
+async function ministers(browser: Browser) {
+  const emails: string[] = [], admin = await discoverAdmin();
+  for (const person of people) {
+    const context = await browser.newContext({ baseURL: origin });
+    const page = await context.newPage(), email = `md-${randomUUID()}@example.invalid`;
+    await signIn(page, email);
+    const body = { ...blankMinisterProfile(person.name), visibility: person.visibility, adult: true, showPhoto: true, roles: [...person.roles], skills: [...person.skills], languages: ["ro", "en"], country: person.country, about: person.about, availability: "available" as const, availableUntil: new Date(Date.now() + 120 * 86_400_000).toISOString().slice(0, 10) };
+    const saved = await page.request.put("/api/account/minister-profile", { headers, data: body });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    await context.close();
+    await admin.q("insert into user_profiles (user_id, photo, photo_mime, photo_hash) select id, $2, 'image/webp', repeat('a', 64) from users where email = $1 on conflict (user_id) do update set photo = excluded.photo, photo_mime = excluded.photo_mime, photo_hash = excluded.photo_hash", [email, await portrait(person.colour)]);
+    emails.push(email);
+  }
+  return async () => {
+    await admin.q("update minister_profiles set visibility = 'hidden' where user_id in (select id from users where email = any($1))", [emails]);
+    await admin.end();
+  };
 }
 
 /** A verified, listed church owned by a new person; returns that owner's page. */
@@ -55,16 +78,15 @@ async function church(browser: Browser) {
 for (const scheme of ["light", "dark"] as const) {
   test(`a person sees public ministers only; a verified church also sees "churches only" and keeps a shortlist, ${scheme}`, async ({ page, browser }) => {
     // Four sign-ins and first-time page compiles on a fresh dev server.
-    test.setTimeout(240_000);
+    test.setTimeout(360_000);
     await page.emulateMedia({ colorScheme: scheme });
-    const tag = randomUUID().slice(0, 6), open = `Ana Public ${tag}`, closed = `Ben Churches ${tag}`;
-    await minister(browser, open, "public");
-    await minister(browser, closed, "churches");
+    const [open, closed] = [people[0].name, people[1].name];
+    const hide = await ministers(browser);
 
     await signIn(page, `md-${randomUUID()}@example.invalid`);
     await page.goto("/account/ministers");
     const directory = page.locator("[data-minister-directory]"), search = directory.getByRole("searchbox", { name: /Search/ });
-    await search.fill(tag);
+    await expect(search).toBeVisible();
     await expect(directory.getByRole("button", { name: new RegExp(open) })).toBeVisible();
     await expect(directory.getByRole("button", { name: new RegExp(closed) })).toHaveCount(0);
     await audit(page, "ministers-person", scheme);
@@ -82,7 +104,6 @@ for (const scheme of ["light", "dark"] as const) {
     await owner.page.emulateMedia({ colorScheme: scheme });
     await owner.page.goto(`/workspaces/${owner.tenant}/ministers`);
     const list = owner.page.locator("[data-minister-directory]");
-    await list.getByRole("searchbox", { name: /Search/ }).fill(tag);
     await expect(list.getByRole("button", { name: new RegExp(open) })).toBeVisible();
     await list.getByRole("button", { name: new RegExp(closed) }).click();
     const shortlist = owner.page.locator("[data-minister-detail]").getByRole("button", { name: "Shortlist" });
@@ -91,5 +112,6 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(owner.page.locator("[data-minister-detail]").getByRole("button", { name: "Shortlisted" })).toHaveAttribute("aria-pressed", "true");
     await audit(owner.page, "ministers-church", scheme);
     await owner.context.close();
+    await hide();
   });
 }
