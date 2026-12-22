@@ -189,8 +189,7 @@ BEGIN
   IF actor IS NULL OR p_tenant IS NULL THEN RAISE insufficient_privilege; END IF;
   PERFORM set_config('app.bio_tenant', p_tenant::text, true);
   PERFORM set_config('app.tenant_id', p_tenant::text, true);
-  PERFORM 1 FROM public.workspace_members WHERE tenant_id = p_tenant AND user_id = actor AND role_id IN ('owner', 'admin');
-  IF NOT FOUND THEN RAISE insufficient_privilege; END IF;
+  IF coalesce(public.ministry_profile_role(p_tenant), '') NOT IN ('owner', 'admin') THEN RAISE insufficient_privilege; END IF;
   PERFORM set_config('app.follower_total', 'on', true);
   SELECT count(*) INTO total FROM public.church_follows WHERE tenant_id = p_tenant;
   PERFORM set_config('app.follower_total', '', true);
