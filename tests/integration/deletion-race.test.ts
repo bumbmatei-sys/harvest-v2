@@ -22,9 +22,23 @@ import { testDatabase } from "../database";
 vi.mock("server-only", () => ({}));
 
 let f: Awaited<ReturnType<typeof testDatabase>>;
+/** Rows an account deleted before 0282 left behind, written past their keys: only the account and the row matter here. */
+async function leftBehind(admin: Pool) {
+  const session = await admin.connect();
+  try {
+    await session.query("insert into users(id,name,email) values ('race-old','','deleted-00000000-0000-0000-0000-000000000000@deleted.invalid'), ('race-living','Synthetic','race-living@example.invalid')");
+    await session.query("set session_replication_role = replica");
+    for (const user of ["race-old", "race-living"]) {
+      await session.query("insert into email_change_requests(user_id, code_hash, attempts, sent_at, expires_at) values ($1, repeat('a',64), 0, now(), now() + interval '10 minutes')", [user]);
+      await session.query("insert into community_view_presence(tenant_id, community_id, user_id, expires_at) values (gen_random_uuid(), gen_random_uuid(), $1, now())", [user]);
+      await session.query("insert into community_member_invite_referrals(tenant_id, community_id, invitee_id, inviter_id) values (gen_random_uuid(), gen_random_uuid(), $1, 'race-inviter')", [user]);
+    }
+    await session.query("set session_replication_role = default");
+  } finally { session.release(); }
+}
 let pool: Pool, many: Awaited<ReturnType<typeof testDatabase>>["db"];
 beforeAll(async () => {
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: true, beforeDeletionGuardMigration: leftBehind });
   pool = new Pool({ connectionString: f.appURL, max: 8 });
   many = drizzle(pool, { schema }) as typeof many;
 }, 240_000);
@@ -90,10 +104,11 @@ async function nothingLeft(user: string) {
   }
   expect(left).toEqual([]);
 }
-/** Every table.column account_delete empties, read from the function itself so a new table is checked without editing this list. */
+/** Every table.column account deletion empties, read from the functions themselves so a new table is checked without editing this list. */
 async function emptiedTables() {
-  const definition = (await f.admin.query("select pg_get_functiondef('public.account_delete(text)'::regprocedure) as d")).rows[0].d as string;
-  return [...new Set([...definition.matchAll(/DELETE FROM public\.(\w+)(?: (\w))? WHERE (?:\2\.)?(\w+) = actor\b/g)].map((match) => `${match[1]}.${match[3]}`)), "email_change_requests.user_id"];
+  const definition = (await f.admin.query(`select string_agg(pg_get_functiondef(p.oid), ' ') as d from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname in ('account_delete', 'serving_account_erase')`)).rows[0].d as string;
+  return [...new Set([...definition.matchAll(/DELETE FROM public\.(\w+)(?: (\w))? WHERE (?:tenant_id = tenant AND )?(?:\2\.)?(\w+) = (?:p_)?actor\b/g)].map((match) => `${match[1]}.${match[3]}`)), "email_change_requests.user_id"];
 }
 const serverFault = (result: PromiseSettledResult<unknown>) => {
   if (result.status === "fulfilled") return null;
@@ -125,6 +140,36 @@ describe.each(Object.keys(writes))("%s during account deletion", (name) => {
     if (!raw.includes(name)) expect(result.status === "rejected" && (result.reason as { status?: number }).status).toBeGreaterThanOrEqual(400);
     await nothingLeft(user);
   });
+});
+
+it("removes what already deleted accounts had left, and nothing of the living", async () => {
+  for (const [table, column] of [["email_change_requests", "user_id"], ["community_view_presence", "user_id"], ["community_member_invite_referrals", "invitee_id"]]) {
+    expect((await f.admin.query(`select ${column} as who from ${table} where ${column} in ('race-old','race-living')`)).rows, table).toEqual([{ who: "race-living" }]);
+  }
+  expect((await f.admin.query("select 1 from pg_policies where policyname = 'deletion_backfill'")).rows).toEqual([]);
+});
+
+it("never deadlocks an address confirmation against a profile save", async () => {
+  for (let round = 0; round < 12; round++) {
+    const user = await person(), codes: string[] = [], address = `${user}-new@example.invalid`;
+    await requestEmailChange(many, user, new Date(), { email: address }, deps(codes));
+    const results = await Promise.allSettled([
+      confirmEmailChange(many, user, new Date(), null, { email: address, code: codes[0] }, deps(codes)),
+      new Promise((resolve) => setTimeout(resolve, round % 4)).then(() => updateAccountProfile(many, user, { name: "Synthetic name", locale: "en", cityRegion: null, country: null, bio: null, timeZone: null })),
+      new Promise((resolve) => setTimeout(resolve, round % 3)).then(() => updateProfile(many, user, { locale: "en" })),
+    ]);
+    expect(results.flatMap((result) => serverFault(result) ?? []), `round ${round}`).toEqual([]);
+  }
+});
+
+// An erase step must check the live token (account_erase_grants or account_erase_active()): the setting holds a random value, so a comparison
+// with a fixed word never matches and the statement silently changes nothing.
+it("has no policy that expects the erase setting to be a fixed word", async () => {
+  const policies = (await f.admin.query("select tablename || ':' || policyname as k, coalesce(qual,'') || ' ' || coalesce(with_check,'') as body from pg_policies where schemaname = 'public'")).rows as { k: string; body: string }[];
+  // The grant table's own policy is what ties a row to the token, so it is the one that compares the setting itself.
+  const erasing = policies.filter(({ k, body }) => !k.startsWith("account_erase_grants:") && body.includes("'app.account_erase'"));
+  expect(erasing.length).toBeGreaterThan(40);
+  expect(erasing.filter(({ body }) => !/account_erase_grants|account_erase_active/.test(body)).map(({ k }) => k)).toEqual([]);
 });
 
 it("removes a pending address change with the account", async () => {

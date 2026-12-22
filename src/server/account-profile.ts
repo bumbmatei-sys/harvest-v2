@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { userProfiles, users } from "../db/schema";
-import { requireAccount } from "./account-lock";
+import { lockAccount, requireAccount } from "./account-lock";
 import { preferredLanguages } from "../i18n/locale";
 import { message } from "../i18n/messages";
 import { isValidTimeZone } from "../lib/time-zone";
@@ -37,7 +37,8 @@ async function read(tx: Transaction, userId: string): Promise<AccountProfile> {
 
 async function write(tx: Transaction, userId: string, raw: unknown, complete: boolean) {
   const input = accountProfileInput.parse(raw), now = new Date();
-  await requireAccount(tx, userId);
+  // Writes the account row, so it takes it in the email change's own strength from the start (two shared locks would deadlock).
+  await lockAccount(tx, userId);
   await tx.update(users).set({ name: input.name, locale: input.locale, updatedAt: now }).where(eq(users.id, userId));
   const fields = { cityRegion: input.cityRegion, updatedAt: now, bio: input.bio, country: input.country, timeZone: input.timeZone,
     ...(complete ? { onboardingCompletedAt: now } : {}) };

@@ -55,8 +55,15 @@ DO $$ DECLARE pair text[]; BEGIN
     PERFORM public.account_guard_table(('public.' || pair[1])::regclass, pair[2]);
   END LOOP;
 END $$;--> statement-breakpoint
--- A pending sign-in address change goes with the account (its cascade never fires: the account row stays).
-DELETE FROM public.email_change_requests e USING public.users u WHERE u.id = e.user_id AND u.email LIKE 'deleted-%@deleted.invalid';--> statement-breakpoint
+-- Rows left by accounts already deleted (their cascades never fired: the account row stays). Under forced row security the owner sees none of
+-- them without a policy of its own, so one is made for this step only.
+DO $$ DECLARE pair text[]; BEGIN
+  FOREACH pair SLICE 1 IN ARRAY ARRAY[ARRAY['email_change_requests','user_id'], ARRAY['community_view_presence','user_id'], ARRAY['community_member_invite_referrals','invitee_id']] LOOP
+    EXECUTE format('CREATE POLICY deletion_backfill ON public.%I TO %I USING (true)', pair[1], current_user);
+    EXECUTE format('DELETE FROM public.%I x USING public.users u WHERE u.id = x.%I AND u.email LIKE ''deleted-%%@deleted.invalid''', pair[1], pair[2]);
+    EXECUTE format('DROP POLICY deletion_backfill ON public.%I', pair[1]);
+  END LOOP;
+END $$;--> statement-breakpoint
 DO $$ DECLARE definition text; anchor constant text := 'DELETE FROM public.sessions WHERE user_id = actor;';
   live text := $l$(pg_catalog.current_setting('app.account_erase', true) <> '' AND EXISTS (SELECT 1 FROM public.account_erase_grants g
       WHERE g.token::text = pg_catalog.current_setting('app.account_erase', true) AND g.user_id = nullif(pg_catalog.current_setting('app.user_id', true), '')
@@ -69,7 +76,7 @@ BEGIN
   IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, anchor, '')) <> pg_catalog.length(anchor) THEN
     RAISE EXCEPTION 'expected one "%" in account_delete', anchor;
   END IF;
-  -- Three cascades to users that never fire, because the account row stays.
+  -- Cascades to users that never fire, because the account row stays.
   FOREACH pair SLICE 1 IN ARRAY ARRAY[ARRAY['community_view_presence','user_id'], ARRAY['community_member_invite_referrals','invitee_id']] LOOP
     EXECUTE format($p$CREATE POLICY %I ON public.%I TO %I USING (%I = nullif(current_setting('app.user_id', true), '') AND %s)$p$,
       'account_erase_' || pair[2], pair[1], current_user, pair[2], live);
