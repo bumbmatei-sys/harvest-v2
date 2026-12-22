@@ -144,7 +144,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     { id: "updated", header: t("columns.updated"), showFrom: "@md" }, { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions", className: "w-32" },
   ];
   const rows: DataTableRow[] = list.docs.map((doc) => {
-    const name = doc.title || t("untitled"), where = doc.folderId && (q || favorites || status !== "active") ? folderName(doc.folderId) : null;
+    const name = doc.title || t("untitled"), where = doc.folderId && (q || favorites || status !== "active" || scope) ? folderName(doc.folderId) : null;
     const inTrash = Boolean(doc.deletedAt), mayChange = doc.rights.write;
     return { id: doc.id, label: name, cells: {
       name: <div className="flex min-w-0 items-center gap-2">
