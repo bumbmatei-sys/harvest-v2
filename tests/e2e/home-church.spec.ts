@@ -91,9 +91,12 @@ for (const scheme of ["light", "dark"] as const) {
     // A still street map around the pin, only where there is one; tapping it starts directions. No coordinates are written anywhere.
     await expect(screen(page).locator("[data-church-map] [data-map-loaded]")).toBeVisible();
     await expect(screen(page).getByRole("button", { name: "Directions on the map" })).toBeVisible();
+    // The small preview starts with its credit folded into the (i).
+    await expect(screen(page).locator("[data-church-map] .maplibregl-ctrl-attrib")).not.toHaveClass(/maplibregl-compact-show/);
     await expect(screen(page)).not.toContainText(/35\.89|14\.51/);
     // Centred on a wide screen, inside the free app's shell.
     await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/account/churches");
     const column = (await screen(page).boundingBox())!, main = (await page.locator("#main-content").boundingBox())!;
     expect(Math.abs((column.x - main.x) - (main.x + main.width - column.x - column.width))).toBeLessThanOrEqual(2);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -112,6 +115,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     await page.goto(`/account/churches/${plain.id}`);
     await expect(screen(page).locator('[data-church-cover="none"]')).toBeVisible();
+    await expect(screen(page).locator("[data-church-map] [data-map-loaded]")).toBeVisible();
     await audit(page, "church-profile-no-cover", scheme);
     await screen(page).getByRole("button", { name: "Set as my home church" }).click();
     const question = page.getByRole("alertdialog");

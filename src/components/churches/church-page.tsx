@@ -141,7 +141,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
             <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}>{t("removeHome")}</DropdownMenuItem></DropdownMenuContent>
           </DropdownMenu>
         </div>
-        : <Button type="button" variant="secondary" className={tall} disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button>}
+        : <Button type="button" variant="outline" className={tall} disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button>}
     </div>
     <ConfirmDialog tone="neutral" open={asking} onOpenChange={setAsking} title={t("replaceTitle", { name: church.name })} description={t("replaceDescription", { current: home?.name ?? "" })}
       confirmLabel={t("replace")} cancelLabel={t("cancel")} onConfirm={async () => { if (!await send("PUT")) return t("failed"); }} />
@@ -164,7 +164,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
         {hasServices && <Section title={t("services")} className="order-2">
           {sunday.length > 0 && <div role="group" aria-label={t("sunday")}>{serviceList(sunday)}</div>}
           {week.length > 0 && <div role="group" aria-label={t("week")} className={cn(sunday.length > 0 && "border-t")}>
-            <h3 className="px-4 pt-3 text-xs font-medium text-muted-foreground uppercase">{t("week")}</h3>{serviceList(week)}</div>}
+            <h3 className="px-4 pt-3 text-xs font-medium text-muted-foreground">{t("week")}</h3>{serviceList(week)}</div>}
           {lines.length > 0 && <ul aria-label={t("otherTimes")} className={cn("divide-y", services.length > 0 && "border-t")}>{lines.map((item) => <li key={item} className={cn(line, "text-sm break-words")}>{item}</li>)}</ul>}
         </Section>}
         {pastor && <Section title={t("pastor")} className="order-4"><div className={line}>

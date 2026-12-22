@@ -1984,6 +1984,7 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 
 No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
 
+### U06 church map pin (22 Dec 2026)
 
 ### Match: personal tools, Saved, Prayer, Churches (22 Dec 2026)
 
@@ -1999,6 +2000,7 @@ No new kit item. `PersonalRowList` now draws through the personal tool-screen pa
 
 Review changes (22 Dec): the founder mockup landscape moved from the onboarding scenes to `src/components/brand/landscape.tsx` (also used by the Continue lesson card); `ToolGroup` now wraps the Home's `HomeGroup`; the Answered tag is `StatusBadge`; Plan a visit is its own sheet (shadcn `Field`, `Input`, `Button`).
 
+No new kit item. `/account/churches/[tenantId]` follows the founder's profile brief (cover, round logo, name, denomination; Directions first, then the home church choice) and composes `BioCover` and `NetworkMark` from link in bio (the calm cover when a church has none, and the network icons), `ui/avatar`, `ui/button`, `ui/item` rows, `ui/dropdown-menu` for the ••• menu, the shared `PhoneSheet` (map choice on iPhone) and `ConfirmDialog`.
 ## Phone shell and list pattern match (22 Dec 2026)
 
 No new kit or registry code. Existing shadcn-derived pieces were restyled to the founder's navigation reference. The one new drawing is the dock's Home mark: `createLucideIcon` with the two paths of the mockup's own `home` icon (`src/lib/phone-apps.ts`).
