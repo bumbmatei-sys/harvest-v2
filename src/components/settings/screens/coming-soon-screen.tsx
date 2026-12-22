@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 /** The rows that have nothing behind them yet, with the icon each shows in the list. */
 export const comingSoonIcons = { payments: CreditCard, billing: ReceiptText, audit: History, apps: Link2, legal: FileText, about: Info, purchases: ReceiptText, referrals: Send, calendar: CalendarDays, finance: DollarSign } as const satisfies Record<string, LucideIcon>;
 export type ComingSoonId = keyof typeof comingSoonIcons;
-export const isComingSoon = (value: string | null): value is ComingSoonId => value !== null && value in comingSoonIcons;
+export const isComingSoon = (value: string | null): value is ComingSoonId => value !== null && Object.hasOwn(comingSoonIcons, value);
 
 /**
  * The one screen behind every "Coming soon" row, as the reference's Billing page: an icon tile, "X is coming soon" and one line. Billing also lists what
