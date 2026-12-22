@@ -49,7 +49,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   const rows = page.getByTestId("calendar-row");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Call Paul Grant");
-  await expect(rows.first()).toContainText("09:30");
+  await expect(rows.first()).toContainText("9:30 AM");
   await expect(page.locator(`[data-day="${today}"]`)).toBeVisible();
   await audit(page, "calendar-day");
 

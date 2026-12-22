@@ -68,8 +68,8 @@ export function formatTime(iso: string, timeZone: string, locale = "en", zone = 
   return new Intl.DateTimeFormat(tag(locale), { timeZone, hour: "numeric", minute: "2-digit", ...(zone ? { timeZoneName: "short" as const } : {}) }).format(new Date(iso));
 }
 /** `9:00 AM – 10:30 AM EST`, in the event's own time zone. */
-export function formatTimeRange(event: Pick<EventItem, "startsAt" | "endsAt" | "timeZone">, locale = "en") {
-  return `${formatTime(event.startsAt, event.timeZone, locale)} – ${formatTime(event.endsAt, event.timeZone, locale, true)}`;
+export function formatTimeRange(event: Pick<EventItem, "startsAt" | "endsAt" | "timeZone">, locale = "en", /** The person's clock convention (`clockLocale`), where known. */ clocks = locale) {
+  return `${formatTime(event.startsAt, event.timeZone, clocks)} – ${formatTime(event.endsAt, event.timeZone, clocks, true)}`;
 }
 /** `YYYY-MM-DD` of the event's start in its own time zone: the key events are grouped by. */
 export function dayKey(iso: string, timeZone: string) {

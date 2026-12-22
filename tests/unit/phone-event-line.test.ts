@@ -3,7 +3,7 @@ import { toPhoneEvents } from "@/lib/phone-events";
 import type { EventItem } from "@/lib/event-view";
 
 const line = (startsAt: string, now: string, timeZone = "Europe/Bucharest") => toPhoneEvents([{ id: "e", title: "Gathering", description: "", status: "published", timeZone,
-  startsAt, endsAt: startsAt, capacity: null, available: null, rsvp: null, rsvpVersion: 0, canClaimSeat: false } as unknown as EventItem], Date.parse(now), "en-GB")[0].when;
+  startsAt, endsAt: startsAt, capacity: null, available: null, rsvp: null, rsvpVersion: 0, canClaimSeat: false } as unknown as EventItem], Date.parse(now), "en-GB", "en-GB")[0].when;
 
 describe("the event's list line", () => {
   // Sunday 27 December 2026, 18:00 in Bucharest.

@@ -117,6 +117,8 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   // Typing starts once the smaller screen has laid out, as it would for a person.
   await page.waitForFunction(() => new Promise<boolean>((done) => { const height = () => document.querySelector("[data-docs-scroll]")?.clientHeight, before = height(); setTimeout(() => done(innerHeight === 420 && before === height()), 300); }));
   await body.locator("p").last().click();
+  // A person cannot type within a few milliseconds of a tap; the test can, before the browser has told the editor where the tap put the cursor.
+  await page.waitForFunction(() => new Promise<boolean>((done) => setTimeout(() => done([...document.querySelectorAll("[data-docs-scroll] p")].at(-1)!.contains(getSelection()!.anchorNode) && !!document.activeElement?.closest("[data-docs-scroll]")), 300)));
   await page.keyboard.press("End");
   for (let line = 0; line < 6; line += 1) { await page.keyboard.press("Enter"); await page.keyboard.type(`line ${line}`); }
   await expect(body.locator("p").last(), "the six lines are typed at the end of the note").toHaveText("line 5");
