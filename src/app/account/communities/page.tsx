@@ -25,9 +25,11 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ChipRow } from "@/components/discover/discover-chips";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { MyCommunitiesPhoneEmpty } from "@/components/communities/my-communities-phone";
+import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
+import { cn } from "@/lib/utils";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { CommunitiesPhoneList } from "@/components/communities/phone/communities-list";
 import { communityPhoneCached } from "@/server/community-phone-cache";
-import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 
 const hostedTone = defineStatusTones({ published: "success", draft: "neutral", archived: "pending" });
@@ -67,9 +69,9 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   const brand = (await getTranslations("Invitations"))("personalBrand");
   // Desktop: the free app's rail with Communities current.
   return <DiscoverFrame signedIn tab="communities" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <div data-phone-shell="list" data-density="compact"><PhoneListHead className="space-y-6" data-my-communities="">
+    headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
+    mainClassName={`pt-4 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <div data-phone-shell="list" data-unified-phone=""><PhoneListHead className="space-y-6" data-my-communities="">
       <div className="flex flex-wrap items-center justify-between gap-3 max-lg:contents">
         <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button>
@@ -79,9 +81,10 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
         <InputGroup className="min-h-11 w-full"><InputGroupAddon><Search /></InputGroupAddon>
           <InputGroupInput type="search" name="q" defaultValue={q} maxLength={80} enterKeyHint="search" className="min-h-11" placeholder={p("search")} aria-label={p("search")} /></InputGroup>
       </form>
+      <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}><PhoneMoreSheet title={t("title")} actions={[{ id: "discover", label: t("discover"), href: "/discover?type=community" }]} /></div>
       <div className="lg:hidden" {...phoneListSlot("chips")}><ChipRow label={p("chipsLabel")} labelHidden className="mx-0 px-0"
         chips={shows.filter((value) => value !== "removed" || bans.length > 0).map((value) => ({ id: value, label: p(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
-      <p data-phone-count className="text-sm text-muted-foreground lg:hidden" {...phoneListSlot("count")}>{p("count", { count })}</p>
+      <p data-phone-count className="text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>
       {count === 0 && <MyCommunitiesPhoneEmpty searched={!!q} />}
       {(show === "all" || show === "joined") && joined.length > 0 && <CommunitiesPhoneList communities={await Promise.all(joined.map(async (c) => { const bundle = await communityPhoneCached(getDb(), session.user.id, c.slug).catch(() => null);
         return { slug: c.slug, name: c.name, members: bundle?.memberCount ?? null, products: bundle?.products.length ?? 0, picture: bundle?.hasPicture ?? false }; }))} />}

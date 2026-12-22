@@ -1985,3 +1985,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/missing-screen
 ### Match: personal Calendar (22 Dec 2026)
 
 No new kit item. `src/components/calendar/personal-calendar.tsx` uses the personal tool-screen parts (search, ••• sheet, foldable group, rows, sheet panel) with shadcn `Button`, `Field`, `Input`, `Skeleton` and `Alert`; the week strip stays the earlier Harvest control. The screen reads `/api/account/calendar`, which already returns the reminders and prayed prayers of the #696 feed plus the events.
+
+### Match: personal Events, Notes, Learning, Library, My communities (22 Dec 2026)
+
+No new kit item. `PersonalRowList` now draws through the personal tool-screen parts (header search and ••• sheet, chips, separated rows); the Library list and My communities use the same header band. Events gained Upcoming / Going / Past chips (links to the existing views). Phones search Library files from the header; the desktop keeps its own search box.

@@ -14404,6 +14404,8 @@
     "verseQuote": "“{text}”",
     "events": {
       "title": "Events",
+      "views": "Event views",
+      "view": {"upcoming": "Upcoming", "going": "Going", "past": "Past"},
       "upcomingEmpty": "No upcoming events.",
       "goingEmpty": "You are not going to any events yet.",
       "pastEmpty": "No past events."
@@ -15954,6 +15956,7 @@
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
       "noneBody": "New gatherings will appear here.",
+      "myCalendar": "My calendar",
       "searchPlaceholder": "Search events…",
       "search": "Search events",
       "noMatch": "Nothing matches",

@@ -14,6 +14,8 @@ import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
+import { cn } from "@/lib/utils";
 import { PersonalRowList } from "@/components/personal/personal-row-list";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -29,11 +31,11 @@ export default async function MyNotes() {
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "notes", signedIn: true, name: session.user.name, returnTo: "/account/notes", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     {/* Phones: the reference's list (search, then a row per note that opens its lesson). Desktop keeps the cards. */}
     <div className="lg:hidden" data-my-notes-phone="">
-      <PersonalRowList app="notes" placeholder={t("searchPlaceholder")} searchLabel={t("search")}
+      <PersonalRowList app="notes" title={t("title")} placeholder={t("searchPlaceholder")} searchLabel={t("search")}
         rows={notes.map((note) => ({ id: note.lessonId, title: note.lesson ?? note.course?.title ?? t("unavailable"), subtitle: note.course && note.lesson ? note.course.title : t("updated", { date: new Date(note.updatedAt) }),
           keywords: `${note.course?.title ?? ""} ${note.body}`, href: note.course && note.lesson ? `/courses/${note.course.slug}/learn?lesson=${note.lessonId}` : "/account/notes" }))}
         empty={<EmptyState illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} />} noMatch={<EmptyState illustration="emptyFiles" size="compact" title={t("noMatch")} />} />

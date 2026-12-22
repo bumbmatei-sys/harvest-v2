@@ -1,7 +1,10 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Compass } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
+import { Button } from "@/components/ui/button";
 import { PersonalRowList } from "@/components/personal/personal-row-list";
 import { courseState, type MyCourse } from "./my-course";
 
@@ -21,8 +24,10 @@ export function MyLearningPhone({ courses }: { courses: MyCourse[] }) {
     return { id: course.slug, title: course.title, subtitle: p("line", { done: course.completed, total: course.lessons, state: t(state === "notStarted" ? "notStarted" : state) }), href: coursePage(course.slug), data: { "data-learning-course": course.slug } };
   });
   return <div data-learning-phone="">
-    <PersonalRowList app="learning" rows={rows} placeholder={p("search")} searchLabel={p("search")}
+    <PersonalRowList app="learning" title={t("title")} rows={rows} placeholder={p("search")} searchLabel={p("search")}
+      more={[{ id: "explore", label: t("explore"), icon: Compass, href: "/discover?type=course" }]}
       chips={{ label: p("filters"), chips: [chip("all", p("all")), chip("inProgress", t("inProgress")), chip("completed", t("completed"))] }}
-      empty={<EmptyState illustration="emptyCourses" title={p("noMatch")} headingLevel={2} size="compact" />} noMatch={<EmptyState illustration="emptySearch" title={p("noMatch")} headingLevel={2} size="compact" />} />
+      empty={courses.length === 0 ? <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href="/discover?type=course">{t("explore")}</Link></Button>} />
+        : <EmptyState illustration="emptyCourses" title={p("noMatch")} headingLevel={2} size="compact" />} noMatch={<EmptyState illustration="emptySearch" title={p("noMatch")} headingLevel={2} size="compact" />} />
   </div>;
 }

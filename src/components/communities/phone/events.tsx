@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Empty, Ic, PhoneSheet } from "./ui";
 import { PersonalRowList } from "@/components/personal/personal-row-list";
+import { CalendarDays } from "lucide-react";
+import type { Chip } from "@/components/discover/discover-chips";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { EventState } from "@/lib/event-view";
@@ -17,7 +19,7 @@ export type PhoneEvent = { id: string; title: string; description: string; month
 
 function Info({ icon, children }: { icon: "clock" | "map" | "people" | "calendar"; children: React.ReactNode }) { return <div className="cp-info"><Ic name={icon} />{children}</div>; }
 
-export function EventsScreen({ tenantId, slug, events, menu, bare = false, emptyText }: { tenantId?: string; slug?: string; events: PhoneEvent[]; /** The free app's Events tab: no heading or chips (the tabs above are the filter), the list as given. */ bare?: boolean; emptyText?: string; /** The existing views menu (Upcoming, Past, Month, Calendar sync); it moves into the shared section dropdown when that lands. */ menu?: React.ReactNode }) {
+export function EventsScreen({ tenantId, slug, events, menu, bare = false, emptyText, listTitle, chips }: { tenantId?: string; slug?: string; events: PhoneEvent[]; /** The free app's Events tab: no heading or chips (the tabs above are the filter), the list as given. */ bare?: boolean; emptyText?: string; /** The free app tab: its name and view chips. */ listTitle?: string; chips?: { label: string; chips: Chip[] }; /** The existing views menu (Upcoming, Past, Month, Calendar sync); it moves into the shared section dropdown when that lands. */ menu?: React.ReactNode }) {
   const t = useTranslations("CommunityPhone.events"), router = useRouter();
   const [filter, setFilter] = React.useState<"upcoming" | "going">("upcoming"), [open, setOpen] = React.useState<string | null>(null), [busy, setBusy] = React.useState<string | null>(null);
   const [state, setState] = React.useState(() => Object.fromEntries(events.map((event) => [event.id, { rsvp: event.rsvp, version: event.rsvpVersion, going: event.going }])));
@@ -50,7 +52,7 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
     {!bare && <div className="cp-scroll" role="group" aria-label={t("filter")}>{(["upcoming", "going"] as const).map((key) =>
       <button key={key} type="button" className={cn("cp-btn cp-chip", filter === key && "cp-active")} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === "going" ? t("goingChip", { count: going.length }) : t("upcoming")}</button>)}</div>}
     {bare ? <PersonalRowList rows={shown.map((event) => ({ id: event.id, title: event.title, subtitle: `${event.date} · ${event.time}`, keywords: event.location ?? "", onOpen: () => setOpen(event.id) }))}
-      app="events" placeholder={t("searchPlaceholder")} searchLabel={t("search")} empty={<Empty icon="calendar" title={emptyText ?? t("none")} desc="" />} noMatch={<Empty icon="calendar" title={t("noMatch")} desc="" />} /> : <>
+      app="events" title={listTitle ?? t("title")} chips={chips} more={[{ id: "calendar", label: t("myCalendar"), icon: CalendarDays, href: "/account/calendar" }]} placeholder={t("searchPlaceholder")} searchLabel={t("search")} empty={<Empty icon="calendar" title={emptyText ?? t("none")} desc="" />} noMatch={<Empty icon="calendar" title={t("noMatch")} desc="" />} /> : <>
     {shown.map((event) => <div key={event.id} className="cp-card cp-pad" data-phone-event="">
       <button type="button" className="cp-btn cp-row cp-left" onClick={() => setOpen(event.id)} aria-label={t("open", { title: event.title })}>
         <span className="cp-date" aria-hidden="true"><span>{event.month}</span>{event.day}</span>
