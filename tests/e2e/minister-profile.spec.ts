@@ -25,7 +25,8 @@ for (const scheme of ["light", "dark"] as const) {
     page.on("console", (message) => { if (message.type() === "error" && !message.text().startsWith("Failed to load resource") && !message.text().startsWith("Encountered a script tag")) problems.push(message.text().slice(0, 600)); });
     page.on("pageerror", (error) => problems.push(error.message));
     await signIn(page);
-    await page.goto("/account/minister");
+    await page.goto("/account/profile");
+    await page.getByRole("link", { name: "Minister profile" }).click();
     const form = page.locator("[data-minister-form]");
     await expect(form.getByRole("radio", { name: "Not listed" })).toBeChecked();
     await expect(form.getByRole("button", { name: "Save" })).toBeEnabled();
