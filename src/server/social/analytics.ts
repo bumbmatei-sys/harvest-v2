@@ -248,6 +248,12 @@ function buildReport(rows: { posts:PostPoint[]; account:AccountPoint[]; publicat
       post.points.get(day)?.[range.metric],clipped || accountById.get(post.connectionId)?.status!=="ready") })) })) : [] };
 }
 
+/** Whether the ministry ever connected a social account, under the same gate as the report. The phone dashboard says so in its first paint. */
+export async function hasSocialAccounts(db:Database,user:string,workspace:string,deps:SocialDeps) {
+  return withInbox(db,user,workspace,deps,async (tx,tenant) =>
+    (await tx.execute(sql`SELECT 1 FROM social_connections WHERE tenant_id=${tenant} LIMIT 1`)).rows.length>0);
+}
+
 async function readAnalytics(db:Database,user:string,workspace:string,search:URLSearchParams,
   deps:SocialDeps=defaultSocialDeps(), requestedPostId?:string) {
   return withInbox(db,user,workspace,deps,async (tx,tenant) => {

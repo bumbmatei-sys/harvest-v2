@@ -26,6 +26,7 @@ import { inboxApi, type InboxItem } from "@/lib/social/inbox";
 import { joinParts } from "@/lib/social/join";
 import { platformLabels } from "@/lib/social/labels";
 import { browserTimeZone } from "@/lib/social/time";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 type Conversations = { status: "loading" | "ready" | "error"; items: InboxItem[] };
@@ -110,7 +111,31 @@ export function PhoneSocialDashboard({ tenantId, inbox }: { tenantId: string; in
   </div>;
 }
 
+/**
+ * The same screen for a ministry with no social account: nothing to fetch, so the server's first paint already says so. No account also means
+ * no conversations.
+ */
+function PhoneSocialNoAccounts({ tenantId, inbox }: { tenantId: string; inbox: boolean }) {
+  const t = useTranslations("SocialPhone.dashboard"), a = useTranslations("SocialAnalytics");
+  const base = `/workspaces/${tenantId}/social`;
+  return <div className="flex min-w-0 flex-col gap-6" data-testid="phone-social-dashboard" data-ready="true">
+    <h1 className="sr-only">{t("title")}</h1>
+    <section className="flex flex-col gap-4" aria-label={t("figures")}><EmptyState icon={UserCog} title={a("states.noAccountsTitle")} description={a("states.noAccounts")} solid
+      action={<Button asChild size="responsive"><Link href={`${base}/accounts`} prefetch={false}>{a("states.connect")}</Link></Button>} /></section>
+    {inbox && <section className="flex flex-col gap-1" aria-label={t("conversations")} data-testid="dashboard-conversations">
+      <PhoneSectionHead title={t("conversations")} action={{ label: t("seeAll"), href: `${base}/inbox`, testId: "dashboard-see-inbox" }} />
+      <PhoneEmpty card testId="dashboard-conversations-empty" icon={MessageSquareText} title={t("noConversationsTitle")} body={t("noConversations")} action={t("openInbox")} href={`${base}/inbox`} />
+    </section>}
+  </div>;
+}
+
 /** The /social/dashboard route: the phone dashboard below 1024px; desktop has no dashboard page, so a desktop visit shows the Analytics screen (as /social/publish shows the queue). */
-export function SocialDashboardScreen({ tenantId, inbox, desktop }: { tenantId: string; inbox: boolean; desktop: React.ReactNode }) {
-  return useIsMobile() ? <PhoneSocialDashboard tenantId={tenantId} inbox={inbox} /> : <>{desktop}</>;
+export function SocialDashboardScreen({ tenantId, inbox, noAccounts, desktop }: { tenantId: string; inbox: boolean; noAccounts: boolean; desktop: React.ReactNode }) {
+  const mobile = useIsMobile(), hydrated = useHydrated();
+  if (!noAccounts) return mobile ? <PhoneSocialDashboard tenantId={tenantId} inbox={inbox} /> : <>{desktop}</>;
+  // The server cannot know the width, so it sends both and CSS shows one; the keys keep the shown one mounted through hydration.
+  return <>
+    {(!hydrated || mobile) && <div key="phone" className="lg:hidden"><PhoneSocialNoAccounts tenantId={tenantId} inbox={inbox} /></div>}
+    {(!hydrated || !mobile) && <div key="desktop" className={hydrated ? "contents" : "hidden lg:contents"}>{desktop}</div>}
+  </>;
 }

@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { usePhoneList } from "@/hooks/use-phone-list";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { RangePicker } from "@/components/social/analytics/range-picker";
 import { AdsEditPanel, type EditActions } from "@/components/ads/ads-edit-panel";
 import { useAdsError } from "@/components/ads/ads-error";
@@ -52,6 +53,7 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
   const counts = useMemo(() => ({ campaigns: flat.campaigns.length, adsets: visibleRows(flat, "adsets", selection).length, ads: visibleRows(flat, "ads", selection).length }), [flat, selection]);
   const all = [...flat.campaigns, ...flat.adSets, ...flat.ads];
   const open = all.find((row) => row.id === opened) ?? null;
+  const unified = useUnifiedPhone();
   const currency = data.account?.currency ?? "USD", busy = data.status === "loading" || data.reloading;
   const campaignIds = useMemo(() => new Set(visibleRows(flat, "campaigns", selection).map((row) => row.id)), [flat, selection]);
 
@@ -105,7 +107,8 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
     </div>
     {data.account && flat.campaigns.length > 0 && <div {...phoneListSlot("chips")} className="min-w-0"><ChipRow label={t("tabs.label")} labelHidden className="mx-0 px-0"
       chips={(["campaigns", "adsets", "ads"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: tab === id, onSelect: () => setTab(id) }))} /></div>}
-    {data.account && <div {...phoneListSlot("chips-end")}><RangePicker compact range={range} today={today} onChange={setRange} /></div>}
+    {/* The unified header lays chips-end over the search field, which only a small round button fits; the date range is a wide pill, so it takes its own row there. */}
+    {data.account && <div {...phoneListSlot(unified ? "filters" : "chips-end")}><RangePicker compact range={range} today={today} onChange={setRange} /></div>}
     {data.account && flat.campaigns.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phone.count", { level: tab, count: rows.length })}</p>}
   </div>;
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 phone-list:hidden">
