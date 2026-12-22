@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { can } from "../../src/lib/permissions";
 import { resolveNavigation } from "../../src/lib/navigation";
 import {
-  activeVolunteers, addDays, assigneeName, blankShift, conflictKey, initials, memberActions, monthOf, myShift, shiftBody, shiftIssues, slotsByDay,
+  activeVolunteers, addDays, assigneeName, blankShift, conflictKey, initials, memberActions, monthOf, myShift, shiftBody, shiftIssues, slotsByDay, stopDate, teamPeople,
   visibleTabs, volunteerName, weekOf, type Roster, type RosterSlot,
 } from "../../src/lib/volunteer-roster-ui";
 
@@ -45,6 +45,15 @@ describe("volunteer roster grouping and names", () => {
     const base = { roleId: "r1", userId: "u1", contactId: null, startDate: "2026-01-01", note: null };
     const directory = [{ ...base, id: "on", endDate: null }, { ...base, id: "ends-today", endDate: "2026-12-05" }, { ...base, id: "ended", endDate: "2026-12-04" }, { ...base, id: "other", roleId: "r2", endDate: null }];
     expect(activeVolunteers(directory, "r1", "2026-12-05").map((item) => item.id)).toEqual(["on", "ends-today"]);
+  });
+  it("counts each person once and never a service stopped before it started", () => {
+    const base = { roleId: "r1", contactId: null, startDate: "2026-12-05", note: null };
+    const directory = [{ ...base, id: "a", userId: "u1", endDate: null }, { ...base, id: "again", userId: "u1", endDate: null }, { ...base, id: "never", userId: "u2", endDate: "2026-12-04" },
+      { ...base, id: "later", userId: "u3", startDate: "2026-12-09", endDate: "2026-12-08" }, { ...base, id: "crm", userId: null, contactId: "c1", endDate: null }];
+    expect(teamPeople(directory, "r1", "2026-12-05").map((item) => item.userId ?? item.contactId)).toEqual(["u1", "c1"]);
+    expect(stopDate("2026-01-01", "2026-12-05")).toBe("2026-12-04");
+    expect(stopDate("2026-12-05", "2026-12-05")).toBe("2026-12-04");
+    expect(stopDate("2026-12-09", "2026-12-05")).toBe("2026-12-08");
   });
 });
 

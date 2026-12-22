@@ -1,7 +1,7 @@
 /** Pure helpers for the Volunteers screen (roles, the rota by day or week, requests and availability). No data fetching; the roster API decides who may do what. */
 import { fromLocalInput, toLocalInput } from "./event-view";
 
-export type RosterRole = { id: string; name: string; description: string; department: string | null; archived: boolean };
+export type RosterRole = { id: string; name: string; description: string; department: string | null; archived: boolean; campaignId?: string | null };
 export type RosterSlot = { id: string; roleId: string; eventId: string | null; title: string; serviceDate: string; startsAt: string; endsAt: string; needed: number; open: boolean; filled: number };
 export type RosterAssignment = { id: string; slotId: string; roleId: string; userId: string | null; volunteerId: string | null };
 export type RosterRequest = { id: string; slotId: string; userId: string; replacementUserId: string | null; kind: "swap" | "decline"; state: "pending" | "approved" | "rejected" | "cancelled" | "declined"; replacementAcceptedAt: string | null; createdAt: string };
@@ -74,7 +74,13 @@ export function initials(name: string | null): string {
 
 /** The volunteers of one role who are still serving on `today` (no end date, or one not yet passed). */
 export const activeVolunteers = (directory: readonly RosterVolunteer[], roleId: string, today: string) =>
-  directory.filter((volunteer) => volunteer.roleId === roleId && (!volunteer.endDate || volunteer.endDate >= today));
+  directory.filter((volunteer) => volunteer.roleId === roleId && (!volunteer.endDate || (volunteer.endDate >= today && volunteer.endDate >= volunteer.startDate)));
+/** A team's people now: each person once, however many records they have. */
+export function teamPeople(directory: readonly RosterVolunteer[], roleId: string, today: string): RosterVolunteer[] {
+  return [...new Map(activeVolunteers(directory, roleId, today).map((volunteer) => [volunteer.userId ?? volunteer.contactId ?? volunteer.id, volunteer])).values()];
+}
+/** The last day served when staff stop someone today: yesterday, so they leave the team at once (before a later start, the day before it). */
+export const stopDate = (startDate: string, today: string) => addDays(startDate > today ? startDate : today, -1);
 
 /** The viewer's own place on a shift, a pending request of theirs on it, and a swap waiting for their answer. */
 export function myShift(roster: Roster, slotId: string, me: string) {
