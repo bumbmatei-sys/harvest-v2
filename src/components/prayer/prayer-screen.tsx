@@ -69,6 +69,8 @@ export function PrayerScreen({ initial }: { initial: Row[] }) {
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
         <PhoneRoundButton label={t("newPrayer")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
+      {/* Desktop: the search the phone header offers. */}
+      <Input type="search" className="h-11 max-lg:hidden" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} data-desktop-search="" />
       <section aria-label={t("todayTitle")} className="rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px] shadow-soft" data-prayer-today>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[17px] font-semibold">{t("todayTitle")}</h2>

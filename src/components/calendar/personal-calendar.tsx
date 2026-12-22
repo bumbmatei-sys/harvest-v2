@@ -111,6 +111,8 @@ export function PersonalCalendar() {
           <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
         </div>
       </div>
+      {/* Desktop: the search the phone header offers. */}
+      <Input type="search" className="h-11 max-lg:hidden" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} data-desktop-search="" />
       <div role="group" aria-label={t("weekLabel")} className="grid grid-cols-7 gap-1" data-calendar-week>
         {week.map((value) => {
           const has = items.some((item) => item.day === value), selected = value === day;
