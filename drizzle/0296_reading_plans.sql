@@ -239,3 +239,6 @@ BEGIN
     EXECUTE replace(def, marker, marker || ',''app.reading_plans''');
   END LOOP;
 END $$;
+--> statement-breakpoint
+-- No new rows for a deleted account (0282).
+SELECT public.account_guard_table('public.personal_reading_plans', 'user_id');

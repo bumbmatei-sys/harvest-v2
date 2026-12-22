@@ -42,3 +42,6 @@ BEGIN
   IF definition = patched THEN RAISE EXCEPTION 'missing bible deletion anchor'; END IF;
   EXECUTE patched;
 END $$;
+--> statement-breakpoint
+-- No new rows for a deleted account (0282).
+SELECT public.account_guard_table('public.personal_bible_saved', 'user_id');
