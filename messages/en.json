@@ -967,6 +967,7 @@
     "upgrade": "Upgrade"
   },
   "Errors": {
+    "thisProjectIsArchived": "This project is archived. Restore it to make changes.",
     "communityDraftLimit": "This ministry has reached its community limit.",
     "inviteInvalid": "This invitation isn't valid for your account.",
     "communityJoinUnavailable": "You can't join this community right now.",

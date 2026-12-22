@@ -65,6 +65,7 @@ export function getCrmReport(db: Database, userId: string, workspace: string, pe
     const openCells = (await tx.execute<{ key: string; n: number }>(sql`
       select case when t.due_at is not null and t.due_at < ${now.toISOString()}::timestamptz then 'overdue' else 'onTime' end as key, count(*)::int as n
       from public.crm_tasks t where t.tenant_id = ${tenantId}::uuid and t.status <> 'done' and t.archived_at is null and ${own(sql`t.assignee_user_id`)}
+        and not exists (select 1 from public.campaigns pc where pc.tenant_id = t.tenant_id and pc.id = t.campaign_id and pc.archived_at is not null)
       group by 1`)).rows.map((row) => ({ region: 0, key: row.key, leaf: "n", n: row.n }));
 
     const stageKinds = ["won", "open", "lost"], dealRows = toRows(dealCells, stageKinds), dealRelease = releaseRows(regions, dealRows);

@@ -3,7 +3,8 @@ import { checkCapacity } from "./plans";
 import { message } from "../i18n/messages";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, companies, contacts, crmNotes, crmNotificationPreferences, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
+import { campaignArchiveLock } from "../lib/campaign-wizard";
+import { auditLogs, campaigns, companies, contacts, crmNotes, crmNotificationPreferences, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
   BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskMove, taskPatch,
@@ -84,12 +85,23 @@ async function checkMember(tx: Transaction, tenantId: string, userId: string | n
   const [row] = await tx.select({ id: workspaceMembers.userId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, userId)));
   if (!row) throw notMember();
 }
+/**
+ * An archived project (campaign) is read only: its tasks cannot be added, moved, edited or finished. The shared lock makes an archive wait for this
+ * write; it is an advisory lock because row security lets only owners and admins lock the campaign row itself.
+ */
+async function checkLiveCampaign(tx: Transaction, tenantId: string, campaignId: string | null) {
+  if (!campaignId) return;
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${campaignArchiveLock(campaignId)}, 0))`);
+  const [row] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
+  if (row?.archivedAt) throw new AccessError(409, message("Errors.thisProjectIsArchived"));
+}
 /** A task can join an active project only; the share lock keeps the project from being archived until this transaction ends. */
 async function checkProject(tx: Transaction, tenantId: string, projectId: string | null | undefined) {
   if (!projectId) return null;
   const [row] = await tx.select({ archivedAt: taskProjects.archivedAt, campaignId: taskProjects.campaignId }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, projectId))).for("share");
   if (!row) throw missingProject();
   if (row.archivedAt) throw archivedProject();
+  await checkLiveCampaign(tx, tenantId, row.campaignId);
   return row.campaignId;
 }
 /** The next free board position at the end of a project's column (0 for a task without a project). */
@@ -230,6 +242,7 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
   input: Change, archived: boolean | undefined, subtasks: SubtaskInput | undefined, position?: number) {
   const [current] = await tx.select().from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
   if (!current) throw missingTask();
+  await checkLiveCampaign(tx, tenantId, current.campaignId);
   if (current.version !== version) throw stale();
   const same = (key: keyof Change) => key === "dueAt" ? (input.dueAt?.getTime() ?? null) === (current.dueAt?.getTime() ?? null) : input[key] === current[key as keyof TaskRow];
   const keys = ["title", "body", "priority", "dueAt", "assigneeUserId", "status", "contactId", "companyId", "opportunityId", "projectId", "repeat"] as const;
@@ -322,9 +335,10 @@ export function moveTask(db: Database, userId: string, workspace: string, task: 
   if (!parsed.success) throw invalidTask();
   const { status, index, version } = parsed.data;
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
-    const [current] = await tx.select({ projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks)
+    const [current] = await tx.select({ campaignId: crmTasks.campaignId, projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks)
       .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
     if (!current || current.archivedAt) throw missingTask();
+    await checkLiveCampaign(tx, tenantId, current.campaignId);
     if (current.version !== version) throw stale();
     let position: number | undefined;
     if (current.projectId && status !== "done" && index !== undefined) {

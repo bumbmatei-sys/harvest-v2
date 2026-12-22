@@ -50,7 +50,9 @@ export function listTaskProjects(db: Database, userId: string, workspace: string
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
     const projects = await tx.select({ id: taskProjects.id, campaignId: taskProjects.campaignId, department: taskProjects.department, name: taskProjects.name, color: taskProjects.color, position: taskProjects.position,
       archivedAt: taskProjects.archivedAt, version: taskProjects.version, createdAt: taskProjects.createdAt }).from(taskProjects)
-      .where(and(eq(taskProjects.tenantId, tenantId), query.data.campaign ? eq(taskProjects.campaignId, query.data.campaign) : undefined, query.data.archived === "1" ? isNotNull(taskProjects.archivedAt) : isNull(taskProjects.archivedAt)))
+      .where(and(eq(taskProjects.tenantId, tenantId), query.data.campaign ? eq(taskProjects.campaignId, query.data.campaign) : undefined, query.data.archived === "1" ? isNotNull(taskProjects.archivedAt) : isNull(taskProjects.archivedAt),
+        // The departments of an archived project are not offered until it is restored.
+        sql`not exists (select 1 from campaigns pc where pc.tenant_id = ${taskProjects.tenantId} and pc.id = ${taskProjects.campaignId} and pc.archived_at is not null)`))
       .orderBy(asc(taskProjects.position), asc(taskProjects.createdAt), asc(taskProjects.id));
     const counts = projects.length ? await tx.select({ projectId: crmTasks.projectId, open: sql<number>`count(*) filter (where ${crmTasks.status} <> 'done')`,
       done: sql<number>`count(*) filter (where ${crmTasks.status} = 'done')` }).from(crmTasks)
