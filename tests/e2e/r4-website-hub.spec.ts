@@ -53,4 +53,13 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
     await main.locator(`[data-website-row="${id}"] a`).click();
     await expect(page).toHaveURL(new RegExp(`${root}/${path}$`));
   }
+
+  // Recent: the newest edit first (opening Link in Bio above made its page), the ministry page, which keeps no edit time, last.
+  await page.goto(`${root}/site`);
+  await main.getByRole("button", { name: "Recent", exact: true }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText("Link in Bio");
+  await expect(rows.nth(2)).toContainText("Public ministry page");
+  await main.getByRole("button", { name: "All", exact: true }).click();
+  await expect(rows.nth(0)).toContainText("Public ministry page");
 });

@@ -10582,6 +10582,7 @@
     "notPublished": "Not published",
     "articles": "{count, plural, one {# article} other {# articles}}",
     "viewPage": "View public page",
+    "views": "Website views",
     "noMatch": "Nothing matches."
   },
   "Catalog": {

@@ -31,7 +31,7 @@ export default async function WebsitePage({ params }: { params: Promise<{ tenant
   const published = Boolean(profile && "published" in profile && profile.published);
   if (can(workspace.role, ministryPageManage)) rows.push({ id: "page", title: t("publicPage"), detail: published ? creatorLink(tenantId).replace(/^https?:\/\//, "") : t("notPublished"),
     href: `${root}/church-profile` });
-  if (summary?.bio) rows.push({ id: "bio", title: t("linkInBio"), detail: summary.bio.published ? t("published") : t("draft"), href: `${root}/link-in-bio` });
-  if (summary?.journal) rows.push({ id: "journal", title: t("journal"), detail: t("articles", { count: summary.journal.articles }), href: `${root}/blog` });
+  if (summary?.bio) rows.push({ id: "bio", title: t("linkInBio"), detail: summary.bio.published ? t("published") : t("draft"), href: `${root}/link-in-bio`, editedAt: summary.bio.editedAt });
+  if (summary?.journal) rows.push({ id: "journal", title: t("journal"), detail: t("articles", { count: summary.journal.articles }), href: `${root}/blog`, editedAt: summary.journal.editedAt });
   return <WebsiteHub rows={rows} publicPage={published ? `/creators/${encodeURIComponent(tenantId)}` : null} />;
 }

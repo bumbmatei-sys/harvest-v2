@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq, max } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { bioPages, blogPosts } from "@/db/schema";
@@ -13,12 +13,12 @@ import { linkInBioEnabled } from "./link-in-bio-mode";
 export async function websiteHubSummary(db: Database, user: string, workspace: string) {
   const id = z.uuid().parse(workspace);
   const bio = linkInBioEnabled() ? await withTenant(db, user, id, "bio:manage", async (tx, tenantId) => {
-    const [row] = await tx.select({ status: bioPages.status }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
-    return { published: row?.status === "published" };
+    const [row] = await tx.select({ status: bioPages.status, updatedAt: bioPages.updatedAt }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
+    return { published: row?.status === "published", editedAt: row?.updatedAt.toISOString() ?? null };
   }) : null;
   const journal = blogEnabled() ? await withTenant(db, user, id, "blog:manage", async (tx, tenantId) => {
-    const [row] = await tx.select({ articles: count() }).from(blogPosts).where(eq(blogPosts.tenantId, tenantId));
-    return { articles: row.articles };
+    const [row] = await tx.select({ articles: count(), editedAt: max(blogPosts.updatedAt) }).from(blogPosts).where(eq(blogPosts.tenantId, tenantId));
+    return { articles: row.articles, editedAt: row.editedAt?.toISOString() ?? null };
   }) : null;
   return { bio, journal };
 }
