@@ -1,4 +1,5 @@
-import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, House, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -337,7 +338,7 @@ export type PhoneTabId = "home" | "people" | "assistant" | "publish" | "store";
  */
 export type PhoneSectionDef = { id: string; label: NavLabelKey; groups: readonly NavGroupId[] };
 export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly PhoneSectionDef[] }[] = [
-  { id: "home", label: "phoneHome", icon: House, sections: [{ id: "overview", label: "overview", groups: ["home"] }, { id: "office", label: "office", groups: ["office"] }, { id: "ministry", label: "workspace", groups: ["workspace"] }] },
+  { id: "home", label: "phoneHome", icon: HomeIcon, sections: [{ id: "overview", label: "overview", groups: ["home"] }, { id: "office", label: "office", groups: ["office"] }, { id: "ministry", label: "workspace", groups: ["workspace"] }] },
   { id: "people", label: "people", icon: UsersRound, sections: [{ id: "crm", label: "crm", groups: ["crm"] }, { id: "connect", label: "connect", groups: ["connect"] }, { id: "giving", label: "giving", groups: ["giving"] }] },
   { id: "assistant", label: "modeAssistant", icon: Sparkles, sections: [{ id: "chat", label: "chat", groups: ["chat"] }] },
   { id: "publish", label: "phonePublish", icon: Send, sections: [{ id: "social", label: "phoneSocial", groups: ["publishing", "discover"] }, { id: "newsletter", label: "newsletter", groups: ["newsletter"] }, { id: "website", label: "website", groups: ["website"] }] },
@@ -524,9 +525,9 @@ export type FreePageDef = { id: string; label: NavLabelKey; icon: LucideIcon; hr
 export type FreeSectionDef = { id: string; label: NavLabelKey; /** Drawn in the bottom tab's hold menu (prototype: Overview a house, Communities people). */ icon?: LucideIcon; pages: readonly FreePageDef[] };
 export type FreeDiscoverPage = "all" | "community" | "course" | "product";
 export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly FreeSectionDef[] }[] = [
-  { id: "home", label: "phoneHome", icon: House, sections: [
+  { id: "home", label: "phoneHome", icon: HomeIcon, sections: [
     // FA-8: Activity is assembled from the person's own notes, course progress and memberships (`personalActivity`).
-    { id: "overview", label: "overview", icon: House, pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" },
+    { id: "overview", label: "overview", icon: HomeIcon, pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" },
       { id: "activity", label: "phoneActivity", icon: Activity, href: "/account/activity" }] },
     { id: "communities", label: "communities", icon: UsersRound, pages: [{ id: "yours", label: "phoneYours", icon: MessagesSquare, href: "/account/communities" }, { id: "discoverCommunities", label: "discover", icon: Compass, href: "/discover?type=community" }] },
   ] },
@@ -555,7 +556,7 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
 export type FreeRailId = FreeTabId | "communities" | "profile";
 export type FreeRailItem = { id: FreeRailId; label: NavLabelKey; icon: LucideIcon; href: string | null; /** Pinned to the bottom of the rail. */ end?: true };
 export const freeRail: readonly FreeRailItem[] = [
-  { id: "home", label: "phoneHome", icon: House, href: "/account/welcome" },
+  { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
   { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },

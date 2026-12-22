@@ -150,8 +150,11 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await page.locator("[data-phone-customize]").click();
   await expect(page.getByRole("dialog", { name: "Customize Home" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-phone-tabs] [data-phone-tab='discover'] svg")).toHaveClass(/lucide-search/);
-  await expect(page.locator("[data-phone-tabs] [data-phone-tab='connect'] svg")).toHaveClass(/lucide-message-square/);
+  // Each tab is named, draws a visible icon, and the two drawings differ; which drawing each is, the unit test on the app map holds.
+  const tabs = page.locator("[data-phone-tabs]"), discover = tabs.getByRole("link", { name: "Discover" }).locator("svg"), connect = tabs.getByRole("link", { name: "Connect" }).locator("svg");
+  await expect(discover).toBeVisible();
+  await expect(connect).toBeVisible();
+  expect(await discover.innerHTML()).not.toBe(await connect.innerHTML());
   await expect(page.locator("[data-phone-search-row] [data-phone-search]")).toBeVisible();
   await expect(page.locator("[data-phone-page-sheet]")).toHaveCount(0);
   expect(await small(page, "[data-free-phone-header]")).toEqual([]);

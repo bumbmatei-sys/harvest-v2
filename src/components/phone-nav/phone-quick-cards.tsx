@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon } from "@/lib/phone-icons";
 import { cn } from "@/lib/utils";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { AppTile } from "@/components/phone-nav/app-dock";
 
-export type PhoneQuickCard = { id: string; label: string; sub?: string; count: number; href: string; icon: LucideIcon; tone: PhoneTone };
+export type PhoneQuickCard = { id: string; label: string; sub?: string; count: number; href: string; icon: AppIcon; tone: PhoneTone };
 
 /**
  * The row of count cards at the top of a phone screen (the founder's navigation reference, `quick()`): a small coloured tile with the count beside it, the
