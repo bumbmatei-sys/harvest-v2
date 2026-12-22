@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/empty-state";
 import { HomeGroup } from "@/components/home/home-group";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
+import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,9 @@ const onAll = 2;
  */
 const order = ["course", "community", "product", "events"] as const;
 /** Rows without lines inside a group, 60px apart (the title keeps a 44px tap band), starting at the heading's edge. */
-const rows = "divide-y-0 [&_[data-slot=item]]:min-h-[60px] [&_[data-slot=item]]:px-0! [&_[data-slot=item]]:py-1.5";
+const rows = "divide-y-0 [&_[data-slot=item]]:min-h-[60px] [&_[data-slot=item]]:px-0! [&_[data-slot=item]]:py-1.5 [&_[data-slot=item-media]]:size-8";
+/** A bookmark is a 44px target around an 18px mark: pull it out so the mark ends where the other rows' arrows end. */
+const saveEdge = "[&_[data-slot=item-actions]]:-me-[13px]";
 const viewAll = "my-2 h-12 w-full rounded-[13px] border border-border bg-muted text-sm font-semibold";
 
 export function DiscoverPhone({ filters, section, pages, events, signedIn, savedKeys, failed }: {
@@ -74,6 +77,7 @@ export function DiscoverPhone({ filters, section, pages, events, signedIn, saved
         {list.length === 0 ? <EmptyState icon={Compass} size="compact" title={t("phone.nothingHere")} />
           : <PhoneItemList flat label={t("phone.sections.events")} className={rows} items={list.map((row): PhoneItem => ({ id: row.id, icon: <AppTile app={phoneAppPresentation("events")} />, bareIcon: true,
             title: row.title, meta: row.subtitle, href: row.href, actions: <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 rtl:rotate-180" />, data: { "data-discover-row": id } }))} />}
+        {section !== id && all.length > onAll && <Button asChild variant="secondary" className={viewAll}><Link href={hrefFor({ ...filters, type: undefined }, id)} prefetch={false}>{t("phone.viewAll.events")}</Link></Button>}
       </HomeGroup>;
     }
     const page = pages[id];
@@ -82,18 +86,19 @@ export function DiscoverPhone({ filters, section, pages, events, signedIn, saved
       open={!folded.has(id)} onOpenChange={(open) => fold(id, open)} seeAll={filters.type ? undefined : hrefFor({ ...filters, type: id })} />;
   }).filter(Boolean);
 
-  return <div className="space-y-3.5" data-discover-phone="">
-    <div className="flex items-center gap-2">
-      <form role="search" aria-label={t("searchLabel")} className="min-w-0 flex-1" onSubmit={(event) => { event.preventDefault(); go({ ...filters, q: text.trim() || undefined }); }}>
+  // The list screens' header (founder rule): the search and ••• share one band under the title, the chips sit under it.
+  return <div className="space-y-3.5 [--phone-list-top:calc(env(safe-area-inset-top)+57px)]" data-discover-phone="" data-phone-shell="list" data-unified-phone="">
+    <PhoneListHead className="min-w-0">
+      <form {...phoneListSlot("lead")} role="search" aria-label={t("searchLabel")} className="min-w-0" onSubmit={(event) => { event.preventDefault(); go({ ...filters, q: text.trim() || undefined }); }}>
         <InputGroup className="h-11 rounded-[12px]">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" enterKeyHint="search" aria-label={t("searchLabel")} placeholder={t("phone.discoverPlaceholder")} value={text} maxLength={80} onChange={(event) => setText(event.target.value)} className="h-11 [&::-webkit-search-cancel-button]:hidden" />
           {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="size-11" aria-label={t("clearSearch")} onClick={() => { setText(""); go({ ...filters, q: undefined }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
       </form>
-      <PhoneMoreSheet title={t("phone.options")} actions={actions} className="flex" />
-    </div>
-    <ChipRow label={t("typesLabel")} labelHidden chips={chips} className="mx-0 px-0" />
+      <div {...phoneListSlot("actions")} className="flex"><PhoneMoreSheet title={t("phone.options")} actions={actions} /></div>
+      <div {...phoneListSlot("chips")} className="min-w-0"><ChipRow label={t("typesLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
+    </PhoneListHead>
     {summary.length > 0 && <div className="flex min-h-11 items-center justify-between gap-3 text-xs text-muted-foreground" data-discover-summary="">
       <p className="min-w-0 truncate" aria-label={t("activeFilters")}>{summary.join(" · ")}</p>
       <Button type="button" variant="link" className="h-11 min-w-11 px-1 text-xs" onClick={() => go(clearFilters(filters))}>{t("phone.clear")}</Button>
@@ -128,7 +133,7 @@ function ListingGroup({ type, page, filters, limit, control, open, onOpenChange,
   }
   return <HomeGroup id={`discover-${type}`} title={title} open={open} onOpenChange={onOpenChange} action={undefined}>
     {list.length === 0 ? <EmptyState icon={Compass} size="compact" title={t("phone.nothingHere")} />
-      : <PhoneItemList flat label={title} className={rows} items={list.map((item): PhoneItem => ({ id: saveKey(item), bareIcon: true,
+      : <PhoneItemList flat label={title} className={`${rows} ${saveEdge}`} items={list.map((item): PhoneItem => ({ id: saveKey(item), bareIcon: true,
         // A listing with its own picture shows it in the tile's place.
         icon: item.coverUrl
           // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer

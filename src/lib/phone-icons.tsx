@@ -22,7 +22,7 @@ import CalendarCheck01Icon from "@hugeicons/core-free-icons/CalendarCheck01Icon"
 import ChartColumnIcon from "@hugeicons/core-free-icons/ChartColumnIcon";
 import Chatting01Icon from "@hugeicons/core-free-icons/Chatting01Icon";
 import ChurchIcon from "@hugeicons/core-free-icons/ChurchIcon";
-import CompassIcon from "@hugeicons/core-free-icons/CompassIcon";
+import DiscoverCircleIcon from "@hugeicons/core-free-icons/DiscoverCircleIcon";
 import ClipboardCheckIcon from "@hugeicons/core-free-icons/ClipboardCheckIcon";
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import DashboardSquare01Icon from "@hugeicons/core-free-icons/DashboardSquare01Icon";
@@ -76,7 +76,7 @@ export const DocsIcon = icon(File02Icon);
 export const FilesIcon = icon(Folder01Icon);
 export const WebsiteIcon = icon(Globe02Icon);
 export const ReportsIcon = icon(Analytics01Icon);
-export const DiscoverIcon = icon(CompassIcon);
+export const DiscoverIcon = icon(DiscoverCircleIcon);
 export const ConnectIcon = icon(BubbleChatIcon);
 export const BibleIcon = icon(BookOpen02Icon);
 export const LibraryIcon = icon(Books01Icon);

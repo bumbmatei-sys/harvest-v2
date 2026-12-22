@@ -11826,7 +11826,8 @@
       "viewAll": {
         "community": "View all communities",
         "course": "View all courses",
-        "product": "View all products"
+        "product": "View all products",
+        "events": "View all events"
       },
       "searchPlaceholder": "Search Discover",
       "filterButton": "Filter discoveries",

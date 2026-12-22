@@ -2033,7 +2033,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 
 ### Personal Discover on phones (22 Dec 2026)
 
-No new kit item. Layout source: the personal Discover in `docs/design/reference/navigation/missing-screens-reference.html`, changed by the founder on 22 Dec 2026: courses, communities, products and events only (coaching once it has real listings), no churches, serving or ministers. `src/components/discover/discover-phone.tsx` composes the shadcn `InputGroup` search, the shared `PhoneMoreSheet` (Filters and Saved), `ChipRow` (drawn small, as in the list screens), `HomeGroup` and `PhoneItemList` with app tiles (a listing with its own picture shows it). Events show the person's joined communities' events until the public event discovery lands. The personal Discover app icon is Hugeicons `CompassIcon` (stroke rounded, MIT).
+No new kit item. Layout source: the personal Discover in `docs/design/reference/navigation/missing-screens-reference.html`, changed by the founder on 22 Dec 2026: courses, communities, products and events only (coaching once it has real listings), no churches, serving or ministers. `src/components/discover/discover-phone.tsx` composes the shadcn `InputGroup` search, the shared `PhoneMoreSheet` (Filters and Saved), the shared `PhoneListHead` header places, `ChipRow` (drawn small, as in the list screens), `HomeGroup` and `PhoneItemList` with app tiles (a listing with its own picture shows it). Events show the person's joined communities' events until the public event discovery lands. The personal Discover app icon is Hugeicons `DiscoverCircleIcon` (stroke rounded, MIT), the classic compass.
 
 ### Home church row (22 Dec 2026)
 

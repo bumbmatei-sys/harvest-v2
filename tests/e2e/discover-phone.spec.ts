@@ -64,7 +64,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
       await admin.decide("community", made.id, "approve");
       communities.push({ id: made.id, slug });
     }
-    for (const title of ["Reading the Gospels", "Learning to pray"]) {
+    for (const title of ["Reading the Gospels", "Learning to pray", "Walking with Jesus"]) {
       const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: title }] }] };
       const course = await (await owner.request.post(`/api/workspaces/${tenant}/catalog`, { headers, data: { kind: "course", slug: `disc-${randomUUID().slice(0, 8)}`, title: `${title} ${suffix}`, summary: "Short lessons.", visibility: "listed",
         sections: [{ title: "Week one", lessons: [{ title: "Start", body, published: true }] }] } })).json() as { id: string; version: number };
@@ -103,6 +103,15 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     // The chips are the list screens' small ones, so all five fit at 390.
     expect((await chips.getByRole("link", { name: "Courses" }).boundingBox())!.height).toBeLessThanOrEqual(33);
     await expect(chips.getByRole("link", { name: "Events" })).toBeInViewport({ ratio: 1 });
+    // A group with more than it shows has its "View all"; tiles start at the headings' edge and every row ends at the same one.
+    await expect(discover.getByRole("link", { name: "View all courses" })).toBeVisible();
+    const edges = await discover.evaluate((root) => {
+      const x = (selector: string, side: "left" | "right") => Math.round(root.querySelector(selector)!.getBoundingClientRect()[side]);
+      return { heading: x('[data-home-group="discover-course"] h2 button', "left"), tile: x('[data-discover-row="course"] [data-slot="item-media"] > *', "left"),
+        bookmark: x('[data-discover-row="course"] [data-discover-save] svg', "right"), arrow: x('[data-discover-row="events"] [data-slot="item-actions"] svg', "right") };
+    });
+    expect(Math.abs(edges.tile - edges.heading), JSON.stringify(edges)).toBeLessThanOrEqual(1);
+    expect(Math.abs(edges.bookmark - edges.arrow), JSON.stringify(edges)).toBeLessThanOrEqual(3);
     await audit(page, "discover-all");
 
     // A chip shows its group alone.
@@ -111,7 +120,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await expect(discover.locator("[data-discover-row]")).toHaveCount(1);
     await chips.getByRole("link", { name: "Courses" }).click();
     await expect(page).toHaveURL(/type=course/);
-    await expect(discover.locator('[data-discover-row="course"]')).toHaveCount(2);
+    await expect(discover.locator('[data-discover-row="course"]')).toHaveCount(3);
     await chips.getByRole("link", { name: "All" }).click();
     await expect(page).toHaveURL(/\/discover$/);
     await expect(discover.locator('[data-discover-row="events"]')).toBeVisible();
