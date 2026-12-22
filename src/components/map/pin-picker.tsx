@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, LocateFixed, MapPin } from "lucide-react";
 
-import { useWorldStyle } from "@/components/map/use-world-style";
+import { useMapStyle } from "@/components/map/use-map-style";
+import { hasStreets } from "@/lib/map-style";
 import { CardField, FieldCard } from "@/components/settings/field-card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Map, MapControls, MapMarker, MarkerContent, useMap } from "@/components/ui/map";
@@ -27,7 +28,7 @@ function PinEvents({ pin, follow, onTap }: { pin: Pin | null; follow: number; on
     return () => { map.off("click", tap); };
   }, [map, onTap]);
   useEffect(() => {
-    if (map && pin && follow) map.easeTo({ center: [pin.longitude, pin.latitude], zoom: Math.max(map.getZoom(), 4), duration: 300 });
+    if (map && pin && follow) map.easeTo({ center: [pin.longitude, pin.latitude], zoom: Math.max(map.getZoom(), 14), duration: 300 });
     // Only an explicit move of the view (typed or located), never a tap or drag.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, follow]);
@@ -40,7 +41,7 @@ function PinEvents({ pin, follow, onTap }: { pin: Pin | null; follow: number; on
  */
 export default function PinPicker({ name, value, onClose, onSave }: { name: string; value: Pin | null; onClose: () => void; onSave: (pin: Pin | null) => void }) {
   const t = useTranslations("MapPin");
-  const style = useWorldStyle();
+  const style = useMapStyle();
   const [failed, setFailed] = useState(false), [locating, setLocating] = useState(false), [problem, setProblem] = useState<string | null>(null);
   const [text, setText] = useState({ latitude: value ? String(value.latitude) : "", longitude: value ? String(value.longitude) : "" });
   const [follow, setFollow] = useState(0);
@@ -71,9 +72,9 @@ export default function PinPicker({ name, value, onClose, onSave }: { name: stri
         <div className="st-main min-h-0 flex-1 overflow-y-auto">
           <div className="st-card st-group">
             <div className="relative h-72">
-              {failed || style === null ? <p role="status" className="flex h-full items-center justify-center p-4 text-center text-sm">{t("mapUnavailable")}</p>
+              {failed || (style && !hasStreets(style)) ? <p role="status" className="flex h-full items-center justify-center p-4 text-center text-sm">{t("mapUnavailable")}</p>
                 : !style ? <div className="flex h-full items-center justify-center"><Spinner /></div>
-                : <Map style={style} onError={() => setFailed(true)} center={value ? [value.longitude, value.latitude] : [0, 20]} zoom={value ? 4 : 0.5}>
+                : <Map style={style} onError={() => setFailed(true)} center={value ? [value.longitude, value.latitude] : [0, 20]} zoom={value ? 14 : 0.5}>
                   <PinEvents pin={pin} follow={follow} onTap={place} />
                   {pin && <MapMarker longitude={pin.longitude} latitude={pin.latitude} draggable anchor="bottom" onDragEnd={({ lat, lng }) => place({ latitude: lat, longitude: lng })}>
                     <MarkerContent><MapPin aria-hidden="true" className="size-9 fill-primary text-primary-foreground drop-shadow" /></MarkerContent>
