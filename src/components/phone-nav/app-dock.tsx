@@ -83,7 +83,8 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
                 {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-[var(--hv-tile-fg)]"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
               const cls = "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45";
-              const label = <span data-app-label="" className="line-clamp-2 max-w-full text-center leading-tight text-ellipsis">{name(app)}</span>;
+              // A one-word name may run a little past its cell (never cut); a name with a space takes a second line.
+              const label = <span data-app-label="" className={cn("text-center leading-tight", name(app).includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{name(app)}</span>;
               return <li key={app.id} className="flex justify-center">
                 {editing
                   ? <button type="button" disabled={app.href === null || !app.pinnable} aria-pressed={on} aria-label={t(on ? "phoneAppsPinned" : "phoneAppsNotPinned", { app: name(app) })} onClick={() => pin(app.id)} className={cls}>{slot}{label}</button>

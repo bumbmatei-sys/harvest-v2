@@ -24,7 +24,10 @@ async function shots(page: Page, name: string) {
   await scheme(page, "light");
 }
 async function openGrid(page: Page) {
-  await dock(page).getByRole("button", { name: "Open applications" }).click();
+  const tools = dock(page).getByRole("button", { name: "Open applications" });
+  // The dock is drawn by the server: a tap before React has attached it does nothing, and the dev server is slow to send the script.
+  await expect.poll(() => tools.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  await tools.click();
   await expect(grid(page)).toBeVisible();
 }
 
