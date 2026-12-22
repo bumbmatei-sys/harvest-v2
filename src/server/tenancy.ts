@@ -19,6 +19,13 @@ export async function withUser<T>(db: Database, userId: string, run: (tx: Transa
 }
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
+ * Serialises everything that can change who owns a ministry (leave, remove, role change, ownership transfer, account deletion). It must be taken
+ * before any membership row lock: two owners who each hold their own row and then want the other's would deadlock. public.account_delete (0269)
+ * takes the same key.
+ */
+export const lockOwnership = (tx: Transaction, tenantId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace-owners:' || ${tenantId.toLowerCase()}, 0))`);
+/**
  * One transaction with the user and ministry context set, entered only by a member whose role has `permission`.
  *
  * Speed (Phase 8): the context costs two round trips instead of four. Both settings go in one statement, then one locked read of the
@@ -26,13 +33,6 @@ const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
  * ministry, and the query also filters by the verified user id). No other statement runs before that check, and a failed check throws,
  * which rolls the transaction (and both settings, which are SET LOCAL) back.
  */
-/**
- * Serialises everything that can change who owns a ministry (leave, remove, role change, ownership transfer, account deletion). It must be taken
- * before any membership row lock: two owners who each hold their own row and then want the other's would deadlock. public.account_delete (0270)
- * takes the same key.
- */
-export const lockOwnership = (tx: Transaction, tenantId: string) =>
-  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace-owners:' || ${tenantId.toLowerCase()}, 0))`);
 export async function withTenant<T>(db: Database, userId: string, workspaceHint: string, permission: Permission,
   run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>, options: { changesOwnership?: boolean } = {}) {
   if (!userId) throw new AccessError(401, message("Errors.signInToContinue"));
