@@ -126,6 +126,16 @@ export function filterEvents<T extends Pick<EventItem, "status" | "startsAt" | "
   if (filter === "past") return events.filter((event) => new Date(event.endsAt).getTime() <= now).sort((a, b) => b.startsAt.localeCompare(a.startsAt));
   return [...events];
 }
+/**
+ * The unified phone's All: what is coming first, then drafts, then what has ended (newest first), each event once. `upcoming` is the list's own
+ * range, `past` the past range.
+ */
+export function allEvents<T extends Pick<EventItem, "id" | "status" | "startsAt" | "endsAt">>(upcoming: readonly T[], past: readonly T[], now: number): T[] {
+  const ended = filterEvents(past, "past", now), coming = upcoming.filter((event) => new Date(event.endsAt).getTime() > now);
+  const both = [...coming, ...ended];
+  const ordered = [...coming.filter((event) => event.status !== "draft"), ...both.filter((event) => event.status === "draft"), ...ended.filter((event) => event.status !== "draft")];
+  return [...new Map(ordered.map((event) => [event.id, event])).values()];
+}
 /** The list API range for a grid view; null for the upcoming list, whose range the page sets. */
 export function viewRange(view: EventsView, month: Date, date: Date) {
   if (view === "calendar") return monthRange(month);

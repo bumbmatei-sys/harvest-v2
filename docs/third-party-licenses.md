@@ -4,6 +4,13 @@ Generated from package-lock.json on 2026-11-04; `cmdk` added 2026-11-05 for the 
 
 The shadcn MIT notice is preserved in [licenses/shadcn-ui-MIT.txt](licenses/shadcn-ui-MIT.txt). Geist fonts use the SIL Open Font License (OFL-1.1); its notice is preserved in [licenses/Geist-OFL.txt](licenses/Geist-OFL.txt). Packages retain their upstream notices in npm distributions. PostgreSQL binaries used by embedded-postgres retain the PostgreSQL license in their distribution.
 
+## Icons
+
+- Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted. Source: https://icon-sets.iconify.design/solar/ (drawn in `src/lib/phone-icons.tsx`).
+- Hugeicons free, stroke rounded: `@hugeicons/core-free-icons` 4.5.1 and `@hugeicons/react` 1.1.11, MIT, Copyright (c) 2025 Hugeicons. No Hugeicons Pro package is used.
+
+## Packages
+
 | Package | Version | License |
 | --- | --- | --- |
 | `@alloc/quick-lru` | 5.3.0 | MIT |
@@ -161,6 +168,8 @@ The shadcn MIT notice is preserved in [licenses/shadcn-ui-MIT.txt](licenses/shad
 | `@floating-ui/react-dom` | 2.1.9 | MIT |
 | `@floating-ui/utils` | 0.2.12 | MIT |
 | `@fontsource/inter` | 5.3.0 | OFL-1.1 |
+| `@hugeicons/core-free-icons` | 4.5.1 | MIT |
+| `@hugeicons/react` | 1.1.11 | MIT |
 | `@humanfs/core` | 0.19.2 | Apache-2.0 |
 | `@humanfs/node` | 0.16.8 | Apache-2.0 |
 | `@humanfs/types` | 0.15.0 | Apache-2.0 |

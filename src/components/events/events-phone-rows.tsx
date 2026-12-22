@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { CalendarCheck, ChevronRight } from "lucide-react";
 
 import { AppTile } from "@/components/phone-nav/app-dock";
+import { recordChevron, recordDetail, recordList, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
 import { StatusBadge } from "@/components/status-badge";
 import { phaseTone } from "@/components/events/event-card";
 import {
@@ -20,7 +21,7 @@ import { joinParts } from "@/lib/social/join";
 import { cn } from "@/lib/utils";
 
 /**
- * Unified phone list rows for ministry Events (R4): coloured Events app tile,
+ * Unified phone list rows for ministry Events (R4): the small Events app tile,
  * title, date/time (and optional location) metadata, status badge when relevant,
  * and chevron linking to the existing event detail screen.
  */
@@ -43,7 +44,7 @@ export function EventsPhoneRows({
       data-phone-rows=""
       data-events-phone-rows=""
       aria-label={label}
-      className="divide-y divide-[var(--hv-row-line)]"
+      className={recordList}
     >
       {events.map((event) => {
         const phase = eventPhase(event, now);
@@ -61,23 +62,20 @@ export function EventsPhoneRows({
               size="sm"
               variant="outline"
               asChild
-              className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 text-start outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className={recordRow}
             >
               <Link href={`${detail}/${event.id}`} prefetch={false}>
                 <AppTile
                   app={{ icon: CalendarCheck, tone: "gold" }}
-                  className="size-10 rounded-xl [&>svg]:size-[18px]"
+                  className={recordTile}
                 />
                 <ItemContent className="min-w-0 flex-1 gap-0.5">
                   <ItemTitle
-                    className={cn(
-                      "block w-full truncate text-[15px] font-semibold",
-                      cancelled && "line-through",
-                    )}
+                    className={cn(recordTitle, cancelled && "line-through")}
                   >
                     {event.title}
                   </ItemTitle>
-                  <ItemDescription className="truncate text-xs">
+                  <ItemDescription className={recordDetail}>
                     {meta}
                   </ItemDescription>
                 </ItemContent>
@@ -93,7 +91,7 @@ export function EventsPhoneRows({
                     <StatusBadge tone="warning" label={t("full")} />
                   )}
                   <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground"
+                    className={recordChevron}
                     aria-hidden="true"
                   />
                 </ItemActions>

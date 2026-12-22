@@ -47,7 +47,7 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_CRM_FORMS: "synthetic", HARVEST_CRM_FORMS_TEST_KEY: formsKey,
   // Link in bio "Message me": synthetic mode against this disposable database only; nothing is ever sent.
   HARVEST_LINK_IN_BIO_MESSAGES: "synthetic", HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY: bioKey,
-  HARVEST_ENV: "test", QA_PREVIEW_TOKEN: qaPreviewToken,
+  HARVEST_ENV: "test", QA_PREVIEW_TOKEN: qaPreviewToken, SUPPORT_EMAIL: "support@example.test",
   // The street map's tile file: the browser test answers this address from tests/fixtures/map/city.pmtiles; nothing is served otherwise.
   NEXT_PUBLIC_MAP_TILES: "/map-dev/city.pmtiles",
   DATABASE_URL: database.appURL, DATABASE_URL_UNPOOLED: "", BETTER_AUTH_SECRET: authSecret,
