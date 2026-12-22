@@ -54,7 +54,7 @@ test("Store / Products on phones: flat unified rows, chips, search, New product 
   expect(await phoneListOrderProblems(page), "products header order").toEqual([]);
   await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Romans study");
   await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Published");
-  await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Course · Listed");
+  await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Published · Course · Free");
   await audit(page, "store-products");
 
   const chips = main.getByRole("navigation", { name: "Type" });
@@ -68,7 +68,7 @@ test("Store / Products on phones: flat unified rows, chips, search, New product 
   await chips.getByRole("button", { name: "All" }).click();
   await expect(rows).toHaveCount(2);
 
-  const search = main.getByRole("searchbox", { name: "Search by name" });
+  const search = main.getByRole("searchbox", { name: "Search store…" });
   await search.fill("nonexistent");
   await expect(rows).toHaveCount(0);
   await expect(main.getByText("No matches")).toBeVisible();

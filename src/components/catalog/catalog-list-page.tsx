@@ -43,7 +43,7 @@ export async function CatalogListPage({ params, searchParams, kind }: { params: 
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the type chips, then the count line.
   return <PhoneListHead className="min-w-0 space-y-6">
     <div {...phoneListFlat} className="flex items-center justify-between gap-3"><div {...phoneListFlat} className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t(kind === "course" ? "coursesTitle" : "productsTitle")}</h1>
-      <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t(kind === "course" ? "phoneCountCourses" : "phoneCountProducts", { count: kind === "all" ? items.length : items.filter((item) => item.kind === kind).length })}</p></div>
+      <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t(kind === "course" ? "phoneCountCourses" : "phoneCountProducts", { count: kind === "all" ? items.length : items.filter((item) => item.kind === kind).length })}</span></p></div>
       {can(workspace.role, "catalog:manage") && <div {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1"><PhoneMoreSheet title={t(kind === "course" ? "coursesTitle" : "productsTitle")} />
         <PhoneRoundButton asChild label={t(kind === "course" ? "newCourse" : "newProduct")} data-list-add className="hidden phone-list:inline-flex">
           <Link href={`/workspaces/${tenantId}/products/new${kind === "all" ? "" : `/${kind}`}`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton></div>}</div>

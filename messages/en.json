@@ -3492,6 +3492,8 @@
     "explore": "Explore Discover",
     "joinedTitle": "Joined communities",
     "search": "Search communities",
+    "phoneSearch": "Search communities…",
+    "memberCount": "{count, plural, one {# member} other {# members}}",
     "newCommunity": "New community",
     "phoneCount": "{count, plural, one {# community} other {# communities}}",
     "noMatches": "No communities match"
@@ -10557,6 +10559,8 @@
   "Catalog": {
     "coursesTitle": "Courses",
     "phoneCaption": "{kind} · {visibility}",
+    "phoneSearchCourses": "Search courses…",
+    "phoneSearchStore": "Search store…",
     "phoneCountProducts": "{count, plural, one {# product} other {# products}}",
     "phoneCountCourses": "{count, plural, one {# course} other {# courses}}",
     "productsTitle": "Products",

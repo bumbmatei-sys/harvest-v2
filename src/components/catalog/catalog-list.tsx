@@ -5,13 +5,12 @@ import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { BookOpen, ChevronRight, ExternalLink, FileDown, Pencil, Plus, Search } from "lucide-react";
+import { ChevronRight, ExternalLink, Pencil, Plus, Search } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
-import { AppTile } from "@/components/phone-nav/app-dock";
+import { ToolRows } from "@/components/phone-nav/tool-rows";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -33,6 +32,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
   const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList(), unifiedPhone = useUnifiedPhone();
   const [rows, setRows] = useState(initial), [more, setMore] = useState(initial.length === pageSize), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [tab, setTab] = useState<KindFilter>(kind), [query, setQuery] = useState("");
+  const phoneSearch = t(kind === "course" ? "phoneSearchCourses" : "phoneSearchStore");
   const root = `/workspaces/${tenantId}/products`;
   const newHref = kind === "all" ? `${root}/new` : `${root}/new/${kind}`;
 
@@ -86,31 +86,14 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
         {/* Phone list (prototype, founder 3 Dec 2026): the search (with the page's round add button on its right), the type chips, the page's
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}
         <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={unifiedPhone ? phoneSearch : t("search")} placeholder={unifiedPhone ? phoneSearch : t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
         {kind === "all" && <div {...phoneListSlot("chips")}><ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={(["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
         {shown.length ? unifiedPhone
-          ? <><ItemGroup aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows="" data-catalog-phone-unified="" className="gap-0 divide-y divide-[var(--hv-row-line)] has-data-[size=sm]:gap-0">
-            {shown.map((row) => <div key={row.id} role="listitem" data-product-row={row.id}>
-              <Item size="sm" asChild className="min-h-14 flex-nowrap rounded-none border-0 px-0 py-3">
-                <Link href={`${root}/${row.id}`}>
-                  <ItemMedia className="size-10 shrink-0 self-center translate-y-0 group-has-[[data-slot=item-description]]/item:self-center group-has-[[data-slot=item-description]]/item:translate-y-0">
-                    <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-10 shrink-0 rounded-[10px] border"
-                      fallback={<AppTile app={{ icon: row.kind === "course" ? BookOpen : FileDown, tone: row.kind === "course" ? "blue" : "teal" }} className="size-10 rounded-[10px] [&>svg]:size-[18px]" />} />
-                  </ItemMedia>
-                  <ItemContent className="min-w-0 gap-0.5">
-                    <ItemTitle className="w-full min-w-0 truncate text-sm font-medium">{row.title}</ItemTitle>
-                    <ItemDescription className="flex min-w-0 items-center gap-2 text-xs line-clamp-none">
-                      <StatusBadge tone={stateTone(row.state)} label={t(`states.${row.state}`)} dot className="shrink-0" />
-                      <span className="min-w-0 truncate">{t("phoneCaption", { kind: t(`kinds.${row.kind}`), visibility: t(`visibilities.${row.visibility}`) })}</span>
-                    </ItemDescription>
-                  </ItemContent>
-                  <ItemActions className="shrink-0">
-                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  </ItemActions>
-                </Link>
-              </Item>
-            </div>)}
-          </ItemGroup>{loadMoreButton}</>
+          ? <><ToolRows app={kind === "course" ? "courses" : "store"} label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-catalog-phone-unified="" className={kind === "course" ? "pt-4" : undefined} rows={shown.map((row) => ({
+              id: row.id, title: row.title, href: `${root}/${row.id}`, data: { "data-product-row": row.id },
+              subtitle: [t(`states.${row.state}`), kind !== "course" && t(`kinds.${row.kind}`), row.priceLabel, row.visibility !== "listed" && t(`visibilities.${row.visibility}`)],
+              media: canManage && row.coverFileId ? <CatalogCover src={editorCoverSrc(tenantId, row.id, row.coverFileId)} kind={row.kind} className="size-6 shrink-0 rounded-[7px] border" /> : undefined,
+            }))} />{loadMoreButton}</>
           : <ul aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows>{shown.map((row) => <li key={row.id} className="border-b last:border-b-0">
           <Link href={`${root}/${row.id}`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-12 shrink-0 rounded-lg border" />

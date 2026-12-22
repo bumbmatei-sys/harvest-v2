@@ -37,6 +37,6 @@ export default async function CommunitiesPage({ params, searchParams }: { params
   const communities = await listCommunities(getDb(), session.user.id, tenantId);
   return <PhoneListHead className="min-w-0 space-y-6">
     {head}{views}
-    <CommunitiesTable tenantId={tenantId} manage={manage} views={phoneViews} communities={communities.map(({ id, name, status, visibility, pictureFileId }) => ({ id, name, status, visibility, picture: communityPictureSrc(tenantId, id, pictureFileId) }))} />
+    <CommunitiesTable tenantId={tenantId} manage={manage} views={phoneViews} communities={communities.map(({ id, name, status, visibility, pictureFileId, memberCount }) => ({ id, name, status, visibility, memberCount, picture: communityPictureSrc(tenantId, id, pictureFileId) }))} />
   </PhoneListHead>;
 }

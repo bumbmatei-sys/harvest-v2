@@ -1980,4 +1980,4 @@ No new kit item. Layout source: the R4 unified phone tool pattern (`title · sea
 
 ### Shared ministry tool rows (22 Dec 2026)
 
-No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`.line` rows of the tool screens). `src/components/phone-nav/tool-rows.tsx` is composed from the shadcn `Item` primitive (`ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`) and the shared `AppTile`. The Social, Newsletter, Forms and Website (blog) phone lists use it; it replaces `forms-phone-rows.tsx` and `blog-phone-rows.tsx` and the inline copies in Social and Newsletter.
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`.line` rows of the tool screens). `src/components/phone-nav/tool-rows.tsx` is composed from the shadcn `Item` primitive (`ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`) and the shared `AppTile`. The Social, Newsletter, Forms, Website (blog), Communities, Courses and Store phone lists use it; it replaces `forms-phone-rows.tsx` and `blog-phone-rows.tsx` and the inline copies in Social and Newsletter.
