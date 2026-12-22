@@ -190,7 +190,7 @@ export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { ten
       {peek && <PhoneSheetContent title={peekHint?.title ?? t("thread.label")} closeLabel={nav("phoneBack")} dirty={false} data-conversation-sheet="">
         {peekHint && <p className="-mt-2 text-center text-xs text-muted-foreground">{platformLabels[peekHint.account.platform]}</p>}
         <Button type="button" variant="ghost" className="mx-auto h-11 text-[13px] text-muted-foreground" onClick={() => openFull(peek.id)}>{t("thread.openFull")}</Button>
-        <div className="flex min-h-[45dvh] flex-1 flex-col overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <InboxThread key={peek.id} phone sheet tenantId={tenantId} api={api} itemId={peek.id} hint={peekHint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh}
             draft={drafts.get(peek.id)} onDraft={(text) => drafts.set(peek.id, text)} onBack={sheetHistory.close} onChanged={onChanged} />
         </div>
