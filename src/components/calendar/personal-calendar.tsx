@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { PinButton } from "@/components/personal/pin-button";
+import { useApplicationSettings } from "@/components/personal/application-settings";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -28,7 +29,7 @@ type View = "day" | "week";
  * adds one. Events read through each joined community's member event list; reminders are the person's own (`/api/account/reminders`, row-level security by user).
  */
 export function PersonalCalendar() {
-  const t = useTranslations("MyCalendar"), shell = useTranslations("ComponentsAppShell"), locale = useLocale();
+  const t = useTranslations("MyCalendar"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), settings = useApplicationSettings("calendar");
   const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
   const [query, setQuery] = useState("");
@@ -100,7 +101,7 @@ export function PersonalCalendar() {
   };
 
   return <div>
-    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")} add={{ label: t("newEvent"), onClick: openNew }}>
+    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")} add={{ label: t("newEvent"), onClick: openNew }}>
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[17px] font-semibold lg:text-page-title lg:tracking-tight" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</h1>
         <div className="flex items-center gap-1.5">
