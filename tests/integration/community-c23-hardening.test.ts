@@ -46,7 +46,7 @@ const appGrants: Record<string, string> = {
   community_live_donation_links: "", community_live_heartbeats: "",
   community_member_invite_links: "", community_member_invite_referrals: "",
   community_memberships: "SIU", community_message_reactions: "S", community_messages: "S", community_moderation_actions: "S",
-  community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
+  community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_post_saves: "SID", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
   community_support_threads: "",
   community_warnings: "S", // Points and challenges (C19): no app grants; reached only through the community_points definer.
   community_challenge_members: "", community_challenges: "", community_point_attendance: "", community_point_settings: "",
