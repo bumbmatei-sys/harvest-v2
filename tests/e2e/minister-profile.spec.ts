@@ -69,7 +69,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await audit(page, "minister-form", scheme);
     await form.getByRole("button", { name: "Preview" }).click();
-    await expect(page.getByRole("dialog").locator("[data-minister-preview]")).toBeVisible();
+    await expect(page.locator("[role=dialog][data-minister-preview]")).toBeVisible();
     await audit(page, "minister-preview", scheme);
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 390, height: 844 });
