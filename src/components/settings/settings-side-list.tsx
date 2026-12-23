@@ -10,7 +10,6 @@ import { useRootRows } from "@/components/settings/settings-home";
 import type { SettingsContext, SettingsSection } from "@/lib/settings-sections";
 import { cn } from "@/lib/utils";
 
-/** The key a row of the list opens, or null for a row that leaves the pop-up or acts at once. */
 /** A plain click on a link that leaves the pop-up goes through the unsaved-changes question first; a new tab or window does not leave. */
 export function followLink(href: string, onFollow: (href: string) => void) {
   return (event: React.MouseEvent) => {
@@ -19,6 +18,7 @@ export function followLink(href: string, onFollow: (href: string) => void) {
   };
 }
 
+/** The key a row of the list opens, or null for a row that leaves the pop-up or acts at once. */
 export const rowKey = (row: { id: string; soon?: true; open?: string; href?: string; run?: () => void }) => row.soon ? `help/soon/${row.id}` : row.open ?? null;
 
 const line = "flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-start text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-9";
@@ -34,7 +34,10 @@ export function SettingsSideList({ sections, view, shell, current, onSelect, onF
   const t = useTranslations("SettingsDialog");
   const root = useRootRows({ sections, view, shell, hints: false }), list = useRef<HTMLElement>(null), [leaving, setLeaving] = useState(false);
   // A church also has its profile here, under Ministry details; on a phone it is a row inside that screen.
-  const groups = shell.audience !== "church" ? root.groups : root.groups.map((group) => ({ ...group, rows: group.rows.flatMap((row) => row.id === "ministry" ? [row, { id: "church", icon: Church, label: t("screens.ministry/church"), open: "ministry/church" }] : [row]) }));
+  const own = shell.audience !== "church" ? root.groups : root.groups.map((group) => ({ ...group, rows: group.rows.flatMap((row) => row.id === "ministry" ? [row, { id: "church", icon: Church, label: t("screens.ministry/church"), open: "ministry/church" }] : [row]) }));
+  // Appearance stays one click from the account menu: the ministry's list, which opens first, ends with it under Personal.
+  const personal = useRootRows({ sections, view: "personal", shell, hints: false }), appearance = personal.groups.flatMap((group) => group.rows).filter((row) => row.id === "appearance");
+  const groups = view === "ministry" && appearance.length ? [...own, { id: "yours", label: t("views.personal"), rows: appearance }] : own;
   const keys = groups.flatMap((group) => group.rows).map(rowKey).filter((key): key is string => key !== null);
   // A screen without its own row keeps its section's row marked.
   const marked = current === null ? null : keys.includes(current) ? current : keys.find((key) => key === current.split("/")[0]) ?? null;

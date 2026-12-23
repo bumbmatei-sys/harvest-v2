@@ -1,3 +1,4 @@
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Browser, type Page, type Route } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -94,6 +95,9 @@ async function pressed(page: Page, names: string[]) {
 }
 
 // ---- Real Office routes (fake provider): Harvest only, connect, one private connection, roles --------------------------------------------------------------
+// A folder is a card above the recent files, or on the unified phone a row in the one flat list.
+const folderEntries = (page: Page) => page.getByTestId("folder-card").or(page.locator('[data-file-row="folder"]'));
+
 test("files: Harvest alone, connect a drive, filter and marks, private connection, roles, nothing leaves the ministry", async ({ page, browser }) => {
   test.setTimeout(600_000);
   const errors: string[] = [];
@@ -325,6 +329,34 @@ test("files: three sources, filter combinations, separate same-named folders, na
   expect(errors).toEqual([]);
 });
 
+// ---- Phones: the flat All list reaches a drive's later pages, and the folder chip goes one level up ------------------------------------------------------------
+test("files on a phone: All loads a drive's next page; the folder chip goes up one level", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the flat list ships with the unified menu");
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Grace Community Church");
+  const stub = stubState(connection(GOOGLE, "google"));
+  stub.pageSize[GOOGLE] = 2;
+  await stubOffice(page, stub);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspaces/${tenant}/files`);
+  const list = page.getByTestId("recent-files");
+  await expect(list.locator("[data-file-row]")).toHaveCount(2);
+  await expect(list.getByText("agenda.txt")).toHaveCount(0);
+  await page.getByTestId("load-more").click();
+  await expect(list.getByText("agenda.txt")).toBeVisible();
+  await expect(page.getByTestId("load-more")).toHaveCount(0);
+
+  await list.getByRole("button", { name: /Photos/ }).click();
+  const explorer = page.getByTestId("files-explorer");
+  await explorer.getByRole("button", { name: /2026/ }).click();
+  await expect(explorer.getByText("retreat.jpg")).toBeVisible();
+  await page.getByTestId("tool-filter").click();
+  await expect(explorer.getByText("team.png")).toBeVisible();
+  await page.getByTestId("tool-filter").click();
+  await expect(page.getByTestId("files-explorer")).toHaveCount(0);
+});
+
 // ---- Source states: paging, partial, failures, reconnect, attention -------------------------------------------------------------------------------------------
 test("files: load more, partial pages, a failing or reconnecting drive and a drive that needs attention", async ({ page }) => {
   test.setTimeout(300_000);
@@ -464,13 +496,16 @@ test("files: accessibility, no horizontal overflow and screenshots at 1280, 768 
   await audit(page, "empty", async () => { await expect(page.getByText("No files yet.")).toBeVisible(); });
   await upload(page, "welcome.txt", "text/plain", Buffer.from("Welcome to the ministry files\n"));
   await upload(page, "logo.png", "image/png", png);
-  await audit(page, "harvest-only", async () => { await expect(page.getByTestId("storage-total")).toContainText("2 files"); });
+  await audit(page, "harvest-only", async () => {
+    // On the unified phone the storage card is left out (storage use is in Settings, Plan and usage); the two uploads are rows.
+    if (unifiedNavOn && page.viewportSize()!.width < 1024) await expect(page.locator('[data-file-row="file"]')).toHaveCount(2);
+    else await expect(page.getByTestId("storage-total")).toContainText("2 files"); });
   const stub = stubState(connection(GOOGLE, "google"), connection(ONEDRIVE, "microsoft"));
   await stubOffice(page, stub);
   await page.reload();
-  await audit(page, "home-three-sources", async () => { await expect(page.getByTestId("folder-card")).toHaveCount(5); // Below 1024px a file is a phone row that opens its full-screen detail (phone batch 2), so it is a button there.
+  await audit(page, "home-three-sources", async () => { await expect(folderEntries(page)).toHaveCount(5); // Below 1024px a file is a phone row that opens its full-screen detail (phone batch 2), so it is a button there.
     const budget = { name: "File budget.pdf, OneDrive" }; await expect(page.getByRole("img", budget).or(page.getByRole("button", budget))).toBeVisible(); });
-  await audit(page, "home-one-source", async () => { await expect(page.getByTestId("folder-card")).toHaveCount(2); },
+  await audit(page, "home-one-source", async () => { await expect(folderEntries(page)).toHaveCount(2); },
     async () => { await chip(page, "Google Drive").click(); await expect(marks(page)).toHaveCount(0); });
   const open = async () => { await page.getByRole("button", { name: "Folder Photos, Google Drive" }).click(); const team = { name: "File team.png, Google Drive" }; await expect(page.getByTestId("files-explorer").getByRole("img", team).or(page.getByTestId("files-explorer").getByRole("button", team))).toBeVisible(); };
   await audit(page, "list-folder", async () => { await expect(page.getByTestId("files-explorer")).toBeVisible(); }, open);

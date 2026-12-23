@@ -76,7 +76,7 @@ export function NotesDesktop({ rows: given, folders, openId, phoneEditor = false
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} maxLength={120} onChange={(event) => setQuery(event.target.value)} />
       </InputGroup>
-      <ChipRow label={t("filters")} labelHidden className="mx-0 shrink-0 px-0.5 py-1 -my-1 lg:flex-nowrap lg:gap-1 lg:px-0.5" chips={chips}
+      <ChipRow label={t("filters")} labelHidden className="mx-0 shrink-0 px-0.5 py-1 -my-1 lg:flex-nowrap lg:gap-1" chips={chips}
         end={<DropdownMenu>
           <DropdownMenuTrigger asChild><Button ref={folderButton} type="button" variant={open ? "secondary" : "outline"} size="responsive" data-chip="" aria-label={t("folderPill", { name: open?.name ?? t("allNotes") })}
             className={cn("min-w-0 shrink rounded-full", open && "border border-border bg-foreground/10 text-foreground hover:bg-foreground/15")}>

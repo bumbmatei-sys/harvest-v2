@@ -100,7 +100,7 @@ export function AdsLeads({ tenantId, initialTab }: { tenantId: string; initialTa
   else if (status === "error") body = <Alert variant="destructive" role="alert"><AlertDescription>{l("states.error")}</AlertDescription></Alert>;
   else if (!account) body = <EmptyState icon={ClipboardList} title={l("empty.noAccountsTitle")} description={l("empty.noAccounts")} solid action={<Button asChild size="responsive"><Link href={base}>{t("toAds")}</Link></Button>} />;
   else body = <div className="flex flex-col gap-4" data-ads-leads-ready={loaded ? "true" : undefined}>
-    <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4"><div className="overflow-x-auto [scrollbar-width:none]"><TabsList variant="line" aria-label={t("tabs")} className="h-auto gap-1">
+    <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4"><div className="overflow-x-auto [scrollbar-width:none]"><TabsList aria-label={t("tabs")}>
       <TabsTrigger value="forms" className="min-h-11 flex-none lg:min-h-9">{t("tabForms")}</TabsTrigger><TabsTrigger value="leads" className="min-h-11 flex-none lg:min-h-9">{t("tabLeads", { count: leads.length })}</TabsTrigger></TabsList></div>
       <TabsContent value="forms"><DataTable label={t("forms.label")} columns={formColumns} rows={formRows} state={loaded ? "ready" : "loading"} empty={<EmptyState icon={ClipboardList} size="compact" title={t("forms.emptyTitle")} description={t("forms.empty")} />} /></TabsContent>
       <TabsContent value="leads"><DataTable label={t("leads.label")} columns={leadColumns} rows={leadRows} state={loaded ? "ready" : "loading"} selection={{ selected: picked, onChange: setPicked }}

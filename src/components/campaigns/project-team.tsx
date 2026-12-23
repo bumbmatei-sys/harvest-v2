@@ -36,7 +36,7 @@ export function ProjectTeam({ members, volunteersHref, ministersHref = null }: {
     </ItemGroup></Card> : <EmptyState icon={UsersRound} title={t("noTeam")} size="compact" />}
     {ministersHref && <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={ministersHref} prefetch={false}><UserRoundSearch aria-hidden="true" />{directories("findMinisters")}</Link></Button>}
     <Sheet open={open !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
-      <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
+      <SheetContent fit side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
         {open && <>
           <SheetHeader><SheetTitle className="break-words">{open.name || t("aMember")}</SheetTitle><SheetDescription>{role(open)}</SheetDescription></SheetHeader>
           <div className="space-y-2 px-4"><h3 className="text-sm font-semibold">{t("assignedTasks")}</h3>

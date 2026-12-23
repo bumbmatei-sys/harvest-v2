@@ -165,7 +165,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
         </div>}
     </ResponsivePanel>
 
-    <ResponsivePanel name="data-calendar-form" title={t(editing ? "editReminder" : "newEventTitle")} open={adding || !!editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(null); setError(""); } }}>
+    <ResponsivePanel name="data-calendar-form" title={t(editing ? "editReminder" : "newEventTitle")} busy={busy} open={adding || !!editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(null); setError(""); } }}>
       {(adding || editing) &&
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
           <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t(editing ? "reminder" : "eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></Field>

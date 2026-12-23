@@ -1,4 +1,5 @@
 "use client";
+import { ChipRow } from "@/components/discover/discover-chips";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -73,6 +74,12 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     router.replace(`${pathname}?${next}`);
   }, [params, pathname, router, view]);
   const refresh = useCallback(() => { setReloadKey((value) => value + 1); data.reload(); }, [data]);
+  // A row of the Content list opens its post here (`?post=`), once it is among the loaded ones.
+  const asked = params.get("post"), answered = useRef<string | null>(null);
+  useEffect(() => {
+    const found = asked && answered.current !== asked ? items?.find((item) => item.id === asked) : undefined;
+    if (found) { answered.current = asked; setDetail(found); }
+  }, [asked, items]);
   const describe = useCallback((cause: unknown) => {
     if (cause instanceof SocialApiError) {
       if (cause.unavailable) return t("unavailable");
@@ -85,10 +92,11 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
 
   // Range: the visible grid for Calendar; two months back and ten ahead for Queue (the server allows a year).
   const range = useMemo(() => {
-    if (view === "queue") return { from: addDays(new Date(), -60), to: addDays(new Date(), 300) };
+    // `now` is fixed when the screen opens: a clock read here changed the range on every render and restarted the fetch without end.
+    if (view === "queue") return { from: addDays(now, -60), to: addDays(now, 300) };
     if (mode === "week") return { from: weekStart, to: addDays(weekStart, 7) };
     return { from: startOfWeek(startOfMonth(month), { weekStartsOn: 0 }), to: addDays(endOfWeek(endOfMonth(month), { weekStartsOn: 0 }), 1) };
-  }, [view, mode, weekStart, month]);
+  }, [view, mode, weekStart, month, now]);
   const rangeKey = `${range.from.toISOString()}|${range.to.toISOString()}`;
   useEffect(() => {
     if (data.state !== "ready" || view === "publish") return;
@@ -320,10 +328,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     </div>
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-muted-foreground" data-testid="calendar-zone">{zoneName}</span>
-      <div role="group" aria-label={t("viewMode")} className="inline-flex rounded-lg bg-muted p-[3px]">
-        {(["week", "month"] as const).map((value) => <button key={value} type="button" aria-pressed={mode === value} onClick={() => setParam({ mode: value })}
-          className={cn("inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9", mode === value ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(value)}</button>)}
-      </div>
+      <ChipRow label={t("viewMode")} labelHidden className="mx-0 px-0" chips={(["week", "month"] as const).map((value) => ({ id: value, label: t(value), active: mode === value, onSelect: () => setParam({ mode: value }) }))} />
       {newPost}
     </div>
     <div className="flex w-full flex-wrap items-center gap-2">
