@@ -26,6 +26,7 @@ import { CopyButton } from "@/components/copy-button";
 import { BioShare } from "@/components/link-in-bio/blocks/bio-share";
 import { useCrmRequest } from "@/components/crm/request";
 import { EditorShell } from "@/components/editor/editor-shell";
+import { pastedLink } from "@/lib/link-paste";
 import { useEditorHosted } from "@/components/editor/editor-context";
 import type { CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
@@ -356,7 +357,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
         </FormSection>
         <FormSection title={<span className="text-base font-semibold">{t("links.heading")}</span>}>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" className="min-h-11" disabled={full} onClick={() => addBlock({ type: "link", id: newBlockId(ids()), hidden: false, tab: firstTab, label: "", url: "https://", icon: null })}><Plus aria-hidden="true" />{t("links.add")}</Button>
+            <Button type="button" className="min-h-11" disabled={full} onClick={() => addBlock({ type: "link", id: newBlockId(ids()), hidden: false, tab: firstTab, label: "", url: "", icon: null })}><Plus aria-hidden="true" />{t("links.add")}</Button>
             <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11" disabled={full}><Plus aria-hidden="true" />{t("blocks.addBlock")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuItem className="min-h-11" disabled={hasMessage} onSelect={() => addBlock({ type: "message", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.message") })}>{t("blocks.message")}{hasMessage && <span className="ms-2 text-xs text-muted-foreground">{t("blocks.already")}</span>}</DropdownMenuItem>
@@ -382,7 +383,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
                       <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`l-${block.id}`}>{t("links.label")}</FieldLabel>
                         <Input id={`l-${block.id}`} className="min-h-11" maxLength={bioLimits.label} value={block.label} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { label: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
                       <Field data-invalid={bad === "url" || undefined}><FieldLabel htmlFor={`u-${block.id}`}>{t("links.url")}</FieldLabel>
-                        <Input id={`u-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field>
+                        <Input id={`u-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })}
+                          onBlur={(e) => { const found = pastedLink(e.target.value); if (found.url) patchBlock(block.id, { url: found.url, label: block.label || found.name, icon: block.icon ?? found.icon }); }} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field>
                       <Field><FieldLabel htmlFor={`i-${block.id}`}>{t("links.icon")}</FieldLabel>
                         <NativeSelect id={`i-${block.id}`} className="min-h-11 w-full" value={block.icon ?? ""} onChange={(e) => patchBlock(block.id, { icon: e.target.value || null })}>
                           <option value="">{t("links.noIcon")}</option>{bioIcons.map((icon) => <option key={icon} value={icon}>{t(`icons.${icon}`)}</option>)}</NativeSelect></Field></BioBlockRow>;

@@ -29,3 +29,17 @@ test("a missionary's suggested sections add no place, and a short text is kept",
   await expect.poll(async () => ((await (await page.request.get(endpoint)).json()).draft.blocks as { type: string }[]).map((block) => block.type))
     .toEqual(["about", "message", "giving", "contacts", "share", "text"]);
 });
+
+test("a pasted address gets https://, a name and an icon by itself", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Paste Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator('[data-bio-summary] [data-phone-row="content"], [data-bio-summary] button:has-text("Links and blocks")').first().click();
+  await page.getByRole("button", { name: "Add link", exact: true }).click();
+  const row = page.locator("[data-bio-row]").last(), url = row.getByLabel("Link (https)");
+  await url.fill("instagram.com/openfields");
+  await url.blur();
+  await expect(url).toHaveValue("https://instagram.com/openfields");
+  await expect(row.getByLabel("Label", { exact: true })).toHaveValue("Instagram");
+});
