@@ -475,7 +475,8 @@
     "churchRequests": "Requests",
     "navRequests": "Requests",
     "navRequestsCount": "Requests ({count})",
-    "readingPlans": "Reading plans"
+    "readingPlans": "Reading plans",
+    "createPersonalEvent": "Personal event"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
