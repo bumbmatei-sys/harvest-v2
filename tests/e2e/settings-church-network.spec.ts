@@ -99,7 +99,7 @@ test("church network: request, refusal without a public name, accept, outreach c
     await row.click();
     await dialog.getByRole("button", { name: "Send request" }).click();
     await expect(dialog.locator("[data-link-error]")).toContainText("Publish your ministry profile with a public name first.");
-    await expect(dialog.getByRole("link", { name: "Open the ministry page" })).toHaveAttribute("href", `${baseA}/church-profile`);
+    await expect(dialog.getByRole("link", { name: "Open the church profile" })).toHaveAttribute("href", "?settings=ministry/church");
     expect(((await (await page.request.get(`/api/workspaces/${a}/church-network`)).json()) as { links: unknown[] }).links).toEqual([]);
     await audit(page, "network-1440-needs-name", false, "[data-link-church-dialog]");
 

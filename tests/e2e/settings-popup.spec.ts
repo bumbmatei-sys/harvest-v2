@@ -4,7 +4,7 @@ import { expect as check, test, type Browser, type Locator, type Page } from "./
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
-import { openSection, pageMenuTrigger, tabItem, tabNames, unifiedNavOn } from "./helpers/unified-nav";
+import { openSection, tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 // Settings pop-up (profile menu) and the regrouped sidebar. Screenshots are written only when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
@@ -198,15 +198,10 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(await tabItem(page, "Audience")).toBeVisible();
     await openSection(page, "Connections");
     await expect(await tabItem(page, "Sign-up forms")).toBeVisible();
-    // Pages opens the Ministry page first, with its title dropdown; Link in bio (owners and admins) is an editor that takes the sidebar over with its own steps; the header title dropdown stays.
+    // Pages is "Your page" (owners and admins): an editor that takes the sidebar over with its own steps; the header title stays.
     await openSection(page, "Pages");
-    await expect(page).toHaveURL(`${base}/church-profile`);
-    await expect(pageMenuTrigger(page)).toBeVisible();
-    await (await tabItem(page, "Your page")).click(); // not openTab: the editor takes the page over, so the title is asserted after
     await expect(page).toHaveURL(`${base}/link-in-bio`);
     await expect(page.getByRole("group", { name: "Editing Your page" })).toBeVisible();
-    await expect(pageMenuTrigger(page)).toHaveText("Your page"); // the editor keeps the header, so Pages stays reachable from its title dropdown
-    expect(await tabNames(page)).toEqual(["Ministry page", "Your page"]);
     await page.goto(`${base}/social/planner`); await ready(page);
   } else {
     await page.getByRole("tab", { name: "Public", exact: true }).click();

@@ -96,7 +96,7 @@ export function LinkChurchDialog({ tenantId, open, links, onOpenChange, onReques
         </Command>
         {error && <Alert variant="destructive" role="alert" data-link-error=""><AlertDescription>
           {error.text}
-          {error.needsName && <Button asChild variant="link" className="h-auto p-0 max-lg:min-h-11"><Link href={`/workspaces/${tenantId}/church-profile`} prefetch={false}>{t("openMinistryPage")}</Link></Button>}
+          {error.needsName && <Button asChild variant="link" className="h-auto p-0 max-lg:min-h-11"><Link href="?settings=ministry/church" prefetch={false}>{t("openMinistryPage")}</Link></Button>}
         </AlertDescription></Alert>}
         <DialogFooter className="sm:items-center sm:justify-between">
           <p className="text-muted-foreground text-xs">{selected ? selected.name : t("pick")}</p>

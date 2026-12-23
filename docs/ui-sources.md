@@ -2104,3 +2104,7 @@ No new kit item. `/account/churches` keeps the Personal Churches screen and adds
 ### Area 4: Follow-up and Imports headers on phones (22 Dec 2026)
 
 No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up it makes "Open cases" reachable with the unified menu, where the round button is hidden.
+
+## Retiring the Ministry page editor (U05, 23 December 2026)
+
+No new kit code. `src/components/settings/publish-row.tsx` composes the shared Settings switch row and `ConfirmDialog` so every kind of ministry publishes its profile from Settings.

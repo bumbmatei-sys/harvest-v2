@@ -11,6 +11,7 @@ import { ServiceRows } from "@/components/settings/service-rows";
 import { SocialLinkRows } from "@/components/settings/social-link-rows";
 import { FieldError } from "@/components/ui/field";
 import { SavedStatus } from "@/components/settings/saved-status";
+import { PublishProfileRow } from "@/components/settings/publish-row";
 import { SettingsList } from "@/components/settings/settings-list";
 import { OrgTile } from "@/components/settings/org-tile";
 import { MinistryPagePreview } from "@/components/ministry-page/ministry-page-preview";
@@ -344,6 +345,9 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
   return <div className="max-w-xl" data-settings-screen="ministry/public">
     {conflict && <Problem reload={page.reload} conflict />}
     <p className="st-intro">{t("publicIntro")}</p>
+    {/* Churches publish on their church profile screen; every other kind of ministry publishes here. */}
+    {ministry.audience !== "church" && <PublishProfileRow published={draft.published} label={t("publishProfile")} detail={t("publishProfileDetail")}
+      onChange={(on) => page.edit((d: MinistryPageDraft) => ({ ...d, published: on, text: { ...d.text, name: { ...d.text.name, visibility: "public" } } }), true)} />}
     {bio !== "error" && <FieldCard title={t("handleGroup")}>
       <CardField label={t("handle")}>{(id) => <div className="flex items-center gap-1 text-[17px]"><AtSign aria-hidden="true" className="size-[17px] shrink-0" style={{ color: "var(--st-muted)" }} />
         <Input id={id} dir="ltr" autoCapitalize="off" autoComplete="off" spellCheck={false} maxLength={30} value={handle} disabled={locked} aria-describedby="ministry-handle-status" onChange={(event) => typed(event.target.value)} onBlur={handleSave.flush} /></div>}</CardField>

@@ -298,6 +298,7 @@ test("church profile: what is switched on is on the church page, what is off is 
   for (const hidden of ["Sunday service", "1 Church Street"]) await expect(page.locator("[data-church-page]").getByText(hidden)).toHaveCount(0);
   await open(page, tenant, "ministry/church");
   await content(page).getByRole("switch", { name: "Publish church profile" }).click();
+  await page.getByRole("alertdialog", { name: "Unpublish this profile?" }).getByRole("button", { name: "Unpublish" }).click();
   await expect.poll(async () => (await profile(page, tenant)).published).toBe(false);
   await content(page).getByRole("button", { name: "Show address and services" }).click();
   await expect(place).toBeChecked();

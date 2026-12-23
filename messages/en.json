@@ -6819,7 +6819,13 @@
       "ministryId": "Ministry ID",
       "discovery": "Discovery",
       "websiteNotHttps": "The address must start with https://.",
-      "websiteInvalid": "Enter a valid address without spaces or sign-in details."
+      "websiteInvalid": "Enter a valid address without spaces or sign-in details.",
+      "publishProfile": "Publish ministry profile",
+      "publishProfileDetail": "When on, anyone can see the details you switch to public.",
+      "unpublishTitle": "Unpublish this profile?",
+      "unpublishBody": "It will no longer be shown to visitors. Your details are kept.",
+      "keepPublished": "Keep published",
+      "unpublish": "Unpublish"
     },
     "appearance": {
       "mode": "Mode",
@@ -7630,7 +7636,7 @@
       "pick": "Choose one church.",
       "send": "Send request",
       "needsName": "Publish your ministry profile with a public name first.",
-      "openMinistryPage": "Open the ministry page",
+      "openMinistryPage": "Open the church profile",
       "states": {
         "linked": "Already linked",
         "pending": "Request pending"

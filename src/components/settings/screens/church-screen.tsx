@@ -9,9 +9,9 @@ import { FilePicker } from "@/components/docs/file-picker";
 import { ChurchPreview } from "@/components/settings/church-preview";
 import { CardField, FieldCard } from "@/components/settings/field-card";
 import { OrgTile } from "@/components/settings/org-tile";
+import { PublishProfileRow } from "@/components/settings/publish-row";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { ServiceRows } from "@/components/settings/service-rows";
-import { SettingsList } from "@/components/settings/settings-list";
 import { SocialLinkRows } from "@/components/settings/social-link-rows";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -88,8 +88,8 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
   return <div className="st-flush mx-auto w-full max-w-xl" data-settings-screen="ministry/church">
     {conflict && <Alert variant="destructive" role="alert" className="mb-3"><AlertDescription>{shared("conflict")} <Button type="button" variant="link" onClick={page.reload}>{shared("reload")}</Button></AlertDescription></Alert>}
     {/* The church page shows nothing until the profile is published. */}
-    <SettingsList groups={[{ id: "publish", rows: [{ id: "publish", kind: "switch", plain: true, icon: MapPin, label: t("publish"), detail: t("publishDetail"), checked: draft.published,
-      onCheckedChange: (on) => page.edit((d: MinistryPageDraft) => ({ ...d, published: on, text: { ...d.text, name: { ...d.text.name, visibility: "public" } } }), true) }] }]} />
+    <PublishProfileRow published={draft.published} label={t("publish")} detail={t("publishDetail")}
+      onChange={(on) => page.edit((d: MinistryPageDraft) => ({ ...d, published: on, text: { ...d.text, name: { ...d.text.name, visibility: "public" } } }), true)} />
     {picture("cover")}
     {picture("logo")}
     <FieldCard title={t("identity")}>

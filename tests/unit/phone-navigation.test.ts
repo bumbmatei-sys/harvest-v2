@@ -85,7 +85,9 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(nav.tab?.sections.find((section) => section.id === "crm")?.href).toBe(`${root}/crm/people`);
   });
   it("keeps Campaigns as the phone Ministry section's landing page, with the Ministry page last", () => {
-    const ministry = phone("owner", `${root}/campaigns`).tab?.sections.find((section) => section.id === "ministry");
+    // The Ministry page is there only where "Your page" is off; where it is on, it has taken that entry's place.
+    expect(phone("owner", `${root}/campaigns`).tab?.sections.find((section) => section.id === "ministry")?.items.some((item) => item.id === "churchProfile")).toBe(false);
+    const ministry = phone("owner", `${root}/campaigns`, features.filter((feature) => feature !== "linkInBio")).tab?.sections.find((section) => section.id === "ministry");
     expect(ministry?.href).toBe(`${root}/campaigns`);
     expect(ministry?.items.at(-1)?.id).toBe("churchProfile");
   });

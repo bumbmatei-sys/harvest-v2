@@ -1,6 +1,7 @@
 import { screensOpen } from "./staging-screens";
 /** The editor, the owner API and the public page are development-only until activated: never in production (same gate as Docs and the newsletter). */
-export function linkInBioEnabled(env: Record<string, string | undefined> = process.env) { return screensOpen(env) && env.VERCEL_ENV !== "production" && env.HARVEST_ENV !== "production"; }
+/** `HARVEST_LINK_IN_BIO=disabled` can only switch it off (the CI job that keeps the earlier page editor's spec running); no value switches it on. */
+export function linkInBioEnabled(env: Record<string, string | undefined> = process.env) { return env.HARVEST_LINK_IN_BIO !== "disabled" && screensOpen(env) && env.VERCEL_ENV !== "production" && env.HARVEST_ENV !== "production"; }
 
 /** Hard-off in code: "Message me" collects nothing from real people until the privacy and security decisions are approved (docs/decisions/hc-02-activation-gates.md). */
 export const BIO_MESSAGES_PRODUCTION_ENABLED = false;

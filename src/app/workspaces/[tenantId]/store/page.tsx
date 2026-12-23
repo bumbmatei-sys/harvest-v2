@@ -42,7 +42,7 @@ export default async function StoreDashboardPage({ params }: { params: Promise<{
   const shows = (id: string) => navEntries.some((entry) => entry.id === id && visibleTo(entry, role, workspace.audience, features));
   const name = typeof profile?.fields?.name === "string" ? profile.fields.name.trim() : "";
   const pageDone = Boolean(profile && "published" in profile && profile.published && name), published = items.filter((item) => item.state === "published").length;
-  const pageHref = shows("churchProfile") ? `${root}/church-profile` : undefined;
+  const pageHref = shows("linkInBio") ? `${root}/link-in-bio` : shows("churchProfile") ? `${root}/church-profile` : undefined;
 
   const steps: StoreStep[] = [
     { id: "page", title: t("steps.page"), description: pageDone ? creatorLink(tenantId).replace(/^https?:\/\//, "") : t("steps.pageTodo"), state: pageDone ? "done" : "next", href: pageHref },
