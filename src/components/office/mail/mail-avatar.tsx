@@ -13,10 +13,12 @@ export function MailAvatar({ label, self = false, className }: { label: string; 
 /** The signed-in person's name, for their own initials. */
 export const OwnName = createContext("");
 
+// A kept file of a saved draft has only its name: the same kinds, by ending.
+const endings: Record<string, string> = { jpg: "IMG", jpeg: "IMG", png: "IMG", gif: "IMG", webp: "IMG", heic: "IMG", doc: "DOC", docx: "DOC", xls: "XLS", xlsx: "XLS", csv: "XLS", ppt: "PPT", pptx: "PPT", zip: "ZIP" };
 const kinds: [RegExp, string][] = [[/pdf$/i, "PDF"], [/(sheet|excel|csv)/i, "XLS"], [/(word|document|msword)/i, "DOC"], [/^image\//i, "IMG"], [/(zip|compressed)/i, "ZIP"], [/(presentation|powerpoint)/i, "PPT"]];
 /** The small solid tile naming a file's kind. */
 export function FileKind({ name, mimeType, className }: { name: string; mimeType: string; className?: string }) {
-  const kind = kinds.find(([pattern]) => pattern.test(mimeType))?.[1] ?? (name.includes(".") ? name.split(".").at(-1)!.slice(0, 3).toUpperCase() : "FILE");
+  const kind = kinds.find(([pattern]) => pattern.test(mimeType))?.[1] ?? (name.includes(".") ? endings[name.split(".").at(-1)!.toLowerCase()] ?? name.split(".").at(-1)!.slice(0, 3).toUpperCase() : "FILE");
   const color = mailFileColors[kind as keyof typeof mailFileColors] ?? mailFileColors.OTHER;
   return <span aria-hidden="true" data-file-kind={kind} style={{ background: color, color: mailAvatarInk }} className={cn("grid size-7 shrink-0 place-items-center rounded-md text-xs font-bold", className)}>{kind}</span>;
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useScrollChrome } from "@/components/phone-nav/scroll-chrome";
+import { useBackLayer } from "@/hooks/use-back-layer";
 import { MailActions, type MailActionSet } from "@/components/office/mail/mail-actions";
 import { Archive, ArrowLeft, FileText, Inbox as InboxIcon, Mail, MailOpen, Menu, PenLine, RotateCw, Search, ShieldAlert, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -53,6 +54,8 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
   // Focus inside the tap, so a phone opens its keyboard.
   const seek = () => { flushSync(() => setSeeking(true)); field.current?.focus(); };
   const leave = () => { setSeeking(false); clear(); };
+  // Back closes the search before it leaves the page.
+  useBackLayer({ open: seeking, onOpenChange: (open) => { if (!open) leave(); } });
   const unreadOn = filter === "unread";
   // With the app's header above, the folder is its title; only a shell without it needs a title row here.
   const headed = useSyncExternalStore(never, () => document.querySelector("[data-phone-header-row]") !== null, () => false);

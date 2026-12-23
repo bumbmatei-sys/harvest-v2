@@ -8543,8 +8543,6 @@
       "date": "Date",
       "replyTo": "Reply to {name}…",
       "messageCount": "{count, plural, one {# message} other {# messages}}",
-      "toLabel": "To: {people}",
-      "toMe": "me",
       "messageActions": "Message options",
       "toInbox": "Move to inbox",
       "toSpam": "Move to spam",

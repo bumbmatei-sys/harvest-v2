@@ -35,7 +35,7 @@ export function MailFolders({ view, place, onPlace, onRetry, onRefresh, onCompos
   const name = view.account?.name || (platform ? mailboxLabel[platform] : t("title"));
   const count = (value?: number) => value ? <span className="ms-auto text-[13px] font-semibold text-muted-foreground" data-testid="folder-count">{value}</span> : null;
   const row = (key: string, active: boolean, onClick: () => void, Icon: typeof Inbox, label: string, total: number | undefined, testId: string) => <li key={key}>
-    <Button type="button" variant="ghost" className={cn(item, active && (phone ? "bg-muted font-semibold" : "bg-card font-semibold shadow-soft hover:bg-card"))} aria-current={active ? "true" : undefined} onClick={onClick} data-testid={testId}>
+    <Button type="button" variant="ghost" className={cn(item, active && (phone ? "bg-muted font-semibold" : "bg-card font-semibold shadow-soft hover:bg-card dark:bg-foreground/10 dark:hover:bg-foreground/10"))} aria-current={active ? "true" : undefined} onClick={onClick} data-testid={testId}>
       <Icon className="size-5 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{label}</span>{count(total)}</Button></li>;
   const drafts = draftsAvailable && row("drafts", place.kind === "drafts", () => onPlace({ kind: "drafts" }), FileText, t("folder.drafts"), view.draftCount, "folder-drafts");
   const mark = platform && <ProviderLogo platform={platform} className={phone ? "size-3.5" : "size-5"} label={mailboxLabel[platform]} />;

@@ -22,7 +22,7 @@ import { fileSize, maxAttachmentData, OfficeApiError, undoMilliseconds, validEma
 import { notify } from "@/lib/toast";
 
 /** A file in the composer: kept from the forwarded message, or added from the device. */
-export type ComposeFile = { name: string; size: number; value: OutgoingAttachment };
+export type ComposeFile = { name: string; size: number; /** Of a forwarded file, which travels by reference. */ mimeType?: string; value: OutgoingAttachment };
 /** What the composer opens with. A `draftRef` without text loads the saved draft first (some mailboxes list drafts without bodies). */
 export type ComposeSeed = { draftRef?: string; to?: string[]; cc?: string[]; bcc?: string[]; subject?: string; body?: string; doc?: unknown; mode?: ComposeMode; messageRef?: string; files?: ComposeFile[]; known?: Person[];
   /** The message being answered or forwarded, shown closed under the text. */
@@ -245,7 +245,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
           <Input id="mail-subject" type="text" maxLength={500} value={subject} onChange={(event) => edit(setSubject)(event.target.value)} className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" /></div>
         <div className="py-2"><RichTextEditor value={doc} label={c("body")} autoFocus={answering} onChange={edit(setDoc)} toolbarSlot={toolbar} tools={tools} leadingTools={phone ? clip : undefined} /></div>
         {files.length > 0 && <ul className="flex flex-col gap-2 pb-3" aria-label={t("thread.attachments")}>{files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-3 rounded-[15px] bg-muted py-1 ps-3 pe-1" data-testid="compose-attachment">
-          <FileKind name={file.name} mimeType={"mimeType" in file.value ? file.value.mimeType : ""} className="size-10 rounded-[9px]" />
+          <FileKind name={file.name} mimeType={file.mimeType ?? ("mimeType" in file.value ? file.value.mimeType : "")} className="size-10 rounded-[9px]" />
           <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{file.name}</span>{file.size > 0 && <span className="block text-[13px] text-muted-foreground">{fileSize(file.size)}</span>}</span>
           <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={c("removeAttachment", { name: file.name })} onClick={() => edit(setFiles)(files.filter((_, at) => at !== index))}><X aria-hidden="true" /></Button></li>)}</ul>}
         {seed.quote && <div className="border-s-[3px] ps-3 text-[14.5px] text-muted-foreground" data-testid="compose-quote">

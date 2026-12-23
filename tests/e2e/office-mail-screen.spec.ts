@@ -565,7 +565,7 @@ test("office mail: what the write screen misses is seen and focused, names are w
   for (const id of ["phone-detail-back", "star-toggle"]) expect((await size(page.getByTestId(id))).height, id).toBe(46);
   for (const id of ["read-toggle", "archive", "trash", "person-link", "thread-actions", "message-reply", "message-actions"]) expect((await size(page.getByTestId(id))).height, id).toBe(44);
   await expect(page.getByTestId("message-count")).toHaveText("1 message");
-  await expect(page.getByTestId("message-details")).toContainText("To: me");
+  await expect(page.getByTestId("message-details")).toContainText("to you");
   const under = (await page.getByTestId("message-details").locator("span").boundingBox())!.y - (await page.getByTestId("message-address").boundingBox())!.y;
   expect(under, "who it went to is directly under the address").toBeLessThanOrEqual(24);
   await page.getByTestId("reply").click();
@@ -1067,4 +1067,49 @@ test("office mail: every row of the held row's and the conversation's drawer doe
   await page.getByTestId("message-actions").click();
   await page.getByRole("menuitem", { name: "Forward" }).click();
   await expect(page.locator("#mail-subject")).toHaveValue("Fwd: Plan");
+});
+
+test("office mail: the reply row is never half under the floating bar, and Back closes the search (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  const messages = [1, 2, 3].map((n) => ({ ref: `m${n}`, subject: "Plan", body: `Message ${n}.\n\n` + "Rooms are confirmed for the weekend.\n".repeat(6), from: "Pat <pat@example.test>", to: ["me@example.test", "sam@example.test"] }));
+  await stubOffice(page, {
+    get overview() { return overview({ ...conn(), capabilities: { ...caps, updateThread: "available" } }); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }] } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Plan", messages, marker: marker(String(input.threadRef)) } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        default: return 404;
+      }
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(mail);
+  await page.getByTestId("row").first().click();
+  await expect(page.getByTestId("reply-row")).toHaveCount(1);
+  const overlapping = () => page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>('[data-testid="reply-row"]')!, bar = document.querySelector('[data-testid="action-bar"]')!;
+    const a = row.getBoundingClientRect(), b = bar.getBoundingClientRect();
+    return Number(getComputedStyle(row).opacity) > 0 && a.bottom > b.top && a.top < b.bottom;
+  });
+  const scroller = page.getByTestId("messages");
+  const end = await scroller.evaluate((el) => el.scrollHeight - el.clientHeight);
+  for (let top = 0; top <= end + 30; top += 30) {
+    await scroller.evaluate((el, value) => el.scrollTo({ top: value }), top);
+    await expect.poll(overlapping, `at ${top}`).toBe(false);
+  }
+  // At the end the row stands clear, above the bar.
+  await expect.poll(() => page.getByTestId("reply-row").evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+
+  await page.getByTestId("phone-detail-back").click();
+  await page.getByTestId("phone-search-open").click();
+  const search = page.getByRole("searchbox", { name: "Search email" });
+  await search.fill("plan");
+  await page.goBack();
+  await expect(search).toHaveCount(0);
+  await expect(page.getByTestId("phone-search-open")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(mail);
 });

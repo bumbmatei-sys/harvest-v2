@@ -193,7 +193,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
     const sender = parseSender(message.from, message.fromName), date = message.date ? new Date(message.date) : null;
     const quote = { heading: [displayName(sender), date && format.dateTime(date, shortDate(date))].filter(Boolean).join(", "), text: previewText(message.body, message.html) };
     const link = { mode, messageRef: message.ref, known, body: "", quote };
-    if (mode === "forward") openComposer({ ...link, subject: forwardSubject(thread.subject), files: (message.attachments ?? []).map((file) => ({ name: file.name, size: file.size, value: { sourceRef: file.ref } })) });
+    if (mode === "forward") openComposer({ ...link, subject: forwardSubject(thread.subject), files: (message.attachments ?? []).map((file) => ({ name: file.name, size: file.size, mimeType: file.mimeType, value: { sourceRef: file.ref } })) });
     else openComposer({ ...link, ...replyRecipients(message, mode, thread.self), subject: replySubject(thread.subject) });
   };
   const inbox = place.kind === "folder" && (place.ref ?? "inbox").toLowerCase() === "inbox";

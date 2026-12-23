@@ -1,7 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-display.tsx and mail-display-mobile.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { ListToggleSlot } from "@/components/inbox/inbox-frame";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { resetScrollChrome, useScrollChrome } from "@/components/phone-nav/scroll-chrome";
 import Link from "next/link";
 import { Archive, ArrowLeft, FileText, Forward, MailCheck, MailOpen, MoreHorizontal, Reply, ReplyAll, ShieldAlert, Trash2, UserRound } from "lucide-react";
@@ -43,6 +43,21 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   // Phones: the action bar steps aside while reading down and returns on the way back up.
   const { hidden } = useScrollChrome();
   useEffect(() => () => resetScrollChrome(), []);
+  // Phones: the quiet reply row is never shown half under the floating bar; it steps out while the bar lies over it.
+  const replyRow = useRef<HTMLDivElement>(null), barPlace = useRef<HTMLDivElement>(null), [covered, setCovered] = useState(false);
+  const measure = useCallback(() => {
+    const row = replyRow.current?.getBoundingClientRect(), place = barPlace.current?.getBoundingClientRect();
+    setCovered(Boolean(row && place && !hidden && row.bottom > place.top && row.top < place.bottom));
+  }, [hidden]);
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const scroller = replyRow.current?.parentElement;
+    if (!scroller) return;
+    // Text and pictures that arrive later move the row too.
+    const observer = new ResizeObserver(measure);
+    for (const node of [scroller, ...scroller.children]) observer.observe(node);
+    return () => observer.disconnect();
+  }, [measure, load.status]);
   // How many messages at the end open on arrival, decided once from whether the conversation was unread then.
   const [arrived, setArrived] = useState(1);
 
@@ -156,7 +171,7 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
       <Button type="button" variant="outline" size="icon" className={phoneRound} aria-label={starred ? th("unstar") : th("star")} aria-pressed={starred} disabled={busy} onClick={() => void flag({ starred: !starred })} data-testid="star-toggle"><MailStar on={starred} aria-hidden="true" className="size-5" /></Button>
     </header>
     {/* The space at the end keeps the last line clear of the floating bar. */}
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))]" data-scroll-chrome-root="" data-testid="messages">
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto scroll-pb-24 px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))]" data-scroll-chrome-root="" onScroll={measure} data-testid="messages">
       <div className="space-y-2 px-2 pt-1 text-center">
         <h2 ref={title} tabIndex={-1} className="line-clamp-3 break-words text-[22px] leading-tight font-bold tracking-tight outline-none" data-testid="thread-subject">{data.subject || t("list.noSubject")}</h2>
         {/* Only what there is to show: the linked person, or a sender found in People. */}
@@ -169,14 +184,14 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
             answer={{ disabled: !canReply, replyAll: everyone.to.length + everyone.cc.length > 1 ? () => onReply(data, message, "replyAll") : undefined, forward: () => onReply(data, message, "forward") }} /> }} />;
       })}</div>
       {unsent}
-      <div className="flex gap-2" data-testid="reply-row">
+      <div ref={replyRow} className={cn("flex gap-2", covered && "pointer-events-none opacity-0")} data-testid="reply-row">
         <Button type="button" variant="ghost" size="responsive" className="h-11 flex-1 px-1 text-muted-foreground" disabled={disabled} onClick={act("reply")} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
         {more && <Button type="button" variant="ghost" size="responsive" className="h-11 flex-1 px-1 text-muted-foreground" disabled={disabled} onClick={act("replyAll")} data-testid="reply-all"><ReplyAll aria-hidden="true" />{th("replyAll")}</Button>}
         <Button type="button" variant="ghost" size="responsive" className="h-11 flex-1 px-1 text-muted-foreground" disabled={disabled} onClick={act("forward")} data-testid="forward"><Forward aria-hidden="true" />{th("forward")}</Button>
       </div>
     </div>
     {/* Floats over the page; reading down sends it away, scrolling back brings it. */}
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div ref={barPlace} className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div role="toolbar" aria-label={th("actions")} data-density="comfortable" data-scroll-chrome="own" inert={hidden} data-testid="action-bar"
         className={cn("pointer-events-auto flex items-center gap-1 rounded-full border bg-card px-1.5 py-1 shadow-soft transition-[translate,opacity] duration-200 motion-reduce:transition-none", hidden && "translate-y-24 opacity-0")}>
         <Button type="button" variant="ghost" size="icon" className={barTool} aria-label={unread ? th("markRead") : th("markUnread")} disabled={busy} onClick={() => void flag({ unread: !unread })} data-testid="read-toggle">

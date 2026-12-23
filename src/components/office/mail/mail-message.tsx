@@ -21,7 +21,7 @@ export function MailMessage({ message, self, names, open, onToggle, actions }: {
   const sender = parseSender(message.from, message.fromName), name = isSelf(sender, self) ? you : displayName(sender);
   const date = message.date && Number.isFinite(Date.parse(message.date)) ? new Date(message.date) : null;
   const to = message.to.map((value) => parseSender(value)), cc = (message.cc ?? []).map((value) => parseSender(value));
-  const called = [...to, ...cc].map((person) => isSelf(person, self) ? t(actions ? "toMe" : "toYou") : firstName({ ...person, name: person.name || names?.[person.address.toLowerCase()] || "" }));
+  const called = [...to, ...cc].map((person) => isSelf(person, self) ? t("toYou") : firstName({ ...person, name: person.name || names?.[person.address.toLowerCase()] || "" }));
   const people = called.length > 1 ? t("andPeople", { first: called.slice(0, -1).join(", "), last: called.at(-1)! }) : called[0] ?? "";
   const full = (list: typeof to) => list.map((person) => person.name && person.name !== person.address ? `${person.name} <${person.address}>` : person.address).join(", ");
   const time = date && <time dateTime={message.date} className="shrink-0 self-start pt-1 text-[13px] text-muted-foreground">{format.dateTime(date, shortDate(date))}</time>;
@@ -30,7 +30,7 @@ export function MailMessage({ message, self, names, open, onToggle, actions }: {
   // Who it went to, on one line; it opens the full addresses. It sits directly under the lines above; only its tap area reaches further down.
   const toLine = <Button type="button" variant="ghost" className={cn("relative z-10 ms-[54px] flex w-fit h-auto min-h-11 items-start justify-start gap-1 px-0 pt-0 has-[>svg]:px-0 text-[13px] font-normal text-muted-foreground hover:bg-transparent",
     card ? "-mb-[26px] max-w-[calc(100%-54px)]" : "-mt-[22px] -mb-4 max-w-[calc(100%-54px)] lg:min-h-8")} aria-expanded={details} onClick={() => setDetails(!details)} data-testid="message-details">
-    <span className="truncate">{people ? t(actions ? "toLabel" : "toNames", { people }) : t("details")}</span><ChevronDown className={details ? "rotate-180" : undefined} aria-hidden="true" /></Button>;
+    <span className="truncate">{people ? t("toNames", { people }) : t("details")}</span><ChevronDown className={details ? "rotate-180" : undefined} aria-hidden="true" /></Button>;
   return <article className={cn("rounded-[20px] border bg-card py-3 shadow-soft", actions ? "px-3" : "px-4")} data-testid="message" data-open={open}>
     <div className={cn("flex gap-3", card ? "items-start" : "items-center")}>
       <div className="flex min-w-0 flex-1 flex-col">
