@@ -159,6 +159,25 @@ describe("follow-up tasks", () => {
   });
 });
 
+describe("small task figures in a ministry's report", () => {
+  it("stay withheld from an admin even when every task is their own, and after someone else adds one; a member sees their own", async () => {
+    const db = fixture.db;
+    const ministry = (await createLegacyWorkspace(db, "owner-b", "Reports own tasks")).tenantId;
+    await putMember(db, "owner-b", ministry, "member-a@example.test", "member");
+    const make = (user: string, due?: string) => createTask(db, "owner-b", ministry, { title: "Synthetic own", assigneeUserId: user, ...(due ? { dueAt: due } : {}) });
+    const finish = async (user: string) => { const task = await make(user); await updateTask(db, "owner-b", ministry, task.id, { status: "done", version: task.version }); };
+    const mine = async () => (await getCrmReport(db, "owner-b", ministry, "last30", new Date())).tasks;
+    for (let n = 0; n < 3; n++) { await finish("owner-b"); await make("owner-b", "2026-01-05T10:00"); await make("owner-b"); }
+    const hidden = { completed: null, overdue: null, onTime: null };
+    expect(await mine()).toMatchObject(hidden);
+    await finish("member-a");
+    await make("member-a", "2026-01-05T10:00");
+    await make("member-a");
+    expect(await mine()).toMatchObject(hidden);
+    expect((await getCrmReport(db, "member-a", ministry, "last30", new Date())).tasks).toMatchObject({ completed: 1, open: 2, overdue: 1, onTime: 1 });
+  });
+});
+
 describe("source performance and contact growth", () => {
   it("credits the first source, counts a merged pair once, drops erased people and treats an unarchived open or won deal as 'with a deal'", async () => {
     const { contacts } = await report("owner", "last7");
