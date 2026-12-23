@@ -132,7 +132,15 @@ export async function inspectComposer(tx: Transaction, tenantId: string, input: 
   }).from(socialConnections).where(and(eq(socialConnections.tenantId, tenantId), inArray(socialConnections.id, input.connectionIds))).orderBy(socialConnections.id).for("share") : [];
   if (input.connectionIds.length !== connections.length) throw unavailable();
   const fileIds = new Set(input.media.map(attachment => attachment.fileId));
-  for (const variant of Object.values(input.variants)) {
+  // A switched-off network's own pictures are kept in the draft but never sent: one that is gone must not stop saving or sending.
+  const chosen = new Set<string>(connections.map(connection => connection.platform)), unsent = new Set<string>();
+  for (const [platform, variant] of Object.entries(input.variants)) {
+    if (!chosen.has(platform)) {
+      for (const attachment of variant.mode === "custom" ? variant.media ?? [] : []) unsent.add(attachment.fileId);
+      if (variant.options?.coverFileId) unsent.add(variant.options.coverFileId);
+      for (const track of variant.options?.subtitles ?? []) unsent.add(track.fileId);
+      continue;
+    }
     if (variant.mode === "custom") for (const attachment of variant.media ?? []) fileIds.add(attachment.fileId);
     if (variant.options?.coverFileId) fileIds.add(variant.options.coverFileId);
     for (const track of variant.options?.subtitles ?? []) fileIds.add(track.fileId);
@@ -140,6 +148,8 @@ export async function inspectComposer(tx: Transaction, tenantId: string, input: 
   const rows = fileIds.size ? await tx.select({ id: files.id, mime: files.mime, size: files.size, metadata: files.mediaMetadata })
     .from(files).where(and(eq(files.tenantId, tenantId), eq(files.status, "ready"), isNull(files.socialRetiredAt), inArray(files.id, [...fileIds]))).for("share") : [];
   if (!allowUnavailable && fileIds.size !== rows.length) throw unavailable();
+  // Looked up (and held for this transaction) when they are there; their absence is nobody's error.
+  if (unsent.size) await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, [...unsent]))).for("share");
   const filesById = new Map(rows.map(file => [file.id, { ...file, ...file.metadata }]));
   const previews = connections.map(connection => {
     const variant = input.variants[connection.platform];

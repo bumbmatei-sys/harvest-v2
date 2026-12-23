@@ -295,3 +295,14 @@ it("publishes a thread as one post on thread platforms and the first post only e
   const sent = [...fake.posts.values()].map(post => post.request).filter(request => connectionIds.length && ["Advent week one", "Advent on Bluesky"].includes(request.content));
   expect(Object.fromEntries(sent.map(request => [request.platform, request.thread ?? null]))).toEqual({ twitter: ["Week two", "Week three"], bluesky: ["Own second post"], facebook: null });
 });
+
+it("saves and sends although a switched-off network's own picture is gone", async () => {
+  const gone = randomUUID();
+  const data = { ...document([account("facebook")]), variants: { instagram: { mode: "custom", content: "Kept for later", media: [{ fileId: gone }] } } };
+  const { draft } = await saveDraft(f.db, p.owner, p.tenant, data, deps);
+  expect(draft.document.variants.instagram).toMatchObject({ content: "Kept for later" });
+  await submitNow(draft.id, draft.version);
+  expect(await run()).toMatchObject({ published: 1 });
+  // Switched on again, the missing picture is a real problem.
+  await expect(saveDraft(f.db, p.owner, p.tenant, { ...data, connectionIds: [account("instagram")] }, deps)).rejects.toMatchObject({ status: 404 });
+});

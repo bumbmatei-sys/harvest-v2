@@ -5932,7 +5932,6 @@
       "madeWithAiNote": "Adds the AI label where the platform supports it. Can't be removed after posting.",
       "appliesTo": "Applies to {platforms}",
       "accountSheet": "Select accounts",
-      "accountSheetNote": "Choose where this post will appear.",
       "done": "Done",
       "scheduleSheet": "Schedule post",
       "postingSchedule": "Posting schedule",
@@ -5992,7 +5991,8 @@
       "writeOwn": "Write its own text",
       "useShared": "Use the shared text again",
       "usingShared": "Using the shared text.",
-      "textFor": "Text for {platform}"
+      "textFor": "Text for {platform}",
+      "useSharedShort": "Use shared text"
     },
     "count": {
       "of": "{used} of {limit}",

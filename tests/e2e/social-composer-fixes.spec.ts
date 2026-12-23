@@ -51,8 +51,9 @@ test("on a computer: a failed save says so, leaving keeps a draft, and another d
   // New words, then Back: kept as a draft, and said so.
   await page.getByLabel("Post text").fill("Choir practice moves to Thursday.");
   await page.getByRole("link", { name: "Back to the planner" }).click();
-  await page.waitForURL(/\/social\/planner/);
+  // The message first: it is short-lived, and a slow planner page can outlast it.
   await expect(page.getByText("Draft saved.")).toBeVisible();
+  await page.waitForURL(/\/social\/planner/);
   await expect.poll(async () => (await drafts(page, tenant)).map((draft) => draft.summary)).toEqual(["Choir practice moves to Thursday."]);
 
   const second = (await (await page.request.post(`/api/workspaces/${tenant}/social/drafts`, { headers: { origin }, data: { type: "post", content: "Another post.", media: [], connectionIds: [], variants: {} } })).json()).draft.id as string;
