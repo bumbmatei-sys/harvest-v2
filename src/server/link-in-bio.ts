@@ -14,6 +14,7 @@ import type { GivingPublicMethod } from "../lib/ways-to-give";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
 import { transitionFormIn } from "./crm-form-publication";
+import { newsletterEnabled } from "./newsletter";
 import { loadCrmForm } from "./crm-forms";
 import { can } from "../lib/permissions";
 import { AccessError } from "./permissions";
@@ -199,7 +200,7 @@ async function checkReferences(tx: Transaction, tenantId: string, definition: Bi
   }
   for (const block of definition.blocks) {
     if (block.type !== "newsletter" && block.type !== "form") continue;
-    if (block.type === "form" && block.formId) {
+    if (block.formId) {
       // Added from the builder: the ministry's own form, draft or published. A published one is pointed at by its own address.
       const { rows } = await tx.execute(sql`select 1 from forms f left join crm_form_addresses a on a.tenant_id = f.tenant_id and a.form_id = f.id
         where f.tenant_id = ${tenantId} and f.id = ${block.formId}::uuid and f.archived_at is null and (a.slug is null or a.slug = ${block.slug})`);
@@ -265,7 +266,7 @@ const transitionInput = z.object({ action: z.enum(["publish", "unpublish"]), ver
 async function publishPageForms(tx: Transaction, tenantId: string, role: string, definition: BioDefinition) {
   const left: string[] = [];
   for (const block of definition.blocks) {
-    if (block.type !== "form" || !block.formId) continue;
+    if ((block.type !== "form" && block.type !== "newsletter") || !block.formId) continue;
     const { rows } = await tx.execute(sql`select 1 from crm_form_addresses where tenant_id = ${tenantId} and form_id = ${block.formId}::uuid`);
     if (rows.length) continue;
     if (!blockShown(definition, block) || !syntheticCrmFormsKey() || !can(role, "crm:forms_manage")) { left.push(block.id); continue; }
@@ -364,7 +365,9 @@ export type BioChoices = { communities: { id: string; name: string; status: stri
   /** 0134: the ministry's products and courses (any state; only published, not hidden ones reach visitors) and its live hosted forms other than sign-ups. */
   catalog?: { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; state: string; visibility: string }[]; forms?: { slug: string; title: string }[];
   /** Forms never published yet, which the builder can put on the page; whether this person may make forms, and whether a form can go live here. */
-  draftForms?: { formId: string; title: string }[]; canCreateForms?: boolean; formsCanPublish?: boolean };
+  draftForms?: { formId: string; title: string }[]; canCreateForms?: boolean; formsCanPublish?: boolean;
+  /** The same for sign-up forms, with the lists a new one can fill. */
+  draftSignups?: { formId: string; title: string }[]; lists?: { id: string; name: string }[]; canCreateSignups?: boolean };
 export async function bioChoices(db: Database, user: string, workspace: string): Promise<BioChoices> {
   requireLinkInBioEnabled();
   return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId, role) => {
@@ -389,7 +392,15 @@ export async function bioChoices(db: Database, user: string, workspace: string):
         and definition->>'kind' = 'crm-form-v1' order by version desc limit 1) v on v.definition->'newsletter' is null and v.definition->'ads' is null
       where f.tenant_id = ${tenantId} and f.archived_at is null and not exists (select 1 from crm_form_addresses a where a.tenant_id = f.tenant_id and a.form_id = f.id)
       order by f.created_at desc limit 50`);
-    return { communities: list, signups: rows, giving, catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null };
+    const { rows: draftSignups } = await tx.execute<{ formId: string; title: string }>(sql`
+      select f.id::text as "formId", coalesce(nullif(v.definition->>'title', ''), f.name) as title from forms f
+      join lateral (select definition from form_versions where tenant_id = f.tenant_id and form_id = f.id and status = 'draft'
+        and definition->>'kind' = 'crm-form-v1' order by version desc limit 1) v on v.definition->'newsletter' is not null
+      where f.tenant_id = ${tenantId} and f.archived_at is null and not exists (select 1 from crm_form_addresses a where a.tenant_id = f.tenant_id and a.form_id = f.id)
+      order by f.created_at desc limit 50`);
+    const canCreateSignups = newsletterEnabled() && can(role, "newsletter:manage");
+    const lists = canCreateSignups ? (await tx.execute<{ id: string; name: string }>(sql`select id::text as id, name from newsletter_lists where tenant_id = ${tenantId} and archived_at is null order by created_at, id limit 100`)).rows : [];
+    return { communities: list, signups: rows, giving, catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups };
   });
 }
 

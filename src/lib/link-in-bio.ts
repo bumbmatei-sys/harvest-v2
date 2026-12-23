@@ -111,7 +111,7 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("message"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle) }).strict(),
   z.object({ type: z.literal("event"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.eventTitle), when: trimmed(bioLimits.eventWhen), url: httpsUrl }).strict(),
   z.object({ type: z.literal("community"), id: blockId, hidden: z.boolean(), tab, communityId: z.uuid() }).strict(),
-  z.object({ type: z.literal("newsletter"), id: blockId, hidden: z.boolean(), tab, slug: signupSlug }).strict(),
+  z.object({ type: z.literal("newsletter"), id: blockId, hidden: z.boolean(), tab, slug: signupSlug, formId: z.uuid().optional() }).strict(),
   // Ways to give (CW-10): the ministry's enabled giving methods, managed under Operations > Giving. At most one.
   z.object({ type: z.literal("giving"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle) }).strict(),
   // Rework PR 2 (founder decision 25 Nov). Products and courses: the ministry's own published catalog items, resolved on every public read.

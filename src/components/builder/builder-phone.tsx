@@ -50,8 +50,8 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
   /** The ••• button with its menu. */ menu: ReactNode; onPreview: () => void;
   /** What sits above the rows (the thing as it will look); `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode;
   rows: { title: string; items: BuilderRow[]; /** The fields of one row, for its drawer. */ fields: (id: string) => ReactNode; onClosed: (id: string) => void;
-    onMove: (id: string, by: number) => void; onToggle: (id: string) => void; /** Removes the row and returns what puts it back. */ onRemove: (id: string) => () => void };
-  add: { label: string; searchLabel: string; options: BuilderAddOption[]; /** Faint rows for what is usually here and is not yet. */ suggested: BuilderAddOption[]; /** Nothing more fits, said in this line. */ full?: string };
+    onMove: (id: string, by: number) => void; /** Absent: the rows cannot be hidden. */ onToggle?: (id: string) => void; /** Removes the row and returns what puts it back. */ onRemove: (id: string) => () => void };
+  add: { label: string; searchLabel: string; options: BuilderAddOption[]; /** Faint rows for what is usually here and is not yet. */ suggested: BuilderAddOption[]; /** Nothing more fits, said in this line. */ full?: string; /** A second button beside Add ("Add section"). */ secondary?: { label: string; onClick: () => void } };
   sections: BuilderSection[];
   publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
 }) {
@@ -69,8 +69,9 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
     undoable(t("moved"), () => rows.onMove(id, -by));
   }
   function toggle(row: BuilderRow) {
-    rows.onToggle(row.id);
-    undoable(t(row.hidden ? "shownDone" : "hiddenDone"), () => rows.onToggle(row.id));
+    const flip = rows.onToggle!;
+    flip(row.id);
+    undoable(t(row.hidden ? "shownDone" : "hiddenDone"), () => flip(row.id));
   }
   function dragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
@@ -147,6 +148,7 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
         </li>)}
       </ul>}
       <Button type="button" variant="outline" className="min-h-11 rounded-xl" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add=""><Plus aria-hidden="true" />{add.label}</Button>
+      {add.secondary && <Button type="button" variant="outline" className="min-h-11 rounded-xl" onClick={add.secondary.onClick} data-builder-add-secondary=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
       {add.full && <p className="px-1 text-xs text-muted-foreground">{add.full}</p>}
     </section>
 
@@ -171,7 +173,7 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
     <PhoneSheet open={Boolean(chosen)} onOpenChange={(open) => { if (!open) setMenuFor(null); }}>
       {chosen && <PhoneSheetContent fit title={chosen.label} closeLabel={app("phoneBack")}>
         <div className="flex flex-col">
-          <button type="button" className={phoneSheetOption} onClick={() => { toggle(chosen); setMenuFor(null); }}>{chosen.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}{t(chosen.hidden ? "show" : "hide")}</button>
+          {rows.onToggle && <button type="button" className={phoneSheetOption} onClick={() => { toggle(chosen); setMenuFor(null); }}>{chosen.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}{t(chosen.hidden ? "show" : "hide")}</button>}
           <button type="button" className={cn(phoneSheetOption, "disabled:opacity-40")} disabled={position === 0} onClick={() => { move(chosen.id, -1); setMenuFor(null); }}><ArrowUp aria-hidden="true" />{t("moveUp")}</button>
           <button type="button" className={cn(phoneSheetOption, "disabled:opacity-40")} disabled={position === items.length - 1} onClick={() => { move(chosen.id, 1); setMenuFor(null); }}><ArrowDown aria-hidden="true" />{t("moveDown")}</button>
           <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => { setMenuFor(null); undoable(t("removed"), rows.onRemove(chosen.id)); }}><Trash2 aria-hidden="true" />{t("remove")}</button>

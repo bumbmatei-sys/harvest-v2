@@ -259,9 +259,11 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const label = (b: BioBlock) => b.type === "link" ? (b.label || t("links.untitled")) : b.type === "event" ? (b.title || t("blocks.event"))
     : (b.type === "live" || b.type === "form") && b.title ? b.title : t(`blocks.${b.type}`);
   // Forms made or gone live while the builder is open.
-  const [madeForms, setMadeForms] = useState<{ formId: string; title: string }[]>([]), [liveForms, setLiveForms] = useState<ReadonlySet<string>>(() => new Set());
-  const draftForms = [...madeForms, ...(choices.draftForms ?? [])].filter((form, at, all) => !liveForms.has(form.formId) && all.findIndex((other) => other.formId === form.formId) === at);
-  const waitingForms = definition.blocks.flatMap((block) => block.type === "form" && block.formId && draftForms.some((form) => form.formId === block.formId) ? [block] : []);
+  const [madeForms, setMadeForms] = useState<{ formId: string; title: string; signup: boolean }[]>([]), [liveForms, setLiveForms] = useState<ReadonlySet<string>>(() => new Set());
+  const draftForms = [...madeForms.filter((form) => !form.signup), ...(choices.draftForms ?? [])].filter((form, at, all) => !liveForms.has(form.formId) && all.findIndex((other) => other.formId === form.formId) === at);
+  const draftSignups = [...madeForms.filter((form) => form.signup), ...(choices.draftSignups ?? [])].filter((form, at, all) => !liveForms.has(form.formId) && all.findIndex((other) => other.formId === form.formId) === at);
+  const waitingForms = definition.blocks.flatMap((block) => (block.type === "form" && block.formId && draftForms.some((form) => form.formId === block.formId))
+    || (block.type === "newsletter" && block.formId && draftSignups.some((form) => form.formId === block.formId)) ? [block as BioBlock & { formId?: string }] : []);
   const catalog = choices.catalog ?? [], downloads = catalog.filter((x) => x.kind === "download"), forms = choices.forms ?? [];
   // Rework PR 2 blocks: each starts on the first tab with empty fields the owner fills in (the publish check marks what is missing).
   const newBlocks: { type: BioBlock["type"]; disabled?: string; make: (id: string) => BioBlock }[] = [
@@ -371,7 +373,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           <Input id={`f-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
         <Link href={`/workspaces/${tenantId}/crm/forms/${block.formId}`} className="inline-flex min-h-11 items-center self-start text-sm font-medium underline-offset-4 hover:underline">{t("formChooser.edit")}</Link></>);
         return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
-      case "newsletter": return wrap(<>
+      case "newsletter": if (block.formId) return wrap(<Link href={`/workspaces/${tenantId}/crm/forms/${block.formId}`} className="inline-flex min-h-11 items-center self-start text-sm font-medium underline-offset-4 hover:underline">{t("formChooser.edit")}</Link>);
+        return wrap(<>
         <Field><FieldLabel htmlFor={`n-${block.id}`}>{t("blocks.newsletterPick")}</FieldLabel>
           <NativeSelect id={`n-${block.id}`} className="min-h-11 w-full" value={block.slug} onChange={(e) => patchBlock(block.id, { slug: e.target.value })}>
             {!choices.signups.some((s) => s.slug === block.slug) && <option value={block.slug}>{block.slug}</option>}
@@ -438,13 +441,19 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       option("giving", t("blocks.giving"), (id) => suggestedBlock("giving", id), hasGiving ? t("blocks.already") : undefined),
       option("newsletter", t("blocks.newsletter"), (id) => suggestedBlock("newsletter", id), choices.signups.length ? undefined : t("blocks.noSignups")),
       ...newBlocks.map((item) => option(item.type, t(`blocks.${item.type}`), item.make, item.disabled ? t(`blocks.${item.disabled}`) : undefined)),
-    ].map((entry) => entry.key !== "form" ? entry : { ...entry, disabled: undefined, choose: (done: (id: string) => void) => <FormChooser tenantId={tenantId} published={forms} drafts={draftForms} canCreate={choices.canCreateForms === true}
-      onPick={(picked, created) => {
-        const id = newBlockId(ids());
-        if (created && picked.formId) setMadeForms((list) => [{ formId: picked.formId!, title: picked.title }, ...list]);
-        addBlock({ type: "form", id, hidden: false, tab: firstTab, title: picked.title.slice(0, bioLimits.messageTitle), slug: picked.slug, ...(picked.formId ? { formId: picked.formId } : {}) });
-        done(id);
-      }} /> });
+    ].map((entry) => {
+      if (entry.key !== "form" && entry.key !== "newsletter") return entry;
+      const signup = entry.key === "newsletter";
+      return { ...entry, disabled: undefined, choose: (done: (id: string) => void) => <FormChooser tenantId={tenantId} published={signup ? choices.signups : forms} drafts={signup ? draftSignups : draftForms}
+        canCreate={(signup ? choices.canCreateSignups : choices.canCreateForms) === true} signup={signup ? { lists: choices.lists ?? [], title: t("blocks.newsletter") } : undefined}
+        onPick={(picked, created) => {
+          const id = newBlockId(ids()), made = picked.formId ? { formId: picked.formId } : {};
+          if (created && picked.formId) setMadeForms((list) => [{ formId: picked.formId!, title: picked.title, signup }, ...list]);
+          addBlock(signup ? { type: "newsletter", id, hidden: false, tab: secondTab, slug: picked.slug, ...made }
+            : { type: "form", id, hidden: false, tab: firstTab, title: picked.title.slice(0, bioLimits.messageTitle), slug: picked.slug, ...made });
+          done(id);
+        }} /> };
+    });
     const waiting = suggested.map((type) => ({ key: type, group: t(`builder.groups.${builderLooks[type].group}`), name: t(`blocks.${type}`), icon: builderLooks[type].icon, tone: builderLooks[type].tone,
       add: () => { const id = newBlockId(ids()); addBlock(suggestedBlock(type, id)); return id; } }));
     function removeBlock(id: string) {
@@ -516,7 +525,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
             {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
             {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
             {handleField}
-            {waitingForms.length > 0 && <p className="text-sm" data-builder-also="">{t(!choices.formsCanPublish ? "formChooser.staysOff" : !choices.canCreateForms ? "formChooser.needsRights" : "formChooser.alsoPublishes", { names: waitingForms.map((block) => block.title).join(", ") })}</p>}
+            {waitingForms.length > 0 && <p className="text-sm" data-builder-also="">{t(!choices.formsCanPublish ? "formChooser.staysOff" : !choices.canCreateForms ? "formChooser.needsRights" : "formChooser.alsoPublishes", { names: waitingForms.map(label).join(", ") })}</p>}
             <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="min-w-0 break-all text-sm font-medium" dir="ltr" data-builder-address="">{address}</span>{published && <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />}</div>
             {visibilityField}
           </> }} />
