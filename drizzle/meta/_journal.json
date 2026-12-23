@@ -2012,17 +2012,66 @@
       "breakpoints": true
     },
     {
-      "idx": 302,
+      "idx": 305,
       "version": "7",
-      "when": 1798020534951,
-      "tag": "0299_campaign_reports",
+      "when": 1798000000000,
+      "tag": "0305_restore_journal",
       "breakpoints": true
     },
     {
-      "idx": 303,
+      "idx": 306,
       "version": "7",
-      "when": 1798023147612,
-      "tag": "0300_project_team_serving",
+      "when": 1798000000001,
+      "tag": "0306_restore_journal_export",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1798000000002,
+      "tag": "0307_restore_marker",
+      "breakpoints": true
+    },
+    {
+      "idx": 311,
+      "version": "7",
+      "when": 1798000000050,
+      "tag": "0311_campaign_archive",
+      "breakpoints": true
+    },
+    {
+      "idx": 314,
+      "version": "7",
+      "when": 1798000000100,
+      "tag": "0314_events_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1798000000200,
+      "tag": "0315_contact_kinds",
+      "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1798000000300,
+      "tag": "0318_home_groups_pins",
+      "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "7",
+      "when": 1798047642791,
+      "tag": "0331_campaign_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 332,
+      "version": "7",
+      "when": 1798047642792,
+      "tag": "0332_project_team_serving",
       "breakpoints": true
     }
   ]

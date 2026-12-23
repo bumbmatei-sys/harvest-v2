@@ -1,3 +1,4 @@
+import { StoreTabs } from "@/components/store/store-tabs";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -38,12 +39,14 @@ export async function CatalogListPage({ params, searchParams, kind }: { params: 
   const purchased = (await searchParams)?.view === "purchased", root = `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, v = await getTranslations("ViewPills");
   const views = <ViewPills id={`catalog-views-${kind}`} label={v("catalogLabel")} items={[
     { id: "created", href: root, label: v("created"), active: !purchased }, { id: "purchased", href: `${root}?view=purchased`, label: v("purchased"), active: purchased }]} />;
-  if (purchased) return <PurchasedView tenantId={tenantId} user={session.user.id} kind={kind} title={t(kind === "course" ? "coursesTitle" : "productsTitle")} views={views} />;
+  const tabs = <StoreTabs tenantId={tenantId} path={`/${kind === "course" ? "courses" : "products"}`} />;
+  if (purchased) return <PurchasedView tabs={tabs} tenantId={tenantId} user={session.user.id} kind={kind} title={t(kind === "course" ? "coursesTitle" : "productsTitle")} views={views} />;
   const initial = items.map((item) => ({ ...item, updatedAt: item.updatedAt.toISOString() })) as CatalogRow[];
   // A ministry with nothing in its store sees the start steps as the list's empty state (founder, 22 Dec 2026; the Dashboard stays in the page picker).
   const start = kind === "all" && items.length === 0 && can(workspace.role, "catalog:manage") ? <StartSteps tenantId={tenantId} role={workspace.role} audience={workspace.audience} published={0} productHref={`/workspaces/${tenantId}/products/new`} /> : undefined;
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the type chips, then the count line.
   return <PhoneListHead className="min-w-0 space-y-6">
+    {tabs}
     <div {...phoneListFlat} className="flex items-center justify-between gap-3"><div {...phoneListFlat} className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t(kind === "course" ? "coursesTitle" : "productsTitle")}</h1>
       <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t(kind === "course" ? "phoneCountCourses" : "phoneCountProducts", { count: kind === "all" ? items.length : items.filter((item) => item.kind === kind).length })}</span></p></div>
 </div>
@@ -55,12 +58,13 @@ export async function CatalogListPage({ params, searchParams, kind }: { params: 
 }
 
 /** The Purchased view: the free app's own lists (Your courses, and on Products also Your products), opening under the ministry's Discover where it is open. */
-async function PurchasedView({ tenantId, user, kind, title, views }: { tenantId: string; user: string; kind: "all" | CatalogKind; title: string; views: React.ReactNode }) {
+async function PurchasedView({ tenantId, user, kind, title, views, tabs }: { tabs: React.ReactNode; tenantId: string; user: string; kind: "all" | CatalogKind; title: string; views: React.ReactNode }) {
   const t = await getTranslations("Catalog"), db = getDb(), discover = `/workspaces/${tenantId}/discover`;
   const [courses, products] = await Promise.all([kind === "all" || kind === "course" ? listMyLearning(db, user) : [], kind === "course" ? [] : listMyPurchases(db, user)]);
   const open = (slug: string) => discoverGateOpen() ? `${discover}/products/${slug}` : `/products/${slug}`;
   const explore = discoverGateOpen() ? `${discover}${kind === "course" ? "?type=course" : ""}` : "/discover";
   return <div className="min-w-0 space-y-6" data-catalog-purchased="">
+    {tabs}
     <h1 className="text-page-title font-semibold tracking-tight">{title}</h1>
     {views}
     {courses.length + products.length === 0

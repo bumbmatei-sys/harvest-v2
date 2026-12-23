@@ -1,18 +1,20 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { campaigns, ministryExpenses } from "../db/schema";
 import { message } from "../i18n/messages";
 import { budgetCurrencyOf } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
+import { can } from "../lib/permissions";
 import { budgetCategories, type BudgetCategory } from "../lib/campaign-budget";
 import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
-import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber } from "../lib/fundraising";
+import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber, centsText } from "../lib/fundraising";
 import { ledgerAggregates, type LedgerAggregates } from "../lib/ministry-ledger";
 import { audit, changedFields } from "./audit";
 import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { giftDonorSearch } from "./giving-history";
 import { mayRead } from "./home-overview";
 
 const category = z.string().trim().min(1).max(80);
@@ -199,13 +201,14 @@ const ledgerOrder = sql`entry_date desc, entry_type, id`;
 const isBudgetCategory = (value: string): value is BudgetCategory => (budgetCategories as readonly string[]).includes(value);
 const categoryName = (value: string) => isBudgetCategory(value) ? message(`Money.categories.${value}`) : value;
 
-/** A ledger row the search text finds: note, category (also by its readable name), currency, amount, fundraiser, and the project's name for a reader of projects. */
-function matches(tenantId: string, q: string, projects: boolean) {
+/** A ledger row the search text finds: note, category (also by its readable name), currency, amount, fundraiser, the project's name for a reader of projects, and `donor`. */
+export function matches(tenantId: string, q: string, projects: boolean, donor?: SQL) {
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const named = budgetCategories.filter((key) => categoryName(key).toLowerCase().includes(q.toLowerCase()));
   return sql`(note ilike ${like} or category ilike ${like} ${named.length ? sql`or category in (${sql.join(named.map((key) => sql`${key}`), sql`, `)})` : sql.empty()} or currency ilike ${like} or to_char(amount_cents / 100.0, 'FM999999999990.00') like ${like}
     or exists (select 1 from public.fundraising_campaigns f where f.tenant_id = ${tenantId} and f.id = "fundraisingId" and f.title ilike ${like})
-    ${projects ? sql`or exists (select 1 from public.campaigns c where c.tenant_id = ${tenantId} and c.id = "campaignId" and c.name ilike ${like})` : sql.empty()})`;
+    ${projects ? sql`or exists (select 1 from public.campaigns c where c.tenant_id = ${tenantId} and c.id = "campaignId" and c.name ilike ${like})` : sql.empty()}
+    ${donor ? sql`or ${donor}` : sql.empty()})`;
 }
 
 /** Months the chart covers: the filtered period, or the 12 months up to this one without a date filter; at most the latest 120 months. */
@@ -222,11 +225,13 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
     const campaignFilter = filters.campaignId ? sql`and c.id = ${filters.campaignId}::uuid` : sql.empty();
     const budgetCategoryFilter = filters.category ? sql`and l.category = ${filters.category}` : sql.empty();
     const supportedCurrencies = sql.join(fundraisingCurrencies.map(currency => sql`${currency}`), sql`, `);
+    // Gifts are searched by who gave only by someone who may see that.
+    const donor = q && filters.type === "income" && can(access, "giving:read_donors") && can(access, "contacts:read") ? await giftDonorSearch(tenantId, q) : undefined;
     // One statement keeps the page, count, totals and chart figures on the same database snapshot. The chart figures count exactly what the
     // totals count (signed gifts and reversals as income, expenses unless voided), per currency, and are never added across currencies.
     const { rows: [page] } = await tx.execute<LedgerPage>(sql`
       with filtered as (${filteredLedger(tenantId, filters)}),
-      matched as (select * from filtered ${q ? sql`where ${matches(tenantId, q, mayRead(tenantId, access, "campaigns:read"))}` : sql.empty()}),
+      matched as (select * from filtered ${q ? sql`where ${matches(tenantId, q, mayRead(tenantId, access, "campaigns:read"), donor)}` : sql.empty()}),
       page as (select ${rowColumns}, entry_date, entry_type from matched order by ${ledgerOrder} limit ${limit} offset ${offset}),
       currency_totals as (
         select currency,
@@ -299,11 +304,24 @@ export function exportMinistryLedger(db: Database, userId: string, workspace: st
       order by ${ledgerOrder} limit ${CSV_MAX_ROWS + 1}
     `);
     if (rows.length > CSV_MAX_ROWS) throw new AccessError(413, message("Errors.exportFilterLimit", { max: CSV_MAX_ROWS }));
+    // Names a person can read in place of internal ids, and money as a decimal with its currency in the next column.
+    const names = async (ids: (string | null)[], table: "campaigns" | "fundraising_campaigns", column: "name" | "title") => {
+      const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+      if (!wanted.length) return new Map<string, string>();
+      const found = await tx.execute<{ id: string; name: string }>(sql`select id::text as id, ${sql.identifier(column)} as name from ${sql.identifier(table)}
+        where tenant_id = ${tenantId} and id in (${sql.join(wanted.map((id) => sql`${id}::uuid`), sql`, `)})`);
+      return new Map(found.rows.map((row) => [row.id, row.name]));
+    };
+    const projects = await names(rows.map((row) => row.campaignId), "campaigns", "name");
+    const fundraisers = await names(rows.map((row) => row.fundraisingId), "fundraising_campaigns", "title");
     const body = CSV_BOM + csvLine([
-      "id", "type", "kind", "date", "category", "campaignId", "fundraisingId", "correctionOf", "currency", "amountCents", "note", "version", "voidedAt",
+      message("Exports.giving.columns.date"), message("Exports.giving.ledger.type"), message("Exports.giving.ledger.kind"), message("Exports.giving.ledger.category"),
+      message("Exports.giving.columns.project"), message("Exports.giving.columns.fundraiser"), message("Exports.giving.columns.amount"), message("Exports.giving.columns.currency"),
+      message("Exports.giving.ledger.note"), message("Exports.giving.ledger.voided"),
     ]) + rows.map((row) => csvLine([
-      row.id, row.type, row.kind, row.date, categoryName(row.category), row.campaignId, row.fundraisingId, row.correctionOf,
-      row.currency, row.amountCents, row.note, row.version, row.voidedAt,
+      row.date, message(`Ledger.types.${row.type}`), message(`Ledger.kinds.${row.kind}`), row.type === "expense" ? categoryName(row.category) : "",
+      row.campaignId ? projects.get(row.campaignId) : "", row.fundraisingId ? fundraisers.get(row.fundraisingId) : "", centsText(row.amountCents), row.currency,
+      row.note, row.voidedAt?.slice(0, 10),
     ])).join("");
     await audit(tx, tenantId, userId, "giving.ledger.export", null, { count: rows.length });
     return body;

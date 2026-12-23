@@ -1,12 +1,12 @@
 import { addStarters, provisionDepartments } from "./campaign-boards";
 import { randomUUID } from "node:crypto";
 import { checkCapacity } from "./plans";
-import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
+import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignDraftAssignments, campaignDrafts, campaigns, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
-  campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft,
+  campaignArchiveInput, campaignArchiveLock, campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft,
   versionInput, finishInput, wizardSteps, type DataStep, type DraftSnapshot, type Issue,
 } from "../lib/campaign-wizard";
 import { startersFor } from "../lib/campaign-starters";
@@ -219,5 +219,27 @@ export async function setCampaignStatus(db: Database, userId: string, workspace:
     if (!row) throw new AccessError(404, message("Campaigns.notFound"));
     await audit(tx, tenantId, userId, status === "active" ? "campaign.activate" : "campaign.deactivate", id);
     return row;
+  });
+}
+
+/**
+ * Archive or restore a project. Archiving hides it from the project lists and pickers and closes its QR links until it is restored; gifts, budget,
+ * tasks and people stay as they are. Owners and admins, like a status change. Restoring an active project counts against the plan again.
+ */
+export async function setCampaignArchived(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
+  const id = uuidInput.parse(campaign), { archived } = campaignArchiveInput.parse(raw);
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:activate", async (tx, tenantId) => {
+    const own = and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id));
+    // Waits for task writes already in flight on this project, and holds new ones until the archive is committed.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${campaignArchiveLock(id)}, 0))`);
+    const [current] = await tx.select({ status: campaigns.status, archivedAt: campaigns.archivedAt }).from(campaigns).where(own).for("update");
+    if (!current) throw new AccessError(404, message("Campaigns.notFound"));
+    if ((current.archivedAt !== null) === archived) return { id, archived };
+    if (!archived && current.status === "active") await checkCapacity(tx, tenantId, "activeProjects", 1);
+    const now = new Date();
+    const [row] = await tx.update(campaigns).set({ archivedAt: archived ? now : null, updatedAt: now }).where(own).returning({ id: campaigns.id });
+    if (!row) throw new AccessError(404, message("Campaigns.notFound"));
+    await audit(tx, tenantId, userId, archived ? "campaign.archive" : "campaign.restore", id);
+    return { id, archived };
   });
 }

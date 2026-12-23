@@ -11,7 +11,11 @@ test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 1000 } });
 async function setTheme(page: Page, brand: string, mode: string) {
   const name = themeNames[themeRegistry[brand as keyof typeof themeRegistry].labelKey];
   const account = page.getByRole("button", { name: "Account menu", exact: true });
-  if (await account.count()) {
+  if (new URL(page.url()).searchParams.get("settings") === "appearance") {
+    // /appearance opens the Settings pop-up, which hides the account menu behind it: choose brand and mode on its own tiles.
+    await page.getByRole("dialog").getByTestId(`appearance-theme-${brand}`).click();
+    await page.getByRole("dialog").getByTestId(`appearance-mode-${mode}`).click();
+  } else if (await account.count()) {
     await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
     // The brand theme is chosen in Settings > Appearance (the account menu follows the founder's mockup and has no theme rows).
     await account.click();

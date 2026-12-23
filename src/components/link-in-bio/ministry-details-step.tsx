@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useCrmRequest } from "@/components/crm/request";
 import { cn } from "@/lib/utils";
+import { stepParam } from "@/lib/step-param";
 
 type Contact = { value: string; showOnPublicPage: boolean };
 type Read = { details: { denomination?: string; description?: string; website?: string; serviceTimes?: string[]; email?: Contact; phone?: Contact;
@@ -54,7 +55,8 @@ export function MinistryDetailsStep({ tenantId, canEdit }: { tenantId: string; c
   ];
   // Only an owner is sent email, phone and hidden facts. Anyone else sees what is filled in and public, and is never told something is "Not added".
   const shown = owner ? rows : rows.filter((row) => row.id !== "email" && row.id !== "phone" && row.value !== "");
-  const next = new URLSearchParams(params.toString()); next.set("settings", "ministry");
+  // The step is named here: the router's copy of the address can lag behind the editor's `?step=`, and a link without it counts as leaving the editor.
+  const next = new URLSearchParams(params.toString()); next.set(stepParam, "details"); next.set("settings", "ministry");
   return <div data-ministry-details="">
     {/* Top right of the card from 1024px, first in the step on phones: in view without scrolling. */}
     {canEdit && <div className="flex justify-end lg:absolute lg:end-6 lg:top-4"><Button asChild variant="outline" className="min-h-11"><Link href={`${pathname}?${next}`} scroll={false}><Pencil aria-hidden="true" />{t("edit")}</Link></Button></div>}

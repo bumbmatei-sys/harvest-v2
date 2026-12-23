@@ -170,10 +170,10 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await audit(member, "account-menu");
   // Nothing of the old list is lost: Settings holds these.
   await menu.getByRole("button", { name: /^Settings/ }).click();
-  await expect(member).toHaveURL(/\/account\/preferences$/);
-  const hub = member.locator("[data-preferences-hub]");
-  for (const [name, href] of [["Profile", "/account/profile"], ["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Purchases and receipts", "/account/purchases"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"], ["Delete account", "/account/delete"]] as const)
-    await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
+  const settings = member.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  for (const id of ["profile", "appearance", "notifications", "purchases", "privacy", "help", "delete-account"]) await expect(settings.locator(`[data-settings-row="${id}"]`), id).toBeVisible();
+  await expect(settings.locator('[data-settings-row="delete-account"]')).toHaveAttribute("href", "/account/delete");
   // While the list of ministries fails, the switcher says so and claims nothing about having none; Try again reads it.
   const before = errors.length;
   await member.route("**/api/workspaces", (route) => route.fulfill({ status: 500, json: { error: "synthetic" } }));

@@ -144,14 +144,14 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
           <CardHeader>
             <CardTitle><h2>{t("receipt.gifts")}</h2></CardTitle>
           </CardHeader>
-          <CardContent className="overflow-x-auto p-0">
+          <CardContent className="p-0">
             <Table aria-label={t("receipt.gifts")} className="table-fixed sm:min-w-[480px] [&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("receipt.item")}</TableHead>
-                  <TableHead className={kind === "receipt" ? "w-28 max-sm:hidden" : "w-28"}>{t("receipt.date")}</TableHead>
+                  <TableHead className="w-28 max-sm:hidden">{t("receipt.date")}</TableHead>
                   <TableHead className="w-32 max-sm:hidden">{t("receipt.status")}</TableHead>
-                  <TableHead className="w-28 text-end sm:w-32">{t("receipt.amount")}</TableHead>
+                  <TableHead className="w-32 text-end">{t("receipt.amount")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -160,11 +160,13 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
                     <TableCell>
                       <div className="flex min-w-0 flex-col">
                         <span className="truncate font-medium">{label(item)}</span>
+                        {/* A phone keeps the gift and its amount; the date and status sit under the name. */}
+                        <span className="text-muted-foreground text-xs sm:hidden">{[day(item.date), item.kind === "reversal" ? null : item.reversed ? t("states.reversed") : t("states.recorded")].filter(Boolean).join(" · ")}</span>
                         {kind === "statement" && item.methodLabel && <span className="text-muted-foreground truncate text-xs">{item.methodLabel}</span>}
                         {item.reversed && <span className="text-muted-foreground text-xs sm:hidden">{t("states.reversed")}</span>}
                       </div>
                     </TableCell>
-                    <TableCell className={kind === "receipt" ? "text-muted-foreground tabular-nums max-sm:hidden" : "text-muted-foreground tabular-nums"}>
+                    <TableCell className="text-muted-foreground tabular-nums max-sm:hidden">
                       {day(item.date)}
                     </TableCell>
                     <TableCell className="max-sm:hidden">

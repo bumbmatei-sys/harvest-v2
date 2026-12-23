@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables12 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useFirstPaint } from "@/hooks/use-first-paint";
@@ -81,6 +82,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { formatCents, fundraisingStatuses, progressPercent, type FundraisingRow, type FundraisingStatus } from "@/lib/fundraising";
 
 type Status = FundraisingStatus;
+const noStatuses: Status[] = [];
 
 const statusDot: Record<Status, string> = {
   draft: "bg-muted-foreground",
@@ -123,12 +125,12 @@ function StatusBadge({
  */
 export function FundraisingList({ tenantId, rows: initialRows, canManage, campaigns }: { tenantId: string; rows: FundraisingRow[]; canManage: boolean; campaigns: { id: string; name: string }[] }) {
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
-  const [query, setQuery] = React.useState(""), phoneList = usePhoneList();
+  const [query, setQuery] = useRemembered<string>("search", ""), phoneList = usePhoneList();
   const unifiedPhone = useUnifiedPhone();
   const firstPaint = useFirstPaint();
   const [creating, setCreating] = React.useState(false);
   useCreateIntent("fundraiser", () => setCreating(true), canManage);
-  const [statusFilter, setStatusFilter] = React.useState<Status[]>([]), [recent, setRecent] = React.useState(false);
+  const [statusFilter, setStatusFilter] = useRemembered<Status[]>("statuses", noStatuses), [recent, setRecent] = useRemembered<boolean>("recent", false);
   const root = `/workspaces/${tenantId}/giving/fundraising`, endpoint = `/api/workspaces/${tenantId}/fundraising`;
   const label = (status: Status) => t(`statuses.${status}`);
 
@@ -234,6 +236,11 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
     onSelect: () => setStatusFilter(value === "all" ? [] : [value]),
   }));
 
+  // Founder's two empty forms: the first time shows the drawing and the button; nothing found shows the icon tile.
+  const phoneEmpty = hasFilters
+    ? <EmptyState icon={Search} title={t("noMatches")} size="compact" action={<Button variant="outline" className="min-h-11" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button>} />
+    : <EmptyState illustration="emptyGiving" title={t("empty")} action={create ?? undefined} />;
+
   return (
     <PhoneListHead className="min-w-0" data-fundraising-list="">
     {/* Phone: the search with the round add button, the status pills and the count (placed by PhoneListHead), then the cards. */}
@@ -280,18 +287,11 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
             ))}
           </ItemGroup>
         ) : (
-          <EmptyState
-            icon={hasFilters ? Search : HandCoins}
-            title={hasFilters ? t("noMatches") : t("empty")}
-            size="compact"
-            action={hasFilters ? <Button variant="outline" size="sm" className="min-h-11" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button> : undefined}
-          />
+          phoneEmpty
         )
       ) : rows.length ? <ul className="flex flex-col gap-3" aria-label={t("listLabel")}>
         {rows.map((row) => <li key={row.id}><FundraiserCard row={row} href={`${root}/${row.id}`} label={label(row.status)} /></li>)}
-      </ul> : phoneList && <Empty className="border"><EmptyHeader><EmptyMedia variant="icon">{hasFilters ? <Search /> : <HandCoins />}</EmptyMedia>
-        <EmptyTitle>{hasFilters ? t("noMatches") : t("empty")}</EmptyTitle></EmptyHeader>
-        {hasFilters && <EmptyContent><Button variant="outline" size="sm" className="min-h-11" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button></EmptyContent>}</Empty>}
+      </ul> : phoneList && phoneEmpty}
     </div>
     <Card className="w-full phone-list:hidden lg:gap-4 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:ring-0" data-fundraising-desktop="">
       <CardHeader className="max-sm:flex max-sm:flex-col lg:px-0">

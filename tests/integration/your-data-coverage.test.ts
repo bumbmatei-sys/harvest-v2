@@ -11,7 +11,7 @@ const exported = {
     blog_posts: "created_by",
     // The project links the account made (0295).
     campaign_links: "created_by",
-    // Project reports the account started or finished (0299).
+    // Project reports the account started or finished (0331).
     campaign_reports: "created_by finished_by",
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
@@ -53,6 +53,7 @@ const exported = {
     office_bookmarks: "user_id",
     office_browser_settings: "user_id",
     home_layouts: "user_id",
+    home_pins: "user_id",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
     community_support_threads: "assigned_to member_id",
@@ -326,7 +327,12 @@ ORDER BY 1
 // Every current base table must have an explicit entry. Classifications refer
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
-    "public_address_holds",
+  // The deletion record for restores (0305, policy pack section 4a). Its id columns have no foreign key and hold account ids for some kinds; it
+  // is used only to do a deletion again after a restore, never for reports, support or export, and leaves the database once exported.
+  "restore_journal",
+  // One row naming the current life of the database; no person.
+  "restore_epoch",
+  "public_address_holds",
   // Account, credentials and abuse-control metadata.
   "otp_cooldowns",
   "rate_limits",
