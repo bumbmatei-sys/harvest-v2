@@ -15990,7 +15990,6 @@
       "continueLesson": "Continue lesson",
       "lessons": "{done} of {total} lessons",
       "resume": "Resume",
-      "bookmarks": "Bookmarks · {count}",
       "noMatchHint": "Try another filter or explore Discover.",
       "noMatch": "Nothing here yet",
       "listLabel": "Bookmarks",
@@ -15998,39 +15997,20 @@
       "remove": "Remove from Saved",
       "saveBookmark": "Save bookmark",
       "title": "Saved items",
-      "communities": "Communities",
-      "growth": "Courses and products",
       "seeAll": "See all saved in Discover",
       "other": "Your other saved things",
       "notes": "Your notes",
       "empty": "Nothing saved yet",
       "explore": "Explore Discover",
       "saveFailed": "Could not change your saved items. Try again.",
-      "pins": {
-        "heading": "Pinned",
-        "chipsLabel": "Filter pinned items",
-        "searchLabel": "Search pinned items",
-        "searchPlaceholder": "Search pinned",
-        "all": "All",
-        "note": "Notes",
-        "prayer": "Prayers",
-        "reminder": "Reminders",
-        "typeLabel": {
-          "note": "Note",
-          "prayer": "Prayer",
-          "reminder": "Reminder"
-        },
-        "untitled": "Untitled",
-        "unpin": "Remove pin for {title}",
-        "unpinFailed": "Could not remove that pin. Try again.",
-        "noMatch": "No matching pinned items",
-        "listLabel": "Pinned items"
-      },
       "fromBible": "Bible · {version}",
-      "bible": "From the Bible",
       "unavailable": "No longer available",
       "savedOn": "Saved {date}",
-      "showMore": "Show more"
+      "showMore": "Show more",
+      "groupCount": "{name} · {count}",
+      "pins": {
+        "untitled": "Untitled"
+      }
     },
     "help": {
       "title": "Help",
@@ -16161,7 +16141,7 @@
     "verseNumber": "Verse {number}",
     "verseLabel": "Verse",
     "bookmarked": "Bookmarked",
-    "hasReflection": "Has a reflection",
+    "hasReflection": "Has a note",
     "highlightVerse": "Highlight {reference}",
     "highlightAVerse": "Highlight a verse",
     "addNote": "Add a note",
@@ -16211,11 +16191,11 @@
     "highlightRemoved": "Highlight removed",
     "highlighted": "Highlighted",
     "close": "Close",
-    "reflectionLabel": "Reflection on {reference}",
+    "reflectionLabel": "Note on {reference}",
     "reflectionPlaceholder": "Write what this verse means to you",
     "cancel": "Cancel",
     "save": "Save",
-    "reflectionSaved": "Reflection saved",
+    "reflectionSaved": "Note saved",
     "highlight": "Highlight",
     "colors": {
       "sage": "Green highlight",
@@ -16228,10 +16208,10 @@
     "bookmarkSaved": "Bookmark saved",
     "removeBookmark": "Remove bookmark",
     "saveBookmark": "Save bookmark",
-    "editReflection": "Edit reflection",
-    "writeReflection": "Write a reflection",
-    "reflectionDeleted": "Reflection deleted",
-    "deleteReflection": "Delete reflection",
+    "editReflection": "Edit note",
+    "writeReflection": "Write a note",
+    "reflectionDeleted": "Note deleted",
+    "deleteReflection": "Delete note",
     "copied": "Verse copied",
     "copy": "Copy",
     "shareLink": "Share link",
@@ -16271,13 +16251,13 @@
     "kinds": {
       "bookmark": "Bookmarks",
       "highlight": "Highlights",
-      "reflection": "Reflections"
+      "reflection": "Notes"
     },
     "noSavedMatch": "Nothing matches",
     "kind": {
       "bookmark": "Bookmark",
       "highlight": "Highlight",
-      "reflection": "Reflection"
+      "reflection": "Note"
     },
     "sizeGlyph": "A",
     "pillRead": "Read",

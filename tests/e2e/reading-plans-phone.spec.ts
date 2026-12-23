@@ -77,6 +77,15 @@ test("reading plans: browse, follow, tick off a day and stop", async ({ page }) 
   await page.goto("/bible/plans");
   await audit(page, "plans");
   await page.getByRole("link", { name: new RegExp(title) }).click();
+  // The plan's page wears the detail screens' header band, across the whole screen.
+  await expect(page.locator(".phone-header-curve:visible")).toHaveCount(1);
+  expect((await page.locator(".phone-header-curve:visible").boundingBox())!.width).toBe(390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: `${dir}/plan-detail-1440-light.png` });
+  await page.goto("/bible/plans");
+  await page.screenshot({ path: `${dir}/plans-1440-light.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: new RegExp(title) }).click();
   await page.getByRole("button", { name: "Follow this plan" }).click();
   await expect(page.getByRole("button", { name: "Follow this plan" })).toHaveCount(0);
   const day = page.getByRole("button", { name: "Day 2 read" });

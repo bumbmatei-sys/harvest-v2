@@ -49,8 +49,10 @@ export function PlanDetail({ planId, plan, signedIn, following, done: initial }:
   const menu = followed ? <PhoneMoreSheet title={t("options")} label={t("options")} className="flex lg:flex"
     actions={[{ id: "stop", label: t("stop"), icon: CircleStop, onSelect: () => { if (!busy) void follow(false); } }]} /> : null;
 
-  return <div className="mx-auto w-full max-w-2xl space-y-4" data-reading-plan="">
-    <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push("/bible/plans")} action={menu} /></div>
+  return <>
+    {/* Outside the narrow column, so the band and its curve span the screen. */}
+    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push("/bible/plans")} action={menu} /></div>
+    <div className="mx-auto mt-4 w-full max-w-2xl space-y-4 lg:mt-0" data-reading-plan="">
     {!plan ? <EmptyState icon={Check} headingLevel={2} title={t("unavailable")} /> : <>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1 space-y-1">
@@ -86,5 +88,6 @@ export function PlanDetail({ planId, plan, signedIn, following, done: initial }:
     {followed && plan && read === plan.days.length && <Item variant="outline" className="rounded-2xl bg-card shadow-soft" data-plan-completed="">
       <CircleCheck aria-hidden="true" className="size-6 text-primary" /><ItemContent><ItemTitle>{t("completed")}</ItemTitle></ItemContent>
     </Item>}
-  </div>;
+  </div>
+  </>;
 }

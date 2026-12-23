@@ -37,7 +37,7 @@ export function useSavedPosts(initial: SavedPostPage) {
 }
 
 /** The "Posts" group of Saved. A post the person can no longer read says so and never shows its words. */
-export function SavedPostList({ posts, wanted = "", bare = false }: { posts: ReturnType<typeof useSavedPosts>; wanted?: string; /** Under the open "Posts" chip: no heading repeats it. */ bare?: boolean }) {
+export function SavedPostList({ posts, wanted = "", title }: { posts: ReturnType<typeof useSavedPosts>; wanted?: string; /** The group's heading, with its count when the group stands alone. */ title: string }) {
   const t = useTranslations("AccountScreens.saved"), format = useFormatter();
   const [openId, setOpenId] = useState<string | null>(null);
   const shown = posts.items.filter((post) => !wanted || (post.available && `${post.title} ${post.communityName}`.toLocaleLowerCase().includes(wanted)));
@@ -51,7 +51,8 @@ export function SavedPostList({ posts, wanted = "", bare = false }: { posts: Ret
 
   </>;
   return <div data-saved-posts="">
-    {bare ? <div>{list}</div> : <ToolGroup title={t("chips.post")}>{list}</ToolGroup>}
+    <h2 className="text-muted-foreground mb-1 px-1 text-sm font-medium max-lg:hidden">{title}</h2>
+    <ToolGroup title={title}>{list}</ToolGroup>
     <ResponsivePanel open={!!current} onOpenChange={(open) => { if (!open) setOpenId(null); }} title={t("kind.post")} name="data-saved-post">
       {current && <div className="flex flex-col gap-3 lg:-mb-2">
         <SheetPanel>

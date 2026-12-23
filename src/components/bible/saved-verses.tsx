@@ -11,13 +11,14 @@ import { ToolScreen } from "@/components/personal/tool-screen";
 import { useBibleClient } from "@/lib/bible/client";
 import { formatReference, readerHref } from "@/lib/bible/reference";
 import { highlightSwatch } from "@/lib/bible/theme";
+import { savedVerseTiles } from "@/lib/saved-verses";
 import type { BibleSavedItem, BibleSavedKind, BibleVerse } from "@/lib/bible/types";
 import { cn } from "@/lib/utils";
 import { BibleLoadError } from "./load-error";
 import { VerseList, VerseListEmpty, VerseSearch } from "./verse-list";
 
 const kinds = ["bookmark", "highlight", "reflection"] as const satisfies readonly BibleSavedKind[];
-const tiles = { bookmark: { icon: Bookmark, tone: "violet" }, highlight: { icon: Highlighter, tone: "gold" }, reflection: { icon: NotebookPen, tone: "blue" } } as const;
+const tiles = { bookmark: savedVerseTiles.bookmark, highlight: savedVerseTiles.highlight, reflection: savedVerseTiles.note } as const;
 const textOf = (verses: readonly BibleVerse[]) => verses.map((verse) => verse.segments.map((segment) => segment.text).join("")).join(" ");
 
 /**
