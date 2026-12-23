@@ -85,8 +85,11 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
   await expect(parts).toHaveCount(3);
   await parts.nth(2).getByRole("textbox").fill("Week two: peace.");
   // Each post counts on its own against the strictest thread platform (X, 280); the footer follows the focused post.
-  await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("16/280");
-  await expect(page.getByTestId("phone-counter")).toHaveText("3 · 16/280");
+  await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("");
+  await parts.nth(2).getByRole("textbox").fill("y".repeat(230));
+  await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("230 of 280");
+  await expect(page.getByTestId("phone-counter")).toHaveText("3 · 230 of 280");
+  await parts.nth(2).getByRole("textbox").fill("Week two: peace.");
   await expect(composer.getByTestId("no-threads")).toContainText("Facebook has no threads.");
   await expect(composer.getByTestId("no-threads").getByRole("radio", { name: "First part only" })).toBeChecked();
   // The dictation button stays at the right of the first post (Eden 12).
@@ -110,7 +113,7 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
   await expect(parts.nth(0)).toContainText("Post 1 of 3 · X");
   await expect(parts.nth(0).getByRole("textbox")).toHaveValue("Advent starts Sunday.");
   await parts.nth(2).getByRole("textbox").fill("Week three: joy. #Advent");
-  await expect(page.getByTestId("phone-sync-line")).toContainText("Own text — edits stay on X");
+  await expect(page.getByTestId("phone-sync-line")).toContainText("Own version for X");
   await expect(chip("twitter")).toHaveAttribute("data-own", "true");
   await expect(chip("twitter").getByTestId("own-text-dot")).toBeVisible();
   await expect(chip("threads")).not.toHaveAttribute("data-own", "true");
@@ -125,7 +128,8 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
 
   // ---- Saved and scheduled through the existing path: the shared thread for Threads, X's own thread for X, the first post for Facebook ---------
   const saved = page.waitForResponse((response) => /\/social\/drafts(\/[^/]+)?$/.test(new URL(response.url()).pathname) && ["POST", "PATCH"].includes(response.request().method()) && response.ok());
-  await composer.getByRole("button", { name: "Save draft" }).click();
+  await composer.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Save draft" }).click();
   const draft = (await (await saved).json()).draft as { id: string; version: number; document: { thread?: string[]; variants: Record<string, { thread?: string[] }> } };
   expect(draft.document.thread).toEqual(["Week two: peace."]);
   expect(draft.document.variants.twitter.thread).toEqual(["Week two: peace.", "Week three: joy. #Advent"]);

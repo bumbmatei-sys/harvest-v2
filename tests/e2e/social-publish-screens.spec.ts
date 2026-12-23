@@ -216,19 +216,19 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   for (const platform of ["twitter", "instagram", "bluesky"]) await ring(platform).click();
   await expect(ring("twitter")).toHaveAttribute("aria-checked", "true");
   await page.getByLabel("Post text").fill("x".repeat(140));
-  await expect(ring("twitter")).toContainText("About 140 / 280");
+  await expect(ring("twitter")).toContainText("140 of 280");
   await ring("twitter").hover();
   const popup = (platform: "twitter" | "bluesky") => page.locator('[data-testid="ring-popup"][data-state="open"]')
     .filter({ hasText: new RegExp(`^${platformLabels[platform]}\\s`) });
-  await expect(popup("twitter")).toContainText("About 140 / 280");
+  await expect(popup("twitter")).toContainText("140 of 280");
   await expect(popup("twitter")).toContainText("140 left");
   await page.mouse.move(0, 0);
   await expect(popup("twitter")).toBeHidden();
-  await overlayShots(page, "composer-ring-popup", () => rebuild("x".repeat(140), []), async () => { await ring("twitter").focus(); await expect(popup("twitter")).toContainText("About 140 / 280"); }, async () => { await page.keyboard.press("Escape"); await ring("twitter").blur(); }, desktopOnly);
+  await overlayShots(page, "composer-ring-popup", () => rebuild("x".repeat(140), []), async () => { await ring("twitter").focus(); await expect(popup("twitter")).toContainText("140 of 280"); }, async () => { await page.keyboard.press("Escape"); await ring("twitter").blur(); }, desktopOnly);
   await rebuild("x".repeat(140), []);
   // Keyboard: focus shows the same popup.
   await ring("bluesky").focus();
-  await expect(popup("bluesky")).toContainText("140 / 300");
+  await expect(popup("bluesky")).toContainText("140 of 300");
   await page.keyboard.press("Escape");
   await page.getByLabel("Post text").fill("Come and see: Sunday worship at 10am, all are welcome. We gather to sing, pray and hear the Word together. Bring a friend and stay for lunch afterwards.");
   await expect(page.getByTestId("composer-preview")).toBeVisible();
@@ -238,7 +238,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   // The viewport change can return before the phone composer has unmounted.
   // Fill the desktop field so an edit cannot land on the outgoing textarea.
   await page.getByTestId("composer").getByLabel("Post text").fill("a".repeat(290));
-  await expect(ring("twitter")).toContainText("About 290 / 280");
+  await expect(ring("twitter")).toContainText("290 of 280");
   await expect(ring("twitter")).toHaveAttribute("data-tone", "over");
   await expect(ring("instagram")).toHaveAttribute("data-tone", "ok");
   await expect(page.getByTestId("blocked-reason")).toContainText(/Fix \d+ issues?/);
@@ -312,8 +312,9 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     await ensureOpen("twitter");
     await page.getByTestId("version-line").getByRole("button", { name: "Write its own text" }).click();
     await page.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
-    await expect(cardOf("twitter")).toContainText("About 33 of 280".replace(" of ", " / "));
-    await expect(ring("twitter")).toContainText("About 33 / 280");
+    // Far from the limit, the card says nothing about the count.
+    await expect(cardOf("twitter")).not.toContainText("of 280");
+    await expect(ring("twitter")).toContainText("33 of 280");
   };
   await setOptions();
   await snap(page, "composer-options-1280-light");

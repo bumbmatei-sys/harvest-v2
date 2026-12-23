@@ -1,5 +1,6 @@
 /** Threads (Harvest Mobile M17, Eden 12, 05, 06). Kit row 5 `repeater5` (approved 2026-12-03) needs @ui-sdk/core and @ui-sdk/react, which this repository does not install; the plan's approved alternative, a Harvest list with @dnd-kit/sortable, is used. Local changes: docs/ui-sources.md. */
 "use client";
+import { nearLimit } from "@/lib/social/counts";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -56,7 +57,7 @@ function ThreadRow({ part, index, total, label, placeholder, count, aside, onFoc
   part: ThreadPart; index: number; total: number; label: string; placeholder: string; count: CharacterCount; aside?: React.ReactNode;
   onFocus: () => void; onText: (text: string) => void; onRemove: () => void;
 }) {
-  const t = useTranslations("SocialPublish.phone");
+  const t = useTranslations("SocialPublish.phone"), counts = useTranslations("SocialPublish.count");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: part.key });
   const over = count.limit !== null && count.used > count.limit, id = `thread-${part.key}`;
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-testid="phone-thread-part" data-index={index}
@@ -65,7 +66,7 @@ function ThreadRow({ part, index, total, label, placeholder, count, aside, onFoc
     <div className="flex items-center gap-1">
       <label htmlFor={id} className="text-sm text-muted-foreground tabular-nums">{label}</label>
       <span className={cn("ml-auto text-xs tabular-nums", over ? "font-medium text-destructive" : "text-muted-foreground")} data-testid="phone-thread-count">
-        {count.limit === null ? count.used : t("titleCount", { used: count.used, limit: count.limit })}</span>
+        {nearLimit(count) ? counts("of", { used: count.used, limit: count.limit! }) : ""}</span>
       {total > 1 && <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("threadMove", { label })}
         className="flex size-11 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>}
       {total > 1 && <Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("threadRemove", { label })} onClick={onRemove}><X aria-hidden="true" /></Button>}

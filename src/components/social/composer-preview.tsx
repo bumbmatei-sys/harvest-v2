@@ -1,4 +1,6 @@
 "use client";
+import { CountLine } from "@/components/social/count-line";
+import { nearLimit } from "@/lib/social/counts";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
@@ -29,7 +31,7 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
     </ToggleGroup>}
     <div className="flex items-center justify-between text-xs text-muted-foreground">
       <span>{current ? t("previewOn", { platform: platformLabels[current.platform] }) : t("main")}</span>
-      {count && <span data-testid="preview-count" className={count.limit !== null && count.used > count.limit ? "font-semibold text-destructive" : undefined}>{count.limit === null ? count.used : t(count.rule === "estimate" ? "countEstimate" : "count", { used: count.used, limit: count.limit })}</span>}
+      {count && nearLimit(count) && <CountLine count={count} testId="preview-count" />}
     </div>
     <article className="space-y-3 rounded-lg border p-3">
       <header className="flex items-center gap-2"><span className="inline-flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">{author.slice(0, 1).toUpperCase()}</span>
@@ -42,7 +44,7 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
       </li>)}</ul>}
       {preview && <div className="space-y-1">
         {preview.errors.filter((code) => !code.startsWith("MEDIA_")).map((code) => <p key={code} className="text-xs font-medium text-destructive" role="status">{reason(code)}</p>)}
-        {preview.warnings.map((code) => <p key={code} className="text-xs text-muted-foreground">{reason(code)}</p>)}
+        {preview.warnings.filter((code) => code !== "CHARACTER_COUNT_ESTIMATE").map((code) => <p key={code} className="text-xs text-muted-foreground">{reason(code)}</p>)}
         {preview.errors.length === 0 && <StatusBadge tone="success" label={t("ready")} dot />}
       </div>}
     </article>

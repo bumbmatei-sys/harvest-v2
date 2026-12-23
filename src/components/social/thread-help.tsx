@@ -1,9 +1,10 @@
-/** Harvest-owned help under the post text, for both composers: the strictest network the text is over on, "Split into a thread" shown before it is applied (with Undo), and what a network without threads receives. Installed Button, Dialog and ToggleGroup; no kit code. */
+/** Harvest-owned help under the post text, for both composers: the strictest network the text is over on, "Split into a thread" shown before it is applied (with Undo), and what a network without threads receives. Installed Button and ToggleGroup, and the shared phone sheet (a centred dialog on a computer); no kit code. */
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { Sheet } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { hasOwnText, resetToShared } from "@/lib/social/phone-composer";
 import type { ComposerState } from "@/lib/social/composer-state";
@@ -14,7 +15,7 @@ import { applyThread, getsWhole, splitIntoThread, strictestOver, wholeFor } from
 export function ThreadHelp({ state, platforms, onChange, onOpenNetwork }: {
   state: ComposerState; platforms: readonly SocialPlatform[]; onChange: (next: ComposerState) => void; /** Opens that network's own version. */ onOpenNetwork?: (platform: SocialPlatform) => void;
 }) {
-  const t = useTranslations("SocialPublish.thread");
+  const t = useTranslations("SocialPublish.thread"), phone = useTranslations("SocialPublish.phone");
   const [preview, setPreview] = useState<string[] | null>(null), [undo, setUndo] = useState<{ before: ComposerState; count: number } | null>(null), [tooMany, setTooMany] = useState(false);
   const unique = [...new Set(platforms)], over = strictestOver(state, unique), post = state.type === "post";
   const splittable = post && over !== null && supportsThread(over.platform) && !hasOwnText(state, over.platform) && state.thread.length === 0;
@@ -46,14 +47,14 @@ export function ThreadHelp({ state, platforms, onChange, onOpenNetwork }: {
         </ToggleGroup>
         {whole === null && <p className="text-xs text-muted-foreground">{t("tooLongWhole", { platform: label })}</p>}
       </div>; })}
-    <Dialog open={preview !== null} onOpenChange={(open) => { if (!open) setPreview(null); }}>
-      <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto" data-testid="split-preview">
-        <DialogHeader><DialogTitle>{t("splitTitle", { count: preview?.length ?? 0 })}</DialogTitle><DialogDescription className="sr-only">{t("split")}</DialogDescription></DialogHeader>
-        <ol className="m-0 list-none space-y-2 p-0">{preview?.map((part, index) => <li key={index} className="rounded-xl border p-3">
+    <Sheet open={preview !== null} onOpenChange={(open) => { if (!open) setPreview(null); }}>
+      <PhoneSheetContent title={t("splitTitle", { count: preview?.length ?? 0 })} closeLabel={phone("close")} className="overflow-y-auto" data-testid="split-preview">
+        <ol className="m-0 list-none space-y-2 p-0">{preview?.map((part, index) => <li key={index} className="rounded-2xl bg-muted px-3 py-2">
           <p className="text-xs text-muted-foreground">{t("part", { index: index + 1, total: preview.length })}</p><p className="whitespace-pre-wrap break-words text-sm">{part}</p></li>)}</ol>
-        <DialogFooter className="gap-2 sm:gap-2"><Button type="button" variant="outline" size="responsive" onClick={() => setPreview(null)}>{t("cancel")}</Button>
-          <Button type="button" size="responsive" onClick={() => { if (preview) { setUndo({ before: state, count: preview.length }); onChange(applyThread(state, preview)); setPreview(null); } }}>{t("apply")}</Button></DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <div className="sticky bottom-[calc(-24px-env(safe-area-inset-bottom))] -mx-4 flex flex-col gap-1 bg-[var(--hv-sheet)] px-4 pt-3 pb-1 lg:bottom-[-1.25rem] lg:-mx-5 lg:px-5">
+          <Button type="button" size="lg" className="h-12 w-full rounded-full" onClick={() => { if (preview) { setUndo({ before: state, count: preview.length }); onChange(applyThread(state, preview)); setPreview(null); } }}>{t("apply")}</Button>
+          <Button type="button" variant="ghost" size="responsive" className="rounded-full" onClick={() => setPreview(null)}>{t("cancel")}</Button></div>
+      </PhoneSheetContent>
+    </Sheet>
   </div>;
 }

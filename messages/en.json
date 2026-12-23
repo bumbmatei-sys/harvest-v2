@@ -5379,8 +5379,8 @@
       "accounts": "Social accounts"
     },
     "ring": {
-      "usedOf": "{used} / {limit}",
-      "usedOfEstimate": "About {used} / {limit}",
+      "usedOf": "{used} of {limit}",
+      "usedOfEstimate": "{used} of {limit}",
       "noLimit": "{used} characters",
       "noLimitShort": "No character limit",
       "over": "Over by {count}",
@@ -5476,8 +5476,8 @@
     },
     "destination": {
       "unavailableOn": "Not available on {platform}",
-      "counter": "{used} / {limit}",
-      "counterEstimate": "About {used} / {limit}",
+      "counter": "{used} of {limit}",
+      "counterEstimate": "{used} of {limit}",
       "counterNone": "{used} characters",
       "custom": "Custom",
       "same": "Same as all",
@@ -5909,10 +5909,6 @@
       "openAccounts": "Choose accounts and post type",
       "writePost": "Write a post...",
       "writeFor": "Write for {platform}...",
-      "ownText": "Own text — edits stay on {platform}",
-      "resetShared": "Reset to shared",
-      "synced": "Synced with shared post",
-      "customize": "Customize",
       "cardSynced": "Synced — follows your main post",
       "cardOwn": "Own text",
       "title": "Title",
@@ -5926,7 +5922,6 @@
       "files": "Files",
       "settings": "Post settings",
       "settingsOn": "Post settings: some are on",
-      "kept": "Changes kept while you edit",
       "preview": "Preview",
       "drafts": "Drafts ({count})",
       "manageSchedules": "Manage schedules",
@@ -5949,13 +5944,12 @@
       "chooseTimeNote": "Schedule it exactly when you want",
       "date": "Date",
       "time": "Time",
-      "zoneLine": "{zone} · {count, plural, one {# account} other {# accounts}}",
+      "zoneLine": "Times are in {zone} time",
       "saveDraft": "Save as draft",
       "publishNow": "Publish now",
-      "confirm": "Confirm schedule",
+      "confirm": "Schedule",
       "mediaActions": "Move {name}",
       "authorLabel": "{action}: {accounts}",
-      "cardCounter": "{count} · {state}",
       "titleCount": "{used}/{limit}",
       "labelFor": "{label} · {platform}",
       "dictation": "Dictate",
@@ -5998,6 +5992,10 @@
       "useShared": "Use the shared text again",
       "usingShared": "Using the shared text.",
       "textFor": "Text for {platform}"
+    },
+    "count": {
+      "of": "{used} of {limit}",
+      "over": "{over} too long"
     }
   },
   "SocialAutoDm": {

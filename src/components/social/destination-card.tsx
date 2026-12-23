@@ -1,4 +1,5 @@
 "use client";
+import { nearLimit } from "@/lib/social/counts";
 import { useId } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -48,7 +49,7 @@ export function DestinationCard({ connection, type, state, count, attachments, p
     <CollapsibleTrigger className="flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <PlatformLogo colored platform={platform} className="size-4 shrink-0" />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{bare ? t("moreFor", { platform: label }) : label}</span>
-        <span className={cn("block truncate text-xs", over || errors.length ? "font-medium text-destructive" : "text-muted-foreground")}>{joinParts([state.custom ? t("custom") : t("same"), counter])}</span></span>
+        <span className={cn("block truncate text-xs", over || errors.length ? "font-medium text-destructive" : "text-muted-foreground")}>{joinParts([state.custom ? t("custom") : t("same"), nearLimit(count) ? counter : ""])}</span></span>
       <ChevronRight className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} aria-hidden="true" />
     </CollapsibleTrigger>
     <CollapsibleContent className="space-y-3 px-3 pb-3">

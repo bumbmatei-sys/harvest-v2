@@ -3,6 +3,7 @@
 
 import * as React from "react";
 import { CalendarCheck, CalendarClock, CalendarDays, Check, ChevronDown, ChevronRight, FilePen, Send, Settings2, Plus } from "lucide-react";
+import { PhoneSheetCheck, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { useTranslations } from "next-intl";
 import { Calendar } from "@/components/ui/calendar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -11,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import type { Schedule, Target } from "@/lib/social/api";
 import { browserTimeZone, instantFrom, timeZones } from "@/lib/social/time";
@@ -22,11 +23,11 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)
 
 /**
  * "Schedule post" (prototype open-schedule, Eden 16): the posting schedule menu, two radio rows (the schedule's next free slot, or a day on the kit's
- * bordered calendar with a time and time zone), the zone and account count, Save as draft and Publish now (through the existing review step), and Confirm.
+ * bordered calendar with a time and time zone), the zone when it is not this device's, Save as draft and Publish now (through the existing review step), and Confirm.
  */
-export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, onNew, onDay, accounts, blocked, onConfirm, onSaveDraft, onPublishNow }: {
+export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, onNew, onDay, blocked, onConfirm, onSaveDraft, onPublishNow }: {
   open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; scheduleId: string; onScheduleId: (id: string) => void; onManage: () => void; onNew: () => void; onDay?: string | null;
-  accounts: number; blocked: boolean; onConfirm: (target: Target) => Promise<void>; onSaveDraft: () => void; onPublishNow: () => void;
+  blocked: boolean; onConfirm: (target: Target) => Promise<void>; onSaveDraft: () => void; onPublishNow: () => void;
 }) {
   const t = useTranslations("SocialPublish.phone"), s = useTranslations("SocialPublish.schedule");
   const [mode, setMode] = React.useState<"next" | "time">(onDay ? "time" : "next");
@@ -34,9 +35,11 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
   const [date, setDate] = React.useState<Date | undefined>(() => onDay ? new Date(`${onDay}T00:00`) : undefined), [time, setTime] = React.useState(onDay ? "09:00" : "");
   const [busy, setBusy] = React.useState(false), [error, setError] = React.useState("");
   const [today] = React.useState(() => dayKey(new Date()));
-  const current = schedules.find((item) => item.id === scheduleId);
-  const row = "flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
-  const radio = (on: boolean) => <span aria-hidden="true" className={cn("flex size-7 shrink-0 items-center justify-center rounded-full border-2", on ? "border-foreground bg-foreground text-background" : "border-muted-foreground/50")}>{on && <Check className="size-4" />}</span>;
+  // One schedule is simply "the schedule": "Any schedule" is only offered when there is a choice.
+  const current = schedules.find((item) => item.id === scheduleId) ?? (schedules.length === 1 ? schedules[0] : undefined);
+  const options = schedules.length > 1 ? [{ id: "", name: t("anySchedule") }, ...schedules] : schedules;
+  const shownZone = mode === "time" ? zone : current?.timezone ?? zone;
+  const row = "flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 aria-checked:bg-muted";
 
   async function confirm() {
     setError("");
@@ -55,39 +58,35 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
 
   return (
     <Sheet open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next); }}>
-      <SheetContent side="bottom" className="rounded-t-[25px]" data-testid="phone-schedule-sheet">
-        <SheetHeader>
-          <SheetTitle className="text-[17px]">{t("scheduleSheet")}</SheetTitle>
-          <SheetDescription className="sr-only">{t("scheduleSheet")}</SheetDescription>
-        </SheetHeader>
-        <div className="space-y-3 px-4">
+      <PhoneSheetContent title={t("scheduleSheet")} closeLabel={t("close")} className="overflow-y-auto" data-testid="phone-schedule-sheet">
+        <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">{t("postingSchedule")}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="responsive" className="rounded-xl" data-testid="phone-schedule-menu">{current?.name ?? t("anySchedule")}<ChevronDown aria-hidden="true" className="-me-1 opacity-60" size={16} /></Button>
+                <Button type="button" variant="outline" size="responsive" className="rounded-xl" data-testid="phone-schedule-menu">{current?.name ?? (schedules.length ? t("anySchedule") : s("newSchedule"))}<ChevronDown aria-hidden="true" className="-me-1 opacity-60" size={16} /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-56">
-                {[{ id: "", name: t("anySchedule") }, ...schedules].map((item) => <DropdownMenuItem key={item.id || "any"} className="min-h-11 justify-between" onSelect={() => onScheduleId(item.id)}>
-                  {item.name}{item.id === scheduleId && <Check aria-hidden="true" className="opacity-60" size={16} />}</DropdownMenuItem>)}
-                <DropdownMenuSeparator />
+                {options.map((item) => <DropdownMenuItem key={item.id || "any"} className="min-h-11 justify-between" onSelect={() => onScheduleId(item.id)}>
+                  {item.name}{item.id === (current?.id ?? "") && <Check aria-hidden="true" className="opacity-60" size={16} />}</DropdownMenuItem>)}
+                {options.length > 0 && <DropdownMenuSeparator />}
                 <DropdownMenuItem className="min-h-11" onSelect={onNew}><Plus aria-hidden="true" className="opacity-60" size={16} />{s("newSchedule")}</DropdownMenuItem>
                 <DropdownMenuItem className="min-h-11" onSelect={onManage}><Settings2 aria-hidden="true" className="opacity-60" size={16} />{t("manageSchedules")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <div role="radiogroup" aria-label={s("how")} className="divide-y overflow-hidden rounded-2xl border">
+          <div role="radiogroup" aria-label={s("how")} className="space-y-1">
             <button type="button" role="radio" aria-checked={mode === "next"} className={row} onClick={() => setMode("next")}>
               <CalendarClock aria-hidden="true" className="size-5 shrink-0" />
               <span className="min-w-0 flex-1"><span className="block text-base">{t("nextSlot")}</span>
                 <span className="block truncate text-sm text-muted-foreground">{current ? t("nextSlotIn", { schedule: current.name }) : t("nextSlotAny")}</span></span>
-              {radio(mode === "next")}
+              <PhoneSheetCheck show={mode === "next"} />
             </button>
             <button type="button" role="radio" aria-checked={mode === "time"} className={row} onClick={() => setMode("time")}>
               <CalendarDays aria-hidden="true" className="size-5 shrink-0" />
               <span className="min-w-0 flex-1"><span className="block text-base">{t("chooseTime")}</span>
                 <span className="block truncate text-sm text-muted-foreground">{t("chooseTimeNote")}</span></span>
-              {radio(mode === "time")}
+              <PhoneSheetCheck show={mode === "time"} />
             </button>
           </div>
           {mode === "time" && <fieldset className="space-y-3" data-testid="phone-schedule-time">
@@ -104,8 +103,8 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
                   {zones.map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}</NativeSelect></div>
             </div>
           </fieldset>}
-          <p className="text-sm text-muted-foreground" data-testid="phone-zone-line">{t("zoneLine", { zone: (mode === "time" ? zone : current?.timezone ?? zone).replace("/", " / "), count: accounts })}</p>
-          <div className="divide-y overflow-hidden rounded-2xl border">
+          {shownZone !== browserTimeZone() && <p className="text-sm text-muted-foreground" data-testid="phone-zone-line">{t("zoneLine", { zone: shownZone.split("/").pop()!.replaceAll("_", " ") })}</p>}
+          <div className="border-t pt-1">
             <button type="button" className={row} onClick={() => { onOpenChange(false); onSaveDraft(); }}>
               <FilePen aria-hidden="true" className="size-5 shrink-0" /><span className="flex-1 text-base">{t("saveDraft")}</span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
             </button>
@@ -115,12 +114,12 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         </div>
-        <div className="border-t p-4">
-          <Button type="button" size="responsive" className="w-full rounded-full" aria-disabled={busy || blocked || undefined} onClick={() => { if (!busy && !blocked) void confirm(); }}>
+        <div className="sticky bottom-[calc(-24px-env(safe-area-inset-bottom))] -mx-4 bg-[var(--hv-sheet)] px-4 pt-3 pb-1">
+          <Button type="button" size="lg" className="h-12 w-full rounded-full" aria-disabled={busy || blocked || undefined} onClick={() => { if (!busy && !blocked) void confirm(); }}>
             {busy ? <Spinner /> : <CalendarCheck aria-hidden="true" />}{t("confirm")}
           </Button>
         </div>
-      </SheetContent>
+      </PhoneSheetContent>
     </Sheet>
   );
 }

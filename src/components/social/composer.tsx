@@ -141,7 +141,13 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const issues = shownPreviews.flatMap((preview) => preview.errors.map((code) => ({ id: preview.account.id, platform: preview.account.platform, code })));
   const autoDmBlocked = !autoDmReady(autoDm) && selected.some((connection) => supportsAutoDm(connection.platform));
   const blocked = uploading(state) || selected.length === 0 || (!state.content.trim() && state.attachments.length === 0) || previewing || issues.length > 0 || autoDmBlocked;
-  const blockedText = uploading(state) ? t("blockedUploading") : selected.length === 0 ? t("blockedNoAccount") : !state.content.trim() && state.attachments.length === 0 ? t("blockedEmpty") : previewing ? t("blockedChecking")
+  const [slowCheck, setSlowCheck] = useState(false);
+  useEffect(() => {
+    if (!previewing) return;
+    const timer = setTimeout(() => setSlowCheck(true), 1000);
+    return () => { clearTimeout(timer); setSlowCheck(false); };
+  }, [previewing]);
+  const blockedText = uploading(state) ? t("blockedUploading") : selected.length === 0 ? t("blockedNoAccount") : !state.content.trim() && state.attachments.length === 0 ? t("blockedEmpty") : previewing ? (slowCheck ? t("blockedChecking") : "")
     : issues.length ? t("blockedIssues", { count: issues.length }) : autoDmBlocked ? t("blockedAutoDm") : "";
 
   const writtenNow = JSON.stringify(buildDocument(state, data.connections));
@@ -240,7 +246,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const reasonFor = (connection: (typeof data.connections)[number]) => connection.availability === "unavailable" ? t("accountNeedsAttention") : connection.capabilities.postTypes[state.type] === "unavailable" ? t("typeUnsupported", { platform: platformLabels[connection.platform] }) : undefined;
   // Below 1024px the composer is the full-screen phone layout (Harvest Mobile M7); same state, checks and server calls.
   if (phone) return <>
-    <PhoneComposer tenantId={tenantId} ministryName={ministryName} editing={draft !== null} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
+    <PhoneComposer tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
       state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews} autoDm={autoDm} onAutoDm={setAutoDm}
       blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView}
       schedule={schedule} onSchedule={setSchedule} onManage={() => setManageOpen(true)} onDrafts={() => setDraftsOpen(true)} onNewSchedule={newSchedule} onDay={onDay}

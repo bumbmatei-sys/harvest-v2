@@ -4,7 +4,6 @@ import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Indicator, IndicatorBadge } from "@/components/ui/indicator";
 import { ConnectCircle } from "@/components/social/platform-ring";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import type { ConnectionView } from "@/lib/social/api";
@@ -20,7 +19,6 @@ export function PhoneChips({ tenantId, connections, value, onValueChange, ownTex
   ownText: (connection: ConnectionView) => boolean; reasonFor: (connection: ConnectionView) => string | undefined;
 }) {
   const t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer");
-  const circle = (on: boolean) => <span aria-hidden="true" className={cn("size-4 shrink-0 rounded-full border-2", on ? "border-foreground bg-foreground ring-2 ring-inset ring-background" : "border-muted-foreground/60")} />;
   return <div className="-mx-4 flex items-center gap-[7px] overflow-x-auto px-4 pb-1 [scrollbar-width:none]" data-testid="phone-chips">
     <ToggleGroup type="single" spacing={1.75} value={value} onValueChange={(next) => { if (next) onValueChange(next); }} aria-label={t("tabs")} className="shrink-0">
       <ToggleGroupItem value="shared" variant="outline" data-testid="phone-chip" data-chip="shared" className="px-4">
@@ -30,10 +28,9 @@ export function PhoneChips({ tenantId, connections, value, onValueChange, ownTex
         const label = platformLabels[connection.platform], own = ownText(connection), reason = reasonFor(connection);
         return <ToggleGroupItem key={connection.id} value={connection.id} variant="outline" data-testid="phone-chip" data-chip={connection.platform} data-own={own || undefined}
           aria-label={[label, own ? t("ownTextDot") : "", reason ?? ""].filter(Boolean).join(", ")}
-          className={cn("gap-2 px-3", reason && "text-muted-foreground")}>
-          {circle(value === connection.id)}
+          className={cn("gap-2 px-3 data-[state=on]:before:bg-muted", reason && "text-muted-foreground")}>
           <PlatformLogo colored platform={connection.platform} className="size-4" />
-          {own && <Indicator className="h-4 w-2 items-center" data-testid="own-text-dot"><IndicatorBadge dot tone="secondary" size="sm" className="static translate-x-0 translate-y-0" /></Indicator>}
+          {own && <span aria-hidden="true" className="size-2 rounded-full bg-primary" data-testid="own-text-dot" />}
           {reason && <AlertTriangle className="size-3.5 text-warning" aria-hidden="true" />}
         </ToggleGroupItem>;
       })}

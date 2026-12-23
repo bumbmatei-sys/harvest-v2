@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
+import { joinParts } from "@/lib/social/join";
+import { CountLine } from "@/components/social/count-line";
+import { nearLimit, overBy } from "@/lib/social/counts";
 import { AppTile } from "@/components/phone-nav/app-dock";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ThreadHelp } from "@/components/social/thread-help";
 import { useEffect, useState } from "react";
-import {ArrowLeft, ChevronDown, ChevronRight, Clock3, Eye, FileText, Laugh, ListPlus, MoreHorizontal, Settings2, SlidersHorizontal, UserCog } from "lucide-react";
+import {ArrowLeft, ChevronDown, ChevronRight, Clock3, Eye, FileText, Laugh, ListPlus, MoreHorizontal, Save, Settings2, SlidersHorizontal, UserCog } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -44,7 +46,7 @@ export type PhoneComposerProps = {
   state: ComposerState; setState: (update: (current: ComposerState) => ComposerState) => void; selected: readonly ConnectionView[]; mode: "none" | "image" | "video";
   previews: readonly DestinationPreview[]; autoDm: ComposerAutoDm; onAutoDm: (next: ComposerAutoDm) => void;
   blockedText: string; off: boolean; busy: boolean; error: string; notice: React.ReactNode; results: React.ReactNode;
-  schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; /** The day "Write for this day" asked for (yyyy-MM-dd). */ onDay?: string | null; onDrafts: () => void;
+  /** The text on screen is the stored draft. */ saved?: boolean; schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; /** The day "Write for this day" asked for (yyyy-MM-dd). */ onDay?: string | null; onDrafts: () => void;
   onFiles: (files: File[]) => void; onMove: (from: number, to: number) => void; onRemove: (key: string) => void; onAlt: (key: string, text: string) => void;
   onToggle: (id: string) => void; onSaveDraft: () => void; onPublishNow: () => void; onConfirmSchedule: (target: Target) => Promise<void>;
   typeSupported: (type: ComposerState["type"]) => boolean; reasonFor: (connection: ConnectionView) => string | undefined;
@@ -58,7 +60,7 @@ export type PhoneComposerProps = {
  */
 export function PhoneComposer(props: PhoneComposerProps) {
   const { tenantId, state, setState, selected } = props;
-  const t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer"), d = useTranslations("SocialPublish.destination"), reason = useReason();
+  const version = useTranslations("SocialPublish.version"), counts = useTranslations("SocialPublish.count"), t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer"), d = useTranslations("SocialPublish.destination"), reason = useReason();
   const [tab, setTab] = useState("shared"), [view, setView] = useState<"compose" | "settings">("compose");
   const [accountsOpen, setAccountsOpen] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewing, setPreviewing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
   const current = selected.find((connection) => connection.id === tab) ?? null;
@@ -86,10 +88,9 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const partCount = (text: string, index: number): CharacterCount => current
     ? (index === 0 ? ringFor(state, current.platform) : platformCharacterCounters[current.platform](text, { type: state.type, media: "none" }))
     : threadPartCount(text, chosen, state.type, index === 0 ? props.mode : "none");
-  const format = (value: CharacterCount) => value.limit === null ? d("counterNone", { used: value.used }) : d(value.rule === "estimate" ? "counterEstimate" : "counter", { used: value.used, limit: value.limit });
   const activeCount = partCount(parts[active].text, active);
-  // A thread's footer counter stays on one line: the post number and that post's count.
-  const counter = parts.length > 1 ? t("threadCounter", { part: active + 1, count: activeCount.limit === null ? activeCount.used : t("titleCount", { used: activeCount.used, limit: activeCount.limit }) }) : count ? format(count) : String(state.content.length);
+  // A count only as the limit comes near; a thread says which post it belongs to.
+  const counter = nearLimit(activeCount) ? joinParts([parts.length > 1 ? String(active + 1) : "", counts("of", { used: activeCount.used, limit: activeCount.limit! })], " · ") : "";
   const settingsOn = settingsInUse(state, props.autoDm);
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
@@ -103,18 +104,20 @@ export function PhoneComposer(props: PhoneComposerProps) {
 
   const preview = current ? props.previews.find((item) => item.account.id === current.id) : undefined;
   const own = current ? hasOwnText(state, current.platform) : false;
-  return <div className="fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer" data-tab={current ? current.platform : "shared"}>
+  return <div className="group/composer fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer" data-tab={current ? current.platform : "shared"}>
     <header className="flex min-h-14 shrink-0 items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))]">
       <Button asChild variant="secondary" size="icon-responsive" className="rounded-full"><Link href={`/workspaces/${tenantId}/social/planner`} prefetch={false} aria-label={t("close")}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" /></Link></Button>
       {/* "New post" and More at the far right; a wrapper margin, since the phone shell hides the h1 visually and any plain spacer just before it. */}
       {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
       <h1 className="sr-only">{props.editing ? t("editPost") : t("newPost")}</h1>
-      <div aria-hidden="true" data-composer-title="" className="min-w-0 flex-1 text-center"><div className="truncate text-base font-semibold">{props.editing ? t("editPost") : t("newPost")}</div></div>
+      <div className="min-w-0 flex-1 text-center"><div aria-hidden="true" data-composer-title="" className="truncate text-base font-semibold">{props.editing ? t("editPost") : t("newPost")}</div>
+        {props.saved && <p role="status" data-phone-keep="" className="text-xs text-muted-foreground">{composer("savedState")}</p>}</div>
       <div className="flex items-center gap-2">
         <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
           <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" className="rounded-full" aria-label={t("more")}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
             <DropdownMenuItem className="min-h-11" onSelect={() => setPreviewOpen(true)}><Eye aria-hidden="true" className="opacity-60" size={16} />{t("preview")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" disabled={props.busy} onSelect={props.onSaveDraft}><Save aria-hidden="true" className="opacity-60" size={16} />{composer("saveDraft")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={props.onDrafts}><FileText aria-hidden="true" className="opacity-60" size={16} />{t("drafts", { count: props.draftCount })}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={props.onManage}><Settings2 aria-hidden="true" className="opacity-60" size={16} />{t("manageSchedules")}</DropdownMenuItem>
             <DropdownMenuItem asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}><UserCog aria-hidden="true" className="opacity-60" size={16} />{t("accountsPage")}</SettingsLink></DropdownMenuItem>
@@ -122,9 +125,10 @@ export function PhoneComposer(props: PhoneComposerProps) {
         </DropdownMenu>
       </div>
     </header>
-    <ToggleGroup type="single" value={previewing ? "preview" : "write"} onValueChange={(value) => { if (value) setPreviewing(value === "preview"); }} aria-label={t("writeOrPreview")} className="mx-auto shrink-0 rounded-full bg-muted p-1">
-      {(["write", "preview"] as const).map((value) => <ToggleGroupItem key={value} value={value} className="min-h-11 min-w-28 rounded-full data-[state=on]:bg-card data-[state=on]:shadow-sm">{t(value)}</ToggleGroupItem>)}
-    </ToggleGroup>
+    <div role="radiogroup" aria-label={t("writeOrPreview")} className="mx-auto flex shrink-0 rounded-full bg-muted p-1">
+      {(["write", "preview"] as const).map((value) => <button key={value} type="button" role="radio" aria-checked={previewing === (value === "preview")} onClick={() => setPreviewing(value === "preview")}
+        className="min-h-11 min-w-28 rounded-full px-4 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:bg-card aria-checked:shadow-sm">{t(value)}</button>)}
+    </div>
     {previewing && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" data-testid="phone-preview"><ComposerPreview state={state} connections={props.connections} previews={props.previews} /></div>}
     <div className={cn("shrink-0 px-4 pt-3", previewing && "hidden")}>
       <PhoneChips tenantId={tenantId} connections={selected} value={current ? current.id : "shared"} onValueChange={openTab} ownText={(connection) => hasOwnText(state, connection.platform)} reasonFor={props.reasonFor} />
@@ -154,10 +158,10 @@ export function PhoneComposer(props: PhoneComposerProps) {
         <div className="pb-3"><ThreadHelp state={state} platforms={chosen} onChange={(next) => setState(() => next)} onOpenNetwork={(platform) => { const target = selected.find((connection) => connection.platform === platform); if (target) openTab(target.id); }} /></div>
       </> : <>
         <div className="flex min-h-11 items-center justify-between gap-2 text-sm" data-testid="phone-sync-line">
-          <span className="min-w-0 truncate text-muted-foreground">{own ? t("ownText", { platform: platformLabels[current.platform] }) : t("synced")}</span>
-          <Button type="button" variant="ghost" size="responsive" className="shrink-0" onClick={() => setState((value) => own ? resetToShared(value, current.platform) : customize(value, current.platform))}>{own ? t("resetShared") : t("customize")}</Button>
+          <span className="min-w-0 truncate text-muted-foreground">{own ? version("own", { platform: platformLabels[current.platform] }) : version("same")}</span>
+          <Button type="button" variant="ghost" size="responsive" className="shrink-0" onClick={() => setState((value) => own ? resetToShared(value, current.platform) : customize(value, current.platform))}>{own ? version("useShared") : version("writeOwn")}</Button>
         </div>
-        <section className="mt-2 flex flex-col gap-3 rounded-2xl border bg-card p-4" data-testid="phone-platform-card" aria-label={platformLabels[current.platform]}>
+        <section className="mt-1 flex flex-col gap-3" data-testid="phone-platform-card" aria-label={platformLabels[current.platform]}>
           <div className="flex items-center gap-3">
             <span className="relative flex size-11 shrink-0 items-center justify-center rounded-full border bg-muted text-sm font-medium" aria-hidden="true">{initials}
               <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border bg-background"><PlatformLogo colored platform={current.platform} className="size-3" /></span></span>
@@ -177,7 +181,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
             <p className="text-xs text-muted-foreground">{t("threadPost", { index: index + 2, total: parts.length, platform: platformLabels[current.platform] })}</p>
             <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{part.text}</p></div>)}
           {preview && preview.errors.filter((code) => !code.startsWith("MEDIA_") && !code.startsWith("ALT_")).map((code) => <p key={code} role="status" className="text-xs font-medium text-destructive">{reason(code)}</p>)}
-          <p className={cn("text-sm", count && count.limit !== null && count.used > count.limit ? "font-medium text-destructive" : "text-muted-foreground")} data-testid="phone-card-counter">{t("cardCounter", { count: counter, state: own ? t("cardOwn") : t("cardSynced") })}</p>
+          {count && nearLimit(count) && <CountLine count={count} testId="phone-card-counter" />}
         </section>
         {threadOn && parts.length < maxThreadParts && <div className="mt-2"><PhoneThreadAdd onAdd={() => addPart(current.platform)} /></div>}
         <div className="mt-3 pb-3">
@@ -200,12 +204,9 @@ export function PhoneComposer(props: PhoneComposerProps) {
         <Button type="button" variant="ghost" size="icon-responsive" aria-label={settingsOn ? t("settingsOn") : t("settings")} data-testid="phone-settings" onClick={() => setView("settings")}>
           <Indicator><SlidersHorizontal aria-hidden="true" className="size-5" />{settingsOn && <IndicatorBadge dot tone="secondary" size="sm" data-testid="settings-dot" />}</Indicator>
         </Button>
-        <span className="ml-auto pr-1 text-sm whitespace-nowrap tabular-nums text-muted-foreground" data-testid="phone-counter">{counter}</span>
+        <span className={cn("ml-auto pr-1 text-sm whitespace-nowrap tabular-nums", overBy(activeCount) ? "font-medium text-destructive" : "text-muted-foreground")} data-testid="phone-counter">{counter}</span>
       </div>
-      <div className="flex min-h-11 items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-xs text-muted-foreground">{props.editing && <StatusBadge tone="neutral" label={composer("draft")} />}{t("kept")}</span>
-        <Button type="button" variant="ghost" size="responsive" aria-disabled={props.busy || undefined} onClick={() => { if (!props.busy) props.onSaveDraft(); }}>{composer("saveDraft")}</Button>
-      </div>
+      <div className="pt-2 pointer-coarse:group-has-[textarea:focus]/composer:hidden">
       <button type="button" onClick={() => setScheduleOpen(true)} data-testid="when-row" className="flex min-h-14 w-full items-center gap-3 rounded-[18px] border border-border/60 bg-card px-3 text-start shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <AppTile app={{ icon: Clock3, tone: "violet" }} className="size-8" />
         <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{composer("when")}</span><span className="block truncate text-xs text-muted-foreground">{props.onDay ?? props.schedules.find((item) => item.id === props.schedule)?.name ?? composer(props.schedules.length ? "nextSlot" : "chooseATime")}</span></span>
@@ -213,11 +214,12 @@ export function PhoneComposer(props: PhoneComposerProps) {
       </button>
       <Button type="button" className="mt-2 h-12 w-full rounded-full text-[15px] font-semibold" data-testid="phone-schedule" aria-disabled={props.busy || undefined}
         onClick={() => { if (!props.busy) setScheduleOpen(true); }}>{t("schedule")}</Button>
+      </div>
     </div>
     <PhoneAccountSheet open={accountsOpen} onOpenChange={setAccountsOpen} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
       type={state.type} onType={(type) => setState((value) => ({ ...value, type }))} typeSupported={props.typeSupported} reasonFor={props.reasonFor} />
     <PhoneScheduleSheet key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} schedules={props.schedules} scheduleId={props.schedule} onScheduleId={props.onSchedule}
-      onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} onDay={props.onDay} accounts={selected.length} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />
+      onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} onDay={props.onDay} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />
     <Sheet open={previewOpen} onOpenChange={setPreviewOpen}><SheetContent side="bottom" className="rounded-t-[25px]" aria-describedby={undefined}>
       <SheetHeader><SheetTitle className="text-[17px]">{t("preview")}</SheetTitle></SheetHeader>
       <div className="px-4 pb-4"><ComposerPreview state={state} connections={props.connections} previews={props.previews} /></div>

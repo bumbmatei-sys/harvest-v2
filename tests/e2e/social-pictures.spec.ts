@@ -1,6 +1,8 @@
 // Pictures of the planner and New post for review: 390 and 1440, light and dark, at double sharpness, into SOCIAL_SHOTS (audit-shots/ by default,
 // which git ignores). Files are screen-width-theme.png. Fake provider and synthetic data only; nothing is sent.
-import { mkdir } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
 import { addDays, format, startOfWeek } from "date-fns";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -11,12 +13,16 @@ const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30000, reducedMotion: "reduce", timezoneId: "UTC", deviceScaleFactor: 2 });
 const releaseAfter = releaseSocialConnectionsAfterEach();
 const shots = process.env.SOCIAL_SHOTS ?? "audit-shots";
-const long = "We gather on Sunday at ten for songs, prayer and lunch together. ".repeat(6).trim();
+const long = "This Sunday we gather at ten for songs, prayer and a word from the book of Ruth. Children have their own class downstairs. "
+  + "Afterwards there is lunch in the hall, so stay and meet the people sitting next to you. If you need a lift, message the welcome team by Saturday evening. "
+  + "Bring a friend, a neighbour or anyone who has been looking for a church to call home.";
+const picture = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#ffd8a8"/><circle cx="150" cy="60" r="28" fill="#fff4e6"/><path d="M0 150 Q70 100 200 140 V200 H0Z" fill="#20c997"/></svg>')}`;
 
 async function shoot(page: Page, screen: string, width: number) {
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((value) => { document.documentElement.setAttribute("data-theme", value); }, theme);
     await expect(page.locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
+    await expect(page.getByText("Checking the post.")).toHaveCount(0);
     await settleForAxe(page);
     await page.screenshot({ path: `${shots}/${screen}-${width}-${theme}.png`, animations: "disabled" });
   }
@@ -26,21 +32,34 @@ async function shoot(page: Page, screen: string, width: number) {
 test("pictures of the planner and New post", async ({ page }) => {
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
-  await signIn(page);
+  const email = await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   releaseAfter(tenant);
   const api = `/api/workspaces/${tenant}/social`, root = `/workspaces/${tenant}/social`;
   const connect = async (platform: string) => (await (await page.request.post(`${api}/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: `test-${platform}` } })).json()).connection.id as string;
   const twitter = await connect("twitter"), facebook = await connect("facebook");
+  // The accounts carry the ministry's name, and one post has a photo.
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  await admin.query("update social_connections set display_name='Grace Community Church' where tenant_id=$1", [tenant]);
+  const owner = (await admin.query("select id from users where email=$1", [email])).rows[0].id as string;
+  const fileId = randomUUID();
+  await admin.query(`insert into files (id,tenant_id,owner_id,key,name,mime,size,checksum,status,social_upload,media_metadata) values ($1,$2,$3,$4,'church.jpg','image/jpeg',1000,$5,'ready',true,$6)`,
+    [fileId, tenant, owner, `workspaces/${tenant}/files/${fileId}`, "a".repeat(64), JSON.stringify({ width: 1080, height: 1080 })]);
+  await admin.end();
+  await page.route(`**/api/workspaces/${tenant}/files/*/download`, (route) => route.fulfill({ json: { url: picture } }));
   const monday = addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), 7);
   const at = (day: number, time: string) => `${format(addDays(monday, day), "yyyy-MM-dd")}T${time}:00.000Z`;
-  const post = async (content: string, connectionIds: string[], when: string) => {
-    const created = await (await page.request.post(`${api}/drafts`, { headers: { origin }, data: { type: "post", content, media: [], connectionIds, variants: {} } })).json();
+  const post = async (content: string, connectionIds: string[], when: string, photo = false) => {
+    const created = await (await page.request.post(`${api}/drafts`, { headers: { origin }, data: { type: "post", content, media: photo ? [{ fileId }] : [], connectionIds, variants: {} } })).json();
     expect((await page.request.patch(`${api}/drafts/${created.draft.id}`, { headers: { origin }, data: { action: "schedule", version: created.draft.version, target: { kind: "time", scheduledFor: when, timezone: "UTC" } } })).status()).toBe(200);
     return created.draft.id as string;
   };
-  const texts = ["Christmas Eve service tomorrow at 18:00.", "Thank you to everyone who packed food boxes.", "Prayer night photos are up.", "Choir practice moves to Thursday.", "Youth night this Friday.", "New Year lunch: bring a dish."];
+  const texts = ["Carols in the hall tonight at six.", "Thank you to everyone who packed food boxes.", "Prayer night photos are up.", "Choir practice moves to Thursday.", "Youth night this Friday.", "New Year lunch: bring a dish."];
   for (const [index, text] of texts.entries()) await post(text, index % 2 ? [facebook] : [twitter, facebook], at(0, `${String(8 + index * 2).padStart(2, "0")}:00`));
+  await post("Volunteers: the sign-up sheet for the winter night shelter is open.", [facebook], at(1, "09:00"));
+  await post("Sunday's songs and reading are ready for the music team.", [twitter], at(3, "12:00"), true);
+  await post("The food pantry is open on Friday from four until six.", [twitter, facebook], at(4, "15:00"));
   const waiting = await post("A word for the week ahead.", [facebook], at(2, "10:00"));
   await page.request.put(`${api}/approvals/settings`, { headers: { origin }, data: { mode: "required", selfApproval: "always", version: 0 } });
   await page.request.post(`${api}/approvals`, { headers: { origin }, data: { draftId: waiting } });
@@ -80,7 +99,7 @@ test("pictures of the planner and New post", async ({ page }) => {
     else { await page.getByTestId("composer-preview").getByRole("radio", { name: "X", exact: true }).click(); await shoot(page, "preview-thread", width); }
     if (phone) {
       await page.locator('[data-testid="phone-chip"][data-chip="facebook"]').click();
-      await page.getByRole("button", { name: "Customize" }).click();
+      await page.getByRole("button", { name: "Write its own text" }).click();
       await page.getByRole("textbox", { name: "Text for Facebook" }).fill("Sunday at ten. Lunch after!");
       await shoot(page, "own-text", width);
       await page.getByRole("radio", { name: "Preview" }).click();

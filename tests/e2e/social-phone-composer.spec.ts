@@ -114,7 +114,8 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
 
     // ---- Shared tab -------------------------------------------------------------------------------------------------------
     await composer.getByLabel("Post text").fill(sunday);
-    await expect(page.getByTestId("phone-counter")).toHaveText(String(sunday.length));
+    // A count shows only near the limit: nothing to say about a short post.
+    await expect(page.getByTestId("phone-counter")).toHaveText("");
     await tapTargets(composer, "shared tab");
     await axe(page, `shared ${scheme}`);
     await shot("shared", scheme);
@@ -122,21 +123,26 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     // ---- Platform tab: customise, then reset to shared -------------------------------------------------------------------------
     await chip("twitter").click();
     await expect(composer).toHaveAttribute("data-tab", "twitter");
-    await expect(page.getByTestId("phone-sync-line")).toContainText("Synced with shared post");
-    await expect(page.getByTestId("phone-card-counter")).toContainText("Synced — follows your main post");
-    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Customize" }).click();
-    await expect(page.getByTestId("phone-sync-line")).toContainText("Own text — edits stay on X");
+    await expect(page.getByTestId("phone-sync-line")).toContainText("Same as the others");
+    await expect(page.getByTestId("phone-card-counter")).toHaveCount(0);
+    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Write its own text" }).click();
+    await expect(page.getByTestId("phone-sync-line")).toContainText("Own version for X");
     await composer.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
-    await expect(page.getByTestId("phone-card-counter")).toContainText("33 / 280");
-    await expect(page.getByTestId("phone-counter")).toContainText("33 / 280");
+    await composer.getByRole("textbox", { name: "Text for X" }).fill("x".repeat(292));
+    await expect(page.getByTestId("phone-card-counter")).toContainText("12 too long");
+    await composer.getByRole("textbox", { name: "Text for X" }).fill("x".repeat(259));
+    await expect(page.getByTestId("phone-card-counter")).toHaveText("259 of 280");
+    await expect(page.getByTestId("phone-counter")).toHaveText("259 of 280");
+    await composer.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
+    await expect(page.getByTestId("phone-card-counter")).toHaveCount(0);
     await expect(chip("twitter")).toHaveAttribute("data-own", "true");
     await expect(chip("twitter").getByTestId("own-text-dot")).toBeVisible();
     await expect(page.getByTestId("phone-attach")).toHaveCount(0);
     await tapTargets(composer, "platform tab");
     await axe(page, `platform tab ${scheme}`);
     await shot("platform-tab", scheme);
-    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Reset to shared" }).click();
-    await expect(page.getByTestId("phone-sync-line")).toContainText("Synced with shared post");
+    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Use the shared text again" }).click();
+    await expect(page.getByTestId("phone-sync-line")).toContainText("Same as the others");
     await expect(chip("twitter")).not.toHaveAttribute("data-own", "true");
     await expect(page.getByTestId("phone-synced-text")).toHaveText(sunday);
     // The desktop's per-platform options stay under "More for X".
@@ -202,13 +208,14 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await schedule.getByTestId("phone-schedule-menu").click();
     await page.getByRole("menuitem", { name: "Ministry schedule" }).click();
     await expect(schedule.getByTestId("phone-schedule-menu")).toHaveText("Ministry schedule");
-    await expect(schedule.getByTestId("phone-zone-line")).toHaveText("UTC · 3 accounts");
+    // The ministry's zone is this device's zone here, so it is not named.
+    await expect(schedule.getByTestId("phone-zone-line")).toHaveCount(0);
     await expect(schedule.getByRole("button", { name: "Save as draft" })).toBeVisible();
     await expect(schedule.getByRole("button", { name: "Publish now" })).toBeVisible();
     await tapTargets(schedule, "schedule sheet");
     await axe(page, `schedule sheet ${scheme}`);
     await shot("schedule-sheet", scheme);
-    await schedule.getByRole("button", { name: "Confirm schedule" }).click();
+    await schedule.getByRole("button", { name: "Schedule", exact: true }).click();
     await expect(page.getByTestId("composer-notice")).toContainText("Post scheduled.");
     await expect(composer.getByLabel("Post text")).toHaveValue("");
   }
