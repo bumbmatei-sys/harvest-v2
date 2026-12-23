@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, MessageCircleQuestion, UserRoundSearch } from "lucide-react";
+import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, GalleryVerticalEnd, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, MessageCircleQuestion, Megaphone } from "lucide-react";
 import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
@@ -85,7 +85,7 @@ export type NavEntry = {
   /** The desktop sidebar's label when it differs from the registry label (the top row "Home" for the Home dashboard). */
   sidebarLabel?: NavLabelKey;
 };
-export type NavFeature = "communities" | "catalog" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "organizationsOff" | "pipelinesOff" | "ministers" | "churchRequests";
+export type NavFeature = "communities" | "catalog" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "ministers" | "organizationsOff" | "pipelinesOff" | "churchRequests";
 export type NavItem = { id: string; label: NavLabelKey; icon: LucideIcon; href: string; active: boolean };
 /** A `pinned` group is rendered without a header, above the other groups (Discover). */
 export type NavGroup = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; pinned?: boolean; items: NavItem[] };
@@ -141,7 +141,9 @@ export const navEntries: readonly NavEntry[] = [
   { id: "churchProfile", group: "workspace", mode: "operations", label: "ministryPage", icon: Landmark, path: "/church-profile", match: under("/church-profile"),
     // Owners and admins only, as the profile API: members:write is the owner/admin permission no collaborator grant reaches (not settings:write).
     // phoneRank after every other entry: Campaigns stays the phone Ministry section's landing page (and keeps its Create button); desktop order is unchanged.
-    permission: "members:write", phoneRank: 2000 },
+    permission: "members:write", phoneRank: 2000,
+    // "Your page" takes its place wherever that is on; where it is off (production today) this editor stays.
+    offWhen: "linkInBio" },
   // Volunteers (5 Dec 2026): the roster API's own read rule (owners, admins, members, and collaborators with a Volunteers grant); staff controls on the page follow volunteers:manage.
   // U06: the ministers directory (public profiles; a verified church also sees "churches only" ones). Hidden unless the directory is open (never in production).
   { id: "ministers", group: "workspace", mode: "operations", label: "ministers", icon: UserRoundSearch, path: "/ministers", match: under("/ministers"), permission: "contacts:read", feature: "ministers" },
@@ -207,6 +209,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "newsletterAudience", group: "newsletter", mode: "public", label: "audience", icon: ContactRound, path: "/newsletter/audience", match: under("/newsletter/audience"), permission: "newsletter:read", feature: "newsletter" },
   { id: "signupForms", group: "newsletter", mode: "public", label: "signupForms", icon: ClipboardPen, path: "/newsletter/forms", match: under("/newsletter/forms"), permission: "newsletter:manage", feature: "newsletter" },
   { id: "newsletterSender", group: "newsletter", mode: "public", label: "newsletterSender", icon: ShieldCheck, path: "/newsletter/sender", match: under("/newsletter/sender"), permission: "newsletter:delivery", feature: "newsletter" },
+  // Publish > Pages (U05-06): the list of the ministry's public pages. Where "Your page" is off the Ministry page stays the section's first page.
+  { id: "publishPages", group: "website", mode: "public", label: "navPages", icon: GalleryVerticalEnd, path: "/pages", match: under("/pages"), permission: "bio:manage", feature: "linkInBio" },
   // The Website tool's first screen on phones (founder's navigation reference): its three pages as rows. The desktop keeps them in the sidebar.
   { id: "websiteHub", group: "website", mode: "public", label: "website", icon: Globe, path: "/site", match: under("/site"), permission: "blog:manage", feature: "blog", phoneOnly: true },
   { id: "linkInBio", group: "website", mode: "public", label: "linkInBio", icon: Link2, path: "/link-in-bio", match: under("/link-in-bio"), permission: "bio:manage", feature: "linkInBio" },

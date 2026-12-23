@@ -7,7 +7,7 @@ import { requireWorkerRole, workerDatabaseUrl } from "./worker-role";
 const rules = [
   "connect_responses", "connect_tombstones", "hosted_form_responses", "verified_contact_review", "closed_followup_cases",
   "newsletter_deliveries", "newsletter_clicks", "newsletter_automation_clicks",
-  "giving_statement_rows", "community_live_prayers", "community_applications", "community_channel_messages", "community_direct_messages", "event_checkin_actions", "minister_reports", "inquiries", "audit_logs", "retention_run_logs",
+  "giving_statement_rows", "community_live_prayers", "community_applications", "community_channel_messages", "community_direct_messages", "event_checkin_actions", "public_address_holds", "minister_reports", "inquiries", "audit_logs", "retention_run_logs",
 ] as const;
 
 export type RetentionAlert = { rule: string; reason: "failed" | "stale"; errorCode: string | null };
