@@ -2170,7 +2170,7 @@
     "noTasksYet": "No tasks yet",
     "noTasksYetHelp": "Add a follow-up for your team.",
     "noTasksYetViewer": "Tasks your team adds will appear here",
-        "noMatchingTasks": "No matching tasks",
+    "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
     "nothingAssignedToYou": "Nothing assigned to you",
     "nothingAssignedToYouHelp": "Open tasks assigned to you will appear here.",
@@ -3872,7 +3872,12 @@
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This community changed since you opened it. Reload, then try again."
       }
-    }
+    },
+    "newCategory": "New category",
+    "categoryName": "Category name",
+    "createCategory": "Create category",
+    "searchCategories": "Find a category",
+    "noCategoryMatch": "No categories match."
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -9433,7 +9438,9 @@
       "mine": "Created by me",
       "shared": "Shared with me",
       "private": "Private"
-    }
+    },
+    "newTemplate": "New template",
+    "templatesNeedEditor": "Only people who can edit this document can add a template."
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -15482,7 +15489,11 @@
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
       "document": "Document",
-      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
+      "pinKinds": {
+        "person": "Person",
+        "project": "Project",
+        "form": "Form"
+      }
     },
     "savedDraft": "Saved draft",
     "listing": {
@@ -16305,7 +16316,9 @@
         "failed": "Documents could not be loaded.",
         "untitled": "Untitled document",
         "pick": "Pick one document.",
-        "use": "Use as notes"
+        "use": "Use as notes",
+        "newDocument": "New document",
+        "noCreate": "Only people who can edit documents can create one."
       }
     }
   },
