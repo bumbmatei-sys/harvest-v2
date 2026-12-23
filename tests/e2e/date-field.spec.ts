@@ -32,6 +32,10 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
     // Whole and inside the screen, with a finger-sized day on a phone.
     await expect.poll(async () => { const box = (await calendar.boundingBox())!; return box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height; }).toBe(true);
     const day = (await calendar.getByRole("gridcell").first().boundingBox())!;
+    // As wide as the field on a phone (both measured with their borders), and today carries its own mark.
+    if (width < 1024) expect(Math.abs((await page.locator('[data-slot="popover-content"]').boundingBox())!.width - (await date.boundingBox())!.width)).toBeLessThanOrEqual(1);
+    // The browser is en-US here, where the week starts on Sunday.
+    await expect(calendar.locator("thead th").first()).toHaveText("Sun");
     if (width < 1024) expect(Math.round(Math.min(day.width, day.height))).toBeGreaterThanOrEqual(44);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await settleForAxe(page);
@@ -53,3 +57,18 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
     expect(new Intl.DateTimeFormat("en-CA", { timeZone: await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone) }).format(new Date(body.startsAt))).toBe(chosen);
   });
 }
+
+test.describe("in a British browser", () => {
+  test.use({ locale: "en-GB", viewport: { width: 390, height: 844 } });
+  test("the week starts on Monday", async ({ page }) => {
+    await signIn(page, `date-gb-${randomUUID()}@example.invalid`);
+    const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Date Church", audience: "church" } })).json()).tenantId as string;
+    await page.goto(`/workspaces/${tenant}/home`);
+    const plus = page.locator("[data-phone-create]");
+    await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+    await plus.click();
+    await page.locator('[data-create-kind="event"]').click();
+    await page.locator('[data-quick-create="event"]').getByRole("button", { name: "Date", exact: true }).click();
+    await expect(page.locator("[data-slot=\"popover-content\"] thead th").first()).toHaveText("Mon");
+  });
+});
