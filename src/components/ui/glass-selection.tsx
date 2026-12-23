@@ -53,7 +53,9 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
     const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
     const tapped = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null
-      if (!link?.matches(choices) || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === "_blank" || link.href === location.href) return
+      if (!link?.matches(choices) || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === "_blank") return
+      // A tap back on the page on screen ends the wait for another one at once.
+      if (link.href === location.href) { settle(); return later() }
       const found = row.querySelectorAll<HTMLElement>(items), was = found.length === 1 ? found[0] : null
       settle()
       if (link === was) return later()

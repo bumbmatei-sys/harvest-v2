@@ -128,3 +128,51 @@ test.describe("while a page does not arrive", () => {
     await expect.poll(() => offset(page, bar, "[data-dock-chosen]")).toBeLessThan(1.5);
   });
 });
+
+test.describe("a tap back on the page on screen", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("takes the glass back at once", async ({ page }) => {
+    test.skip(!unifiedNavOn, "the bottom bar ships with the unified menu");
+    test.setTimeout(300_000);
+    const tenant = await workspace(page);
+    await page.goto(`/workspaces/${tenant}/home`);
+    const bar = "[data-phone-tabs]";
+    await expect.poll(() => offset(page, bar, "[data-dock-chosen]"), { timeout: 60_000 }).toBeLessThan(1.5);
+    await page.evaluate(() => window.addEventListener("click", (event) => event.preventDefault(), { capture: true }));
+    const tabs = page.locator("[data-phone-tabs] a");
+    await tabs.nth(2).tap();
+    await expect(page.locator("[data-glass-pending]")).toHaveCount(1);
+    await tabs.nth(0).tap();
+    await expect(page.locator("[data-glass-pending]")).toHaveCount(0, { timeout: 1_000 });
+    await expect.poll(() => offset(page, bar, "[data-dock-chosen]"), { timeout: 2_000 }).toBeLessThan(1.5);
+  });
+});
+
+// The light glass must not take the keyboard focus ring (a box-shadow) from any button.
+test("buttons keep their focus ring with motion on: dialog buttons and both halves of the header", async ({ page }) => {
+  test.setTimeout(300_000);
+  const tenant = await workspace(page);
+  const ring = () => page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
+  const tabTo = async (target: ReturnType<Page["locator"]>) => {
+    for (let n = 0; n < 60; n++) { await page.keyboard.press("Tab"); if (await target.evaluate((node) => node === document.activeElement)) return; }
+    throw new Error("not reached by Tab");
+  };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/workspaces/${tenant}/crm/tasks`);
+  await page.getByRole("button", { name: "Add task" }).filter({ visible: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  for (const name of ["Cancel", "Create task"]) {
+    await tabTo(dialog.getByRole("button", { name }));
+    await expect.poll(ring, { message: name }).toMatch(/0px 0px 0px 3px/);
+  }
+  if (!unifiedNavOn) return;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspaces/${tenant}/home`);
+  const halves = page.locator(".phone-actions > *");
+  await expect(halves).toHaveCount(2);
+  // The bell is a button of its own; the avatar half is the button.
+  for (const half of [halves.nth(0), halves.nth(1)]) {
+    await tabTo(half);
+    await expect.poll(ring).toMatch(/0px 0px 0px 3px/);
+  }
+});
