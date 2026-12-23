@@ -166,6 +166,8 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await discover.getByRole("button", { name: "Clear search" }).click();
 
     // The dock's Discover is a compass, and the app Search lists no churches or serving.
+    // This person has closed the one-time welcome card (welcome-card.spec.ts covers it), so Home shows its church row.
+    expect((await page.request.put("/api/account/home-prefs", { headers: { origin }, data: { welcomeClosed: true } })).ok()).toBe(true);
     await page.goto("/account/welcome");
     // Home carries the way to a church, above Favorites.
     const church = page.locator("[data-home-church] a:visible");

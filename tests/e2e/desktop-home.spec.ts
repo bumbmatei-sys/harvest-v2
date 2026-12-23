@@ -31,6 +31,8 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, `desktop-${randomUUID()}@example.invalid`);
   expect((await page.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+  // This person has closed the one-time welcome card (welcome-card.spec.ts covers it), so Home shows its ordinary rows.
+  expect((await page.request.put("/api/account/home-prefs", { headers, data: { welcomeClosed: true } })).ok()).toBe(true);
   await page.goto("/account/welcome");
 
   const home = page.locator("[data-personal-home-body]:visible");

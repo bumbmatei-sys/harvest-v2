@@ -181,12 +181,14 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
    left={<HomeTile app="events"/>} subtitle={b("eventLine",{day:format.dateTime(new Date(event.startsAt),{weekday:"short",day:"numeric",month:"short",timeZone:event.timeZone}),time:format.dateTime(new Date(event.startsAt),{hour:"numeric",minute:"2-digit",timeZone:event.timeZone})})}/></li>)}</ul>{seeAll("/account/events")}</>:<HomeEmptyCard id="events" text={t("noEvents")} link={{href:"/account/events",label:t("discoverEvents")}}/>});
   groups.push({id:"recentlySaved",title:b("recentlySaved"),node:saved.length?<><ul>{saved.map((row,index)=><li key={row.key} className={index>1?"max-lg:hidden":undefined}><HomeLine href={row.href} title={row.title} subtitle={row.subtitle} left={<Bookmark aria-hidden="true" className="text-muted-foreground size-5 shrink-0"/>}/></li>)}</ul>{seeAll("/account/saved")}</>:<HomeEmptyCard id="saved" text={b("noSaved")} link={bibleScreensEnabled()?{href:"/bible",label:t("openBible")}:undefined}/>});
   // The same apps, ids, labels and routes as the phone grid: the compact navigation model for the free app plus its two screens outside it (R1's phone-apps).
-  const shell=await getTranslations("ComponentsAppShell"),prefs=await getPersonalHome(db,userId).catch(()=>({favorites:null,collapsedGroups:[]}));
+  const shell=await getTranslations("ComponentsAppShell"),prefs=await getPersonalHome(db,userId).catch(()=>({favorites:null,collapsedGroups:[],welcomeClosed:true}));
   const {nav,search}=resolveFreePhoneNavigation({tab:phone.tab,page:phone.page,signedIn:phone.signedIn,discover:phone.discover,create:phone.create,unified:phone.unified});
   const model=resolveCompactPhone({mode:"personal",nav,search});
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
-  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving}/>;
+  // The one-time welcome card (U03): until the person closes it. Profiles that existed before it count as closed (0319).
+  const welcome=prefs.welcomeClosed?undefined:{church:Boolean(phone.apps?.churches),bible:bibleScreensEnabled(),discover:communitiesEnabled()};
+  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving} welcome={welcome}/>;
   if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:body},...blocks.filter((block)=>block.id==="extras")]}/></div>;
   // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
   const hello=await getTranslations("PersonalHome");
