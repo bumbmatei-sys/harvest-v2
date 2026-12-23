@@ -17,7 +17,7 @@ import { useFormLayout } from "@/hooks/use-form-layout";
  * On desktop it is never a bottom sheet (founder, 22 Dec 2026): the shared dialog, or the right side sheet for the longer forms, with the same fields and validation.
  */
 /** A quick form's layout. Its fields, choices and button take the shared form look of every drawer and dialog (globals.css, `data-form-look`). */
-export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2";
+export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12";
 
 export function QuickSheet({ long = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
   /** A longer form: on desktop it opens at the right side instead of in the dialog. */ long?: boolean;

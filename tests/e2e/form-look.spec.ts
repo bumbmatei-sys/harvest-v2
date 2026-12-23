@@ -65,6 +65,10 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(email).not.toHaveCSS("box-shadow", "none");
     await expect(email).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     await dialog().getByLabel("Full name").focus();
+    // The main button is round and the colour of the text, never the accent.
+    const main = dialog().getByRole("button", { name: "Save person" });
+    await expect(main).toHaveCSS("background-color", await page.evaluate(() => getComputedStyle(document.body).color));
+    await expect(main).toHaveCSS("border-top-left-radius", "9999px");
     await picture(page, "1-person", width);
     // One ring per chip, 44px on a phone; in forced colours every button keeps an outline.
     const chip = dialog().locator('[data-slot="toggle-group-item"]').first();
