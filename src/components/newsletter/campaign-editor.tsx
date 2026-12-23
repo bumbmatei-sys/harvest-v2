@@ -182,7 +182,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const counted = !draft.listIds.length ? undefined : estimate ? r("people", { count: estimate.eligible }) : r("counting");
   const back = `/workspaces/${tenantId}/newsletter/campaigns`;
   const statusLine = locked ? <span data-save-status="locked">{t(`status.${dispatch.state}` as "status.draft")}</span>
-    : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{status}</span>;
+    // A new newsletter says nothing about saving until the first change.
+    : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{campaign.version === 1 && !history.past.length && (shown === "saving" || shown === "saved") ? null : status}</span>;
 
   const panelProps = { tenantId, campaignId: campaign.id, campaignName: draft.name, senders, listIds: draft.listIds, segmentIds: draft.segmentIds, senderId: draft.senderId,
     replyToId: draft.replyToId, noSubject, checks, when, timeZone, dispatch, onDispatch: changeDispatch, testResult, onSendTest: sendTest, beforeReview,
@@ -226,7 +227,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     {phone ? <BuilderHeader title={r("title")} savedNote="" status={statusLine} backHref={back} menu={menu} />
       : <header className="flex items-center gap-3">
         <PhoneRoundButton asChild label={e("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
-        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="text-[13px] text-muted-foreground">{r("title")}<span aria-hidden="true" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
+        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="text-[13px] text-muted-foreground has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
         <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button>
         {menu}

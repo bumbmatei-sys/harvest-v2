@@ -2,7 +2,7 @@
  *  shows the one small toolbar. The sent HTML is made by `renderEmail` alone and is not touched by anything here. */
 "use client";
 import dynamic from "next/dynamic";
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
@@ -59,10 +59,16 @@ function Picture({ tenantId, url, fileId, alt, empty, onTap, className }: { tena
 /** One part in the list, which can be dragged by the grip in its toolbar. */
 function Part({ id, gripLabel, hold, chosen, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; gripLabel: string; /** The whole part is the handle, after a long press. */ hold: boolean; chosen: boolean; children: (grip: ReactNode, below: boolean) => ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
-  // No room above: the first part of the email (the card cuts off what stands over it) or one right under the screen's header.
+  // Computer: no room above the first part of the email (the card cuts off what stands over it), right under the screen's header, or where the
+  // tools would cover the button that ends the part before. A phone (the part itself is the handle) docks them at the bottom instead.
   const [below, setBelow] = useState(false), node = useRef<HTMLLIElement | null>(null);
   useLayoutEffect(() => {
-    const place = () => { if (node.current) setBelow(node.current.offsetTop < 56 || node.current.getBoundingClientRect().top < 140); };
+    const place = () => {
+      const part = node.current;
+      if (!part) return;
+      const top = part.getBoundingClientRect().top, button = part.previousElementSibling?.querySelector("[data-email-button]");
+      setBelow(part.offsetTop < 56 || top < 140 || Boolean(button && top - button.getBoundingClientRect().bottom < 56));
+    };
     if (!chosen) return;
     place();
     // Again once a new part has been brought into view.
@@ -75,11 +81,26 @@ function Part({ id, gripLabel, hold, chosen, children, className, ...props }: Om
   return <li ref={ref} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} {...(hold ? { onTouchStart: listeners?.onTouchStart as React.TouchEventHandler<HTMLLIElement> } : {})} {...props}>{children(grip, below)}</li>;
 }
 
+/** How much of the bottom of the screen the on-screen keyboard covers. */
+function useKeyboardHeight(active: boolean) {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!active || !view) return;
+    const measure = () => setHeight(Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)));
+    view.addEventListener("resize", measure); view.addEventListener("scroll", measure);
+    measure();
+    return () => { view.removeEventListener("resize", measure); view.removeEventListener("scroll", measure); };
+  }, [active]);
+  return height;
+}
+
 export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onOpenPart, onPicture, onReorder, disabled, grip, toolsHidden }: {
   tenantId: string; doc: EmailDocument; firstName: string; ministryName: string; selected: string | null; onSelect: (id: string | null) => void; onPatch: Patch;
   onRemove: (id: string) => void; /** Dragging by the grip. */ onReorder: (from: number, to: number) => void; /** The "T" button: every field of the part, moving and copying. */ onOpenPart: (id: string) => void; onPicture: (id: string) => void;
   disabled?: boolean; /** A pop-up is open over the email. */ toolsHidden?: boolean; /** Computer only: the drag handle for the chosen part. */ grip?: boolean;
 }) {
+  const docked = !grip, keyboard = useKeyboardHeight(docked);
   const t = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), rich = useTranslations("NewsletterCampaigns.fields"), rt = useTranslations("RichText");
   const [editor, setEditor] = useState<Editor | null>(null);
   const insert = useTranslations("NewsletterCampaigns.editor"), names = useMemo(() => ({ firstName: insert("firstName"), ministryName: insert("ministryName") }), [insert]);
@@ -93,7 +114,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const accent = /^#[0-9a-f]{6}$/i.test(brand.accent) ? brand.accent : emailColors.defaultAccent;
   const quiet = { color: emailColors.muted };
   const button = (label: string, key: string, id: string, centered = false, panel?: ReturnType<typeof heroPanel>) => <div className={cn("mt-2 mb-4", centered && "flex justify-center")}>
-    <span className="inline-block min-w-40 border-2 px-6 py-3 text-center text-base font-semibold" style={{ borderColor: panel?.button ?? primary, borderRadius: radiusPx[brand.buttonRadius],
+    <span data-email-button="" className="inline-block min-w-40 border-2 px-6 py-3 text-center text-base font-semibold" style={{ borderColor: panel?.button ?? primary, borderRadius: radiusPx[brand.buttonRadius],
       background: panel ? panel.button : brand.buttonStyle === "solid" ? primary : "transparent", color: panel ? panel.buttonInk : brand.buttonStyle === "solid" ? onColor(primary) : readable(primary, emailColors.white) }}>
       <Field label={rich("buttonLabel")} max={60} value={label} onChange={(value) => onPatch(id, { [key]: value }, `${id}-${key}`)} className="text-center [field-sizing:content]" /></span></div>;
 
@@ -147,7 +168,8 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative rounded-xl border-2 border-transparent px-2 py-1.5", chosen && "border-[var(--hv-blue)]")}>
           {(handle, below) => <>{chosen && !disabled && !toolsHidden && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""
-            className={cn("absolute left-1/2 z-10 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg", below ? "top-full mt-1" : "bottom-full mb-1")}>
+            style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(88px + env(safe-area-inset-bottom))" } : undefined}
+            className={cn("left-1/2 z-10 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg", docked ? "fixed" : cn("absolute", below ? "top-full mt-1" : "bottom-full mb-1"))}>
             {block.type === "text" && <TextTools editor={editor} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />}
             <Tool label={t("options", { label: types(block.type) })} onClick={() => onOpenPart(block.id)}><Type aria-hidden="true" /></Tool>
             {grip && handle}

@@ -79,8 +79,10 @@ test("on a phone: tall buttons, tools above the part, a merge tag that goes as o
   await part(page, "text").click({ position: { x: 4, y: 4 } });
   const words = part(page, "text").getByRole("textbox", { name: "Email text" }), tools = page.locator("[data-canvas-toolbar]");
   await words.scrollIntoViewIfNeeded();
-  const toolBox = (await tools.boundingBox())!, partBox = (await part(page, "text").boundingBox())!;
-  expect(toolBox.y + toolBox.height <= partBox.y + 1 || toolBox.y >= partBox.y + partBox.height - 1).toBe(true);
+  // Docked at the bottom of a phone, above Add and Next, off the letter's own button.
+  const toolBox = (await tools.boundingBox())!, addBox = (await page.locator("[data-add-open]").boundingBox())!;
+  expect(toolBox.y + toolBox.height).toBeLessThanOrEqual(addBox.y);
+  expect(toolBox.y).toBeGreaterThan(844 / 2);
   await page.locator("[data-add-open]").click();
   await expect(tools).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -137,6 +139,10 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
   const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: /^Use / });
   if (await blank.count()) await blank.click();
   await expect(page.locator("[data-email-canvas]")).toBeVisible();
+  // Nothing is said about saving on a new, untouched newsletter.
+  await page.waitForTimeout(2500);
+  await expect(page.locator("[data-save-status]")).toHaveText("");
+  await expect(page.getByRole("navigation", { name: /breadcrumb/i })).toContainText("Newsletters");
   const id = page.url().split("/campaigns/")[1].split(/[/?]/)[0];
   const stored = async () => (await (await page.request.get(`${api}/${id}`)).json()) as { subject: string; name: string; content: EmailDocument };
 

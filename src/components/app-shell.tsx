@@ -499,7 +499,10 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phoneShell && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phoneShell && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
-          {unified?.section && unified.section.pages.length > 1
+          {unified?.destination && /\/newsletter\/campaigns\/[^/]+/.test(pathname)
+            // The one-screen editor names what is being written, with its list behind it.
+            ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <BreadcrumbLink asChild className="text-foreground"><IntentLink href={`/workspaces/${selected}/newsletter/campaigns`}>{t("newsletters")}</IntentLink></BreadcrumbLink></BreadcrumbItem>
+            : unified?.section && unified.section.pages.length > 1
             // The current page is a real control here, so it is not BreadcrumbPage (a disabled link).
             ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}

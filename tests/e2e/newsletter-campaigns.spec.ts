@@ -12,7 +12,7 @@ const evidence = "docs/screenshots/newsletter-campaigns";
 const sizes = [["phone", 360, 800], ["tablet", 768, 1024], ["desktop", 1280, 900]] as const;
 
 async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
-  if (await page.locator("[data-save-status]").count()) await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
+  if (await page.locator("[data-save-status]").count()) await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.reload(); await page.waitForTimeout(400);
