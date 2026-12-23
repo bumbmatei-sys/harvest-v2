@@ -91,3 +91,44 @@ test("a phone builds the page on one screen", async ({ page }) => {
   await expect(page.locator("[data-builder-publish-drawer]")).toBeVisible();
   await shot(page, "7-publish");
 });
+
+test("one bad link does not stop the rest, survives a reload, and nothing typed during a save is lost", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic River Church", audience: "church" } })).json()).tenantId as string;
+  const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
+  const stored = async () => (await (await page.request.get(endpoint)).json()).draft.blocks as { type: string; body?: string }[];
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-page-builder]"), drawer = page.locator("[data-builder-drawer]");
+  const add = async (type: string) => { await page.locator("[data-builder-add]").click(); await page.locator(`[data-builder-tile="${type}"]`).click(); };
+
+  await add("link");
+  await drawer.getByLabel("Label", { exact: true }).fill("Our news");
+  await drawer.getByLabel("Link (https)").fill("not a link");
+  await drawer.getByLabel("Link (https)").blur();
+  await expect(drawer.getByLabel("Link (https)")).toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.press("Escape");
+  await expect(builder.locator("[data-builder-block]")).toContainText(["Needs attention"]);
+  await add("text");
+  await drawer.getByRole("textbox", { name: "Text", exact: true }).fill("Saved beside a bad link.");
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await stored()).map((block) => block.type)).toEqual(["text"]);
+  await expect(builder.getByRole("status").filter({ hasText: "Saved, except what needs attention" })).toBeVisible();
+  await page.reload();
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(2);
+  await expect(builder.locator("[data-builder-block]").first()).toContainText("Needs attention");
+
+  // A slow save: what is typed while it runs stays on screen and is saved next.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let waiting = false;
+  await page.route(`**${endpoint}`, async (route) => { if (route.request().method() === "PUT" && !waiting) { waiting = true; await held; } await route.continue(); });
+  await builder.locator("[data-builder-open]").last().click();
+  const body = drawer.getByRole("textbox", { name: "Text", exact: true });
+  await body.fill("First words.");
+  await expect.poll(() => waiting).toBe(true);
+  await body.fill("First words, and more typed while saving.");
+  release();
+  await expect.poll(async () => (await stored()).find((block) => block.type === "text")?.body).toBe("First words, and more typed while saving.");
+  await expect(body).toHaveValue("First words, and more typed while saving.");
+});

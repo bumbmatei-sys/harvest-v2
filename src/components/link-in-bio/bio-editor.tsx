@@ -29,6 +29,7 @@ import { BioShare } from "@/components/link-in-bio/blocks/bio-share";
 import { useCrmRequest } from "@/components/crm/request";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { pastedLink } from "@/lib/link-paste";
+import { keepUnsaved, withUnsaved } from "@/components/link-in-bio/unsaved-blocks";
 import { useEditorHosted } from "@/components/editor/editor-context";
 import type { CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
@@ -45,7 +46,7 @@ import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-s
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
 import { followSettings, liveSettings, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 import { bioHandleLocked, bioIcons, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
-  factBlock, isFactBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes } from "@/lib/link-in-bio";
+  factBlock, isFactBlock, savableDefinition, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
 import type { BioChoices, BioOwnerView } from "@/server/link-in-bio";
@@ -131,7 +132,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
   // Phones get the one-screen builder (docs/design/page-builder.md); wider screens keep the step editor.
   const phone = useIsMobile(), [publishOpen, setPublishOpen] = useState(false), [autosaving, setAutosaving] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
-  const [handleState, setHandleState] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean }>({ value: initial.handle, problem: null, checking: false });
+  const [handleState, setHandleState] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean; failed?: boolean }>({ value: initial.handle, problem: null, checking: false });
   const dirty = !same(fields, saved), published = data.status === "published";
   // The address is permanent after the first publication, also while the page is unpublished: the server (handleLocked, migration 0256) says so, the field follows it.
   const locked = bioHandleLocked(data);
@@ -156,6 +157,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
 
   // Handle availability: checked shortly after the person stops typing.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [handleTry, setHandleTry] = useState(0);
   useEffect(() => {
     const value = fields.handle;
     if (value === saved.handle || locked) return;
@@ -165,40 +167,60 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     timer.current = setTimeout(async () => {
       setHandleState({ value, problem: null, checking: true });
       const result = await request<{ available: boolean; problem: HandleProblem | "taken" | null }>(`${endpoint}/handle?handle=${encodeURIComponent(value)}`, { method: "GET" });
-      setHandleState({ value, problem: result.ok ? result.data.problem : null, checking: false });
+      setHandleState({ value, problem: result.ok ? result.data.problem : null, checking: false, failed: !result.ok });
     }, 350);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [fields.handle, saved.handle, locked, endpoint, request]);
+  }, [fields.handle, saved.handle, locked, endpoint, request, handleTry]);
   const handleProblemNow = fields.handle !== saved.handle ? (handleProblem(fields.handle) ?? (handleState.value === fields.handle ? handleState.problem : null)) : null;
 
   function fail(result: { status: number; error: string }) { setStale(result.status === 409); setError(result.error); }
   // The phone builder saves by itself. One save at a time: a manual one waits for it and continues from the version it left.
-  const latest = useRef(data), inflight = useRef<Promise<void> | null>(null);
+  const latest = useRef(data), inflight = useRef<Promise<void> | null>(null), typed = useRef(fields), failedSave = useRef("");
   useEffect(() => { latest.current = data; }, [data]);
-  const contentDirty = !same({ ...fields, handle: saved.handle }, saved), blocked = Object.keys(issues).length > 0;
+  useEffect(() => { typed.current = fields; }, [fields]);
+  // Everything that is right is saved; a block that is not stays on screen (and on this device) until it is.
+  const savable = useMemo(() => savableDefinition(fields.definition, saved.definition), [fields.definition, saved.definition]);
+  const contentDirty = !same({ ...saved, definition: savable }, saved), blocked = Object.keys(issues).length > 0;
+  const [restored, setRestored] = useState(false), [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
+  const visit = (id: string) => setVisited((previous) => previous.has(id) ? previous : new Set(previous).add(id));
   useEffect(() => {
-    if (!phone || !contentDirty || blocked || busy || coverBusy || stale || autosaving) return;
+    if (!phone || restored) return;
     const wait = setTimeout(() => {
-      const sent = fields.definition;
+      const kept = withUnsaved(tenantId, typed.current.definition);
+      if (kept) { setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: kept.blocks } })); setVisited(new Set(kept.ids)); }
+      setRestored(true);
+    }, 0);
+    return () => clearTimeout(wait);
+  }, [phone, restored, tenantId]);
+  useEffect(() => { if (restored) keepUnsaved(tenantId, fields.definition, savable); }, [restored, tenantId, fields.definition, savable]);
+  useEffect(() => {
+    if (!phone || !contentDirty || busy || coverBusy || stale || autosaving || JSON.stringify(savable) === failedSave.current) return;
+    const wait = setTimeout(() => {
+      const sent = savable;
       setAutosaving(true);
       inflight.current = (async () => {
         // The address is saved when the person publishes, not while they are typing it.
         const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: latest.current.version, handle: saved.handle, definition: sent } });
-        if (result.ok) { latest.current = result.data; setData(result.data); setSaved({ handle: result.data.handle, definition: sent }); setError(""); } else fail(result);
+        // Only what was saved is taken over: what has been typed since stays on screen and is saved next.
+        if (result.ok) { latest.current = result.data; setData(result.data); setSaved({ handle: result.data.handle, definition: sent }); setError(""); } else { failedSave.current = JSON.stringify(sent); fail(result); }
         setAutosaving(false);
       })();
     }, 1200);
     return () => clearTimeout(wait);
   });
+  const sentFields = useRef(fields);
   async function save(): Promise<BioOwnerView | null> {
     setTouched(true);
     await inflight.current;
-    if (Object.keys(issues).length || handleProblemNow) { setError(t("publishing.checkFields")); return null; }
+    const sent = typed.current;
+    if (Object.keys(fieldIssues(sent.definition)).length || handleProblemNow) { setError(t("publishing.checkFields")); return null; }
+    sentFields.current = sent;
     // A stored copy of a Settings value is saved empty even when nothing else changed, so that it follows.
-    if (!dirty && JSON.stringify(followSettings(latest.current.draft, settings)) === JSON.stringify(latest.current.draft)) return latest.current;
-    const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: latest.current.version, handle: fields.handle, definition } });
+    if (same(sent, saved) && JSON.stringify(followSettings(latest.current.draft, settings)) === JSON.stringify(latest.current.draft)) return latest.current;
+    const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: latest.current.version, handle: sent.handle, definition: sent.definition } });
     if (!result.ok) { fail(result); return null; }
-    latest.current = result.data; setData(result.data); const next = { handle: result.data.handle, definition: followSettings(result.data.draft, settings) }; setSaved(next); setFields(next);
+    latest.current = result.data; setData(result.data); const next = { handle: result.data.handle, definition: followSettings(result.data.draft, settings) }; setSaved(next);
+    setFields((previous) => same(previous, sent) ? next : previous);
     return result.data;
   }
   async function run(action: "save" | "publish" | "unpublish") {
@@ -208,7 +230,9 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       if (result.ok) { setData(result.data); setNotice(t("unpublishedNotice")); } else fail(result);
       setConfirmUnpublish(false); setBusy(false); return;
     }
-    const view = await save();
+    let view = await save();
+    // Publishing takes what is on screen: anything typed while that save ran is saved first.
+    for (let again = 0; view && action === "publish" && again < 3 && !same(typed.current, sentFields.current); again += 1) view = await save();
     if (view && action === "publish") {
       const result = await request<BioOwnerView>(`${endpoint}/publication`, { method: "POST", body: { action, version: view.version } });
       if (result.ok) { setData(result.data); setNotice(t("publishedNotice")); } else fail(result);
@@ -304,7 +328,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     </div>
   </div>;
 
-  const invalid = (id: string) => (touched && issues[id]) || undefined;
+  // An error shows once the person has left the field or the block, or tried to publish.
+  const invalid = (id: string) => ((touched || visited.has(id)) && issues[id]) || undefined;
 
   /** The fields of one block, drawn inside whatever holds them: a row of the step list, or the phone builder's drawer. */
   function blockFields(block: BioBlock, bad: "url" | "required" | undefined, wrap: (fields: ReactNode) => ReactNode): ReactNode {
@@ -365,6 +390,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           </div>
           <p id="bio-handle-status" className="text-sm" role="status">{locked ? <span className="text-muted-foreground">{t("publishing.handleLocked")}</span>
             : handleProblemNow ? <span className="text-destructive">{t(`publishing.problems.${handleProblemNow}`)}</span>
+            : fields.handle !== saved.handle && handleState.failed && handleState.value === fields.handle ? <span className="flex flex-wrap items-center gap-2 text-destructive">{t("publishing.handleUnchecked")}<Button type="button" variant="outline" className="min-h-11 text-foreground" onClick={() => setHandleTry((value) => value + 1)}>{t("publishing.handleRetry")}</Button></span>
             : fields.handle !== saved.handle ? <span className="text-muted-foreground">{handleState.checking || handleState.value !== fields.handle ? t("publishing.handleChecking") : t("publishing.handleAvailable")}</span> : null}</p></Field>
         <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.visibility")}</p>
           <RadioGroup value={data.visibility} disabled={busy} onValueChange={(value) => void setVisibility(value as BioOwnerView["visibility"])} className="grid gap-2 sm:grid-cols-2" aria-label={t("publishing.visibility")} data-bio-visibility>
@@ -386,7 +412,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
 
   // The phone builder: the page's own header, its blocks, then the parts that open in a drawer (founder, 23 Dec; docs/design/page-builder.md).
   if (phone) {
-    const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(touched && issues[block.id]),
+    const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(invalid(block.id)),
       summary: blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
     const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, ...builderLooks[type],
       add: () => { const id = newBlockId(ids()); addBlock(make(id)); return id; } });
@@ -411,10 +437,10 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     const fieldsFor = (id: string) => {
       const block = definition.blocks.find((item) => item.id === id);
       if (!block) return null;
-      return blockFields(block, invalid(block.id), (inner) => <>{inner}
+      return blockFields(block, invalid(block.id), (inner) => <div className="contents" onBlur={(event) => { if ((event.target as unknown as HTMLInputElement).value?.trim()) visit(block.id); }}>{inner}
         {tabOptions && <Field><FieldLabel htmlFor={`tab-${block.id}`}>{t("blocks.tab")}</FieldLabel>
           <NativeSelect id={`tab-${block.id}`} className="min-h-11 w-full" value={block.tab} onChange={(e) => patchBlock(block.id, { tab: e.target.value as BioTabId })}>
-            {tabOptions.map((tab) => <option key={tab.id} value={tab.id}>{tab.name}</option>)}</NativeSelect></Field>}</>);
+            {tabOptions.map((tab) => <option key={tab.id} value={tab.id}>{tab.name}</option>)}</NativeSelect></Field>}</div>);
     };
     // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).
     const viewed = new Map(data.pageViews.map((row) => [row.day, row.views]));
@@ -422,9 +448,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     const viewPoints = days.map((day) => { const value = viewed.has(day) ? viewed.get(day)! : 0; return { day, value, availability: value === null ? "unavailable" as const : "available" as const }; });
     const withheld = viewPoints.some((point) => point.value === null), views = viewPoints.reduce((sum, point) => sum + (point.value ?? 0), 0);
     const clicks = Object.values(data.clicks).reduce((sum, value) => sum + value, 0);
-    const unsaved = dirty && !autosaving;
     return <>
-      <PageBuilderPhone title={title} status={status} savedNote={autosaving ? t("saving") : unsaved ? (blocked ? t("builder.notSaved") : "") : t("builder.saved")}
+      <PageBuilderPhone title={title} status={status} savedNote={autosaving ? t("saving") : contentDirty ? t("builder.notSaved") : blocked ? t("builder.savedRest") : t("builder.saved")} onClosed={visit}
         backHref={`/workspaces/${tenantId}/home`} onPreview={() => setPreviewOpen(true)}
         menu={<DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>
@@ -444,7 +469,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
         onToggle={(id) => setBlocks((list) => list.map((block) => block.id === id ? { ...block, hidden: !block.hidden } : block))}
         onRemove={removeBlock} addOptions={addOptions} full={full} suggested={full ? [] : waiting}
         sections={[
-          { id: "profile", title: t("builder.profileSection"), icon: UserRound, tone: "blue", body: <BioProfileStep pictures={false} definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues} settings={settings}
+          { id: "profile", title: t("builder.profileSection"), icon: UserRound, tone: "blue", body: <BioProfileStep pictures={false} definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched || Object.keys(issues).some((key) => key.startsWith("social:"))} issues={issues} settings={settings}
             cover={{ fileId: data.coverFileId, url: banner.url, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, url: photo.url, failed: photo.failed, onChange: photoChanged }} /> },
           { id: "design", title: t("steps.design"), icon: Palette, tone: "violet", body: <>{designFields}<BioTabsEditor definition={definition} issues={touched ? issues : {}} onChange={setDefinition} tabName={tabName} /></> },
           { id: "details", title: t("steps.details"), icon: Landmark, tone: "teal", body: <MinistryDetailsStep tenantId={tenantId} canEdit={canEditDetails} /> },

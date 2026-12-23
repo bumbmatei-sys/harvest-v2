@@ -31,7 +31,7 @@ function BlockRow({ block, index, count, onOpen, onMenu }: { block: BuilderBlock
       <AppTile app={{ icon: block.icon, tone: block.tone }} className="size-8" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{block.label}</span>
-        <span className={cn("block truncate text-xs", block.problem ? "text-destructive" : "text-muted-foreground")}>{block.problem ? t("builder.needsAttention") : block.hidden ? t("blocks.hiddenBadge") : block.summary}</span>
+        <span className={cn("block truncate text-xs", block.problem ? "text-[color-mix(in_srgb,var(--hv-tile-gold)_55%,var(--foreground))]" : "text-muted-foreground")}>{block.problem ? t("builder.needsAttention") : block.hidden ? t("blocks.hiddenBadge") : block.summary}</span>
       </span>
     </button>
     <button type="button" aria-label={t("builder.more", { label: block.label })} data-position={`${index + 1}/${count}`} onClick={onMenu}
@@ -39,13 +39,13 @@ function BlockRow({ block, index, count, onOpen, onMenu }: { block: BuilderBlock
   </li>;
 }
 
-export function PageBuilderPhone({ title, status, savedNote, backHref, menu, onPreview, header, alerts, blocks, sensors, onDragEnd, fields, onMove, onToggle, onRemove, addOptions, full, suggested, sections, publish }: {
+export function PageBuilderPhone({ title, status, savedNote, backHref, menu, onPreview, header, alerts, blocks, sensors, onDragEnd, fields, onMove, onToggle, onRemove, addOptions, full, suggested, sections, publish, onClosed }: {
   title: string; status: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; backHref: string; menu: ReactNode; onPreview: () => void;
   /** The page's own header as it will look: cover, photo, name and description; `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode;
   blocks: BuilderBlock[]; sensors: DndContextProps["sensors"]; onDragEnd: (event: DragEndEvent) => void; /** The fields of one block, for its drawer. */ fields: (id: string) => ReactNode;
   onMove: (id: string, by: number) => void; onToggle: (id: string) => void; onRemove: (id: string) => void;
   addOptions: BuilderAddOption[]; full: boolean; /** Suggested sections not on the page yet, each with its own Add. */ suggested: BuilderAddOption[];
-  sections: BuilderSection[]; publish: { label: string; disabled: boolean; body: ReactNode; open: boolean; onOpenChange: (open: boolean) => void };
+  sections: BuilderSection[]; /** A block drawer was closed. */ onClosed: (id: string) => void; publish: { label: string; disabled: boolean; body: ReactNode; open: boolean; onOpenChange: (open: boolean) => void };
 }) {
   const t = useTranslations("LinkInBio"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false);
@@ -62,6 +62,7 @@ export function PageBuilderPhone({ title, status, savedNote, backHref, menu, onP
   function closeBlock() {
     const id = editing;
     setEditing(null);
+    if (id) onClosed(id);
     requestAnimationFrame(() => {
       const row = document.querySelector<HTMLElement>(`[data-builder-block="${id}"]`);
       if (!row) return;

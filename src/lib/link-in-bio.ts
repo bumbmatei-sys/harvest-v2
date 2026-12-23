@@ -219,6 +219,26 @@ export function publishIssues(definition: BioDefinition, { hasPhoto }: { hasPhot
 /** Parses what the editor holds; a null result means a field is invalid (the editor shows which through `fieldIssues`). */
 export function parseDefinition(value: unknown) { const parsed = bioDefinitionSchema.safeParse(value); return parsed.success ? parsed.data : null; }
 
+/**
+ * The part of an editor draft that can be saved now. The server takes a whole valid page or nothing, so a block that is not right yet is sent as it was last
+ * saved (or left out while it is new) and everything else is saved; the editor keeps what was typed. The same for a social link, a tab name and the two texts.
+ */
+export function savableDefinition(current: BioDefinition, saved: BioDefinition): BioDefinition {
+  const issues = fieldIssues(current);
+  const good = (block: BioBlock) => !issues[block.id] && bioBlockSchema.safeParse(block).success;
+  const before = new Map(saved.blocks.map((block) => [block.id, block]));
+  const blocks = current.blocks.every(good) ? current.blocks
+    : current.blocks.flatMap((block) => { if (good(block)) return [block]; const old = before.get(block.id); return old ? [{ ...old, hidden: block.hidden, tab: block.tab } as BioBlock] : []; });
+  const socials = current.socials.every((social) => safeHttpsUrl(social.url)) ? current.socials
+    : current.socials.flatMap((social) => { if (safeHttpsUrl(social.url)) return [social]; const old = saved.socials.find((item) => item.network === social.network); return old ? [old] : []; });
+  const tabs = current.tabs.some((item) => issues[`tab:${item.id}`] || !plain(bioLimits.tabLabel).safeParse(item.label).success)
+    ? current.tabs.flatMap((item) => { if (!issues[`tab:${item.id}`] && plain(bioLimits.tabLabel).safeParse(item.label).success) return [item]; const old = saved.tabs.find((t) => t.id === item.id); return old ? [old] : []; })
+    : current.tabs;
+  const name = plain(bioLimits.name).safeParse(current.name).success ? current.name : saved.name;
+  const bio = plain(bioLimits.bio).safeParse(current.bio).success ? current.bio : saved.bio;
+  return blocks === current.blocks && socials === current.socials && tabs === current.tabs && name === current.name && bio === current.bio ? current : { ...current, name, bio, tabs, socials, blocks };
+}
+
 /** Per-field problems of an editor draft, so the screen can mark the exact row. Keys are block ids, `social:<network>`, `detail:<id>` or `tab:<id>`. */
 export function fieldIssues(definition: BioDefinition): Record<string, "url" | "required"> {
   const out: Record<string, "url" | "required"> = {};
