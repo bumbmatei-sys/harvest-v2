@@ -87,7 +87,8 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
   // Each post counts on its own against the strictest thread platform (X, 280); the footer follows the focused post.
   await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("16/280");
   await expect(page.getByTestId("phone-counter")).toHaveText("3 · 16/280");
-  await expect(composer.getByTestId("phone-thread-first-only")).toHaveText("Facebook: first post only");
+  await expect(composer.getByTestId("no-threads")).toContainText("Facebook has no threads.");
+  await expect(composer.getByTestId("no-threads").getByRole("radio", { name: "First part only" })).toBeChecked();
   // The dictation button stays at the right of the first post (Eden 12).
   await audit(page, "shared-thread");
 

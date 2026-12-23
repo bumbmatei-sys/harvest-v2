@@ -1,5 +1,9 @@
 "use client";
 import Link from "next/link";
+import { PhoneThread, PhoneThreadAdd } from "@/components/social/phone/phone-thread";
+import { ThreadHelp } from "@/components/social/thread-help";
+import { addThreadPart, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
+import { maxThreadParts } from "@/lib/social/platforms";
 import { backHref, parseBack, readWork } from "@/lib/social/compose-return";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -45,6 +49,7 @@ import { browserTimeZone } from "@/lib/social/time";
 const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊️", "🌟", "🔥", "👏", "💛", "☀️", "🌿", "🎶", "📣", "📅", "📍", "✨", "😇", "🤝", "💬", "🙂", "😍"];
 
 export function Composer({ tenantId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
+  const threadText = useTranslations("SocialPublish.thread");
   const t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]), phone = useIsMobile();
   const [state, setState] = useState<ComposerState>(() => { // opened for an Auto-DM rule: its account is already picked
@@ -227,6 +232,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     </div>
     <Button type="button" size="responsive" aria-disabled={off || undefined} onClick={() => { if (!off) startPublish(); }}><Send aria-hidden="true" />{t("publishNow")}</Button>
   </>;
+  const chosenPlatforms = selected.map((connection) => connection.platform);
   const tiktok = selected.find((connection) => connection.platform === "tiktok");
   const mode = mediaMode(state.attachments.filter((item) => item.phase === "ready"));
   // Shared by both layouts: the review step, the schedule manager and the drafts list.
@@ -293,9 +299,14 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
         <MediaStrip attachments={state.attachments} onFiles={addFiles} onMove={moveAttachment} onRemove={removeAttachment} onCancel={removeAttachment} onAlt={(key, altText) => patchAttachment(key, { altText })}
           toolbar={<Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
             <PopoverContent className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={t("emoji")}>{emoji.map((value) => <button key={value} type="button" onClick={() => insertEmoji(value)} className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9">{value}</button>)}</div></PopoverContent></Popover>}>
-          <Textarea id="post-text" aria-label={t("text")} placeholder={t("placeholder")} value={state.content} onChange={(event) => setState((current) => ({ ...current, content: event.target.value }))}
-            className="min-h-32 resize-y border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" />
+          {state.thread.length > 0 && state.type === "post" ? <PhoneThread parts={threadParts(state, null)} onChange={(parts) => setState((current) => setThreadParts(current, null, parts))}
+            label={(index, total) => threadText("part", { index: index + 1, total })} placeholder={() => t("placeholder")}
+            count={(text) => threadPartCount(text, chosenPlatforms, state.type, "none")} />
+          : <Textarea id="post-text" aria-label={t("text")} placeholder={t("placeholder")} value={state.content} onChange={(event) => setState((current) => ({ ...current, content: event.target.value }))}
+            className="min-h-32 resize-y border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" />}
         </MediaStrip>
+        {threadOffered(state.type, chosenPlatforms) && threadParts(state, null).length < maxThreadParts && <PhoneThreadAdd onAdd={() => setState((current) => addThreadPart(current, null))} />}
+        <ThreadHelp state={state} platforms={chosenPlatforms} onChange={(next) => setState(next)} onOpenNetwork={(platform) => { const target = selected.find((connection) => connection.platform === platform); if (target) setOpen((current) => ({ ...current, [target.id]: true })); }} />
         <OptionRows tenantId={tenantId} autoDm={autoDm} onAutoDm={setAutoDm} connections={selected} type={state.type} mode={mode} shared={state.shared} onShared={(shared) => setState((current) => ({ ...current, shared }))}
           tiktok={tiktok ? destinationOf(state, "tiktok").options : undefined} onTiktok={(patch) => setDestination("tiktok", { ...destinationOf(state, "tiktok"), options: { ...destinationOf(state, "tiktok").options, ...patch } })} />
       </section>

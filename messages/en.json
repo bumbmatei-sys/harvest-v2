@@ -5892,8 +5892,24 @@
       "threadPost": "Post {index} of {total} · {platform}",
       "threadMove": "Move {label}",
       "threadRemove": "Remove {label}",
-      "threadCounter": "{part} · {count}",
-      "threadFirstOnly": "{platforms}: first post only"
+      "threadCounter": "{part} · {count}"
+    },
+    "thread": {
+      "tooLong": "Too long for {platform}: {over} over",
+      "open": "Fix for {platform}",
+      "split": "Split into a thread",
+      "splitTitle": "Split into {count} posts",
+      "apply": "Use this thread",
+      "cancel": "Keep it as it is",
+      "undo": "Undo",
+      "splitDone": "Split into {count} posts.",
+      "cannotSplit": "This is more than one thread can hold.",
+      "part": "{index} of {total}",
+      "noThreads": "{platform} has no threads.",
+      "firstOnly": "First part only",
+      "everything": "Everything as one post",
+      "tooLongWhole": "Everything would be too long for {platform}.",
+      "choice": "What {platform} gets"
     }
   },
   "SocialAutoDm": {

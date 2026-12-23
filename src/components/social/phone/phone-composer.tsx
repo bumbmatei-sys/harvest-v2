@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { ThreadHelp } from "@/components/social/thread-help";
 import { useEffect, useState } from "react";
 import { CalendarClock, Eye, FileText, Laugh, ListPlus, MoreHorizontal, Settings2, SlidersHorizontal, UserCog, X, ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -87,7 +88,6 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const activeCount = partCount(parts[active].text, active);
   // A thread's footer counter stays on one line: the post number and that post's count.
   const counter = parts.length > 1 ? t("threadCounter", { part: active + 1, count: activeCount.limit === null ? activeCount.used : t("titleCount", { used: activeCount.used, limit: activeCount.limit }) }) : count ? format(count) : String(state.content.length);
-  const firstOnly = !current && parts.length > 1 ? [...new Set(chosen.filter((platform) => !supportsThread(platform)).map((platform) => platformLabels[platform]))] : [];
   const settingsOn = settingsInUse(state, props.autoDm);
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
@@ -138,12 +138,12 @@ export function PhoneComposer(props: PhoneComposerProps) {
             label={(index, total) => t("threadPart", { index: index + 1, total })} placeholder={(index) => index === 0 ? t("writePost") : t("addToThreadHint")}
             firstAside={<PhoneDictation className="shrink-0 pt-1" dictation={dictation} />} />
           {parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => addPart(null)} />}
-          {firstOnly.length > 0 && <p className="text-xs text-muted-foreground" data-testid="phone-thread-first-only">{t("threadFirstOnly", { platforms: firstOnly.join(", ") })}</p>}
-        </div> : <div className="flex min-h-[40dvh] flex-1 items-start gap-2">
+                  </div> : <div className="flex min-h-[32dvh] flex-1 items-start gap-2">
           <Textarea aria-label={composer("text")} placeholder={t("writePost")} value={state.content} onChange={(event) => { const content = event.target.value; setState((value) => ({ ...value, content })); }}
-            className="min-h-[40dvh] flex-1 self-stretch resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
+            className="min-h-[32dvh] flex-1 self-stretch resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
           <PhoneDictation className="shrink-0 pt-1" dictation={dictation} />
         </div>}
+        <div className="pb-3"><ThreadHelp state={state} platforms={chosen} onChange={(next) => setState(() => next)} onOpenNetwork={(platform) => { const target = selected.find((connection) => connection.platform === platform); if (target) openTab(target.id); }} /></div>
       </> : <>
         <div className="flex min-h-11 items-center justify-between gap-2 text-sm" data-testid="phone-sync-line">
           <span className="min-w-0 truncate text-muted-foreground">{own ? t("ownText", { platform: platformLabels[current.platform] }) : t("synced")}</span>
