@@ -62,6 +62,13 @@ export const accountCases: MatrixCase<Ministries>[] = [
     prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001", eventId: "00000000-0000-4000-8000-000000000002" } }) },
   { path: "/api/account/serving", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual([]) },
+  { path: "/api/account/serving/invitations", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ invitations: [], ministries: [] }) },
+  // An invitation that is not the caller's, and a ministry they do not serve in, read as not there.
+  { path: "/api/account/serving/invitations", method: "POST", ...account, status: 404, tables: [users],
+    prepare: () => ({ body: { id: "00000000-0000-4000-8000-000000000001", action: "decline" } }) },
+  { path: "/api/account/serving/invitations", method: "PUT", ...account, status: 404, tables: [users],
+    prepare: () => ({ body: { action: "away", ministryId: "00000000-0000-4000-8000-000000000001", date: "2027-12-24" } }) },
   { path: "/api/account/calendar", method: "GET", ...account,
     prepare: () => ({ query: new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" }) }),
     verify: text => expect(JSON.parse(text)).toEqual({ reminders: [], prayers: [], events: [] }) },

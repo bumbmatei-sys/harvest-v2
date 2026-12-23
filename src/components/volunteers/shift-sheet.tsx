@@ -15,8 +15,7 @@ import type { ShiftCommand } from "./rota";
 import type { RosterContext } from "./volunteers-screen";
 
 /**
- * One shift: when, team, how many are needed, and the people on it (staff can take someone off). The viewer's own actions (sign up, can't serve, ask for a
- * swap, withdraw, answer a swap) are buttons; staff's Edit and Assign sit in the phone's More menu and in the desktop footer.
+ * One shift: when, team, how many are needed, and the people on it (staff can take someone off). The viewer's own actions (can't serve, withdraw) are buttons; staff's Edit and Assign sit in the phone's More menu and in the desktop footer.
  */
 export function ShiftSheet({ context, slot, role, when, commands, label, onCommand, onClose }: {
   context: RosterContext; slot: RosterSlot | null; role: string; when: string; commands: ShiftCommand[]; label: (command: ShiftCommand) => string;
@@ -36,7 +35,6 @@ export function ShiftSheet({ context, slot, role, when, commands, label, onComma
         <SheetHeader className="gap-2 max-lg:pt-1">
           <SheetTitle className="text-lg">{slot.title}</SheetTitle>
           <div className="flex flex-wrap gap-1.5">
-            {slot.open && <Badge variant="outline">{t("open")}</Badge>}
             {slot.filled >= slot.needed && <Badge variant="secondary">{t("shift.full")}</Badge>}
           </div>
         </SheetHeader>

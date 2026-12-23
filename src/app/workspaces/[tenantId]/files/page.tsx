@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // The one Files screen: Harvest's own uploads (always) plus, for owners and admins while the non-production Office gate is open, the person's own connected drives.
 // Drive listings are fetched by the browser from the Office routes; this page reads no drive content and changes nothing about uploads, scanning or roles.
-export default async function FilesPage({ params }: { params: Promise<{ tenantId: string }> }) {
+export default async function FilesPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ file?: string | string[] }> }) {
   const session = await requestSession();
   if (!session) redirect("/sign-in");
   const parsed = z.uuid().safeParse((await params).tenantId);
@@ -31,5 +31,7 @@ export default async function FilesPage({ params }: { params: Promise<{ tenantId
       listFiles(getDb(), session.user.id, tenantId),
     ]);
   } catch (error) { if (error instanceof AccessError) notFound(); throw error; }
-  return <FilesScreen tenantId={tenantId} files={files} canUpload={access.canUpload} officeEnabled={access.officeEnabled} />;
+  // A link to one file (from a project's Linked card) opens the list narrowed to it; only a file this person already sees.
+  const { file } = await searchParams, linked = files.find((entry) => entry.id === file);
+  return <FilesScreen key={linked?.id ?? ""} initialSearch={linked?.name} tenantId={tenantId} files={files} canUpload={access.canUpload} officeEnabled={access.officeEnabled} />;
 }
