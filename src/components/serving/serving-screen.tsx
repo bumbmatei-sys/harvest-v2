@@ -29,7 +29,7 @@ type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], keyof
  * open shifts and no self sign-up in the free app), with All and Weekend chips, a search and a detail sheet (ask not to serve, which the ministry
  * answers). Times are shown in the ministry's time zone.
  */
-export function ServingScreen({ shifts }: { shifts: Shift[] }) {
+export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What waits for an answer, above the list (an invitation to serve). */ intro?: React.ReactNode }) {
   const router = useRouter(), request = useRequest(), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const roster = useTranslations("Volunteers");
   // The shift the sheet shows stays on screen (with its message) even when a refresh takes it off the list.
@@ -74,7 +74,7 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
   </HomeGroup>;
   const chips = (["all", "weekend"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
   // The list screens' header (founder rule), as on Discover: the search sits in the band under the title, the chips under it.
-  return <div className="space-y-4 [--phone-list-top:calc(env(safe-area-inset-top)+57px)]" data-phone-shell="list" data-unified-phone="">
+  return <div className="space-y-4 [--phone-list-top:calc(env(safe-area-inset-top)+57px)]" data-phone-shell="list" data-unified-phone="" data-serving-root="">
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         <div role="search" {...phoneListSlot("lead")}>
@@ -86,7 +86,9 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
         </div>
         <div {...phoneListSlot("chips")} className="mb-0!"><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
-    <div>
+    {intro}
+    {/* A shift shown above (a ministry the person serves without belonging to it) is not followed by "No shifts yet". */}
+    <div className={shifts.length === 0 ? "[[data-serving-root]:has([data-serving-shift])_&]:hidden" : undefined}>
       {(coming.length > 0 || past.length === 0) && list("coming", t("yourShifts"), coming)}
       {past.length > 0 && list("past", t("pastShifts"), past)}
     </div>

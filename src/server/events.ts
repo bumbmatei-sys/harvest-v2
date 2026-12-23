@@ -88,7 +88,15 @@ export async function saveEvent(db: Database, user: string, tenantId: string, id
 }
 export async function transitionEvent(db: Database, user: string, tenantId: string, id: string, raw: unknown) {
   const { action, ...input } = z.object({ action: z.enum(["publish", "cancel"]), version: version.min(1) }).strict().parse(raw);
-  return resultData(await operate<EventRecord>(db, user, tenantId, id, action, input));
+  const result = await operate<EventRecord>(db, user, tenantId, id, action, input);
+  // The database refuses to publish an event that has ended with the same answer as a version conflict: say which one it was.
+  if (result.outcome === "conflict" && action === "publish") {
+    const now = await operate<EventRecord>(db, user, tenantId, id, "get");
+    if (now.outcome === "ok" && now.data.status === "draft" && now.data.version === input.version && new Date(now.data.endsAt).getTime() <= Date.now()) {
+      throw new AccessError(400, message("Errors.eventAlreadyEnded"));
+    }
+  }
+  return resultData(result);
 }
 export async function setEventPlacement(db: Database, user: string, tenantId: string, id: string, communityId: string, linked: boolean) {
   const target = uuid.safeParse(communityId);

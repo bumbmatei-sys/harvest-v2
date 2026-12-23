@@ -9,7 +9,7 @@ import { settleForAxe } from "./helpers/settle";
 // Settings rework, part 1: Profile and Account (the reference pages, with their screens one level down), and Appearance. 390 px screenshots are written only when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
-const shots = process.env.HARVEST_SHOTS_DIR;
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const headers = { origin };
 // A one-pixel PNG: the browser crops it to 256 px and encodes WebP, which is what the upload sends.
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -35,29 +35,33 @@ async function audit(page: Page, name: string, scheme: string) {
 }
 const stored = async (page: Page) => (await page.request.get("/api/account/profile")).json();
 
+// One test per screen and scheme: each has the whole time limit to itself, so a slow machine does not fail a long walk.
 for (const scheme of ["light", "dark"] as const) {
-  test(`Profile and Account pages and screens pass axe, ${scheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    await signIn(page);
-    await open(page, "profile");
-    await expect(content(page).getByLabel("Display name")).toBeVisible();
-    // No community joined: nothing to edit, so the Other profiles group is not offered.
-    await expect(content(page).getByRole("button", { name: /^Community profiles/ })).toHaveCount(0);
-    await audit(page, "profile-personal", scheme);
-    await open(page, "account");
-    for (const name of ["Email address", "Language and region", "Purchases and receipts"]) await expect(content(page).getByRole("button", { name })).toBeVisible();
-    await audit(page, "account-list", scheme);
-    await open(page, "account/email");
-    await expect(content(page).getByLabel("New email address")).toBeVisible();
-    await audit(page, "account-email", scheme);
-    await open(page, "account/language");
-    await expect(content(page).getByLabel("App language")).toBeVisible();
-    await audit(page, "account-language", scheme);
-    await open(page, "appearance");
-    await expect(content(page).getByRole("radiogroup", { name: "Themes" })).toBeVisible();
-    await expect(content(page).getByText("Ministry theme")).toHaveCount(0);
-    await audit(page, "appearance", scheme);
-  });
+  for (const [key, name, check] of [
+    ["profile", "profile-personal", async (page: Page) => {
+      await expect(content(page).getByLabel("Display name")).toBeVisible();
+      // No community joined: nothing to edit, so the Other profiles group is not offered.
+      await expect(content(page).getByRole("button", { name: /^Community profiles/ })).toHaveCount(0);
+    }],
+    ["account", "account-list", async (page: Page) => {
+      for (const label of ["Email address", "Language and region"]) await expect(content(page).getByRole("button", { name: label })).toBeVisible();
+      await expect(content(page).getByRole("link", { name: "Purchases and receipts" })).toHaveAttribute("href", "/account/purchases");
+    }],
+    ["account/email", "account-email", async (page: Page) => { await expect(content(page).getByLabel("New email address")).toBeVisible(); }],
+    ["account/language", "account-language", async (page: Page) => { await expect(content(page).getByLabel("App language")).toBeVisible(); }],
+    ["appearance", "appearance", async (page: Page) => {
+      await expect(content(page).getByRole("radiogroup", { name: "Themes" })).toBeVisible();
+      await expect(content(page).getByText("Ministry theme")).toHaveCount(0);
+    }],
+  ] as const) {
+    test(`Profile and Account pages and screens pass axe, ${scheme}: ${name}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await signIn(page);
+      await open(page, key);
+      await check(page);
+      await audit(page, name, scheme);
+    });
+  }
 }
 
 test("Profile saves the bio and country by itself, and shows them again", async ({ page }) => {

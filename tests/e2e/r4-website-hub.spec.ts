@@ -38,8 +38,9 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
 
   await page.goto(`${root}/site`);
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("Public ministry pageNot published");
-  await expect(rows.nth(1)).toContainText("Link in BioDraft");
+  // Where "Your page" is on it is the one public page, first; the second row is the profile kept in Settings (as on Publish > Pages).
+  await expect(rows.nth(0)).toContainText("Your pageDraft");
+  await expect(rows.nth(1)).toContainText("Church profileNot published");
   await expect(rows.nth(2)).toContainText("Journal0 articles");
   await audit(page, "website");
   await expectToolScreen(page, "Website");
@@ -48,18 +49,22 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
   await expect(rows).toHaveCount(1);
   await main.getByRole("searchbox", { name: "Search website…" }).fill("");
 
-  for (const [id, path] of [["page", "church-profile"], ["bio", "link-in-bio"], ["journal", "blog"]] as const) {
+  await page.goto(`${root}/site`);
+  await main.locator('[data-website-row="page"] a').click();
+  await expect(page).toHaveURL(new RegExp(`${root}/site\\?settings=ministry(%2F|/)church$`));
+
+  for (const [id, path] of [["bio", "link-in-bio"], ["journal", "blog"]] as const) {
     await page.goto(`${root}/site`);
     await main.locator(`[data-website-row="${id}"] a`).click();
     await expect(page).toHaveURL(new RegExp(`${root}/${path}$`));
   }
 
-  // Recent: the newest edit first (opening Link in Bio above made its page), the ministry page, which keeps no edit time, last.
+  // Recent: the newest edit first (opening Your page above made it), the profile, which keeps no edit time, last.
   await page.goto(`${root}/site`);
   await main.getByRole("button", { name: "Recent", exact: true }).click();
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("Link in Bio");
-  await expect(rows.nth(2)).toContainText("Public ministry page");
+  await expect(rows.nth(0)).toContainText("Your page");
+  await expect(rows.nth(2)).toContainText("Church profile");
   await main.getByRole("button", { name: "All", exact: true }).click();
-  await expect(rows.nth(0)).toContainText("Public ministry page");
+  await expect(rows.nth(0)).toContainText("Your page");
 });
