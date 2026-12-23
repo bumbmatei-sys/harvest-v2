@@ -26,7 +26,8 @@ export function ToolScreen({ search, more, moreTitle, add, trailing, children, .
   const actions = (more ?? []).filter((action) => !action.hidden);
   return <div data-phone-shell="list" data-unified-phone="" {...props}>
     <PhoneListHead className="flex min-w-0 flex-col gap-4">
-      {search && <div role="search" className="min-w-0 lg:hidden" {...phoneListSlot("lead")}>
+      {/* With nothing beside it the search takes the whole row. */}
+      {search && <div role="search" className={cn("min-w-0 lg:hidden", actions.length === 0 && !add && "col-span-full!")} {...phoneListSlot("lead")}>
         <InputGroup className="h-11 w-full">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" className="h-11" aria-label={search.label} placeholder={search.placeholder} value={search.value} maxLength={120} onChange={(event) => search.onChange(event.target.value)} />

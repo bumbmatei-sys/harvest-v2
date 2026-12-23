@@ -102,13 +102,12 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(verse(page, 8).locator("em")).toHaveText("was sent");
   await expect(page.locator("[data-reader-version]:visible")).toHaveText("KJV");
   await expect(page.locator("[data-reader-bar=phone] [data-reader-chapter]:visible")).toHaveText("John 1");
-  // The compact Read, Plans and Saved pills at the top left (Saved signs a visitor in first; Plans is Coming soon).
+  // The compact Read, Plans and Saved pills at the top left (Saved signs a visitor in first).
   const pills = page.locator("[data-reader-pills]:visible");
   expect(await pills.getByRole("link").evaluateAll((links) => links.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]))).toEqual([
-    ["Read", "/bible", "page"], ["Plans", "/coming-soon/bible", null], ["Saved", "/sign-in?next=%2Faccount%2Fbible%2Fsaved", null]]);
+    ["Read", "/bible", "page"], ["Plans", "/bible/plans", null], ["Saved", "/sign-in?next=%2Faccount%2Fbible%2Fsaved", null]]);
   // No audio button anywhere on the reader.
   await expect(page.getByRole("button", { name: /audio|listen|play/i })).toHaveCount(0);
-  // The Bible tab's pills: Read and Bookmarks are built, Plans is still Coming soon.
   await expect(page.locator("[data-app-dock]")).toBeVisible(); // Bible is a tool of the personal grid: the dock shows no destination as current
   await expect(page.locator("[data-app-dock] [aria-current=page]")).toHaveCount(0);
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "reader visitor", 390, mode); await shot(page, `reader-visitor-390-${mode}`); }
@@ -143,8 +142,8 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(actions.getByRole("button", { name: "Green highlight" })).toHaveAttribute("aria-pressed", "true");
   await actions.getByRole("button", { name: "Save bookmark" }).click();
   await expect(actions.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
-  await actions.getByRole("button", { name: "Write a reflection" }).click();
-  await actions.getByRole("textbox", { name: "Reflection on John 1:2" }).fill("He was there from the start.");
+  await actions.getByRole("button", { name: "Write a note" }).click();
+  await actions.getByRole("textbox", { name: "Note on John 1:2" }).fill("He was there from the start.");
   await shot(page, "verse-reflection-390-light");
   await actions.getByRole("button", { name: "Save", exact: true }).click();
   await expect(actions.locator("[data-reflection-text]")).toHaveText("He was there from the start.");
@@ -158,7 +157,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   // The verse shows its highlight, bookmark and reflection in the text.
   await expect(verse(page, 2)).toHaveClass(/bg-accent-sage/);
   await expect(verse(page, 2)).toContainText("Bookmarked");
-  await expect(verse(page, 2)).toContainText("Has a reflection");
+  await expect(verse(page, 2)).toContainText("Has a note");
   await verse(page, 5).focus();
   await page.keyboard.press("Enter");
   await expect(actions.getByRole("heading", { name: "John 1:5" })).toBeVisible();
@@ -338,6 +337,9 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Saved verses" })).toBeVisible();
   const rows = page.locator("[data-saved-verses] [data-verse-row]");
   await expect(rows).toHaveCount(4);
+  // Nothing sits beside the search here, so it reaches the right edge.
+  const field = (await page.locator("[data-saved-verses] [data-slot=input-group]:visible").boundingBox())!;
+  expect(390 - (field.x + field.width), "search fills the row").toBeLessThanOrEqual(18);
   await openPageMenu(page);
   await expect(phonePicker(page).locator("[aria-current=page]").filter({ hasText: "Bookmarks" })).toBeVisible();
   await closePageMenu(page);
@@ -345,7 +347,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await scheme(page, "light");
   await page.getByRole("button", { name: "Highlights" }).click();
   await expect(rows).toHaveCount(2);
-  await page.getByRole("button", { name: "Reflections" }).click();
+  await page.getByRole("button", { name: "Notes" }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("He was there from the start.");
   await page.getByRole("button", { name: "All", exact: true }).click();

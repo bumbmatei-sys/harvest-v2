@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 859 |
-| Role matrix | 756 |
-| Not covered by ministry roles | 103 |
+| Explicit API methods | 884 |
+| Role matrix | 777 |
+| Not covered by ministry roles | 107 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -102,6 +102,9 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | Route | Exported methods | Role matrix methods |
 | --- | --- | --- |
 | `/api/account/activity` | GET | GET |
+| `/api/account/activity/feed` | GET, POST | GET, POST |
+| `/api/account/bible/saved` | GET, POST, DELETE | GET, POST, DELETE |
+| `/api/account/bible/saved/upload` | POST | POST |
 | `/api/account/calendar` | GET | GET |
 | `/api/account/churches` | GET, POST | GET, POST |
 | `/api/account/churches/[tenantId]` | GET | GET |
@@ -115,6 +118,9 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/donation-receipts` | GET | GET |
 | `/api/account/donation-receipts/[receiptId]/manage` | POST | POST |
 | `/api/account/email` | POST, PUT | — |
+| `/api/account/events` | GET | GET |
+| `/api/account/events/[tenantId]/[eventId]/calendar` | GET | GET |
+| `/api/account/following` | GET, POST | GET, POST |
 | `/api/account/home-church` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/account/home-prefs` | GET, PUT | GET, PUT |
 | `/api/account/inquiries` | GET | GET |
@@ -136,8 +142,11 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/profile` | GET, PUT | GET, PUT |
 | `/api/account/public-address` | GET, PUT | GET, PUT |
 | `/api/account/public-address/web-page` | PUT | PUT |
+| `/api/account/reading-plans` | GET, POST | GET, POST |
+| `/api/account/reading-plans/[planId]` | PATCH, DELETE | PATCH, DELETE |
 | `/api/account/reminders` | POST | POST |
 | `/api/account/resources` | GET | GET |
+| `/api/account/saved-posts` | GET, PUT | GET, PUT |
 | `/api/account/serving` | GET | GET |
 | `/api/auth/[...all]` | GET, POST | — |
 | `/api/bible/books` | GET | — |
@@ -295,6 +304,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/inquiries/reports` | GET | — |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | — |
 | `/api/platform/ministers/reports` | GET | — |
+| `/api/platform/reading-plans` | GET | — |
+| `/api/platform/reading-plans/[planId]/decision` | POST | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
 | `/api/public/churches` | GET | — |
 | `/api/public/churches/[tenantId]` | GET | — |
@@ -312,6 +323,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/public/ministries/[tenantId]/profile/images/[field]` | GET | — |
 | `/api/qa/otp` | GET | — |
 | `/api/qa/sign-in` | GET, POST | — |
+| `/api/reading-plans` | GET | — |
+| `/api/reading-plans/[planId]` | GET | — |
 | `/api/vitals` | POST | — |
 | `/api/workspace-invitations/accept` | POST | — |
 | `/api/workspaces` | GET, POST | GET, POST |
@@ -674,6 +687,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/plan` | GET | GET |
 | `/api/workspaces/[tenantId]/profile` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/profile/images/[field]` | GET | GET |
+| `/api/workspaces/[tenantId]/reading-plans` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/reading-plans/[planId]` | PUT, PATCH, DELETE | PUT, PATCH, DELETE |
 | `/api/workspaces/[tenantId]/rights-requests` | GET, POST, PATCH | GET, POST, PATCH |
 | `/api/workspaces/[tenantId]/rights-requests/[requestId]/export` | POST | POST |
 | `/api/workspaces/[tenantId]/search` | GET | GET |
@@ -796,6 +811,8 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/giving/ministries/[tenantId]/standing` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/giving/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/giving/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/reading-plans` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/reading-plans/[planId]/decision` | POST | Platform staff and platform-scoped authorization |
 | `/api/public/churches` | GET | Public publication or intake contract |
 | `/api/public/churches/[tenantId]` | GET | Public publication or intake contract |
 | `/api/public/churches/map` | POST | Public publication or intake contract |
@@ -812,6 +829,8 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/public/ministries/[tenantId]/profile/images/[field]` | GET | Public publication or intake contract |
 | `/api/qa/otp` | GET | Synthetic preview or test-secret authorization |
 | `/api/qa/sign-in` | GET, POST | Synthetic preview or test-secret authorization |
+| `/api/reading-plans` | GET | Public approved reading plans; no session. [Integration cases](../../tests/integration/reading-plans.test.ts) |
+| `/api/reading-plans/[planId]` | GET | Public approved reading plan; no session. [Integration cases](../../tests/integration/reading-plans.test.ts) |
 | `/api/vitals` | POST | Anonymous speed reports (route pattern, device class, app version); off unless HARVEST_WEB_VITALS=enabled, same-origin rule and 8 kB limit |
 | `/api/workspace-invitations/accept` | POST | Recipient-bound invitation token |
 | `/api/workspaces/[tenantId]/assistant/conversations` | OPTIONS | CORS preflight follows the Origin and Allow policy |

@@ -60,7 +60,7 @@ export const destinationDefs: readonly DestinationDef[] = [
   ] },
   { id: "manage", label: "navManage", icon: LayoutGrid, sections: [
     { id: "finance", label: "navFinance", toolsFrom: "givingImport", pages: ["fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
-    { id: "products", label: "products", toolsFrom: "storeAccess", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
+    { id: "products", label: "products", toolsFrom: "storeAccess", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "readingPlans", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
     { id: "files", label: "navFiles", pages: ["files", "documents", "browser"] },
     { id: "automations", label: "navAutomations", pages: ["autoDm", "newsletterAutomations"] },
     { id: "reports", label: "reports", screen: "desktop", pages: ["crmReports"] },
