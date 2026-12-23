@@ -370,3 +370,23 @@ test("the phone's Back closes what is open, then leaves", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/home$`));
 });
 
+test("Escape pressed while the Settings pop-up closes does not leave focus behind the drawer", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Focus Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator('[data-builder-section="details"]').click();
+  await page.getByRole("link", { name: "Edit details" }).click();
+  await expect(page).toHaveURL(/settings=ministry/);
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await page.goBack();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  const panel = page.locator('[data-builder-panel="details"]');
+  await expect(panel).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
+
