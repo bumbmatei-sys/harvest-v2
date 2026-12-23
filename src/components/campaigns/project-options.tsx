@@ -11,7 +11,7 @@ import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { PhoneSheet as Sheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { useRequest } from "@/hooks/use-request";
 
 /**
@@ -22,7 +22,7 @@ import { useRequest } from "@/hooks/use-request";
 export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, teamEnabled, backHref, next = [] }: {
   tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; teamEnabled: boolean; backHref: string; /** "Next step" entries, shown first on a phone. */ next?: NextStepAction[];
 }) {
-  const n = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
+  const n = useTranslations("NextStep"), shell = useTranslations("ComponentsAppShell"), [stepping, setStepping] = useState<NextStepAction | null>(null);
   const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), request = useRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [step, setStep] = useState<"menu" | "status">("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   async function choose(next: "draft" | "active") {
@@ -36,11 +36,13 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
   return <>
     <ShellHeaderPortal><Button type="button" variant="ghost" size="icon" className="ms-auto size-11 rounded-full lg:size-9" aria-label={t("options")} data-project-options="" onClick={() => { setStep("menu"); setError(""); setOpen(true); }}><Ellipsis aria-hidden="true" /></Button></ShellHeaderPortal>
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent fit side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
-        <SheetHeader><SheetTitle>{step === "menu" ? t("options") : t("statusSheet")}</SheetTitle><SheetDescription className="sr-only">{t("options")}</SheetDescription></SheetHeader>
-        {step === "menu" ? <ItemGroup className="px-2">
-          {next.map((action) => !("href" in action) && <div key={action.label} role="listitem" className="lg:hidden"><Item size="sm" asChild><button type="button" className="min-h-11 w-full text-start" data-project-next={action.label} onClick={() => { setOpen(false); setStepping(action); }}>
-            <ItemContent><ItemTitle>{n(`actions.${action.label}`)}</ItemTitle></ItemContent><ItemActions><Plus className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>)}
+      <PhoneSheetContent title={step === "menu" ? t("options") : t("statusSheet")} closeLabel={shell("phoneBack")} className="overflow-y-auto" data-project-sheet="">
+        {step === "menu" && next.length > 0 && <section aria-label={n("button")} className="px-2 pb-2 lg:hidden">
+          <h3 className="px-3 pb-1 text-xs font-medium text-muted-foreground">{n("button")}</h3>
+          <ItemGroup>{next.map((action) => !("href" in action) && <div key={action.label} role="listitem"><Item size="sm" asChild><button type="button" className="min-h-11 w-full text-start" data-project-next={action.label} onClick={() => { setOpen(false); setStepping(action); }}>
+            <ItemContent><ItemTitle>{n(`actions.${action.label}`)}</ItemTitle></ItemContent><ItemActions><Plus className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>)}</ItemGroup>
+        </section>}
+        {step === "menu" ? <ItemGroup className="border-t px-2 pt-2">
           {canChangeStatus && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => setStep("status")}>
             <ItemContent><ItemTitle>{t("changeStatus")}</ItemTitle><ItemDescription>{c(`statuses.${status}`)}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
           {teamEnabled && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => { setOpen(false); openProjectTab("team"); }}>
@@ -51,7 +53,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           {(["draft", "active"] as const).map((value) => <Button key={value} type="button" variant={value === status ? "default" : "outline"} className="min-h-11 w-full" disabled={busy} aria-pressed={value === status} onClick={() => void choose(value)}>{c(`statuses.${value}`)}</Button>)}
         </div>}
-      </SheetContent>
+      </PhoneSheetContent>
     </Sheet>
     {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
   </>;

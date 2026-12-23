@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { CalendarPlus, Clock, DollarSign, Ellipsis, FolderOpen, PiggyBank, Plus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { QuickEvent } from "@/components/quick-create/quick-event";
 import { QuickFundraiser } from "@/components/quick-create/quick-fundraiser";
 import { InvitePerson } from "@/components/volunteers/invite-person";
@@ -25,7 +26,7 @@ const icons: Record<NextStepAction["kind"], LucideIcon> = { followUp: Clock, rem
 export function NextStepForm({ tenantId, action, onClose }: { tenantId: string; action: NextStepAction; onClose: () => void }) {
   const t = useTranslations("QuickCreate");
   if (action.kind === "followUp" || action.kind === "reminder") return <QuickTask kind={action.kind} tenantId={tenantId} person={action.kind === "followUp" ? action.person : undefined} what={action.what} how={action.kind === "followUp" ? action.how : undefined} onClose={onClose} />;
-  if (action.kind === "serve") return <InvitePerson tenantId={tenantId} person={action.person} email={action.email} link={action.link} pickProject={action.pickProject} onClose={onClose} />;
+  if (action.kind === "serve") return <InvitePerson tenantId={tenantId} contactId={action.contactId} initialProject={action.initialProject} person={action.person} email={action.email} link={action.link} pickProject={action.pickProject} onClose={onClose} />;
   if (action.kind === "gift") return <QuickGift tenantId={tenantId} person={action.person} onClose={onClose} />;
   if (action.kind === "event") return <QuickResume draftKey={quickKey(tenantId, "event", action.project)} title={t("eventTitle")} onClose={onClose}><QuickEvent tenantId={tenantId} canLinkProject={action.project !== undefined} project={action.project} onClose={onClose} /></QuickResume>;
   if (action.kind === "fundraiser") return <QuickResume draftKey={quickKey(tenantId, "fundraiser", action.project)} title={t("fundraiserTitle")} onClose={onClose}><QuickFundraiser tenantId={tenantId} project={action.project} onClose={onClose} /></QuickResume>;
@@ -54,11 +55,17 @@ export function NextStep({ tenantId, actions, className, phone }: { tenantId: st
   if (!actions.length) return null;
   const menu = (trigger: React.ReactNode, listed: NextStepAction[], more?: React.ReactNode) => <DropdownMenu>
     <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-56" sheetTitle={t("button")}><NextStepItems actions={listed} onPick={setOpen} />{more}</DropdownMenuContent>
+    <DropdownMenuContent align="end" className="w-56" sheetTitle={t("button")}>{more ? <DropdownMenuLabel>{t("button")}</DropdownMenuLabel> : null}<NextStepItems actions={listed} onPick={setOpen} />{more ? <><DropdownMenuSeparator />{more}</> : null}</DropdownMenuContent>
   </DropdownMenu>;
   return <>
     {menu(<Button type="button" variant="outline" className={cn("min-h-11", phone && "max-lg:hidden", className)} data-next-step=""><Plus aria-hidden="true" />{t("button")}</Button>, actions)}
     {phone && <ShellHeaderPortal><div className="ms-auto lg:hidden">{menu(<PhoneRoundButton label={t("button")} data-next-step=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>, phone.actions ?? actions, phone.more)}</div></ShellHeaderPortal>}
     {open && <NextStepForm tenantId={tenantId} action={open} onClose={() => setOpen(null)} />}
   </>;
+}
+
+/** Opens one step straight away, when another screen sent the person back here to finish it; closing clears the address. */
+export function OpenStep({ tenantId, action, after }: { tenantId: string; action: NextStepAction; after: string }) {
+  const router = useRouter(), [open, setOpen] = useState(true);
+  return open ? <NextStepForm tenantId={tenantId} action={action} onClose={() => { setOpen(false); router.replace(after, { scroll: false }); }} /> : null;
 }

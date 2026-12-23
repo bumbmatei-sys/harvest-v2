@@ -18544,6 +18544,7 @@
       "project": "Project",
       "newProject": "New project",
       "noTeams": "Add a team first",
+      "firstTeam": "Volunteers",
       "projectTeam": "{project} · {team}"
     }
   },
@@ -18594,7 +18595,6 @@
     "start": "Start the report",
     "none": "No report yet",
     "finishedOn": "Finished {date} by {name}",
-    "someone": "someone",
     "tasks": "Tasks done",
     "milestones": "Milestones reached",
     "events": "Events",
@@ -18612,6 +18612,8 @@
     "leaveTitle": "Leave without saving?",
     "leaveBody": "What you wrote has not been saved.",
     "stay": "Stay",
-    "leave": "Leave"
+    "leave": "Leave",
+    "finishedDate": "Finished {date}",
+    "more": "More"
   }
 }

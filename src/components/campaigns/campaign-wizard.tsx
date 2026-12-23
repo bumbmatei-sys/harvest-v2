@@ -23,6 +23,7 @@ import { BudgetStep } from "@/components/campaigns/budget-step";
 import { ConnectStep } from "@/components/campaigns/connect-step";
 import { ReviewStep } from "@/components/campaigns/review-step";
 import { startersFor, unticked } from "@/lib/campaign-starters";
+import { draftPersonKey } from "@/lib/serving-teams";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -149,7 +150,13 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
     const offered = startersFor(formRef.current.type, formRef.current.leaders.departments), left = unticked(offered, skipped, draftRef.current.taskRoom);
     const result = await request<{ campaignId: string }>(`${endpoint}/finish`, { method: "POST", body: { version: draftRef.current.version,
       starters: offered.map((item) => item.key).filter((key) => !left.includes(key)) } });
-    if (result.ok) { locked.current = true; router.push(`/workspaces/${tenantId}/campaigns/${result.data.campaignId}`); return; }
+    if (result.ok) {
+      locked.current = true;
+      // Started from a person: go back to them, with this project chosen.
+      const person = localStorage.getItem(draftPersonKey(initial.id));
+      localStorage.removeItem(draftPersonKey(initial.id));
+      router.push(person ? `/workspaces/${tenantId}/crm/people/${encodeURIComponent(person)}?add=${result.data.campaignId}` : `/workspaces/${tenantId}/campaigns/${result.data.campaignId}`); return;
+    }
     setFinishing(false);
     if (result.status === 409) { stale(); return; }
     if (result.status === 400 && typeof result.details?.issues === "string") {

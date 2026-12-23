@@ -38,7 +38,7 @@ import { ContactFields, ContactNotes } from "@/components/crm/contact-fields";
 import { StaleNotice } from "@/components/crm/stale-notice";
 import { initials } from "@/components/crm/format";
 import { MergeDialog } from "@/components/crm/merge-dialog";
-import { NextStep } from "@/components/next-step/next-step";
+import { NextStep, OpenStep } from "@/components/next-step/next-step";
 import type { NextStepAction } from "@/lib/next-step";
 import { servingPageLink } from "@/lib/site-address";
 import { returnPath } from "@/lib/next-step";
@@ -62,7 +62,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("pageTitle", { page: t("person") }) };
 }
 
-export default async function PersonPage({ params, searchParams }: { params: Promise<{ tenantId: string; contactId: string }>; searchParams?: Promise<{ from?: string }> }) {
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ tenantId: string; contactId: string }>; searchParams?: Promise<{ from?: string; /** A project just created for this person. */ add?: string }> }) {
   const t = await getTranslations("Crm");
   const old = await getTranslations("AppWorkspacesContactsPage");
   const labels = await getTranslations("ConsentLabels");
@@ -86,13 +86,14 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   // Phone (Harvest Mobile M4, prototype contactDetail): a centred profile, the Email, Call and Note buttons, then Overview, Activity and Consent
   // history as pill tabs over the same regions. Desktop keeps the side-by-side regions.
   const tabs = [{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }, { id: "consent", label: old("consentHistory") }, ...(giving ? [{ id: "giving", label: givingT("donor.tab") }] : [])];
+  const added = uuidInput.safeParse((await searchParams)?.add), addTo = added.success ? added.data : null;
   const person = { id: contact.id, label: contact.name };
   const steps: NextStepAction[] = [
             ...can(workspace.role, "tasks:write") ? [{ label: "followUp" as const, kind: "followUp" as const, person }] : [],
             ...fundraisingEnabled() && can(workspace.role, "giving:record") ? [{ label: "recordGift" as const, kind: "gift" as const, person }] : [],
   ];
   // Serving: the person joins a team (or a project's team) only when they accept the invitation.
-  const invite = { kind: "serve" as const, person: contact.name, email: value("email") ?? "", link: servingPageLink() };
+  const invite = { kind: "serve" as const, contactId: contact.id, person: contact.name, email: value("email") ?? "", link: servingPageLink() };
   const teamSteps: NextStepAction[] = can(workspace.role, "volunteers:manage") ? [
     { ...invite, label: "inviteToServe", pickProject: false },
     ...can(workspace.role, "campaigns:write") ? [{ ...invite, label: "addToProject" as const, pickProject: true }] : [],
@@ -122,6 +123,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       <PhoneContactActions email={value("email")} phone={value("phone")} note={can(workspace.role, "notes:write")} />
       <PersonPhoneActions tenantId={tenantId} person={{ id: contact.id, label: contact.name }} followUp={can(workspace.role, "tasks:write")} gift={fundraisingEnabled() && can(workspace.role, "giving:record")} />
       <RecordPhoneTabBar label={t("recordSections")} tabs={tabs} />
+      {addTo && teamSteps.length > 1 && <OpenStep tenantId={tenantId} after={`/workspaces/${tenantId}/crm/people/${contactId}`} action={{ ...invite, label: "addToProject", pickProject: true, initialProject: addTo }} />}
       {!writable && <Alert><AlertDescription>{t("viewOnlyRecord")}</AlertDescription></Alert>}
       <StaleNotice />
       <PossibleDuplicates items={contact.possibleDuplicates.map((item) => ({ id: item.id, name: item.name, href: `${list}/${item.id}`, hint: t("addedOn", { date: format.dateTime(item.createdAt, "date") }) }))} kind="person"

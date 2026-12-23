@@ -26,6 +26,15 @@ async function pictures(page: Page, name: string, widths = [390, 1440], focus?: 
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+/** An open menu fails axe by design (focus stays outside it), so it is only pictured, light and dark. */
+async function shoot(page: Page, name: string, width: number) {
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+    await page.screenshot({ path: `${shots}/${name}-${width}-${mode}.png`, animations: "disabled" });
+  }
+}
+
 test("the next step from a person, an event, a project, a form and a gift", async ({ page }) => {
   test.setTimeout(420_000);
   await mkdir(shots, { recursive: true });
@@ -50,7 +59,7 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await page.goto(`${root}/crm/people/${person}`);
   await pictures(page, "next-step-person", [1440]);
   await menu.click();
-  await page.screenshot({ path: `${shots}/next-step-menu-1440.png`, animations: "disabled" });
+  await shoot(page, "next-step-person-menu", 1440);
   await page.getByRole("menuitem", { name: "Schedule follow-up" }).click();
   await expect(sheet).toContainText("Synthetic Donor");
   await page.keyboard.press("Escape");
@@ -75,7 +84,7 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("[data-record-more]").click();
   await expect(page.getByRole("menuitem", { name: "Invite to serve" })).toBeVisible();
-  await page.screenshot({ path: `${shots}/next-step-person-menu-390.png`, animations: "disabled" });
+  await shoot(page, "next-step-person-menu", 390);
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -114,10 +123,11 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route("**/report", async (route) => { if (route.request().method() === "POST") await held; await route.continue(); });
   const words = report.getByLabel("What happened");
-  await report.getByRole("button", { name: "Save draft" }).click();
+  const more = report.locator("[data-report-more]"), choose = async (name: string) => { await more.first().click(); await page.getByRole("menuitem", { name }).click(); };
+  await choose("Save draft");
   await words.pressSequentially(" More came later.");
   release();
-  await expect(report.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  await expect(more.first()).toBeEnabled();
   await expect(words).toHaveValue("We met on the quay and many stayed to talk. More came later.");
   await page.unroute("**/report");
   await page.getByRole("link", { name: "Home" }).filter({ visible: true }).first().click();
@@ -131,7 +141,8 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await report.getByRole("button", { name: "Finish report" }).click();
   await expect(report.locator('[data-report-finished="1"]')).toContainText("We met on the quay");
   await pictures(page, "project-report-finished", [390, 1440]);
-  await report.getByRole("button", { name: "Reopen" }).click();
+  await expect(report.locator("[data-report-finished]")).not.toContainText("0 of 0");
+  await choose("Reopen");
   await expect(report.locator('[data-report-open="review"]')).toBeVisible();
   await pictures(page, "project-report-reopened", [390, 1440]);
 
@@ -168,18 +179,24 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await expect(sheet).toContainText("Synthetic Donor");
   await pictures(page, "next-step-gift-thanks", [390, 1440]);
   await page.keyboard.press("Escape");
+  // Nothing on the receipt runs past the phone's edge.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("[data-receipt-pdf]")).toBeVisible();
+  expect(await page.evaluate(() => [...document.querySelectorAll("[data-print-document] [data-slot=card]")].filter((card) => card.getBoundingClientRect().right > window.innerWidth).length)).toBe(0);
+  await pictures(page, "gift-receipt", [390]);
+  await page.setViewportSize({ width: 390, height: 844 });
   // On a phone only Download stays on the page; the next steps, Print and the footer are in the round menu.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("[data-receipt-pdf]")).toBeVisible();
   await expect(page.getByRole("button", { name: "Print" }).filter({ visible: true })).toHaveCount(0);
   await menu.click();
   await expect(page.getByRole("menuitem", { name: "Print" })).toBeVisible();
-  await page.screenshot({ path: `${shots}/next-step-gift-menu-390.png`, animations: "disabled" });
+  await shoot(page, "next-step-gift-menu", 390);
   await page.keyboard.press("Escape");
   await page.goto(`${root}/campaigns/${project}`);
   await page.locator("[data-project-options]").click();
   await expect(page.locator('[data-project-next="addEvent"]')).toBeVisible();
-  await page.screenshot({ path: `${shots}/next-step-project-menu-390.png`, animations: "disabled" });
+  await shoot(page, "next-step-project-menu", 390);
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${root}/giving/gifts/${gift}/receipt`);
@@ -188,4 +205,29 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await expect(page).toHaveURL(new RegExp(`people/${person}\\?from=`));
   await page.getByRole("link", { name: "Back", exact: true }).filter({ visible: true }).click();
   await expect(page).toHaveURL(new RegExp(`gifts/${gift}/receipt$`));
+
+  // "New project" keeps the person: after creating it, even from a reopened draft, you are back on adding them to its team.
+  await page.goto(`${root}/crm/people/${person}`);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Add to a project" }).click();
+  await sheet.getByLabel("Project").selectOption({ label: "New project" });
+  await sheet.getByRole("link", { name: "New project" }).click();
+  await page.getByRole("radio", { name: /^Conference/ }).click();
+  await expect(page).toHaveURL(/campaigns\/drafts\/[0-9a-f-]{36}$/);
+  const made = page.url().split("/").pop()!;
+  await page.goto(root);
+  let at = (await (await page.request.get(`${api}/campaigns/drafts/${made}`)).json() as { version: number }).version;
+  for (const [name, data] of [["basics", { name: "Person's new project" }], ["place", { country: "GB", cityRegion: "Lincoln", startDate: "2027-09-10", endDate: "2027-09-12", timeZone: "Europe/London", structure: "single" }]] as const) {
+    const saved = await page.request.patch(`${api}/campaigns/drafts/${made}`, { headers: { origin }, data: { version: at, step: name, data } });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    at = (await saved.json() as { version: number }).version;
+  }
+  await page.goto(`${root}/campaigns/drafts/${made}`);
+  await page.getByRole("button", { name: /Review/ }).first().click();
+  await page.getByRole("button", { name: /^Finish/ }).click();
+  await expect(page).toHaveURL(new RegExp(`people/${person}`));
+  await expect(sheet.getByLabel("Project").locator("option:checked")).toHaveText("Person's new project");
+  await sheet.getByLabel("Email").fill("synthetic-helper@example.invalid");
+  await sheet.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(sheet.locator("[data-invite-shared]")).toBeVisible();
 });

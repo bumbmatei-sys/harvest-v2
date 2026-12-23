@@ -5,7 +5,7 @@ export type NextStepAction = { label: NextStepLabel } & (
   | { kind: "reminder"; what?: string }
   | { kind: "gift"; person: { id: string; label: string } }
   | { kind: "event"; project?: { id: string; name: string } }
-  | { kind: "serve"; person: string; email: string; link: string; pickProject: boolean }
+  | { kind: "serve"; contactId: string; person: string; email: string; link: string; pickProject: boolean; initialProject?: string }
   | { kind: "fundraiser"; project?: { id: string; name: string } }
   | { kind: "volunteers" | "person"; href: string }
 );

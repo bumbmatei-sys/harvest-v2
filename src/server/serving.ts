@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { ServingTeam } from "../lib/serving-teams";
+import type { ServingChoices } from "../lib/serving-teams";
 import type { Database, Transaction } from "../db/client";
 import { users, volunteerInvitations, volunteerRoles, volunteerSlots, workspaceMembers, campaigns } from "../db/schema";
 import { message } from "../i18n/messages";
@@ -29,9 +29,9 @@ export const syntheticServingSink: ServingSender = async (mail) => {
 
 const DAYS = 14, DAILY_PER_MINISTRY = 50, DAILY_PER_ADDRESS = 3, SENDS = 4, DAY_MS = 86_400_000;
 const uuid = z.uuid();
-const inviteInput = z.strictObject({ roleId: uuid, email: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
+const inviteInput = z.strictObject({ roleId: uuid.optional(), /** A project's first team, made with the invitation: both or neither. */ newTeam: z.strictObject({ projectId: uuid, name: z.string().trim().min(1).max(120) }).optional(), email: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
   userId: z.string().min(1).max(128).optional(), slotIds: z.array(uuid).max(20).default([]) })
-  .refine((value) => (value.email === undefined) !== (value.userId === undefined));
+  .refine((value) => (value.email === undefined) !== (value.userId === undefined) && (value.roleId === undefined) !== (value.newTeam === undefined));
 const changeInput = z.strictObject({ action: z.enum(["resend", "withdraw"]), id: uuid });
 export const respondInput = z.strictObject({ id: uuid, action: z.enum(["accept", "decline", "block"]), adult: z.boolean().default(false) });
 export const servingChangeInput = z.discriminatedUnion("action", [
@@ -85,14 +85,27 @@ async function send(db: Database, mail: { email: string; token: string } | null,
   await Promise.resolve().then(() => sender({ to: mail.email, url: servingLink(mail.token) })).catch(() => undefined);
 }
 
+/** The team a project without one gets: its volunteers, under the name the leader chose. */
+async function firstTeam(tx: Transaction, tenantId: string, actor: string, team: { projectId: string; name: string }) {
+  const [project] = await tx.select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, team.projectId), isNull(campaigns.archivedAt)));
+  if (!project) throw missing();
+  const [existing] = await tx.select({ id: volunteerRoles.id }).from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.campaignId, project.id), eq(volunteerRoles.department, "volunteers")));
+  if (existing) return existing.id;
+  const [made] = await tx.insert(volunteerRoles).values({ tenantId, campaignId: project.id, department: "volunteers", name: team.name }).returning({ id: volunteerRoles.id });
+  await audit(tx, tenantId, actor, "volunteers.role", made.id);
+  return made.id;
+}
+
 export async function inviteToServe(db: Database, actor: string, workspace: string, raw: unknown, sender: ServingSender = syntheticServingSink) {
   const token = randomBytes(32).toString("base64url");
   // The ministry's daily limit is counted before the write's transaction opens (it uses its own connection), and only for a leader.
   const ministry = await leading(db, actor, workspace, async (_tx, tenantId) => tenantId);
   const input = inviteInput.parse(raw);
+  if (input.newTeam) await withTenant(db, actor, uuid.parse(workspace), "campaigns:write", async () => true);
   if ((await charge(db, "serving-invitation-ministry:", ministry, DAILY_PER_MINISTRY)).limited) throw new AccessError(429, message("Errors.servingInviteLimited"));
   const created = await asLeader(db, actor, workspace, async (tx, tenantId) => {
-    const [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.id, input.roleId)));
+    const roleId = input.roleId ?? await firstTeam(tx, tenantId, actor, input.newTeam!);
+    const [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.id, roleId)));
     if (!role || role.archived) throw missing();
     let email = input.email;
     const invitedMemberId = input.userId ?? null;
@@ -164,13 +177,15 @@ export function listServingInvitations(db: Database, actor: string, workspace: s
   });
 }
 
-/** The teams a leader can invite someone to, with a project's team named by its project. One whose project they may not read is left out. */
-export function listServingTeams(db: Database, actor: string, workspace: string): Promise<ServingTeam[]> {
+/** The teams a leader can invite someone to and every open project. A team whose project they may not read is left out. */
+export function listServingTeams(db: Database, actor: string, workspace: string): Promise<ServingChoices> {
   return leading(db, actor, workspace, async (tx, tenantId) => {
-    const rows = await tx.select({ roleId: volunteerRoles.id, name: volunteerRoles.name, projectId: volunteerRoles.campaignId, project: campaigns.name, gone: campaigns.archivedAt })
-      .from(volunteerRoles).leftJoin(campaigns, and(eq(campaigns.tenantId, volunteerRoles.tenantId), eq(campaigns.id, volunteerRoles.campaignId)))
-      .where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.archived, false))).orderBy(asc(campaigns.name), asc(volunteerRoles.name));
-    return rows.filter((row) => !row.projectId || (row.project !== null && !row.gone)).map(({ roleId, name, projectId, project }) => ({ roleId, name, projectId, project }));
+    const projects = await tx.select({ id: campaigns.id, name: campaigns.name }).from(campaigns)
+      .where(and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt))).orderBy(asc(campaigns.name), asc(campaigns.id)).limit(500);
+    const named = new Map(projects.map((project) => [project.id, project.name]));
+    const teams = await tx.select({ roleId: volunteerRoles.id, name: volunteerRoles.name, projectId: volunteerRoles.campaignId }).from(volunteerRoles)
+      .where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.archived, false))).orderBy(asc(volunteerRoles.name), asc(volunteerRoles.id));
+    return { projects, teams: teams.filter((row) => !row.projectId || named.has(row.projectId)).map((row) => ({ ...row, project: row.projectId ? named.get(row.projectId)! : null })) };
   });
 }
 

@@ -370,9 +370,15 @@ it("gives an accepted invitation the role on a project's team, and names the pro
   const role = (await f.admin.query("select id from volunteer_roles where campaign_id=$1", [project])).rows[0].id;
   const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email }, sender);
   expect((await servingMine(f.db, person.id)).invitations).toEqual([expect.objectContaining({ id, team: "Synthetic outreach · Volunteers" })]);
-  expect(await listServingTeams(f.db, owner, tenant)).toEqual(expect.arrayContaining([
-    { roleId: team, name: "Welcome team", projectId: null, project: null }, { roleId: role, name: "Volunteers", projectId: project, project: "Synthetic outreach" },
-  ]));
+  const bare = (await createCampaign(f.db, owner, tenant, { name: "Synthetic bare project", type: "local_outreach" }, randomUUID())).id;
+  const choices = await listServingTeams(f.db, owner, tenant);
+  expect(choices.projects.map((row) => row.id)).toEqual(expect.arrayContaining([project, bare]));
+  expect(choices.teams).toEqual(expect.arrayContaining([{ roleId: team, name: "Welcome team", projectId: null, project: null }, { roleId: role, name: "Volunteers", projectId: project, project: "Synthetic outreach" }]));
+  // A project without a team gets its first one with the invitation, or neither.
+  await expect(inviteToServe(f.db, owner, tenant, { newTeam: { projectId: bare, name: "Helpers" }, userId: "nobody" }, sender)).rejects.toMatchObject(missing);
+  expect((await f.admin.query("select 1 from volunteer_roles where campaign_id=$1", [bare])).rows).toEqual([]);
+  await inviteToServe(f.db, owner, tenant, { newTeam: { projectId: bare, name: "Helpers" }, email: person.email }, sender);
+  expect((await f.admin.query("select name, department from volunteer_roles where campaign_id=$1", [bare])).rows).toEqual([{ name: "Helpers", department: "volunteers" }]);
   await expect(listServingTeams(f.db, member, tenant)).rejects.toMatchObject(missing);
   await accept(person.id, id);
   expect((await servingMine(f.db, person.id)).ministries[0].teams).toEqual([{ roleId: role, name: "Synthetic outreach · Volunteers" }]);
