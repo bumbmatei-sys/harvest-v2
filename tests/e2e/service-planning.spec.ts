@@ -28,7 +28,7 @@ async function shoot(page: Page, name: string, prepare?: () => Promise<void>, to
   }
   await page.setViewportSize({ width: 390, height: 844 });
 }
-const parts = [["Song", "Great is the light", "5"], ["Reading", "Isaiah 9", "5"], ["Message", "The light has come", "25"], ["Prayer", "For our town", "5"]] as const;
+const parts = [["Song", "Great is the light", "5"], ["Other", "Welcome", "5"], ["Reading", "Isaiah 9", "5"], ["Message", "The light has come", "25"], ["Prayer", "For our town", "5"]] as const;
 
 test("Services: plan an order, move parts, keep it as a saved order and start the next from it", async ({ page }) => {
   test.setTimeout(900_000);
@@ -38,14 +38,19 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
   page.on("console", (message) => { if (message.type() === "error" && !/Failed to load resource/.test(message.text())) errors.push(message.text()); });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, `services-${randomUUID()}@example.invalid`);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Pastor Grace", locale: null, cityRegion: null } })).ok()).toBe(true);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Hope Church", audience: "church" } })).json()).tenantId as string;
 
   await page.goto(`/workspaces/${tenant}/services`);
   await expect(page.getByText("No services yet")).toBeVisible();
   await page.locator("[data-service-new]").locator("visible=true").click();
   const drawer = page.locator("[data-service-new-drawer]");
+  // The start is already a Sunday at ten; only a missing name or time stops Create.
+  await expect(drawer.getByLabel("Starts")).toHaveValue(/T10:00$/);
+  await drawer.getByLabel("Name").fill("");
   await drawer.getByRole("button", { name: "Create", exact: true }).click();
   await expect(drawer.getByRole("alert")).toHaveText("Give it a name and a start time.");
+  await drawer.getByLabel("Name").fill("Sunday service");
   await drawer.getByLabel("Starts").fill("2027-01-10T09:00");
   await drawer.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/services/[0-9a-f-]+$`));
@@ -63,29 +68,34 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
     await part.getByRole("button", { name: "Add to the service" }).click();
     await expect(part).toHaveCount(0);
   }
-  const times = page.locator("[data-service-part-time]");
-  await expect(times).toHaveText([/9:00/, /9:05/, /9:10/, /9:35/]);
-  await expect(page.locator("[data-service-span]")).toContainText(/Ends 9:40/);
-  await expect.poll(titles).toEqual(parts.map(([, title]) => title));
+  const times = page.locator("[data-service-part-time]"), natural = parts.map(([, title]) => title);
+  await expect(times).toHaveText([/9:00/, /9:05/, /9:10/, /9:15/, /9:40/]);
+  await expect(page.locator("[data-service-span]")).toContainText(/Ends 9:45/);
+  await expect.poll(titles).toEqual(natural);
 
-  // Move up from the part's drawer: every time after it follows. Then remove, and undo.
-  await page.locator("[data-service-part]").nth(2).getByRole("button").first().click();
+  // Move up from the part's drawer: every time after it follows. Down again, then remove, and undo.
+  const openRow = (index: number) => page.locator("[data-service-part]").nth(index).getByRole("button").first().click();
+  await openRow(3);
   await part.getByRole("button", { name: "Move up" }).click();
-  await expect(times).toHaveText([/9:00/, /9:05/, /9:30/, /9:35/]);
-  await expect.poll(titles).toEqual(["Great is the light", "The light has come", "Isaiah 9", "For our town"]);
-  await page.locator("[data-service-part]").nth(3).getByRole("button").first().click();
-  await part.getByRole("button", { name: "Remove part" }).click();
-  await expect(page.locator("[data-service-part]")).toHaveCount(3);
-  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(times).toHaveText([/9:00/, /9:05/, /9:10/, /9:35/, /9:40/]);
+  await openRow(2);
+  await part.getByRole("button", { name: "Move down" }).click();
+  await expect.poll(titles).toEqual(natural);
+  await openRow(4);
+  await part.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.locator("[data-service-part]")).toHaveCount(4);
-  await expect.poll(async () => (await titles()).length).toBe(4);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("[data-service-part]")).toHaveCount(5);
+  await expect.poll(titles).toEqual(natural);
   // The handle moves it too, from the keyboard.
   const handle = page.getByRole("button", { name: "Drag Great is the light to reorder" });
-  await handle.focus();
-  await page.keyboard.press("Space"); await page.waitForTimeout(200);
-  await page.keyboard.press("ArrowDown"); await page.waitForTimeout(200);
-  await page.keyboard.press("Space");
-  await expect.poll(async () => (await titles())[0]).toBe("The light has come");
+  for (const [arrow, first] of [["ArrowDown", "Welcome"], ["ArrowUp", "Great is the light"]] as const) {
+    await handle.focus();
+    await page.keyboard.press("Space"); await page.waitForTimeout(200);
+    await page.keyboard.press(arrow); await page.waitForTimeout(200);
+    await page.keyboard.press("Space");
+    await expect.poll(async () => (await titles())[0]).toBe(first);
+  }
   await shoot(page, "order");
   const openPart = async () => { await page.locator("[data-service-part]").nth(1).getByRole("button").first().click(); await expect(part).toBeVisible(); };
   await shoot(page, "part-drawer", openPart, "[data-service-part-drawer]");
@@ -115,7 +125,7 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
   await page.locator("[data-service-order]").click();
   await drawer.getByLabel("Starts").fill("2027-01-17T09:00");
   await drawer.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(page.locator("[data-service-part]")).toHaveCount(4);
+  await expect(page.locator("[data-service-part]")).toHaveCount(5);
   await page.goto(`/workspaces/${tenant}/services`);
   await expect(page.locator("[data-service-row]")).toHaveCount(1);
   await shoot(page, "services");

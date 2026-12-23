@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRequest } from "@/hooks/use-request";
 import { partTimes } from "@/lib/service-order";
-import { fromZonedInput } from "@/lib/zoned-input";
+import { fromZonedInput, toZonedInput } from "@/lib/zoned-input";
 import type { ServiceList } from "@/server/services";
 import { useServiceTime } from "./service-time";
 
@@ -38,7 +38,18 @@ export function ServicesHome({ tenantId, ministry, list }: { tenantId: string; m
   const last = next ?? list.past[0];
   const starts = fromZonedInput(when, time.zone);
 
-  function open(order?: string) { setError(""); setTitle(last?.title ?? t("defaultTitle")); setWhen(""); setFrom(order ? `order:${order}` : last ? `service:${last.id}` : "empty"); setAdding(true); }
+  /** The next Sunday with no service yet, at the last service's time (10:00 before there is one): Create works with one tap. */
+  function nextFree() {
+    const at = last ? toZonedInput(last.startsAt, time.zone).slice(11) : "10:00";
+    const taken = new Set(list.coming.map((item) => toZonedInput(item.startsAt, time.zone).slice(0, 10)));
+    const now = toZonedInput(new Date().toISOString(), time.zone), day = new Date(`${now.slice(0, 10)}T12:00:00Z`);
+    for (let tries = 0; tries < 370; tries++, day.setUTCDate(day.getUTCDate() + 1)) {
+      const date = day.toISOString().slice(0, 10);
+      if (day.getUTCDay() === 0 && !taken.has(date) && `${date}T${at}` > now) return `${date}T${at}`;
+    }
+    return "";
+  }
+  function open(order?: string) { setError(""); setTitle(last?.title ?? t("defaultTitle")); setWhen(nextFree()); setFrom(order ? `order:${order}` : last ? `service:${last.id}` : "empty"); setAdding(true); }
   async function create() {
     if (!title.trim() || !starts) { setError(t("needTitleAndTime")); return; }
     setBusy(true); setError("");
@@ -108,11 +119,11 @@ export function ServicesHome({ tenantId, ministry, list }: { tenantId: string; m
         <form className={"flex flex-col gap-4 " + builderFields} onSubmit={(event) => { event.preventDefault(); if (!busy) void create(); }}>
           <Label className="flex flex-col items-stretch gap-2">{t("name")}<Input value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} /></Label>
           <Label className="flex flex-col items-stretch gap-2">{t("starts")}<Input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} /></Label>
-          {(last || list.orders.length > 0) && <BuilderChoices id="service-from" label={t("startFrom")} value={from} onChange={setFrom} options={[
+          {(last || list.orders.length > 0) && <div className="flex flex-col gap-2"><span aria-hidden="true" className="text-sm font-medium">{t("startFrom")}</span><BuilderChoices id="service-from" label={t("startFrom")} value={from} onChange={setFrom} options={[
             { value: "empty", label: t("fromEmpty") },
             ...(last ? [{ value: `service:${last.id}`, label: t("fromLast"), hint: last.title }] : []),
             ...list.orders.map((order) => ({ value: `order:${order.id}`, label: order.name, hint: t("parts", { count: order.parts }) })),
-          ]} />}
+          ]} /></div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" data-round="" className={builderMainButton} disabled={busy}>{t("create")}</Button>
         </form>

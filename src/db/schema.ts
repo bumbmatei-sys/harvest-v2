@@ -5527,6 +5527,7 @@ export const volunteerSlots = pgTable("volunteer_slots", {
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }),
   index("volunteer_slot_date").on(t.tenantId, t.serviceDate, t.id),
+  check("volunteer_slot_one_parent", sql`num_nonnulls(${t.eventId}, ${t.serviceId}) <= 1`),
   check("volunteer_slot_details", sql`length(btrim(${t.title})) between 1 and 120 and ${t.needed} between 1 and 500 and ${t.endsAt} > ${t.startsAt}`),
 ]);
 
@@ -6298,7 +6299,6 @@ export const services = pgTable("services", {
   version: integer("version").notNull().default(1),
   sharedAt: timestamp("shared_at", { withTimezone: true }),
   sharedVersion: integer("shared_version"),
-  shared: jsonb("shared"),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -6321,11 +6321,13 @@ export const serviceParts = pgTable("service_parts", {
   songKey: text("song_key"),
   note: text("note").notNull().default(""),
   noteShared: boolean("note_shared").notNull().default(false),
+  fileId: uuid("file_id"), fileShared: boolean("file_shared").notNull().default(true),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("set null"),
   index("service_parts_order").on(t.tenantId, t.serviceId, t.position),
+  foreignKey({ columns: [t.tenantId, t.fileId], foreignColumns: [files.tenantId, files.id] }).onDelete("set null"),
   check("service_part_kind", sql`${t.kind} in ('song','reading','message','prayer','other')`),
   check("service_part_details", sql`length(btrim(${t.title})) between 1 and 120 and ${t.minutes} between 0 and 600 and length(${t.who}) <= 120 and (${t.songKey} is null or length(${t.songKey}) between 1 and 8) and length(${t.note}) <= 2000 and ${t.position} >= 0`),
 ]);

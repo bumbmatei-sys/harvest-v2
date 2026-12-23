@@ -11,7 +11,6 @@ CREATE TABLE "services" (
 	"version" integer DEFAULT 1 NOT NULL,
 	"shared_at" timestamp with time zone,
 	"shared_version" integer,
-	"shared" jsonb,
 	"created_by" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -32,6 +31,9 @@ CREATE TABLE "service_parts" (
 	"song_key" text,
 	"note" text DEFAULT '' NOT NULL,
 	"note_shared" boolean DEFAULT false NOT NULL,
+	-- A file on a part keeps its own permission; "Team can see this" is on for a file unless switched off.
+	"file_id" uuid,
+	"file_shared" boolean DEFAULT true NOT NULL,
 	CONSTRAINT "service_parts_tenant_id_id_pk" PRIMARY KEY("tenant_id","id"),
 	CONSTRAINT "service_part_kind" CHECK ("service_parts"."kind" in ('song','reading','message','prayer','other')),
 	CONSTRAINT "service_part_details" CHECK (length(btrim("service_parts"."title")) between 1 and 120 and "service_parts"."minutes" between 0 and 600 and length("service_parts"."who") <= 120 and ("service_parts"."song_key" is null or length("service_parts"."song_key") between 1 and 8) and length("service_parts"."note") <= 2000 and "service_parts"."position" >= 0)
@@ -55,11 +57,14 @@ ALTER TABLE "service_parts" ADD CONSTRAINT "service_parts_tenant_id_service_id_s
 ALTER TABLE "service_parts" ADD CONSTRAINT "service_parts_tenant_id_role_id_volunteer_roles_tenant_id_id_fk" FOREIGN KEY ("tenant_id","role_id") REFERENCES "public"."volunteer_roles"("tenant_id","id") ON DELETE SET NULL ("role_id");--> statement-breakpoint
 ALTER TABLE "service_orders" ADD CONSTRAINT "service_orders_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "service_orders" ADD CONSTRAINT "service_orders_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "service_parts" ADD CONSTRAINT "service_parts_tenant_id_file_id_files_tenant_id_id_fk" FOREIGN KEY ("tenant_id","file_id") REFERENCES "public"."files"("tenant_id","id") ON DELETE SET NULL ("file_id");--> statement-breakpoint
 CREATE INDEX "services_starts" ON "services" USING btree ("tenant_id","starts_at","id");--> statement-breakpoint
 CREATE INDEX "service_parts_order" ON "service_parts" USING btree ("tenant_id","service_id","position");--> statement-breakpoint
 CREATE INDEX "service_orders_name" ON "service_orders" USING btree ("tenant_id","name");--> statement-breakpoint
 ALTER TABLE "volunteer_slots" ADD COLUMN "service_id" uuid;--> statement-breakpoint
 ALTER TABLE "volunteer_slots" ADD CONSTRAINT "volunteer_slots_tenant_id_service_id_services_tenant_id_id_fk" FOREIGN KEY ("tenant_id","service_id") REFERENCES "public"."services"("tenant_id","id") ON DELETE SET NULL ("service_id");--> statement-breakpoint
+-- A shift belongs to an event or to a service, not both.
+ALTER TABLE "volunteer_slots" ADD CONSTRAINT "volunteer_slot_one_parent" CHECK (num_nonnulls("event_id","service_id") <= 1);--> statement-breakpoint
 CREATE INDEX "volunteer_slot_service" ON "volunteer_slots" USING btree ("tenant_id","service_id") WHERE "volunteer_slots"."service_id" is not null;--> statement-breakpoint
 ALTER TABLE "volunteer_assignments" ADD COLUMN "confirmed_at" timestamp with time zone;--> statement-breakpoint
 DO $$

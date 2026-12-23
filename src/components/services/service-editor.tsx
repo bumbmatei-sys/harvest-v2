@@ -38,14 +38,14 @@ const stored = (draft: Draft) => ({ title: draft.title, startsAt: draft.startsAt
 function PartRow({ part, time, onOpen }: { part: Part; time: string; onOpen: () => void }) {
   const t = useTranslations("Services");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: part.key });
-  const detail = [part.who, part.songKey ? t("inKey", { key: part.songKey }) : ""].filter(Boolean).join(", ");
+  // The title has the line to itself; minutes, who and key are under it.
+  const detail = [t("minutes", { count: part.minutes }), part.who, part.songKey ? t("inKey", { key: part.songKey }) : ""].filter(Boolean).join(", ");
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-service-part=""
     className={cn("flex min-h-16 items-center gap-2 border-b border-[var(--hv-row-line)] bg-card ps-3 last:border-b-0", isDragging && "relative z-10 shadow-lg")}>
     <button type="button" onClick={onOpen} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <span className="w-[4.5rem] shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-muted-foreground" data-service-part-time="">{time}</span>
       <AppTile app={partLook[part.kind]} className="size-9" />
-      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{part.title}</span>{detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}</span>
-      <span className="shrink-0 text-xs text-muted-foreground">{t("minutes", { count: part.minutes })}</span>
+      <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[15px] font-medium break-words">{part.title}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span>
     </button>
     <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("drag", { title: part.title })} className="flex size-11 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>
   </li>;
@@ -153,12 +153,15 @@ export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; 
           {editing.part.kind === "song" && <Label className="flex flex-col items-stretch gap-2">{t("songKey")}<Input value={editing.part.songKey ?? ""} maxLength={8} onChange={(event) => change({ songKey: event.target.value })} /></Label>}
           <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={3} className="min-h-24 resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
           <Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>
-          {!editing.fresh && <div className="flex flex-col">
-            <button type="button" className={cn(phoneSheetOption, "disabled:opacity-40")} disabled={position <= 0} onClick={() => { move(position, position - 1); setEditing(null); }}><ArrowUp aria-hidden="true" />{t("moveUp")}</button>
-            <button type="button" className={cn(phoneSheetOption, "disabled:opacity-40")} disabled={position === draft.parts.length - 1} onClick={() => { move(position, position + 1); setEditing(null); }}><ArrowDown aria-hidden="true" />{t("moveDown")}</button>
-            <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => remove(editing.part)}><Trash2 aria-hidden="true" />{t("removePart")}</button>
-          </div>}
-          <Button type="submit" data-round="" className={builderMainButton} disabled={!editing.part.title.trim()}>{editing.fresh ? t("addToService") : t("done")}</Button>
+          {/* Stays in view however long the drawer is. */}
+          <div className="sticky bottom-0 -mb-2 flex flex-col gap-2 bg-[var(--hv-sheet)] pt-2 pb-2">
+            {!editing.fresh && <div className="grid grid-cols-3 gap-2" data-service-part-actions="">
+              <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => { move(position, position - 1); setEditing(null); }}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
+              <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position === draft.parts.length - 1} onClick={() => { move(position, position + 1); setEditing(null); }}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
+              <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2 text-destructive" onClick={() => remove(editing.part)}><Trash2 aria-hidden="true" />{t("removePart")}</Button>
+            </div>}
+            <Button type="submit" data-round="" className={builderMainButton} disabled={!editing.part.title.trim()}>{editing.fresh ? t("addToService") : t("done")}</Button>
+          </div>
         </form>
       </PhoneSheetContent>}
     </PhoneSheet>
