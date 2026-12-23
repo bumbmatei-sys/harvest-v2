@@ -86,6 +86,18 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(main).toHaveCSS("border-top-left-radius", "9999px");
     await picture(page, "1-person", width);
     if (width === 390) await level(page);
+    // Opting out leaves nothing of the look behind.
+    const plain = await dialog().getByLabel(/Email address/).evaluate((node) => {
+      const drawer = node.closest('[role="dialog"]')!, read = () => [getComputedStyle(node, "::placeholder").color, getComputedStyle(node).backgroundColor, getComputedStyle(node).borderTopLeftRadius];
+      (node as HTMLElement).style.transition = "none";
+      drawer.setAttribute("data-form-plain", "");
+      const optedOut = read();
+      drawer.removeAttribute("data-form-plain"); drawer.removeAttribute("data-form-look");
+      const without = read();
+      drawer.setAttribute("data-form-look", ""); (node as HTMLElement).style.transition = "";
+      return { optedOut, without };
+    });
+    expect(plain.optedOut).toEqual(plain.without);
     // One ring per chip, 44px on a phone; in forced colours every button keeps an outline.
     const chip = dialog().locator('[data-slot="toggle-group-item"]').first();
     expect(await chip.evaluate((node) => getComputedStyle(node, "::before").display)).toBe("none");

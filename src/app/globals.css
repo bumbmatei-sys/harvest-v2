@@ -465,28 +465,28 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-form-look] { --form-field: color-mix(in srgb, var(--foreground) 6%, transparent); --form-line: color-mix(in srgb, var(--foreground) 22%, transparent); }
 :is([data-theme="dark"], .dark) [data-form-look] { --form-field: color-mix(in srgb, var(--foreground) 12%, transparent); }
 [data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], .sr-only, [data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), textarea:not([data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), select:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]),
-  [data-slot="select-trigger"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), button[role="combobox"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-slot="input-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-form-row], [data-date-field]) { border-radius: 12px; background-color: var(--form-field); }
+  [data-slot="select-trigger"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), button[role="combobox"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-slot="input-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-form-row]:not([data-form-plain], [data-form-plain] *), [data-date-field]:not([data-form-plain], [data-form-plain] *)) { border-radius: 12px; background-color: var(--form-field); }
 [data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], .sr-only, [data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), textarea:not([data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), select:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]),
   [data-slot="select-trigger"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), button[role="combobox"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp])):not(:focus-visible, :focus, [aria-invalid="true"]) { border-color: transparent; box-shadow: none; }
 [data-form-look] [data-slot="input-group"]:not(:focus-within, :has([aria-invalid="true"]), [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { border-color: transparent; box-shadow: none; }
 [data-form-look] [data-slot="input-group-control"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { background-color: transparent; }
-[data-form-look] :is([data-form-row], [data-date-field]):not(:focus-visible, [aria-invalid="true"]) { border-color: transparent; box-shadow: none; }
+[data-form-look] :is([data-form-row], [data-date-field]):not(:focus-visible, [aria-invalid="true"], [data-form-plain], [data-form-plain] *) { border-color: transparent; box-shadow: none; }
 /* Placeholders stay readable on the fill (4.5:1 in every palette, checked in form-look.spec.ts). */
-[data-form-look] :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--foreground) 45%, var(--muted-foreground)); }
+[data-form-look] :is(input, textarea):not([data-form-plain], [data-form-plain] *)::placeholder { color: color-mix(in srgb, var(--foreground) 45%, var(--muted-foreground)); }
 @media (max-width: 1023.98px) {
   [data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], .sr-only, [data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), textarea:not([data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), select:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]),
-  [data-slot="select-trigger"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), button[role="combobox"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-slot="input-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-form-row], [data-date-field]) { min-height: 48px; font-size: 16px; }
+  [data-slot="select-trigger"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), button[role="combobox"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-slot="input-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-form-row]:not([data-form-plain], [data-form-plain] *), [data-date-field]:not([data-form-plain], [data-form-plain] *)) { min-height: 48px; font-size: 16px; }
   [data-form-look] textarea:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { min-height: 96px; }
 }
 
 /* Choices: one soft card of rows with a check, not a box around each. The radios stay radios (keys, names, state). */
 [data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]):has(> label [role="radio"]) { display: flex; flex-direction: column; align-items: stretch; gap: 0; overflow: hidden; border-radius: 12px; background-color: var(--form-field); }
 [data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) > label:has([role="radio"]) { display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 14px; }
-[data-form-look] [data-slot="radio-group"] > label:first-of-type { border-top-left-radius: 12px; border-top-right-radius: 12px; }
-[data-form-look] [data-slot="radio-group"] > label:last-of-type { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) > label:first-of-type { border-top-left-radius: 12px; border-top-right-radius: 12px; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) > label:last-of-type { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
 [data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) > label:has([role="radio"]) + label:has([role="radio"]) { border-top: 1px solid var(--form-line); }
-[data-form-look] [data-slot="radio-group"] > label:has([role="radio"]:focus-visible) { background-color: color-mix(in oklab, var(--foreground) 9%, transparent); box-shadow: none; outline: none; }
-[data-form-look] [data-slot="radio-group"] [role="radio"]:focus-visible { box-shadow: none; outline: none; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) > label:has([role="radio"]:focus-visible) { background-color: color-mix(in oklab, var(--foreground) 9%, transparent); box-shadow: none; outline: none; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) [role="radio"]:focus-visible { box-shadow: none; outline: none; }
 [data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) > label [role="radio"] { order: 2; align-self: center; margin-block: 0; margin-inline-start: auto; border: 0; background: transparent; box-shadow: none; }
 [data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) > label [role="radio"] > * { display: none; }
 /* The check. The radios' own larger tap area also uses ::after, so it is taken back into the flow. */
@@ -522,7 +522,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 }
 
 /* A long name in a choice ends with "…", never half a letter. */
-[data-form-look] select { text-overflow: ellipsis; }
+[data-form-look] select:not([data-form-plain], [data-form-plain] *) { text-overflow: ellipsis; }
 
 /* One main button in drawers and dialogs, as the mockup draws it: black on light, near-white on dark. The page
    builder's drawers keep the blue the founder approved for that screen; data-accent-action keeps any other. */
@@ -532,10 +532,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-form-look] :is([data-button][type="submit"], [data-button].w-full[data-variant="default"], [data-button][data-form-button].w-full, [data-button][data-slot="dialog-close"], [data-slot="dialog-footer"] [data-button], [data-slot="sheet-footer"] [data-button]):not([data-size^="icon"], [role="combobox"], [data-variant="link"], [data-variant="ghost"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { min-height: 48px; }
 }
 @media (forced-colors: active) {
-  [data-form-look] :is(input, textarea, select, [data-slot="select-trigger"], [data-slot="input-group"], button[role="combobox"], [data-slot="radio-group"], [data-slot="toggle-group-item"], [data-slot="alert"], [data-form-row], [data-date-field]) { border: 1px solid CanvasText; }
-  [data-form-look] [data-slot="toggle-group-item"][data-state="on"] { outline: 2px solid Highlight; }
-  [data-form-look] [data-button]:not([data-variant="link"]) { border: 1px solid ButtonText; }
-  [data-form-look] :is(input, textarea)::placeholder { color: GrayText; }
+  [data-form-look] :is(input, textarea, select, [data-slot="select-trigger"], [data-slot="input-group"], button[role="combobox"], [data-slot="radio-group"], [data-slot="toggle-group-item"], [data-slot="alert"], [data-form-row]:not([data-form-plain], [data-form-plain] *), [data-date-field]:not([data-form-plain], [data-form-plain] *)) { border: 1px solid CanvasText; }
+  [data-form-look] [data-slot="toggle-group-item"][data-state="on"]:not([data-form-plain], [data-form-plain] *) { outline: 2px solid Highlight; }
+  [data-form-look] [data-button]:not([data-variant="link"]):not([data-form-plain], [data-form-plain] *) { border: 1px solid ButtonText; }
+  [data-form-look] :is(input, textarea):not([data-form-plain], [data-form-plain] *)::placeholder { color: GrayText; }
 }
 
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
