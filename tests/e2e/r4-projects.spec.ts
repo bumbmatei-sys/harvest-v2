@@ -47,10 +47,10 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
     await expect(main.locator(`[data-campaign-card="${name}"]`)).toContainText(/\d+% complete/);
     await expect(main.locator(`[data-campaign-card="${name}"] [data-slot="progress"]`)).toBeVisible();
   }
-  const chips = main.getByRole("navigation", { name: "Show campaigns" });
+  const chips = main.getByRole("navigation", { name: "Show projects" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Active"]);
   await expect(chips.getByRole("link", { name: "Completed" })).toBeVisible();
-  await expect(main.locator("[data-phone-count]")).toHaveText("2 campaigns");
+  await expect(main.locator("[data-phone-count]")).toHaveText("2 projects");
   await audit(page, "projects");
   await cards.first().getByRole("link").click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]+$/);

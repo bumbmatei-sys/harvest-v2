@@ -113,7 +113,7 @@ export const createKindApp: Record<string, string> = {
   article: "website", linkInBio: "website", course: "courses", digitalProduct: "store", community: "communities",
 };
 /** The app whose tile colour a search result wears. */
-export const recordKindApp: Record<string, string> = { person: "people", organization: "people", task: "tasks", doc: "docs", file: "files" };
+export const recordKindApp: Record<string, string> = { person: "people", organization: "people", task: "tasks", doc: "docs", file: "files", project: "projects", event: "events", deal: "people", form: "forms" };
 
 /**
  * The Create sheet's first ten rows, in the navigation reference's order, with the reference's icon each; every row's tile colour is its app's (`createKindApp` into the one app-colour map above). `label` names the sheet's own wording where it differs from the sidebar menu (Project is the campaign kind; Expense stands alone).
