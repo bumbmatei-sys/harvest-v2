@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/file-manager/page.tsx and app/dashboard/(auth)/apps/file-manager/components/file-manager.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useBackLayer } from "@/hooks/use-back-layer";
 import { useRemembered } from "@/hooks/use-remembered";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -182,6 +183,8 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
     else if (nav && (nav.path.length > 1 || (marked && nav.path.length === 1))) setNav({ source: nav.source, path: nav.path.slice(0, -1) });
     else home();
   };
+  // Inside a folder, browser or Android Back goes one level up, like the button.
+  useBackLayer({ open: nav !== null, onOpenChange: (next) => { if (!next) up(); } });
 
   // Phone list header (founder rule, 5 Dec 2026): PhoneListHead puts the search with the sources and round upload buttons on its row, then the Recent
   // and All files pills (with the source chips when a drive is connected), then the count.

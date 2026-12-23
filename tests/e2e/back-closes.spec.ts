@@ -74,3 +74,124 @@ test("a list comes back as it was left, and the old Appearance address opens Set
   await expect(page).toHaveURL(/settings=appearance/);
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+async function ministry(page: import("@playwright/test").Page, label: string) {
+  await signIn(page, `${label}-${randomUUID()}@example.invalid`);
+  const response = await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Back Church", audience: "church" } });
+  expect(response.ok()).toBe(true);
+  return `/workspaces/${((await response.json()) as { tenantId: string }).tenantId}`;
+}
+
+for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+  test(`Settings: Back closes it a level at a time, then leaves; no way of opening or closing traps it (${width})`, async ({ page }) => {
+    test.setTimeout(420_000);
+    await page.setViewportSize({ width, height });
+    const root = await ministry(page, `settings-back-${width}`), phone = width < 768;
+    const popup = page.getByRole("dialog", { name: "Settings", exact: true });
+    const at = (path: string) => expect(page).toHaveURL(new RegExp(`${root}/${path}$`));
+    const fromMenu = async () => {
+      await page.getByRole("button", { name: "Account menu", exact: true }).click();
+      await (phone ? page.getByRole("button", { name: /^Settings/ }) : page.getByRole("menuitem", { name: "Settings", exact: true })).click();
+    };
+    const openings: [string, () => Promise<unknown>][] = [
+      ["account menu", fromMenu],
+      ["address", () => page.goto(`${root}/home?settings=${phone ? "home" : "profile"}`)],
+      ["a section", () => page.goto(`${root}/home?settings=appearance`)],
+      ["/settings", () => page.goto(`${root}/settings`)],
+      ["/appearance", () => page.goto(`${root}/appearance`)],
+    ];
+    // The list sits under a section on a phone, so a section takes one step more there.
+    const deep = (name: string) => phone && !["account menu", "address"].includes(name);
+    for (const [name, open] of openings) {
+      for (const close of ["x", "Escape", "Back"] as const) {
+        await test.step(`${name} closed by ${close}`, async () => {
+          await page.goto(`${root}/campaigns`);
+          await page.goto(`${root}/home`);
+          await open();
+          await expect(popup).toBeVisible();
+          if (close === "Back") {
+            await page.goBack();
+            if (deep(name)) {
+              await expect(page).toHaveURL(/settings=home/);
+              await page.goBack();
+            }
+          } else if (close === "Escape") await page.keyboard.press("Escape");
+          else await popup.getByRole("button", { name: /^Close/ }).first().click();
+          await expect(popup).toHaveCount(0);
+          await at("home");
+          await page.goBack();
+          // An address typed over Home is its own visit, so Home is passed twice there.
+          if (name !== "account menu") {
+            await at("home");
+            await page.goBack();
+          }
+          await at("campaigns");
+        });
+      }
+    }
+    // Section, list, closed, then away.
+    await page.goto(`${root}/campaigns`);
+    await page.goto(`${root}/home`);
+    await fromMenu();
+    await expect(popup).toBeVisible();
+    await (phone ? popup.getByRole("button", { name: /^Security and devices/ }) : popup.getByRole("button", { name: "Security and devices", exact: true })).click();
+    await expect(page).toHaveURL(/settings=security/);
+    await page.goBack();
+    if (phone) {
+      await expect(page).toHaveURL(/settings=home/);
+      await page.goBack();
+    }
+    await expect(popup).toHaveCount(0);
+    await at("home");
+    await page.goBack();
+    await at("campaigns");
+  });
+}
+
+test("a phone Create form asks before Back drops what was typed, and Back closes the app grid", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const root = await ministry(page, "create-back");
+  await page.goto(`${root}/campaigns`);
+  await page.goto(`${root}/home`);
+  const question = page.getByRole("alertdialog", { name: "Discard your changes?" });
+  for (const [kind, form, field] of [["note", "note", "#qn-title"], ["task", "task", "input[name=title]"]] as const) {
+    await page.locator("[data-phone-create]").click();
+    await page.locator(`[data-create-kind="${kind}"]`).first().click();
+    const sheet = page.locator(`[data-quick-create="${form}"]`);
+    await sheet.locator(field).fill("Synthetic words");
+    await page.goBack();
+    await expect(question).toBeVisible();
+    await question.getByRole("button", { name: "Keep editing" }).click();
+    await expect(sheet.locator(field)).toHaveValue("Synthetic words");
+    await page.goBack();
+    await expect(question).toBeVisible();
+    await question.getByRole("button", { name: "Discard" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`${root}/home$`));
+  }
+  const grid = page.locator("[data-app-grid]");
+  await page.locator("[data-app-tools]").click();
+  await expect(grid).toBeVisible();
+  await page.goBack();
+  await expect(grid).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${root}/home$`));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/campaigns$/);
+});
+
+test("after a reload on a closed sheet's entry, the first Back still leaves", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const root = await ministry(page, "reload-back");
+  await page.goto(`${root}/campaigns`);
+  await page.goto(`${root}/home`);
+  await page.locator("[data-app-tools]").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-app-grid]")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("[data-app-tools]")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/campaigns$/);
+});

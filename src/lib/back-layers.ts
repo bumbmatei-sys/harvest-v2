@@ -26,6 +26,8 @@ export function createBackLayers(history: HistoryLike, url: () => string) {
       here = { layer: layer.id, url: url() };
       return () => { const at = layers.indexOf(layer); if (at >= 0) layers.splice(at, 1); };
     },
+    /** True while the current entry is one left behind by a layer that has closed: going back over entries has to count it. */
+    onStaleEntry() { const current = idOf(history.state); return !!current && !alive(current); },
     pop(state: unknown) {
       const from = here;
       here = { layer: idOf(state), url: url() };

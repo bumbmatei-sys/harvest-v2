@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item tables16 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the transaction table's layout (entry with a muted reference line, category badge, date, signed amount on the right, an edit action) on Harvest's DataTable, without TanStack Table. Local changes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -51,7 +52,7 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
   const api = `/api/workspaces/${tenantId}/giving/ledger`;
   const [filters, setFilters] = useState<LedgerFilters>({});
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
-  const [query, setQuery] = useState(""), [currency, setCurrency] = useState<string | null>(null);
+  const [query, setQuery] = useRemembered<string>("search", ""), [currency, setCurrency] = useState<string | null>(null);
   const [open, setOpen] = useState<LedgerEntry | null>(null), [editing, setEditing] = useState<LedgerEntry | null>(null), [voiding, setVoiding] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [unfolded, setUnfolded] = useState(true);
   const seq = useRef(0), search = useRef("");
