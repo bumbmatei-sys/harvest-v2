@@ -79,6 +79,8 @@ test("planner: cards with real network marks, approve and decline in place, week
   const held = phone.getByTestId("planner-card").nth(1);
   await expect(held).toContainText("Waiting for you");
   await check(page, "planner-phone", 390);
+  const write = (await page.getByTestId("planner-write").boundingBox())!;
+  expect([Math.round(write.width), Math.round(write.height)]).toEqual([56, 56]);
   await held.getByRole("button", { name: "Approve" }).click();
   await expect(held).toContainText("Scheduled");
   await expect(held.getByRole("button", { name: "Approve" })).toHaveCount(0);

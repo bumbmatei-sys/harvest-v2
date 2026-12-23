@@ -107,8 +107,10 @@ export function PhoneComposer(props: PhoneComposerProps) {
     <header className="flex min-h-14 shrink-0 items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))]">
       <Button asChild variant="secondary" size="icon-responsive" className="rounded-full"><Link href={`/workspaces/${tenantId}/social/planner`} prefetch={false} aria-label={t("close")}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" /></Link></Button>
       {/* "New post" and More at the far right; a wrapper margin, since the phone shell hides the h1 visually and any plain spacer just before it. */}
-      <div className="ml-auto flex items-center gap-2">
-        <h1 className="text-sm text-muted-foreground">{props.editing ? t("editPost") : t("newPost")}</h1>
+      {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
+      <h1 className="sr-only">{props.editing ? t("editPost") : t("newPost")}</h1>
+      <div aria-hidden="true" data-composer-title="" className="min-w-0 flex-1 text-center"><div className="truncate text-base font-semibold">{props.editing ? t("editPost") : t("newPost")}</div></div>
+      <div className="flex items-center gap-2">
         <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
           <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" className="rounded-full" aria-label={t("more")}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
