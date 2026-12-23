@@ -4,6 +4,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { unifiedNavOn } from "./helpers/unified-nav";
+import { BRAND_THEMES } from "../../src/lib/theme-registry";
 
 // The gliding glass selection (founder, 22 Dec 2026): it lies under the chosen item of the bottom bar and of a switcher, follows the choice, adds no
 // layout jump, and with reduced motion nothing is drawn. Screenshots and the clip go to R4_SHOTS (default audit-shots/), never committed.
@@ -175,6 +176,28 @@ test("buttons keep their focus ring with motion on: dialog buttons and both halv
   await expect(page.locator("[data-phone-tabs][data-glass-on]")).toBeAttached({ timeout: 60_000 });
   await tabTo(chosen);
   await expect.poll(ring, { message: "chosen bar item" }).toMatch(/0px 0px 0px 3px/);
+  // And that ring stands out from the pill in every theme, light and dark (the ring is drawn solid, the pill is a gradient: the worst stop counts).
+  for (const theme of BRAND_THEMES) for (const mode of ["light", "dark"] as const) {
+    const worst = await chosen.evaluate((node, [brand, value]) => {
+      const root = document.documentElement;
+      root.dataset.brandTheme = brand; root.dataset.theme = value; root.classList.toggle("dark", value === "dark");
+      node.style.transition = "none";
+      const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const light = (color: string) => {
+        paint.clearRect(0, 0, 1, 1); paint.fillStyle = color; paint.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => { const c = n / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const probe = document.body.appendChild(document.createElement("div"));
+      probe.style.backgroundImage = "var(--hv-dock-active)";
+      const stops = getComputedStyle(probe).backgroundImage.match(/(?:rgba?|color|oklab|oklch)\([^()]*\)/g)!;
+      probe.remove();
+      const colour = /((?:rgba?|color|oklab|oklch)\([^()]*\)) 0px 0px 0px 3px/.exec(getComputedStyle(node).boxShadow)![1];
+      const ringLight = light(colour);
+      return Math.min(...stops.map((stop) => { const pill = light(stop); return (Math.max(pill, ringLight) + 0.05) / (Math.min(pill, ringLight) + 0.05); }));
+    }, [theme, mode] as const);
+    expect(worst, `${theme} ${mode}`).toBeGreaterThanOrEqual(3);
+  }
   // The bell is a button of its own; the avatar half is the button.
   for (const half of [halves.nth(0), halves.nth(1)]) {
     await tabTo(half);

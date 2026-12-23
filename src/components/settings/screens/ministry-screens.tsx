@@ -305,7 +305,7 @@ const noPage: Bio = { publicOrigin: "", handle: "", handleLocked: false, status:
 export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryShell; onOpen: (key: string) => void }) {
   const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
-  const [preview, setPreview] = useState(false), [bio, setBio] = useState<Bio | "error" | null>(ministry.linkInBio ? null : "error"), [handle, setHandle] = useState(""), [check, setCheck] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean } | null>(null);
+  const [preview, setPreview] = useState(false), [bio, setBio] = useState<Bio | "error" | null>(ministry.linkInBio ? null : "error"), [handle, setHandle] = useState(""), [check, setCheck] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean; failed?: boolean } | null>(null);
   const endpoint = `/api/workspaces/${ministry.tenantId}/link-in-bio`, bioRef = useRef<Bio | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), typedRef = useRef("");
   useEffect(() => {
     if (!ministry.linkInBio) return;
@@ -344,8 +344,8 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
       setCheck({ value: next, problem: null, checking: true });
       const result = await request<{ problem: HandleProblem | "taken" | null }>(`${endpoint}/handle?handle=${encodeURIComponent(next)}`, { method: "GET" });
       if (typedRef.current !== next) return;
-      // A check that did not answer confirms nothing (also the one cut off by leaving the page), so nothing is sent.
-      if (!result.ok) { setCheck(null); return; }
+      // A check that did not answer confirms nothing (also the one cut off by leaving the page), so nothing is sent, and the person is told.
+      if (!result.ok) { setCheck({ value: next, problem: null, checking: false, failed: true }); return; }
       const found = result.data.problem;
       setCheck({ value: next, problem: found, checking: false });
       // Only an address shown as available is ever sent (it changes a public address), and at once, so leaving right after cannot lose it.
@@ -366,10 +366,11 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
     {bio !== "error" && <FieldCard title={t("handleGroup")}>
       <CardField label={t("handle")}>{(id) => <div className="flex items-center gap-1 text-[17px]"><AtSign aria-hidden="true" className="size-[17px] shrink-0" style={{ color: "var(--st-muted)" }} />
         <Input id={id} dir="ltr" autoCapitalize="off" autoComplete="off" spellCheck={false} maxLength={30} value={handle} disabled={locked} aria-describedby="ministry-handle-status" onChange={(event) => typed(event.target.value)} onBlur={handleSave.flush} /></div>}</CardField>
-      <div className="px-4 pb-2 pt-1"><p id="ministry-handle-status" role="status" className="text-xs" style={{ color: shown?.problem ? "var(--st-red)" : "var(--st-muted)" }}>
-        {locked ? problems("handleLocked") : shown?.problem ? problems(`problems.${shown.problem}`) : shown?.checking ? problems("handleChecking") : shown ? problems("handleAvailable") : t("handleHint")}</p></div>
+      <div className="px-4 pb-2 pt-1"><p id="ministry-handle-status" role="status" className="text-xs" style={{ color: shown?.problem || shown?.failed ? "var(--st-red)" : "var(--st-muted)" }}>
+        {locked ? problems("handleLocked") : shown?.problem ? problems(`problems.${shown.problem}`) : shown?.checking ? problems("handleChecking") : shown?.failed ? t("handleUnchecked") : shown ? problems("handleAvailable") : t("handleHint")}</p>
+        {!locked && shown?.failed && <Button type="button" variant="outline" className="mt-1 min-h-11" onClick={() => typed(handle)}>{t("retry")}</Button>}</div>
       <div className="st-linkbox"><span data-testid="public-address" data-full-address={address}>{address.replace(/^https?:\/\//, "")}</span>
-        <button type="button" className="st-round" aria-label={t("copyAddress")} disabled={!handle || bio === noPage} onClick={() => { void navigator.clipboard.writeText(address).then(() => notify.success(t("copied")), () => notify.error(t("copyFailed"))); }}><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
+        <button type="button" className="st-round" aria-label={t("copyAddress")} disabled={!handle || handle !== bio.handle} onClick={() => { void navigator.clipboard.writeText(address).then(() => notify.success(t("copied")), () => notify.error(t("copyFailed"))); }}><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
     </FieldCard>}
     <SettingsList groups={[
       { id: "page", label: t("publicPage"), rows: [

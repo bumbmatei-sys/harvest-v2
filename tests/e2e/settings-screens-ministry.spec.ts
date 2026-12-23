@@ -125,6 +125,30 @@ for (const leave of ["reload", "back"] as const) test(`public identity: ${leave 
   expect(await stored()).toBe(confirmed);
 });
 
+test("public identity: a failed availability check says so, sends nothing and keeps Copy off until it can be checked", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await open(page, tenant, "ministry/public");
+  const handle = content(page).getByLabel("Handle", { exact: true }), status = content(page).getByRole("status").filter({ hasText: "Couldn't check this address, so it isn't saved." });
+  const copy = content(page).getByRole("button", { name: /^Copy/ }), retry = content(page).getByRole("button", { name: "Try again" });
+  await expect(handle).toBeEnabled();
+  await page.route("**/link-in-bio/handle?*", (route) => route.fulfill({ status: 500, json: { error: "down" } }));
+  let sent = 0;
+  page.on("request", (request) => { if (request.method() === "PUT" && request.url().includes("/link-in-bio")) sent++; });
+  const next = `down-${Date.now().toString(36)}`.slice(0, 30);
+  await handle.fill(next);
+  await expect(status).toBeVisible();
+  await expect(copy).toBeDisabled();
+  expect(sent).toBe(0);
+  expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.unroute("**/link-in-bio/handle?*");
+  await retry.click();
+  await expect(content(page).getByRole("status").filter({ hasText: "Available." })).toBeVisible();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json()).handle).toBe(next);
+  await expect(copy).toBeEnabled();
+  await expect(retry).toBeHidden();
+});
+
 // The other fields save through the same autosave: text typed just before leaving is stored.
 for (const leave of ["reload", "back"] as const) test(`ministry profile: a description typed just before ${leave === "reload" ? "reloading" : "going back"} is saved`, async ({ page }) => {
   const tenant = await ministry(page);

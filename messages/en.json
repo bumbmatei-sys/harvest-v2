@@ -6821,6 +6821,7 @@
       "handleGroup": "Ministry handle",
       "handle": "Handle",
       "handleHint": "3–30 characters · Letters, numbers and hyphens",
+      "handleUnchecked": "Couldn't check this address, so it isn't saved.",
       "copyAddress": "Copy public address",
       "copied": "Copied",
       "copyFailed": "Could not copy the address",

@@ -13,3 +13,6 @@
 - The height a bottom sheet keeps while open now gives way to the room the keyboard leaves (`--sheet-room`, set in `ui/sheet-swipe.ts`), so a short drawer's title, close and button stay on screen and it returns to the same size afterwards.
 - Tasks, Fundraising, personal Learning and personal Communities use the shared `EmptyState` first-time form (drawing, title, button). Tasks has no drawing of its own and uses the list drawing. Empty titles carry no full stop.
 - Newsletter > Sign-up forms has the same phone head as Automations (search, more, round add, count). Desktop is unchanged.
+
+- The focus ring on the chosen bottom-bar item uses the pill's text colour (`--hv-dock-active-fg`), so it reads at 3:1 or more on the pill in every theme.
+- Ministry public identity: a handle whose availability check fails says it is not saved, offers Try again, and Copy stays off until the shown address is the stored one.

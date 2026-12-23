@@ -426,6 +426,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-glass-on] > [data-dock-chosen] { background-image: none !important; }
 /* Never the keyboard ring, which is a box-shadow. */
 [data-glass-on] > [data-dock-chosen]:not(:focus-visible) { box-shadow: none !important; }
+/* The ring on the chosen bar item takes the pill's own text colour: the theme's ring colour is too close to the pill (3:1 needed, dark above all). */
+[data-phone-tabs] > [data-dock-chosen]:focus-visible { --tw-ring-color: var(--hv-dock-active-fg); }
 /* In dark the material would lift the bar and the round + to grey: keep the lit edge and the gliding selection, and the mockup's near-black fill. */
 :is([data-theme="dark"], .dark) [data-glass-rim] .lg-glass { background-color: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 [data-glass-on][data-glass-on] :is([aria-current]:not([aria-current="false"]), [data-state="on"]) [data-glass-target] { background: transparent !important; box-shadow: none !important; }
