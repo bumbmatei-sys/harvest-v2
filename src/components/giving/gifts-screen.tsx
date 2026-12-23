@@ -65,7 +65,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     return [fund, entry.campaignId ? campaignNames.get(entry.campaignId) : null, entry.note].filter(Boolean).join(" · ") || t("general");
   }, [campaignNames, fundraisingTitles, t]);
   const campaignName = useCallback((entry: LedgerEntry) => (entry.campaignId && campaignNames.get(entry.campaignId)) || null, [campaignNames]);
-  const title = useCallback((entry: LedgerEntry) => l(`kinds.${entry.kind as "gift"}`), [l]);
+  const title = useCallback((entry: LedgerEntry) => entry.kind === "gift" && entry.donorName !== undefined ? entry.donorName ?? t("anonymous") : l(`kinds.${entry.kind as "gift"}`), [l, t]);
   const general = (entry: LedgerEntry) => entry.kind === "gift" && entry.fundraisingId === null && states.get(entry.id) === "recorded";
   const receiptHref = (entry: LedgerEntry) => `/workspaces/${tenantId}/giving/gifts/${entry.id}/receipt`;
   const fundraisingHref = (entry: LedgerEntry) => `/workspaces/${tenantId}/giving/fundraising/${entry.fundraisingId}`;

@@ -15787,6 +15787,7 @@
     "cancel": "Cancel"
   },
   "ManualGiving": {
+    "anonymous": "Anonymous",
     "showList": "Show",
     "chipAll": "All",
     "chipRecent": "Recent",
@@ -17362,6 +17363,7 @@
     "more": "More",
     "project": "Project",
     "noProjects": "Create a project to track its money.",
+    "noProjectsTitle": "No projects yet",
     "fundsRaised": "Funds raised",
     "expenses": "Expenses",
     "plannedBudget": "Planned budget",

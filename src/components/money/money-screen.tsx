@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Download, Ellipsis, Plus } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
@@ -208,10 +209,8 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
           </div>
         </> : <p className="my-3 text-xs text-[var(--money-muted)]">{t("restricted")}</p>}
         </div>
-      </div> : <div className="space-y-3 py-6">
-        <p className="text-[var(--money-muted)]">{t("noProjects")}</p>
-        {canCreate && <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>}
-      </div>}
+      </div> : <EmptyState illustration="emptyGiving" title={t("noProjectsTitle")} description={t("noProjects")} headingLevel={2}
+        action={canCreate ? <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button> : undefined} />}
         </TabsContent>)}
       </Tabs>
     </main>

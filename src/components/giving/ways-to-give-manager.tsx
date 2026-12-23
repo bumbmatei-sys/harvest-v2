@@ -142,7 +142,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
       <CardContent className="lg:px-0">
         {methods.length > 0 && shown.length === 0 ? <div className="py-4"><EmptyState icon={Search} title={t("noMatches")} size="compact" headingLevel={2}
           action={<Button variant="outline" className="min-h-11 lg:min-h-9" onClick={() => { setQuery(""); setShow("all"); }}>{t("resetFilters")}</Button>} /></div>
-        : methods.length === 0 ? <EmptyState illustration="emptyGiving" title={t("emptyTitle")} description={t("emptyDescription")} size="compact" headingLevel={2} /> : (
+        : methods.length === 0 ? <EmptyState illustration="emptyGiving" title={t("emptyTitle")} description={t("emptyDescription")} size="compact" headingLevel={2} action={<div className="lg:hidden">{add}</div>} /> : (
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0 lg:rounded-xl lg:border lg:bg-card lg:px-3" aria-label={t("title")} data-giving-list>
           {shown.map((method) => {
             const index = methods.indexOf(method);

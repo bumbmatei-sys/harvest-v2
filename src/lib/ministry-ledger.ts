@@ -4,6 +4,8 @@ import { z } from "zod";
 export type LedgerType = "income" | "expense";
 export type LedgerEntry = {
   id: string;
+  /** A gift's giver (null: anonymous), only for a reader of donors. */
+  donorName?: string | null;
   type: LedgerType;
   kind: "gift" | "reversal" | "expense";
   date: string;
