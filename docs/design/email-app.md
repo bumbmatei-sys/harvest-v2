@@ -45,3 +45,22 @@ Found in review of the demo build; each must be fixed and tested before the real
 - A connection lost during Send can lead to the message being sent twice: a new review gives a new idempotency key. One key must follow the message.
 - Reply must honour Reply-To.
 - Reply all must leave out the mailbox's own address, which needs the provider to give it.
+
+## Hand-over (23 Dec 2026): what is left, and where
+
+**Built, in review:** #896 (list and conversation), #904 (reply, reply all, forward, new mail, undo), #913 (the founder-approved look, archive and trash with undo, With files, person match). Stacked in that order; `docs/design/reference/email/` on `claude/drawings-179802410014543` is the drawing to follow. Work continues on `claude/email-actions`, on top of #913. Nothing on screen may do nothing: an action is added when its function works.
+
+**Left, in this order** (none started):
+
+| What | Where | Notes |
+| --- | --- | --- |
+| Signature | `mail-composer.tsx`; port and fake under `src/server/office-provider/` | The provider has signatures. Storing our own needs a migration (ask the orchestrator for the number). Shown above the quoted text. |
+| Download attachment | `mail-message.tsx` (file cards); a new office action | The fake keeps file names and sizes only, so it needs demo content. The drawing shows a download icon. Then preview and Save to Files. |
+| Add to People | `mail-thread.tsx` (`PersonMatch` is where the chip is) | POST to the contacts route with the sender's name and address; follow the CRM's consent rules, record no consent. |
+| Make a task | `mail-thread.tsx` chips; `src/components/crm/tasks/task-dialog.tsx` | The task form needs `initial` title and body and a custom trigger; the mail page must pass members and the user id (only with `tasks:write`). Prefill the subject and a link `…/mail?thread=<ref>`, never the message text. The subject is then stored in the task, by the person's choice: say so to the senior reviewer. |
+| Send later | composer (clock in the tool pill), folders (a "Send later" folder with its count) | `sendAt` already works in the fake with `cancelSend`; a list of waiting messages is missing. |
+| Labels, move to spam, select several, keyboard shortcuts, several mailboxes | list, folders sheet, side list | `updateThread` already takes `folderRef` (inbox, archive, trash, spam). The provider allows one folder or label per conversation. |
+| Photos from People | `mail-avatar.tsx` | Only where the CRM has a photo. |
+| Official Outlook mark | `src/components/office/provider-logo.tsx` | The Gmail mark is the Simple Icons outline; Simple Icons has no Outlook mark, so ours is a simplified drawing. |
+
+The demo mailbox sends only under `next dev` and in tests. Run the mail e2e on both: `office-mail-screen` adapts to the server it runs on. Before a real mailbox: the list above under "Before a real mailbox is switched on".
