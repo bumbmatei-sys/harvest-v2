@@ -47,7 +47,6 @@ import {
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -379,35 +378,9 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         <div className="lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card">
         <DataTable label={t("listLabel")} columns={columns} rows={tableRows} bordered={false}
           className="[&_td:first-child]:ps-4 [&_td:last-child]:pe-4 [&_th:first-child]:ps-4 [&_th:last-child]:pe-4 [&_thead_tr]:bg-muted/50 [&_thead_tr]:hover:bg-muted/50 [&_th]:text-muted-foreground [&_thead_tr]:border-t lg:[&_thead_tr]:border-t-0"
-          empty={!phoneList && (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  {hasFilters ? <Search /> : <HandCoins />}
-                </EmptyMedia>
-                <EmptyTitle>{hasFilters ? t("noMatches") : t("empty")}</EmptyTitle>
-                <EmptyDescription>
-                  {hasFilters
-                    ? t("noMatchesDescription")
-                    : canManage ? t("emptyDescription") : null}
-                </EmptyDescription>
-              </EmptyHeader>
-              {hasFilters && (
-                <EmptyContent>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-lg:min-h-11"
-                    onClick={() => {
-                      setQuery("");
-                      setStatusFilter([]);
-                    }}
-                  >
-                    {t("resetFilters")}
-                  </Button>
-                </EmptyContent>
-              )}
-            </Empty>)
+          empty={!phoneList && (hasFilters
+            ? <EmptyState icon={Search} title={t("noMatches")} description={t("noMatchesDescription")} size="compact" action={<Button variant="outline" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button>} />
+            : <EmptyState illustration="emptyGiving" title={t("empty")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} />)
           } />
         </div>
       </CardContent>

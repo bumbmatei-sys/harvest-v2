@@ -1,0 +1,7 @@
+# Fix round 6a (shared)
+
+No new visual pieces: existing shared components only.
+
+- `ui/sheet.tsx`: from 1024px every bottom sheet is a centred dialog (the rule #848 gave the phone-nav sheet), so campaign project options, team and overview sheets no longer stretch across the screen. A caller's own `lg:` classes still win.
+- Empty screens use the shared `EmptyState`: Projects (phone and desktop, list drawing), Fundraising on desktop (giving drawing). "Add task" on the empty Tasks page is the main button.
+- "More actions" doubled at load: the second one is React's hidden streaming holder, never drawn or tappable; the test now waits for one before tapping.

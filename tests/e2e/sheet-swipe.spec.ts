@@ -201,6 +201,8 @@ test("on a small phone search and filters stay at 80%, and a long short-menu scr
   await page.getByRole("banner").getByRole("button", { name: "Search" }).tap();
   expect(Math.round((await still(sheet)).height)).toBe(512);
   await page.goto(`/workspaces/${workspace.tenantId}/crm/people`);
+  // While the page streams in, a second copy waits in React's hidden holder for a moment (never drawn, never tappable): tap once there is only the one.
+  await expect(page.locator("[data-phone-more]")).toHaveCount(1);
   await page.locator("[data-phone-more]").tap();
   expect((await still(sheet)).height).toBeLessThanOrEqual(512);
 });

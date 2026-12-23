@@ -1,0 +1,24 @@
+import { expect, test } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+
+// A tool used for the first time shows its drawing and one main button (founder, 23 Dec 2026).
+test("Projects (phone and desktop), Fundraising (desktop) and Tasks show a drawing or a main button when empty", async ({ page }) => {
+  test.setTimeout(400_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const empty = page.locator('[data-slot="empty"]').filter({ visible: true });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/workspaces/${tenant}/campaigns`);
+    await expect(empty, `projects ${width}`).toHaveCount(1);
+    await expect(empty.locator('svg[data-illustration="emptyList"]'), `projects ${width}`).toBeVisible();
+    await expect(empty.getByRole("link", { name: "New campaign" }), `projects ${width}`).toBeVisible();
+  }
+  await page.goto(`/workspaces/${tenant}/giving/fundraising`);
+  await expect(empty).toHaveCount(1);
+  await expect(empty.locator('svg[data-illustration="emptyGiving"]')).toBeVisible();
+  await expect(empty.getByRole("button")).toHaveCount(1);
+  // "Add task" on the empty Tasks page is the main button, like the others.
+  await page.goto(`/workspaces/${tenant}/crm/tasks`);
+  await expect(empty.getByRole("button", { name: "Add task" })).toHaveAttribute("data-variant", "default");
+});

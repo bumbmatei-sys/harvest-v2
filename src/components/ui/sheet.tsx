@@ -58,6 +58,9 @@ const sheetSideClasses = {
     "inset-x-0 bottom-0 h-auto max-h-[85dvh] overflow-y-auto rounded-t-xl border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
 } as const
 
+/** From 1024px nothing opens as a drawer (founder, 23 Dec 2026): a bottom sheet is a centred dialog. Position and size only; a caller's own `lg:` classes win. */
+const desktopDialog = "lg:inset-x-auto lg:top-1/2 lg:bottom-auto lg:left-1/2 lg:h-auto lg:max-h-[85dvh] lg:w-[calc(100%-4rem)] lg:max-w-md lg:-translate-x-1/2 lg:-translate-y-1/2 lg:overflow-y-auto lg:rounded-[20px] lg:border lg:data-[state=closed]:slide-out-to-bottom-4 lg:data-[state=open]:slide-in-from-bottom-4 lg:data-[state=closed]:fade-out-0 lg:data-[state=open]:fade-in-0"
+
 function SheetContent({
   className,
   children,
@@ -121,7 +124,8 @@ function SheetContent({
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-popover shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
           sheetSideClasses[side],
-          // Phones and tablets only: a bottom sheet on a desktop keeps its own size.
+          bottom && desktopDialog,
+          // The 80% heights below are for phones and tablets.
           bottom && (fit ? "max-lg:max-h-[80dvh]" : "max-lg:h-[80dvh] max-lg:max-h-[80dvh]"),
           bottom && "overscroll-contain",
           className
@@ -141,7 +145,7 @@ function SheetContent({
         }}
       >
         {side === "bottom" && showHandle && (
-          <div data-slot="sheet-handle" aria-hidden="true" className="mx-auto -mb-2 mt-2 h-1.5 w-12 shrink-0 rounded-full bg-border" />
+          <div data-slot="sheet-handle" aria-hidden="true" className="mx-auto -mb-2 mt-2 h-1.5 w-12 shrink-0 rounded-full bg-border lg:hidden" />
         )}
         {children}
         {showCloseButton && (
