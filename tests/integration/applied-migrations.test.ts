@@ -1,10 +1,14 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { compareMigrations, matches } from "../../scripts/applied-migrations";
+import { compareMigrations, matches, statementTimeouts } from "../../scripts/applied-migrations";
 import { migrationCount, testDatabase } from "../database";
 
 // U01-02: the check must say "same" for a freshly migrated database and name what differs otherwise.
 let f: Awaited<ReturnType<typeof testDatabase>>;
-beforeAll(async () => { f = await testDatabase({ migrationOwner: false }); }, 240_000);
+beforeAll(async () => { f = await testDatabase();
+  // The restricted migration owner cannot set the timeouts (0114 says so); an admin does it, as here.
+  const database = (await f.admin.query("select current_database() as name")).rows[0].name as string;
+  for (const [role, timeout] of Object.entries(statementTimeouts)) await f.admin.query(`alter role ${role} in database ${database} set statement_timeout = '${timeout}'`);
+}, 240_000);
 afterAll(async () => { await f?.close(); });
 
 it("finds a freshly migrated database the same as the repository", async () => {

@@ -7,7 +7,7 @@ import { testDatabase } from "../database";
 // U01-11: a true copy compares as the same; one changed value, one lost row and one moved sequence are each named. Synthetic data only.
 let f: Awaited<ReturnType<typeof testDatabase>>, copy: Pool, name: string;
 beforeAll(async () => {
-  f = await testDatabase({ migrationOwner: false });
+  f = await testDatabase();
   await f.admin.query("insert into users (id, name, email) values ('drill-a', 'A', 'drill-a@example.invalid'), ('drill-b', 'B', 'drill-b@example.invalid')");
   const source = (await f.admin.query("select current_database() as name")).rows[0].name as string;
   name = `harvest_test_drill_${randomBytes(6).toString("hex")}`;
