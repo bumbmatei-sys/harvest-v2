@@ -72,7 +72,8 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "New QR link" });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Internal name").fill("Night 1 · main screen");
+  await dialog.getByLabel("Name", { exact: true }).fill("Night 1 · main screen");
+  await dialog.getByRole("button", { name: "More details" }).click();
   await dialog.getByLabel("Public title").fill("Harvest Night (synthetic)");
   await axe(page, "admin-create-dialog");
   await page.screenshot({ path: `${evidence}/admin-create-dialog.png` });
@@ -121,7 +122,7 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   // Publish through the checklist dialog.
   await card.getByRole("button", { name: "Publish", exact: true }).click();
   const publish = page.getByRole("dialog", { name: "Before you publish" });
-  await expect(publish.getByText("The campaign is not archived")).toBeVisible();
+  await expect(publish.getByText("The project is not archived")).toBeVisible();
   await expect(publish.getByText("Response collection is not enabled for real visitors")).toBeVisible();
   await axe(page, "admin-publish-dialog");
   await page.screenshot({ path: `${evidence}/admin-publish-dialog.png` });

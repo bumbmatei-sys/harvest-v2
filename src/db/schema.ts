@@ -18,7 +18,7 @@ import type { ConnectPurpose, formVersionStatuses, responseConsentActors, respon
 import { associationConsentPurposes } from "../lib/consent-purposes";
 import type { FollowUpCaseState } from "../lib/follow-up-cases";
 import { sql } from "drizzle-orm";
-import { pgTable, type AnyPgColumn, text, timestamp, boolean, integer, bigint, uuid, primaryKey, uniqueIndex, unique, index, foreignKey, check, jsonb, doublePrecision, date, numeric, customType } from "drizzle-orm/pg-core";
+import { pgTable, type AnyPgColumn, text, timestamp, boolean, integer, bigint, uuid, primaryKey, uniqueIndex, unique, index, foreignKey, check, jsonb, doublePrecision, date, numeric, customType, smallint, time } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
@@ -39,6 +39,8 @@ export const userProfiles = pgTable("user_profiles", {
   // 0263: the personal app's Home favorites (null = the defaults) and the Home groups the person collapsed. Lists match src/lib/phone-apps.ts.
   personalFavorites: text("personal_favorites").array(),
   personalCollapsedGroups: text("personal_collapsed_groups").array().notNull().default(sql`'{}'::text[]`),
+  // 0319: when the person closed the one-time welcome card on the personal Home; profiles that existed before it are marked closed.
+  personalWelcomeClosedAt: timestamp("personal_welcome_closed_at", { withTimezone: true }),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
   communityCalendarHash: text("community_calendar_hash"),
@@ -852,7 +854,7 @@ export const crmNotes = pgTable("crm_notes", {
   check("crm_note_target", sql`num_nonnulls(${t.contactId}, ${t.companyId}, ${t.opportunityId}) = 1`),
   check("crm_note_body", sql`length(btrim(${t.body})) between 1 and 10000`),
   check("crm_note_version", sql`${t.version} >= 1`)]);
-export const crmNotificationKinds = ["task_assigned", "task_due", "task_overdue", "ownership_transfer", "volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_swap_requested"] as const;
+export const crmNotificationKinds = ["task_assigned", "task_due", "task_overdue", "ownership_transfer", "volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_swap_requested", "serving_accepted", "serving_declined", "serving_unavailable"] as const;
 export const crmNotifications = pgTable("crm_notifications", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   recipientUserId: text("recipient_user_id").notNull().references(() => users.id),
@@ -861,6 +863,7 @@ export const crmNotifications = pgTable("crm_notifications", {
   taskId: uuid("task_id"),
   ownershipOfferId: uuid("ownership_offer_id").references(() => workspaceOwnershipOffers.id),
   volunteerSlotId: uuid("volunteer_slot_id"),
+  volunteerRoleId: uuid("volunteer_role_id"),
   // The due time a due/overdue notice was generated for; with the task, recipient and kind it is the dedupe key.
   dueAt: timestamp("due_at", { withTimezone: true }),
   readAt: timestamp("read_at", { withTimezone: true }),
@@ -868,11 +871,12 @@ export const crmNotifications = pgTable("crm_notifications", {
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ columns: [t.tenantId, t.taskId], foreignColumns: [crmTasks.tenantId, crmTasks.id] }),
   foreignKey({ columns: [t.tenantId, t.volunteerSlotId], foreignColumns: [volunteerSlots.tenantId, volunteerSlots.id] }),
+  foreignKey({ columns: [t.tenantId, t.volunteerRoleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("cascade"),
   index("crm_notifications_recipient_idx").on(t.tenantId, t.recipientUserId, t.readAt, t.createdAt),
   uniqueIndex("crm_notifications_due_unique").on(t.tenantId, t.taskId, t.recipientUserId, t.kind, t.dueAt).where(sql`${t.kind} in ('task_due', 'task_overdue')`),
-  check("crm_notification_target", sql`num_nonnulls(${t.taskId}, ${t.ownershipOfferId}, ${t.volunteerSlotId}) = 1 and (${t.kind} = 'ownership_transfer') = (${t.ownershipOfferId} is not null) and (${t.kind} in ('volunteer_assigned','volunteer_changed','volunteer_reminder','volunteer_swap_requested')) = (${t.volunteerSlotId} is not null)`),
-  check("crm_notification_kind", sql`${t.kind} in ('task_assigned', 'task_due', 'task_overdue', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_reminder', 'volunteer_swap_requested')`),
-  check("crm_notification_due_at", sql`(${t.kind} in ('task_assigned', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_swap_requested')) = (${t.dueAt} is null)`),
+  check("crm_notification_target", sql`num_nonnulls(${t.taskId}, ${t.ownershipOfferId}, ${t.volunteerSlotId}, ${t.volunteerRoleId}) = 1 and (${t.kind} = 'ownership_transfer') = (${t.ownershipOfferId} is not null) and (${t.kind} in ('volunteer_assigned','volunteer_changed','volunteer_reminder','volunteer_swap_requested','serving_unavailable')) = (${t.volunteerSlotId} is not null) and (${t.kind} in ('serving_accepted','serving_declined')) = (${t.volunteerRoleId} is not null)`),
+  check("crm_notification_kind", sql`${t.kind} in ('task_assigned', 'task_due', 'task_overdue', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_reminder', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')`),
+  check("crm_notification_due_at", sql`(${t.kind} in ('task_assigned', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')) = (${t.dueAt} is null)`),
   uniqueIndex("crm_notification_volunteer_reminder").on(t.tenantId, t.volunteerSlotId, t.recipientUserId, t.dueAt).where(sql`${t.kind} = 'volunteer_reminder'`),
 ]);
 // Per-person on/off for each due/overdue kind in one ministry (default on; in-app only).
@@ -2991,6 +2995,20 @@ export const communityDmReportEvidence = pgTable("community_dm_report_evidence",
   check("community_dm_evidence_bound", sql`jsonb_array_length(${t.snapshot}) between 1 and 6`),
 ]);
 
+// 0328: the rule of a repeating event. Its dates are ordinary `events` rows; reached only through the events definers.
+export const eventSeries = pgTable("event_series", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").notNull().defaultRandom(),
+  frequency: text("frequency", { enum: ["weekly", "biweekly", "monthly_date", "monthly_weekday"] }).notNull(),
+  // The rule counts from `anchorDate`; dates are made up to `madeThrough`; no `untilDate` means it has no end.
+  anchorDate: date("anchor_date").notNull(),
+  madeThrough: date("made_through").notNull(),
+  untilDate: date("until_date"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  check("event_series_frequency", sql`${t.frequency} in ('weekly','biweekly','monthly_date','monthly_weekday')`),
+]);
+
 export const events = pgTable("events", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull(),
@@ -3010,7 +3028,18 @@ export const events = pgTable("events", {
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // 0328: one date of a repeating event. `seriesDate` is the day the rule gave it, which stays when the date itself is moved.
+  seriesId: uuid("series_id"),
+  seriesDate: date("series_date"),
+  // The first series of a repeating event: a split keeps it, so both halves count and list once.
+  seriesRoot: uuid("series_root"),
+  // Edited on its own, so a change to the series leaves it as it is.
+  seriesChanged: boolean("series_changed").notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.seriesId], foreignColumns: [eventSeries.tenantId, eventSeries.id] }),
+  unique("events_series_date").on(t.tenantId, t.seriesId, t.seriesDate),
+  index("events_series_root_idx").on(t.tenantId, t.seriesRoot),
+  check("event_series_pair", sql`(${t.seriesId} is null) = (${t.seriesDate} is null)`),
   index("events_tenant_start_idx").on(t.tenantId, t.startsAt, t.id),
   check("event_content", sql`length(btrim(${t.title})) between 1 and 120 and length(${t.description}) <= 4000 and length(${t.timeZone}) between 1 and 100`),
   check("event_location", sql`length(btrim(${t.location})) between 1 and 240 and ${t.location} !~ '[[:cntrl:]]'`),
@@ -3121,6 +3150,21 @@ export const campaignEventLinks = pgTable("campaign_event_links", {
   index("campaign_event_links_event_idx").on(t.tenantId, t.eventId),
   foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
+]);
+
+/** A published event changed time or place (0321): one unread row per person and series. */
+export const eventNotices = pgTable("event_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  recipientUserId: text("recipient_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  eventId: uuid("event_id").notNull(),
+  groupKey: uuid("group_key").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+}, (t) => [
+  foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
+  uniqueIndex("event_notice_unread").on(t.tenantId, t.recipientUserId, t.groupKey).where(sql`${t.readAt} is null`),
+  index("event_notice_recipient").on(t.recipientUserId, t.createdAt),
 ]);
 
 export const eventRsvps = pgTable("event_rsvps", {
@@ -6068,23 +6112,63 @@ export const readingPlans = pgTable("reading_plans", {
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  // 0330: when the plan last became published (set by a trigger), for "New".
+  publishedAt: timestamp("published_at", { withTimezone: true }),
 }, t => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   unique("reading_plans_id").on(t.id),
   check("reading_plans_status", sql`${t.status} in ('draft', 'submitted', 'approved', 'rejected', 'suspended') and ${t.version} > 0`),
-  check("reading_plans_size", sql`jsonb_typeof(${t.draft}) = 'object' and pg_column_size(${t.draft}) <= 262144`),
+  check("reading_plans_size", sql`jsonb_typeof(${t.draft}) = 'object' and pg_column_size(${t.draft}) <= 1048576`),
 ]);
 /** The plans a person follows and the days they have read. Owner-only; no scores or streaks. */
 export const personalReadingPlans = pgTable("personal_reading_plans", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   planId: uuid("plan_id").notNull().references(() => readingPlans.id, { onDelete: "cascade" }),
-  done: integer("done").array().default(sql`'{}'`).notNull(),
+  // 0330: the days read, by each day's own id, so an edit that inserts, moves or removes a day never moves what was read.
+  doneDays: uuid("done_days").array().default(sql`'{}'`).notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  // 0330. `parts` is {day number: finished part keys}; stars are the person's own; the reminder is a time of day in their zone.
+  startDate: date("start_date"),
+  parts: jsonb("parts").$type<Record<string, string[]>>().notNull().default(sql`'{}'::jsonb`),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  stars: smallint("stars"),
+  reminderAt: time("reminder_at"),
+  reminderZone: text("reminder_zone"),
 }, t => [
   primaryKey({ columns: [t.userId, t.planId] }),
-  check("personal_reading_plans_done", sql`cardinality(${t.done}) <= 366`),
+  check("personal_reading_plans_done_days", sql`cardinality(${t.doneDays}) <= 366`),
+  check("personal_reading_plans_parts", sql`jsonb_typeof(${t.parts}) = 'object' and pg_column_size(${t.parts}) <= 131072`),
+  check("personal_reading_plans_stars", sql`${t.stars} between 1 and 5`),
+  check("personal_reading_plans_reminder", sql`(${t.reminderAt} is null) = (${t.reminderZone} is null) and length(${t.reminderZone}) <= 64`),
   index("personal_reading_plans_plan_idx").on(t.planId),
+]);
+/** Plans a person kept for later (0330). Owner-only rows. */
+export const personalSavedPlans = pgTable("personal_saved_plans", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  planId: uuid("plan_id").notNull().references(() => readingPlans.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.planId] }), index("personal_saved_plans_plan_idx").on(t.planId)]);
+/** A ministry's plan covers (0330): uploaded like a community picture, shown where the plan names one. */
+export const readingPlanCoverFiles = pgTable("reading_plan_cover_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  uploaderId: text("uploader_id").references(() => users.id, { onDelete: "set null" }),
+  key: text("key").notNull().unique(),
+  name: text("name").notNull(),
+  mime: text("mime", { enum: ["image/jpeg", "image/png", "image/webp"] }).notNull(),
+  size: integer("size").notNull(),
+  checksum: text("checksum").notNull(),
+  status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready"] }).default("pending").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  check("reading_plan_cover_mime", sql`${t.mime} in ('image/jpeg','image/png','image/webp')`),
+  check("reading_plan_cover_name", sql`length(btrim(${t.name})) between 1 and 200`),
+  check("reading_plan_cover_size", sql`${t.size} between 1 and 10485760`),
+  check("reading_plan_cover_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`),
+  check("reading_plan_cover_status", sql`${t.status} in ('pending','uploaded','quarantined','ready')`),
+  check("reading_plan_cover_key", sql`${t.key} = 'workspaces/' || ${t.tenantId}::text || '/reading-plans/covers/' || ${t.id}::text`),
+  index("reading_plan_cover_files_tenant").on(t.tenantId),
 ]);
 /** A person's opt-in minister profile (U06, 0276). Owner-only rows; directory reads go through definer functions. `suspended_at` is set by Harvest staff only. */
 export const ministerProfiles = pgTable("minister_profiles", {

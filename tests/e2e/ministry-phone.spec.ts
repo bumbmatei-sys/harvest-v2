@@ -198,7 +198,8 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await page.goto(`${root}/events`);
     await expect(page.getByRole("navigation", { name: "Event view" })).toBeVisible();
     await expect(page.getByRole("link", { name: "New event" })).toBeVisible();
-    await expect(page.getByRole("searchbox", { name: "Search events" })).toBeHidden();
+    // Desktop lists have the same search and filters as the phone.
+    await expect(page.getByRole("searchbox", { name: "Search events" })).toBeVisible();
     await audit(page, "events-1440", false);
     await page.goto(`${root}/campaigns`);
     // The same filters as the phone, and rows or cards.

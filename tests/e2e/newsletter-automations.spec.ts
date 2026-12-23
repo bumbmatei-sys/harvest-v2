@@ -68,7 +68,8 @@ test("automations: create, build steps, activate and pause, see people and their
   await page.getByRole("button", { name: "New automation" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Welcome series");
   await page.getByLabel("Starts when").selectOption("list");
-  await page.getByLabel("List", { exact: true }).selectOption({ label: "Weekly list" });
+  await page.getByLabel("List", { exact: true }).click();
+  await page.getByRole("option", { name: "Weekly list" }).click();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page).toHaveURL(/\/newsletter\/automations\/[0-9a-f-]{36}$/);
   const editorUrl = page.url();

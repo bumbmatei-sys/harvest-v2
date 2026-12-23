@@ -6,6 +6,7 @@ export const intakePurposes = connectOfferedPurposes;
 export type IntakePurpose = typeof intakePurposes[number];
 export const intakeDefinition = z.object({ kind: z.enum(["connect-intake-v1", "connect-intake-v2", "connect-intake-v3"]), syntheticOnly: z.literal(true),
   preferredName: z.boolean(), followUpChannel: z.enum(["email", "phone"]) }).strict();
+export const intakeDraft = z.object({ draft: z.literal(true), name: z.string().trim().min(1).max(200) }).strict();
 export const intakeSetup = z.object({ formId: z.uuid().optional(), name: z.string().trim().min(1).max(200),
   definition: intakeDefinition, purposes: z.array(z.enum(intakePurposes)).min(1).max(MAX_OFFERED_PURPOSES).refine(v => new Set(v).size === v.length),
   notice: z.string().trim().min(1).max(19000), retentionDays: z.number().int().min(1).max(CONNECT_RETENTION_POLICY.maxPendingDays) }).strict().refine(v => v.definition.followUpChannel === "email" && (v.definition.kind !== "connect-intake-v1" || !v.purposes.includes("account_communications")));

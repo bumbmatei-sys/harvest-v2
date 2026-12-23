@@ -941,7 +941,7 @@ Layout from the founder's prototype (`src/harvest/people.js` `contactList()`, `c
 | Record pill tabs, phone quick actions (Email, Call, Note) | `profile-block2` (free, approved 27 Nov; M4 row 26) | `src/components/crm/record-phone.tsx` | The kit's profile header pattern on the shared record page: centred avatar, name and meta line, equal `flex-1` action buttons, then the tabs. Tabs are the shared ChipRow pills (`product-list5`) instead of line tabs with counts; they show or hide the existing RecordGrid regions (Overview: profile and context; Activity and Consent history: the history region), so every desktop option stays. No cover, online badge, follow or more menu. Note opens Activity and focuses the note composer. |
 | Label-left, value-right rows | `list-block4` (premium, approved 27 Nov; M4 row 27) | `src/components/crm/inline-field.tsx` | On phone record pages the inline fields draw as the kit's divided description-list rows (44px, label left, value right, hairline under); inline editing, links, copy and validation are unchanged. |
 | Create dialogs full screen | `dashboard-modal19` (premium, approved 3 Dec; M4 row 28) | `src/lib/phone-form.ts` | The kit's stacked-field dialog fills the phone screen (person, organization, deal, pipeline and stage, custom field, fundraiser); `data-phone-form` draws every field and button at 44px and hides the description below lg. Desktop keeps the centred dialog. Not used: the kit's avatar upload, country code select and form library. |
-| Pipelines stage chips and filter sheet | `sheet6` (free, approved 1 Dec) with `button-group15` and `product-list5` | `src/components/crm/deals/deal-phone-filters.tsx` | Stage chips (All, then each stage) and a round filter button opening the bottom sheet with view (board or list), search, owner, stale only, amount range and list sort; Show deals applies them together. The desktop toolbar row is hidden on the phone list. |
+| Pipelines stage chips and filter sheet | `sheet6` (free, approved 1 Dec) with `button-group15` and `product-list5` | `src/components/crm/deals/deal-filters.tsx` | Stage chips (All, then each stage) and a round filter button opening the bottom sheet with view (board or list), search, owner, needs attention, amount range and list sort; Show deals applies them together. Since 23 Dec 2026 this one row is used on desktop too (the sheet is a centred dialog there), replacing the desktop toolbar row, with a "Needs attention" chip. |
 | Pipelines figures | `kpi-card1` (premium, approved 3 Dec; M3) | `src/components/home/home-figures.tsx` (reused) | Open value and Weighted value as the prototype's pair of cards; the note is now 12px (was 11px). |
 | Board | `kanban-board3` (approved 26 Nov; M4 row 29) | `src/components/board/kanban-board.tsx` (unchanged) | Already scrolls sideways with snap columns on phones. |
 
@@ -1243,7 +1243,7 @@ Founder approval of 9 Dec 2026 of the event check-in kit list. New items: `banne
 | --- | --- | --- | --- | --- |
 | `banner1` | free | `src/components/ui/banner.tsx` | 88 of 95 (92%) against `components/ui/banner.tsx` | The cva variants and the Banner, BannerIcon, BannerContent, BannerTitle and BannerDescription parts. Left out: the collapsible (needs `@ui-sdk/react`, not installed), the stored dismissal (`localStorage`) and BannerClose; the info variant; success and warning on the Harvest tint tokens. |
 | `banner1` (demo) | free | `src/components/events/check-in/offline-bar.tsx` | 2 of 20 (10%) | "Offline · N waiting to send" in the warning tint; online with actions left, the count with Send now; Show or Hide opens the waiting list; a polite status region. |
-| `empty-state11` | premium | `src/components/cards-empty-state.tsx` (shared, new) | 36 of 59 (61%) | The kit layout moved into a shared component (optional description and action as in the kit). `resources-empty.tsx` is now a consumer (3 of 12, 25%, same output) and so is `events/check-in/offline-empty.tsx` (3 of 17, 17%): QR, Tap and Sync cards, "You are offline", Try again. |
+| `empty-state11` | premium | `src/components/cards-empty-state.tsx` (deleted 23 Dec 2026, see ui-sources/893-drawings.md) (shared, new) | 36 of 59 (61%) | The kit layout moved into a shared component (optional description and action as in the kit). `resources-empty.tsx` is now a consumer (3 of 12, 25%, same output) and so is `events/check-in/offline-empty.tsx` (3 of 17, 17%): QR, Tap and Sync cards, "You are offline", Try again. |
 | `dashboard-modal10` | premium | `src/components/events/check-in/conflict-dialog.tsx` | 34 of 71 (47%) against `modal-dialogs/14/index.tsx` | "Which version to keep?": two radio choice cards (Keep mine, Keep the current one), each with that version's state badge and time; Later and Keep; 44px below 1024px. |
 | `list-block18` | premium (second file) | `src/components/events/check-in/waiting-list.tsx` | 22 of 51 (43%) | The divided Item rows (letter avatar or a QR icon for a scanned pass, title, muted line with the Waiting / Needs a choice / Not sent badge, the action and its time) and Retry and Discard icon buttons at the row end; Choose opens the version choice for that row. |
 
@@ -2158,6 +2158,13 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 
 **Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.
 
+## Library and Prayer icons (founder, 23 December 2026)
+
+Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `HeartHandshakeIcon` (was `HandPrayerIcon`), both from the package
+already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
+`HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
+
+
 ## Picture upload in the image picker (U05, 23 December 2026)
 
 No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
@@ -2165,3 +2172,11 @@ No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn
 ## Pictures leave the device without the camera's notes (U05, 23 December 2026)
 
 `src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
+
+## Library and Prayer icons (founder, 23 December 2026)
+
+Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `HeartHandshakeIcon` (was `HandPrayerIcon`), both from the package
+already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
+`HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
+
+**Date field (23 Dec 2026, fixing queue).** `src/components/date-field.tsx` is the popover date picker of `form-layout8`, moved out of the giving dialogs so every form draws one date control. No new kit item. The time keeps the device's own picker in the quick-create soft look.

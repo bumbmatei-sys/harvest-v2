@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventPhase, formatTimeRange, fromLocalInput, groupByDay, mayAskForJoinLink, monthRange, parseMonth, toLocalInput, wallClock } from "../../src/lib/event-view";
+import { eventPhase, formatDay, formatTimeRange, fromLocalInput, groupByDay, mayAskForJoinLink, monthRange, parseMonth, toLocalInput, wallClock } from "../../src/lib/event-view";
 import { emptyFields, fieldProblems, reminderPresets, saveBody } from "../../src/lib/event-form";
 import { getAllEventsForDay, getEventsForDay, isMultiDayEvent, sortEvents } from "../../src/lib/calendar-days";
 
@@ -80,5 +80,15 @@ describe("copied calendar day helpers", () => {
     expect(isMultiDayEvent(events[2])).toBe(true);
     expect(sortEvents(events).map((x) => x.id)).toEqual(["span", "a", "b"]);
     expect(getAllEventsForDay(events, new Date(2026, 10, 21)).map((x) => x.id).sort()).toEqual(["a", "b", "span"]);
+  });
+});
+
+describe("a day in an event row", () => {
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  it("names the year only for another year, read in the event's own zone", () => {
+    expect(formatDay("2027-01-10T10:00:00Z", "UTC", "en", now)).toBe("Sun, Jan 10, 2027");
+    expect(formatDay("2026-12-30T10:00:00Z", "UTC", "en", now)).toBe("Wed, Dec 30");
+    // Already 2027 in Auckland, still 2026 in UTC.
+    expect(formatDay("2026-12-31T20:00:00Z", "Pacific/Auckland", "en", now)).toBe("Fri, Jan 1, 2027");
   });
 });

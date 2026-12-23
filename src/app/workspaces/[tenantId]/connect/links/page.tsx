@@ -27,7 +27,7 @@ export default async function ConnectLinksListPage({ params, searchParams }: { p
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!data) return <AccessState />;
   const create = data.permissions.manage
-    ? <CreateLinkDialog endpoint={{ tenantId }} campaigns={data.campaigns} formVersions={data.formVersions} phoneTrigger /> : undefined;
+    ? <CreateLinkDialog endpoint={{ tenantId }} campaigns={data.campaigns} formVersions={data.formVersions} canNewForm={data.permissions.publish} phoneTrigger /> : undefined;
   return <PhoneListHead className="min-w-0 space-y-6">
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3">
       <div {...phoneListFlat} className="min-w-0">

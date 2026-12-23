@@ -98,4 +98,11 @@ test("Communities on unified phones: flat rows, search, chips, ••• sheet",
   await expect(chips.getByTestId("tool-filter")).toHaveText("Joined");
   await expect(main.locator("[data-phone-more]")).toBeVisible();
   await audit(page, "communities-joined");
+
+  // Desktop has one row: Created and Joined, then (on Created) Recent after a thin line.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/workspaces/${tenant}/communities`);
+  const row = main.getByRole("navigation", { name: "Show" }).locator("visible=true");
+  await expect(row.locator("[data-chip]")).toHaveText(["Created", "Joined", "Recent"]);
+  await expect(row.locator("[data-chip-divider]")).toHaveCount(1);
 });

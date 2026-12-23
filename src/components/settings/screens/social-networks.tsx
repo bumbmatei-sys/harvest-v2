@@ -24,7 +24,7 @@ export function SocialNetworks({ tenantId, testCredential, inbox, platform, onOp
   const t = useTranslations("SettingsDialog"), accounts = useTranslations("SocialPublish.accounts");
   const data = useSocialData(tenantId);
   const [linking, setLinking] = useState<SocialPlatform | null>(null);
-  // The page behind the pop-up shows a newly connected account without a reload: said after linking, and again when this screen closes.
+  // Leaving this list (the pop-up closing included) tells the screen behind it to look again, however an account was connected.
   useEffect(() => announceAccountsChanged, []);
   if (platform && isSocialPlatform(platform)) return <div className="max-w-xl" data-settings-screen={`connections/social/${platform}`}><AccountsBoard tenantId={tenantId} testConnect={false} testCredential="" platform={platform} embedded /></div>;
   // Loading, unavailable and failed states are the accounts board's own; it is the same data.
@@ -32,13 +32,13 @@ export function SocialNetworks({ tenantId, testCredential, inbox, platform, onOp
   const connected = new Set(data.connections.map((connection) => connection.platform));
   const testing = testCredential !== undefined;
   const list: SettingsListRow[] = postable.map((value) => {
-    const base = { id: value, icon: Share2, leading: <span className="st-tile"><PlatformLogo colored platform={value} className="size-[18px]" /></span>, label: platformLabels[value] };
+    const base = { id: value, icon: Share2, leading: <span className="st-tile"><PlatformLogo platform={value} className="size-[18px]" /></span>, label: platformLabels[value] };
     if (connected.has(value)) return { ...base, kind: "open", value: t("panels.connectedValue"), chevron: true, onSelect: () => onOpen(`connections/social/${value}`) };
     return testing ? { ...base, kind: "open", value: t("panels.connectValue"), chevron: true, onSelect: () => setLinking(value) } : { ...base, kind: "value", value: t("panels.notConnected") };
   });
   async function link(): Promise<string | void> {
     if (!linking || testCredential === undefined) return;
-    try { await socialApi(tenantId).link({ provider: "fake", credential: testCredential, accountRef: `test-${linking}` }); data.reload(); setLinking(null); announceAccountsChanged(); }
+    try { await socialApi(tenantId).link({ provider: "fake", credential: testCredential, accountRef: `test-${linking}` }); data.reload(); setLinking(null); }
     catch (cause) { return cause instanceof SocialApiError && cause.conflict ? accounts("alreadyLinked") : accounts("addFailed"); }
   }
   return <div className="flex max-w-xl flex-col gap-5">

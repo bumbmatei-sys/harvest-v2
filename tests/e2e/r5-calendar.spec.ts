@@ -43,7 +43,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   const form = page.locator("[data-calendar-form]");
   await form.getByLabel("Event name").fill("Call Paul Grant");
   await form.getByLabel("Time").fill("09:30");
-  await form.getByLabel("Location (optional)").fill("  Main hall  ");
+  await form.getByLabel(/^Location/).fill("  Main hall  ");
   await audit(page, "calendar-form", "[data-calendar-form]");
   await form.getByRole("button", { name: "Add to calendar" }).click();
   await expect(form).toBeHidden();

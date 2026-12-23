@@ -47,7 +47,7 @@ async function api(page: Page, method: "get" | "post" | "put" | "patch", path: s
 async function expectBoardShell(page: Page) {
   const metrics = await page.evaluate(() => {
     const content = document.querySelector("[data-shell-content]")!, main = document.querySelector("main#main-content")!;
-    const board = document.querySelector('[role="region"][aria-label="Deals board"]');
+    const board = document.querySelector('[role="region"][aria-label="Journey cards board"]');
     const right = content.getBoundingClientRect().right;
     return {
       overflow: document.documentElement.scrollWidth - window.innerWidth, mainScroll: main.scrollWidth - main.clientWidth,
@@ -68,7 +68,7 @@ async function expectBoardShell(page: Page) {
   expect(metrics.boardInside).toBe(true);
   return metrics;
 }
-const column = (page: Page, stage: string) => page.getByRole("region", { name: "Deals board" }).locator("[data-board-column]").filter({ has: page.getByRole("heading", { name: stage, exact: true }) });
+const column = (page: Page, stage: string) => page.getByRole("region", { name: "Journey cards board" }).locator("[data-board-column]").filter({ has: page.getByRole("heading", { name: stage, exact: true }) });
 const card = (page: Page, deal: string) => page.locator("[data-deal-card]").filter({ hasText: deal });
 
 test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, settings and isolation", async ({ page, browser }) => {
@@ -87,19 +87,19 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   await page.goto(`${root}/crm/people`);
   await openPage(page, "Pipelines", { section: "People", tab: "Pipelines" });
   await expect(page).toHaveURL(`${root}/crm/pipelines`);
-  await expect(page.getByRole("heading", { name: "No deals yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No journey cards yet" })).toBeVisible();
 
   // Create a deal through the dialog, linked to a company picked from the workspace.
-  await page.getByRole("button", { name: "New deal" }).first().click();
+  await page.getByRole("button", { name: "Add journey card" }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Deal name").fill("Synthetic roof appeal");
+  await dialog.getByLabel("Journey card name").fill("Synthetic roof appeal");
   await dialog.getByLabel("Amount (USD)").fill("12000");
   await dialog.getByRole("button", { name: "Choose organization" }).click();
   await page.getByPlaceholder("Search organizations").fill("Grace");
   await page.getByRole("option", { name: /Synthetic Grace Chapel/ }).click();
   await expect(dialog.getByText("Synthetic Grace Chapel")).toBeVisible();
   await capture(page, "deal-create-dialog-light");
-  await dialog.getByRole("button", { name: "Create deal" }).click();
+  await dialog.getByRole("button", { name: "Add journey card" }).click();
   await expect(dialog).toBeHidden();
   await expect(card(page, "Synthetic roof appeal")).toBeVisible();
   await expect(column(page, "New").locator("[data-deal-card]")).toHaveCount(1);
@@ -110,11 +110,10 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   expect((await api(page, "post", `${apiRoot}/crm/deals`, { name: "Synthetic youth camp sponsor", contactId: person, amount: "4000", stageId: stageId("qualified"), expectedCloseDate: "2026-01-15" })).status).toBe(201);
   expect((await api(page, "post", `${apiRoot}/crm/deals`, { name: "Synthetic hall rental", companyId: company, amount: "2500", stageId: stageId("proposal") })).status).toBe(201);
   await page.reload();
-  await expect(card(page, "Synthetic youth camp sponsor").getByText("Stale")).toBeVisible();
-  await expect(page.getByText("1 stale deal")).toBeVisible();
-  // Open value 18,500; weighted 12,000 × 10% + 4,000 × 50% + 2,500 × 75% = 5,075.
-  await expect(page.getByText("Open $18,500")).toBeVisible();
-  await expect(page.getByText("Weighted $5,075")).toBeVisible();
+  await expect(card(page, "Synthetic youth camp sponsor").getByText("Needs attention")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Needs attention 1" })).toBeVisible();
+  // No values, weighting or probability on screen (founder, 13 Dec 2026).
+  await expect(page.getByRole("main")).not.toContainText(/weighted|probability|\d+%/i);
   await both(page, "board");
 
   // Pointer drag: New → Contacted, persisted once; a reload shows it.
@@ -143,24 +142,28 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   await card(page, "Synthetic hall rental").focus();
   await page.keyboard.press("Shift+ArrowRight");
   await page.getByRole("dialog").getByLabel(/Reason/).fill("Signed after the open day");
-  await page.getByRole("dialog").getByRole("button", { name: "Move deal" }).click();
-  await expect(column(page, "Won").getByText("Synthetic hall rental")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Move journey card" }).click();
+  await expect(column(page, "Completed").getByText("Synthetic hall rental")).toBeVisible();
   await page.reload();
-  await expect(column(page, "Won").getByText("Synthetic hall rental")).toBeVisible();
+  await expect(column(page, "Completed").getByText("Synthetic hall rental")).toBeVisible();
   const moves = await page.request.get(`${apiRoot}/crm/deals?mode=list`).then((response) => response.json());
   expect(moves.deals.find((deal: { name: string }) => deal.name === "Synthetic roof appeal").version).toBe(3);
 
   // List mode is URL state over the same query; filters keep empty-vs-no-match distinct.
-  await page.getByRole("button", { name: "List" }).click();
-  await expect(page).toHaveURL(/mode=list/);
-  await expect(page.getByRole("table", { name: "Deals" }).getByRole("row")).toHaveCount(4);
-  await page.getByRole("button", { name: "Stale only" }).click();
-  await expect(page.getByRole("table", { name: "Deals" }).getByRole("row")).toHaveCount(2);
-  await page.getByRole("searchbox", { name: "Search deals" }).fill("nothing-like-this");
-  await page.getByRole("searchbox", { name: "Search deals" }).press("Enter");
-  await expect(page.getByRole("heading", { name: "No matching deals" })).toBeVisible();
+  const filters = async (change: (sheet: import("@playwright/test").Locator) => Promise<unknown>) => {
+    await page.getByRole("button", { name: "Filter journey cards" }).click();
+    const sheet = page.getByRole("dialog", { name: "Filter journey cards" });
+    await change(sheet);
+    await sheet.getByRole("button", { name: "Show journey cards" }).click();
+  };
+  await filters((sheet) => sheet.getByLabel("View").selectOption("list"));
+  await expect(page.getByRole("table", { name: "Journey cards" }).getByRole("row")).toHaveCount(4);
+  await page.getByRole("button", { name: "Needs attention 1" }).click();
+  await expect(page.getByRole("table", { name: "Journey cards" }).getByRole("row")).toHaveCount(2);
+  await filters((sheet) => sheet.getByLabel("Search journey cards").fill("nothing-like-this"));
+  await expect(page.getByRole("heading", { name: "No matching journey cards" })).toBeVisible();
   await page.getByRole("link", { name: "Reset filters" }).click();
-  await expect(page.getByRole("table", { name: "Deals" }).getByRole("row")).toHaveCount(4);
+  await expect(page.getByRole("table", { name: "Journey cards" }).getByRole("row")).toHaveCount(4);
   await both(page, "list");
 
   // Deal detail: edit the amount inline, see the stage history from the ledger.
@@ -177,12 +180,12 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
 
   // Related deals on the company (and the person).
   await page.goto(`${root}/crm/companies/${company}`);
-  const related = page.getByRole("list", { name: "Deals" });
+  const related = page.getByRole("list", { name: "Journey cards" });
   await expect(related.getByRole("link", { name: "Synthetic roof appeal" })).toBeVisible();
   await expect(related.getByRole("link", { name: "Synthetic hall rental" })).toBeVisible();
   await capture(page, "company-related-deals-light");
   await page.goto(`${root}/crm/people/${person}`);
-  await expect(page.getByRole("list", { name: "Deals" }).getByRole("link", { name: "Synthetic youth camp sponsor" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Journey cards" }).getByRole("link", { name: "Synthetic youth camp sponsor" })).toBeVisible();
 
   // Pipeline settings: reorder a stage, and see it hold after a reload and on the board.
   // Pipeline settings left the sidebar: open it from the Settings pop-up's CRM section.
@@ -197,22 +200,35 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   // A stage that still has deals cannot be archived.
   await page.getByRole("table", { name: "Stages of Pipeline" }).getByRole("button", { name: "Actions for Qualified" }).click();
   await page.getByRole("menuitem", { name: "Archive stage" }).click();
-  await expect(page.getByText("Move the deals out of this stage before archiving it.")).toBeVisible();
+  await expect(page.getByText("Move the journey cards out of this stage before archiving it.")).toBeVisible();
   await both(page, "pipeline-settings");
   await page.goto(`${root}/crm/pipelines`);
-  await expect(page.getByRole("region", { name: "Deals board" }).getByRole("heading")).toHaveText(["New", "Contacted", "Proposal", "Qualified", "Won", "Lost"]);
+  await expect(page.getByRole("region", { name: "Journey cards board" }).getByRole("heading")).toHaveText(["New", "Contacted", "Proposal", "Qualified", "Completed", "Stopped"]);
 
   // Responsive: tablet with the sidebar expanded, and a phone. The board scrolls inside itself only.
+  // With two pipelines the switcher joins the one row (stage chips, needs attention, filter); nothing wraps to a second line.
+  expect((await api(page, "post", `${apiRoot}/crm/pipelines`, { name: "Partners" })).status).toBe(201);
   for (const viewport of [{ width: 320, height: 800 }, { width: 390, height: 844 }, { width: 768, height: 900 }, { width: 1024, height: 900 }, { width: 1440, height: 1000 }]) {
     await page.setViewportSize(viewport);
     await page.context().addCookies([{ name: "sidebar_state", value: "true", url: origin }]);
     await page.goto(`${root}/crm/pipelines`);
-    await expect(page.getByRole("region", { name: "Deals board" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Journey cards board" })).toBeVisible();
     if (viewport.width >= 1024) await expect(page.locator('[data-slot="sidebar"][data-state="expanded"]')).toBeVisible();
     expect((await expectBoardShell(page)).boardScrolls).toBe(true);
     await capture(page, `board-${viewport.width}-light`);
+    const row = page.getByRole("navigation", { name: "Filter by stage" }), filter = page.getByRole("button", { name: "Filter journey cards" });
+    const middles = await Promise.all([row.getByRole("button").first(), row.getByRole("button").last(), filter, page.getByRole("button", { name: "Pipeline", exact: true })]
+      .map((locator) => locator.evaluate((node) => { const box = node.getBoundingClientRect(); return Math.round((box.top + box.height / 2) / 10); })));
+    expect(Math.max(...middles) - Math.min(...middles), `one row at ${viewport.width}`).toBeLessThanOrEqual(1);
+    // From 1024px the filters are a dialog in the middle, not a drawer across the screen.
+    await filter.click();
+    const sheet = page.getByRole("dialog", { name: "Filter journey cards" });
+    await expect(sheet.getByRole("button", { name: "Show journey cards" })).toBeVisible();
+    if (viewport.width >= 1024) await expect.poll(async () => (await sheet.boundingBox())!.width).toBeLessThanOrEqual(450);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
     await page.goto(`${root}/crm/pipelines?mode=list`);
-    await expect(page.getByRole("table", { name: "Deals" })).toBeVisible();
+    await expect(page.getByRole("table", { name: "Journey cards" })).toBeVisible();
     await expectFullWidthShell(page);
     await page.goto(`${root}/crm/settings/pipelines`);
     await expect(page.getByRole("table", { name: "Stages of Pipeline" })).toBeVisible();
@@ -241,8 +257,8 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   // Viewer in A: reads the board, cannot create, move or change settings.
   expect((await api(page, "put", `${apiRoot}/members`, { email: otherEmail, role: "viewer" })).status).toBe(200);
   await other.goto(`${root}/crm/pipelines`);
-  await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or move deals.")).toBeVisible();
-  await expect(other.getByRole("button", { name: "New deal" })).toHaveCount(0);
+  await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or move journey cards.")).toBeVisible();
+  await expect(other.getByRole("button", { name: "Add journey card" })).toHaveCount(0);
   await expect(other.locator("[data-deal-card]")).toHaveCount(3);
   await capture(other, "board-viewer-light");
   expect((await api(other, "post", `${apiRoot}/crm/deals/${dealA.id}/move`, { stageId: stageId("won"), version: dealA.version })).status).toBe(403);

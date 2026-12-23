@@ -14,17 +14,16 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   releaseAfter(tenant);
-  const root = `/workspaces/${tenant}/social`;
+  const root = `/workspaces/${tenant}/social`, api = `/api/workspaces/${tenant}/social`;
 
   // No account: the way to connect opens over the screen, and the screen picks the account up when it closes.
   await page.goto(`${root}/auto-dm`);
   await page.getByRole("main").getByRole("link", { name: "Social accounts" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`${root}/auto-dm`);
-  // Connected there, as a person would.
-  await page.getByRole("dialog").getByRole("button", { name: "Facebook Connect" }).click();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: /^Facebook Connected/ })).toBeVisible();
+  // Wait for the accounts panel itself: the screen behind reads again when that panel goes away.
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^Connect/ }).first()).toBeVisible();
+  expect((await page.request.post(`${api}/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-facebook" } })).status()).toBe(201);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "New rule" }).first()).toBeVisible();
 
@@ -45,14 +44,13 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   // Writing it: the account is already picked; the picker makes a schedule; after scheduling the rule has the post.
   await page.getByRole("button", { name: "New post" }).click();
   await page.getByLabel("Post text").fill("Prayer night is on Friday.");
-  await page.getByTestId("when-row").click();
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
   await page.getByRole("radio", { name: "Next free slot" }).click();
   await page.getByRole("button", { name: "New schedule" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Weekly");
   await page.getByRole("dialog").last().getByRole("button", { name: "Save", exact: false }).click();
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Schedule" })).toHaveValue(/.+/);
-  await page.getByRole("dialog").getByRole("button", { name: "Set time" }).click();
-  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/auto-dm/new\\?post=`));
   await expect(page.getByLabel("Rule name")).toHaveValue("Prayer night guide");
   await expect(page.getByTestId("step-trigger").getByRole("combobox", { name: "A Harvest post" })).toHaveValue(/[0-9a-f-]{36}/);

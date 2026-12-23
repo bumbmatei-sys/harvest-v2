@@ -74,14 +74,15 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       await expect(page).toHaveURL(/status=disabled/);
       await expect(page.getByText("No links match").filter({ visible: true })).toBeVisible();
       await page.getByRole("link", { name: "All", exact: true }).filter({ visible: true }).click();
-      // The round + opens the new-link form full screen, with the campaign to choose.
+      // The round + opens the new-link drawer, with the project to choose.
       if (unifiedNavOn) await page.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await page.getByRole("button", { name: "New link" }).filter({ visible: true }).click(); // unified: the header add is hidden, the blue button runs it
       const form = page.getByRole("dialog");
-      await expect(form.getByLabel("Campaign")).toBeVisible();
+      await expect(form.getByLabel("Project")).toBeVisible();
       const box = (await form.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(width - 1);
       await checkScreen(page, "link-new");
-      await form.getByRole("button", { name: "Cancel" }).click();
+      await form.locator("[data-sheet-dismiss]").click();
+      await expect(form).toHaveCount(0);
     });
     await test.step(`link detail at ${width}`, async () => {
       await page.locator(`[data-link-row="${link.id}"] a`).click();

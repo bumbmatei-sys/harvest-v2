@@ -106,9 +106,9 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(drawer.locator("[data-church-distance]")).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0);
     const chips = drawer.getByRole("navigation", { name: "Church filters" });
-    await chips.getByRole("button", { name: "Following" }).click();
+    await chips.getByRole("link", { name: "Following" }).click();
     await expect(drawer.getByText("You are not following any church")).toBeVisible();
-    await chips.getByRole("button", { name: "All" }).click();
+    await chips.getByRole("link", { name: "All" }).click();
     // Distance is a chip beside Filters. Choosing one without knowing where the person is asks in the same tap; a refusal leaves the chip as it was.
     const distanceChip = chips.locator("[data-church-distance-chip]"), menu = page.getByRole("menu");
     await expect(distanceChip).toHaveText("Distance");
@@ -204,9 +204,9 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     // On a short screen the list is longer than the drawer: the chips keep their height and can be tapped at once.
     await page.setViewportSize({ width: 390, height: 360 });
     await map.getByRole("button", { name: "List" }).click();
-    for (const name of ["All", "Following"]) expect((await chips.getByRole("button", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
-    await chips.getByRole("button", { name: "Following" }).click({ timeout: 5_000 });
-    await chips.getByRole("button", { name: "All" }).click({ timeout: 5_000 });
+    for (const name of ["All", "Following"]) expect((await chips.getByRole("link", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+    await chips.getByRole("link", { name: "Following" }).click({ timeout: 5_000 });
+    await chips.getByRole("link", { name: "All" }).click({ timeout: 5_000 });
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 390, height: 844 });
     // A search that matches nothing says so on the map, where the list is closed.
@@ -252,12 +252,12 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect.poll(followed).toEqual([ids[names.hope]]);
     await page.goto("/account/churches");
     await map.getByRole("button", { name: "List" }).click();
-    await chips.getByRole("button", { name: "Following" }).click();
+    await chips.getByRole("link", { name: "Following" }).click();
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText(names.hope);
 
     // Search narrows by name or city, in the list and on the map.
-    await chips.getByRole("button", { name: "All" }).click();
+    await chips.getByRole("link", { name: "All" }).click();
     await drawer.getByRole("searchbox", { name: "Search churches" }).fill("orlando");
     await expect(rows.filter({ hasText: names.grace })).toBeVisible();
     await expect(rows.filter({ hasText: names.hope })).toHaveCount(0);

@@ -115,6 +115,8 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
     document.addEventListener("visibilitychange", tick); window.addEventListener("online", tick);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); window.removeEventListener("online", tick); };
   }, [loadSidebar]);
+  // The first visit syncs while the list loads: count again once it is in, or "Mark all read" stays off until the next poll.
+  useEffect(() => { if (list.status === "ready") void loadSidebar(); }, [list.status, loadSidebar]);
 
   const go = useThreadAddress("item");
   const onChanged = useCallback((id: string, version: number, fields: Partial<InboxItem>) => {
@@ -124,29 +126,26 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
   const changeFilters = (next: Filters) => { setHarvestOnly(false); setList(emptyList); setFilters(next); };
   const changeSearch = (value: string) => { setList(emptyList); setSearch(value); };
   const retryList = () => { if (list.status !== "ready") setList(emptyList); void loadFirst(); };
-  const unmarkRead = async (targets: { id: string; version: number }[]) => {
+  const setRead = (ids: ReadonlySet<string>, value: boolean) => setList((current) => ({ ...current, items: current.items.map((item) => ids.has(item.id) ? { ...item, readInHarvest: value } : item) }));
+  const unmarkRead = async (ids: string[]) => {
     try {
-      const { results } = await api.bulk(targets, { action: "read", value: false });
-      setList((current) => ({ ...current, items: results.reduce((items, result) => result.status === "updated" && result.version !== undefined ? patchItem(items, result.id, result.version, { readInHarvest: false }) : items, current.items) }));
+      await api.unread(ids);
+      setRead(new Set(ids), false);
       void loadSidebar();
-      if (results.some((result) => result.status !== "updated")) notify.error(t("phone.undoSome"));
     } catch { notify.error(t("phone.undoSome")); }
   };
-  // "Mark all read" on the phone: the unread conversations loaded now (the route takes 25 at a time), then the sidebar counts again.
-  const markAllRead = async () => {
-    const targets = harvestOnly ? [] : list.items.filter((item) => !item.readInHarvest).slice(0, 25).map(({ id, version }) => ({ id, version }));
-    // Harvest rows are marked through the community chat's own read routes (up to each row's latest revision); the social rows through the bulk route.
-    const showsHarvest = harvestOnly || (filters.folder === "all" || filters.folder === "unread") && !filters.platform && !filters.account && !filters.kind && !filters.label && !search.trim();
+  // "Mark all read": everything this person has not read, including what is not loaded here (the server marks their own reads), then the sidebar counts again.
+  const markAllRead = async (withCommunity = true) => {
+    // Harvest rows are marked through the community chat's own read routes (up to each row's latest revision).
+    const showsHarvest = withCommunity && (harvestOnly || (filters.folder === "all" || filters.folder === "unread") && !filters.platform && !filters.account && !filters.kind && !filters.label && !search.trim());
     const community = showsHarvest ? (harvestRows ?? []).filter((row) => row.unread > 0) : [];
-    if (targets.length === 0 && community.length === 0) return;
-    let failed = false, marked: { id: string; version: number }[] = [];
-    if (targets.length) {
+    let failed = false, marked: string[] = [];
+    if (!harvestOnly) {
       try {
-        const { results } = await api.bulk(targets, { action: "read", value: true });
-        setList((current) => ({ ...current, items: results.reduce((items, result) => result.status === "updated" && result.version !== undefined ? patchItem(items, result.id, result.version, { readInHarvest: true }) : items, current.items) }));
+        marked = (await api.readAll()).ids;
+        // Every loaded row is read now, whether this press marked it or an earlier one did.
+        setRead(new Set(list.items.map((item) => item.id)), true);
         void loadSidebar();
-        if (results.some((result) => result.status !== "updated")) failed = true;
-        marked = results.flatMap((result) => result.status === "updated" && result.version !== undefined ? [{ id: result.id, version: result.version }] : []);
       } catch { failed = true; }
     }
     if (community.length) {
@@ -162,6 +161,10 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
       action: { label: t("phone.undo"), onClick: () => void unmarkRead(marked) },
     });
   };
+  // "Mark all read" covers every conversation, so it is offered only on a list that shows them all: All or Unread, nothing narrowing it.
+  const wholeList = (filters.folder === "all" || filters.folder === "unread") && !filters.platform && !filters.account && !filters.kind && !filters.label && !search.trim();
+  // Unread across the whole inbox, not only the rows loaded so far.
+  const unreadTotal = sidebar.data ? sidebar.data.folders.unread : list.items.filter((item) => !item.readInHarvest).length;
   const accounts = sidebar.data?.platforms.flatMap((group) => group.accounts) ?? [];
   const accountCount = sidebar.data ? accounts.length : null;
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -180,7 +183,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
   if (mobile) return <div className="space-y-4" data-testid="inbox">
     <h1 className="sr-only">{t("title")}</h1>
     <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accountCount={accountCount}
-      platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvest={harvestRows} harvestOnly={harvestOnly} onHarvestOnly={setHarvestOnly} settingsHref={`${pathname}?view=settings`} onMarkAllRead={() => void markAllRead()}
+      platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvest={harvestRows} harvestOnly={harvestOnly} onHarvestOnly={setHarvestOnly} settingsHref={`${pathname}?view=settings`} onMarkAllRead={(harvestOnly ? !search.trim() : wholeList) ? () => void markAllRead() : undefined} unreadTotal={unreadTotal}
       onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
     <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
       <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]">
@@ -196,7 +199,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
     <InboxFrame title={t("title")} hosted={hosted} slot={slot} filterPane={filterPane} labels={{ filters: t("filters"), filtersDescription: t("filtersDescription"), thread: t("thread.label") }}
       paneOpen={paneOpen} onPaneOpenChange={setPaneOpen} selected={!!selected} listOpen={listOpen}
       toggleRef={toggleRef} onToggleList={hosted ? toggleList : undefined} toggleLabels={{ show: t("list.expand"), hide: t("list.collapse") }}
-      list={<InboxList tenantId={tenantId} view={list} filters={filters} search={search} selected={selected} me={me} accountCount={accountCount}
+      list={<InboxList onMarkAllRead={wholeList && !harvestOnly ? () => void markAllRead(false) : undefined} unreadTotal={unreadTotal} tenantId={tenantId} view={list} filters={filters} search={search} selected={selected} me={me} accountCount={accountCount}
         onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)} hosted={hosted} settingsHref={`${pathname}?view=settings`} />}
       thread={selected
         ? <InboxThread key={selected} canLink={canLink} canProject={canProject} canTask={canTask} tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />

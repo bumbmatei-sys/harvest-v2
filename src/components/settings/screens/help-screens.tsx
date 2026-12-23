@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, Bell, Church, CircleHelp, FileText, Info, Mail, MessageSquareWarning, SlidersHorizontal, UserRound } from "lucide-react";
+import { BookOpen, Bell, Gift, Church, CircleHelp, FileText, Info, Mail, MessageSquareWarning, SlidersHorizontal, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { HelpFaq } from "@/components/account/help-faq";
 import { SettingsList } from "@/components/settings/settings-list";
@@ -24,6 +24,7 @@ export function HelpScreens({ screen, ministry, onOpen }: { screen: string | nul
     <SettingsList groups={[{ id: "get-help", label: t("getHelp"), rows: [
       { id: "faq", kind: "open", icon: CircleHelp, label: list("help/faq"), onSelect: () => onOpen("help/faq") },
       { id: "start", kind: "open", icon: BookOpen, label: list("help/start"), onSelect: () => onOpen("help/start") },
+      { id: "resources", kind: "link", icon: Gift, label: t("resources"), href: "/resources/start" },
       // The help address comes from the deploy settings once they carry it; until then these rows keep their place.
       ...soon(Mail, ["contactSupport"]),
       ...soon(MessageSquareWarning, ["reportProblem"]),

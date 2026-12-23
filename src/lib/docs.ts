@@ -20,10 +20,24 @@ const hex = /^#[0-9a-fA-F]{6}$/;
 
 export class DocContentError extends Error { constructor(public reason: "TYPE" | "SIZE" | "DEPTH" | "SHAPE") { super("DOC_CONTENT_REFUSED"); } }
 
-/** The safe https address of a link, or null. Credentials in the address, other schemes and malformed values are refused. */
+/** One plain address: no display name, no second recipient, no `?subject=` or other parameters, no escapes. */
+const mailtoHref = /^mailto:([A-Za-z0-9._+-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,})$/i;
+
+/** The safe https or mailto address of a link, or null. Credentials in the address, other schemes, mail parameters and malformed values are refused. */
 export function safeDocHref(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 2048) return null;
+  const mail = mailtoHref.exec(value.trim());
+  if (mail) return `mailto:${mail[1]}`;
   try { const url = new URL(value.trim()); return url.protocol === "https:" && !url.username && !url.password ? url.toString() : null; } catch { return null; }
+}
+
+/** What a person typed in a link box, as a safe address: `http://` becomes https, a plain email address a mail link, a bare domain gets https. */
+export function docLinkTarget(typed: string): string | null {
+  const value = typed.trim();
+  if (/^[^\s@:/?#]+@[^\s@:/?#]+\.[^\s@:/?#]+$/.test(value)) return safeDocHref(`mailto:${value}`);
+  const address = value.replace(/^http:\/\//i, "https://");
+  // Anything that names a scheme stands as it is; only a bare domain (perhaps with a port) is completed.
+  return safeDocHref(address) ?? (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(address) ? null : safeDocHref(`https://${address}`));
 }
 
 const int = (value: unknown, min: number, max: number) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : undefined;

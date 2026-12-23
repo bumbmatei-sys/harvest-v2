@@ -90,7 +90,9 @@ export function docExtensions(labels: EditorLabels): AnyExtension[] {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4] }, blockquote: false,
-      link: { openOnClick: false, autolink: true, defaultProtocol: "https", protocols: ["https"], isAllowedUri: (url) => safeDocHref(url) !== null, HTMLAttributes: { rel: "nofollow noopener noreferrer ugc", target: "_blank" } },
+      link: { openOnClick: false, autolink: true, defaultProtocol: "https", protocols: ["https"], isAllowedUri: (url) => safeDocHref(url) !== null,
+        // An address typed in running text stays text; the link box makes mail links.
+        shouldAutoLink: (url) => !/^(mailto:)?[^\s/:@]+@[^\s/:@]+$/i.test(url), HTMLAttributes: { rel: "nofollow noopener noreferrer ugc", target: "_blank" } },
     }),
     TextStyle, Color, Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ["heading", "paragraph"] }),

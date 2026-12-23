@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { pickDay } from "./helpers/date-field";
 import { randomUUID } from "node:crypto";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -72,7 +73,10 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Synthetic building fund")).toBeVisible();
   await dialog.getByLabel("Title").fill("Synthetic follow-up call");
-  await dialog.getByLabel("Due").fill(tomorrowAtTen());
+  const [day, time] = tomorrowAtTen().split("T");
+  await pickDay(dialog.getByLabel("Due date", { exact: true }), day!);
+  await dialog.getByLabel("Time", { exact: true }).fill(time!);
+  await dialog.getByRole("button", { name: "More details" }).click();
   await dialog.getByLabel("Priority").selectOption("high");
   await capture(page, "task-dialog-light");
   await dialog.getByRole("button", { name: "Create task" }).click();
@@ -114,7 +118,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   await expect(timeline.getByText("Synthetic: board approved the match.")).toBeVisible();
   await expect(timeline.getByText(/completed Synthetic follow-up call/)).toBeVisible();
   await expect(timeline.getByText(/added task Synthetic follow-up call/)).toBeVisible();
-  await expect(timeline.getByText(/created this deal in New/)).toBeVisible();
+  await expect(timeline.getByText(/created this journey card in New/)).toBeVisible();
   await both(page, "deal-timeline");
 
   // A note on the person survives a reload and sits in the person's timeline with the task history.
@@ -157,11 +161,11 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   await page.goto(`${root}/crm/tasks`);
   await page.getByRole("button", { name: "Notifications, 1 unread" }).click();
   const popover = page.getByRole("dialog");
-  await expect(popover.getByText(/assigned you/)).toBeVisible();
+  await expect(popover.getByText(/^Assigned by /)).toBeVisible();
   await expect(popover.getByText("Synthetic prepare the welcome pack")).toBeVisible();
   await capture(page, "notifications-light");
-  await popover.getByRole("button", { name: "Mark all read" }).click();
-  await expect(popover.getByText("Unread")).toHaveCount(0);
+  await popover.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(popover.getByText("Unread", { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Tasks" }).getByText("Synthetic prepare the welcome pack")).toBeVisible();
@@ -212,7 +216,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
     expect(refused.body.details).toEqual({ reason: "parent_archived" });
   }
   await gotoHydrated(page, `${root}/crm/deals/${deal}`);
-  await expect(page.getByText("This deal is archived", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("This journey card is archived", { exact: false }).first()).toBeVisible();
   await expect(page.getByLabel("New note")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Timeline" }).getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);

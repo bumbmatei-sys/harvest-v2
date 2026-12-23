@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo } from "react";
-import { resolveFreePhoneNavigation, type FreeCreateOptions, type FreeDiscoverPage, type FreeTabId, type PhoneTab } from "@/lib/navigation";
+import { resolveFreePhoneNavigation, type FreeCreateOptions, type FreeDiscoverLinks, type FreeTabId, type PhoneTab } from "@/lib/navigation";
 import { useTranslations } from "next-intl";
 import { FreeAccountMenu } from "./free-account-menu";
 import { PersonalHeaderRow } from "./personal-header";
@@ -22,7 +22,7 @@ import { forgetCommunityReturns } from "@/components/communities/community-retur
  */
 export type FreePhoneProps = { /** The unified menu (default); false is the earlier menu (HARVEST_UNIFIED_NAV=disabled), read by the page on the server. */ unified?: boolean;
   /** Which gated personal screens open here (`personalAppGates`, read by the page on the server); a closed or missing gate hides its tile. */ apps?: PersonalAppGates; tab: FreeTabId; page?: string; signedIn: boolean; name?: string; returnTo: string;
-  discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions;
+  discover?: FreeDiscoverLinks; create?: FreeCreateOptions;
   /** The header title of a screen outside the free navigation (Serving), which no page of the menu names. */ title?: string };
 
 function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true, apps }: FreePhoneProps) {
