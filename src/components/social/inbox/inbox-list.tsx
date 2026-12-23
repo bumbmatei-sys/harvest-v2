@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/dashboard/(auth)/apps/mail/components/mail-list.tsx and mail.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { ChipRow } from "@/components/discover/discover-chips";
 import Link from "next/link";
 import { useState } from "react";
@@ -105,7 +106,7 @@ function summarize(view: ListView) {
 
 export function emptyState({ t, tenantId, accountCount, problems, filtered, searching, pending, onClear }: { t: ReturnType<typeof useTranslations>; tenantId: string; accountCount: number | null; problems: number; filtered: boolean; searching: boolean; pending: boolean; onClear: () => void }) {
   if (accountCount === 0) return <EmptyState icon={InboxIcon} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
-    action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("empty.connect")}</Link></Button>} />;
+    action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("empty.connect")}</SettingsLink></Button>} />;
   if (filtered) return <EmptyState illustration="emptySearch" title={searching ? t("empty.noNotesTitle") : t("empty.noMatchTitle")} solid
     action={<Button type="button" variant="outline" size="responsive" onClick={onClear}>{t("empty.clear")}</Button>} />;
   if (problems > 0) return <EmptyState icon={TriangleAlert} title={t("empty.problemTitle")} description={t("empty.problem")} solid

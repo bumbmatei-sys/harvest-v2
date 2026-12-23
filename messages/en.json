@@ -5511,7 +5511,13 @@
       "scheduleMore": "More ways to schedule",
       "blockedAutoDm": "Auto-DM needs a keyword, a reply and the confirmation.",
       "autoDmCreated": "Auto-DM rule created. It is off.",
-      "autoDmFailed": "The post is in, but the Auto-DM rule could not be created: {reason}"
+      "autoDmFailed": "The post is in, but the Auto-DM rule could not be created: {reason}",
+      "back": {
+        "rule": "Writing for your Auto-DM rule.",
+        "ruleLink": "Back to the rule",
+        "ad": "Writing a post to boost.",
+        "adLink": "Back to the ad"
+      }
     },
     "destination": {
       "unavailableOn": "Not available on {platform}",
@@ -5635,7 +5641,8 @@
       "cancel": "Cancel",
       "inThePast": "Choose a time in the future.",
       "chooseTime": "Choose a date and time.",
-      "failed": "Could not schedule. Try again."
+      "failed": "Could not schedule. Try again.",
+      "newSchedule": "New schedule"
     },
     "schedules": {
       "title": "Posting schedules",
@@ -5668,7 +5675,8 @@
       "noAccounts": "No accounts",
       "open": "Open",
       "schedule": "Schedule",
-      "duplicate": "Duplicate"
+      "duplicate": "Duplicate",
+      "write": "Write a post"
     },
     "planner": {
       "queueTitle": "Queue",
@@ -5743,7 +5751,8 @@
       "nothingDrafts": "Nothing in drafts.",
       "nothingScheduled": "Nothing scheduled.",
       "nothingSent": "Nothing sent yet.",
-      "draftScheduled": "Draft scheduled"
+      "draftScheduled": "Draft scheduled",
+      "writePost": "Write a post"
     },
     "accounts": {
       "title": "Social accounts",
@@ -6120,7 +6129,10 @@
       "referenceLabel": "Provider post reference",
       "liveNote": "The rule can be turned on once the post is live.",
       "entryKey": "Entry key",
-      "accountOption": "{name} ({platform})"
+      "accountOption": "{name} ({platform})",
+      "newPost": "New post",
+      "postsFailed": "Your posts couldn’t be loaded.",
+      "tryAgain": "Try again"
     },
     "match": {
       "keywords": "Keywords",
@@ -12347,7 +12359,9 @@
       },
       "moveCardUp": "Move card {n} up",
       "moveCardDown": "Move card {n} down",
-      "cardThumb": "Card {n} image"
+      "cardThumb": "Card {n} image",
+      "newPost": "New post",
+      "boostAfterPublish": "Only a published post can be boosted."
     },
     "leads": {
       "title": "Lead forms and leads",
