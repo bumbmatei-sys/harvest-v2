@@ -118,7 +118,9 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
     const found = await nearby({ area: looked, ...(position ? { point: position } : {}) });
     setSearching(false);
     if (!found) { notify.error(t("areaFailed")); return; }
-    setInArea(found); setLooked(null); setFilter("all"); setListOpen(true);
+    setInArea(found); setLooked(null); setFilter("all");
+    // The list is a drawer on a phone; beside the map it is already in view.
+    setListOpen(window.matchMedia("(max-width: 1023px)").matches);
   }
   const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, onSelect: () => setFilter(id) }));
   const search = (className: string) => <InputGroup className={cn("h-11 rounded-[12px]", className)}>

@@ -48,7 +48,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
   const names = { grace: `Harbour Church ${suffix}`, hope: `Hilltop Fellowship ${suffix}`, far: `Northern Chapel ${suffix}` };
   const ids: Record<string, string> = {};
   try {
-    for (const [name, city, times, latitude, longitude] of [[names.grace, "Orlando", ["Sunday 10:00"], 35.9601, 14.3601], [names.hope, "Winter Park", ["Sunday 11:00"], 35.943, 14.328], [names.far, "Tampa", ["Sunday 09:00"], 36.5, 14.36]] as const) {
+    for (const [name, city, times, latitude, longitude] of [[names.grace, "Orlando", ["Sunday 10:00"], 35.9601, 14.3601], [names.hope, "Winter Park", ["Sunday 11:00"], 35.943, 14.328], [names.far, "Tampa", ["Sunday 09:00"], 36.08, 14.36]] as const) {
       // One ministry per person: each church has its own signed-in owner.
       const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
       const owner = await context.newPage();
@@ -108,7 +108,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     expect(bodies.length).toBeGreaterThan(0);
     for (const body of bodies) expect(body).toContain('"point":{"latitude":35.96,"longitude":14.361}');
     await audit(page, "churches-drawer", "[data-church-drawer]");
-    // "Within" narrows the list to the chosen distance; the chapel 60 km north drops out and comes back.
+    // "Within" narrows the list to the chosen distance; the chapel 13 km north drops out and comes back.
     const within = drawer.getByRole("navigation", { name: "Distance" }), farRow = rows.filter({ hasText: names.far });
     await expect(farRow).toHaveCount(1);
     await within.getByRole("button", { name: /^(5 mi|10 km)$/ }).click();
