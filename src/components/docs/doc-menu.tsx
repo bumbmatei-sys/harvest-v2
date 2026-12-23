@@ -1,7 +1,7 @@
 "use client";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Archive, Check, ArchiveRestore, BadgeCheck, ChevronRight, Copy, FileInput, FilePlus2, FolderInput, Globe, History, Link2, Lock, MoreHorizontal, Paperclip, Pencil, Save, Share2, Star, Trash2, Type, Wand2 } from "lucide-react";
+import { Archive, Check, ArchiveRestore, BadgeCheck, ChevronRight, Copy, FileInput, FilePlus2, FolderInput, Globe, History, Link2, Lock, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Save, Share2, Star, Trash2, Type, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShareExportOptions, type ShareExportAction } from "@/components/docs/share-export";
+import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 export type MenuAction =
@@ -40,6 +41,15 @@ export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite,
   const t = useTranslations("Docs"), [open, setOpen] = useState(false), [scope, setScope] = useState("doc"), [level, setLevel] = useState<{ label: string; content: React.ReactNode } | null>(null);
   const drawer = variant === "drawer";
   const close = () => { setOpen(false); setLevel(null); };
+  // Pin to Home is the document's favourite at the top of the list. Undo runs the editor's current handler, not the one from before the change.
+  const shell = useTranslations("ComponentsAppShell"), latest = useRef(onAction);
+  useEffect(() => { latest.current = onAction; });
+  const onHome = favorite && favoritePlacement === "top";
+  const pinHome = () => {
+    const back: MenuAction = onHome ? "favoriteTop" : favorite ? "favoriteSidebar" : "favorite";
+    run(onHome ? "favorite" : "favoriteTop");
+    notify.success(shell(onHome ? "unpinnedFromHome" : "pinnedToHome"), { id: "home-pin", action: { label: shell("pinUndo"), onClick: () => latest.current(back) } });
+  };
   const run = (a: MenuAction) => { close(); onAction(a); };
   const item = (a: MenuAction, Icon: typeof Copy, label: string, danger = false) => <button type="button" className={cn(itemClass, danger && "text-destructive")} onClick={() => run(a)}><Icon className={cn("size-4", danger ? "" : "text-muted-foreground")} aria-hidden="true" />{label}</button>;
   const toggle = (Icon: typeof Copy, label: string, checked: boolean, change: () => void) => <div className="flex min-h-11 items-center justify-between gap-3 px-3"><span className="flex items-center gap-3 text-sm"><Icon className="size-4 text-muted-foreground" aria-hidden="true" />{label}</span><Switch aria-label={label} checked={checked} onCheckedChange={() => { setOpen(false); change(); }} /></div>;
@@ -58,6 +68,7 @@ export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite,
       {canEdit && item("renameDoc", Pencil, t("rename"))}
       {item("copyDocLink", Link2, t("copyLink"))}
       {favoriteSub}
+      <button type="button" className={itemClass} data-pin-home="" onClick={pinHome}>{onHome ? <PinOff className="size-4 text-muted-foreground" aria-hidden="true" /> : <Pin className="size-4 text-muted-foreground" aria-hidden="true" />}{shell(onHome ? "unpinHome" : "pinHome")}</button>
       {item("duplicateDoc", Copy, t("duplicate"))}
       {canManage && item("moveDoc", FolderInput, t("moveTo"))}
       {importSub}

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { ArrowLeft, QrCode } from "lucide-react";
 import { getDb } from "@/db/client";
+import { isHomePinned } from "@/server/home-pins";
 import { getCampaign } from "@/server/campaigns";
 import { pageSession } from "@/server/page-session";
 import { noteRecentOpen } from "@/server/recent-open";
@@ -153,7 +154,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
+    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} pinned={await isHomePinned(getDb(), session.user.id, tenantId, "project", campaignId)} />
     <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
       progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))}
       moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null} />

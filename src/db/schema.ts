@@ -5799,6 +5799,25 @@ export const homeLayouts = pgTable("home_layouts", {
   check("home_layout_quick", sql`${t.quickActions} <@ ARRAY['task','document','upload','event','campaign','person','organization','pipeline','form','fundraiser','expense','socialPost','newsletter','automation','article','linkInBio','adCampaign','autoDm','course','digitalProduct','community']::text[] and cardinality(${t.quickActions}) <= 8`),
 ]);
 
+/** Pin to Home (0318): a person, project (campaign) or form a member pinned. Ids only; the title is read live with their rights. */
+export const homePins = pgTable("home_pins", {
+  tenantId: uuid("tenant_id").notNull(),
+  userId: text("user_id").notNull(),
+  kind: text("kind").$type<"person" | "project" | "form">().notNull(),
+  personId: uuid("person_id"),
+  projectId: uuid("project_id"),
+  formId: uuid("form_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  recordId: uuid("record_id").notNull().generatedAlwaysAs(sql`coalesce("person_id", "project_id", "form_id")`),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.userId, t.kind, t.recordId] }),
+  foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.personId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
+  foreignKey({ columns: [t.tenantId, t.projectId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.formId], foreignColumns: [forms.tenantId, forms.id] }).onDelete("cascade"),
+  check("home_pin_record", sql`num_nonnulls(${t.personId}, ${t.projectId}, ${t.formId}) = 1 and ${t.kind} = case when ${t.personId} is not null then 'person' when ${t.projectId} is not null then 'project' else 'form' end`),
+]);
+
 // Office browser (0232): bookmarks and the notice dismissal, private per person and ministry. Rows go with the membership. Open tabs are never stored.
 // The address is the http(s) address the person bookmarked; Harvest never fetches, proxies or stores the site itself.
 export const officeBookmarks = pgTable("office_bookmarks", {

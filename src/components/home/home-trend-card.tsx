@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { TrendFigures } from "./home-giving-card";
 import { ReportTrendCard, type TrendPoint, type TrendSeries } from "@/components/charts/lazy-charts";
 
@@ -52,7 +51,7 @@ function ReportCardShell({ id, title, empty }: { id: string; title: string; empt
   return (
     <Card data-testid={`report-card-${id}`} className="h-full">
       <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
-      <CardContent className="flex-1"><Empty className="h-full p-4 md:p-6"><EmptyHeader><EmptyTitle>{empty}</EmptyTitle></EmptyHeader></Empty></CardContent>
+      <CardContent><p className="text-muted-foreground text-sm">{empty}</p></CardContent>
     </Card>
   );
 }

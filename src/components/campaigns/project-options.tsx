@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Ellipsis } from "lucide-react";
+import { useHomePin } from "@/components/home/use-home-pin";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,11 +18,12 @@ import { useRequest } from "@/hooks/use-request";
  * View team and Back to projects. Changing status only flips the campaign's state; nothing is published or sent, and a project without its place, dates
  * and time zone is refused with the server's message.
  */
-export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, teamEnabled, backHref }: {
-  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; teamEnabled: boolean; backHref: string;
+export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, teamEnabled, backHref, pinned }: {
+  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; teamEnabled: boolean; backHref: string; pinned: boolean;
 }) {
   const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), request = useRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [step, setStep] = useState<"menu" | "status">("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const pin = useHomePin(tenantId, "project", campaignId, pinned);
   async function choose(next: "draft" | "active") {
     if (next === status) { setOpen(false); return; }
     setBusy(true); setError("");
@@ -40,6 +42,8 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
             <ItemContent><ItemTitle>{t("changeStatus")}</ItemTitle><ItemDescription>{c(`statuses.${status}`)}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
           {teamEnabled && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => { setOpen(false); openProjectTab("team"); }}>
             <ItemContent><ItemTitle>{t("viewTeam")}</ItemTitle><ItemDescription>{t("viewTeamHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
+          <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" data-pin-home="" disabled={pin.busy} onClick={() => { setOpen(false); pin.toggle(); }}>
+            <ItemContent><ItemTitle>{pin.label}</ItemTitle></ItemContent></button></Item></div>
           <div role="listitem"><Item size="sm" asChild><Link href={backHref}>
             <ItemContent><ItemTitle>{t("backToProjects")}</ItemTitle><ItemDescription>{t("backHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></Link></Item></div>
         </ItemGroup> : <div className="space-y-2 px-4">

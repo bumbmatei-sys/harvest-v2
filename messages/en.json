@@ -354,6 +354,10 @@
     "phoneBack": "Back",
     "pinHome": "Pin to Home",
     "unpinHome": "Unpin from Home",
+    "pinnedToHome": "Pinned to Home",
+    "unpinnedFromHome": "Unpinned from Home",
+    "pinUndo": "Undo",
+    "pinFailed": "Could not change the pin. Try again.",
     "phoneActivity": "Activity",
     "volunteersRota": "Rota",
     "volunteersTeams": "Teams",
@@ -1043,6 +1047,7 @@
     "entitlementNotFound": "Access grant not found or already revoked.",
     "communityNotReady": "Finish the publish checklist first.",
     "requestOriginDenied": "Request origin denied.",
+    "homePinsFull": "You can pin up to 20 items to Home. Unpin one first.",
     "checkTheSuppliedDetails": "Check the supplied details.",
     "workspaceAccessDenied": "Ministry access denied.",
     "somethingWentWrongPleaseTryAgain": "Something went wrong. Please try again.",
@@ -14890,6 +14895,8 @@
       "dueToday": "Due today",
       "dueOn": "Due {when}",
       "overdueOn": "Overdue since {when}",
+      "peopleStat": "People",
+      "newStat": "New",
       "peopleTitle": "People added",
       "peopleAdded": "People added",
       "peopleCaption": "People added each week",
@@ -14967,7 +14974,8 @@
       "projectTaskCount": "{count, plural, one {# task} other {# tasks}}",
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
-      "document": "Document"
+      "document": "Document",
+      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
     },
     "savedDraft": "Saved draft",
     "listing": {

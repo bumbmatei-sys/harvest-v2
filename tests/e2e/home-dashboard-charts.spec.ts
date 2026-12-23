@@ -88,8 +88,8 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   const crossedMonth = utcMonth() !== seededMonth;
   await page.reload();
   if (unifiedNavOn) {
-    await expect(main.locator("[data-home-people-stats]")).toContainText("Contacts5");
-    await expect(main.locator("[data-home-people-stats]")).toContainText("Last 12 weeks+5");
+    await expect(main.locator("[data-home-people-stats]")).toContainText("People5");
+    await expect(main.locator("[data-home-people-stats]")).toContainText("New+5");
     await expect(main.locator("[data-home-kpis], [data-home-list=\"tasks\"]")).toHaveCount(0);
     await expect(main.locator('[data-home-quick-card="tasks"]')).toBeVisible();
     await expect(main.locator("[data-home-work-row]").filter({ hasText: "Call the new family" })).toContainText("Overdue");

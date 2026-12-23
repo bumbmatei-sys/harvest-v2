@@ -22,7 +22,7 @@ const spans = { 1: "lg:col-span-1", 2: "lg:col-span-2", 3: "lg:col-span-3" } as 
 export function HomeDashboard({ title, action, blocks }: { title: string; /** On the title's line, at the end (desktop). */ action?: ReactNode; blocks: readonly HomeBlock[] }) {
   const ordered = [...blocks.filter((block) => block.on !== "desktop"), ...blocks.filter((block) => block.on === "desktop")];
   return (
-    <div data-ministry-home className="flex flex-col [&>section]:mt-[18px] [&>section:first-of-type]:mt-0.5 lg:grid lg:grid-flow-dense lg:grid-cols-3 lg:gap-4 lg:[&>section]:mt-0">
+    <div data-ministry-home className="lg:[&>section>div:first-child>a]:text-sm lg:[&>section>div:first-child>a]:font-medium lg:[&>section>div:first-child>a>svg]:hidden flex flex-col [&>section]:mt-[18px] [&>section:first-of-type]:mt-0.5 lg:grid lg:grid-flow-dense lg:grid-cols-3 lg:gap-4 lg:[&>section]:mt-0">
       <div className="flex items-center justify-between gap-4 lg:col-span-3">
         <h1 className="text-page-title mb-4 font-semibold tracking-tight max-lg:sr-only lg:mb-0">{title}</h1>
         {action}

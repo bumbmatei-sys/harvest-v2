@@ -60,7 +60,10 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   const [order, setOrder] = React.useState(initialOrder), [hidden, setHidden] = React.useState(initialHidden);
   const [done, setDone] = React.useState<readonly string[]>([]), [failed, setFailed] = React.useState(false), [customizeSheet, setCustomizing] = React.useState(false), [askClosed, setAskClosed] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
   const customizeAsked = useCustomizeHomeRequest(() => setCustomizing(true)), customizing = customizeSheet || (customizeAsked && !askClosed);
-  const save = (next: MinistryPrefs) => { setNotSaved(false); void saveMinistryHomePrefs(tenantId, next).catch(() => setNotSaved(true)); };
+  // One save at a time, in the order made: quick taps (a section moved twice) must not reach the server out of order and keep an older choice.
+  const queue = React.useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = (send: () => Promise<void>) => { setNotSaved(false); queue.current = queue.current.then(send).catch(() => setNotSaved(true)); };
+  const save = (next: MinistryPrefs) => inTurn(() => saveMinistryHomePrefs(tenantId, next));
   const open = (id: HomeGroupId) => !collapsed.includes(id);
   const toggle = (id: HomeGroupId, show: boolean) => {
     const next = show ? collapsed.filter((item) => item !== id) : [...collapsed, id];
@@ -73,8 +76,8 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   const move = (index: number, by: -1 | 1) => { const next = moveItem(order, index, by); setOrder(next); save({ groupOrder: next }); };
   const show = (id: HomeGroupId, on: boolean) => { const next = on ? hidden.filter((item) => item !== id) : [...hidden, id]; setHidden(next); save({ hiddenGroups: next }); };
   const reset = () => {
-    setNotSaved(false); setOrder([...homeGroupIds]); setHidden([]); setCollapsed([]); setFavorites(defaults);
-    void resetMinistryHomePrefs(tenantId).catch(() => setNotSaved(true));
+    setOrder([...homeGroupIds]); setHidden([]); setCollapsed([]); setFavorites(defaults);
+    inTurn(() => resetMinistryHomePrefs(tenantId));
   };
   async function complete(id: string) {
     setFailed(false);
