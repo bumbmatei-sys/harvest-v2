@@ -27,6 +27,8 @@ export function ReviewChecklist({ title, status, blocking, progressLabel, items 
   const passed = items.filter((item) => item.level === "pass").length;
   const percent = items.length ? Math.round((passed / items.length) * 100) : 0;
 
+  // One main action: only the first thing in the way offers it filled; the others are plain.
+  const main = items.find((item) => item.level === "fail" && item.fix)?.id;
   return (
     <Card className="w-full">
       <CardHeader className="gap-3">
@@ -79,9 +81,9 @@ export function ReviewChecklist({ title, status, blocking, progressLabel, items 
                   </p>
                 </div>
                 {!done && item.fix && (item.fix.href
-                  ? <Button asChild size="sm" variant={current ? "default" : "ghost"} className="min-h-11" data-fix={item.id}>
+                  ? <Button asChild size="sm" variant={item.id === main ? "default" : "ghost"} className="min-h-11" data-fix={item.id}>
                     <Link href={item.fix.href}>{item.fix.label}<ChevronRight data-icon="inline-end" aria-hidden="true" /></Link></Button>
-                  : <Button type="button" size="sm" variant={current ? "default" : "ghost"} className="min-h-11" data-fix={item.id} onClick={item.fix.onFix}>
+                  : <Button type="button" size="sm" variant={item.id === main ? "default" : "ghost"} className="min-h-11" data-fix={item.id} onClick={item.fix.onFix}>
                     {item.fix.label}
                     <ChevronRight data-icon="inline-end" aria-hidden="true" />
                   </Button>)}

@@ -89,7 +89,7 @@ export function SendStep({ tenantId, lists, groups, senders, listIds, segmentIds
     </FormSection>
     <FormSection title={t("inbox")}>
       <ul className="space-y-2" data-inbox-check>{checks.map((check) => { const text = c(`${check.id}.${check.level}` as "subject.pass", { count: check.count ?? 0 });
-        return text ? <li key={check.id} className="flex items-start gap-2 text-sm" data-check={check.id} data-level={check.level}>{icon(check.level)}<span>{text}{check.id === "address" && check.level === "fail" && <> <Link href={senderHref} className="underline underline-offset-4" data-sender-link>{t("openSender")}</Link></>}</span></li> : null; })}</ul>
+        return text ? <li key={check.id} className="flex items-start gap-2 text-sm" data-check={check.id} data-level={check.level}>{icon(check.level)}<span>{text}{check.id === "address" && check.level === "fail" && <Link href={senderHref} className="flex min-h-11 w-fit items-center underline underline-offset-4" data-sender-link>{t("openSender")}</Link>}</span></li> : null; })}</ul>
     </FormSection>
     <div className="flex flex-wrap gap-2">
       <Button type="button" className="min-h-11" onClick={onReview} data-review-button>{t("continue")}</Button>
