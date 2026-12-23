@@ -547,7 +547,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-visitor] textarea { field-sizing: content; resize: none; }
 [data-visitor] [data-block-type="consent"] { border: 0; background: transparent; padding: 4px 2px; }
 [data-visitor] [data-public-form] { background: transparent; }
-[data-visitor] [data-public-form] button[type="submit"] { min-height: 52px; border-radius: 9999px; }
+[data-visitor] [data-public-form] button[type="submit"] { min-height: 52px; border-radius: 9999px; font-size: 1rem; font-weight: 600; }
 
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }

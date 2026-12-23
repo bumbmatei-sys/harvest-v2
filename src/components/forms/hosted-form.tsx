@@ -34,6 +34,9 @@ function Logo({ src, name, className }: { src: string; name: string; className: 
 }
 const logoOf = (manifest: Manifest) => ({ src: manifest.ministry?.logo ? `/@${encodeURIComponent(manifest.ministry.handle)}/photo` : manifest.logoUrl, name: manifest.ministryName ?? manifest.title });
 
+/** The end text a new form is given. A visitor of such a form reads "<Ministry> has your answers." instead. */
+export function useDefaultEnd() { return useTranslations("CrmForms.defaults")("endBody"); }
+
 /**
  * The form screen itself: cover, logo, ministry, title and the questions in the shared form look. The visitor's page and the editor's preview are
  * both this, so what the ministry sees is what a visitor gets. The page follows the device and draws its own background, so the form's theme and
@@ -42,12 +45,17 @@ const logoOf = (manifest: Manifest) => ({ src: manifest.ministry?.logo ? `/@${en
 export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, embedded, onSubmit }: {
   form: FormDefinition; ministryName: string | null; logoUrl: string; idPrefix: string; preview: boolean; embedded?: boolean; onSubmit?: (answers: FormAnswers) => void | Promise<void>;
 }) {
-  const shown: FormDefinition = { ...form, settings: { ...form.settings, theme: "light", background: "plain" } };
+  const t = useTranslations("HostedForm");
+  // The preview's end says what a visitor reads where the ministry wrote nothing of its own.
+  const end = useDefaultEnd(), ownBody = form.endBody !== end;
+  const shown: FormDefinition = { ...form, endBody: preview && !ownBody ? (ministryName ? t("hasAnswers", { ministry: ministryName }) : t("weHaveAnswers")) : form.endBody,
+    settings: { ...form.settings, theme: "light", background: "plain" } };
   return <VisitorFrame screen="form" cover={form.cover} embedded={embedded} over={<Logo src={logoUrl} name={ministryName ?? form.title} className={cn("size-20 text-lg ring-4 ring-background", !embedded && "sm:ring-card")} />}>
     <div className="flex flex-col gap-5" data-hosted-form="">
       <header className="flex flex-col items-center gap-2 text-center">
-        {ministryName && <p className="text-sm font-medium text-muted-foreground">{ministryName}</p>}
-        <h1 className="text-2xl font-bold tracking-tight text-balance break-words">{recall(form.title, form, {})}</h1>
+        {/* The editor shows this inside the app, whose phone rule hides page titles: these are the form's own. */}
+        {ministryName && <p data-phone-keep="" className="text-sm font-medium text-muted-foreground">{ministryName}</p>}
+        <h1 data-phone-keep="" className="text-2xl font-bold tracking-tight text-balance break-words">{recall(form.title, form, {})}</h1>
         {form.description && <p className="text-sm whitespace-pre-line text-muted-foreground">{recall(form.description, form, {})}</p>}
       </header>
       {/* The shared form look; the ministry's own button colour, where it chose one, stays. */}

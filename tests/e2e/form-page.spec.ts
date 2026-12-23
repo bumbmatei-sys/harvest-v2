@@ -109,6 +109,16 @@ test("a published form is a page a visitor can send, twice; then thank you; anyt
   await form.getByRole("button", { name: "Submit" }).click();
   await expect(visitor.getByRole("heading", { name: "Thank you, Patient" })).toBeVisible();
 
+  // The editor's preview on a phone shows the ministry and the form's title, as the page does.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspaces/${tenant}/crm/forms/${id}`);
+  await page.getByRole("navigation", { name: "Form views" }).getByRole("button", { name: "Preview", exact: true }).click();
+  const shownInEditor = page.locator("[data-preview-tab]");
+  await expect(shownInEditor.getByText("Synthetic Door Church", { exact: true })).toBeVisible();
+  // (A hidden title would still be "visible" to the browser as a 1px box.)
+  if (process.env.HARVEST_E2E_SHOTS) await page.screenshot({ path: `${process.env.HARVEST_E2E_SHOTS}/editor-preview-390.png` });
+  expect((await shownInEditor.getByRole("heading", { level: 1 }).boundingBox())!.height).toBeGreaterThan(20);
+
   // With the switch off, no second response is offered.
   await newVisitor(44);
   ({ definition } = await (await page.request.get(`${api}/${id}`)).json());

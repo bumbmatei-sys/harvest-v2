@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { notify } from "@/lib/toast";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useCrmRequest } from "@/components/crm/request";
-import { VisitorForm } from "@/components/forms/hosted-form";
+import { useDefaultEnd, VisitorForm } from "@/components/forms/hosted-form";
 import { PublicForm } from "@/components/forms/public-form";
 import { useHomePin } from "@/components/home/use-home-pin";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -63,6 +63,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
 }) {
   const pin = useHomePin(tenantId, "form", formId, pinned ?? false);
   const t = useTranslations("CrmForms"), tb = useTranslations("CrmForms.bar");
+  const th = useTranslations("HostedForm"), defaultEnd = useDefaultEnd();
   const request = useCrmRequest();
   const [history, setHistory] = useState(() => startHistory(initial)), form = history.present;
   const signup = Boolean(newsletter);
@@ -148,10 +149,12 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
   const views = signup ? ["build", "settings", "preview", "share", "signups"] as const : ["build", "settings", "preview"] as const;
   const viewIcons = { build: Pencil, settings: SlidersHorizontal, preview: Eye, share: Share2, signups: Users };
   const StatusIcon = shown === "saving" ? Loader2 : shown === "saved" ? Check : CircleAlert;
+  // A form that keeps the starting text shows here the line a visitor reads; typing makes it the ministry's own.
+  const shownEnd = form.endBody === defaultEnd ? (ministryName ? th("hasAnswers", { ministry: ministryName }) : th("weHaveAnswers")) : form.endBody;
   const endFields = <>
     <Input aria-label={t("end.title")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.endTitle} maxLength={formLimits.title} onChange={(e) => change((f) => ({ ...f, endTitle: e.target.value }), "end-title")} />
-    <Textarea aria-label={t("end.body")} rows={4} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0 max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.endBody} maxLength={formLimits.description} onChange={(e) => change((f) => ({ ...f, endBody: e.target.value }), "end-body")} />
-    <Button type="button" variant="outline" className="min-h-11" onClick={() => change((f) => ({ ...f, endBody: `${f.endBody}${f.endBody && !f.endBody.endsWith(" ") ? " " : ""}{name}` }))}>{t("end.insertName")}</Button>
+    <Textarea aria-label={t("end.body")} rows={4} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0 max-lg:bg-transparent max-lg:dark:bg-transparent" value={shownEnd} maxLength={formLimits.description} onChange={(e) => change((f) => ({ ...f, endBody: e.target.value }), "end-body")} />
+    <Button type="button" variant="outline" className="min-h-11" onClick={() => change((f) => ({ ...f, endBody: `${shownEnd}${shownEnd && !shownEnd.endsWith(" ") ? " " : ""}{name}` }))}>{t("end.insertName")}</Button>
   </>;
 
   return <div className="min-w-0 space-y-4" data-crm-form-editor>

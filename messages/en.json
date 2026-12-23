@@ -8336,7 +8336,7 @@
         "button": "Button label",
         "resubmit": "Show resubmit button",
         "spam": "Spam check",
-        "hiddenCampaign": "Attach campaign",
+        "hiddenCampaign": "Add project",
         "hiddenSource": "Attach QR source"
       },
       "layout": {
