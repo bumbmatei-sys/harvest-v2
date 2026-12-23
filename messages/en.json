@@ -3831,7 +3831,10 @@
         "unlisted": "It is not in any list",
         "hidden": "Nobody else can see it"
       },
-      "managersOnly": "Owners and admins only"
+      "managersOnly": "Owners and admins only",
+      "saveChanges": "Save changes",
+      "unsaved": "unsaved changes",
+      "changesSaved": "Changes saved."
     }
   },
   "CommunityPage": {

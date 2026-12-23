@@ -15,5 +15,8 @@ export async function closePart(page: Page) {
 /** Closes the drawer if one is open and waits for what was changed to be stored. */
 export async function editorSaved(page: Page) {
   if (await editorDrawer(page).count()) await closePart(page);
+  // A draft stores itself; a published community waits for Save changes.
+  const save = page.locator("[data-save-changes]");
+  if (await save.isVisible()) await save.click();
   await expect(page.locator("[data-community-editor]").getByText(/, saved$/)).toBeVisible({ timeout: 30_000 });
 }

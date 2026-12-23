@@ -100,12 +100,27 @@ test("create, edit, guard, conflict and publish a community; viewers are read-on
   await people();
   await shoot(page, "editor-published", people);
 
+  // A published community is live: typing changes nothing until Save changes, and leaving first asks.
+  await page.goto(editUrl);
+  await page.getByRole("textbox", { name: "Tagline (optional)" }).fill("Typed, not yet saved");
+  await expect(page.locator("[data-save-changes]")).toBeVisible();
+  await page.waitForTimeout(3000);
+  expect((await stored()).tagline).toBe("Weekly study and prayer");
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("alertdialog", { name: "Leave without saving?" })).toBeVisible();
+  await page.getByRole("button", { name: "Stay", exact: true }).click();
+  await page.locator("[data-save-changes]").click();
+  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await stored()).tagline).toBe("Typed, not yet saved");
+  await expect(page.locator("[data-save-changes]")).toHaveCount(0);
+
   // A stale edit is refused with a reload option.
   await page.goto(editUrl);
   await expect(tagline).toBeVisible();
   const current = await stored();
   expect((await page.request.patch(`/api/workspaces/${tenant}/communities/${communityId}`, { headers: { origin }, data: { version: current.version, name: "Changed elsewhere" } })).status()).toBe(200);
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("My stale edit");
+  await page.locator("[data-save-changes]").click();
   await expect(page.getByRole("alert").filter({ hasText: "changed by someone else" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Reload", exact: true })).toBeVisible();
 

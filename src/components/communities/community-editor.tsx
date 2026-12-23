@@ -189,8 +189,9 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     setFields((current) => { const now = outgoing(current); return { ...current, ...Object.fromEntries((["rulesList", "joinQuestions", "bannedWords", "slug"] as const).filter((key) => key in changes && equal(now[key], value[key])).map((key) => [key, kept[key]])) }; });
     return result.data;
   }
-  // Saved a moment after a change, once its drawer is closed (half-typed rules, questions and addresses are never sent).
-  const autosave = useAutosave({ value: sending, dirty, enabled: writable && !conflict && !busy && (open === null || open === "preview") && !!sending.name,
+  // A draft saves a moment after a change, once its drawer is closed (half-typed rules, questions and addresses are never sent). A published
+  // community is live, so it changes only with Save changes.
+  const autosave = useAutosave({ value: sending, dirty, enabled: writable && data.status !== "published" && !conflict && !busy && (open === null || open === "preview") && !!sending.name,
     save: async (value) => !!(await save(value)) });
   async function publish(published: boolean) {
     setBusy(true); setError(""); setNotice(""); setConflict(false);
@@ -203,6 +204,12 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     setBusy(false);
   }
 
+  async function saveChanges() {
+    setBusy(true); setNotice("");
+    if (await save(sending)) setNotice(t("one.changesSaved"));
+    setBusy(false);
+  }
+
   const openRow = (part: CommunityPart) => setOpen(part);
   // The drawers with their own lists save at once; the rows read them again when the drawer closes.
   const close = () => { if (open === "channels" || open === "members" || open === "live" || open === "products") router.refresh(); setOpen(null); };
@@ -211,7 +218,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
 
   const published = data.status === "published";
   const openPage = published ? { href: `/communities/${data.slug}`, label: t("openPage") } : undefined;
-  const stateLine = [t(`status.${data.status}`), autosave.failed || error ? t("one.notSaved") : autosave.saving || dirty ? t("saving") : t("one.saved")].join(", ");
+  const stateLine = [t(`status.${data.status}`), autosave.failed || error ? t("one.notSaved") : autosave.saving || (dirty && !published) || (busy && dirty) ? t("saving") : dirty ? t("one.unsaved") : t("one.saved")].join(", ");
   const admissions = admissionKeys.filter((key) => fields[key]).map((key) => t(`one.ways.${key}`));
   const waiting = applications?.applications.filter((row) => row.status === "pending").length ?? 0;
   const next = live?.events.find((event) => event.state !== "ended");
@@ -245,7 +252,9 @@ export function CommunityEditor({ initial, members, invites, applications, categ
       <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/${data.id}/points`} prefetch={false}><Trophy aria-hidden="true" />{t("points")}</Link></DropdownMenuItem>
       {published && writable && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => void publish(false)}><DoorOpen aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
     </DropdownMenuContent></DropdownMenu>;
-  const publishButton = writable && !published && <Button type="button" className={cn(builderMainButton, "lg:w-auto lg:px-6")} disabled={busy || missing.length > 0} onClick={() => void publish(true)} data-publish="">{t("publish")}</Button>;
+  const publishButton = writable && (published
+    ? dirty && <Button type="button" className={cn(builderMainButton, "lg:w-auto lg:px-6")} disabled={busy || !sending.name} onClick={() => void saveChanges()} data-save-changes="">{t("one.saveChanges")}</Button>
+    : <Button type="button" className={cn(builderMainButton, "lg:w-auto lg:px-6")} disabled={busy || missing.length > 0} onClick={() => void publish(true)} data-publish="">{t("publish")}</Button>);
   const stillNeeded = writable && !published && missing.length > 0 && <ul className={card} aria-label={t("checklist")} data-still-needed="">
     {missing.map((item) => <li key={item.key} className="flex min-h-12 items-center gap-3 text-sm"><CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />{t(`checks.${item.key}`)}</li>)}</ul>;
 

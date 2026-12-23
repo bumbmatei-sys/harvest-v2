@@ -1,4 +1,4 @@
-import { closePart, editorSaved, openPart } from "./helpers/community-editor";
+import { editorSaved, openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -48,9 +48,8 @@ test("rules and questions, open join with answers, applications reviewed by the 
   const saveDraft = async () => {
     await Promise.all([
       waitForCommunityResponse(page, "PATCH", `/api${communityPath}`),
-      closePart(page),
+      editorSaved(page),
     ]);
-    await editorSaved(page);
   };
 
   // The owner builds rules and questions in the Joining step.
