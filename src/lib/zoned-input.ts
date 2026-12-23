@@ -11,7 +11,9 @@ export function fromZonedInput(value: string, timeZone: string): string | null {
   const wall = Date.parse(`${value}:00Z`);
   if (Number.isNaN(wall)) return null;
   const offset = (instant: number) => Date.parse(`${toZonedInput(new Date(instant).toISOString(), timeZone)}:00Z`) - instant;
-  // Twice: the first guess may sit on the other side of a clock change.
-  const first = wall - offset(wall);
-  return new Date(wall - offset(first)).toISOString();
+  // The offsets on either side of any clock change that day give the two instants the value can mean.
+  const [first, second] = [-86_400_000, 86_400_000].map((shift) => wall - offset(wall + shift)).toSorted((a, b) => a - b) as [number, number];
+  const reads = (instant: number) => toZonedInput(new Date(instant).toISOString(), timeZone) === value;
+  // A time that comes twice is the first; one the clock skips moves forward by the length of the skip.
+  return new Date(reads(first) ? first : second).toISOString();
 }
