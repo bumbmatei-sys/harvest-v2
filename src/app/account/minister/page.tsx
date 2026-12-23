@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AccountPhoneHeader } from "@/components/account/account-phone-header";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { ReceivedInvitations } from "@/components/ministers/invitations";
 import { MinisterProfileForm } from "@/components/ministers/minister-profile-form";
 import { PublicWebPage } from "@/components/ministers/public-web-page";
 import { getDb } from "@/db/client";
@@ -25,6 +26,7 @@ export default async function MinisterProfilePage() {
     <div className="mx-auto w-full max-w-xl space-y-4" data-account-screen="minister">
       <AccountPhoneHeader title={t("title")} backHref="/account/profile" backLabel={screens("back")} />
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+      <ReceivedInvitations />
       <MinisterProfileForm initial={profile} name={session.user.name} photo={session.user.image ?? null} today={new Date().toISOString().slice(0, 10)} />
       {address && <PublicWebPage initial={address} publicProfile={profile!.visibility === "public"} linkBase={bioLink("")} />}
     </div>

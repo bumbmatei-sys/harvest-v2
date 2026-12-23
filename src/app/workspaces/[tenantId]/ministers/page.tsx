@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AccessState } from "@/components/access-state";
+import { PhoneListHead } from "@/components/phone-nav/phone-list-head";
 import { MinisterDirectory } from "@/components/ministers/minister-directory";
 import { getDb } from "@/db/client";
 import { uuidInput } from "@/lib/contact-input";
@@ -20,8 +21,8 @@ export default async function WorkspaceMinisters({ params }: { params: Promise<{
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "contacts:read")) return <AccessState />;
   const t = await getTranslations("Ministers");
-  return <div className="mx-auto w-full max-w-5xl space-y-4">
-    <h1 className="text-2xl font-semibold">{t("title")}</h1>
+  return <PhoneListHead className="mx-auto w-full max-w-5xl space-y-4">
+    <h1 className="text-2xl font-semibold max-lg:sr-only">{t("title")}</h1>
     <MinisterDirectory base={`/api/workspaces/${tenantId}/ministers`} canShortlist={can(workspace.role, "contacts:write")} signInHref="/sign-in" fill="lg:-mb-6 lg:min-h-[calc(100dvh-8.75rem)]" />
-  </div>;
+  </PhoneListHead>;
 }

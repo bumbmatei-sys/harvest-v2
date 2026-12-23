@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { useMyRequests } from "@/components/inquiries/my-requests";
+import { RequestCard } from "@/components/inquiries/request-card";
 import { EmptyState } from "@/components/empty-state";
 import { useMapStyle } from "@/components/map/use-map-style";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
@@ -58,9 +60,10 @@ async function nearby(point: Position) {
  * the church's picture, name, denomination and, once the person shares where they are, the distance; it opens the church's page. Without a street map
  * the list is the whole screen.
  */
-export function ChurchesScreen({ initial }: { initial: ChurchRow[] }) {
+export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
+  const asked = useMyRequests(), requests = useTranslations("Requests");
   const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
-  const [filter, setFilter] = useState<"all" | "following">("all"), [text, setText] = useState("");
+  const [filter, setFilter] = useState<"all" | "following" | "requests">("all"), [text, setText] = useState("");
   const [listOpen, setListOpen] = useState(false), [failed, setFailed] = useState(false);
   const [position, setPosition] = useState<Position | null>(null), [close, setClose] = useState<Nearby[]>([]);
   const [locating, setLocating] = useState(false), [problem, setProblem] = useState(false);
@@ -75,7 +78,7 @@ export function ChurchesScreen({ initial }: { initial: ChurchRow[] }) {
     ministryId: church.ministryId, name: church.name, following: false, denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
     places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
   }))];
-  const shown = all.filter((church) => (filter === "all" || church.following)
+  const shown = all.filter((church) => (filter !== "following" || church.following)
     && (!wanted || [church.name, ...church.places].some((value) => value.toLocaleLowerCase().includes(wanted))))
     .sort((a, b) => (far.get(a.ministryId) ?? Infinity) - (far.get(b.ministryId) ?? Infinity));
   const open = (id: string) => router.push(`/account/churches/${id}`);
@@ -95,7 +98,9 @@ export function ChurchesScreen({ initial }: { initial: ChurchRow[] }) {
     );
   }
 
-  const chips = (["all", "following"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
+  // "Requests" is offered only once the person has sent one; withdrawing the last one goes back to all churches.
+  const view = filter === "requests" && !asked.requests.length ? "all" : filter;
+  const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, onSelect: () => setFilter(id) }));
   const search = (className: string) => <InputGroup className={cn("h-11 rounded-[12px]", className)}>
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
     <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11" />
@@ -103,7 +108,9 @@ export function ChurchesScreen({ initial }: { initial: ChurchRow[] }) {
   const locateButton = <button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={locate}>
     {locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useLocation")}</button>;
   const problemNote = problem && <Alert variant="destructive" role="alert"><AlertDescription>{t("locationFailed")}</AlertDescription></Alert>;
-  const rows = shown.length === 0
+  const rows = view === "requests"
+    ? <ul className="space-y-3" data-my-requests="">{asked.requests.map((item) => <li key={item.id}><RequestCard request={item} title={initial.find((church) => church.ministryId === item.ministryId)?.name ?? requests("aChurch")} onWithdraw={asked.withdraw} /></li>)}</ul>
+    : shown.length === 0
     ? <EmptyState icon={Church} size="compact" title={t(all.length === 0 ? "empty" : filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")} description={all.length === 0 ? t("emptyDescription") : undefined} />
     : <ToolRows label={t("title")}>{shown.map((church) => {
       const km = far.get(church.ministryId);
@@ -116,17 +123,20 @@ export function ChurchesScreen({ initial }: { initial: ChurchRow[] }) {
 
   return <div>
     <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")}>
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+        {switcher}
+      </div>
       <div className={cn("flex min-w-0 flex-col gap-4", map && "lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-5")}>
         {/* The list: beside the map from lg, the whole screen when there is no map. */}
         <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem)] lg:overflow-y-auto")} data-church-list="">
           {search("max-lg:hidden shrink-0")}
           {chipRow}
-          {locateButton}
+          {view === "all" && locateButton}
           {problemNote}
           {rows}
         </div>
-        {map && <div className="relative h-[calc(100dvh-15rem)] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]" data-church-map-all="">
+        {map && <div className={cn("relative min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]", switcher ? "h-[calc(100dvh-18.5rem)]" : "h-[calc(100dvh-15rem)]")} data-church-map-all="">
           <ChurchesMap style={style} position={position} only={wanted || filter === "following" ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onError={() => setFailed(true)} />
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}</Button>
@@ -144,7 +154,7 @@ export function ChurchesScreen({ initial }: { initial: ChurchRow[] }) {
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2 [&>*]:shrink-0" data-church-drawer="">
           {search("")}
           {chipRow}
-          {locateButton}
+          {view === "all" && locateButton}
           {problemNote}
           {rows}
         </div>

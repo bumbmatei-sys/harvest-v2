@@ -60,7 +60,7 @@ async function churches(browser: Browser, kinds: ("full" | "plain" | "bare")[]):
         locations: [{ name: "Hall", address1: "1 Example Road", city: "Valletta", region: "South East", postalCode: "VLT 0000", country: "Malta", primary: true, visibility: "public", services,
           ...(kind === "bare" ? {} : { latitude: 35.8989, longitude: 14.5137 }) }] } });
       expect(saved.ok(), await saved.text()).toBe(true);
-      expect((await owner.request.put(`/api/workspaces/${id}/church-directory`, { headers, data: { optedIn: true } })).ok()).toBe(true);
+      expect((await owner.request.put(`/api/workspaces/${id}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
       await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [id]);
       for (const field of kind === "full" ? ["logo", "cover"] : kind === "plain" ? ["logo"] : [])
         await admin.q("insert into ministry_profile_fields (tenant_id, field, value, visibility) values ($1, $2, to_jsonb(gen_random_uuid()::text), 'public')", [id, field]);

@@ -50384,6 +50384,28 @@
           "method": "btree",
           "with": {}
         },
+        "social_inbox_item_campaign_idx": {
+          "name": "social_inbox_item_campaign_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"social_inbox_items\".\"campaign_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "social_inbox_item_activity_idx": {
           "name": "social_inbox_item_activity_idx",
           "columns": [
@@ -50429,28 +50451,6 @@
           ],
           "isUnique": false,
           "where": "\"social_inbox_items\".\"contact_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "social_inbox_item_campaign_idx": {
-          "name": "social_inbox_item_campaign_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "campaign_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"social_inbox_items\".\"campaign_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

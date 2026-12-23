@@ -5591,8 +5591,33 @@ export const churchNetworkLinks = pgTable("church_network_links", {
 export const churchDirectoryEntries = pgTable("church_directory_entries", {
   tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   optedIn: boolean("opted_in").notNull().default(false),
+  // When Harvest staff verified the listing, or its owner last confirmed the details. The listing shows for 12 months from then.
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
-});
+  // The owner's claim (migration 0288): how staff can check it, and that every public meeting place is a public venue. Staff only.
+  claimMethod: text("claim_method"),
+  claimEvidence: text("claim_evidence"),
+  publicVenuesConfirmedAt: timestamp("public_venues_confirmed_at", { withTimezone: true }),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  rejectedReason: text("rejected_reason"),
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  // The public name and addresses as staff last approved them: a later change queues the listing again, shown to staff old against new.
+  verifiedFacts: jsonb("verified_facts"),
+}, t => [check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
+
+// A signed-in person's report about one listing (migration 0288): private to them and Harvest staff.
+export const churchListingReports = pgTable("church_listing_reports", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").notNull().references(() => churchDirectoryEntries.tenantId, { onDelete: "cascade" }),
+  reporterId: text("reporter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  detail: text("detail").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+}, t => [
+  check("church_listing_report", sql`${t.kind} in ('wrong_details','closed','moved','duplicate','not_a_church','private_place') and char_length(${t.detail}) <= 500`),
+  uniqueIndex("church_listing_report_open").on(t.tenantId, t.reporterId).where(sql`${t.resolvedAt} is null`),
+  index("church_listing_report_reporter").on(t.reporterId, t.createdAt),
+]);
 
 // Retention state and evidence are worker-definer-only. The marker stores no contact content.
 export const retentionRuleStatus = pgTable("retention_rule_status", {
@@ -6039,4 +6064,53 @@ export const ministerReports = pgTable("minister_reports", {
 }, (t) => [
   check("minister_report_shape", sql`${t.reason} in ('impersonation','false_information','inappropriate','safety','other') and char_length(${t.note}) <= 500`),
   uniqueIndex("minister_reports_one_open").on(t.reporterId, t.ministerId).where(sql`${t.resolvedAt} is null`),
+]);
+
+/** A message asking for contact or service: to a listed church, or from a verified church to a listed minister (0287). Definer access only. */
+export const inquiries = pgTable("inquiries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  churchId: uuid("church_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  ministerId: uuid("minister_id").references(() => ministerProfiles.id, { onDelete: "cascade" }),
+  senderId: text("sender_id").references(() => users.id, { onDelete: "set null" }),
+  senderTenantId: uuid("sender_tenant_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  senderName: text("sender_name").notNull(),
+  senderEmail: text("sender_email").notNull().default(""),
+  purpose: text("purpose", { enum: ["contact", "visit"] }),
+  role: text("role").notNull().default(""),
+  message: text("message").notNull(),
+  startsOn: date("starts_on"),
+  endsOn: date("ends_on"),
+  online: boolean("online").notNull().default(false),
+  place: text("place").notNull().default(""),
+  status: text("status", { enum: ["sent", "accepted", "declined", "withdrawn"] }).notNull().default("sent"),
+  reply: text("reply").notNull().default(""),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  reportReason: text("report_reason", { enum: ["impersonation", "false_information", "inappropriate", "safety", "other"] }),
+  reportedAt: timestamp("reported_at", { withTimezone: true }),
+  reportResolvedAt: timestamp("report_resolved_at", { withTimezone: true }),
+}, (t) => [
+  check("inquiry_receiver", sql`(${t.churchId} is null) <> (${t.ministerId} is null)`),
+  check("inquiry_sender", sql`(${t.ministerId} is not null) = (${t.senderTenantId} is not null) and (${t.churchId} is not null) = (${t.purpose} is not null)`),
+  check("inquiry_shape", sql`${t.status} in ('sent','accepted','declined','withdrawn') and (${t.status} = 'withdrawn' or char_length(${t.message}) >= 1) and char_length(${t.message}) <= 1000 and char_length(${t.reply}) <= 1000 and char_length(${t.role}) <= 80 and char_length(${t.place}) <= 120 and (${t.endsOn} is null or ${t.startsOn} <= ${t.endsOn})`),
+  uniqueIndex("inquiries_one_open_invitation").on(t.senderTenantId, t.ministerId).where(sql`${t.status} = 'sent' and ${t.ministerId} is not null`),
+  uniqueIndex("inquiries_one_open_contact").on(t.senderId, t.churchId).where(sql`${t.status} = 'sent' and ${t.churchId} is not null`),
+  index("inquiries_church").on(t.churchId, t.createdAt),
+  index("inquiries_minister").on(t.ministerId, t.createdAt),
+  index("inquiries_sender").on(t.senderId),
+]);
+
+/** A recipient blocking a sender (0287): a minister blocks a church, a church blocks a person. */
+export const inquiryBlocks = pgTable("inquiry_blocks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  blockerUserId: text("blocker_user_id").references(() => users.id, { onDelete: "cascade" }),
+  blockerTenantId: uuid("blocker_tenant_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  blockedUserId: text("blocked_user_id").references(() => users.id, { onDelete: "cascade" }),
+  blockedTenantId: uuid("blocked_tenant_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("inquiry_block_pair", sql`(${t.blockerUserId} is not null and ${t.blockedTenantId} is not null and ${t.blockerTenantId} is null and ${t.blockedUserId} is null)
+    or (${t.blockerTenantId} is not null and ${t.blockedUserId} is not null and ${t.blockerUserId} is null and ${t.blockedTenantId} is null)`),
+  uniqueIndex("inquiry_blocks_minister").on(t.blockerUserId, t.blockedTenantId),
+  uniqueIndex("inquiry_blocks_church").on(t.blockerTenantId, t.blockedUserId),
 ]);

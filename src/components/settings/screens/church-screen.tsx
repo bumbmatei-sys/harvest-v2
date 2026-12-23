@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Image as ImageIcon, ImagePlus, Map as MapIcon, MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
+import { ChurchListingSection } from "@/components/settings/church-listing-section";
 import { ChurchPreview } from "@/components/settings/church-preview";
 import { CardField, FieldCard } from "@/components/settings/field-card";
 import { OrgTile } from "@/components/settings/org-tile";
@@ -128,6 +129,7 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
     {field("email", { type: "email", max: ministryPageLimits.email, readOnly: !owner })}
     {field("phone", { type: "tel", max: ministryPageLimits.phone, readOnly: !owner })}
     <div className="st-stack"><button type="button" className="st-button" onClick={() => setPreview(true)}>{t("preview")}</button></div>
+    <ChurchListingSection tenantId={ministry.tenantId} owner={owner} stamp={`${draft.published}:${page.saving === "saved"}`} />
     <SavedStatus state={[rename.state, page.saving].includes("error") ? "error" : page.saving} />
     <FilePicker open={picking !== null} onOpenChange={(open) => { if (!open) setPicking(null); }} tenantId={ministry.tenantId} imagesOnly title={images(picking === "cover" ? "pick.cover" : "pick.logo")} onPick={(file) => { if (picking) void pick(picking, file); }} />
     <ChurchPreview open={preview} onOpenChange={setPreview} tenantId={ministry.tenantId} name={name} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />

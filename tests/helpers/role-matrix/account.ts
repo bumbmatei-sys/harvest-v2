@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces, inquiries, inquiryBlocks, churchListingReports } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
@@ -78,6 +78,18 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/public-address/web-page", method: "PUT", ...account, tables: [publicAddresses],
     prepare: () => ({ body: { on: false } }),
     verify: text => expect(JSON.parse(text)).toMatchObject({ webPage: false }) },
+  // Contact and invitations (0287). The matrix ministry is not a listed church, and nobody has an invitation; behaviour is in inquiries.test.ts.
+  { path: "/api/account/inquiries", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ received: [], sent: [] }) },
+  { path: "/api/account/inquiries/[inquiryId]", method: "POST", ...account, status: 404, tables: [inquiries, inquiryBlocks],
+    prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" }, body: { action: "accept" } }) },
+  { path: "/api/account/inquiries/[inquiryId]", method: "DELETE", ...account, status: 404, tables: [inquiries],
+    prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" } }) },
+  { path: "/api/account/churches/[tenantId]/inquiry", method: "POST", ...account, status: 404, tables: [inquiries],
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" }, body: { purpose: "contact", message: "Hello" } }) },
+  // The fixture's ministry is not a listed church, so there is nothing to report.
+  { path: "/api/account/churches/[tenantId]/report", method: "POST", ...account, status: 404, tables: [churchListingReports],
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" }, body: { kind: "closed" } }) },
   { path: "/api/account/prayers", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ prayers: [] }) },
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],

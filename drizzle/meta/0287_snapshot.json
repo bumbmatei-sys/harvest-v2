@@ -1,5 +1,5 @@
 {
-  "id": "845449b4-6fdd-4742-b512-82bac36e7407",
+  "id": "7d329195-27a7-4493-83d9-8cc27cc6d17f",
   "prevId": "e4d43347-bedc-42e7-b07f-e9e15fe160d0",
   "version": "7",
   "dialect": "postgresql",
@@ -5804,13 +5804,6 @@
           "notNull": true,
           "default": false
         },
-        "visibility": {
-          "name": "visibility",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'public'"
-        },
         "profile_logo_id": {
           "name": "profile_logo_id",
           "type": "uuid",
@@ -5987,10 +5980,6 @@
         "bio_pages_handle": {
           "name": "bio_pages_handle",
           "value": "public.valid_bio_handle(\"bio_pages\".\"handle\")"
-        },
-        "bio_pages_visibility": {
-          "name": "bio_pages_visibility",
-          "value": "\"bio_pages\".\"visibility\" in ('public','unlisted')"
         },
         "bio_pages_status": {
           "name": "bio_pages_status",
@@ -50411,6 +50400,28 @@
           "method": "btree",
           "with": {}
         },
+        "social_inbox_item_campaign_idx": {
+          "name": "social_inbox_item_campaign_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"social_inbox_items\".\"campaign_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "social_inbox_item_activity_idx": {
           "name": "social_inbox_item_activity_idx",
           "columns": [
@@ -50456,28 +50467,6 @@
           ],
           "isUnique": false,
           "where": "\"social_inbox_items\".\"contact_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "social_inbox_item_campaign_idx": {
-          "name": "social_inbox_item_campaign_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "campaign_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"social_inbox_items\".\"campaign_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -54675,29 +54664,237 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.public_address_holds": {
-      "name": "public_address_holds",
+    "public.inquiries": {
+      "name": "inquiries",
       "schema": "",
       "columns": {
-        "hash": {
-          "name": "hash",
-          "type": "text",
+        "id": {
+          "name": "id",
+          "type": "uuid",
           "primaryKey": true,
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
-        "until": {
-          "name": "until",
-          "type": "timestamp with time zone",
+        "church_id": {
+          "name": "church_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "minister_id": {
+          "name": "minister_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sender_id": {
+          "name": "sender_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sender_tenant_id": {
+          "name": "sender_tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sender_name": {
+          "name": "sender_name",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "sender_email": {
+          "name": "sender_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ends_on": {
+          "name": "ends_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "online": {
+          "name": "online",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "place": {
+          "name": "place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'sent'"
+        },
+        "reply": {
+          "name": "reply",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "report_reason": {
+          "name": "report_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "report_resolved_at": {
+          "name": "report_resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
-        "public_address_holds_until_idx": {
-          "name": "public_address_holds_until_idx",
+        "inquiries_one_open_invitation": {
+          "name": "inquiries_one_open_invitation",
           "columns": [
             {
-              "expression": "until",
+              "expression": "sender_tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "minister_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"inquiries\".\"status\" = 'sent' and \"inquiries\".\"minister_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "inquiries_one_open_contact": {
+          "name": "inquiries_one_open_contact",
+          "columns": [
+            {
+              "expression": "sender_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "church_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"inquiries\".\"status\" = 'sent' and \"inquiries\".\"church_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "inquiries_church": {
+          "name": "inquiries_church",
+          "columns": [
+            {
+              "expression": "church_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "inquiries_minister": {
+          "name": "inquiries_minister",
+          "columns": [
+            {
+              "expression": "minister_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "inquiries_sender": {
+          "name": "inquiries_sender",
+          "columns": [
+            {
+              "expression": "sender_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -54709,71 +54906,111 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "inquiries_church_id_workspaces_tenant_id_fk": {
+          "name": "inquiries_church_id_workspaces_tenant_id_fk",
+          "tableFrom": "inquiries",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "church_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "inquiries_minister_id_minister_profiles_id_fk": {
+          "name": "inquiries_minister_id_minister_profiles_id_fk",
+          "tableFrom": "inquiries",
+          "tableTo": "minister_profiles",
+          "columnsFrom": [
+            "minister_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "inquiries_sender_id_users_id_fk": {
+          "name": "inquiries_sender_id_users_id_fk",
+          "tableFrom": "inquiries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "sender_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "inquiries_sender_tenant_id_workspaces_tenant_id_fk": {
+          "name": "inquiries_sender_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "inquiries",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "sender_tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "inquiry_receiver": {
+          "name": "inquiry_receiver",
+          "value": "(\"inquiries\".\"church_id\" is null) <> (\"inquiries\".\"minister_id\" is null)"
+        },
+        "inquiry_sender": {
+          "name": "inquiry_sender",
+          "value": "(\"inquiries\".\"minister_id\" is not null) = (\"inquiries\".\"sender_tenant_id\" is not null) and (\"inquiries\".\"church_id\" is not null) = (\"inquiries\".\"purpose\" is not null)"
+        },
+        "inquiry_shape": {
+          "name": "inquiry_shape",
+          "value": "\"inquiries\".\"status\" in ('sent','accepted','declined','withdrawn') and (\"inquiries\".\"status\" = 'withdrawn' or char_length(\"inquiries\".\"message\") >= 1) and char_length(\"inquiries\".\"message\") <= 1000 and char_length(\"inquiries\".\"reply\") <= 1000 and char_length(\"inquiries\".\"role\") <= 80 and char_length(\"inquiries\".\"place\") <= 120 and (\"inquiries\".\"ends_on\" is null or \"inquiries\".\"starts_on\" <= \"inquiries\".\"ends_on\")"
+        }
+      },
       "isRLSEnabled": false
     },
-    "public.public_addresses": {
-      "name": "public_addresses",
+    "public.inquiry_blocks": {
+      "name": "inquiry_blocks",
       "schema": "",
       "columns": {
-        "handle": {
-          "name": "handle",
-          "type": "text",
+        "id": {
+          "name": "id",
+          "type": "uuid",
           "primaryKey": true,
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
-        "skeleton": {
-          "name": "skeleton",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "user_id": {
-          "name": "user_id",
+        "blocker_user_id": {
+          "name": "blocker_user_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "bio": {
-          "name": "bio",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "blog": {
-          "name": "blog",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "shared_blog_tenant_id": {
-          "name": "shared_blog_tenant_id",
+        "blocker_tenant_id": {
+          "name": "blocker_tenant_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "locked": {
-          "name": "locked",
-          "type": "boolean",
+        "blocked_user_id": {
+          "name": "blocked_user_id",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": false
         },
-        "web_confirmed_at": {
-          "name": "web_confirmed_at",
-          "type": "timestamp with time zone",
+        "blocked_tenant_id": {
+          "name": "blocked_tenant_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
@@ -54786,41 +55023,38 @@
         }
       },
       "indexes": {
-        "public_addresses_skeleton_idx": {
-          "name": "public_addresses_skeleton_idx",
+        "inquiry_blocks_minister": {
+          "name": "inquiry_blocks_minister",
           "columns": [
             {
-              "expression": "skeleton",
+              "expression": "blocker_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "blocked_tenant_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "public_addresses_tenant_idx": {
-          "name": "public_addresses_tenant_idx",
+        "inquiry_blocks_church": {
+          "name": "inquiry_blocks_church",
           "columns": [
             {
-              "expression": "tenant_id",
+              "expression": "blocker_tenant_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "public_addresses_user_uq": {
-          "name": "public_addresses_user_uq",
-          "columns": [
+            },
             {
-              "expression": "user_id",
+              "expression": "blocked_user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -54833,25 +55067,12 @@
         }
       },
       "foreignKeys": {
-        "public_addresses_tenant_id_workspaces_tenant_id_fk": {
-          "name": "public_addresses_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "public_addresses",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "public_addresses_user_id_users_id_fk": {
-          "name": "public_addresses_user_id_users_id_fk",
-          "tableFrom": "public_addresses",
+        "inquiry_blocks_blocker_user_id_users_id_fk": {
+          "name": "inquiry_blocks_blocker_user_id_users_id_fk",
+          "tableFrom": "inquiry_blocks",
           "tableTo": "users",
           "columnsFrom": [
-            "user_id"
+            "blocker_user_id"
           ],
           "columnsTo": [
             "id"
@@ -54859,17 +55080,43 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "public_addresses_shared_blog_tenant_id_workspaces_tenant_id_fk": {
-          "name": "public_addresses_shared_blog_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "public_addresses",
+        "inquiry_blocks_blocker_tenant_id_workspaces_tenant_id_fk": {
+          "name": "inquiry_blocks_blocker_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "inquiry_blocks",
           "tableTo": "workspaces",
           "columnsFrom": [
-            "shared_blog_tenant_id"
+            "blocker_tenant_id"
           ],
           "columnsTo": [
             "tenant_id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "inquiry_blocks_blocked_user_id_users_id_fk": {
+          "name": "inquiry_blocks_blocked_user_id_users_id_fk",
+          "tableFrom": "inquiry_blocks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "blocked_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "inquiry_blocks_blocked_tenant_id_workspaces_tenant_id_fk": {
+          "name": "inquiry_blocks_blocked_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "inquiry_blocks",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "blocked_tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -54877,9 +55124,9 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "public_addresses_owner": {
-          "name": "public_addresses_owner",
-          "value": "\"public_addresses\".\"tenant_id\" is null or \"public_addresses\".\"user_id\" is null"
+        "inquiry_block_pair": {
+          "name": "inquiry_block_pair",
+          "value": "(\"inquiry_blocks\".\"blocker_user_id\" is not null and \"inquiry_blocks\".\"blocked_tenant_id\" is not null and \"inquiry_blocks\".\"blocker_tenant_id\" is null and \"inquiry_blocks\".\"blocked_user_id\" is null)\n    or (\"inquiry_blocks\".\"blocker_tenant_id\" is not null and \"inquiry_blocks\".\"blocked_user_id\" is not null and \"inquiry_blocks\".\"blocker_user_id\" is null and \"inquiry_blocks\".\"blocked_tenant_id\" is null)"
         }
       },
       "isRLSEnabled": false

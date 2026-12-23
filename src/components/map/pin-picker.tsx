@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Map, MapControls, useMap } from "@/components/ui/map";
 import { Spinner } from "@/components/ui/spinner";
+import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { phoneFormDialog } from "@/lib/phone-form";
 import type { Pin } from "@/lib/map-pin";
 import { cn } from "@/lib/utils";
@@ -97,11 +98,16 @@ export default function PinPicker({ name, address, value, onClose, onSave }: { n
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent data-phone-form data-pin-picker="" showCloseButton={false} aria-describedby={undefined}
-        className={cn("st-root flex h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg", phoneFormDialog, "max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)]")}>
-        <header className="st-header">
-          <button type="button" className="st-round" aria-label={t("back")} onClick={onClose}><span className="st-round-face"><ChevronLeft aria-hidden="true" className="size-6 rtl:rotate-180" /></span></button>
-          <DialogTitle asChild><h1>{name.trim() || t("title")}</h1></DialogTitle>
-        </header>
+        className={cn("st-root flex h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg", phoneFormDialog, "max-lg:pt-0 max-lg:pb-[env(safe-area-inset-bottom)]")}>
+        <DialogTitle className="sr-only">{name.trim() || t("title")}</DialogTitle>
+        {/* The shared phone header with its curve; the dialog on a wide screen keeps the Settings header. */}
+        <div className="phone-header-curve relative z-10 lg:hidden"><PhoneDetailHeader title={name.trim() || t("title")} backLabel={t("back")} onBack={onClose} /></div>
+        <div className="max-lg:hidden">
+          <header className="st-header">
+            <button type="button" className="st-round" aria-label={t("back")} onClick={onClose}><span className="st-round-face"><ChevronLeft aria-hidden="true" className="size-6 rtl:rotate-180" /></span></button>
+            <p aria-hidden="true" className="min-w-0 flex-1 truncate text-lg font-semibold">{name.trim() || t("title")}</p>
+          </header>
+        </div>
         <div className="relative min-h-0 flex-1">
           {unavailable ? <p role="status" className="flex h-full items-center justify-center p-4 text-center text-sm">{t("mapUnavailable")}</p>
             : !style || !start ? <div className="flex h-full items-center justify-center"><Spinner /></div>

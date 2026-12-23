@@ -9,6 +9,9 @@ import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { ministryPageManage, type MinistryPageRead } from "@/lib/ministry-page";
 import { AccessState } from "@/components/access-state";
+import { churchDirectoryListingEnabled, readChurchListing } from "@/server/church-directory";
+import { supportEmail } from "@/lib/support";
+import { ChurchListingCard } from "@/components/churches/church-listing-card";
 import { MinistryPageEditor } from "@/components/ministry-page/ministry-page-editor";
 
 export const dynamic = "force-dynamic";
@@ -25,5 +28,7 @@ export default async function MinistryPage({ params }: { params: Promise<{ tenan
   if (!workspace || !can(workspace.role, ministryPageManage)) return <AccessState />;
   const initial = await readMinistryProfile(db, user, tenantId).catch(denied) as MinistryPageRead | null;
   if (!initial || !("settings" in initial)) return <AccessState />;
-  return <MinistryPageEditor tenantId={tenantId} initial={initial} owner={workspace.role === "owner"} />;
+  const owner = workspace.role === "owner";
+  const listing = workspace.audience === "church" && churchDirectoryListingEnabled() ? await readChurchListing(db, user, tenantId) : null;
+  return <MinistryPageEditor tenantId={tenantId} initial={initial} owner={owner} directory={listing && <ChurchListingCard tenantId={tenantId} initial={listing} owner={owner} help={supportEmail()} />} />;
 }

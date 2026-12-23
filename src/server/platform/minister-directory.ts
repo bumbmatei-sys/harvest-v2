@@ -31,6 +31,25 @@ export async function staffMinisterReports(db: Database, user: string) {
   return staff(db, user, async (tx) => ({ items: (await tx.execute<{ v: StaffMinisterReport[] }>(sql`select public.platform_minister_reports() as v`)).rows[0].v }));
 }
 
+export type StaffInquiryReport = { id: string; ministryId: string | null; name: string; reason: string; message: string; reportedAt: string };
+
+/** Undecided reports, oldest first, 100 a page. */
+export async function staffInquiryReports(db: Database, user: string, raw: { afterAt?: string | null; after?: string | null } = {}) {
+  const cursor = z.strictObject({ afterAt: z.iso.datetime({ offset: true }).nullish(), after: z.uuid().nullish() })
+    .refine((query) => Boolean(query.after) === Boolean(query.afterAt)).safeParse(raw);
+  if (!cursor.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+  const rows = await staff(db, user, async (tx) => (await tx.execute<{ v: StaffInquiryReport[] }>(
+    sql`select public.platform_inquiry_reports(${cursor.data.afterAt ?? null}::timestamptz, ${cursor.data.after ?? null}::uuid) as v`)).rows[0].v);
+  const items = rows.slice(0, 100), last = items.at(-1);
+  return { items, next: rows.length > 100 && last ? { after: last.id, afterAt: last.reportedAt } : null };
+}
+
+export async function staffResolveInquiry(db: Database, user: string, rawId: string) {
+  const id = z.uuid().safeParse(rawId);
+  if (!id.success || !(await staff(db, user, async (tx) => (await tx.execute<{ r: boolean }>(sql`select public.platform_inquiry_resolve(${id.data}::uuid) as r`)).rows[0].r))) throw notFound();
+  return { resolved: true };
+}
+
 export async function staffDecideMinister(db: Database, user: string, rawId: string, raw: unknown) {
   const id = z.uuid().safeParse(rawId), body = z.strictObject({ suspended: z.boolean() }).safeParse(raw);
   if (!id.success || !body.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));

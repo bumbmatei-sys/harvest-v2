@@ -5,7 +5,7 @@ import { users } from "../../src/db/schema";
 import { bioReservedHandles, emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { blankMinisterProfile } from "../../src/lib/minister-profile";
 import { saveBlogSettings, getBlog } from "../../src/server/blog";
-import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
+import { claimChurchListing, setChurchDirectoryOptIn } from "../../src/server/church-directory";
 import { checkBioHandle, getBioPage, getPublicBio, lookupPublicBio, ministryIdentity, peekBioHandle, saveBioDraft, setBioVisibility, transitionBioPage } from "../../src/server/link-in-bio";
 import { removeMinisterProfile, saveMinisterProfile } from "../../src/server/minister-profile";
 import { changeMemberAccess } from "../../src/server/access";
@@ -224,6 +224,10 @@ describe("unlisted", () => {
     await setBioVisibility(db(), people.owner, people.tenant, { visibility: "unlisted" });
     expect(await rows("select opted_in from church_directory_entries where tenant_id=$1", [people.tenant])).toEqual([{ opted_in: false }]);
     expect(await failed(setChurchDirectoryOptIn(db(), people.owner, people.tenant, { optedIn: true }))).toEqual({ status: 409, reason: "page_unlisted" });
+    await fixture.admin.query(`insert into ministry_profile_fields (tenant_id, field, value, visibility) values ($1, 'name', '"Synthetic Church"', 'public') on conflict (tenant_id, field) do update set visibility = 'public'`, [people.tenant]);
+    // A claim needs a published profile and a public name first; then the unlisted page is what refuses it.
+    await fixture.admin.query("insert into ministry_profiles (tenant_id, published) values ($1, true) on conflict (tenant_id) do update set published = true", [people.tenant]);
+    expect(await failed(claimChurchListing(db(), people.owner, people.tenant, { method: "manual", publicVenues: true }))).toEqual({ status: 409, reason: "page_unlisted" });
     expect((await getBioPage(db(), people.owner, people.tenant)).visibility).toBe("unlisted");
     await setBioVisibility(db(), people.owner, people.tenant, { visibility: "public" });
     // Becoming public lists nothing by itself: the directory is its own choice.

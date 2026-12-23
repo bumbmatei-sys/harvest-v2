@@ -36,18 +36,64 @@ export async function searchChurchDirectory(db: Database, input: unknown) {
   return { items, next: row.items.length > pageSize ? items.at(-1)?.ministryId ?? null : null };
 }
 
+/** 0286: an unlisted page is in no directory, whether the church opts in or claims its listing. */
+function refuseUnlisted(error: unknown): never {
+  if ((error as { cause?: { constraint?: string } }).cause?.constraint === "directory_page_unlisted") throw new AccessError(409, message("Errors.pageUnlisted"), { reason: "page_unlisted" });
+  throw error;
+}
+
 export async function setChurchDirectoryOptIn(db: Database, user: string, rawTenant: string, input: unknown) {
   const tenant = z.uuid().parse(rawTenant);
   const { optedIn } = optInInput.parse(input);
   const { rows: [row] } = await withUser(db, user, tx => tx.execute<{ allowed: boolean }>(
     sql`select public.church_directory_opt_in(${tenant}::uuid, ${optedIn}) as allowed`,
-  )).catch((error: { cause?: { constraint?: string } }) => {
-    // 0300: an unlisted link-in-bio page is in no directory.
-    if (error.cause?.constraint === "directory_page_unlisted") throw new AccessError(409, message("Errors.checkTheSuppliedDetails"), { reason: "page_unlisted" });
-    throw error;
-  });
+  )).catch(refuseUnlisted);
   if (!row.allowed) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
   return { optedIn };
+}
+
+// U06-01: the owner claims the listing, confirms it stays current, and anyone signed in may report one (migration 0288).
+export const listingClaim = z.strictObject({
+  method: z.enum(["website", "contact", "manual"]).default("manual"),
+  evidence: z.string().trim().max(200).default(""),
+  publicVenues: z.literal(true),
+}).refine(claim => claim.method === "manual" || claim.evidence !== "", { path: ["evidence"] });
+export const listingReportKinds = ["wrong_details", "closed", "moved", "duplicate", "not_a_church", "private_place"] as const;
+const listingReport = z.strictObject({ kind: z.enum(listingReportKinds), detail: z.string().trim().max(500).default("") });
+
+export type ChurchListing = {
+  state: "off" | "pending" | "listed" | "due" | "expired" | "rejected" | "suspended";
+  optedIn: boolean; publicVenues: boolean; published: boolean; changePending: boolean; method?: "website" | "contact" | "manual" | null; evidence?: string | null;
+  verifiedAt?: string | null; expiresAt?: string | null; hiddenAt?: string | null; reason?: string | null;
+};
+
+async function ownerListing(db: Database, user: string, rawTenant: string, action: "read" | "claim" | "confirm", method: string | null = null, evidence: string | null = null) {
+  const tenant = z.uuid().safeParse(rawTenant);
+  if (tenant.success) {
+    const { rows: [row] } = await withUser(db, user, tx => tx.execute<{ listing: ChurchListing | null }>(
+      sql`select public.church_listing_owner(${tenant.data}::uuid, ${action}, ${method}, ${evidence}) as listing`));
+    if (row.listing) return row.listing;
+  }
+  throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
+}
+export const readChurchListing = (db: Database, user: string, tenant: string) => ownerListing(db, user, tenant, "read");
+export const confirmChurchListing = (db: Database, user: string, tenant: string) => ownerListing(db, user, tenant, "confirm");
+export async function claimChurchListing(db: Database, user: string, tenant: string, input: unknown) {
+  const { method, evidence } = listingClaim.parse(input);
+  const listing = await ownerListing(db, user, tenant, "claim", method, evidence).catch(refuseUnlisted);
+  if (!listing.published) throw new AccessError(409, message("ChurchListing.publishFirst"));
+  return listing;
+}
+
+export async function reportChurchListing(db: Database, user: string, rawTenant: string, input: unknown) {
+  const tenant = z.uuid().safeParse(rawTenant), { kind, detail } = listingReport.parse(input);
+  if (tenant.success) {
+    const { rows: [row] } = await withUser(db, user, tx => tx.execute<{ result: string }>(
+      sql`select public.church_listing_report(${tenant.data}::uuid, ${kind}, ${detail}) as result`));
+    if (row.result === "ok") return { reported: true };
+    if (row.result === "limit") throw new AccessError(429, message("Intake.limited"));
+  }
+  throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 }
 
 const latitude = z.number().min(-90).max(90), longitude = z.number().min(-180).max(180);

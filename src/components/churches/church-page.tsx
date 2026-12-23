@@ -4,11 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Check, ChevronRight, Church, Ellipsis, Globe, Home, Mail, MapPin, Navigation, Phone, UsersRound } from "lucide-react";
+import { Bell, BellOff, CalendarCheck, CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, Share2, Trash2, UsersRound } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { BioCover } from "@/components/link-in-bio/bio-header";
+import { ChurchReportDialog } from "@/components/churches/church-report-dialog";
+import { AskChurch, type AskPurpose } from "@/components/inquiries/ask-church";
+import { useMyRequests } from "@/components/inquiries/my-requests";
+import { RequestCard } from "@/components/inquiries/request-card";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { sundayTime, VisitSheet } from "@/components/churches/visit-sheet";
 import { LazyChurchMap } from "@/components/churches/church-map-preview-lazy";
@@ -72,6 +76,18 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const [following, setFollowing] = useState(data.following), [visit, setVisit] = useState(false);
   const [home, setHome] = useState(currentHome), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [choosing, setChoosing] = useState(false);
   const mine = home?.id === church.ministryId;
+  const [reporting, setReporting] = useState(false);
+
+  // The device's own share sheet where there is one; otherwise the link is copied.
+  async function share() {
+    const url = window.location.href;
+    if (navigator.share) { await navigator.share({ title: church.name, url }).catch(() => {}); return; }
+    try { await navigator.clipboard.writeText(url); notify.success(t("linkCopied")); } catch { notify.error(t("failed")); }
+  }
+  // Contact and visit requests: a listed church only, one unanswered at a time.
+  const asked = useMyRequests(), requests = useTranslations("Requests"), [asking_, setPurpose] = useState<AskPurpose | null>(null);
+  const request = asked.requests.find((item) => item.ministryId === church.ministryId);
+  const mayAsk = church.listed && request?.status !== "sent";
 
   async function send(method: "PUT" | "DELETE") {
     setBusy(true);
@@ -131,7 +147,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const hasServices = services.length > 0 || lines.length > 0, hasContact = contact.length > 0 || links.length > 0, hasServing = serving.canAssign || serving.shifts.length > 0;
   // Two columns on a wide screen only when both have something; otherwise one centred column. On a phone the order classes give one list.
   const two = (hasServices || !!about || !!pastor || hasServing || communities.length > 0 || !!eventsHandle) && (hasContact || !!destination?.pin);
-  const column = cn("max-lg:contents", two && "lg:flex lg:min-w-0 lg:flex-col lg:gap-6");
+  const column = cn("max-lg:contents lg:flex lg:min-w-0 lg:flex-col", two ? "lg:gap-6" : "lg:gap-5");
 
   return <div className="space-y-5" data-church-page="">
     <div>
@@ -155,14 +171,21 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
         {(church.listed || following || mine) && <DropdownMenu>
           <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="size-12 shrink-0" aria-label={t("more")} disabled={busy}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {(church.listed || following) && <DropdownMenuItem className="min-h-11" onSelect={() => void follow()}>{list(following ? "unfollow" : "follow")}</DropdownMenuItem>}
-            <DropdownMenuItem className="min-h-11" onSelect={() => setVisit(true)}>{list("planVisit")}</DropdownMenuItem>
-            {mine && <DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}>{t("removeHome")}</DropdownMenuItem>}
+            {(church.listed || following) && <DropdownMenuItem className="min-h-11" onSelect={() => void follow()}>{following ? <BellOff aria-hidden="true" /> : <Bell aria-hidden="true" />}{list(following ? "unfollow" : "follow")}</DropdownMenuItem>}
+            {mayAsk && <DropdownMenuItem className="min-h-11" onSelect={() => setPurpose("visit")}><CalendarCheck aria-hidden="true" />{requests("askVisit")}</DropdownMenuItem>}
+            {mayAsk && <DropdownMenuItem className="min-h-11" onSelect={() => setPurpose("contact")}><Mail aria-hidden="true" />{requests("contact")}</DropdownMenuItem>}
+            <DropdownMenuItem className="min-h-11" onSelect={() => setVisit(true)}><CalendarDays aria-hidden="true" />{list("planVisit")}</DropdownMenuItem>
+            {church.listed && <DropdownMenuItem className="min-h-11" onSelect={() => void share()}><Share2 aria-hidden="true" />{t("share")}</DropdownMenuItem>}
+            {church.listed && <DropdownMenuItem className="min-h-11" onSelect={() => setReporting(true)}><Flag aria-hidden="true" />{t("reportListing")}</DropdownMenuItem>}
+            {mine && <DropdownMenuItem className="min-h-11" onSelect={() => void send("DELETE")}><Trash2 aria-hidden="true" />{t("removeHome")}</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>}
       </div>
     </div>
+    <AskChurch churchId={church.ministryId} churchName={church.name} purpose={asking_} onClose={() => setPurpose(null)} onSent={() => void asked.reload()} />
+    {request && <div className="mx-auto w-full max-w-xl"><RequestCard request={request} title={requests("yours")} onWithdraw={asked.withdraw} /></div>}
     <VisitSheet open={visit} onOpenChange={setVisit} church={church.name} time={sundayTime(services, lines)} />
+    <ChurchReportDialog tenantId={church.ministryId} open={reporting} onOpenChange={setReporting} />
     <ConfirmDialog tone="neutral" open={asking} onOpenChange={setAsking} title={t("replaceTitle", { name: church.name })} description={t("replaceDescription", { current: home?.name ?? "" })}
       confirmLabel={t("replace")} cancelLabel={t("cancel")} onConfirm={async () => { if (!await send("PUT")) return t("failed"); }} />
     {destination && <PhoneSheet open={choosing} onOpenChange={setChoosing}>
@@ -200,13 +223,14 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
           <Rows rows={church.locations.map((location, index) => ({ key: `${index}-${location.address1}`, icon: <MapPin aria-hidden="true" />, title: addressLine(location) }))} />
         </Section>}
         {hasContact && <Section title={t("contact")} className="order-6">
-          <Rows rows={contact} />
+          {contact.length > 0 && <Rows rows={contact} />}
+          {mayAsk && <div className={cn("p-3", contact.length > 0 && "border-t")}><Button type="button" variant="secondary" className="min-h-11 w-full" onClick={() => setPurpose("contact")}>{requests("contact")}</Button></div>}
           {links.length > 0 && <ul className={cn("flex flex-wrap justify-center gap-2 p-3", contact.length > 0 && "border-t")} data-church-socials="">{links.map((link) => {
             const network = networkOf(link.url);
             return <li key={link.url}><a href={link.url} target="_blank" rel="nofollow noopener noreferrer" referrerPolicy="no-referrer"
               aria-label={network === "website" ? link.label : bio("socialLabel", { name: church.name, network: bio(`networks.${network}`) })}
               className="flex size-11 items-center justify-center rounded-full border outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <NetworkMark network={network} /></a></li>;
+              {network === "website" ? <Link2 aria-hidden="true" className="size-5" /> : <NetworkMark network={network} />}</a></li>;
           })}</ul>}
         </Section>}
       </div>

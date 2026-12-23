@@ -470,7 +470,10 @@
     "ministriesRetry": "Try again",
     "phonePersonalAccount": "Personal account",
     "applicationSettings": "Application settings",
-    "ministers": "Ministers"
+    "ministers": "Ministers",
+    "churchRequests": "Requests",
+    "navRequests": "Requests",
+    "navRequestsCount": "Requests ({count})"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -1214,7 +1217,8 @@
     "oneOwnedMinistryPerAccount": "You already own a ministry. Each account can own one ministry.",
     "ownedMinistryElsewhere": "This account already owns a ministry, so it can’t take ownership of another one.",
     "linkInBioPhotoMissing": "Add a profile photo to publish.",
-    "theNextTaskHasChanged": "The next task in this series has changed, so this was not undone."
+    "theNextTaskHasChanged": "The next task in this series has changed, so this was not undone.",
+    "pageUnlisted": "Your page is unlisted. Make it public first."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -3857,13 +3861,8 @@
     "resubmit": "Send",
     "withdraw": "Withdraw",
     "phone": {
-      "searchPlaceholder": "Search communities…",
       "search": "Search communities",
       "chipsLabel": "Show",
-      "title": "Communities",
-      "members": "{count, plural, one {# member} other {# members}}",
-      "community": "Community",
-      "privateCommunity": "Private community",
       "chips": {
         "all": "All",
         "joined": "Joined",
@@ -3880,6 +3879,11 @@
       "messages": "Messages",
       "chatUnread": "{count, plural, one {Chat, # unread message} other {Chat, # unread messages}}",
       "messagesUnread": "{count, plural, one {Messages, # conversation with unread messages} other {Messages, # conversations with unread messages}}",
+      "searchPlaceholder": "Search communities…",
+      "title": "Communities",
+      "members": "{count, plural, one {# member} other {# members}}",
+      "community": "Community",
+      "privateCommunity": "Private community",
       "unlisted": "Unlisted"
     }
   },
@@ -6529,16 +6533,7 @@
     "prayer": "Prayed",
     "previous": "Previous week",
     "next": "Next week",
-    "title": "Calendar",
-    "search": "Search calendar",
-    "searchPlaceholder": "Search calendar…",
-    "results": "Results",
-    "noMatch": "Nothing matches",
     "today": "Today",
-    "newEvent": "New event",
-    "newEventTitle": "Personal event",
-    "eventName": "Event name",
-    "addToCalendar": "Add to calendar",
     "weekLabel": "This week",
     "viewLabel": "View",
     "chips": {
@@ -6553,17 +6548,26 @@
     "retry": "Try again",
     "date": "Date",
     "time": "Time",
-    "timeOptional": "Time (optional)",
     "saving": "Saving",
     "markDone": "Mark done",
     "markNotDone": "Mark not done",
     "done": "Done",
+    "deleteFailed": "It could not be removed.",
+    "cancel": "Cancel",
+    "title": "Calendar",
+    "search": "Search calendar",
+    "searchPlaceholder": "Search calendar…",
+    "results": "Results",
+    "noMatch": "Nothing matches",
+    "newEvent": "New event",
+    "newEventTitle": "Personal event",
+    "eventName": "Event name",
+    "addToCalendar": "Add to calendar",
+    "timeOptional": "Time (optional)",
     "remove": "Remove from calendar",
     "removeTitle": "Remove from calendar?",
     "removeDescription": "It is removed from your calendar.",
-    "private": "Only you can see this.",
-    "deleteFailed": "It could not be removed.",
-    "cancel": "Cancel"
+    "private": "Only you can see this."
   },
   "SettingsScreens": {
     "personal": {
@@ -13808,7 +13812,26 @@
     "contact": "Contact",
     "address": "Address",
     "communities": "Communities",
-    "events": "Events"
+    "events": "Events",
+    "share": "Share",
+    "linkCopied": "Link copied",
+    "reportListing": "Report this listing",
+    "report": {
+      "title": "Report this listing",
+      "kind": "What is wrong?",
+      "kinds": {
+        "wrong_details": "Wrong details",
+        "closed": "Closed",
+        "moved": "Moved",
+        "duplicate": "Listed twice",
+        "not_a_church": "Not a church",
+        "private_place": "A private home or private meeting"
+      },
+      "detail": "Details",
+      "cancel": "Cancel",
+      "send": "Send report",
+      "sent": "Report sent"
+    }
   },
   "MinistryPage": {
     "title": "Ministry page",
@@ -14366,6 +14389,12 @@
     "searchPlaceholder": "Search notes…",
     "search": "Search notes",
     "noMatch": "Nothing matches",
+    "title": "My notes",
+    "empty": "No notes yet",
+    "emptyDescription": "Notes you write on lessons appear here.",
+    "unavailable": "Course no longer available",
+    "open": "Open lesson",
+    "updated": "Updated {date, date, medium}",
     "filters": "Note filters",
     "all": "All",
     "recent": "Recent",
@@ -14422,12 +14451,6 @@
       "stay": "Stay",
       "leave": "Leave"
     },
-    "title": "My notes",
-    "empty": "No notes yet",
-    "emptyDescription": "Notes you write on lessons appear here.",
-    "unavailable": "Course no longer available",
-    "open": "Open lesson",
-    "updated": "Updated {date, date, medium}",
     "choose": "No note open",
     "chooseDescription": "Choose one on the left, or write a new one.",
     "lessonNote": "Lesson note",
@@ -14441,7 +14464,6 @@
     "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
     "downloadsTitle": "Downloads",
-    "searchPlaceholder": "Search library…",
     "search": "Search resources",
     "searchDownloads": "Search downloads",
     "filters": "File type",
@@ -14487,7 +14509,8 @@
     "noDownloadsDescription": "Save a resource to open it without a connection.",
     "browseResources": "Browse resources",
     "unsupported": "This browser cannot keep files offline.",
-    "removed": "Removed from this device"
+    "removed": "Removed from this device",
+    "searchPlaceholder": "Search library…"
   },
   "MyLearning": {
     "title": "Your learning",
@@ -14523,9 +14546,7 @@
       "statFinished": "{count} finished",
       "resume": "Pick up where you left off",
       "filters": "Show",
-      "recent": "Recent",
       "all": "All",
-      "searchPlaceholder": "Search learning…",
       "search": "Search your learning",
       "noMatch": "No courses in this view",
       "line": "{done} of {total} lessons · {state}",
@@ -14534,7 +14555,9 @@
       "review": "Review",
       "seeCourse": "See all course details",
       "previewFailed": "The lessons could not be loaded.",
-      "done": "Completed"
+      "done": "Completed",
+      "recent": "Recent",
+      "searchPlaceholder": "Search learning…"
     }
   },
   "CommunityTakedown": {
@@ -15085,7 +15108,12 @@
       "noProjectTasks": "No tasks yet",
       "document": "Document"
     },
-    "savedDraft": "Saved draft"
+    "savedDraft": "Saved draft",
+    "listing": {
+      "due": "Confirm your church listing",
+      "hidden": "Your church listing is hidden until confirmed",
+      "type": "Church directory"
+    }
   },
   "CampaignCharts": {
     "title": "Project charts",
@@ -15164,15 +15192,15 @@
     "verseQuote": "“{text}”",
     "events": {
       "title": "Events",
+      "upcomingEmpty": "No upcoming events.",
+      "goingEmpty": "You are not going to any events yet.",
+      "pastEmpty": "No past events.",
       "views": "Event views",
       "view": {
         "upcoming": "Upcoming",
         "going": "Going",
         "past": "Past"
-      },
-      "upcomingEmpty": "No upcoming events.",
-      "goingEmpty": "You are not going to any events yet.",
-      "pastEmpty": "No past events."
+      }
     },
     "greeting": "Good to see you, {name}.",
     "greetingNoName": "Good to see you.",
@@ -16290,6 +16318,35 @@
       "noUnread": "Nothing unread"
     },
     "saved": {
+      "title": "Saved items",
+      "communities": "Communities",
+      "growth": "Courses and products",
+      "seeAll": "See all saved in Discover",
+      "other": "Your other saved things",
+      "notes": "Your notes",
+      "empty": "Nothing saved yet",
+      "explore": "Explore Discover",
+      "saveFailed": "Could not change your saved items. Try again.",
+      "pins": {
+        "heading": "Pinned",
+        "chipsLabel": "Filter pinned items",
+        "searchLabel": "Search pinned items",
+        "searchPlaceholder": "Search pinned",
+        "all": "All",
+        "note": "Notes",
+        "prayer": "Prayers",
+        "reminder": "Reminders",
+        "typeLabel": {
+          "note": "Note",
+          "prayer": "Prayer",
+          "reminder": "Reminder"
+        },
+        "untitled": "Untitled",
+        "unpin": "Remove pin for {title}",
+        "unpinFailed": "Could not remove that pin. Try again.",
+        "noMatch": "No matching pinned items",
+        "listLabel": "Pinned items"
+      },
       "heading": "Saved",
       "chipsLabel": "Saved filters",
       "searchLabel": "Search saved",
@@ -16320,36 +16377,7 @@
       "listLabel": "Bookmarks",
       "openItem": "Open",
       "remove": "Remove from Saved",
-      "saveBookmark": "Save bookmark",
-      "title": "Saved items",
-      "communities": "Communities",
-      "growth": "Courses and products",
-      "seeAll": "See all saved in Discover",
-      "other": "Your other saved things",
-      "notes": "Your notes",
-      "empty": "Nothing saved yet",
-      "explore": "Explore Discover",
-      "saveFailed": "Could not change your saved items. Try again.",
-      "pins": {
-        "heading": "Pinned",
-        "chipsLabel": "Filter pinned items",
-        "searchLabel": "Search pinned items",
-        "searchPlaceholder": "Search pinned",
-        "all": "All",
-        "note": "Notes",
-        "prayer": "Prayers",
-        "reminder": "Reminders",
-        "typeLabel": {
-          "note": "Note",
-          "prayer": "Prayer",
-          "reminder": "Reminder"
-        },
-        "untitled": "Untitled",
-        "unpin": "Remove pin for {title}",
-        "unpinFailed": "Could not remove that pin. Try again.",
-        "noMatch": "No matching pinned items",
-        "listLabel": "Pinned items"
-      }
+      "saveBookmark": "Save bookmark"
     },
     "help": {
       "title": "Help",
@@ -16745,7 +16773,6 @@
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
       "noneBody": "New gatherings will appear here.",
-      "myCalendar": "My calendar",
       "searchPlaceholder": "Search events…",
       "search": "Search events",
       "noMatch": "Nothing matches",
@@ -16757,7 +16784,8 @@
       "full": "This gathering is full.",
       "youGoing": "You are going.",
       "waitlisted": "You are on the waitlist.",
-      "cancelled": "RSVP cancelled."
+      "cancelled": "RSVP cancelled.",
+      "myCalendar": "My calendar"
     },
     "forum": {
       "title": "Forum",
@@ -17720,8 +17748,6 @@
   },
   "MyPrayers": {
     "title": "Prayer",
-    "search": "Search prayers",
-    "searchPlaceholder": "Search prayer…",
     "listTitle": "Prayer list",
     "newPrayer": "New prayer",
     "newPrayerTitle": "New prayer",
@@ -17756,7 +17782,9 @@
     "empty": "No prayers yet",
     "emptyDescription": "Add what you are praying for. Only you can see it.",
     "emptyFiltered": "Nothing here",
-    "noDetails": "Personal prayer"
+    "noDetails": "Personal prayer",
+    "search": "Search prayers",
+    "searchPlaceholder": "Search prayer…"
   },
   "MyChurches": {
     "title": "Churches",
@@ -17768,7 +17796,7 @@
     "cluster": "{count, plural, one {# church here} other {# churches here}}",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "planVisit": "Plan a visit",
+    "planVisit": "Add to my calendar",
     "visitDate": "Date",
     "visitTime": "Time (optional)",
     "visitSave": "Add to calendar",
@@ -17899,5 +17927,162 @@
     "published": "Published",
     "unlisted": "Unlisted",
     "draft": "Draft"
+  },
+  "Directories": {
+    "label": "Directory",
+    "churches": "Churches",
+    "ministers": "Ministers",
+    "findChurch": "Find a church",
+    "findMinisters": "Find ministers"
+  },
+  "Requests": {
+    "title": "Requests",
+    "empty": "No requests yet",
+    "aChurch": "A church",
+    "aPerson": "A person",
+    "block": "Block this person",
+    "retry": "Try again",
+    "purposes": {
+      "contact": "Asks to be contacted",
+      "visit": "Asks to visit"
+    },
+    "yours": "Your request",
+    "askVisit": "Ask to visit",
+    "contact": "Contact",
+    "visitDate": "Date",
+    "shareEmail": "Share my email",
+    "emailShared": "Your name and email are shared",
+    "nameOnly": "Only your name is shared",
+    "sent": "Request sent",
+    "alreadySent": "You already have a request waiting",
+    "cannotReceive": "This church cannot receive requests right now",
+    "withdrawTitle": "Withdraw this request?",
+    "withdrawDescription": "Your message and email are removed.",
+    "cancel": "Cancel",
+    "signedOut": "You were signed out.",
+    "signIn": "Sign in again"
+  },
+  "DirectoryReports": {
+    "title": "Directory reports",
+    "skip": "Skip to content",
+    "role": "Admin",
+    "loading": "Loading",
+    "empty": "No open reports",
+    "failed": "That did not work. Sign in again and retry.",
+    "profiles": "Minister profiles",
+    "invitations": "Invitations",
+    "keep": "Keep listed",
+    "takeDown": "Take down",
+    "decided": "Mark decided",
+    "more": "Show more",
+    "signInAgain": "Sign in again to see reports.",
+    "signIn": "Sign in"
+  },
+  "Inquiries": {
+    "invite": "Invite to serve",
+    "inviteAgain": "Invite again",
+    "invitation": "Invitation",
+    "invitations": "Invitations",
+    "role": "Role or service",
+    "message": "Message",
+    "from": "From",
+    "to": "To",
+    "place": "Place",
+    "online": "Online",
+    "continue": "Continue",
+    "check": "Check before sending",
+    "edit": "Edit",
+    "send": "Send",
+    "sent": "Invitation sent",
+    "withdraw": "Withdraw",
+    "reply": "Reply (optional)",
+    "accept": "Accept",
+    "decline": "Decline",
+    "block": "Block this ministry",
+    "report": "Report",
+    "reportedAlready": "Reported",
+    "actions": "More for {name}",
+    "unavailable": "Not accepting invitations",
+    "limited": "Too many invitations today. Try again tomorrow.",
+    "failed": "Something went wrong. Try again.",
+    "statuses": {
+      "sent": "Waiting",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn"
+    }
+  },
+  "ChurchListing": {
+    "title": "Church directory",
+    "states": {
+      "off": "Not listed",
+      "pending": "Waiting for review",
+      "listed": "Listed",
+      "expired": "Hidden until confirmed",
+      "rejected": "Not accepted",
+      "suspended": "Removed by Harvest",
+      "due": "Needs confirming"
+    },
+    "until": "Listed until {date} unless confirmed again",
+    "method": "How can we check it is your church?",
+    "methods": {
+      "website": "Official website",
+      "contact": "Public phone or email",
+      "manual": "Ask us to check"
+    },
+    "evidence": {
+      "website": "Website address",
+      "contact": "Phone number or email"
+    },
+    "publicVenues": "Every public meeting place is a public venue, not a private home or a confidential meeting.",
+    "send": "Send for review",
+    "confirm": "Details are still correct",
+    "withdraw": "Withdraw",
+    "remove": "Remove listing",
+    "due": "Confirm the details are still correct. Without that the listing is hidden on {date}.",
+    "publishFirst": "Publish your page first",
+    "changePending": "Your change is being checked",
+    "questions": "Questions? {email}"
+  },
+  "ChurchStaff": {
+    "title": "Church listings",
+    "skip": "Skip to content",
+    "role": "Admin",
+    "states": {
+      "pending": "Waiting",
+      "reported": "Reported",
+      "verified": "Listed",
+      "suspended": "Suspended"
+    },
+    "empty": "Nothing here.",
+    "expired": "Needs confirming",
+    "methods": {
+      "website": "Official website",
+      "contact": "Public phone or email",
+      "manual": "Asked us to check"
+    },
+    "venuesConfirmed": "Meeting places confirmed public",
+    "venuesUnconfirmed": "Meeting places not confirmed public",
+    "duplicates": "Possibly listed twice: {names}",
+    "kinds": {
+      "wrong_details": "Wrong details",
+      "closed": "Closed",
+      "moved": "Moved",
+      "duplicate": "Listed twice",
+      "not_a_church": "Not a church",
+      "private_place": "A private home or private meeting"
+    },
+    "verify": "Verify",
+    "reject": "Reject",
+    "suspend": "Suspend",
+    "dismiss": "Dismiss reports",
+    "reason": "Reason (the church sees it)",
+    "cancel": "Cancel",
+    "changed": "Changed",
+    "approve": "Approve change",
+    "approved": "Approved",
+    "now": "New",
+    "rejectTitle": "Reject {name}",
+    "suspendTitle": "Suspend {name}"
   }
 }

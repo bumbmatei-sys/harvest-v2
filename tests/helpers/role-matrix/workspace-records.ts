@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
   auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls,
-  discoverListings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists,
+  discoverListings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists, inquiries, inquiryBlocks,
 } from "@/db/schema";
 import type { Permission } from "@/lib/permissions";
 import { managers, permit, writers, type MatrixCase, type MatrixFixture } from "./cases";
@@ -136,6 +136,16 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/shortlist", method: "PUT", ...p("contacts:write", 403), tables: [ministerShortlists],
     prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { shortlisted: true } }),
     verify: (text) => expect(JSON.parse(text)).toEqual({ shortlisted: true }) },
+  // Invitations and contact requests (0287): the matrix ministry is not a verified church, so an allowed role is told there is nothing.
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "GET", ...p("contacts:read", 403), status: 404,
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "POST", ...p("contacts:read", 403), status: 404, tables: [inquiries],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { message: "Come and serve" } }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "DELETE", ...p("contacts:read", 403), status: 404, tables: [inquiries],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }) },
+  { path: "/api/workspaces/[tenantId]/inquiries", method: "GET", ...p("contacts:read", 403), status: 404 },
+  { path: "/api/workspaces/[tenantId]/inquiries/[inquiryId]", method: "POST", ...p("contacts:read", 403), status: 404, tables: [inquiries, inquiryBlocks],
+    prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" }, body: { action: "accept" } }) },
   // Account
   row("/api/account/delete", "POST", { allSignedIn: true }, 400, { confirm: "wrong" }),
   off("/api/account/donation-receipts", "GET"),
@@ -166,7 +176,9 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   row("/campaigns/drafts/[draftId]/cover", "PUT", p("campaigns:write", 403), 404, version),
   row("/campaigns/drafts/[draftId]/cover/uploads", "POST", p("campaigns:write", 403), 404, cover),
   // Church directory and network
+  row("/church-directory", "GET", { staff: ["owner", "admin"], denied: 404 }, 200),
   row("/church-directory", "PUT", { staff: ["owner"], denied: 404 }, 200, { optedIn: false }),
+  row("/church-directory", "POST", { staff: ["owner"], denied: 404 }, 200),
   row("/church-network", "GET", { staff: ["owner"], denied: 404 }, 200),
   { ...row("/church-network", "POST", { staff: ["owner"], denied: 404 }, 200, undefined, [churchNetworkLinks]),
     prepare: async ({ admin, people }: MatrixFixture, records: Records) => {
