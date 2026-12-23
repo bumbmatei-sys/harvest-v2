@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, Camera, ChevronRight, CircleAlert, DoorOpen, Ellipsis, ExternalLink, Eye, Hash, Info, Package, Radio, Redo2, ShieldCheck, Smile, Trophy, Undo2, Users, UserRound, CircleHelp, type LucideIcon } from "lucide-react";
@@ -212,10 +212,12 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   }
 
   const openRow = (part: CommunityPart) => setOpen(part);
-  // The drawers with their own lists save at once; the rows read them again when the drawer closes.
-  const close = () => { if (open === "channels" || open === "members" || open === "live" || open === "products") router.refresh(); setOpen(null); };
+  // The drawers with their own lists save at once; the rows read them again when the drawer closes. While they are being read, `?step=` is left alone:
+  // changing the address under a refresh makes the router load the whole page again.
+  const [refreshing, startRefresh] = useTransition();
+  const close = () => { if (open === "channels" || open === "members" || open === "live" || open === "products") startRefresh(() => router.refresh()); setOpen(null); };
   const partIds: CommunityPart[] = ["about", "join", "before", "channels", "members", ...(live ? ["live" as const] : []), ...(shelf ? ["products" as const] : []), "welcome", "safety"];
-  useStepParam({ steps: [...partIds, ...Object.keys(oldNames)].map((id) => ({ id })), current: open && open !== "pictures" && open !== "preview" ? open : "", onStep: (id) => setOpen(oldNames[id] ?? id as CommunityPart), focus: () => {} });
+  useStepParam({ steps: [...partIds, ...Object.keys(oldNames)].map((id) => ({ id })), current: !refreshing && open && open !== "pictures" && open !== "preview" ? open : "", onStep: (id) => setOpen(oldNames[id] ?? id as CommunityPart), focus: () => {} });
 
   const published = data.status === "published";
   const openPage = published ? { href: `/communities/${data.slug}`, label: t("openPage") } : undefined;

@@ -173,8 +173,13 @@ test("pictures: the one-screen editor and its drawers on a phone and a computer,
       await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
     };
     await shots("");
+    // Opening the next part while the rows are still being read again must not load the page anew.
+    await page.evaluate(() => { (window as unknown as { kept?: boolean }).kept = true; });
     for (const part of ["join", "before", "channels", "members"] as const) {
       await openPart(page, part);
+      await page.waitForTimeout(1500);
+      expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
+      await expect(page.locator(`[data-editor-drawer=${part}]`)).toBeVisible();
       await shots(`-${part}`);
       await closePart(page);
     }
