@@ -2,7 +2,7 @@
 
 A checklist for the release, not an approval. Merging into `main`, every production migration run and the deploy each need the founder's approval.
 
-Written 22 December 2026 against `ui-rework` `1974e33`. Read the migration list again before using it: more are on open pull requests.
+Written 22 December 2026; measured again on 23 December 2026 on package 2 (pull request #889, measured at `7e2d4270`, merged into `ui-rework` as `f86851d7`: migrations up to `0318`). What joins after that is not in the numbers below: repeat the marked checks on the final commit.
 
 ## First: which migration is the database at?
 
@@ -15,24 +15,38 @@ Before migrating, create a Neon restore point (`docs/setup/cloudflare-production
 1. Run the database migrations. The production deploy workflow (`.github/workflows/cf-production.yml`) does not run them; they are a separate approved job.
 2. Then deploy the code.
 
-`main` ends at migration `0256`. Everything from `0259` on is new (0259 to 0276 at the commit above), and more will join before the merge.
+`main` ends at migration `0256`. Package 2 adds 46, from `0259` to `0318`. Later packages add more; read them from the end of `drizzle/meta/_journal.json`.
 
-Between the two steps the old code runs against the new database. Reported by the senior review (not re-run for this document): `main`'s integration suite on the `ui-rework` migrations `0259` to `0273` ran 259 of 284 files, about 2,850 tests, with 11 failures, none in application behaviour (inventory lists, and one test owner without the right `account_lock_present` needs). 25 owner-upgrade files timed out, so they are unproven, and later migrations are not covered. Keep the gap short.
+The order is that of `when` in the journal, not of the number: a migration whose `when` is earlier than the last one applied is skipped without an error. **Rule for every package:** just before it merges, its migrations get an `idx` and a `when` above the last entry of `ui-rework`, and never a time in the future. Prove it on a database at the previous `ui-rework` head: after the run, every new migration must have been applied.
+
+### The old code on the new database
+
+Between the two steps the old code runs against the new database. `main`'s own integration tests on package 2's migrations: 280 files, 2,852 tests pass, 34 fail. The migration-owner upgrade files were left out here (they cannot run as root); CI runs them. What the 34 are:
+
+- Volunteers (9, one of them in the collaborator tests): **a real change.** By the decision of 22 December members no longer read the whole roster, sign themselves up or swap. `main`'s screen still offers this: until the new code is live a member, or a collaborator who may only view, sees an incomplete roster and those buttons are refused. Assigning by an owner or admin still works. No data is lost.
+- Clean-up jobs (2): the old job does not know the five new rules, so it reports them as late. The jobs are off.
+- One extra date in the public event answer, and more details in the Harvest staff's own church list. No private data reaches the public.
+- The rest are the tests' own set-up: lists of tables and columns, test owners without a new right, and the demo seed.
+
+Keep the time between the two steps short.
 
 ## The way back
 
 - A migration run that fails rolls itself back.
-- Bad code: roll the Worker back and keep the schema.
+- Bad code: roll the Worker back and keep the schema. The volunteer roster is then limited for members, as described above.
 - Restore the database only if a migration is at fault (`cloudflare-production.md`). Data written after the restore point is lost.
 
 ## Locks
 
 All pending migrations run in **one transaction**, so their locks are held until the last one finishes. A failure rolls all of them back.
 
-- Tables locked: `user_profiles`, `workspace_members`, `community_memberships`, `audit_logs`, `home_layouts`, `communities`, `campaign_drafts`.
-- Measured during review at 160 ms with 50,000 people and 200,000 memberships, on migrations `0259` to `0273` only (not re-measured for this document). Later migrations are not in that number.
-- `0282` (deletion write guard, pull request #823, not merged at the time of writing) creates triggers on about 55 tables and locks all of them.
-- The People features migration (pull request #834, not merged) locks `workspaces`, `companies` and `opportunities` until the run ends.
+Measured on 23 December on a local database at `main`'s state with 50,000 people, 100,000 community memberships, 20,000 ministry members, 1,000,000 audit rows and 2,000 deleted accounts, as an owner without special rights:
+
+- all 46 migrations: 0.6 seconds together (the slowest, `0277`, 0.09 seconds). An empty database, all 294: 2.9 seconds;
+- closed for reading and writing until the end: `audit_logs`, `workspaces`, `workspace_members`, `user_profiles`, `contacts`, `companies`, `opportunities`, `crm_pipelines`, `communities`, `community_memberships`, `community_member_invite_referrals`, `community_view_presence`, `campaigns`, `campaign_drafts`, `events`, `event_public_pages`, `event_rsvps`, `volunteers` and the volunteer tables, `ministry_profiles`, `ministry_profile_fields`, `ministry_locations`, `church_directory_entries`, `home_layouts`, `bio_pages`, `blog_settings`, `newsletter_subscribers`, `social_inbox_items`, `social_inbox_notes`;
+- closed for writing until the end: 59 more, among them `users`, `accounts` and `sessions` (`0282` puts its deletion guard on them).
+
+No table or column is removed. The run waits for any long transaction that uses one of these tables, and everyone else then waits behind it: check that none is open first.
 
 Run at a quiet time.
 
@@ -47,13 +61,14 @@ Run at a quiet time.
 
 - [ ] The mailbox behind `SUPPORT_EMAIL` is read. The address is set (`CF08_PRODUCTION_SUPPORT_EMAIL` in `cloudflare/production.json`); the email-change notice (#819) sends people to it.
 - [ ] `cloudflare/production.json` still holds placeholders for `CF08_PRODUCTION_HYPERDRIVE_ID` and `CF08_PRODUCTION_EMAIL_FROM`. The step that writes the production config refuses placeholders, so both need real values first.
-- [ ] `HARVEST_PEOPLE_FEATURES=all` (#834) is for staging only, never production.
+- [ ] `HARVEST_PEOPLE_FEATURES=all` is for staging only. The step that writes the production settings refuses it (`scripts/cf-prepare-production.ts`); the app itself does not check, so make sure it was not added by hand to the production Worker.
+- [ ] No `HARVEST_*` switch was added by hand to the production Worker. The committed production settings hold none (`docs/setup/switches.md`).
 
 ## Changes that alter existing data
 
 - `0330` (reading plans) drops `personal_reading_plans.done`, so old app instances fail on reading plans while a deploy runs: do the deploy right after the migration.
-- When invite to serve is in (#801, not merged at the time of writing): duplicate open volunteer records are ended, the oldest stays; pending shift swaps are cancelled. Nothing is deleted.
-- When #823 is in, for accounts that are already deleted only: their pending email-change requests are removed, and (after its review fix) two kinds of community leftovers.
+- `0294` (invite to serve): duplicate open volunteer records are ended, the oldest stays; pending shift swaps are cancelled. Nothing is deleted.
+- `0282` (deletion guard), for accounts that are already deleted only: their pending email-change requests are removed, and (after its review fix) two kinds of community leftovers.
 
 ## Open questions for the founder
 
@@ -62,10 +77,38 @@ Run at a quiet time.
 
 ## Rule for new migrations
 
-A new table with a person's user id needs, from the deletion write guard on (#823):
+A new table with a person's user id needs, from the deletion write guard on (`0282`):
 
 ```sql
 SELECT public.account_guard_table('public.the_table', 'user_id');
 ```
 
-and its `DELETE` in `account_delete`. If the table's pull request merges after #823, it adds both. If it merges first, #823 adds them.
+and its `DELETE` in `account_delete`.
+
+It also needs forced row security, and a place in "Download my data" or a recorded reason why not (`tests/integration/your-data-coverage.test.ts` checks this).
+
+## What is open in production without a sign-in
+
+Tried on 23 December: a production build with `HARVEST_ENV=production` and no switch set, on synthetic data. Requested without a session: every page and address outside the ministry area (`/workspaces/…` and `/api/workspaces/…`, which the role tests cover: `docs/acceptance/launch-gate-roles.md`).
+
+- Open: the sign-in and welcome pages, the start pages for invitations and shared resources, three newsletter pages whose actions are off, `GET /api/health` (yes or no only), the Bible text, a ministry's profile once that ministry has published it, and files that were made public.
+- Everything else that was requested sends the visitor to sign-in, or answers "not found" or "not signed in": Discover, communities, courses, link in bio, giving, forms, the blog, churches, ministers, reading plans.
+- Nothing sends, takes a payment or collects answers by itself. Sign-in codes, and the code for changing an account's email address, go out when a person asks for them.
+
+## Cloudflare
+
+Package 2 at `7e2d4270`, `scripts/cf-check-startup.mjs`:
+
+| | Measured | Budget |
+| --- | --- | --- |
+| Upload (gzip) | 7,261 KiB | 8,300 KiB |
+| Server module | 24.5 MiB | 27.7 MiB |
+| Start-up | 151 ms | 400 ms |
+
+## Repeat on the final commit
+
+- [ ] The migration run, empty and from `main`'s state, and the list of locks.
+- [ ] `main`'s integration tests on the final migrations.
+- [ ] Every address without a sign-in in a production build, the ministry area included.
+- [ ] The Cloudflare sizes.
+- [ ] The migration-owner upgrade tests ran in CI.
