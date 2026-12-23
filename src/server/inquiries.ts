@@ -13,6 +13,13 @@ import { withTenant, withUser } from "./tenancy";
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const open = (enabled: boolean) => { if (!enabled) throw missing(); };
 const uuid = (raw: string) => { const id = z.uuid().safeParse(raw); if (!id.success) throw missing(); return id.data; };
+/** The database refuses an answer to something that had none for 30 days (0309). */
+function hadNoAnswer(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const e = error as { code?: unknown; message?: unknown; cause?: unknown };
+  return (e.code === "P0001" && typeof e.message === "string" && e.message.includes("inquiry expired")) || hadNoAnswer(e.cause);
+}
+const answering = <T>(run: Promise<T>) => run.catch((error: unknown) => { if (hadNoAnswer(error)) throw new AccessError(409, message("Inquiries.closed")); throw error; });
 const value = async <T>(tx: Transaction, query: ReturnType<typeof sql>) => (await tx.execute<{ v: T }>(query)).rows[0].v;
 
 function ministry<T>(db: Database, userId: string, rawTenant: string, run: (tx: Transaction, tenant: string) => Promise<T>) {
@@ -71,9 +78,9 @@ export async function churchInquiryCount(db: Database, userId: string, tenantId:
 export async function actOnChurchInquiry(db: Database, userId: string, tenantId: string, inquiryId: string, body: unknown) {
   open(churchDirectoryListingEnabled());
   const id = uuid(inquiryId), { action, reply } = churchInquiryAction.parse(body);
-  const done = await ministry(db, userId, tenantId, (tx, tenant) => value<boolean>(tx, action === "block"
+  const done = await answering(ministry(db, userId, tenantId, (tx, tenant) => value<boolean>(tx, action === "block"
     ? sql`select public.inquiry_church_block(${tenant}::uuid, ${id}::uuid) as v`
-    : sql`select public.inquiry_church_answer(${tenant}::uuid, ${id}::uuid, ${action === "accept" ? "accepted" : "declined"}, ${reply}) as v`));
+    : sql`select public.inquiry_church_answer(${tenant}::uuid, ${id}::uuid, ${action === "accept" ? "accepted" : "declined"}, ${reply}) as v`)));
   if (!done) throw missing();
   return { done };
 }
@@ -94,7 +101,7 @@ export async function withdrawMyInquiry(db: Database, userId: string, inquiryId:
 export async function actOnInvitation(db: Database, userId: string, inquiryId: string, body: unknown) {
   open(ministerDirectoryEnabled());
   const id = uuid(inquiryId), { action, reply, reason } = invitationAction.parse(body);
-  const done = await withUser(db, userId, (tx) => value<boolean>(tx, sql`select public.inquiry_mine_act(${id}::uuid, ${action}, ${reply}, ${reason ?? null}) as v`));
+  const done = await answering(withUser(db, userId, (tx) => value<boolean>(tx, sql`select public.inquiry_mine_act(${id}::uuid, ${action}, ${reply}, ${reason ?? null}) as v`)));
   if (!done) throw missing();
   return { done };
 }

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Image as ImageIcon, ImagePlus, Map as MapIcon, MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
+import { ChurchFacts } from "@/components/settings/church-facts";
 import { ChurchListingSection } from "@/components/settings/church-listing-section";
 import { ChurchPreview } from "@/components/settings/church-preview";
 import { CardField, FieldCard } from "@/components/settings/field-card";
@@ -101,6 +102,9 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
       </NativeSelect>}</CardField>
       <ShowRow part={t("fields.tradition")} checked={draft.text.tradition.visibility === "public"} disabled={!draft.text.tradition.value} onChange={(on) => visible("tradition", on)} />
     </FieldCard>
+    <ChurchFacts languages={draft.languages} accessibility={draft.accessibility}
+      onLanguages={(languages) => page.edit((d: MinistryPageDraft) => ({ ...d, languages }), true)}
+      onAccessibility={(accessibility) => page.edit((d: MinistryPageDraft) => ({ ...d, accessibility }), true)} />
     <FieldCard title={t("address")}>
       {place ? <>
         <button type="button" className="st-item" data-settings-row="address" onClick={() => onOpen(`ministry/locations/${place.key}`)}><span className="st-tile"><MapPin aria-hidden="true" className="size-[18px]" /></span>

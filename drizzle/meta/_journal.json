@@ -1989,6 +1989,27 @@
       "when": 1797992104000,
       "tag": "0295_campaign_links",
       "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1797992105000,
+      "tag": "0308_church_listing_facts_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1797992106000,
+      "tag": "0309_u06_filters_terms_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1797992107000,
+      "tag": "0310_u06_church_facts",
+      "breakpoints": true
     }
   ]
 }
