@@ -38,7 +38,7 @@ function Groups({ tenantId, reminders }: { tenantId: string | null; /** Due and 
     if (!result.ok) { flip(!on); setError(result.error); }
   }
   const groups = (data?.groups ?? []).map((group) => ({ id: group.id, label: t(`groups.${group.id}`), rows: [...(group.id === "tasks" ? reminders : []), ...group.rows.map((row): SettingsListRow => ({
-    plain: true, id: `kind-${row.kind}`, kind: "switch", icon: icons[group.id], label: t(`kinds.${row.kind}` as "kinds.shifts"), value: row.locked ? t("alwaysOn") : data!.off.includes(row.kind) ? t("areaOff") : undefined,
+    plain: true, id: `kind-${row.kind}`, kind: "switch", icon: icons[group.id], label: t(`kinds.${row.kind}` as "kinds.shifts"), detail: row.locked ? t("alwaysOn") : data!.off.includes(row.kind) ? t("areaOff") : undefined,
     checked: row.locked || (!data!.off.includes(row.kind) && !data!.muted.includes(row.kind)), disabled: row.locked || data!.off.includes(row.kind), onCheckedChange: (value: boolean) => void set(row.kind, value),
   }))] }));
   return <div className="flex flex-col gap-3" data-notice-kinds="">
