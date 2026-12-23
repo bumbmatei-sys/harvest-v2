@@ -17884,5 +17884,15 @@
       "safety": "Safety concern",
       "other": "Something else"
     }
+  },
+  "PublishPages": {
+    "title": "Pages",
+    "yourPage": "Your page",
+    "churchProfile": "Church profile",
+    "ministryProfile": "Ministry profile",
+    "articles": "Articles",
+    "published": "Published",
+    "unlisted": "Unlisted",
+    "draft": "Draft"
   }
 }

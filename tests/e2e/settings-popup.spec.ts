@@ -198,8 +198,10 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(await tabItem(page, "Audience")).toBeVisible();
     await openSection(page, "Connections");
     await expect(await tabItem(page, "Sign-up forms")).toBeVisible();
-    // Pages is "Your page" (owners and admins): an editor that takes the sidebar over with its own steps; the header title stays.
+    // Pages opens the list of pages; "Your page" is an editor that takes the sidebar over with its own steps.
     await openSection(page, "Pages");
+    await expect(page).toHaveURL(`${base}/pages`);
+    await page.locator('[data-publish-page="yourPage"]').click();
     await expect(page).toHaveURL(`${base}/link-in-bio`);
     await expect(page.getByRole("group", { name: "Editing Your page" })).toBeVisible();
     await page.goto(`${base}/social/planner`); await ready(page);

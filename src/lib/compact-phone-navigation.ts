@@ -16,7 +16,7 @@ const ministry = {
   forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"],
   store: ["storeDashboard", "products", "storeAccess"], events: ["events"],
   docs: ["documents"], files: ["files", "browser"],
-  website: ["churchProfile", "articles", "discover"], page: ["linkInBio"],
+  website: ["churchProfile", "articles", "discover"], page: ["linkInBio", "publishPages"],
   reports: ["crmReports", "socialDashboard", "socialAnalytics", "newsletterDashboard", "newsletterAnalytics", "storeAnalytics"],
 };
 const personal = {

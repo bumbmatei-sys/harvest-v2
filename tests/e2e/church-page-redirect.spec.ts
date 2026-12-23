@@ -1,4 +1,7 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./helpers/test";
+import { settleForAxe } from "./helpers/settle";
 import { origin, signIn } from "./helpers/session";
 
 // Where "Your page" is on, the old Ministry page editor is gone: its address opens the page editor and the menu has no entry for it, and a ministry of
@@ -27,4 +30,24 @@ test("the old Ministry page address opens Your page, and a ministry that is not 
   await toggle.click();
   await ask.getByRole("button", { name: "Unpublish" }).click();
   await expect.poll(published).toBe(false);
+
+  // Publish > Pages (U05-06): each page with its state, on a phone and on a desktop, light and dark.
+  await mkdir("audit-shots", { recursive: true });
+  await page.goto(`/workspaces/${tenant}/pages`);
+  await expect(page.locator('[data-publish-page="yourPage"]')).toContainText("Draft");
+  await expect(page.locator('[data-publish-page="profile"]')).toContainText("Ministry profile");
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mode of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+      await settleForAxe(page);
+      expect((await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${width} ${mode} axe`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} ${mode} scrolls sideways`).toBe(true);
+      await page.screenshot({ caret: "initial", path: `audit-shots/pages-list-${width}-${mode}.png` });
+    }
+  }
+  await page.locator('[data-publish-page="profile"]').click();
+  await expect(page).toHaveURL(/pages\?settings=ministry\/public/);
+  await expect(page.getByRole("switch", { name: /Publish ministry profile/ })).toBeVisible();
 });

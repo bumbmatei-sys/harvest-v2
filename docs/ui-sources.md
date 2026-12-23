@@ -2120,3 +2120,7 @@ No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up
 
 No new kit code. `src/components/settings/publish-row.tsx` composes the shared Settings switch row and `ConfirmDialog` so every kind of ministry publishes its profile from Settings.
 
+
+## Publish > Pages (U05-06, 23 December 2026)
+
+No new kit code: the page composes shadcn `Item` rows and the shared `StatusBadge`.
