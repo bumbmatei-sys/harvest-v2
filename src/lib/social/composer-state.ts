@@ -96,22 +96,40 @@ export function buildOptions(connection: Caps, type: DraftType, shared: SharedOp
 }
 
 /** The draft document for the server: ready attachments only, per-platform variants only where the person changed something. */
-export function buildDocument(state: ComposerState, connections: readonly (Caps & { id: string })[]): ComposerInput {
+/**
+ * The draft for the server. The rule: it holds everything the person wrote, also what the chosen accounts will not receive (a thread with no thread
+ * network on, a switched-off network's own words, an option that is off). Leaving out happens only when sending, on the server, per destination.
+ */
+export function buildDocument(state: ComposerState, connections: readonly (Caps & { id: string })[], autoDm?: { on: boolean; keyword: string; reply: string }): ComposerInput {
   const media = (items: readonly Attachment[]) => items.flatMap(item => item.fileId ? [{ fileId: item.fileId, ...(item.altText.trim() ? { altText: item.altText.trim() } : {}) }] : []);
   const chosen = connections.filter(connection => state.connectionIds.includes(connection.id));
   const platforms = [...new Set(chosen.map(connection => connection.platform))];
   const variants: ComposerInput["variants"] = {};
-  for (const platform of platforms) {
-    const own = destinationOf(state, platform), items = destinationMedia(state, platform), connection = chosen.find(entry => entry.platform === platform)!;
-    const options = buildOptions(connection, state.type, state.shared, own.options, mediaMode(items));
+  const written = Object.keys(state.destinations) as SocialPlatform[];
+  for (const platform of new Set([...platforms, ...written])) {
+    const own = destinationOf(state, platform), items = destinationMedia(state, platform), connection = chosen.find(entry => entry.platform === platform);
+    // A network that is switched off keeps its words and pictures; only a chosen one gets the options it takes.
+    const options = connection ? buildOptions(connection, state.type, state.shared, own.options, mediaMode(items))
+      : own.options.coverFileId || own.options.coverTimeMs !== null ? { ...(own.options.coverFileId ? { coverFileId: own.options.coverFileId } : {}), ...(own.options.coverTimeMs !== null ? { coverTimeMs: own.options.coverTimeMs } : {}) } : undefined;
     const customMedia = own.mediaKeys !== null;
-    const ownThread = own.custom && state.type === "post" && own.thread.length ? { thread: own.thread.map(part => part.text) } : {};
-    const whole = !own.custom && own.whole && !supportsThread(platform) && state.type === "post" ? { wholeThread: true as const } : {};
+    const ownThread = own.custom && own.thread.length ? { thread: own.thread.map(part => part.text) } : {};
+    const whole = !own.custom && own.whole && !supportsThread(platform) ? { wholeThread: true as const } : {};
     if (own.custom || customMedia) variants[platform] = { mode: "custom", ...whole, ...(own.custom ? { content: own.content, ...ownThread } : {}), ...(customMedia ? { media: media(items) } : {}), ...(options ? { options } : {}) };
     else if (options || whole.wholeThread) variants[platform] = { mode: "same", ...whole, ...(options ? { options } : {}) };
   }
-  const thread = state.type === "post" && state.thread.length && (platforms.some(supportsThread) || platforms.some(platform => destinationOf(state, platform).whole)) ? { thread: state.thread.map(part => part.text) } : {};
-  return { type: state.type, content: state.content, ...thread, media: media(state.attachments.filter(item => item.phase === "ready")), connectionIds: state.connectionIds, variants };
+  const thread = state.thread.length ? { thread: state.thread.map(part => part.text) } : {};
+  const kept = keptFrom(state, written, autoDm);
+  return { type: state.type, content: state.content, ...thread, media: media(state.attachments.filter(item => item.phase === "ready")), connectionIds: state.connectionIds, variants, ...(kept ? { kept } : {}) };
+}
+function keptFrom(state: ComposerState, written: readonly SocialPlatform[], autoDm?: { on: boolean; keyword: string; reply: string }): ComposerInput["kept"] {
+  const destinations = written.flatMap(platform => {
+    const { title, subreddit, boardId, channelId, format, tiktokPrivacy } = destinationOf(state, platform).options;
+    return title || subreddit || boardId || channelId || format || tiktokPrivacy ? [[platform, { title, subreddit, boardId, channelId, format, tiktokPrivacy }] as const] : [];
+  });
+  const shared = JSON.stringify(state.shared) !== JSON.stringify(emptyShared()), dm = !!autoDm && (autoDm.on || !!autoDm.keyword || !!autoDm.reply);
+  if (!shared && !destinations.length && !dm) return undefined;
+  return { ...(shared ? { shared: state.shared } : {}), ...(destinations.length ? { destinations: Object.fromEntries(destinations) } : {}),
+    ...(dm ? { autoDm: { on: autoDm!.on, keyword: autoDm!.keyword, reply: autoDm!.reply } } : {}) };
 }
 
 /** Whether the post can be sent for review: text or media, at least one destination, and nothing still uploading. */
@@ -146,6 +164,12 @@ export function stateFromDocument(document: ComposerInput): ComposerState {
     state.destinations[platform] = variant.mode === "custom"
       ? { custom: variant.content !== undefined, content: variant.content ?? "", thread: parts(variant.thread), mediaKeys: variant.media ? variant.media.map(item => item.fileId) : null, options, ...(variant.wholeThread ? { whole: true } : {}) }
       : { ...emptyDestination(), options, ...(variant.wholeThread ? { whole: true } : {}) };
+  }
+  // What the editor kept wins over what can be worked out from the variants: it is exactly what was written.
+  if (document.kept?.shared) state.shared = { ...document.kept.shared };
+  for (const [platform, options] of Object.entries(document.kept?.destinations ?? {}) as [SocialPlatform, NonNullable<NonNullable<ComposerInput["kept"]>["destinations"]>[SocialPlatform]][]) {
+    const own = destinationOf(state, platform);
+    state.destinations[platform] = { ...own, options: { ...own.options, ...options } };
   }
   return state;
 }
