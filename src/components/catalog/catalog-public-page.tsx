@@ -146,7 +146,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} reviewForm={reviewForm} action={start}
       save={save}
       progress={done ? <div className="space-y-2" data-course-progress="">
-        <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums"><span>{cp("lessonsDone", { done: done.done, total: done.total })}</span><span>{done.percent}%</span></p>
+        <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums"><span>{cp("lessonsDone", { done: done.done, total: done.total })}</span><span>{cp("percent", { percent: done.percent })}</span></p>
         <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} />
         <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button></div> : undefined} />;
     if (base) return <div className="min-w-0" data-catalog-ministry="">{course}</div>;

@@ -18894,6 +18894,7 @@
     "saved": "Saved",
     "saveFailed": "Try again",
     "continue": "Continue",
-    "lessonsDone": "{done} of {total} lessons"
+    "lessonsDone": "{done} of {total} lessons",
+    "percent": "{percent}%"
   }
 }
