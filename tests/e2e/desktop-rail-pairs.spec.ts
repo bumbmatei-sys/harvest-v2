@@ -28,6 +28,14 @@ test("desktop rail: two entries with chips, and Saved on the profile", async ({ 
   await expect(rail.getByRole("link")).not.toHaveCount(0);
   await expect(page.locator('[data-slot="sidebar-content"] [data-scroll-fade]')).not.toHaveAttribute("data-fade-end", "true");
 
+  // A low window: an entry that already shows with the list at the top leaves it there.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/account/churches");
+  const list = page.locator('[data-slot="sidebar-content"] [data-scroll-fade]');
+  await expect(list.getByRole("link", { name: "Churches" })).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => list.evaluate((box) => box.scrollTop)).toBe(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await page.goto("/account/profile");
   await page.locator("[data-profile-shortcuts]").getByRole("link", { name: "Saved" }).click();
   await expect(page).toHaveURL(/\/account\/saved$/);

@@ -140,4 +140,14 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(page.getByText("Parking help")).toHaveCount(0);
   await expect(rows).toHaveCount(4);
   await page.screenshot({ path: `${dir}/serving-desktop-1440.png` });
+  // From 1024px a drawer is a centred dialog, at most 448px wide, and Escape closes it (the shift's details are a plain phone sheet).
+  await rows.first().click();
+  const sheet = page.locator('[data-slot="phone-sheet"]');
+  await expect(sheet).toBeVisible();
+  await expect.poll(async () => {
+    const box = (await sheet.boundingBox())!;
+    return box.width <= 448 && Math.abs(box.x + box.width / 2 - 720) <= 2 && Math.abs(box.y + box.height / 2 - 450) <= 2;
+  }).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
 });
