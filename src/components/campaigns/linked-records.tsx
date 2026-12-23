@@ -81,7 +81,7 @@ export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: stri
   return <Card className="gap-3" data-linked-records="">
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle className="flex items-center gap-2 text-sm"><Link2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("title")}</CardTitle>
-      {chosen && <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("add")}</Button>}
+      {chosen && <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" aria-label={t("addTitle")} onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("add")}</Button>}
       {chosen && (phone ? <PhoneDrawer open={adding} onOpenChange={setAdding} title={t("addTitle")} data-linked-add="">
         <div className="px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{picker}</div>
       </PhoneDrawer> : <Dialog open={adding} onOpenChange={setAdding}>
