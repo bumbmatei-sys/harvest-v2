@@ -66,6 +66,14 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(email).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     await dialog().getByLabel("Full name").focus();
     await picture(page, "1-person", width);
+    // One ring per chip, 44px on a phone; in forced colours every button keeps an outline.
+    const chip = dialog().getByRole("group", { name: "Kind of person" }).getByRole("button").first();
+    expect(await chip.evaluate((node) => getComputedStyle(node, "::before").display)).toBe("none");
+    if (width === 390) expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(dialog().getByRole("button", { name: "Save person" })).toHaveCSS("border-top-width", "1px");
+    await page.screenshot({ path: `audit-shots/${tag}-forced-${width}.png` });
+    await page.emulateMedia({ forcedColors: "none" });
     if (width === 390) {
       await readable(page);
       await page.goto(`${root}/crm/people?create=person`);

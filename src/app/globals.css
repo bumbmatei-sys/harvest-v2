@@ -494,6 +494,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 /* Chips: soft grey, a check when chosen (the part draws it), 44px on the phone. */
 [data-form-look] [data-slot="toggle-group-item"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { border-color: transparent; background-color: var(--form-field); }
 [data-form-look] [data-slot="toggle-group-item"][data-state="on"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { background-color: color-mix(in srgb, var(--foreground) 16%, transparent); }
+/* The fill is the chip: the smaller pill a compact screen draws inside its buttons would be a second ring. */
+[data-form-look] [data-slot="toggle-group-item"]:not([data-form-plain], [data-form-plain] *)::before { display: none; }
 @media (max-width: 1023.98px) { [data-form-look] [data-slot="toggle-group-item"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { min-height: 44px; } }
 
 /* An error: a soft red fill with no outline, and its icon. */
@@ -516,6 +518,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (forced-colors: active) {
   [data-form-look] :is(input, textarea, select, [data-slot="select-trigger"], [data-slot="input-group"], button[role="combobox"], [data-slot="radio-group"], [data-slot="toggle-group-item"], [data-slot="alert"], [data-form-row]) { border: 1px solid CanvasText; }
   [data-form-look] [data-slot="toggle-group-item"][data-state="on"] { outline: 2px solid Highlight; }
+  [data-form-look] [data-button]:not([data-variant="link"]) { border: 1px solid ButtonText; }
+  [data-form-look] :is(input, textarea)::placeholder { color: GrayText; }
 }
 
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
