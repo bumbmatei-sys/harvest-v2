@@ -1,4 +1,5 @@
 "use client";
+import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -132,9 +133,9 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
         <span className="min-w-0"><b className="block truncate text-[17px] tracking-tight">{name}</b><span className="block truncate text-xs text-[var(--hv-count)]" title={email}>{detail}</span></span>
       </div>
       <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(PeopleIcon)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) settings?.open(undefined, null); else router.push("/account/preferences"); }}><Row icon={icon(SettingsIcon)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) settings?.open(undefined, null); else if (!navigationBlocked("/account/preferences")) router.push("/account/preferences"); }}><Row icon={icon(SettingsIcon)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
       <button type="button" className={optionClass} onClick={() => { onClose(); openCustomize(tenantId ? `/workspaces/${tenantId}/home` : personalHomePath); }}><Row icon={icon(SlidersHorizontal)} title={t("phoneCustomizeHome")} detail={t("phoneCustomizeHomeDetail")} end={chevron} /></button>
-      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) requestNotifications(); else router.push("/account/notifications"); }}><Row icon={icon(BellIcon)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
+      <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) requestNotifications(); else if (!navigationBlocked("/account/notifications")) router.push("/account/notifications"); }}><Row icon={icon(BellIcon)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
       <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(ConnectIcon)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
       {error && <p role="alert" className="py-2 text-sm text-destructive">{error}</p>}
       <button type="button" className={optionClass} disabled={busy} onClick={onSignOut}><Row icon={icon(LogOut)} title={t("signOut")} /></button>
@@ -156,5 +157,5 @@ export function PhoneHomeSearchRow({ customizeHref, tabs, tenantId, apps }: { cu
 /** Opens Home's Customize Home sheet: right here when Home is open, else Home with the sheet asked for. */
 function useCustomizeHome() {
   const pathname = usePathname(), router = useRouter();
-  return (home: string) => { if (pathname === home) requestCustomizeHome(); else router.push(customizeHomeHref(home)); };
+  return (home: string) => { if (pathname === home) requestCustomizeHome(); else if (!navigationBlocked(customizeHomeHref(home))) router.push(customizeHomeHref(home)); };
 }

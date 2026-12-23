@@ -1,6 +1,17 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+const leaving = "harvest-before-navigate";
+/**
+ * For code that navigates without a link (a keyboard choice in a command list, a push after saving): true when a page with unsaved changes took over, so the
+ * caller must not navigate. The page then shows its Leave or Stay question.
+ */
+export function navigationBlocked(href: string) {
+  const url = new URL(href, location.href);
+  if (url.href === location.href) return false;
+  return !window.dispatchEvent(new CustomEvent(leaving, { cancelable: true, detail: url.href }));
+}
+
 /**
  * Shared editor guard (extracted unchanged from the Connect landing editor for reuse by EditorShell consumers).
  * While `guarded` is true, in-app links, Back/Forward and closing the tab ask before leaving.
@@ -19,6 +30,7 @@ export function useUnsavedChangesGuard(guarded: boolean) {
       if (url.href === location.href || (url.pathname === location.pathname && url.search === location.search && url.hash)) return;
       event.preventDefault(); event.stopPropagation(); setDestination(url.href);
     }
+    function ask(event: Event) { if (guardedRef.current) { event.preventDefault(); setDestination((event as CustomEvent<string>).detail); } }
     // Navigation API cancels history before the route changes. Older browsers use the
     // capture-phase popstate fallback below; beforeunload protects full-document navigation.
     const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
@@ -37,9 +49,10 @@ export function useUnsavedChangesGuard(guarded: boolean) {
       // the forward branch while preserving the draft and chosen destination.
       event.preventDefault(); history.pushState(editorState, "", editorUrl); setDestination(destination.href);
     }
+    window.addEventListener(leaving, ask);
     window.addEventListener("harvest-before-history", pop);
     window.addEventListener("beforeunload", unload); document.addEventListener("click", click, true); navigation?.addEventListener("navigate", navigate);
-    return () => { window.removeEventListener("harvest-before-history", pop); window.removeEventListener("beforeunload", unload); document.removeEventListener("click", click, true); navigation?.removeEventListener("navigate", navigate); };
+    return () => { window.removeEventListener(leaving, ask); window.removeEventListener("harvest-before-history", pop); window.removeEventListener("beforeunload", unload); document.removeEventListener("click", click, true); navigation?.removeEventListener("navigate", navigate); };
   }, []);
   /** Confirmed leave: stop guarding, then navigate to the pending destination. */
   function leave() { guardedRef.current = false; if (destination) location.assign(destination); }

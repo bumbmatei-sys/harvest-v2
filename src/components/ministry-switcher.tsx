@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item dashboard-dropdown7 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 2). Local changes: docs/ui-sources.md. */
 "use client";
+import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -81,7 +82,7 @@ export function MinistrySearchDialog({ ministries, selected, open, onOpenChange,
           <CommandEmpty>{t("noMinistriesFound")}</CommandEmpty>
           <CommandGroup>
             {ministries.map((item) => <CommandItem key={item.tenantId} value={item.tenantId} className="min-h-11 gap-3 py-2"
-              onSelect={() => { onOpenChange(false); onNavigate?.(); router.push(ministryHref(item.tenantId)); }}>
+              onSelect={() => { onOpenChange(false); onNavigate?.(); if (!navigationBlocked(ministryHref(item.tenantId))) router.push(ministryHref(item.tenantId)); }}>
               <MinistryRow item={item} current={item.tenantId === selected} />
             </CommandItem>)}
           </CommandGroup>

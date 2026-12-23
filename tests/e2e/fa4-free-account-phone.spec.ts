@@ -218,7 +218,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // Desktop 1440: the profile sits in the personal frame (the rail, no brand header) with its title, email, Your data and Back to your account; purchases keep the cards.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/profile");
-  await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Your profile", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(member.getByRole("heading", { name: "Your personal profile", level: 1 })).toBeVisible();
   await expect(member.getByTestId("account-phone-header")).toBeHidden();
   await expect(member.getByRole("heading", { name: "Your data" })).toBeVisible();

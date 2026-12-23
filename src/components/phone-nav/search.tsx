@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item sheet6 (free), registry retrieved 2026-12-01, approved 2026-12-01 (Harvest Mobile M1), composed like the create menu. Trigger: button-group15 outline round button (free, approved 2026-12-01); search: tables12 search InputGroup (premium, approved 2026-11-27); empty state: empty-state15 (premium, approved 2026-11-16). Local changes: docs/ui-sources.md. */
 "use client";
+import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -62,22 +63,24 @@ export function useAppSearch({ tabs, tenantId, apps: appList, open, query }: { t
 /** The result groups inside a shadcn Command list. */
 export function SearchResults({ results: { wanted, records, apps, pages }, done }: { results: ReturnType<typeof useAppSearch>; done: () => void }) {
   const t = useTranslations("ComponentsAppShell"), router = useRouter();
+  // Enter reaches only onSelect (a click goes through the link too): unsaved changes ask first either way.
+  const go = (href: string) => { if (!navigationBlocked(href)) router.push(href); };
   return <>
           {records.length > 0 && <CommandGroup heading={t("phoneSearchRecords")} data-search-group="records" className="p-0">
-            {records.map((hit) => <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} asChild onSelect={() => { done(); router.push(hit.href); }} className={rowClass}>
+            {records.map((hit) => <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} asChild onSelect={() => { done(); go(hit.href); }} className={rowClass}>
               <Link href={hit.href} onClick={() => done()} data-search-kind={hit.kind}><AppTile app={{ icon: recordIcon[hit.kind], tone: phoneAppPresentation(recordKindApp[hit.kind] ?? "more").tone }} />
                 <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{hit.title}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(`phoneSearchKinds.${hit.kind}`)}</span></span></Link>
             </CommandItem>)}
           </CommandGroup>}
           {apps.length > 0 && <CommandGroup heading={wanted ? t("phoneSearchApps") : t("phoneSuggested")} data-search-group="apps" className="p-0">
-            {apps.map((app) => <CommandItem key={app.id} value={`app-${app.id}`} asChild onSelect={() => { done(); router.push(app.href!); }} className={rowClass}>
+            {apps.map((app) => <CommandItem key={app.id} value={`app-${app.id}`} asChild onSelect={() => { done(); go(app.href!); }} className={rowClass}>
               <Link href={app.href!} onClick={() => done()} aria-current={app.active ? "page" : undefined}><AppTile app={app} />
                 <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(`phoneApps.${app.label}` as never)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t("phoneSearchApplication")}</span></span>
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-count)]" /></Link>
             </CommandItem>)}
           </CommandGroup>}
           {pages.length > 0 && <CommandGroup heading={t("phoneSearchPages")} data-search-group="pages" className="p-0">
-            {pages.map(({ id: page, href, label, icon: Icon, active, group }) => <CommandItem key={page} value={`page-${page}`} asChild onSelect={() => { done(); router.push(href); }} className={rowClass}>
+            {pages.map(({ id: page, href, label, icon: Icon, active, group }) => <CommandItem key={page} value={`page-${page}`} asChild onSelect={() => { done(); go(href); }} className={rowClass}>
               <Link href={href} onClick={() => done()} aria-current={active ? "page" : undefined}><AppTile app={{ icon: Icon, tone: "slate" }} />
                 <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{t(label)}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(group)}</span></span></Link>
             </CommandItem>)}

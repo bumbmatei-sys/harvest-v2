@@ -195,7 +195,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
   if (unifiedNavOn) {
     await expect(member.locator("[data-personal-home-body]")).toBeVisible();
-    await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Your profile", exact: true })).toBeVisible();
+    await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toBeVisible();
   } else {
     await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
     await expect(member.locator("[data-personal-home]")).toBeHidden();
