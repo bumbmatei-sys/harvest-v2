@@ -1,5 +1,5 @@
 // Editor mode (shell slice 3a): pure rules for the editing sidebar. No React here, so the same logic is unit-tested and shared
-// by the sidebar, the phone step bar and the All steps sheet.
+// by the sidebar and the phone steps.
 
 export type EditorStepState = "done" | "attention" | "todo" | "disabled";
 export type EditorStatusKind = "draft" | "live" | "other";

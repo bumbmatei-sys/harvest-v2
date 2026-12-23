@@ -88,7 +88,7 @@ export function SidePane() {
     className="my-2 mr-2 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl border bg-background xl:w-96 2xl:w-md">
     {body}
   </aside>;
-  return <Sheet open onOpenChange={(open) => { if (!open) pane.close(); }}>
+  return <Sheet open backCloses={false} onOpenChange={(open) => { if (!open) pane.close(); }}>
     <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} data-side-pane data-side-pane-view={target.view}
       onCloseAutoFocus={(event) => { const opener = pane.opener.current; if (opener?.isConnected) { event.preventDefault(); opener.focus(); } }}
       className={cn("h-dvh w-full gap-0 bg-background p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] sm:max-w-full")}>

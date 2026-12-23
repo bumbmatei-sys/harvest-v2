@@ -40,26 +40,39 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await expect(page.locator('[data-detail="email"]')).toContainText("Hidden");
   await expect(page.locator('[data-detail="phone"]')).toContainText("Not added");
   await shots(page, "page-details", 390);
+  // On a phone the pop-up closes a level at a time: Back goes from the Ministry section to the Settings list, then to the page.
+  const leaveSettings = async () => {
+    await page.goBack();
+    await expect(page.locator("[data-settings-dialog][data-settings-view=list]")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
   // Edit opens the one form in Settings; closing it comes back to the same step.
   await page.getByRole("link", { name: "Edit details" }).click();
   await expect(page).toHaveURL(/settings=ministry/);
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.goBack();
+  await leaveSettings();
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
 
-  // With unsaved page edits, Edit details opens without a warning, and the edit and the step are still there after.
-  await page.getByRole("button", { name: "Back" }).last().click();
+  // With unsaved page edits, Edit details opens without a warning, and the edit and the step are still there after. A phone moves between steps
+  // by the numbered circles.
+  const step = (name: RegExp) => page.locator("[data-editor-phone-steps]").getByRole("button", { name });
+  await step(/Profile/).click();
   await page.getByLabel("Short bio (one line)").fill("Unsaved line");
-  await page.getByRole("button", { name: "Next" }).last().click();
-  await page.getByRole("link", { name: "Edit details" }).click();
-  await expect(page).toHaveURL(/settings=ministry/);
+  await step(/Ministry details/).click();
+  // Closing Settings reads the page again from the server, and a tap made during that read opens nothing: tap until the form opens. A warning
+  // would cover the link, so the check below still fails if leaving were asked about.
+  await expect(async () => {
+    if (!page.url().includes("settings=")) await page.getByRole("link", { name: "Edit details" }).click({ timeout: 2_000 });
+    await expect(page).toHaveURL(/settings=ministry/, { timeout: 2_000 });
+  }).toPass();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await page.goBack();
+  await leaveSettings();
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
-  await page.getByRole("button", { name: "Back" }).last().click();
+  await step(/Profile/).click();
   await expect(page.getByLabel("Short bio (one line)")).toHaveValue("Unsaved line");
   await page.getByLabel("Short bio (one line)").fill("");
-  await page.getByRole("button", { name: "Next" }).last().click();
+  await step(/Ministry details/).click();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
@@ -81,8 +94,7 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   // U05-03/04: the suggested sections add About and Service times, filled from the public facts.
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(bar).toHaveCount(0);
-  await page.locator('[data-slot="editor-step-bar"]').getByRole("button").first().click();
-  await page.getByRole("button", { name: /Links and blocks/ }).last().click();
+  await page.locator("[data-editor-phone-steps]").getByRole("button", { name: /Links and blocks/ }).click();
   await page.getByRole("button", { name: "Add suggested sections" }).click();
   await expect(page.locator('[data-bio-row][data-block-type="about"]')).toBeVisible();
   await expect(page.locator('[data-bio-row][data-block-type="services"]')).toBeVisible();
@@ -105,8 +117,7 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await expect(page.locator("[data-bio-from-profile]")).toContainText("From your ministry profile");
   await page.locator("[data-bio-from-profile]").scrollIntoViewIfNeeded();
   await shots(page, "page-profile", 390);
-  await page.locator('[data-slot="editor-step-bar"]').getByRole("button").first().click();
-  await page.getByRole("button", { name: /Publish/ }).last().click();
+  await page.locator("[data-editor-phone-steps]").getByRole("button", { name: /Publish/ }).click();
   const unlisted = page.getByLabel("Unlisted: only people with the link");
   await unlisted.click();
   await expect(unlisted).toBeChecked();

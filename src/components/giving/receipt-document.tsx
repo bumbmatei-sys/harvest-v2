@@ -132,18 +132,18 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
         </Card>
       </div>
 
-      <div className="grid items-start gap-4 lg:gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle><h2>{t("receipt.gifts")}</h2></CardTitle>
           </CardHeader>
-          <CardContent className="overflow-x-auto p-0">
-            <Table aria-label={t("receipt.gifts")} className="min-w-[480px] table-fixed [&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
+          <CardContent className="p-0">
+            <Table aria-label={t("receipt.gifts")} className="table-fixed sm:min-w-[480px] [&_td:first-child]:ps-6 [&_td:last-child]:pe-6 [&_th:first-child]:ps-6 [&_th:last-child]:pe-6">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("receipt.item")}</TableHead>
-                  <TableHead className="w-28">{t("receipt.date")}</TableHead>
-                  <TableHead className="w-32">{t("receipt.status")}</TableHead>
+                  <TableHead className="w-28 max-sm:hidden">{t("receipt.date")}</TableHead>
+                  <TableHead className="w-32 max-sm:hidden">{t("receipt.status")}</TableHead>
                   <TableHead className="w-32 text-end">{t("receipt.amount")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -153,13 +153,15 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
                     <TableCell>
                       <div className="flex min-w-0 flex-col">
                         <span className="truncate font-medium">{label(item)}</span>
+                        {/* A phone keeps the gift and its amount; the date and status sit under the name. */}
+                        <span className="text-muted-foreground text-xs sm:hidden">{[day(item.date), item.kind === "reversal" ? null : item.reversed ? t("states.reversed") : t("states.recorded")].filter(Boolean).join(" · ")}</span>
                         {kind === "statement" && item.methodLabel && <span className="text-muted-foreground truncate text-xs">{item.methodLabel}</span>}
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground tabular-nums">
+                    <TableCell className="text-muted-foreground tabular-nums max-sm:hidden">
                       {day(item.date)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="max-sm:hidden">
                       <StatusBadge tone={item.kind === "reversal" ? "neutral" : item.reversed ? "warning" : "success"}
                         label={item.kind === "reversal" ? label(item) : item.reversed ? t("states.reversed") : t("states.recorded")} dot />
                     </TableCell>
