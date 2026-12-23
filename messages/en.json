@@ -414,7 +414,6 @@
       "newsletter": "Newsletter",
       "forms": "Forms",
       "communities": "Communities",
-      "page": "Your page",
       "courses": "Courses",
       "store": "Store",
       "events": "Events",
@@ -11143,15 +11142,12 @@
     "title": "Website",
     "search": "Search website…",
     "publicPage": "Public ministry page",
-    "linkInBio": "Link in Bio",
     "journal": "Journal",
-    "published": "Published",
-    "draft": "Draft",
-    "notPublished": "Not published",
     "articles": "{count, plural, one {# article} other {# articles}}",
     "viewPage": "View public page",
     "views": "Website views",
-    "noMatch": "Nothing matches."
+    "noMatch": "Nothing matches.",
+    "more": "More actions"
   },
   "ContentList": {
     "title": "Content",

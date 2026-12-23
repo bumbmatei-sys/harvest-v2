@@ -53,7 +53,7 @@ export const scopeNamespaces = {
   "workspaces/[tenantId]/mail": ["Office","OfficeMail"],
   "workspaces/[tenantId]/ministers": ["MinisterProfile","Ministers"],
   "workspaces/[tenantId]/newsletter": ["Calendar","ComponentsCopyButton","ComponentsDataTable","CrmForms","CrmReports","Events","NewsletterAnalytics","NewsletterAudience","NewsletterAutomations","NewsletterCampaigns","NewsletterEmail.addressMissing","NewsletterEmail.clicksCounted","NewsletterEmail.fallbackFirstName","NewsletterEmail.fallbackMinistry","NewsletterEmail.unsubscribe","NewsletterEmail.watchVideo","NewsletterForms","NewsletterPhone.dashboard","NewsletterSender","RichText","SocialAnalytics.cards","SocialAnalytics.detail","SocialAnalytics.postMetrics","SocialAnalytics.series","SocialPhone.queue","SocialPublish.nav","SocialPublish.planner"],
-  "workspaces/[tenantId]/pages": [],
+  "workspaces/[tenantId]/pages": ["WebsiteHub"],
   "workspaces/[tenantId]/products": ["Catalog","CatalogLanding","ComponentsDataTable","ComponentsStickySaveBar","DiscoverScreens","Docs","RichText","ShareLink"],
   "workspaces/[tenantId]/requests": [],
   "workspaces/[tenantId]/settings": ["ComponentsMinistrySettingsForm","ComponentsStickySaveBar","ComponentsTimeZoneCombobox"],
