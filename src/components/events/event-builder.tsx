@@ -88,6 +88,8 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   // How a draft repeats is made into dates when it is published or left, so it can still be changed until then.
   const pendingRepeat = !series && !!fields.repeat;
   const edits = !same({ ...fields, repeat: "", until: "" }, { ...saved, repeat: "", until: "" }), seriesEnd = !!series && fields.until !== saved.until;
+  // A draft keeps everything as it is typed, the end of its repeat included; a published series asks first.
+  const unsaved = edits || (draft && seriesEnd);
   const dirty = edits || seriesEnd || pendingRepeat;
   const problems = fieldProblems(fields);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || coverBusy);
@@ -109,12 +111,17 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   async function store(sent: EventFields): Promise<EventItem | null> {
     const body = saveBody({ ...sent, repeat: "", until: "" });
     if (!body) return null;
-    const version = current.current?.version ?? 0;
-    const result = await request<SaveResult>(endpoint, { method: "PUT", body: { version, ...body, location: sent.location.trim() || null } });
+    const now = current.current, version = now?.version ?? 0, input = { version, ...body, location: sent.location.trim() || null };
+    // Nothing of a draft is out yet, so all its dates change together.
+    const together = now?.series && now.status === "draft" ? now.series : null;
+    const result = together
+      ? await request<SaveResult>(`${endpoint}/series`, { method: "PUT", body: { ...input, scope: "all", ...(sent.until !== (together.until ?? "") ? { until: sent.until || null } : {}) } })
+      : await request<SaveResult>(endpoint, { method: "PUT", body: input });
     if (!result.ok) { fail(result); return null; }
     if (result.data.outcome === "full") { setError(events("capacityBelow")); return null; }
     keep(result.data.event);
     setSaved(sent); setError("");
+    if (together) setRevision((value) => value + 1);
     // The new event now has its own address; the screen stays as it is, with whatever is being typed.
     if (!version) window.history.replaceState(null, "", editHref);
     return result.data.event;
@@ -126,7 +133,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     follow(result.data.event);
     return result.data.event;
   }
-  const autosave = useAutosave({ value: fields, dirty: edits, enabled: draft && !series && !busy && !!saveBody({ ...fields, repeat: "", until: "" }), save: async (sent) => !!await store(sent) });
+  const autosave = useAutosave({ value: fields, dirty: unsaved, enabled: draft && !busy && !problems.includes("until") && !!saveBody({ ...fields, repeat: "", until: "" }), save: async (sent) => !!await store(sent) });
 
   async function save(scope: SeriesScope = "one"): Promise<EventItem | null> {
     await autosave.settle();
@@ -139,7 +146,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       follow(result.data.event);
       return result.data.event;
     }
-    return !now || edits ? store(fields) : now;
+    return !now || unsaved ? store(fields) : now;
   }
   async function run(action: "save" | "publish", scope: SeriesScope = "one") {
     setBusy(true); setError(""); setNotice(""); setStale(false);
@@ -155,12 +162,12 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   }
   /** Changes to one date of a series first ask which dates they are for. */
   function start(action: "save" | "publish") {
-    if (series && (edits || seriesEnd) && saveBody(fields)) setAsk(action);
+    if (series && !draft && (edits || seriesEnd) && saveBody(fields)) setAsk(action);
     else void run(action);
   }
   /** Leaving a draft keeps what was chosen, the repeat included. */
   async function back() {
-    if (draft && dirty && !series && !problems.length) {
+    if (draft && dirty && !problems.length) {
       setBusy(true);
       let event = await save();
       if (event) event = await makeSeries(event);
@@ -241,7 +248,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   const several = fields.repeat && fields.until ? upcoming : 0;
   const publishLabel = several > 1 ? t("publishDates", { count: several }) : events("publish");
   const place = fields.location.trim() || (fields.joinUrl.trim() || page.online ? t("online") : "");
-  const status = cancelled ? events("phases.cancelled") : draft ? (autosave.saving || busy ? t("saving") : autosave.failed ? t("notSaved") : data && !edits ? t("draftSaved") : t("draft")) : dirty ? t("unsaved") : t("published");
+  const status = cancelled ? events("phases.cancelled") : draft ? (autosave.saving || busy ? t("saving") : autosave.failed ? t("notSaved") : data && !unsaved ? t("draftSaved") : t("draft")) : dirty ? t("unsaved") : t("published");
 
   const toPublish = draft && !cancelled;
   const primary = <Button type="button" className={cn(builderMainButton, "lg:h-11 lg:w-auto lg:px-6")} disabled={busy || cancelled || (!toPublish && !dirty)} data-event-primary="" data-round=""

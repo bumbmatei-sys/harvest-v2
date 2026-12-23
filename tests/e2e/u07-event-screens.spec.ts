@@ -131,6 +131,33 @@ test("typing while a slow save runs is kept and saved next", async ({ page }) =>
   await expect(title).toHaveValue("Youth night");
 });
 
+test("a repeating draft saves as it is typed, every date together, and stays a draft", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/events/new`);
+  const screen = page.locator("[data-event-builder]"), title = page.locator("#event-title"), saved = screen.getByText("Draft, saved").filter({ visible: true });
+  await title.fill("Prayer evening");
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]+\/edit$/);
+  const id = page.url().split("/").at(-2)!;
+  await screen.locator("[data-event-row=repeat]").click();
+  await page.locator("[data-event-drawer=repeat]").getByText("Every week", { exact: true }).click();
+  await pickDay(page, "#event-until", new Date(Date.now() + 30 * 86_400_000));
+  await page.locator("[data-event-drawer=repeat]").getByRole("button", { name: "Done" }).click();
+  await screen.getByRole("button", { name: "Back" }).filter({ visible: true }).click();
+  await page.waitForURL(/\/events$/);
+  await page.goto(`/workspaces/${tenant}/events/${id}/edit`);
+  await expect(screen.locator("[data-event-row=repeat]")).toContainText("Every week");
+  await title.fill("Prayer night");
+  await expect(saved).toBeVisible();
+  await page.reload();
+  await expect(title).toHaveValue("Prayer night");
+  const series = (await (await page.request.get(`/api/workspaces/${tenant}/events/${id}/series`)).json()).series;
+  expect(series.dates.length).toBeGreaterThanOrEqual(5);
+  for (const date of series.dates) expect(await (await page.request.get(`/api/workspaces/${tenant}/events/${date.id}`)).json()).toMatchObject({ title: "Prayer night", status: "draft" });
+});
+
 test("the team's page, and a visitor answers one date", async ({ page, browser }) => {
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
