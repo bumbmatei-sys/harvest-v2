@@ -102,6 +102,8 @@ test("owner names and builds levels and sections with a video lesson; the learne
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [360, 800]] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
+    // Phones: the levels and sections are in the builder's "Sections and names" drawer.
+    if (width < 1024) await page.locator('[data-builder-section="structure"]').click();
     await expect(page.locator("[data-level]")).toBeVisible();
     await check(page, "editor-structure", width, scheme);
     await page.screenshot({ path: `${shots}/editor-structure-${width}-${scheme}.png`, fullPage: true });

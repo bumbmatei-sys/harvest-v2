@@ -192,9 +192,18 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   await expect(learner.locator("[data-resources-empty]")).toContainText("No files yet");
 
   const screens: [string, Page, string, () => Promise<void>][] = [
-    ["editor-cover", owner, editor, async () => { await hydrated(owner); await expect(owner.locator("[data-cover-preview]")).toBeVisible(); }],
-    ["editor-lesson-files", owner, editor, async () => { await hydrated(owner); await openStep(owner, "Lessons"); if (owner.viewportSize()!.width < 1024) await owner.locator("[data-lesson-row]").first().click(); await expect(owner.locator("[data-lesson-files]").first()).toBeVisible(); }],
-    ["editor-publish-discover", owner, editor, async () => { await hydrated(owner); await openStep(owner, "Publish"); await expect(owner.locator("[data-slot=list-in-discover]")).toBeVisible(); }],
+    ["editor-cover", owner, editor, async () => { await hydrated(owner); await expect(owner.locator(owner.viewportSize()!.width < 1024 ? '[data-image-slot="cover"][data-filled]' : "[data-cover-preview]")).toBeVisible(); }],
+    ["editor-lesson-files", owner, editor, async () => {
+      await hydrated(owner);
+      // Phones: a lesson is its own screen, its files in the settings card.
+      if (owner.viewportSize()!.width < 1024) { await owner.locator("[data-builder-open]").first().click(); await expect(owner.locator("[data-lesson-settings]")).toContainText("prayer-guide.txt"); return; }
+      await openStep(owner, "Lessons"); await expect(owner.locator("[data-lesson-files]").first()).toBeVisible();
+    }],
+    ["editor-publish-discover", owner, editor, async () => {
+      await hydrated(owner);
+      if (owner.viewportSize()!.width < 1024) await owner.locator('[data-builder-section="discover"]').click(); else await openStep(owner, "Publish");
+      await expect(owner.locator("[data-slot=list-in-discover]")).toBeVisible();
+    }],
     ["landing-cover", learner, `/courses/${slug}`, async () => { await expect(learner.locator("img[data-catalog-cover-image]").first()).toBeVisible(); }],
     ["learner-lesson-files", learner, `/courses/${slug}/learn`, async () => { await hydrated(learner); await openFirstLesson(learner); await expect(learner.locator("[data-course-resources=lesson]")).toBeVisible(); }],
     // Phones (FA-6): the lesson screen has the player and its views; the ministry is on the course screen's About view.

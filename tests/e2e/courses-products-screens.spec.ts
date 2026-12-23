@@ -218,7 +218,11 @@ test("screens: axe, no sideways scroll and screenshots at 360, 768 and 1280 in l
         else if (name === "picker") await expect(page.locator("[data-catalog-type]")).toHaveCount(2);
         else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (name !== "list" && name !== "picker") await hydrated(page);
-        if (name === "course-lessons") { await openStep(page, "Lessons"); await expect(page.locator(width < 1024 ? "[data-lesson-row]" : "[data-lesson]")).toHaveCount(3); } // phones: lesson rows (M8)
+        // Phones: a saved course is the one-screen builder with a row per lesson; desktop keeps its Lessons step.
+        if (name === "course-lessons") {
+          if (width < 1024) await expect(page.locator("[data-builder-block]")).toHaveCount(3);
+          else { await openStep(page, "Lessons"); await expect(page.locator("[data-lesson]")).toHaveCount(3); }
+        }
         if (name === "download-new") { await page.getByLabel("Title", { exact: true }).fill("Welcome guide files"); }
         await page.mouse.move(0, 0);
         await settleForAxe(page);

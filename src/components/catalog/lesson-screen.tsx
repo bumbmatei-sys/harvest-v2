@@ -45,7 +45,7 @@ function Setting({ icon: Icon, tone, title, meta, onClick, children }: { icon: t
 }
 
 export function LessonScreen({ tenantId, lesson, number, word, video: videoLesson, disabled, savedNote, files, onFiles, alerts, patch, onBack, onMove, canUp, canDown, onDuplicate, onRemove }: LessonScreenProps) {
-  const t = useTranslations("Catalog.lessonScreen"), l = useTranslations("Catalog.lessons"), a = useTranslations("Catalog.attachments"), b = useTranslations("Catalog.builder"), format = useFormatter();
+  const nav = useTranslations("Builder"), t = useTranslations("Catalog.lessonScreen"), l = useTranslations("Catalog.lessons"), a = useTranslations("Catalog.attachments"), b = useTranslations("Catalog.builder"), format = useFormatter();
   const [sheet, setSheet] = useState<"files" | "scripture" | "outline" | "preview" | null>(null), [linking, setLinking] = useState(false);
   const video = parseVideoLink(lesson.videoUrl), badVideo = lesson.videoUrl.trim() !== "" && !video, badOutline = !validOutline(lesson.outline);
   const showVideo = videoLesson || lesson.videoUrl !== "" || linking;
@@ -60,7 +60,7 @@ export function LessonScreen({ tenantId, lesson, number, word, video: videoLesso
 
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-lesson-screen="">
     <header className="phone-header-curve sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2.5 bg-background px-3.5 pt-3 pb-3">
-      <PhoneRoundButton label={b("close")} onClick={onBack} data-lesson-back=""><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>
+      <PhoneRoundButton label={nav("back")} onClick={onBack} data-lesson-back=""><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>
       <div className="min-w-0 flex-1 text-center">
         <h1 className="sr-only">{header}</h1>
         <div aria-hidden="true" className="truncate text-base leading-tight font-semibold">{header}</div>
