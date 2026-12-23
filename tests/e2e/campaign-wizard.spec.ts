@@ -38,11 +38,11 @@ async function expectCleanWhenScrolled(page: Page) {
   }
   await expectAccessible(page);
 }
-/** Opens a step from the editing sidebar (desktop) or the step bar sheet (below 1024px). */
+/** Opens a step from the editing sidebar (desktop) or the step circles (below 1024px). */
 async function openStep(page: Page, name: RegExp) {
   await hydrated(page);
   if ((page.viewportSize()?.width ?? 1280) >= 1024) await page.getByRole("group", { name: /^Editing/ }).getByRole("button", { name }).click();
-  else { await page.getByRole("button", { name: /^Step \d of 8/ }).click(); await page.getByRole("dialog").getByRole("button", { name }).click(); }
+  else await page.locator("[data-editor-phone-steps]").getByRole("button", { name }).click();
 }
 /** Runs an edit and waits for the autosave it triggers to be accepted. */
 async function autosaved(page: Page, edit: () => Promise<void>) {
@@ -314,8 +314,8 @@ test("axe: the wizard and the drafts list at 360, 768 and 1280 in light and dark
       await page.setViewportSize({ width, height });
       await page.goto(`${root}/drafts/${draft.id}`);
       await expect(heading(page, "Location & Dates")).toBeVisible();
-      if (width < 1024) { // below 1024px the steps are a "Step n of 8" bar, or the in-page list with shell modes off
-        if (shellModes) await expect(page.getByRole("button", { name: /^Step \d of 8/ })).toBeVisible();
+      if (width < 1024) { // below 1024px the steps are a row of numbered circles
+        if (shellModes) await expect(page.locator("[data-editor-phone-steps] [data-layout=rail] button")).toHaveCount(8);
       }
       await expectAccessible(page);
       await shoot(page, `wizard-place-${label}-${scheme}`);
@@ -759,7 +759,7 @@ test("step 7: six options, all off, dependent ones blocked with a reason, tool h
     await page.reload();
     await hydrated(page);
     if (width >= 1024) await page.getByRole("group", { name: /^Editing/ }).getByRole("button", { name: /Registration & Follow-Up/ }).click();
-    else { await page.getByRole("button", { name: /^Step \d of 8/ }).click(); await page.getByRole("dialog").getByRole("button", { name: /Registration & Follow-Up/ }).click(); }
+    else { await page.locator("[data-editor-phone-steps]").getByRole("button", { name: /Registration & Follow-Up/ }).click(); }
     await expect(heading(page, "Registration & Follow-Up")).toBeVisible();
     await expectAccessible(page);
     if (width < 768) await expectCleanWhenScrolled(page);
@@ -847,7 +847,7 @@ test("step 6: exactly five fields, fundraising gates the goal and online donatio
     await page.reload();
     await hydrated(page);
     if (width >= 1024) await page.getByRole("group", { name: /^Editing/ }).getByRole("button", { name: /Budget & Fundraising/ }).click();
-    else { await page.getByRole("button", { name: /^Step \d of 8/ }).click(); await page.getByRole("dialog").getByRole("button", { name: /Budget & Fundraising/ }).click(); }
+    else { await page.locator("[data-editor-phone-steps]").getByRole("button", { name: /Budget & Fundraising/ }).click(); }
     await expect(heading(page, "Budget & Fundraising")).toBeVisible();
     await expectAccessible(page);
     if (width < 768) await expectCleanWhenScrolled(page);
