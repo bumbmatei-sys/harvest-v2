@@ -5,14 +5,19 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
-// Bottom drawers (founder, 23 Dec 2026): as tall as their content, up to 80%, so a short form ends right under its button; what is filtered, searched
-// or picked from can grow and stays at 80%. Screenshots go to R5_SHOTS (default audit-shots/), never committed.
+// Bottom drawers (founder, 23 Dec 2026): as tall as their content, up to 80%, so a short form ends right under its button; what is searched, picked from
+// or grows while open stays at 80%. Screenshots go to R5_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, actionTimeout: 30_000, navigationTimeout: 120_000 });
 test.skip(!unifiedNavOn, "the phone drawers ship with the unified menu");
 const dir = process.env.R5_SHOTS ?? "audit-shots", full = Math.round(844 * 0.8);
 const sheet = (page: Page) => page.locator('[data-slot="phone-sheet"], [data-slot="sheet-content"]').filter({ visible: true }).last();
 
+/** The page has started and finished loading, so a tap does something: the ministry shell says so; a personal page is waited for by the network. */
+const ready = async (page: Page) => {
+  if (page.url().includes("/workspaces/")) await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  else await page.waitForLoadState("networkidle");
+};
 /** Where the drawer and its lowest control end, once it has stopped moving. */
 const measure = (page: Page) => sheet(page).evaluate(async (node) => {
   await Promise.all(node.getAnimations().map((animation) => animation.finished));
@@ -39,7 +44,7 @@ async function short(page: Page, name: string) {
   await picture(page, name);
 }
 
-test("short drawers end under their button; a filter drawer stays at 80%", async ({ page }) => {
+test("short drawers end under their button, a fixed filter drawer too; a long one stops at 80%", async ({ page }) => {
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
   await signIn(page, `drawers-${randomUUID()}@example.invalid`);
@@ -47,20 +52,16 @@ test("short drawers end under their button; a filter drawer stays at 80%", async
 
   // A new note folder.
   await page.goto("/account/notes");
-  await expect(async () => {
-    await page.locator("[data-phone-more]").click();
-    await expect(page.getByRole("dialog").getByRole("button", { name: "New folder" })).toBeVisible({ timeout: 3_000 });
-  }).toPass();
+  await ready(page);
+  await page.locator("[data-phone-more]").click();
   await page.getByRole("dialog").getByRole("button", { name: "New folder" }).click();
   await expect(sheet(page).getByRole("textbox")).toBeVisible();
   await short(page, "note-folder");
 
   // A reminder, from the + on Calendar.
   await page.goto("/account/calendar");
-  await expect(async () => {
-    await page.locator("[data-phone-create]").click();
-    await expect(page.locator('[data-create-kind="personalReminder"]')).toBeVisible({ timeout: 3_000 });
-  }).toPass();
+  await ready(page);
+  await page.locator("[data-phone-create]").click();
   await page.locator('[data-create-kind="personalReminder"]').click();
   await expect(sheet(page).getByRole("textbox").first()).toBeVisible();
   await short(page, "reminder");
@@ -69,7 +70,8 @@ test("short drawers end under their button; a filter drawer stays at 80%", async
 
   // A new task.
   await page.goto(`/workspaces/${tenant}/crm/tasks?create=task`);
-  await expect(page.locator("#task-title")).toBeVisible();
+  // Opened from the address while the page starts: still the drawer, not the desktop dialog.
+  await expect(sheet(page).locator("#task-title")).toBeVisible();
   const task = await measure(page);
   expect(task.bottom).toBe(844);
   expect(task.height).toBeLessThanOrEqual(full);
@@ -78,10 +80,8 @@ test("short drawers end under their button; a filter drawer stays at 80%", async
   // A gift and a person, from the + as a phone opens them: both are longer than the drawer (the gift scrolls at 80%, a person is a full-screen form).
   for (const kind of ["gift", "person"]) {
     await page.goto(`/workspaces/${tenant}/home`);
-    await expect(async () => {
-      await page.locator("[data-phone-create]").click();
-      await expect(page.locator(`[data-create-kind="${kind}"]`)).toBeVisible({ timeout: 3_000 });
-    }).toPass();
+    await ready(page);
+    await page.locator("[data-phone-create]").click();
     await page.locator(`[data-create-kind="${kind}"]`).click();
     await expect(page.getByRole("dialog").filter({ visible: true }).last().getByRole("textbox").first()).toBeVisible();
     if (kind === "gift") expect((await measure(page)).height).toBe(full);
@@ -90,14 +90,14 @@ test("short drawers end under their button; a filter drawer stays at 80%", async
 
   // Filters can grow while they are built, so their drawer is the full 80%.
   await page.goto(`/workspaces/${tenant}/giving/ledger`);
-  await expect(async () => {
-    await page.locator("[data-phone-more]").click();
-    await expect(sheet(page)).toBeVisible({ timeout: 3_000 });
-  }).toPass();
+  await ready(page);
+  await page.locator("[data-phone-more]").click();
   await sheet(page).getByRole("button", { name: /filter/i }).first().click();
   await expect(page.locator("[data-ledger-filter-sheet]")).toBeVisible();
-  await expect.poll(async () => (await measure(page)).height, { message: "filters" }).toBe(full);
-  await picture(page, "ledger-filters-long");
+  // Its fields are fixed, so it follows them like a form; this one is tall (a calendar) but stays within 80%.
+  await expect.poll(async () => (await measure(page)).under, { message: "filters end under their buttons" }).toBeLessThanOrEqual(48);
+  expect((await measure(page)).height).toBeLessThanOrEqual(full);
+  await picture(page, "ledger-filters");
 });
 
 // The keyboard ring on a phone: chips, ••• and the People star are drawn smaller than their tap area, and each must still show it.

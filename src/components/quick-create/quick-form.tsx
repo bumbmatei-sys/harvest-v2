@@ -11,6 +11,9 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
  * The quick-create sheet (navigation reference, `edit()`): the shared phone sheet with a title, the form's fields stacked, one full-width button in the reference's light variant (`.primary`: foreground fill, background ink, from the theme tokens) and the
  * error above it. Every quick-create form is this shell over its own fields and its own existing service call; nothing else is drawn here.
  */
+/** The new form look (founder's reference): small muted labels over soft grey 48px fields. Every short drawer uses it, with QuickField. */
+export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input]:rounded-[12px] [&_select]:rounded-[12px] [&_textarea]:rounded-[12px] [&_input]:bg-[var(--hv-field)] [&_select]:bg-[var(--hv-field)] [&_textarea]:bg-[var(--hv-field)] [&_textarea]:min-h-24";
+
 export function QuickSheet({ context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
   /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
   /** Keeps the button off while the form still lacks something it needs (a Reminder waits for the signed-in person, so it is never saved unassigned). */ submitDisabled?: boolean;
@@ -19,7 +22,7 @@ export function QuickSheet({ context, secondary, title, submitLabel, busyLabel, 
   const t = useTranslations("ComponentsAppShell");
   return <PhoneSheet open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
     <PhoneSheetContent title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
-      <form className="flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input]:rounded-[12px] [&_select]:rounded-[12px] [&_textarea]:rounded-[12px] [&_input]:bg-[var(--hv-field)] [&_select]:bg-[var(--hv-field)] [&_textarea]:bg-[var(--hv-field)] [&_textarea]:min-h-24" noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
+      <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

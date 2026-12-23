@@ -1,4 +1,5 @@
 "use client";
+import { QuickField, quickFormClass } from "@/components/quick-create/quick-form";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
@@ -17,7 +18,6 @@ import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, she
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -161,11 +161,11 @@ export function PersonalCalendar({ clocks = "en-US" }: { /** The person's clock 
 
     <PhoneSheet open={adding} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setError(""); } }}>
       {adding && <PhoneSheetContent busy={busy} title={t("newEventTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
-        <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
-          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" /></Field>
+        <form className={quickFormClass} onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
+          <QuickField id="cal-title" label={t("eventName")}><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
           <div className="grid grid-cols-2 gap-3">
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={day} /></Field>
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("timeOptional")}</FieldLabel><Input id="cal-time" name="time" type="time" /></Field>
+            <QuickField id="cal-date" label={t("date")}><Input id="cal-date" name="date" type="date" required defaultValue={day} /></QuickField>
+            <QuickField id="cal-time" label={t("timeOptional")}><Input id="cal-time" name="time" type="time" /></QuickField>
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <p className="text-muted-foreground text-xs">{t("private")}</p>
