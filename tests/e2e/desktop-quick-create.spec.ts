@@ -48,7 +48,7 @@ for (const width of [1280, 1440]) {
     // Where it sits: a long form touches the right edge and the full height; a short one is centred and clear of both.
     const place = async (form: ReturnType<Page["locator"]>) => { await page.waitForTimeout(400); const box = (await form.boundingBox())!; return { right: Math.round(width - box.x - box.width), height: Math.round(box.height), left: Math.round(box.x) }; };
 
-    for (const kind of ["gift", "event", "community", "task", "fundraiser", "person", "expense", "project"]) {
+    for (const kind of ["gift", "event", "community", "task", "fundraiser", "person", "expense", "project", "document"]) {
       const form = await open(kind);
       const at = await place(form);
       expect(at.right, kind).toBe(0);
@@ -87,6 +87,12 @@ for (const width of [1280, 1440]) {
     await expense.getByLabel("Category").fill("Printing");
     await expense.getByRole("button", { name: "Add" }).click();
     await expect(expense).toBeHidden();
+    const doc = await open("document");
+    await doc.getByLabel("Title").fill("Volunteer handbook");
+    await doc.getByLabel("Details").fill("Welcome to the team.");
+    await doc.getByRole("button", { name: "Create document" }).click();
+    await page.waitForURL(/\/docs\/[0-9a-f-]{36}$/);
+    await expect(page.getByText("Welcome to the team.")).toBeVisible();
     const person = await open("person");
     await person.getByLabel("Full name").fill("Synthetic Created Person");
     await person.getByRole("button", { name: "Save person" }).click();

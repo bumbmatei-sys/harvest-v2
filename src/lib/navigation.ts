@@ -378,7 +378,7 @@ export type PhoneCreateKind = {
 };
 export const phoneCreateKinds: readonly PhoneCreateKind[] = [
   { id: "task", group: "office", label: "createTask", icon: ListChecks, entryId: "tasks", path: "/crm/tasks", intent: "task", permission: "tasks:write", quick: "task" },
-  { id: "document", group: "office", label: "createDocument", icon: FileText, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write" },
+  { id: "document", group: "office", label: "createDocument", icon: FileText, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write", quick: "document" },
   { id: "upload", group: "office", label: "createUpload", icon: FileUp, entryId: "files", path: "/files", intent: "upload", permission: "files:upload" },
   { id: "event", group: "ministry", label: "createEvent", icon: Calendar, entryId: "events", path: "/events/new", permission: "communities:manage", quick: "event" },
   { id: "campaign", group: "ministry", label: "createCampaign", icon: Flag, entryId: "campaigns", path: "/campaigns/new", permission: "campaigns:write", quick: "project" },

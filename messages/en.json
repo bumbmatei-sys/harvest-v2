@@ -17245,6 +17245,11 @@
     "emptyFiltered": "Nothing here"
   },
   "QuickCreate": {
+    "documentTitle": "New document",
+    "createDocument": "Create document",
+    "documentKind": "Type",
+    "kindDoc": "Document",
+    "kindWiki": "Wiki",
     "expenseTitle": "Add expense",
     "addExpense": "Add expense",
     "expenseCategory": "Enter a category.",

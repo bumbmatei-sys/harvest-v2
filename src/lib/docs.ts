@@ -7,6 +7,9 @@ export type DocContent = { type: "doc"; content?: DocNode[] };
 
 export const docLimits = { contentBytes: 512 * 1024, depth: 24, nodes: 20_000, text: 20_000, folderName: 80, title: 200, folderDepth: 8, pageDepth: 6, pagesPerDoc: 200, docsPerMinistry: 5_000, foldersPerMinistry: 1_000 } as const;
 export const emptyContent = (): DocContent => ({ type: "doc", content: [{ type: "paragraph" }] });
+/** Plain text typed in a short form, as a page: one paragraph per line. */
+export const paragraphs = (text: string): DocContent => ({ type: "doc", content: text.split(/\r?\n/).map((line) =>
+  line.trim() ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" }) });
 
 /** Colours the editor offers (defined with the other colour values in theme-registry.ts). */
 export const docColors = docTextColors, docHighlights = docHighlightColors;

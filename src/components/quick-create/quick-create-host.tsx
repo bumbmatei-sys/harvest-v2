@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import type { QuickCreate } from "@/lib/quick-create";
 import { QuickCommunity } from "./quick-community";
 import { QuickCourse } from "./quick-course";
+import { QuickDocument } from "./quick-document";
 import { QuickEvent } from "./quick-event";
 import { QuickExpense } from "./quick-expense";
 import { QuickPerson } from "./quick-person";
@@ -26,6 +27,7 @@ export function QuickCreateHost({ create, ministryName, onClose }: { create: Qui
   if (!create) return null;
   const { kind, tenantId } = create;
   if (kind === "gift") return <QuickGift key={kind} tenantId={tenantId} ministryName={ministryName} onClose={onClose} />;
+  if (kind === "document") return <QuickDocument key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "person") return <QuickPerson key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "expense") return <QuickExpense key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "project") return <QuickProject key={kind} tenantId={tenantId} onClose={onClose} />;
