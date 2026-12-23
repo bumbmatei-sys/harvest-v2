@@ -16,8 +16,11 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PhoneDrawer } from "@/components/phone-drawer";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { bookmarkTitleMax, browserHost, type Bookmark } from "@/lib/office/browser";
 import { TabFavicon } from "./browser-tabs";
+import { DrawerClose } from "./drawer-close";
 
 /**
  * The person's bookmarks: dashboard-dropdown2's popover (heading with a count badge, divided rows, empty state) with one row per bookmark (the site's
@@ -31,13 +34,41 @@ export function BookmarksMenu({ bookmarks, onOpen, onRename, onRemove, triggerCl
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null>(null);
 
+  const phone = useIsMobile();
+  const change = (next: boolean) => { setOpen(next); if (!next) setEditing(null); };
+  const trigger = <Button variant="outline" size="icon" className={triggerClassName} aria-label={t("bookmarks")} data-testid="browser-bookmarks" {...(phone ? { onClick: () => change(true), "aria-haspopup": "dialog" as const, "aria-expanded": open } : {})}>
+    <BookmarkIcon aria-hidden="true" />
+  </Button>;
+  const list = bookmarks.length === 0 ? (
+    <Empty className="gap-3 border-0 p-8">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <BookmarkXIcon />
+        </EmptyMedia>
+        <EmptyTitle className="text-base">
+          {t("noBookmarks")}
+        </EmptyTitle>
+        <EmptyDescription>
+          {t("noBookmarksHint")}
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  ) : (
+    <ul className="divide-y">
+      {bookmarks.map((bookmark) => editing === bookmark.id
+        ? <RenameRow key={bookmark.id} bookmark={bookmark} onDone={() => setEditing(null)} onRename={onRename} />
+        : <BookmarkRow key={bookmark.id} bookmark={bookmark} onOpen={() => { change(false); onOpen(bookmark); }} onRename={() => setEditing(bookmark.id)} onRemove={() => onRemove(bookmark)} />)}
+    </ul>
+  );
+
+  // Phones: the shared drawer, like the tab switcher.
+  if (phone) return <>
+    {trigger}
+    <PhoneDrawer open={open} onOpenChange={change} title={t("bookmarks")} trailing={<DrawerClose onClose={() => change(false)} />} className="h-[80dvh] max-h-[80dvh]" data-testid="browser-bookmarks-menu">{list}</PhoneDrawer>
+  </>;
   return (
-    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setEditing(null); }}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" className={triggerClassName} aria-label={t("bookmarks")} data-testid="browser-bookmarks">
-          <BookmarkIcon aria-hidden="true" />
-        </Button>
-      </PopoverTrigger>
+    <Popover open={open} onOpenChange={change}>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} className="w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0" data-testid="browser-bookmarks-menu">
         <div className="flex items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -51,29 +82,7 @@ export function BookmarksMenu({ bookmarks, onOpen, onRename, onRemove, triggerCl
             )}
           </div>
         </div>
-        <div className="max-h-[380px] overflow-y-auto border-t">
-          {bookmarks.length === 0 ? (
-            <Empty className="gap-3 p-8">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <BookmarkXIcon />
-                </EmptyMedia>
-                <EmptyTitle className="text-base">
-                  {t("noBookmarks")}
-                </EmptyTitle>
-                <EmptyDescription>
-                  {t("noBookmarksHint")}
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <ul className="divide-y">
-              {bookmarks.map((bookmark) => editing === bookmark.id
-                ? <RenameRow key={bookmark.id} bookmark={bookmark} onDone={() => setEditing(null)} onRename={onRename} />
-                : <BookmarkRow key={bookmark.id} bookmark={bookmark} onOpen={() => { setOpen(false); onOpen(bookmark); }} onRename={() => setEditing(bookmark.id)} onRemove={() => onRemove(bookmark)} />)}
-            </ul>
-          )}
-        </div>
+        <div className="max-h-[380px] overflow-y-auto border-t">{list}</div>
       </PopoverContent>
     </Popover>
   );

@@ -142,9 +142,9 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await page.goto(root);
   await expect(page.getByRole("link", { name: "Bible basics", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Study guide", exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Courses" }).click();
+  await page.getByRole("tab", { name: "Courses", exact: true }).click();
   await expect(page.getByRole("link", { name: "Study guide", exact: true })).toHaveCount(0);
-  await page.getByRole("tab", { name: "All" }).click();
+  await page.getByRole("tab", { name: "All", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search by name" }).fill("guide");
   await expect(page.getByRole("link", { name: "Bible basics", exact: true })).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search by name" }).fill("zzz");

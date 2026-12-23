@@ -20,7 +20,7 @@ export function StoreAnalyticsView({ tenantId, report }: { tenantId: string; rep
   const plotted = report.days.some((day) => (day.count ?? 0) > 0);
   const points = report.days.map((day) => ({ day: day.day, value: plotted ? day.count : null, availability: plotted && day.count !== null ? "available" as const : "unavailable" as const }));
   const stat = (key: "enrolments" | "joins", value: number | null, color: string): PhoneStat => ({ key, label: t(key), color, delta: null, points: [],
-    reading: { value, availability: value === null ? "unavailable" : "available" }, note: value === null ? t("withheld") : t("range") });
+    reading: { value, availability: value === null ? "unavailable" : "available" }, note: t("range"), missing: value === null ? t("withheld") : undefined });
   const range = `${format.dateTime(new Date(`${report.from}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric" })} – ${format.dateTime(new Date(`${report.through}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })}`;
   return <div className="space-y-4" data-store-analytics="">
     <p className="text-xs text-muted-foreground" data-store-range="">{t("rangeDates", { range: t("range"), dates: range })}</p>

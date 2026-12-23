@@ -1,0 +1,28 @@
+"use client";
+import { useTranslations } from "next-intl";
+import { ChipRow } from "@/components/discover/discover-chips";
+
+export type PagePair = "library" | "calendar";
+const pairs = {
+  library: [{ id: "courses", href: "/account/learning" }, { id: "resources", href: "/account/resources" }],
+  calendar: [{ id: "all", href: "/account/calendar" }, { id: "events", href: "/account/events" }],
+} as const;
+
+/** The desktop title row of the pair's pages: the rail entry's name on the left, its two views on the right, in the same place on both (founder, 23 Dec 2026). */
+export function PageTitle({ pair, current, only }: React.ComponentProps<typeof PageChips>) {
+  const t = useTranslations("FreeShell");
+  return <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 max-lg:hidden" data-page-title={pair}>
+    <h1 className="text-page-title font-semibold tracking-tight">{t(`pageTitle.${pair}`)}</h1>
+    <PageChips pair={pair} current={current} only={only} />
+  </div>;
+}
+
+/** The two views behind one desktop rail entry, as chips (founder, 22 Dec 2026). Desktop only: the phone reaches each from its app grid. */
+export function PageChips({ pair, current, only }: { pair: PagePair; current: string; /** The views this deployment serves; a single one needs no chips. */ only?: readonly string[] }) {
+  const t = useTranslations("FreeShell");
+  const items = pairs[pair].filter((item) => !only || only.includes(item.id));
+  if (items.length < 2) return null;
+  return <div className="max-lg:hidden" data-page-chips={pair}>
+    <ChipRow label={t(`views.${pair}`)} labelHidden className="mx-0 px-0" chips={items.map((item) => ({ id: item.id, label: t(`view.${item.id}`), href: item.href, active: item.id === current }))} />
+  </div>;
+}

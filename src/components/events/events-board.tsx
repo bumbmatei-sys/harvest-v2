@@ -53,7 +53,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const currentDate = new Date(year, monthIndex - 1, 1);
   const onDay = new Set(selected ? getAllEventsForDay(calendarEvents, selected).map((event) => event.id) : []);
   const dayList = events.filter((event) => onDay.has(event.id));
-  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} clocks={clocks} /></li>;
+  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} clocks={clocks} wide /></li>;
   const switcher = <ChipRow label={t("viewLabel")} labelHidden className={cn("mx-0 px-0", phone && "phone-list:hidden")}
     chips={eventsViews.map((item) => ({ id: item, label: t(item === "calendar" ? "month" : item), active: view === item, href: href(item) }))} />;
   // Phone list header places (PhoneListHead): the search with the page's + and More, the chips, then the count line.

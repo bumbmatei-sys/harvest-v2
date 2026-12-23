@@ -86,9 +86,9 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   // Before anything: every section shows, empty (founder rule, 4 Dec 2026).
   await member.goto("/account/welcome");
   const home = member.locator("[data-personal-home]");
-  await expect(home.locator("[data-home-empty=communities]")).toHaveText("No communities yet");
-  await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet");
-  if (!unifiedNavOn) await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up");
+  await expect(home.locator("[data-home-empty=communities]")).toHaveText("No communities yet", { useInnerText: true });
+  await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet", { useInnerText: true });
+  if (!unifiedNavOn) await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up", { useInnerText: true });
   await audit(member, "home-empty");
   // The + is on every signed-in screen (navigation reference, 19 Dec 2026): with no community yet it still creates a reminder and a prayer.
   await expect(member.locator("[data-phone-create]")).toHaveCount(unifiedNavOn ? 1 : 0);
@@ -224,12 +224,17 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
     await scheme(member, "light");
   }
 
-  // Desktop 1440 is unchanged: the welcome page with its buttons; no phone Home.
+  // Desktop 1440 (founder, 22 Dec 2026): the same Home inside the member shell, with the sidebar; no page of buttons.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/welcome");
-  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toBeVisible();
-  await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
-  await expect(member.locator("[data-personal-home]")).toBeHidden();
+  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
+  if (unifiedNavOn) {
+    await expect(member.locator("[data-personal-home-body]")).toBeVisible();
+    await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toBeVisible();
+  } else {
+    await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
+    await expect(member.locator("[data-personal-home]")).toBeHidden();
+  }
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);
