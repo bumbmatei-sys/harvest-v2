@@ -18,9 +18,15 @@ test("a phone toast sits above the dock and keeps the header clear", async ({ pa
   await expect.poll(async () => { const a = await toast.boundingBox(), b = await dock.boundingBox(); return a!.y + a!.height <= b!.y && a!.y > 422; }).toBe(true);
   await page.waitForTimeout(600);
   await shot("above-dock");
-  // The round close button keeps clear of the icon, on a one-line message too.
+  // The close X is inside the message at its end, a 44px target, with nothing hanging outside and clear of the icon and words.
   const close = (await toast.locator("[data-close-button]").boundingBox())!, icon = (await toast.locator("[data-icon]").boundingBox())!;
-  expect(close.x + close.width).toBeLessThanOrEqual(icon.x + 1);
+  const own = (await toast.boundingBox())!, words = (await toast.locator("[data-content]").boundingBox())!;
+  expect(close.width).toBeGreaterThanOrEqual(44);
+  expect(close.height).toBeGreaterThanOrEqual(44);
+  expect(close.x).toBeGreaterThanOrEqual(Math.max(icon.x + icon.width, words.x + words.width) - 1);
+  expect(close.x + close.width).toBeLessThanOrEqual(own.x + own.width + 0.5);
+  expect(close.y).toBeGreaterThanOrEqual(own.y - 0.5);
+  expect(close.y + close.height).toBeLessThanOrEqual(own.y + own.height + 0.5);
   // With the keyboard up, or the dock's app grid open, the message moves to the top.
   const atTop = () => expect.poll(async () => (await toast.boundingBox())!.y < 422);
   await page.evaluate(() => { Object.defineProperty(window.visualViewport!, "height", { configurable: true, get: () => 400 }); window.visualViewport!.dispatchEvent(new Event("resize")); });

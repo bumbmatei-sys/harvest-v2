@@ -37,6 +37,7 @@
     "communities:purge-applications": "tsx scripts/purge-community-applications.ts",
     "communities:purge-notifications": "tsx scripts/purge-community-notifications.ts",
     "communities:send-email": "tsx scripts/send-community-email.ts",
+    "restore-journal:export": "tsx --import ./scripts/server-only-node.mjs scripts/restore-journal-export.ts",
     "retention:jobs": "tsx scripts/retention-jobs.ts",
     "connect:retention": "tsx scripts/connect-retention.ts",
     "crm:identifiers": "tsx scripts/crm-identifiers.ts",

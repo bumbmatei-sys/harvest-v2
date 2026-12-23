@@ -1,3 +1,4 @@
+import { kindsField } from "./contact-kinds";
 import { sharedMessage } from "../i18n/errors";
 import { z } from "zod";
 import { contactInput, phoneField, socialField } from "./contact-input";
@@ -52,10 +53,10 @@ const contactShape = contactInput.shape;
 export const contactPatch = z.object({
   name: contactShape.name.optional(), notes: z.string().trim().max(5000).optional(),
   email: z.union([z.email().max(254), z.literal("")]).transform((value) => value.toLowerCase()).optional(),
-  phone: phoneField.optional(), social: socialField.optional(), version,
+  phone: phoneField.optional(), social: socialField.optional(), kinds: kindsField.optional(), version,
 }).strict();
 export type ContactPatch = z.input<typeof contactPatch>;
-export const newContactInput = contactInput.extend({ companyId: z.uuid().optional(), title: z.string().trim().max(100).default("") }).strict();
+export const newContactInput = contactInput.extend({ companyId: z.uuid().optional(), title: z.string().trim().max(100).default(""), kinds: kindsField.default([]) }).strict();
 export type NewContactInput = z.input<typeof newContactInput>;
 
 export const linkInput = z.object({ companyId: z.uuid(), title: z.string().trim().max(100).default(""), isPrimary: z.boolean().default(false) }).strict();

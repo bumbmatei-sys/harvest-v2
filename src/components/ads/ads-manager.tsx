@@ -159,7 +159,8 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
         empty={!phoneList && noRows} /></div>}
   </div>;
 
-  return <PhoneListHead className="flex min-w-0 flex-col gap-6" data-testid="ads-page" aria-busy={busy || undefined}>
+  // While the edit panel is open the page behind it is out of reach (the panel itself is drawn outside this element).
+  return <PhoneListHead inert={open !== null} className="flex min-w-0 flex-col gap-6" data-testid="ads-page" aria-busy={busy || undefined}>
     {header}{phoneHead}
     {notice && <Alert variant="destructive" role="alert"><AlertDescription>{notice}</AlertDescription></Alert>}
     <div className={busy && data.status !== "loading" ? "opacity-60 transition-opacity" : undefined}>{body}</div>

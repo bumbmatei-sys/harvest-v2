@@ -35,6 +35,8 @@ test("the switch is swapped in without moving, and a tap works before and after"
   const one = first(page);
   await expect(one).toBeEnabled();
   await expect(page.locator(".lg-switch")).toHaveCount(0);
+  // The pop-up zooms in as it opens: measure the switch once that has finished, or the two boxes differ by the zoom.
+  await page.getByRole("dialog").evaluate((panel) => Promise.all(panel.getAnimations().map((animation) => animation.finished)).then(() => undefined));
   const before = await box(page), was = await one.getAttribute("aria-checked");
   await one.tap();
   await expect(one).toHaveAttribute("aria-checked", was === "true" ? "false" : "true");

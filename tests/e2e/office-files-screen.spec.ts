@@ -111,7 +111,7 @@ test("files: Harvest alone, connect a drive, filter and marks, private connectio
 
   await page.goto(files);
   await expect(page.getByRole("heading", { name: "Storage", exact: true })).toBeVisible();
-  await expect(page.getByText("No files yet.")).toBeVisible();
+  await expect(page.getByText("No files yet")).toBeVisible();
   // Harvest alone: no source chips, no marks, no folder cards for an empty library.
   await expect(page.getByTestId("source-filter")).toHaveCount(0);
   await expect(marks(page)).toHaveCount(0);
@@ -264,41 +264,42 @@ test("files: three sources, filter combinations, separate same-named folders, na
   await pressed(page, ["All"]);
   await expect(page.getByTestId("folder-card")).toHaveCount(5);
 
-  // Open a folder by keyboard, then walk the breadcrumbs.
-  const crumbs = page.getByTestId("files-explorer").getByRole("navigation", { name: "File location" });
+  // Open a folder by keyboard, then walk back up: the list is named after the folder, with one step back.
+  const place = page.getByTestId("files-location"), up = page.getByTestId("files-up");
   await page.getByRole("button", { name: "Folder Photos, Google Drive" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("files-explorer")).toBeVisible();
-  await expect(crumbs).toContainText("Storage");
-  await expect(crumbs).toContainText("Google Drive");
-  await expect(crumbs.getByText("Photos")).toBeVisible();
+  await expect(place).toContainText("Photos");
+  await expect(page.getByTestId("files-explorer").getByRole("navigation")).toHaveCount(0);
   const table = page.getByTestId("files-explorer").getByRole("table");
   await expect(table.getByRole("button", { name: "Folder 2026, Google Drive" })).toBeVisible();
   await expect(table.getByRole("img", { name: "File team.png, Google Drive" })).toBeVisible();
   await expect(table.getByText("budget.pdf")).toHaveCount(0);
   await table.getByRole("button", { name: "Folder 2026, Google Drive" }).click();
   await expect(table.getByRole("img", { name: "File retreat.jpg, Google Drive" })).toBeVisible();
-  await expect(crumbs.getByText("2026")).toBeVisible();
-  await crumbs.getByRole("button", { name: "Photos" }).click();
+  await expect(place).toContainText("2026");
+  await up.click();
   await expect(table.getByRole("img", { name: "File team.png, Google Drive" })).toBeVisible();
-  await crumbs.getByRole("button", { name: "Google Drive" }).click();
+  await up.click();
+  await expect(place).toContainText("Google Drive");
   await expect(table.getByRole("button", { name: "Folder Photos, Google Drive" })).toBeVisible();
   await expect(table.getByRole("button", { name: "Folder Sermons, Google Drive" })).toBeVisible();
-  await page.getByTestId("crumb-root").click();
+  await up.click();
   await expect(page.getByTestId("files-explorer")).toHaveCount(0);
   await expect(page.getByTestId("folder-card")).toHaveCount(5);
   // The other Photos folder is a different listing.
   await page.getByRole("button", { name: "Folder Photos, OneDrive" }).click();
   await expect(table.getByRole("img", { name: "File logo-draft.png, OneDrive" })).toBeVisible();
   await expect(table.getByText("team.png")).toHaveCount(0);
-  await page.getByTestId("crumb-root").click();
+  await up.click();
+  await up.click();
 
   // Search across the shown sources; the query never reaches the URL.
   await page.getByTestId("files-search").fill("photos");
   await expect(page.getByTestId("files-explorer")).toBeVisible();
   await expect(table.getByRole("button", { name: "Folder Photos, Google Drive" })).toBeVisible();
   await expect(table.getByRole("button", { name: "Folder Photos, OneDrive" })).toBeVisible();
-  await expect(crumbs).toContainText("Search results");
+  await expect(place).toContainText("Search results");
   expect(page.url()).not.toContain("photos");
   await page.getByTestId("files-search").fill("team");
   await expect(table.getByRole("img", { name: "File team.png, Google Drive" })).toBeVisible();
@@ -306,7 +307,7 @@ test("files: three sources, filter combinations, separate same-named folders, na
   await page.getByTestId("files-search").fill("welcome");
   await expect(table.getByRole("img", { name: "File welcome.txt, Harvest" })).toBeVisible();
   await page.getByTestId("files-search").fill("zzz-none");
-  await expect(page.getByText("Nothing matches your search.")).toBeVisible();
+  await expect(page.getByText("Nothing matches your search")).toBeVisible();
   await page.getByTestId("files-search").fill("");
   await expect(page.getByTestId("files-explorer")).toHaveCount(0);
 
@@ -493,7 +494,7 @@ test("files: accessibility, no horizontal overflow and screenshots at 1280, 768 
   await signIn(page);
   const tenant = await ministry(page, "Grace Community Church"), files = `/workspaces/${tenant}/files`;
   await page.goto(files);
-  await audit(page, "empty", async () => { await expect(page.getByText("No files yet.")).toBeVisible(); });
+  await audit(page, "empty", async () => { await expect(page.getByText("No files yet")).toBeVisible(); });
   await upload(page, "welcome.txt", "text/plain", Buffer.from("Welcome to the ministry files\n"));
   await upload(page, "logo.png", "image/png", png);
   await audit(page, "harvest-only", async () => {
@@ -510,7 +511,11 @@ test("files: accessibility, no horizontal overflow and screenshots at 1280, 768 
   const open = async () => { await page.getByRole("button", { name: "Folder Photos, Google Drive" }).click(); const team = { name: "File team.png, Google Drive" }; await expect(page.getByTestId("files-explorer").getByRole("img", team).or(page.getByTestId("files-explorer").getByRole("button", team))).toBeVisible(); };
   await audit(page, "list-folder", async () => { await expect(page.getByTestId("files-explorer")).toBeVisible(); }, open);
   await audit(page, "search", async () => { await expect(page.getByTestId("files-explorer").getByRole("button", { name: "Folder Photos, OneDrive" })).toBeVisible(); },
-    async () => { await page.getByTestId("files-search").fill("photos"); await expect(page.getByTestId("files-explorer").getByRole("button", { name: "Folder Photos, OneDrive" })).toBeVisible(); });
+    async () => {
+      // The list remembers the last search and puts it back as the page hydrates, so typing is repeated until the box holds exactly this.
+      const box = page.getByTestId("files-search");
+      await expect(async () => { await box.fill("photos"); await expect(box).toHaveValue("photos", { timeout: 1_000 }); }).toPass();
+      await expect(page.getByTestId("files-explorer").getByRole("button", { name: "Folder Photos, OneDrive" })).toBeVisible(); });
   await audit(page, "sources-dialog", async () => { await expect(page.getByRole("dialog", { name: "Sources" })).toBeVisible(); },
     async () => { await page.getByTestId("sources-open").click(); await expect(page.getByRole("dialog", { name: "Sources" })).toBeVisible(); });
   await audit(page, "upload-dialog", async () => { await expect(page.getByRole("dialog", { name: "Upload a file" })).toBeVisible(); },

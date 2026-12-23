@@ -2,7 +2,8 @@
 import { ChipRow } from "@/components/discover/discover-chips";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { rememberQuery } from "@/lib/remembered-view";
+import { useEffect, useState, useTransition } from "react";
 import { Columns3, List, Search, X } from "lucide-react";
 import { dealQueryParams, dealSorts, type DealQuery } from "@/lib/crm-deals";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,8 @@ export function DealToolbar({ query, stages, members }: { query: DealQuery; stag
   const [text, setText] = useState(query.q), [seen, setSeen] = useState(query.q);
   if (query.q !== seen) { setSeen(query.q); setText(query.q); }
   const [min, setMin] = useState(query.min), [max, setMax] = useState(query.max);
+  // Kept for "Back to pipeline" on a deal.
+  useEffect(() => { try { rememberQuery(window.sessionStorage, pathname, window.location.search); } catch { /* storage is a convenience only */ } });
   function navigate(next: Partial<DealQuery>) {
     const params = dealQueryParams({ ...query, page: 1, ...next });
     const value = params.toString();

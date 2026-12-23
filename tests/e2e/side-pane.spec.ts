@@ -111,7 +111,7 @@ test("desktop: CRM people and campaigns open in the docked side pane; reload kee
   await expect(pane(page).locator("[data-side-pane-full-page]")).toHaveCount(0);
   for (const value of ["person.1", `contact.${maria}`, `campaign.${campaign}.x`]) {
     await page.goto(`${root}/campaigns?pane=${value}`);
-    await expect(page.getByRole("heading", { name: "Campaigns", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
     await expect(pane(page)).toHaveCount(0);
   }
 
@@ -144,7 +144,7 @@ test("phone: the side pane is a full-screen view with the round back button; Bac
   await expect(page.locator("[data-assistant-open]")).toHaveCount(0);
   await expect(page.locator('[data-campaign-card="Autumn Welcome"]')).toBeVisible();
   await page.goto(`${root}/campaigns?pane=campaign.${campaign}`);
-  const sheet = page.getByRole("dialog", { name: "Campaign" });
+  const sheet = page.getByRole("dialog", { name: "Project" });
   await expect(sheet.locator("[data-side-pane-record=campaign]")).toContainText("Autumn Welcome");
   expect(await sheet.boundingBox()).toMatchObject({ x: 0, width: 390 });
   await expect(sheet.locator("nav[aria-label*=readcrumb], [data-slot=breadcrumb]")).toHaveCount(0);
@@ -159,7 +159,7 @@ test("phone: the side pane is a full-screen view with the round back button; Bac
   // A reload keeps it.
   await page.goto(`${root}/campaigns?pane=campaign.${campaign}`);
   await page.reload();
-  await expect(page.getByRole("dialog", { name: "Campaign" }).locator("[data-side-pane-record=campaign]")).toContainText("Autumn Welcome");
+  await expect(page.getByRole("dialog", { name: "Project" }).locator("[data-side-pane-record=campaign]")).toContainText("Autumn Welcome");
 
   await page.goto(`${root}/crm/people?pane=person.${maria}`);
   const person = page.getByRole("dialog", { name: "Person" });
