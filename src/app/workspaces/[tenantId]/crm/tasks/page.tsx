@@ -69,7 +69,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
         <EmptyTitle><h2>{result.empty ? t("noTasksYet") : filtered ? t("noMatchingTasks") : t("nothingAssignedToYou")}</h2></EmptyTitle>
         <EmptyDescription>{result.empty ? (writable ? t("noTasksYetHelp", { links }) : t("noTasksYetViewer")) : filtered ? t("noMatchingTasksHelp") : t("nothingAssignedToYouHelp")}</EmptyDescription></EmptyHeader>
       <EmptyContent>{!result.empty && <Button variant="outline" asChild><Link href={filtered ? base : `${base}?assignee=any`}>{filtered ? t("resetFilters") : t("showEveryonesTasks")}</Link></Button>}
-        {result.empty && writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} variant="outline" />}</EmptyContent>
+        {result.empty && writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} />}</EmptyContent>
     </Empty>}
     </div>
   </PhoneListHead>;

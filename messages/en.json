@@ -1352,6 +1352,7 @@
     "retry": "Try again"
   },
   "Crm": {
+    "createNamed": "{label}: {name}",
     "crm": "CRM",
     "people": "People",
     "companies": "Organizations",
@@ -2803,7 +2804,7 @@
     "progressOf": "{name} progress",
     "until": "Until {date}",
     "noMatch": "No campaigns match your search",
-    "noneInView": "No campaigns here",
+    "noneInView": "No projects here",
     "moreActions": "More",
     "project": "Project",
     "listRow": "{type} · {status}"
@@ -17892,7 +17893,8 @@
     "pickCommunity": "Choose a community",
     "empty": "No chats yet",
     "emptyDescription": "Your private messages and community chats appear here.",
-    "emptyFiltered": "Nothing here"
+    "emptyFiltered": "Nothing here",
+    "explore": "Explore communities"
   },
   "QuickCreate": {
     "personalMessage": "Personal · Direct message",
@@ -18449,6 +18451,9 @@
     "reauthAction": "Sign in again"
   },
   "LinkedRecords": {
+    "newPerson": "New person",
+    "newProject": "New project",
+    "addedAndLinked": "{name} added and linked",
     "title": "Linked",
     "add": "Add",
     "choose": "What to link",

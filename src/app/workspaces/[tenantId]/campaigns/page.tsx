@@ -13,14 +13,13 @@ import { uuidInput } from "@/lib/contact-input";
 import { campaignPage } from "@/lib/campaigns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AccentIcon } from "@/components/accent-icon";
 import { CampaignCoverPlaceholder } from "@/components/campaigns/campaign-type-art";
 import { SidePaneButton } from "@/components/side-pane/side-pane-context";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CampaignPhoneList } from "@/components/campaigns/campaign-phone-list";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { EmptyState } from "@/components/empty-state";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
 
@@ -70,7 +69,7 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <PhoneRoundButton asChild label={wizard("newCampaign")} data-list-add className="lg:hidden"><Link href={`${root}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       </div>
     </div>
-    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed} planning={planning} />
+    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed} planning={planning} canStart={canStart} />
     <div className="space-y-4 phone-list:hidden">
     {result.campaigns.length ? <ItemGroup aria-label={t("title")} className="gap-2">
       {result.campaigns.map((campaign) => <div key={campaign.id} role="listitem" className="flex items-center gap-1"><Item variant="outline" asChild>
@@ -83,11 +82,9 @@ export default async function CampaignsPage({ params, searchParams }: {
       </Item>
         {/* Phase 0 S5: the campaign summary in the shared side pane, beside the list. */}
         <SidePaneButton target={{ view: "campaign", id: campaign.id }} name={campaign.name} /></div>)}
-    </ItemGroup> : <Empty className="border border-solid bg-card py-16">
-      <EmptyHeader><EmptyMedia><AccentIcon icon={Flag} accent="primary" size="lg" /></EmptyMedia>
-        <EmptyTitle><h2>{t(result.total ? "emptyPage" : "emptyTitle")}</h2></EmptyTitle><EmptyDescription>{t("emptyDescription")}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>}
+    </ItemGroup> : result.total ? <EmptyState solid icon={Flag} title={t("emptyPage")} headingLevel={2} />
+      : <EmptyState solid illustration="emptyList" title={t("emptyTitle")} description={t("emptyDescription")} headingLevel={2}
+        action={canStart ? <Button asChild className="min-h-11"><Link href={`${root}/new`}>{wizard("newCampaign")}</Link></Button> : undefined} />}
     </div>
     {phone ? <><div className="phone-list:hidden">{pager(result)}</div><div className="hidden phone-list:block">{pager(shown, planning ? "&status=planning" : "")}</div></> : pager(result, "&status=completed")}
     <p className="flex items-center gap-1.5 text-xs text-muted-foreground [[data-unified-phone]_&]:max-lg:hidden"><LockKeyhole className="size-3.5" aria-hidden="true" />{t("private")}</p>

@@ -52,6 +52,31 @@ test("link records to a project and a project to a person, then remove and undo"
     await page.getByRole("option", { name: label }).click();
     await expect(section.getByRole("link", { name: label })).toBeVisible();
   }
+  // With nobody left to pick, the picker still offers "New person" (founder: a picker never ends in "none yet").
+  await section.getByRole("button", { name: "Add link", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("What to link").selectOption({ label: "Person" });
+  await expect(page.getByRole("option", { name: "New person" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Synthetic speaker" })).toHaveCount(0);
+  await settleForAxe(page);
+  await page.screenshot({ path: "audit-shots/picker-new-390.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await section.getByRole("button", { name: "Add link", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("What to link").selectOption({ label: "Person" });
+  await expect(page.getByRole("option", { name: "New person" })).toBeVisible();
+  await settleForAxe(page);
+  await page.screenshot({ path: "audit-shots/picker-new-1440.png" });
+  // It is the first row, right under the search, and takes what was typed as the name; the new person comes back linked.
+  await page.getByRole("dialog").getByPlaceholder("Search…").fill("Maria");
+  await expect(page.getByRole("dialog").getByRole("listbox").getByRole("option").first()).toHaveText("New person: Maria");
+  await page.getByRole("option", { name: "New person: Maria" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Full name")).toHaveValue("Maria");
+  await page.getByRole("dialog").getByRole("button", { name: "Save person" }).click();
+  await expect(page.getByText("Maria added and linked")).toBeVisible();
+  await expect(section.getByRole("link", { name: "Maria" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
   await section.getByRole("button", { name: "Actions for Run sheet" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await expect(section.getByRole("link", { name: "Run sheet" })).toHaveCount(0);

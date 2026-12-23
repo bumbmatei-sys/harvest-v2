@@ -9,6 +9,7 @@ import { ChevronRight, Flag, Search } from "lucide-react";
 
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { phoneAppPresentation } from "@/lib/phone-apps";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -29,8 +30,8 @@ type ChipId = (typeof chips)[number];
  * Campaigns on a phone (Harvest Mobile M6): the phone list header's search, chips All / Active / Completed (navigation reference) and the count (placed by PhoneListHead), then one
  * card per campaign with its name, goal, status, the checklist bar ("64% complete") when the list sends progress, and its end date. Desktop never shows it.
  */
-export function CampaignPhoneList({ rows, root, total, completed = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Planning view from the ••• sheet (`?status=planning`), a page of its own too. */ planning?: boolean }) {
-  const t = useTranslations("Campaigns");
+export function CampaignPhoneList({ rows, root, total, completed = false, planning = false, canStart = false }: { /** May start a project (the empty screen then offers it). */ canStart?: boolean; rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Planning view from the ••• sheet (`?status=planning`), a page of its own too. */ planning?: boolean }) {
+  const t = useTranslations("Campaigns"), wizard = useTranslations("CampaignWizard");
   const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
   const needle = query.trim().toLowerCase();
   const visible = useMemo(() => rows.filter((row) => (completed || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed]);
@@ -60,6 +61,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
           </Link>
         </li>;
       })}
-    </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("phoneEmptyTitle")} />}
+    </ul> : needle || rows.length || completed || planning ? <EmptyState icon={Flag} title={needle ? t("noMatch") : t("noneInView")} />
+      : <EmptyState illustration="emptyList" title={t("phoneEmptyTitle")} action={canStart ? <Button asChild className="min-h-11"><Link href={`${root}/new`}>{wizard("newCampaign")}</Link></Button> : undefined} />}
   </div>;
 }
