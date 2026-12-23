@@ -41,7 +41,7 @@ for (const scheme of ["light", "dark"] as const) {
     try {
       // Not verified yet: the ministry receives nothing, so Inbox has no Requests row.
       await page.setViewportSize({ width: 1440, height: 900 });
-      const answered = page.waitForResponse((response) => response.url().endsWith("/inquiries"));
+      const answered = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/inquiries"));
       await page.goto(`/workspaces/${tenant}/church-profile`);
       expect((await answered).status()).toBe(404);
       await page.getByRole("button", { name: "Show Inbox sections" }).click();
