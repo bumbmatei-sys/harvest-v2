@@ -157,8 +157,6 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   const sheet = page.getByRole("dialog", { name: "Folders" });
   await expect(sheet.getByTestId("folder-inbox")).toHaveAttribute("aria-current", "true");
   await expect(sheet.getByTestId("folder-drafts")).toBeVisible();
-  await expect(sheet.getByTestId("refresh")).toBeVisible();
-  await expect(sheet.getByTestId("account-more")).toBeVisible();
   await check(page, "mail-folders", sheet);
   await sheet.getByTestId("folder-archive").click();
   await expect(page.getByTestId("list-title")).toHaveText("Archive");
@@ -168,13 +166,22 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await page.getByRole("dialog", { name: "Folders" }).getByTestId("folder-inbox").click();
   await expect(rows).toHaveCount(5);
 
-  // The search is always at the top (founder rule, 5 Dec 2026) and goes to the mailbox; the count line follows the list.
+  // The mailbox, Refresh and Disconnect are behind the mailbox avatar.
+  await page.getByTestId("mailbox").click();
+  const account = page.getByRole("dialog", { name: "Connected mailbox" });
+  await expect(account.getByTestId("refresh")).toBeVisible();
+  await expect(account.getByTestId("account-more")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Search opens full width from the round button at the bottom and goes to the mailbox; the count line follows the list.
   expect(await phoneListOrderProblems(page, { chips: false })).toEqual([]);
   await expect(page.locator("main [data-phone-count]")).toHaveText("· 5 conversations");
+  await page.getByTestId("phone-search-open").click();
   const search = page.getByRole("searchbox", { name: "Search email" });
+  await expect(search).toBeFocused();
   await search.fill("partnership"); await search.press("Enter");
   await expect(rows).toHaveCount(1);
-  await page.getByTestId("phone-search-clear").click();
+  await page.getByTestId("phone-search-back").click();
   await expect(rows).toHaveCount(5);
 
   // ---- An open message is full screen: round back, Message, More (star, read), the messages and Reply pinned -----------------------------------------
@@ -185,9 +192,10 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(pane.getByTestId("reply")).toBeVisible();
   expect((await pane.boundingBox())?.height).toBe(phone.height);
   await check(page, "mail-thread", pane);
+  await expect(pane.getByRole("button", { name: "Remove star" })).toBeVisible();
+  await expect(pane.getByRole("button", { name: "Mark as unread" })).toBeVisible();
   await pane.getByTestId("thread-actions").click();
-  await expect(page.getByRole("menuitem", { name: "Remove star" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Mark as unread" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Move to trash" })).toBeVisible();
   await page.keyboard.press("Escape");
   await pane.getByTestId("phone-detail-back").click();
   await expect(page.getByTestId("thread-pane")).toHaveCount(0);

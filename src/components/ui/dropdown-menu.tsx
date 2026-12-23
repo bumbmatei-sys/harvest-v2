@@ -68,6 +68,7 @@ function DropdownMenuContent({
   sheet = true,
   sheetTitle,
   sheetSubtitle,
+  cards = false,
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
@@ -75,6 +76,8 @@ function DropdownMenuContent({
   sheet?: boolean
   sheetTitle?: string
   sheetSubtitle?: string
+  /** Phone sheet: each `DropdownMenuGroup` is a soft card of 52px rows with lines between. */
+  cards?: boolean
 }) {
   const asSheet = useMenuSheet(sheet)
   const pressedInside = React.useRef(false)
@@ -88,6 +91,7 @@ function DropdownMenuContent({
         <DropdownMenuPrimitive.Content
           data-slot="dropdown-menu-content"
           data-sheet-menu=""
+          data-cards={cards ? "" : undefined}
           sideOffset={sideOffset}
           collisionPadding={0}
           role="presentation"

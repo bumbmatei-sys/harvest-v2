@@ -1,6 +1,6 @@
 /** Harvest-owned, to the founder-approved email drawing (23 Dec 2026): one conversation row for the phone and desktop lists, and the day headings. */
 "use client";
-import { Link2 } from "lucide-react";
+import { Link2, Paperclip } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { FileKind, MailAvatar, MailStar } from "@/components/office/mail/mail-avatar";
@@ -61,4 +61,36 @@ export function MailRow({ item, self, selected = false, onSelect }: { item: Thre
       </span>}
     </span>
   </Button>;
+}
+
+/** The phone row: two calm lines, the star as its own target, attachments as small chips. */
+export function PhoneMailRow({ item, self, onSelect, onStar }: { item: ThreadSummary; self?: string; onSelect: () => void; /** Where the mailbox can star. */ onStar?: () => void }) {
+  const t = useTranslations("OfficeMail.list"), th = useTranslations("OfficeMail.thread"), format = useFormatter();
+  const unread = Boolean(item.unread), value = threadTime(item), date = value && Number.isFinite(Date.parse(value)) ? new Date(value) : null;
+  const { label, lead } = participants(item, self, t("you")), mine = isSelf(lead, self) || lead.name === t("you");
+  const count = item.messageCount ?? 1, tone = unread ? "font-bold text-foreground" : "font-normal text-muted-foreground";
+  return <div className="relative" data-testid="row" data-unread={unread}>
+    <Button type="button" variant="ghost" onClick={onSelect} className="h-auto min-h-20 w-full items-center justify-start gap-3 rounded-none px-4 py-2.5 text-start font-normal whitespace-normal">
+      <MailAvatar label={mine ? t("you") : displayName(lead) || label} self={mine} />
+      <span className="block min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className={cn("truncate text-[15.5px]", tone)} data-testid="row-from">{unread && <span className="sr-only">{t("unread")} </span>}{label || t("unknownSender")}</span>
+          {count > 1 && <span className="shrink-0 rounded-md border px-1.5 text-xs font-medium text-muted-foreground" data-testid="message-count">{count}</span>}
+          {date && <time dateTime={value!} className={cn("ms-auto shrink-0 text-[13px] tabular-nums", unread ? "font-semibold text-foreground" : "text-muted-foreground")}>{format.dateTime(date, shortDate(date))}</time>}
+        </span>
+        <span className="flex items-center gap-2 pe-10">
+          <span className={cn("truncate text-[15px]", tone)} data-testid="row-subject">{item.subject || t("noSubject")}</span>
+          {item.marker.contactId && <Link2 className="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label={t("linked")} data-testid="linked-marker" />}
+        </span>
+        {item.file && <span className="mt-1 flex min-w-0 items-center gap-1.5" data-testid="row-file">
+          <span className="inline-flex min-w-0 items-center gap-1 rounded-full border py-0.5 ps-2 pe-2.5 text-xs font-medium"><Paperclip className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{item.file.name}</span></span>
+          {(item.fileCount ?? 1) > 1 && <span className="shrink-0 text-xs text-muted-foreground">{t("moreFiles", { count: item.fileCount! - 1 })}</span>}
+        </span>}
+      </span>
+    </Button>
+    {/* Beside the row, not inside it: starring never opens. */}
+    {onStar ? <div className="absolute end-1.5 top-8"><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={item.starred ? th("unstar") : th("star")} aria-pressed={Boolean(item.starred)} onClick={onStar} data-testid="row-star">
+      <MailStar on={Boolean(item.starred)} className={cn("size-[18px]", !item.starred && "text-muted-foreground")} data-testid={item.starred ? "starred-marker" : undefined} /></Button></div>
+      : item.starred && <MailStar className="absolute end-5 top-11 size-4" role="img" aria-label={t("starred")} data-testid="starred-marker" />}
+  </div>;
 }

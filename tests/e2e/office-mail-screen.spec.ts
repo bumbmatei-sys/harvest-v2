@@ -544,7 +544,12 @@ test("office mail: what the write screen misses is seen and focused, names are w
   await page.goto(mail);
   await page.getByTestId("row").first().click();
   await expect(page.getByTestId("thread")).toBeVisible();
-  for (const id of ["phone-detail-back", "thread-actions", "archive", "trash"]) expect((await size(page.getByTestId(id))).height, id).toBe(46);
+  for (const id of ["phone-detail-back", "star-toggle"]) expect((await size(page.getByTestId(id))).height, id).toBe(46);
+  for (const id of ["read-toggle", "archive", "trash", "person-link", "thread-actions", "message-reply", "message-actions"]) expect((await size(page.getByTestId(id))).height, id).toBe(44);
+  await expect(page.getByTestId("message-count")).toHaveText("1 message");
+  await expect(page.getByTestId("message-details")).toContainText("To: me");
+  const under = (await page.getByTestId("message-details").locator("span").boundingBox())!.y - (await page.getByTestId("message-address").boundingBox())!.y;
+  expect(under, "who it went to is directly under the address").toBeLessThanOrEqual(24);
   await page.getByTestId("reply").click();
   expect((await size(composer.getByTestId("send"))).height).toBe(46);
   expect((await size(composer.getByTestId("composer-close"))).width).toBe(46);
@@ -566,9 +571,10 @@ test("office mail: what the write screen misses is seen and focused, names are w
   await seen("Add a subject");
   await expect(composer.locator("#mail-subject")).toBeFocused();
   await composer.getByRole("button", { name: "Remove ruth.okafor@example.test" }).click();
-  await composer.getByTestId("send").click();
-  await seen("Add at least one recipient");
-  await expect(composer.getByLabel("To", { exact: true })).toBeFocused();
+  // With nobody to write to, a phone's Send waits.
+  await expect(composer.getByTestId("send")).toBeDisabled();
+  await composer.getByLabel("To", { exact: true }).fill("lee");
+  await expect(composer.getByTestId("send")).toBeEnabled();
 
   // Between 1024 and 1279 the list and the conversation take turns, so the conversation has a back arrow and no dead button.
   await page.setViewportSize({ width: 1100, height: 800 });
@@ -671,16 +677,16 @@ test("office mail: a long name stays whole on one To row, also in a conversation
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(mail);
   await page.getByTestId("row").first().click();
-  // Who it went to stands directly under the name.
+  // The address stands under the name, and who it went to directly under the address.
   const card = page.getByTestId("message").last();
-  const gap = (await card.getByTestId("message-details").locator("span").boundingBox())!.y - (await card.getByTestId("message-from").boundingBox())!.y;
+  const gap = (await card.getByTestId("message-details").locator("span").boundingBox())!.y - (await card.getByTestId("message-address").boundingBox())!.y;
   expect(gap).toBeGreaterThanOrEqual(18);
   expect(gap).toBeLessThanOrEqual(25);
   await page.getByTestId("reply").click();
   for (const [width, height] of [[390, 844], [320, 700], [1280, 900]] as const) {
     await page.setViewportSize({ width, height });
     await expect(name).toHaveText("Maria Constantinescu");
-    expect((await row().boundingBox())!.height, `one row at ${width}`).toBeLessThanOrEqual(54);
+    expect((await row().boundingBox())!.height, `one row at ${width}`).toBeLessThanOrEqual(57);
     if (width !== 320) expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth), `whole at ${width}`).toBe(true);
   }
   // The typing box is still there for the next address.
@@ -712,9 +718,123 @@ test("office mail: one recipient is one row on a phone, with Cc, Bcc beside the 
     await page.getByTestId("reply").click();
     await expect(chip).toHaveCount(1);
     const row = (await chip.locator("xpath=ancestor::div[contains(@class,'border-b')][1]").boundingBox())!;
-    expect(row.height, `row at ${width}`).toBeLessThanOrEqual(53);
+    expect(row.height, `row at ${width}`).toBeLessThanOrEqual(57);
     const box = (await chip.boundingBox())!, toggle = (await copies.boundingBox())!;
     expect(Math.abs(box.y + box.height / 2 - (toggle.y + toggle.height / 2)), `same line at ${width}`).toBeLessThanOrEqual(6);
     if (width === 390) expect(await chip.locator("span.truncate").evaluate((el) => el.scrollWidth <= el.clientWidth), "the address is whole").toBe(true);
   }
+});
+
+test("office mail: the phone's writing and reading screens keep their bars in reach (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  const body = Array.from({ length: 60 }, (_, index) => `Line ${index + 1} of the plan.`).join("\n");
+  await stubOffice(page, {
+    get overview() { return overview({ ...conn(), capabilities: { ...caps, updateThread: "available" } }); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }], account: { address: "me@example.test" } } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Plan", messages: [{ ref: "m1", subject: "Plan", body, from: "Pat <pat@example.test>", to: ["me@example.test"] }], marker: marker(String(input.threadRef)) } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        case "updateThread": return { state: "available", data: { ref: input.threadRef } };
+        default: return 404;
+      }
+    },
+  });
+  const composer = page.getByTestId("composer"), bar = page.getByTestId("action-bar");
+  for (const [width, height] of [[360, 800], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(mail);
+    await page.getByTestId("row").first().click();
+
+    // Reading down sends the bar away, scrolling up brings it back, and at the end the last row stands clear above it.
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    const scroll = (top: number) => page.getByTestId("messages").evaluate((el, value) => el.scrollTo({ top: value }), top);
+    // A real wheel first: the page's own moves do not count.
+    await page.getByTestId("messages").hover();
+    await page.mouse.wheel(0, 40);
+    for (const top of [100, 250, 400]) await scroll(top);
+    await expect(bar).not.toBeInViewport();
+    await scroll(200);
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await scroll(100_000);
+    const last = (await page.getByTestId("reply-row").boundingBox())!;
+    await expect.poll(async () => { await scroll(100_000); return true; }).toBe(true);
+    const under = await page.evaluate(() => { const box = document.querySelector('[data-testid="action-bar"]')!.parentElement!.getBoundingClientRect(); return box.top; });
+    expect(last.y + last.height, `last row above the bar at ${width}`).toBeLessThanOrEqual(under);
+
+    // Writing: rows of about 56px, the sending address, and the tools still in sight when the keyboard takes half the screen.
+    await page.getByTestId("reply").click();
+    await expect(composer.getByTestId("compose-from")).toContainText("me@example.test");
+    for (const row of [composer.getByTestId("recipient").locator("xpath=ancestor::div[contains(@class,'border-b')][1]"), composer.getByTestId("compose-from"), composer.locator("#mail-subject").locator("xpath=..")]) {
+      const tall = (await row.boundingBox())!.height;
+      expect(tall).toBeGreaterThanOrEqual(55);
+      expect(tall).toBeLessThanOrEqual(57);
+    }
+    await composer.getByRole("textbox", { name: "Message" }).click();
+    await page.setViewportSize({ width, height: 420 });
+    await expect(composer.getByRole("toolbar")).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => { const box = (await composer.getByRole("toolbar").boundingBox())!; return Math.round(420 - box.y - box.height); }).toBeLessThanOrEqual(12);
+    await composer.getByTestId("composer-close").click();
+  }
+});
+
+test("office mail: the phone list's two-line rows, its floating buttons and the message drawer (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  const items = Array.from({ length: 20 }, (_, index) => ({ ...summary(index + 1), from: ["Pat <pat@example.test>"], unread: index === 0, starred: false, messageCount: index === 0 ? 3 : 1 }));
+  const asked: Record<string, unknown>[] = [];
+  await stubOffice(page, {
+    get overview() { return overview({ ...conn(), capabilities: { ...caps, updateThread: "available" } }); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox", count: 4 }, { ref: "spam", name: "Spam" }] } };
+        case "threads": return { state: "available", data: { items, nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Plan", messages: [{ ref: "m1", subject: "Plan", body: "Hello", from: "Pat <pat@example.test>", to: ["me@example.test"] }], marker: marker(String(input.threadRef)) } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        case "updateThread": asked.push(input); return { state: "available", data: { ref: input.threadRef } };
+        default: return 404;
+      }
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(mail);
+  const rows = page.getByTestId("row"), float = page.getByTestId("list-float");
+  await expect(rows).toHaveCount(20);
+  const tall = (await rows.first().boundingBox())!.height;
+  expect(tall).toBeGreaterThanOrEqual(78);
+  expect(tall).toBeLessThanOrEqual(84);
+
+  // The star is its own target: it stars without opening.
+  await rows.first().getByTestId("row-star").click();
+  await expect(rows.first().getByTestId("starred-marker")).toBeVisible();
+  await expect(page.getByTestId("thread-pane")).toHaveCount(0);
+  expect(asked.at(-1)).toMatchObject({ starred: true });
+
+  // Unread and search float at the bottom, step aside while reading down and never cover the last row.
+  await expect(page.getByTestId("unread-pill")).toHaveText("Unread 4");
+  await expect(float).toBeInViewport({ ratio: 1 });
+  const wheel = async (by: number) => { for (let turn = 0; turn < 5; turn++) { await page.mouse.wheel(0, by); await page.waitForTimeout(60); } };
+  await page.mouse.move(195, 400);
+  await wheel(150);
+  await expect(float).not.toBeInViewport();
+  await wheel(-60);
+  await expect(float).toBeInViewport({ ratio: 1 });
+  await wheel(2000);
+  const floating = await float.evaluate((el) => (el as HTMLElement).offsetTop);
+  await expect.poll(async () => { const last = (await rows.last().boundingBox())!; return last.y + last.height; }).toBeLessThanOrEqual(floating);
+
+  // The drawer on the reading screen: the subject, the rows in cards, and only what works.
+  await wheel(-2000);
+  await rows.first().getByText("Pat").click();
+  await page.getByTestId("thread-actions").click();
+  const drawer = page.getByRole("menu");
+  await expect(drawer.getByRole("menuitem")).toHaveText(["Mark as unread", "Star", "Link to a person", "Move to trash", "Archive", "Move to spam"]);
+  for (const item of await drawer.getByRole("menuitem").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+  await page.getByTestId("action-spam").click();
+  await expect(page.getByText("Moved to spam")).toBeVisible();
+  expect(asked.at(-1)).toMatchObject({ folderRef: "spam" });
 });

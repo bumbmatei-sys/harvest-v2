@@ -422,6 +422,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   /* A group's name lines up with the rows under it, which have no side padding. */
   [data-sheet-menu]:not([data-account-menu]) [data-slot="dropdown-menu-label"] { padding-inline: 0; }
   [data-sheet-menu] [role="separator"] { margin: 6px 0; background: var(--hv-line); }
+  /* Rows in cards (`cards`): every group is one soft card, its rows 52px with a line between them. */
+  [data-sheet-menu][data-cards] > div:last-child { max-height: 80dvh; }
+  [data-sheet-menu][data-cards] [data-slot="dropdown-menu-group"] { margin-bottom: 10px; padding-inline: 14px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow-soft); }
+  [data-sheet-menu][data-cards] [role="menuitem"][role="menuitem"] { min-height: 52px; }
+  [data-sheet-menu][data-cards] [data-slot="dropdown-menu-group"] > [role="menuitem"][role="menuitem"]:last-child { border-bottom-width: 0; }
   /* The separator is the one line there: the row before it drops its own. */
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):has(+ [role="separator"]) { border-bottom-width: 0; }
   /* The Office browser's address error sits under its field, inside the header band: only the field is drawn as the search pill. */

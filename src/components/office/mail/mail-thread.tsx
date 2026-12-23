@@ -2,6 +2,7 @@
 "use client";
 import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { resetScrollChrome, useScrollChrome } from "@/components/phone-nav/scroll-chrome";
 import Link from "next/link";
 import { Archive, ArrowLeft, FileText, Forward, MailCheck, MailOpen, MoreHorizontal, Reply, ReplyAll, ShieldAlert, Trash2, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -10,6 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
+import { MailActions, type MailActionSet } from "@/components/office/mail/mail-actions";
 import { PersonLink } from "@/components/office/mail/person-link";
 import { MailMessage } from "@/components/office/mail/mail-message";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
@@ -38,6 +40,9 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   const t = useTranslations("OfficeMail"), th = useTranslations("OfficeMail.thread");
   const [load, setLoad] = useState<Load>({ status: "loading" }), [busy, setBusy] = useState(false), [toggled, setToggled] = useState<Record<string, boolean>>({});
   const run = useRef(0), opened = useRef(false), title = useRef<HTMLHeadingElement>(null);
+  // Phones: the action bar steps aside while reading down and returns on the way back up.
+  const { hidden } = useScrollChrome();
+  useEffect(() => () => resetScrollChrome(), []);
   // How many messages at the end open on arrival, decided once from whether the conversation was unread then.
   const [arrived, setArrived] = useState(1);
 
@@ -114,8 +119,9 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   const person = <div className="flex flex-wrap items-center gap-2">
     {!marker.contactId && other ? <PersonMatch tenantId={tenantId} address={other.address} fallback={picker} /> : picker}
   </div>;
+  const isOpen = (message: Message, index: number) => toggled[message.ref] ?? index >= data.messages.length - arrived;
   const messages = <div className="flex flex-col gap-3" data-testid="message-list">{data.messages.map((message, index) => {
-    const open = toggled[message.ref] ?? index >= data.messages.length - arrived;
+    const open = isOpen(message, index);
     return <MailMessage key={message.ref} message={message} self={data.self} names={names} open={open} onToggle={() => setToggled((current) => ({ ...current, [message.ref]: !open }))} />;
   })}</div>;
   const more = !!last && (() => { const all = replyRecipients(last, "replyAll", data.self); return all.to.length + all.cc.length > 1; })();
@@ -139,23 +145,46 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   const moves = onMove ? [{ folder: "archive" as const, label: th("archive"), Icon: Archive }, { folder: "trash" as const, label: th("trash"), Icon: Trash2 }].filter((move) => moveTo.includes(move.folder)) : [];
   const disabled = !canReply || !last;
 
-  const phoneRound = "size-[46px] rounded-full shadow-soft";
-  if (phone) return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
+  const phoneRound = "size-[46px] rounded-full shadow-soft", barTool = "size-11 rounded-full";
+  const drawer: MailActionSet = { unread, starred, linked: Boolean(marker.contactId), onRead: () => void flag({ unread: !unread }), onStar: () => void flag({ starred: !starred }),
+    onLink: async (item) => (await link(item.id)) === null ? null : t("person.failed"), onUnlink: () => void link(null), moves: moveTo, onMove: (folder) => onMove?.(data.ref, folder) };
+  const subject = data.subject || t("list.noSubject");
+  if (phone) return <div className="relative flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
     <header data-density="comfortable" className="flex shrink-0 items-center gap-2 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
       <Button type="button" variant="outline" size="icon" className={phoneRound} aria-label={th("back")} onClick={onBack} data-testid="phone-detail-back"><ArrowLeft aria-hidden="true" className="size-5" /></Button>
-      <span className="flex-1" />
-      {moves.map(({ folder, label, Icon }) => <Button key={folder} type="button" variant="outline" size="icon" className={phoneRound} aria-label={label} onClick={() => onMove!(data.ref, folder)} data-testid={folder}><Icon aria-hidden="true" className="size-5" /></Button>)}
-      {moreMenu(<Button type="button" variant="outline" size="icon" className={phoneRound} aria-label={th("actions")} disabled={busy} data-testid="thread-actions"><MoreHorizontal aria-hidden="true" className="size-5" /></Button>)}
+      <p className="min-w-0 flex-1 truncate text-center text-[13px] text-muted-foreground" data-testid="message-count">{th("messageCount", { count: data.messages.length })}</p>
+      <Button type="button" variant="outline" size="icon" className={phoneRound} aria-label={starred ? th("unstar") : th("star")} aria-pressed={starred} disabled={busy} onClick={() => void flag({ starred: !starred })} data-testid="star-toggle"><MailStar on={starred} aria-hidden="true" className="size-5" /></Button>
     </header>
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 pb-4" data-testid="messages">
-      <div className="space-y-3 px-1.5">{heading}{person}</div>
-      {messages}
+    {/* The space at the end keeps the last line clear of the floating bar. */}
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))]" data-scroll-chrome-root="" data-testid="messages">
+      <div className="space-y-2 px-2 pt-1 text-center">
+        <h2 ref={title} tabIndex={-1} className="line-clamp-3 break-words text-[22px] leading-tight font-bold tracking-tight outline-none" data-testid="thread-subject">{data.subject || t("list.noSubject")}</h2>
+        {/* Only what there is to show: the linked person, or a sender found in People. */}
+        <div className="flex justify-center empty:hidden">{marker.contactId ? picker : other ? <PersonMatch tenantId={tenantId} address={other.address} fallback={null} /> : null}</div>
+      </div>
+      <div className="flex flex-col gap-3" data-testid="message-list">{data.messages.map((message, index) => {
+        const open = isOpen(message, index), everyone = replyRecipients(message, "replyAll", data.self);
+        return <MailMessage key={message.ref} message={message} self={data.self} names={names} open={open} onToggle={() => setToggled((current) => ({ ...current, [message.ref]: !open }))}
+          actions={{ disabled: !canReply, onReply: () => onReply(data, message, "reply"), menu: (trigger) => <MailActions tenantId={tenantId} title={subject} trigger={trigger} actions={drawer}
+            answer={{ disabled: !canReply, replyAll: everyone.to.length + everyone.cc.length > 1 ? () => onReply(data, message, "replyAll") : undefined, forward: () => onReply(data, message, "forward") }} /> }} />;
+      })}</div>
       {unsent}
+      <div className="flex gap-2" data-testid="reply-row">
+        <Button type="button" variant="ghost" size="responsive" className="h-11 flex-1 px-1 text-muted-foreground" disabled={disabled} onClick={act("reply")} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
+        {more && <Button type="button" variant="ghost" size="responsive" className="h-11 flex-1 px-1 text-muted-foreground" disabled={disabled} onClick={act("replyAll")} data-testid="reply-all"><ReplyAll aria-hidden="true" />{th("replyAll")}</Button>}
+        <Button type="button" variant="ghost" size="responsive" className="h-11 flex-1 px-1 text-muted-foreground" disabled={disabled} onClick={act("forward")} data-testid="forward"><Forward aria-hidden="true" />{th("forward")}</Button>
+      </div>
     </div>
-    <div data-density="comfortable" className="flex shrink-0 items-center gap-2.5 px-3.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <Button type="button" className="h-12 flex-1 rounded-full text-base" disabled={disabled} onClick={act("reply")} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
-      {more && <Button type="button" variant="outline" size="icon" className="size-11 rounded-full shadow-soft" aria-label={th("replyAll")} disabled={disabled} onClick={act("replyAll")} data-testid="reply-all"><ReplyAll aria-hidden="true" /></Button>}
-      <Button type="button" variant="outline" size="icon" className="size-11 rounded-full shadow-soft" aria-label={th("forward")} disabled={disabled} onClick={act("forward")} data-testid="forward"><Forward aria-hidden="true" /></Button>
+    {/* Floats over the page; reading down sends it away, scrolling back brings it. */}
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div role="toolbar" aria-label={th("actions")} data-density="comfortable" data-scroll-chrome="own" inert={hidden} data-testid="action-bar"
+        className={cn("pointer-events-auto flex items-center gap-1 rounded-full border bg-card px-1.5 py-1 shadow-soft transition-[translate,opacity] duration-200 motion-reduce:transition-none", hidden && "translate-y-24 opacity-0")}>
+        <Button type="button" variant="ghost" size="icon" className={barTool} aria-label={unread ? th("markRead") : th("markUnread")} disabled={busy} onClick={() => void flag({ unread: !unread })} data-testid="read-toggle">
+          {unread ? <MailCheck aria-hidden="true" /> : <MailOpen aria-hidden="true" />}</Button>
+        {[...moves].reverse().map(({ folder, label, Icon }) => <Button key={folder} type="button" variant="ghost" size="icon" className={barTool} aria-label={label} onClick={() => onMove!(data.ref, folder)} data-testid={folder}><Icon aria-hidden="true" /></Button>)}
+        {!marker.contactId && <PersonLink compact tenantId={tenantId} contactId={null} busy={busy} onLink={async (item) => (await link(item.id)) === null ? null : t("person.failed")} onUnlink={() => undefined} />}
+        <MailActions tenantId={tenantId} title={subject} actions={drawer} trigger={<Button type="button" variant="ghost" size="icon" className={barTool} aria-label={th("actions")} data-testid="thread-actions"><MoreHorizontal aria-hidden="true" /></Button>} />
+      </div>
     </div>
   </div>;
   const round = "size-11 rounded-full shadow-soft";

@@ -15,9 +15,9 @@ import { cn } from "@/lib/utils";
  * Shared Harvest rich-text editor (Tiptap). Only the allow-listed formats are available: headings 2–3, bold, italic,
  * strike, lists, quotes and links. Output is JSON; the server sanitizes it again before saving.
  */
-export function RichTextEditor({ value, onChange, label, disabled = false, autoFocus = false, toolbarSlot, tools }: { value: RichDoc | null; onChange: (doc: RichDoc) => void; label: string; disabled?: boolean; autoFocus?: boolean;
+export function RichTextEditor({ value, onChange, label, disabled = false, autoFocus = false, toolbarSlot, tools, leadingTools }: { value: RichDoc | null; onChange: (doc: RichDoc) => void; label: string; disabled?: boolean; autoFocus?: boolean;
   /** A bare writing area (email): the short toolbar (bold, italic, list) is drawn into this element with the screen's own `tools` after it. */
-  toolbarSlot?: HTMLElement | null; tools?: React.ReactNode }) {
+  toolbarSlot?: HTMLElement | null; tools?: React.ReactNode; /** Screen tools drawn before the formats. */ leadingTools?: React.ReactNode }) {
   const t = useTranslations("RichText");
   const editor = useEditor({
     immediatelyRender: false, editable: !disabled, autofocus: autoFocus && "start",
@@ -48,6 +48,7 @@ export function RichTextEditor({ value, onChange, label, disabled = false, autoF
   if (toolbarSlot !== undefined) return <>
     <EditorContent editor={editor} className="[&_.tiptap]:max-h-none [&_.tiptap]:min-h-32 [&_.tiptap]:px-0 [&_.tiptap]:text-base [&_.tiptap]:focus-visible:ring-0" />
     {toolbarSlot && createPortal(<div role="toolbar" aria-label={t("toolbar")} className="flex items-center gap-1">
+      {leadingTools}
       {tool("bold", Bold, () => chain().toggleBold().run())}
       {tool("italic", Italic, () => chain().toggleItalic().run())}
       {tool("bullet", List, () => chain().toggleBulletList().run())}

@@ -25,9 +25,9 @@ const item = "h-11 w-full justify-start gap-3 rounded-xl px-3 font-medium";
  * The folders: the mailbox (name, address, refresh, and Disconnect behind More), then the folders the mailbox has, with their counts, and Drafts when it
  * offers them. A folder the mailbox does not have is not shown. On desktop it sits in the side list under New email; on phones in a bottom sheet.
  */
-export function MailFolders({ view, place, onPlace, onRetry, onRefresh, onCompose, connection, draftsAvailable, disconnect, phone = false }: {
+export function MailFolders({ view, place, onPlace, onRetry, onRefresh, onCompose, connection, draftsAvailable, disconnect, phone = false, only }: {
   view: FolderView; place: Place; onPlace: (place: Place) => void; onRetry: () => void; onRefresh: () => void; /** Desktop: the New email button above the folders. */ onCompose?: () => void;
-  connection: OfficeConnection; draftsAvailable: boolean; disconnect: React.ReactNode; phone?: boolean;
+  connection: OfficeConnection; draftsAvailable: boolean; disconnect: React.ReactNode; phone?: boolean; /** Phones: the folders and the mailbox each have their own sheet. */ only?: "folders" | "account";
 }) {
   const t = useTranslations("OfficeMail");
   const platform = connection.platform;
@@ -57,7 +57,8 @@ export function MailFolders({ view, place, onPlace, onRetry, onRefresh, onCompos
     </Popover>
   </div>;
   return <nav aria-label={t("folders")} className={cn("flex flex-col gap-3", phone ? "px-3 pt-4 pb-4" : "p-3")} data-testid="folder-pane">
-    {phone && account}
+    {phone && only !== "folders" && account}
+    {only !== "account" && <>
     {onCompose && <Button type="button" size="lg" className="h-11 w-full rounded-full" onClick={onCompose} data-testid="compose-new"><PenLine aria-hidden="true" />{t("compose.new")}</Button>}
     {view.status === "loading" && <div className="space-y-2" role="status" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2].map((index) => <Skeleton key={index} className="h-11 w-full" />)}</div>}
     {view.status === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("folder.failed")}<Button type="button" variant="outline" size="responsive" onClick={onRetry}>{t("retry")}</Button></AlertDescription></Alert>}
@@ -69,6 +70,7 @@ export function MailFolders({ view, place, onPlace, onRetry, onRefresh, onCompos
       })}
       {view.items.length === 0 && drafts}
     </ul>}
+    </>}
     {!phone && account && <div className="mt-auto border-t pt-3">{account}</div>}
   </nav>;
 }

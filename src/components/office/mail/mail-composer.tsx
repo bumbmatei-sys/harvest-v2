@@ -1,6 +1,8 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-display.tsx (reply composer under the thread); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useVisualViewport } from "@/hooks/use-visual-viewport";
+import { cn } from "@/lib/utils";
 import { ChevronDown, Paperclip, Send, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -41,13 +43,15 @@ const base64 = (file: File) => new Promise<string>((resolve, reject) => {
  * guard, so two tabs cannot silently overwrite each other. Where the mailbox cannot send yet, Send stays visible but disabled with a short notice; where it
  * can, a sent message waits a few seconds in the mailbox so it can be taken back.
  */
-export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClose, onKept, onSaved, onDeleted, onSent, onReconnect, onDirtyChange, phone = false }: {
+export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClose, onKept, onSaved, onDeleted, onSent, onReconnect, onDirtyChange, phone = false, from }: {
   tenantId: string; api: MailApi; connectionId: string; seed: ComposeSeed; canSend: boolean; onClose: () => void; /** Closing kept the message as a draft. */ onKept: () => void; onSaved: (draft: Draft) => void; onDeleted: (ref: string) => void;
   onSent: (sent: Sent) => void; onReconnect: () => void;
   /** Tells the page whether leaving would lose text, so it can ask before replacing this pane. */
   onDirtyChange: (dirty: boolean) => void;
   /** Phones: full screen, with Send in the top bar. */
   phone?: boolean;
+  /** The sending address, shown on phones. */
+  from?: string;
 }) {
   const t = useTranslations("OfficeMail"), c = useTranslations("OfficeMail.compose");
   const [needsLoad] = useState(() => !!seed.draftRef && seed.body === undefined);
@@ -64,6 +68,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   // One request id per composer, so a retried first save can never create a second draft.
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null), [quoted, setQuoted] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const view = useVisualViewport(phone);
   const requestId = useRef<string>(crypto.randomUUID()), first = useRef<HTMLInputElement>(null), picker = useRef<HTMLInputElement>(null) ;
 
   useEffect(() => {
@@ -181,11 +186,12 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   };
   const discardNow = () => { if (dirty) setDiscard(true); else onClose(); };
   const heading = link.mode === "forward" ? c("forwardTitle") : link.mode === "replyAll" ? c("replyAllTitle") : link.mode === "reply" ? c("replyTitle") : c("title");
-  const sendButton = <Button type="button" className="h-[46px] rounded-full px-5" disabled={!canSend || status === "sending" || attaching || closing} aria-describedby={canSend ? undefined : "send-off"} onClick={() => void send()} data-testid="send">
+  const sendButton = <Button type="button" className="h-[46px] rounded-full px-5" disabled={!canSend || status === "sending" || attaching || closing || (phone && !recipients().to.length)} aria-describedby={canSend ? undefined : "send-off"} onClick={() => void send()} data-testid="send">
     {status === "sending" ? <Spinner /> : <Send aria-hidden="true" />}{status === "sending" ? c("sending") : c("send")}</Button>;
   const top = <header data-density="comfortable" className="flex shrink-0 items-center gap-3 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 lg:pt-4">
     <Button type="button" variant="outline" size="icon" className="size-[46px] rounded-full shadow-soft" aria-label={c("close")} disabled={locked} onClick={close} data-testid="composer-close"><X aria-hidden="true" /></Button>
-    <h2 className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold">{heading}</h2>
+    <h2 className={phone ? "sr-only" : "min-w-0 flex-1 truncate text-center text-[17px] font-semibold"}>{heading}</h2>
+    {phone && <span className="flex-1" />}
     {phone ? sendButton : <span className="size-[46px]" aria-hidden="true" />}
   </header>;
   const skeleton = <div className="flex-1 space-y-4 p-4" role="status" aria-busy="true" aria-label={c("loading")}><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-40 w-full" /></div>;
@@ -193,16 +199,18 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   if (loading === "failed") return <div className="flex flex-1 flex-col">{top}<div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{c("loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={onClose}>{c("close")}</Button></AlertDescription></Alert></div></div>;
 
   const known = seed.known ?? [];
-  const toggle = !copies && <Button type="button" variant="ghost" size="responsive" className="h-auto min-h-11 min-w-11 shrink-0 px-1 text-[13px] text-muted-foreground has-[>svg]:px-1" onClick={() => setCopies(true)} data-testid="show-copies">{c("showCcBcc")}</Button>;
+  const toggle = !copies && (phone
+    ? <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground" aria-label={c("showCcBcc")} onClick={() => setCopies(true)} data-testid="show-copies"><ChevronDown aria-hidden="true" /></Button>
+    : <Button type="button" variant="ghost" size="responsive" className="shrink-0 text-muted-foreground" onClick={() => setCopies(true)} data-testid="show-copies">{c("showCcBcc")}</Button>);
   const type = (key: keyof typeof typing) => (value: string) => edit(setTyping)({ ...typing, [key]: value });
   const tool = "size-11";
   // Files go straight to the mailbox with the message, so they can only be added where it can send.
-  const tools = <>
-    {canSend && <Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("attach")} onClick={() => picker.current?.click()}><Paperclip aria-hidden="true" /></Button>}
-    {ref ? <ConfirmDialog tone="destructive" title={c("deleteTitle")} description={c("deleteBody")} confirmLabel={c("deleteConfirm")} cancelLabel={t("account.cancel")} failedLabel={c("deleteFailed")} onConfirm={remove}
-      trigger={<Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("delete")} data-testid="delete-draft"><Trash2 aria-hidden="true" /></Button>} />
-      : <Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("discard")} onClick={discardNow} data-testid="discard"><Trash2 aria-hidden="true" /></Button>}
-  </>;
+  const clip = canSend && <Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("attach")} onClick={() => picker.current?.click()}><Paperclip aria-hidden="true" /></Button>;
+  const bin = ref ? <ConfirmDialog tone="destructive" title={c("deleteTitle")} description={c("deleteBody")} confirmLabel={c("deleteConfirm")} cancelLabel={t("account.cancel")} failedLabel={c("deleteFailed")} onConfirm={remove}
+    trigger={<Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("delete")} data-testid="delete-draft"><Trash2 aria-hidden="true" /></Button>} />
+    : <Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("discard")} onClick={discardNow} data-testid="discard"><Trash2 aria-hidden="true" /></Button>;
+  // Phones: attach leads the formats and the bin ends the bar.
+  const tools = phone ? <span className="ms-auto flex">{bin}</span> : <>{clip}{bin}</>;
   const notices = <>
     {error && <FieldError role="alert" data-testid="composer-error">{error}</FieldError>}
     {status === "failed" && <Alert variant="destructive" role="alert" data-testid="save-failed"><AlertDescription>{c("saveFailed")}</AlertDescription></Alert>}
@@ -214,19 +222,21 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   const sendOff = !canSend && <p id="send-off" className="text-xs text-muted-foreground" data-testid="send-off">{c("sendOff")}</p>;
   const discardDialog = <ConfirmDialog open={discard} onOpenChange={setDiscard} tone="destructive" title={c("discardTitle")} description={c("discardBody")} confirmLabel={c("discard")} cancelLabel={t("account.cancel")} onConfirm={() => { setDiscard(false); onClose(); }} />;
 
-  return <form ref={form} className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }}
+  return <form ref={form} className="flex min-h-0 flex-1 flex-col bg-background" style={view ? { position: "fixed", insetInline: 0, top: view.top, height: view.height } : undefined} onSubmit={(event) => { event.preventDefault(); void save(); }}
     onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); if (!empty && status !== "saving" && !locked) void save(); } }} data-testid="composer" aria-label={heading}>
     {top}
-    <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 lg:px-6" inert={locked}>
-      <div className="min-h-full rounded-[22px] border bg-card px-4 pb-4 shadow-soft">
-        <RecipientField tenantId={tenantId} field="to" label={c("to")} values={to} onChange={edit(setTo)} text={typing.to} onText={type("to")} known={known} inputRef={first} trailing={toggle} />
+    <div className={cn("min-h-0 flex-1 overflow-y-auto", phone ? "flex flex-col px-4" : "px-3.5 pb-3 lg:px-6")} inert={locked}>
+      {/* Phones write straight on the page; wider screens on a card. */}
+      <div className={phone ? "flex flex-1 flex-col" : "min-h-full rounded-[22px] border bg-card px-4 pb-4 shadow-soft"}>
+        <RecipientField tenantId={tenantId} field="to" label={c("to")} values={to} onChange={edit(setTo)} text={typing.to} onText={type("to")} known={known} inputRef={first} trailing={toggle} phone={phone} />
         {copies && <>
-          <RecipientField tenantId={tenantId} field="cc" label={c("cc")} values={cc} onChange={edit(setCc)} text={typing.cc} onText={type("cc")} known={known} />
-          <RecipientField tenantId={tenantId} field="bcc" label={c("bcc")} values={bcc} onChange={edit(setBcc)} text={typing.bcc} onText={type("bcc")} known={known} />
+          <RecipientField tenantId={tenantId} field="cc" label={c("cc")} values={cc} onChange={edit(setCc)} text={typing.cc} onText={type("cc")} known={known} phone={phone} />
+          <RecipientField tenantId={tenantId} field="bcc" label={c("bcc")} values={bcc} onChange={edit(setBcc)} text={typing.bcc} onText={type("bcc")} known={known} phone={phone} />
         </>}
-        <div className="flex min-h-[52px] items-center gap-3 border-b focus-within:border-ring"><label htmlFor="mail-subject" className="w-14 shrink-0 text-[15px] text-muted-foreground">{c("subject")}</label>
+        {phone && from && <div className="flex min-h-14 shrink-0 items-center gap-2 border-b text-[15px]" data-testid="compose-from"><span className="shrink-0 text-muted-foreground after:content-[':']">{c("from")}</span><span className="min-w-0 truncate">{from}</span></div>}
+        <div className={cn("flex shrink-0 items-center border-b focus-within:border-ring", phone ? "min-h-14 gap-2" : "min-h-[52px] gap-3")}><label htmlFor="mail-subject" className={cn("shrink-0 text-[15px] text-muted-foreground", phone ? "after:content-[':']" : "w-14")}>{c("subject")}</label>
           <Input id="mail-subject" type="text" maxLength={500} value={subject} onChange={(event) => edit(setSubject)(event.target.value)} className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" /></div>
-        <div className="py-2"><RichTextEditor value={doc} label={c("body")} autoFocus={answering} onChange={edit(setDoc)} toolbarSlot={toolbar} tools={tools} /></div>
+        <div className={cn("py-2", phone && "flex flex-1 flex-col [&_.tiptap]:flex-1 [&>div:first-of-type]:flex [&>div:first-of-type]:flex-1 [&>div:first-of-type]:flex-col")}><RichTextEditor value={doc} label={c("body")} autoFocus={answering} onChange={edit(setDoc)} toolbarSlot={toolbar} tools={tools} leadingTools={phone ? clip : undefined} /></div>
         {files.length > 0 && <ul className="flex flex-col gap-2 pb-3" aria-label={t("thread.attachments")}>{files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-3 rounded-[15px] bg-muted py-1 ps-3 pe-1" data-testid="compose-attachment">
           <FileKind name={file.name} mimeType={"mimeType" in file.value ? file.value.mimeType : ""} className="size-10 rounded-[9px]" />
           <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{file.name}</span>{file.size > 0 && <span className="block text-[13px] text-muted-foreground">{fileSize(file.size)}</span>}</span>
@@ -237,13 +247,15 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
       </div>
     </div>
     <input ref={picker} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="attach-input" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
-    <footer className="shrink-0 space-y-2 px-3.5 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:px-6" inert={locked}>
-      {notices}
-      {sendOff}
-      {saved}
-      <div data-density="comfortable" className="flex items-center gap-3">
+    <footer className={cn("shrink-0", phone ? "pb-[env(safe-area-inset-bottom)]" : "space-y-2 px-3.5 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:px-6")} inert={locked}>
+      <div className={phone ? "space-y-1 px-4 pb-1 empty:hidden" : "contents"}>
+        {notices}
+        {sendOff}
+        {saved}
+      </div>
+      <div data-density="comfortable" className={cn("flex items-center gap-3", phone && "border-t bg-background px-2 py-1")}>
         {!phone && sendButton}
-        <div ref={setToolbar} className="flex min-h-[52px] flex-1 items-center justify-center rounded-full border bg-card px-2 shadow-soft lg:flex-none" />
+        <div ref={setToolbar} className={cn("flex flex-1 items-center justify-center", phone ? "min-h-11 [&>[role=toolbar]]:w-full" : "min-h-[52px] rounded-full border bg-card px-2 shadow-soft lg:flex-none")} />
       </div>
     </footer>
     {discardDialog}

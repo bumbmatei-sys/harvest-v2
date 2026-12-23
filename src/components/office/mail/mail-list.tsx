@@ -25,9 +25,9 @@ type Props = {
 };
 
 /** All, Unread, Starred and With files, asked of the mailbox (never filtered from the page shown). */
-export function MailFilters({ filter, onFilter, className, unreadCount }: { filter: Filter; onFilter: (value: Filter) => void; className?: string; unreadCount?: number }) {
+export function MailFilters({ filter, onFilter, className, unreadCount, ids = ["all", "unread", "starred", "files"] }: { filter: Filter; onFilter: (value: Filter) => void; className?: string; unreadCount?: number; ids?: readonly Filter[] }) {
   const t = useTranslations("OfficeMail.list");
-  return <ChipRow label={t("show")} labelHidden className={className} chips={(["all", "unread", "starred", "files"] as const).map((id) => ({ id,
+  return <ChipRow label={t("show")} labelHidden className={className} chips={ids.map((id) => ({ id,
     label: id === "unread" && unreadCount ? `${t("show_unread")} ${unreadCount}` : t(`show_${id}`),
     active: filter === id, onSelect: () => onFilter(id) }))} />;
 }

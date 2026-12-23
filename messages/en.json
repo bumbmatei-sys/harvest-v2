@@ -8498,6 +8498,8 @@
       "archive": "Archive",
       "archived": "Archived",
       "trashed": "Moved to trash",
+      "movedSpam": "Moved to spam",
+      "movedInbox": "Moved to inbox",
       "attachment": "Has attachment",
       "filters": "Folders",
       "phoneCount": "· {more, select, more {{count}+ conversations} other {{count, plural, one {# conversation} other {# conversations}}}}",
@@ -8506,6 +8508,7 @@
     "search": {
       "label": "Search email",
       "placeholder": "Search email",
+      "back": "Back to the list",
       "clear": "Clear"
     },
     "thread": {
@@ -8538,6 +8541,12 @@
       "details": "Details",
       "date": "Date",
       "replyTo": "Reply to {name}…",
+      "messageCount": "{count, plural, one {# message} other {# messages}}",
+      "toLabel": "To: {people}",
+      "toMe": "me",
+      "messageActions": "Message options",
+      "toInbox": "Move to inbox",
+      "toSpam": "Move to spam",
       "toLine": "To {people}",
       "cc": "Cc",
       "quoted": "Show quoted text",
@@ -8568,6 +8577,7 @@
       "replyTitle": "Reply",
       "replyAllTitle": "Reply all",
       "forwardTitle": "Forward",
+      "from": "From",
       "cc": "Cc",
       "bcc": "Bcc",
       "showCcBcc": "Cc, Bcc",

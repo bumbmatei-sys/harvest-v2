@@ -16,11 +16,13 @@ type ContactRow = { name?: string; identifiers?: { kind: string; value: string }
  * One address line (To, Cc or Bcc): chosen addresses as chips, and suggestions from the addresses already in this conversation and from People. People are
  * searched with the CRM's own list endpoint, so only someone who may read People is offered anyone from it.
  */
-export function RecipientField({ tenantId, field, label, values, onChange, text, onText, known, inputRef, trailing }: {
+export function RecipientField({ tenantId, field, label, values, onChange, text, onText, known, inputRef, trailing, phone = false }: {
   tenantId: string; field: "to" | "cc" | "bcc"; label: string; values: string[]; onChange: (values: string[]) => void; known: Person[];
   /** The half-typed address, held by the composer so it counts as unsaved text. */
   text: string; onText: (text: string) => void;
   inputRef?: React.Ref<HTMLInputElement>; trailing?: React.ReactNode;
+  /** Phones: a taller row whose value follows its label directly. */
+  phone?: boolean;
 }) {
   const t = useTranslations("OfficeMail.compose");
   const id = useId();
@@ -50,8 +52,8 @@ export function RecipientField({ tenantId, field, label, values, onChange, text,
     .slice(0, 6);
 
   return <div className="border-b focus-within:border-ring">
-    <div className="flex min-h-12 items-center gap-2">
-      <label htmlFor={id} className="w-9 shrink-0 self-start pt-3.5 text-sm text-muted-foreground">{label}</label>
+    <div className={cn("flex items-center gap-2", phone ? "min-h-[55px]" : "min-h-12")}>
+      <label htmlFor={id} className={cn("shrink-0 self-start text-muted-foreground", phone ? "pt-[17px] text-[15px] after:content-[':']" : "w-9 pt-3.5 text-sm")}>{label}</label>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-1" onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.querySelector("input")?.focus(); }}>
         {values.map((value) => { const name = known.find((person) => person.name && person.address.toLowerCase() === value.toLowerCase())?.name ?? names[value]; return <span key={value} title={value}
           className={cn("inline-flex max-w-full items-center gap-1 rounded-full bg-muted ps-1 text-sm font-medium", !validEmail(value) && "border border-destructive text-destructive")} data-testid="recipient" data-address={value}>
