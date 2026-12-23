@@ -13,7 +13,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const isoDay = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -26,7 +26,7 @@ type Draft = Pick<LedgerFilters, "from" | "to" | "category" | "campaignId">;
 export function LedgerFilterButton({ filters, categories, campaigns, onChange }: {
   filters: LedgerFilters; categories: readonly string[]; campaigns: readonly { id: string; name: string }[]; onChange: (next: Draft) => void;
 }) {
-  const t = useTranslations("Ledger"), desktop = useMediaQuery("(min-width: 1024px)");
+  const t = useTranslations("Ledger"), shell = useTranslations("ComponentsAppShell"), desktop = useMediaQuery("(min-width: 1024px)");
   const [open, setOpen] = useState(false), [draft, setDraft] = useState<Draft>(filters);
   const openChange = (next: boolean) => { if (next) setDraft({ from: filters.from, to: filters.to, category: filters.category, campaignId: filters.campaignId }); setOpen(next); };
   const apply = () => { setOpen(false); onChange(draft); };
@@ -49,14 +49,13 @@ export function LedgerFilterButton({ filters, categories, campaigns, onChange }:
       {done}
     </PopoverContent>
   </Popover>;
-  return <Sheet open={open} onOpenChange={openChange}>
-    <SheetTrigger asChild>{trigger}</SheetTrigger>
-    <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-[25px]" aria-describedby={undefined} data-ledger-filter-sheet="">
-      <SheetHeader><SheetTitle className="text-[17px]">{t("filters")}</SheetTitle></SheetHeader>
-      <div className="px-4">{fields}</div>
-      <div className="p-4 pt-0">{done}</div>
-    </SheetContent>
-  </Sheet>;
+  return <PhoneSheet open={open} onOpenChange={openChange}>
+    <PhoneSheetTrigger asChild>{trigger}</PhoneSheetTrigger>
+    <PhoneSheetContent title={t("filters")} closeLabel={shell("phoneBack")} data-ledger-filter-sheet="">
+      {fields}
+      <div className="pt-4">{done}</div>
+    </PhoneSheetContent>
+  </PhoneSheet>;
 }
 
 function FilterFields({ draft, setDraft, categories, campaigns }: { draft: Draft; setDraft: (next: Draft) => void; categories: readonly string[]; campaigns: readonly { id: string; name: string }[] }) {

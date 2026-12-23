@@ -1,11 +1,11 @@
 "use client";
+import { ChipRow } from "@/components/discover/discover-chips";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Columns3, List, Search, X } from "lucide-react";
 import { dealQueryParams, dealSorts, type DealQuery } from "@/lib/crm-deals";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
@@ -31,10 +31,10 @@ export function DealToolbar({ query, stages, members }: { query: DealQuery; stag
   // Phone list (prototype): stage chips and a filter sheet instead of the toolbar row.
   return <><DealPhoneFilters query={query} stages={stages} members={members} navigate={navigate} />
   <div className="flex flex-wrap items-center gap-2 phone-list:hidden" aria-busy={pending}>
-    <ButtonGroup aria-label={t("viewMode")}>
-      <Button size="sm" variant={query.mode === "board" ? "secondary" : "outline"} className="h-9" aria-pressed={query.mode === "board"} onClick={() => navigate({ mode: "board" })}><Columns3 aria-hidden="true" />{t("boardMode")}</Button>
-      <Button size="sm" variant={query.mode === "list" ? "secondary" : "outline"} className="h-9" aria-pressed={query.mode === "list"} onClick={() => navigate({ mode: "list" })}><List aria-hidden="true" />{t("listMode")}</Button>
-    </ButtonGroup>
+    <ChipRow label={t("viewMode")} labelHidden className="mx-0 px-0" chips={[
+      { id: "board", label: t("boardMode"), icon: Columns3, active: query.mode === "board", onSelect: () => navigate({ mode: "board" }) },
+      { id: "list", label: t("listMode"), icon: List, active: query.mode === "list", onSelect: () => navigate({ mode: "list" }) },
+    ]} />
     <form role="search" className="min-w-0 flex-1 basis-52" onSubmit={(event) => { event.preventDefault(); navigate({ q: text.trim() }); }}>
       <InputGroup className="h-9 border-transparent bg-muted">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>

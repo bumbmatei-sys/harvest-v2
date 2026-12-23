@@ -94,7 +94,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   // Phone (below 1024px): Share opens the chooser and then the full-height share sheet; Comments opens full screen.
   const [share, setShare] = useState<{ scope: ShareScope; tab: ShareTab } | null>(null), [commentsOpen, setCommentsOpen] = useState(false);
   const editable = rights.write && !locked, resolved = resolvePageStyle(style);
-  const pendingStyle = useRef<PageStyle | null>(null);
+  const pendingStyle = useRef<PageStyle | null>(null), pendingIcon = useRef<{ value: string | null } | null>(null);
   const version = useRef(page.version), savedTitle = useRef(page.title), savedSubtitle = useRef(page.subtitle), edits = useRef(0), savedEdits = useRef(0), titleRef = useRef(page.title), subtitleRef = useRef(page.subtitle);
   const conflict = useRef(false), titleInput = useRef<HTMLTextAreaElement>(null), filePicker = useRef<HTMLInputElement>(null);
   const growTitle = useAutoGrow(title);
@@ -117,7 +117,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
 
   const fieldsToSave = useCallback((fallbackContent?: DocContent) => pendingPageFields({
     edits: edits.current, savedEdits: savedEdits.current, title: titleRef.current, savedTitle: savedTitle.current,
-    subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: pendingStyle.current,
+    subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: pendingStyle.current, icon: pendingIcon.current,
     getContent: () => surface.current?.getContent() ?? fallbackContent,
   }), []);
 
@@ -125,7 +125,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     if (!rights.write || locked || conflict.current) return !conflict.current;
     const fields = fieldsToSave();
     if (!fields) { setSave("saved"); setError(""); return true; }
-    const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
+    const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
     setSave("saving");
     const result = await patch(fields);
     if (!result.ok) {
@@ -136,6 +136,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     }
     savedEdits.current = sentEdits;
     if (pendingStyle.current === sentStyle) pendingStyle.current = null;
+    if (pendingIcon.current === sentIcon) pendingIcon.current = null;
     savedSubtitle.current = sentSubtitle;
     if (savedTitle.current !== sentTitle) { savedTitle.current = sentTitle; router.refresh(); }
     setSave(fieldsToSave() ? "unsaved" : "saved");
@@ -154,7 +155,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       const write = async (overtakes: 0 | 1) => {
         const fields = fieldsToSave(content);
         if (!fields || conflict.current) return;
-        const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
+        const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
         const body = JSON.stringify({ version: version.current, ...(overtakes ? { overtakes } : {}), ...fields }), release = reserveKeepalive(body);
         try {
           const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body, ...(release ? { keepalive: true } : {}) });
@@ -164,6 +165,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
             savedTitle.current = sentTitle;
             savedSubtitle.current = sentSubtitle;
             if (pendingStyle.current === sentStyle) pendingStyle.current = null;
+            if (pendingIcon.current === sentIcon) pendingIcon.current = null;
           }
         } catch { /* The page may have closed before the request could finish. */ }
         finally { release?.(); }
@@ -188,6 +190,12 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   async function changeStyle(next: PageStyle) {
     setStyle(next); pendingStyle.current = next;
     await flush();
+  }
+  /** Held like a style change, so one picked just before leaving goes with the exit save. */
+  async function changeIcon(next: string | null) {
+    setIcon(next); pendingIcon.current = { value: next };
+    await flush();
+    router.refresh();
   }
   async function setProtection(on: boolean) {
     await flush();
@@ -383,8 +391,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
           <div className="flex items-start gap-3">
             {resolved.header.icon && (editable
               ? <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" className="size-12 shrink-0 text-3xl max-lg:hidden" aria-label={t("pageIcon")}>{icon ?? <FileText className="size-7 text-muted-foreground" aria-hidden="true" />}</Button></PopoverTrigger>
-                <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={async () => { setIcon(e); await serialize(() => patch({ icon: e })); router.refresh(); }}>{e}</button>)}</div>
-                  {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={async () => { setIcon(null); await serialize(() => patch({ icon: null })); router.refresh(); }}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
+                <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={() => void changeIcon(e)}>{e}</button>)}</div>
+                  {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={() => void changeIcon(null)}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
               : icon ? <span className="text-3xl max-lg:hidden" aria-hidden="true">{icon}</span> : null)}
             <textarea ref={titleField} rows={1} aria-label={t("pageTitleField")} placeholder={t("untitled")} value={title} maxLength={200} readOnly={!editable} data-docs-title
               className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-3xl font-bold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0 sm:text-4xl"

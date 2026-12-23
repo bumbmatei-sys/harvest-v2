@@ -11,12 +11,12 @@ const ministry = {
   projects: ["campaigns"], tasks: ["tasks"], calendar: ["calendar"],
   finance: ["ledger", "ledgerBudget"],
   giving: ["fundraising", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"],
-  social: ["socialPublish", "planner", "ads", "autoDm"],
+  social: ["socialPublish", "planner", "ads", "autoDm", "content"],
   newsletter: ["newsletterCampaigns", "newsletterSender", "newsletterAutomations"],
   forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"], readingPlans: ["readingPlans"],
-  store: ["storeDashboard", "products", "storeAccess"], events: ["events"],
+  store: ["products", "storeDashboard", "storeAccess"], events: ["events"],
   docs: ["documents"], files: ["files", "browser"],
-  website: ["churchProfile", "articles", "discover"], page: ["linkInBio", "publishPages"],
+  website: ["websiteHub", "churchProfile", "articles", "discover"], page: ["linkInBio", "publishPages"],
   reports: ["crmReports", "socialDashboard", "socialAnalytics", "newsletterDashboard", "newsletterAnalytics", "storeAnalytics"],
 };
 const personal = {

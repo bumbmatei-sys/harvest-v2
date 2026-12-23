@@ -4,20 +4,23 @@ import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { FileText, FolderOpen, Home, RotateCw, Search, TriangleAlert } from "lucide-react";
+import { Cable, FileText, FolderOpen, Home, LayoutGrid, List, RotateCw, Search, TriangleAlert, X, Upload } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/empty-state";
 import { SourceLogo } from "@/components/office/provider-logo";
 import { FolderCards, type FolderCard } from "@/components/files/folder-cards";
-import { FilesTable } from "@/components/files/files-table";
+import { FilesTable, useFilesPhoneView } from "@/components/files/files-table";
 import { SourceFilter } from "@/components/files/source-filter";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { useToolChips } from "@/components/phone-nav/tool-chips";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { SourcesDialog } from "@/components/files/sources-dialog";
 import { StorageOverview } from "@/components/files/storage-overview";
@@ -74,6 +77,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
   const shownDrives = shown.filter((source) => source.kind !== "harvest");
   const explorer = nav !== null || search !== "" || browseAll;
 
+  const [uploadOpen, setUploadOpen] = useState(false);
   const harvestFiles = useMemo<HarvestFile[]>(() => files.map((file) => ({ ...file, canConfirm: file.canConfirm && canUpload })), [files, canUpload]);
   const harvestEntries = useMemo(() => harvestFiles.map((file) => harvestEntry(file)), [harvestFiles]);
 
@@ -140,6 +144,15 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
 
   // The unified phone drops the "only ready files can be downloaded" line (the status column says it); the 25-file cap note stays, it is a constraint.
   const unifiedPhone = useUnifiedPhone();
+  const [phoneView, setPhoneView] = useFilesPhoneView();
+  // Below 1024px (where the table becomes rows); the desktop keeps the folder cards, table and storage card.
+  const flatPhone = useIsMobile() && unifiedPhone;
+  // All and Recent (no file carries a star); the connected sources open from •••. Storage use is in Settings, Plan and usage.
+  const [phoneChip, setPhoneChip] = useState<"all" | "recent">("all"), [sourcesOpen, setSourcesOpen] = useState(false);
+  const tool = useToolChips<never>({ view: phoneChip, onView: (next) => { if (next !== "favorites") { setPhoneChip(next); home(); } }, filters: [], filter: null, onFilter: () => {} });
+  const allFiles = orderRecent([...(harvestShown ? harvestEntries : []), ...shownDrives.flatMap(providerEntries)], sources);
+  // The unified phone draws one flat list (the reference's Files screen): no card frame around it.
+  const flatCard = flatPhone ? "gap-0 rounded-none border-0 bg-transparent py-0 shadow-none!" : "gap-0 py-0";
   const harvestNote = harvestShown && harvestFiles.length > 0 ? (harvestFiles.length >= HARVEST_LIMIT ? t("latest", { count: HARVEST_LIMIT }) : t("readyOnly")) : undefined;
   const sourceAlerts = activeDrives.map((source) => {
     const listing = listings[source.id];
@@ -158,7 +171,8 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
     </div>;
   });
 
-  const noneYet = <EmptyState icon={FileText} size="compact" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")} />;
+  const noneYet = <EmptyState icon={FileText} size="compact" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
+    action={canUpload ? <Button type="button" className="min-h-11 lg:hidden" onClick={() => setUploadOpen(true)}><Upload aria-hidden="true" />{t("upload.open")}</Button> : undefined} />;
   const tableProps = { marked, busyId, onOpenFolder: openFolder, onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void harvestAction(entry, action), onPreview: (entry: FileEntry) => void preview(entry) };
 
   // Breadcrumbs: Files, then (with marks) the source, then the folder path or the current search.
@@ -178,21 +192,27 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       <div data-list-actions {...phoneListSlot("actions")} className="flex flex-wrap items-center gap-2 phone-list:flex-nowrap phone-list:gap-1">
-        {officeEnabled && overview && <SourcesDialog api={api} connections={connections} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} onChanged={() => void refreshOverview()} />}
-        <UploadDialog tenantId={tenantId} canUpload={canUpload} />
+        {officeEnabled && overview && <SourcesDialog api={api} connections={connections} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} onChanged={() => void refreshOverview()} open={sourcesOpen} onOpenChange={setSourcesOpen} hideTrigger={flatPhone} />}
+        <UploadDialog tenantId={tenantId} canUpload={canUpload} open={uploadOpen} onOpenChange={setUploadOpen} />
+        <PhoneMoreSheet pin="files" title={t("title")} actions={[
+          { id: "sources", label: t("sources.open"), icon: Cable, hidden: !(flatPhone && officeEnabled && overview), onSelect: () => setSourcesOpen(true) },
+          { id: "list", label: t("detail.list"), icon: List, checked: phoneView === "list", hidden: !flatPhone, onSelect: () => setPhoneView("list") },
+          { id: "grid", label: t("detail.grid"), icon: LayoutGrid, checked: phoneView === "grid", hidden: !flatPhone, onSelect: () => setPhoneView("grid") }]} />
       </div>
     </div>
 
     <div {...phoneListFlat} className="flex flex-wrap items-center gap-3">
       <div {...phoneListSlot("lead")} className="relative min-w-0 flex-1 sm:max-w-sm">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={300} aria-label={t("search")} placeholder={t("searchPlaceholder")} className="h-11 ps-9 lg:h-9" data-testid="files-search" />
+        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={300} aria-label={t("search")} placeholder={unifiedPhone ? t("phoneSearch") : t("searchPlaceholder")} className="h-11 ps-10 lg:h-9 lg:ps-9" data-testid="files-search" />
       </div>
-      <div {...phoneListSlot("chips")} className="hidden phone-list:block"><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={[
+      <div {...phoneListSlot("chips")} className="hidden phone-list:block"><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={flatPhone ? [...tool.chips, ...(nav ? [{ id: "folder", label: nav.path.at(-1)?.name ?? nav.source.name, icon: X, active: true, removable: true, testId: "tool-filter",
+        // One level up from a nested folder, else back to the list.
+        onSelect: () => nav.path.length > 1 ? setNav({ source: nav.source, path: nav.path.slice(0, -1) }) : home() }] : [])] : [
         { id: "home", label: t("recent"), active: !explorer, onSelect: home },
         { id: "all", label: t("allFiles"), active: explorer && !nav && !search, onSelect: () => { setNav(null); setQuery(""); setBrowseAll(true); } }]} /></div>
       {drives.length > 0 && <div {...phoneListSlot("filters")}><SourceFilter sources={sources} selection={selection} onToggle={toggle} onAll={() => { setSelection(none); home(); }} /></div>}
-      <p data-phone-count {...phoneListSlot("count")} className="hidden text-muted-foreground phone-list:block">{t("phoneCount", { count: explorer ? explorerEntries.length : harvestFiles.length })}</p>
+      <p data-phone-count {...phoneListSlot("count")} className="hidden text-muted-foreground phone-list:block"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: explorer ? explorerEntries.length : harvestFiles.length })}</span></p>
     </div>
 
     {unhealthy.length > 0 && <Alert variant="attention" role="status" data-testid="source-attention"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("sourceAttention")}</AlertDescription></Alert>}
@@ -201,12 +221,12 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
     {partial && <Alert role="status" data-testid="partial-notice"><AlertDescription>{t("partial")}</AlertDescription></Alert>}
 
     {explorer
-      ? <Card className="gap-0 py-0" data-testid="files-explorer">
-        <CardHeader className="border-b py-4"><Breadcrumb aria-label={t("location")}><BreadcrumbList>
+      ? <Card className={flatCard} data-testid="files-explorer">
+        {!flatPhone && <CardHeader className="border-b py-4"><Breadcrumb aria-label={t("location")}><BreadcrumbList>
           <BreadcrumbItem><BreadcrumbLink asChild><button type="button" onClick={home} className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 lg:min-h-8" data-testid="crumb-root"><Home className="size-4" aria-hidden="true" />{t("title")}</button></BreadcrumbLink></BreadcrumbItem>
           {crumbs.map((crumb) => <Fragment key={crumb.key}><BreadcrumbSeparator />
             <BreadcrumbItem>{crumb.onSelect ? <BreadcrumbLink asChild><button type="button" onClick={crumb.onSelect} className="inline-flex min-h-11 items-center rounded-md px-1 lg:min-h-8">{crumb.label}</button></BreadcrumbLink> : <BreadcrumbPage>{crumb.label}</BreadcrumbPage>}</BreadcrumbItem></Fragment>)}
-        </BreadcrumbList></Breadcrumb></CardHeader>
+        </BreadcrumbList></Breadcrumb></CardHeader>}
         <CardContent className="p-0">
           <FilesTable {...tableProps} entries={explorerEntries} label={t("listLabel")} note={unifiedPhone && harvestFiles.length < HARVEST_LIMIT ? undefined : harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && explorerEntries.length === 0 ? "loading" : "ready"}
             empty={<EmptyState icon={FolderOpen} size="compact" title={search ? t("noMatches") : t("emptyFolder")} />} pagination={<>{moreButtons}</>} />
@@ -214,14 +234,16 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
       </Card>
       : <>
         {listingBusy && homeFolders.length === 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3].map((index) => <Skeleton key={index} className="h-20 rounded-xl" />)}</div>}
-        {homeFolders.length > 0 && <section aria-label={t("folders")}><FolderCards folders={homeFolders} marked={marked} onOpen={openFolder} /></section>}
-        <Card className="gap-0 py-0" data-testid="recent-files">
-          <CardHeader className="border-b py-4"><CardTitle><h2>{t("recent")}</h2></CardTitle><CardAction><Button type="button" variant="outline" size="responsive" onClick={() => setBrowseAll(true)} data-testid="view-all">{t("viewAll")}</Button></CardAction></CardHeader>
+        {!flatPhone && homeFolders.length > 0 && <section aria-label={t("folders")}><FolderCards folders={homeFolders} marked={marked} onOpen={openFolder} /></section>}
+        <Card className={flatCard} data-testid="recent-files">
+          {flatPhone ? <h2 className="sr-only">{t("recent")}</h2> : <CardHeader className="border-b py-4"><CardTitle><h2>{t("recent")}</h2></CardTitle><CardAction><Button type="button" variant="outline" size="responsive" onClick={() => setBrowseAll(true)} data-testid="view-all">{t("viewAll")}</Button></CardAction></CardHeader>}
           <CardContent className="p-0">
-            <FilesTable {...tableProps} entries={recent} label={t("recent")} note={unifiedPhone && harvestFiles.length < HARVEST_LIMIT ? undefined : harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && recent.length === 0 ? "loading" : "ready"} empty={noneYet} />
+            <FilesTable {...tableProps} entries={flatPhone && phoneChip === "all" ? [...homeFolders, ...allFiles] : recent} label={t("recent")} note={unifiedPhone && harvestFiles.length < HARVEST_LIMIT ? undefined : harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && recent.length === 0 ? "loading" : "ready"} empty={noneYet}
+              // The phone's All list is the only way to a drive's later pages, as the explorer is on the desktop.
+              pagination={flatPhone && phoneChip === "all" ? <>{moreButtons}</> : undefined} />
           </CardContent>
         </Card>
-        {harvestShown && <StorageOverview files={harvestFiles} limit={HARVEST_LIMIT} />}
+        {!flatPhone && harvestShown && <StorageOverview files={harvestFiles} limit={HARVEST_LIMIT} />}
       </>}
   </PhoneListHead>;
 }

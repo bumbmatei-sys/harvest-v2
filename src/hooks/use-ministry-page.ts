@@ -41,7 +41,7 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     const sending = sendableDraft(draft, read);
     if (pageIssues(sending, versionRef.current).length) return true; // nothing sendable yet; the screen says it is not saved
     const unchanged = owner ? undefined : toDraft(read);
-    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(sending, versionRef.current, unchanged) });
+    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(sending, versionRef.current, unchanged), keepalive: true });
     if (!result.ok) {
       if (result.status === 409) setState((current) => current.status === "ready" ? { ...current, conflict: true } : current);
       return false;

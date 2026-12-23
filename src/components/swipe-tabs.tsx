@@ -44,7 +44,7 @@ export function SwipeTabs({ tabs, value, onValueChange, label, swipe = true, lis
   }, [index, ids]);
 
   return <Tabs value={tabs[index]?.id} onValueChange={onValueChange} className={cn("gap-4", className)}>
-    <TabsList variant="line" className={cn("w-full justify-start border-b", listClassName)} aria-label={label}>
+    <TabsList className={cn("w-full justify-start", listClassName)} aria-label={label}>
       {tabs.map((tab) => <TabsTrigger key={tab.id} value={tab.id} className="min-w-11">{tab.label}</TabsTrigger>)}
     </TabsList>
     <div ref={viewport} className="overflow-hidden motion-safe:transition-[height] motion-safe:duration-200" style={height === undefined ? undefined : { height }} data-swipe-tabs>

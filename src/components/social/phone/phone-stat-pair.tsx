@@ -43,7 +43,8 @@ export function PhoneStatPair({ stats, format: pairFormat, periodLabel }: { stat
                 </span>
               </dd>
               </dl>
-              <StatSparkline points={stat.points.map((point) => ({ key: point.day, value: point.value }))} label={stat.label} color={stat.color} />
+              {/* The chart code loads after the card: hold its height so nothing below moves. */}
+              <div className="min-h-12"><StatSparkline points={stat.points.map((point) => ({ key: point.day, value: point.value }))} label={stat.label} color={stat.color} /></div>
             </CardContent>
           </Card>
         );

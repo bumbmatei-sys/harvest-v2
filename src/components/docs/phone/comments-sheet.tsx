@@ -56,9 +56,9 @@ export function CommentsSheet({ open, onOpenChange, tenantId, docId, pageId, use
         <Button type="button" size="icon" className="ms-auto size-11 shrink-0 rounded-full" aria-label={t("sendComment")} disabled={!text.trim() || busy} onClick={() => void send()}><Send aria-hidden="true" /></Button>
       </div>
     </div>;
-  return <PhoneDrawer open={open} onOpenChange={(o) => { if (!o) stop(); onOpenChange(o); }} title={t("comments")} size="full" footer={footer} data-docs-comments-sheet="">
+  return <PhoneDrawer open={open} onOpenChange={(o) => { if (!o) stop(); onOpenChange(o); }} title={t("comments")} size="full" busy={busy} dirty={Boolean(text.trim()) || Boolean(assignee)} footer={footer} data-docs-comments-sheet="">
     <Tabs value={tab} onValueChange={(v) => setTab(v as CommentTab)} className="px-4">
-      <TabsList variant="line" className="w-full justify-start [&_[role=tab]]:min-h-11">
+      <TabsList className="w-full justify-start [&_[role=tab]]:min-h-11">
         <TabsTrigger value="open" aria-controls={undefined}>{t("tabOpen")}</TabsTrigger>
         <TabsTrigger value="assigned" aria-controls={undefined}>{t("tabAssigned")}</TabsTrigger>
         <TabsTrigger value="resolved" aria-controls={undefined}>{t("tabResolved")}</TabsTrigger>

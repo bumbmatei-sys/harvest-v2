@@ -43,7 +43,7 @@ export default async function PublishPagesPage({ params }: { params: Promise<{ t
     ...(blogEnabled() && can(workspace.role, "blog:manage") ? [{ id: "articles", icon: Newspaper, title: t("articles"), href: `${root}/blog` }] : []),
   ];
   return <div className="mx-auto w-full min-w-0 max-w-2xl" data-publish-pages="">
-    <h1 className="sr-only">{t("title")}</h1>
+    <h1 className="text-page-title mb-6 font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
     <ul className="m-0 flex list-none flex-col gap-3 p-0">{rows.map((row) => <li key={row.id}><Item variant="outline" asChild className="min-h-16 bg-card shadow-soft">
       <Link href={row.href} prefetch={false} data-publish-page={row.id}>
         <ItemMedia variant="icon"><row.icon aria-hidden="true" /></ItemMedia>

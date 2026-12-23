@@ -53,7 +53,7 @@ export function ProjectOverview({ tiles: figures, events, milestones, descriptio
     </CardContent></Card>
 
     <Sheet open={open} onOpenChange={(next) => { if (!next) setSheet(null); }}>
-      <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
+      <SheetContent fit side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
         {sheet === "events" && <>
           <SheetHeader><SheetTitle>{t("eventsSheet")}</SheetTitle><SheetDescription className="sr-only">{t("eventsSheet")}</SheetDescription></SheetHeader>
           <div className="space-y-1 px-4">{events?.length ? <ItemGroup>{events.map((event) => <div key={event.id} role="listitem"><Item size="sm"><ItemContent>

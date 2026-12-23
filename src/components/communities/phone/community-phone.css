@@ -153,8 +153,6 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-search { display: flex; gap: 8px; align-items: center; background: var(--cp-card); border: 1px solid var(--cp-search-line); border-radius: 13px; padding: 0 13px; margin: 15px 0; color: var(--cp-search-fg); }
 .cp-search .cp-field { min-height: 44px; outline: none !important; border: 0; padding: 12px 0; color: var(--cp-ink); box-shadow: none; background: transparent; }
 .cp-search .cp-svg { width: 18px; }
-.cp-switch { width: 43px; height: 25px; border-radius: 18px; background: var(--cp-switch); padding: 3px; justify-content: flex-start; flex-shrink: 0; }
-.cp-switch.cp-on { background: var(--cp-blue); justify-content: flex-end; }
 .cp-toast { position: fixed; bottom: 95px; left: 50%; transform: translateX(-50%); border-radius: 14px; background: var(--cp-toast); color: var(--cp-toast-fg); padding: 13px 17px; font-size: 13px; z-index: 70; width: max-content; max-width: 90%; text-align: center; }
 .cp-empty { text-align: center; padding: 32px 16px; color: var(--cp-muted); }
 .cp-empty .cp-svg { width: 31px; height: 31px; margin-bottom: 12px; }
@@ -188,7 +186,10 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 /* 44px tap areas: the mockup's compact controls keep their drawn layout; the control itself is 44px tall and its negative margin gives the space back, so nothing moves (the shared touch-target rule). */
 .cp-icon { width: 44px; height: 44px; margin: -4px -5px; }
 .cp-topTabs .cp-btn { height: 44px; margin-block: -1px; min-width: 44px; }
-.cp-chip, .cp-chip.cp-active { height: 44px; box-sizing: border-box; border-block: 5.5px solid transparent; background-clip: padding-box; }
+/* The same chip as FilterChip (discover-chips.tsx): a 32px pill with 12px text and a hairline border inside a 44px tap area. */
+.cp-chip, .cp-chip.cp-active { height: 44px; box-sizing: border-box; border-block: 6px solid transparent; border-radius: 16px / 22px; background-clip: padding-box; padding-inline: 11px; font-size: 12px; }
+.cp-chip { background-color: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.cp-chip.cp-active { background-color: color-mix(in srgb, var(--foreground) 10%, transparent); box-shadow: inset 0 0 0 1px var(--border); }
 .cp-scroll { margin-block: 11.5px; }
 .cp-primary, .cp-secondary { min-height: 44px; margin-block: -2.5px; }
 .cp-primary { box-sizing: border-box; border-block: 2.5px solid transparent; background-clip: padding-box; }
@@ -197,8 +198,6 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-link { min-height: 44px; margin-block: -12px; }
 .cp-tap { min-height: 44px; margin-block: -8px; }
 .cp-postfoot .cp-tap { margin-block: -13px; }
-.cp-switch { position: relative; }
-.cp-switch::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }
 @media (min-width: 1024px) { .cp-nav { display: none; } }
 
 /* Chat rooms (channels and private messages): the existing panes take the mockup's look on phones through data attributes. */

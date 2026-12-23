@@ -88,6 +88,7 @@ describe("pending page fields (the save and the page-leave flush)", () => {
   });
   it("carries a style change on its own, so a toggle followed by an immediate reload is sent", () => {
     expect(pendingPageFields({ ...base, style: { font: "serif" } })).toEqual({ style: { font: "serif" } });
+    expect(pendingPageFields({ ...base, icon: { value: null } })).toEqual({ icon: null });
   });
   it("carries text, title and style together", () => {
     expect(pendingPageFields({ ...base, edits: 4, title: "New", style: { width: "wide" }, getContent: () => ({ type: "doc" }) }))
