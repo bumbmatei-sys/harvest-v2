@@ -3,7 +3,8 @@
 import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, MailCheck, MailOpen, MoreHorizontal, Reply, ShieldAlert, Star } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -121,8 +122,8 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
 }
 
 function MessageCard({ message }: { message: Message }) {
-  const th = useTranslations("OfficeMail.thread"), format = useFormatter();
-  const when = message.date && Number.isFinite(Date.parse(message.date)) ? format.dateTime(new Date(message.date), { dateStyle: "medium", timeStyle: "short" }) : null;
+  const th = useTranslations("OfficeMail.thread"), moment = useMoment();
+  const when = message.date && Number.isFinite(Date.parse(message.date)) ? moment(new Date(message.date), { dateStyle: "medium", timeStyle: "short" }) : null;
   return <article className="rounded-lg border bg-card p-3" data-testid="message">
     <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-sm">
       <dt className="text-muted-foreground">{th("from")}</dt><dd className="min-w-0 break-words font-medium" data-testid="message-from">{message.from}</dd>
@@ -137,8 +138,8 @@ function MessageCard({ message }: { message: Message }) {
 
 /** One message of the full-screen thread on phones (prototype: initials, sender, "To" line with the date, then the text; a rule between messages). */
 function PhoneMessage({ message }: { message: Message }) {
-  const th = useTranslations("OfficeMail.thread"), format = useFormatter();
-  const when = message.date && Number.isFinite(Date.parse(message.date)) ? format.dateTime(new Date(message.date), { dateStyle: "medium", timeStyle: "short" }) : null;
+  const th = useTranslations("OfficeMail.thread"), moment = useMoment();
+  const when = message.date && Number.isFinite(Date.parse(message.date)) ? moment(new Date(message.date), { dateStyle: "medium", timeStyle: "short" }) : null;
   return <article className="py-4" data-testid="message">
     <div className="flex items-start gap-3">
       <Avatar className="size-9" aria-hidden="true"><AvatarFallback className="text-xs">{memberInitials(message.from.replace(/<[^>]*>/, "").trim() || message.from)}</AvatarFallback></Avatar>

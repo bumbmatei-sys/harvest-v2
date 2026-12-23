@@ -2,6 +2,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
+import type { DateTimeFormatOptions } from "next-intl";
+import { takesPlace } from "@/lib/reader-zone";
+import { timeZoneOrDefault } from "@/lib/time-zone";
+import { readerZone } from "@/server/reader-zone";
 import { Eye, MonitorPlay, PanelsTopLeft } from "lucide-react";
 import { getDb } from "@/db/client";
 import { getMinistryConnectLink } from "@/server/connect-ministry";
@@ -47,10 +51,11 @@ export default async function ConnectLinkDetailPage({ params }: { params: Promis
     link.publicTitle ? { key: "checkTitle" as const, state: "pass" as const } : { key: "checkNoTitle" as const, state: "info" as const },
     { key: "checkResponses" as const, state: "info" as const },
   ];
+  const zone = await readerZone();
   const rows: [string, React.ReactNode][] = [
     [t("campaign"), <Link key="campaign" href={root} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline lg:min-h-0">{campaign.name}</Link>],
     [t("form"), link.formVersionId ? (link.formStatus === "retired" ? links("formRetired", { version: link.formVersion ?? 0 }) : links("formLine", { name: link.formName ?? "", version: link.formVersion ?? 0 })) : links("noForm")],
-    [t("expires"), link.expiresAt ? format.dateTime(link.expiresAt, { dateStyle: "medium", timeStyle: "short" }) : t("never")],
+    [t("expires"), link.expiresAt ? format.dateTime(link.expiresAt, takesPlace(link.expiresAt, timeZoneOrDefault(workspace.timeZone), zone) as DateTimeFormatOptions) : t("never")],
   ];
   return <div className="mx-auto w-full max-w-2xl space-y-6" data-connect-link-detail="">
     <h1 className="sr-only">{name}</h1>

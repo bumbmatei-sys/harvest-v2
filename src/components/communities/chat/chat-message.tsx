@@ -3,7 +3,8 @@
 
 import { Ellipsis, MessageSquare, Pin, SmilePlus } from "lucide-react";
 import { useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { ReportDialog } from "@/components/communities/report-dialog";
 import UserAvatar from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +32,7 @@ export function ChatMessageRow({ message, slug, mine, post, mayModerate, restore
   /** Opens the author's profile sheet. */
   onProfile?: (message: ChatMessage) => void;
 }) {
-  const t = useTranslations("CommunityChat"), format = useFormatter();
+  const t = useTranslations("CommunityChat"), moment = useMoment();
   const name = message.authorName?.trim() || t(message.authorId ? "member" : "formerMember"), removed = !!message.deletedAt;
   const canRestore = removed && (mine && message.deletedKind === "author" || restore && message.deletedKind === "host");
   const active = !removed && !message.heldAt;
@@ -46,13 +47,13 @@ export function ChatMessageRow({ message, slug, mine, post, mayModerate, restore
     return <b key={index}>{t("mentionName", { name: person?.name || t("formerMember") })}</b>;
   });
   const [actionsOpen, setActionsOpen] = useState(false);
-  const time = <time dateTime={new Date(message.createdAt).toISOString()}>{format.dateTime(new Date(message.createdAt), { timeStyle: "short" })}</time>;
+  const time = <time dateTime={new Date(message.createdAt).toISOString()}>{moment(new Date(message.createdAt), { timeStyle: "short" })}</time>;
   return <article id={`message-${message.id}`} data-cp-message="" data-cp-mine={mine ? "" : undefined} className={cn("group flex w-full min-w-0 gap-2.5", mine && "flex-row-reverse")}>
     {!mine && (profile
       ? <button type="button" onClick={profile} data-cp-hide="" className="mt-0.5 size-11 shrink-0 self-start rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label={t("profileOf", { name })}><UserAvatar name={name} className="mx-auto" /></button>
       : <span data-cp-hide="" className="mt-0.5 flex size-11 shrink-0 items-start justify-center"><UserAvatar name={name} /></span>)}
     <div className={cn("flex min-w-0 max-w-[min(85%,42rem)] flex-1 flex-col gap-1", mine ? "items-end" : "items-start")}>
-      <small data-cp-meta="" className="hidden"><span>{t("cpMeta", { name: mine ? t("you") : name, time: format.dateTime(new Date(message.createdAt), { timeStyle: "short" }) })}</span>{(active || actions) && <button type="button" data-cp-toggle="" className="hidden" aria-expanded={actionsOpen} aria-label={t("actions")} onClick={() => setActionsOpen(open => !open)}><Ellipsis aria-hidden="true" /></button>}</small>
+      <small data-cp-meta="" className="hidden"><span>{t("cpMeta", { name: mine ? t("you") : name, time: moment(new Date(message.createdAt), { timeStyle: "short" }) })}</span>{(active || actions) && <button type="button" data-cp-toggle="" className="hidden" aria-expanded={actionsOpen} aria-label={t("actions")} onClick={() => setActionsOpen(open => !open)}><Ellipsis aria-hidden="true" /></button>}</small>
       {!mine && <div data-cp-hide="" className="flex flex-wrap items-center gap-x-2 text-xs">
         {profile ? <button type="button" onClick={profile} className="relative font-medium text-foreground hover:underline max-lg:after:absolute max-lg:after:inset-x-0 max-lg:after:-top-4 max-lg:after:-bottom-3 max-lg:after:content-['']">{name}</button> : <span className="font-medium text-foreground">{name}</span>}
       </div>}

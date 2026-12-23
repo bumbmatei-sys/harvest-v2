@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Pin } from "lucide-react";
 import { ChatComposer, emptyChatDraft, type ChatDraft } from "@/components/communities/chat/chat-composer";
 import { LiveMessageNotice, MessageList } from "@/components/communities/chat/message-list";
@@ -33,7 +34,7 @@ const bySeq = (a: { seq: string }, b: { seq: string }) => (BigInt(a.seq) < BigIn
 export function LiveComments({ slug, eventId, state, commentsMode, onState }: {
   slug: string; eventId: string; state: LiveState; commentsMode: "open" | "held" | "off"; onState?: (state: LiveState) => void;
 }) {
-  const t = useTranslations("CommunityLive.comments"), format = useFormatter(), request = useCrmRequest();
+  const t = useTranslations("CommunityLive.comments"), moment = useMoment(), request = useCrmRequest();
   const endpoint = `/api/communities/${slug}/live/${eventId}/comments`;
   const [items, setItems] = useState<Map<string, LiveCommentItem>>(() => new Map());
   const [loaded, setLoaded] = useState(false), [stopped, setStopped] = useState(false);
@@ -101,7 +102,7 @@ export function LiveComments({ slug, eventId, state, commentsMode, onState }: {
             <BubbleContent className="whitespace-pre-wrap break-words">{item.body}</BubbleContent>
           </Bubble>
           <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums", item.mine && "justify-end")}>
-            <time dateTime={item.createdAt}>{format.dateTime(new Date(item.createdAt), { timeStyle: "short" })}</time>
+            <time dateTime={item.createdAt}>{moment(new Date(item.createdAt), { timeStyle: "short" })}</time>
             {item.state === "held" && <Badge variant="outline">{t("held")}</Badge>}
             {!item.mine && item.state === "visible" && <ReportDialog slug={slug} targetType="message" targetId={item.id} name={name} live={{ eventId }} compact />}
           </div>

@@ -2,7 +2,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Ellipsis, FileText, Inbox as InboxIcon, Link2, Plus, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { dayKey } from "@/lib/event-view";
+import { useMoment, useReaderZone } from "@/components/reader-zone";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +32,7 @@ type Props = {
  * link, star and unread markers). The search works exactly as on desktop (sent to the mailbox's own search after a pause, never filtered locally).
  */
 export function PhoneMailList({ mode, threads, drafts, search, folderName, onSearch, onSelect, onLoadMore, onRetry, onCompose, onFolderPane }: Props) {
-  const t = useTranslations("OfficeMail"), format = useFormatter();
+  const t = useTranslations("OfficeMail"), moment = useMoment(), readerZone = useReaderZone();
   const view = mode === "drafts" ? drafts : threads, searching = search.trim().length > 0;
   const [draft, setDraft] = useState(search);
   const settled = useDebouncedValue(draft.trim(), 400), sent = useRef(search);
@@ -40,8 +42,8 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, onSea
   const clear = () => { setDraft(""); submit(""); };
   const when = (value: string | null) => {
     if (!value || !Number.isFinite(Date.parse(value))) return null;
-    const date = new Date(value), today = new Date().toDateString() === date.toDateString();
-    return <time dateTime={value} className="shrink-0 text-xs text-muted-foreground tabular-nums">{format.dateTime(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" })}</time>;
+    const date = new Date(value), today = dayKey(new Date().toISOString(), readerZone) === dayKey(date.toISOString(), readerZone);
+    return <time dateTime={value} className="shrink-0 text-xs text-muted-foreground tabular-nums">{moment(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" })}</time>;
   };
   const avatar = (text: string) => <Avatar className="mt-0.5 size-10" aria-hidden="true"><AvatarFallback className="text-xs">{memberInitials(text)}</AvatarFallback></Avatar>;
 

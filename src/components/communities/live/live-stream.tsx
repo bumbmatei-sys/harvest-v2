@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment, useReaderWhen } from "@/components/reader-zone";
 import { ExternalLink, NotebookPen, RadioTower } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,7 @@ export function LiveStream({ slug, event, others, notes, pageHref, comments, pra
   /** Prayer collection is allowed here (the server refuses it everywhere else). */ prayer: boolean;
   /** The control room address for hosts, when it is on. */ controlRoom: string | null; backHref: string;
 }) {
-  const t = useTranslations("CommunityLive"), give = useTranslations("WaysToGive.public"), format = useFormatter(), router = useRouter();
+  const t = useTranslations("CommunityLive"), give = useTranslations("WaysToGive.public"), moment = useMoment(), readerWhen = useReaderWhen(), router = useRouter();
   const [state, setState] = useState<LiveState>(event.state);
   const [tab, setTab] = useState<"comments" | "notes" | "wall">("comments");
 
@@ -66,7 +67,7 @@ export function LiveStream({ slug, event, others, notes, pageHref, comments, pra
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", beat); };
   }, [slug, event.id, state]);
 
-  const when = format.dateTime(new Date(event.startedAt ?? event.scheduledStart), { dateStyle: "medium", timeStyle: "short" });
+  const when = event.startedAt ? moment(event.startedAt, { dateStyle: "medium", timeStyle: "short" }) : readerWhen(event.scheduledStart);
   const notesView = <NotesView notes={notes} pageHref={pageHref} />;
   // The member wall read is only open while the stream is live.
   const wall = prayer && state === "live";

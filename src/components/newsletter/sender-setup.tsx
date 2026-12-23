@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { CircleAlert, CircleCheck, Globe, MoreHorizontal, Plus, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ const purposes: Purpose[] = ["ownership", "dkim", "spf", "bounce", "dmarc"];
 export type ClickSettingsData = { clickTracking: boolean; since: string | null; version: number; canEdit: boolean };
 
 export function SenderSetup({ tenantId, initial, clickSettings }: { tenantId: string; initial: SenderSetupData; clickSettings: ClickSettingsData }) {
-  const t = useTranslations("NewsletterSender"), format = useFormatter(), request = useCrmRequest();
+  const t = useTranslations("NewsletterSender"), moment = useMoment(), request = useCrmRequest();
   const [data, setData] = useState(initial), [error, setError] = useState(""), [busy, setBusy] = useState("");
   const [adding, setAdding] = useState(false), [address, setAddress] = useState(""), [purpose, setPurpose] = useState<"sender" | "reply-to">("sender"), [formError, setFormError] = useState("");
   const [confirming, setConfirming] = useState<SenderSetupData["identities"][number] | null>(null), [code, setCode] = useState(""), [testCode, setTestCode] = useState<string | null>(null), [codeError, setCodeError] = useState("");
@@ -138,7 +139,7 @@ export function SenderSetup({ tenantId, initial, clickSettings }: { tenantId: st
         <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => setDeleting(row)}>{t("delete")}</DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>,
   } }));
-  const checked = (value: string | null) => value ? t("lastChecked", { when: format.dateTime(new Date(value), { dateStyle: "medium", timeStyle: "short" }) }) : t("neverChecked");
+  const checked = (value: string | null) => value ? t("lastChecked", { when: moment(new Date(value), { dateStyle: "medium", timeStyle: "short" }) }) : t("neverChecked");
 
   return <div className="min-w-0 space-y-8" data-sender-setup>
     <header className="space-y-1"><h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1></header>
