@@ -2124,3 +2124,7 @@ No new kit code. `src/components/settings/publish-row.tsx` composes the shared S
 ## Publish > Pages (U05-06, 23 December 2026)
 
 No new kit code: the page composes shadcn `Item` rows and the shared `StatusBadge`.
+
+## Page editor: Locations and Contact blocks (U05, 23 December 2026)
+
+No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both blocks from the public facts in Settings: Contact reuses the `contact9`-derived `BioContact` cards; Locations follows the page's other cards with a Directions link into the visitor's own maps app. The typed Contact and Location blocks are no longer offered for new pages; saved ones still show and can be edited.

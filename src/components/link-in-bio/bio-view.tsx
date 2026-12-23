@@ -11,6 +11,7 @@ import { WaysToGive } from "@/components/giving/ways-to-give";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import { BioCatalog } from "@/components/link-in-bio/blocks/bio-catalog";
 import { BioAbout, BioServices } from "@/components/link-in-bio/blocks/bio-facts";
+import { BioPlaces, BioReach } from "@/components/link-in-bio/blocks/bio-places";
 import { BioContact } from "@/components/link-in-bio/blocks/bio-contact";
 import { BioFileList } from "@/components/link-in-bio/blocks/bio-file-list";
 import { BioLocation } from "@/components/link-in-bio/blocks/bio-location";
@@ -96,6 +97,8 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       case "share": return <BioShare title={item.title} handle={handle} preview={preview} shareUrl={shareUrl} />;
       case "about": return <BioAbout title={item.title} text={item.text} denomination={item.denomination} />;
       case "services": return <BioServices title={item.title} groups={item.groups} />;
+      case "locations": return <BioPlaces title={item.title} places={item.places} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
+      case "contacts": return <BioReach block={item} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "countdown": return <BioCountdown title={item.title} at={item.at} url={item.url} inert={preview ? inert : undefined} />;
       default: return null;
     }

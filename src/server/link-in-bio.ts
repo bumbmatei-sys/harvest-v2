@@ -380,7 +380,8 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
       case "location": return [{ type: "location", id: block.id, label: block.label, address: block.address }];
       case "live": return block.on ? [{ type: "live", id: block.id, title: block.title, url: block.url }] : [];
       case "testimonials": return [{ type: "testimonials", id: block.id, items: block.items }];
-      case "about": case "services": return factBlock(block, { ...facts.data?.fields, denomination: facts.data?.fields.tradition, locations: facts.data?.locations });
+      case "about": case "services": case "locations": case "contacts":
+        return factBlock(block, { ...facts.data?.fields, denomination: facts.data?.fields.tradition, locations: facts.data?.locations, socials: factSocials(facts.data?.fields.socialLinks) });
       case "gallery": { const ready = block.fileIds.filter((id) => row.result!.gallery?.includes(id)); return ready.length ? [{ type: "gallery", id: block.id, title: block.title, fileIds: ready }] : []; }
       case "share": return [{ type: "share", id: block.id, title: block.title }];
       case "countdown": return [{ type: "countdown", id: block.id, title: block.title, at: block.at, url: block.url }];

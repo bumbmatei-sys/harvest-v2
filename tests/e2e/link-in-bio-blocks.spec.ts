@@ -48,6 +48,10 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
   await signIn(page);
   const tenant = (await (await post(page, "/api/workspaces", { name: "Hope Chapel", audience: "church" })).json()).tenantId as string;
   await page.context().setExtraHTTPHeaders({});
+  const profile = `/api/workspaces/${tenant}/profile`, current = await (await page.request.get(profile)).json();
+  expect((await page.request.put(profile, { headers: { origin }, data: { version: current.version, fields: { name: { value: "Hope Chapel", visibility: "public" },
+    email: { value: "hello@example.invalid", visibility: "public" }, phone: { value: "+351 912 345 678", visibility: "public" } },
+    locations: [{ name: "Main hall", address1: "Rua Augusta 1", city: "Lisboa", country: "PT", serviceTimes: ["Sunday 10:00"], primary: true, visibility: "public" }] } })).status()).toBe(200);
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
@@ -63,11 +67,9 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
   await expect(page.getByText("Paste a YouTube or VK video link.")).toBeVisible();
   await page.getByLabel("Video link (YouTube or VK)").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
   await page.getByLabel("Title (optional)").fill("Welcome to Hope Chapel");
+  // Contact and Locations are filled from Settings (the facts set above), not typed on the page.
   await add("Contact");
-  await page.getByLabel("Email", { exact: true }).fill("hello@example.invalid");
-  await page.getByLabel("WhatsApp number").fill("+351 912 345 678");
-  await add("Location");
-  await page.getByLabel("Address").fill("Rua Augusta 1, Lisboa");
+  await add("Locations");
   await add("Live now");
   await page.getByLabel("Live stream link (https)").fill("https://example.org/live");
   await page.getByRole("switch", { name: /Live now/ }).click();
@@ -75,7 +77,8 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
   await page.getByLabel("Quote").fill("This church welcomed our family.");
   await page.getByLabel("Name", { exact: true }).last().fill("Maria");
   await expect(page.locator("[data-bio-preview] [data-bio-live-badge]")).toBeVisible();
-  await expect(page.locator("[data-bio-preview] [data-bio-contact]")).toBeVisible();
+  await expect(page.locator("[data-bio-preview] [data-bio-reach]")).toBeVisible();
+  await expect(page.locator("[data-bio-preview] [data-bio-places]")).toContainText("Rua Augusta 1");
 
   await step(page, "Publish").click();
   await page.getByLabel("Address name").fill(handle);
@@ -92,8 +95,8 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
   await expect(pub.locator("[data-lesson-video-facade]")).toBeVisible();
   await expect(pub.locator("iframe")).toHaveCount(0);
   await expect(pub.locator('[data-bio-contact-channel="email"]')).toHaveAttribute("href", "mailto:hello@example.invalid");
-  await expect(pub.locator('[data-bio-contact-channel="whatsapp"]')).toHaveAttribute("href", "https://wa.me/351912345678");
-  await expect(pub.getByRole("link", { name: /Open in maps/ })).toHaveAttribute("href", "https://www.openstreetmap.org/search?query=Rua%20Augusta%201%2C%20Lisboa");
+  await expect(pub.locator('[data-bio-contact-channel="phone"]')).toHaveAttribute("href", "tel:+351912345678");
+  await expect(pub.getByRole("link", { name: /Directions/ })).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=Main+hall%2C+Rua+Augusta+1%2C+Lisboa%2C+PT");
   await expect(pub.locator("[data-bio-live]")).toHaveAttribute("href", "https://example.org/live");
   await expect(pub.locator("[data-bio-live-badge]")).toHaveText("Live");
   await expect(pub.locator("[data-bio-testimonials]")).toContainText("This church welcomed our family.");
