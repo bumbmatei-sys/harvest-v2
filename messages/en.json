@@ -14770,7 +14770,7 @@
     "calendarName": "{ministry} social posts"
   },
   "MinistryHome": {
-    "pageTitle": "Overview",
+    "pageTitle": "Home",
     "yourCommunities": "Your communities",
     "seeAll": "See all",
     "analytics": "Ministry analytics",
@@ -14948,6 +14948,8 @@
       "pinned": "Pinned",
       "customizeHome": "Customize Home",
       "chooseFavorites": "Choose your favorite applications.",
+      "sections": "Sections",
+      "showSection": "Show {name}",
       "couldNotSavePrefs": "Could not save your Home choices. Try again.",
       "done": "Done",
       "close": "Close",

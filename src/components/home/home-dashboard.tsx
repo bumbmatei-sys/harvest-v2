@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** A block of the Home page. `on`: where it shows (the phone blocks follow the founder's prototype; the desktop ones the kit dashboard). */
-export type HomeBlock = { id: string; label?: string; labelledBy?: string; on: "both" | "phone" | "desktop"; span?: 1 | 2 | 3; node: ReactNode };
+export type HomeBlock = { id: string; label?: string; labelledBy?: string; on: "both" | "phone" | "desktop"; span?: 1 | 2 | 3; /** Overrides the desktop place. */ order?: string; className?: string; node: ReactNode };
 
 /** Desktop order of each block (the kit's KPI row, then wide charts beside narrow lists); phone order is the order given. */
 const desktopOrder: Record<string, string> = {
@@ -19,18 +19,22 @@ const spans = { 1: "lg:col-span-1", 2: "lg:col-span-2", 3: "lg:col-span-3" } as 
  * Desktop-only blocks come after the phone ones in the page so the phone spacing rules see the same first block; CSS order places them on desktop.
  * No description line, date range picker or export button (the figures carry their own periods).
  */
-export function HomeDashboard({ title, blocks }: { title: string; blocks: readonly HomeBlock[] }) {
+export function HomeDashboard({ title, action, blocks }: { title: string; /** On the title's line, at the end (desktop). */ action?: ReactNode; blocks: readonly HomeBlock[] }) {
   const ordered = [...blocks.filter((block) => block.on !== "desktop"), ...blocks.filter((block) => block.on === "desktop")];
   return (
     <div data-ministry-home className="flex flex-col [&>section]:mt-[18px] [&>section:first-of-type]:mt-0.5 lg:grid lg:grid-flow-dense lg:grid-cols-3 lg:gap-4 lg:[&>section]:mt-0">
-      <h1 className="text-page-title mb-4 font-semibold tracking-tight max-lg:sr-only lg:col-span-3 lg:mb-0">{title}</h1>
+      <div className="flex items-center justify-between gap-4 lg:col-span-3">
+        <h1 className="text-page-title mb-4 font-semibold tracking-tight max-lg:sr-only lg:mb-0">{title}</h1>
+        {action}
+      </div>
       {ordered.map((block) => (
         <section
           key={block.id}
           data-home-block={block.id}
           aria-label={block.label}
           aria-labelledby={block.labelledBy}
-          className={cn("min-w-0", desktopOrder[block.id], spans[block.span ?? 3], block.on === "phone" && "lg:hidden", block.on === "desktop" && "max-lg:hidden")}
+          // Cards sharing a row are the same height: the card (or what stands under a heading) takes what the row leaves.
+          className={cn("min-w-0 lg:flex lg:flex-col lg:[&>[data-slot=card]]:flex-1", block.order ?? desktopOrder[block.id], spans[block.span ?? 3], block.on === "phone" && "lg:hidden", block.on === "desktop" && "max-lg:hidden", block.className)}
         >
           {block.node}
         </section>

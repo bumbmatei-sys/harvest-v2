@@ -55,10 +55,12 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   // A new ministry: the dashboard shows its empty states, never invented numbers.
   await page.goto(`${root}/home`);
   const main = page.locator("main");
-  await expect(main.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
-  await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("0");
+  await expect(main.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  // With the unified Home the counts on top stand for tasks and events, and contacts is a figure in its chart; the earlier Home keeps its KPI row and task card.
+  if (unifiedNavOn) await expect(main.locator("[data-home-kpis], [data-home-list=\"tasks\"]")).toHaveCount(0);
+  else await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("0");
   await expect(main.getByTestId("report-card-home-people")).toContainText("No people yet");
-  await expect(main.locator('[data-home-list="tasks"]')).toContainText("No open tasks");
+  if (!unifiedNavOn) await expect(main.locator('[data-home-list="tasks"]')).toContainText("No open tasks");
 
   // The month the gifts are dated in. The server reads "this month" when the page loads (the ministry's zone, UTC by default).
   const seededMonth = utcMonth();
@@ -85,14 +87,22 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   // A run that crosses a UTC month boundary after seeding reads today's gift as last month's and the older two as outside both months.
   const crossedMonth = utcMonth() !== seededMonth;
   await page.reload();
-  await expect(main.locator("[data-home-kpis]")).toBeVisible();
-  await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("5");
-  await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("+5 in 12 weeks");
-  await expect(main.locator('[data-home-kpi="giving"]')).toContainText("€500");
-  await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("3");
-  await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("1 overdue");
-  await expect(main.locator('[data-home-list="tasks"] li')).toHaveText([/Call the new family.*Overdue/, /Synthetic outreach task 11.*Campaign task.*Due today/, /Plan the welcome lunch.*Due/]);
-  await expect(main.locator('[data-home-list="tasks"] li').nth(1).getByRole("link")).toHaveAttribute("href", `${root}/campaigns/${campaign.id}`);
+  if (unifiedNavOn) {
+    await expect(main.locator("[data-home-people-stats]")).toContainText("Contacts5");
+    await expect(main.locator("[data-home-people-stats]")).toContainText("Last 12 weeks+5");
+    await expect(main.locator("[data-home-kpis], [data-home-list=\"tasks\"]")).toHaveCount(0);
+    await expect(main.locator('[data-home-quick-card="tasks"]')).toBeVisible();
+    await expect(main.locator("[data-home-work-row]").filter({ hasText: "Call the new family" })).toContainText("Overdue");
+  } else {
+    await expect(main.locator("[data-home-kpis]")).toBeVisible();
+    await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("5");
+    await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("+5 in 12 weeks");
+    await expect(main.locator('[data-home-kpi="giving"]')).toContainText("€500");
+    await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("3");
+    await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("1 overdue");
+    await expect(main.locator('[data-home-list="tasks"] li')).toHaveText([/Call the new family.*Overdue/, /Synthetic outreach task 11.*Campaign task.*Due today/, /Plan the welcome lunch.*Due/]);
+    await expect(main.locator('[data-home-list="tasks"] li').nth(1).getByRole("link")).toHaveAttribute("href", `${root}/campaigns/${campaign.id}`);
+  }
   const giving = main.locator("[data-home-giving-stats]");
   await expect(giving).toContainText("€500");
   await expect(giving).toContainText("Gifts3");
@@ -110,6 +120,14 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   // The phone-only blocks are not on the desktop page.
   await expect(main.locator("[data-home-figures]")).toBeHidden();
   await expect(main.locator("[data-home-focus]")).toBeHidden();
+  // Cards sharing a row are the same height, and the row is full.
+  for (const [wide, narrow] of [["people", "events"], ["giving", "notifications"]]) {
+    const box = (id: string) => main.locator(`[data-home-block="${id}"]`);
+    if (!unifiedNavOn || !(await box(narrow).isVisible())) continue;
+    const [left, right] = [(await box(wide).boundingBox())!, (await box(narrow).boundingBox())!];
+    expect(Math.abs(left.y - right.y), `${wide} and ${narrow} start together`).toBeLessThanOrEqual(1);
+    expect(Math.abs(left.height - right.height), `${wide} and ${narrow} are equally tall`).toBeLessThanOrEqual(1);
+  }
   await check(page, "home-1440");
 
   // Phone: the prototype's Home stays as it was; the desktop blocks are not shown.

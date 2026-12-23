@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { TrendFigures } from "./home-giving-card";
 import { ReportTrendCard, type TrendPoint, type TrendSeries } from "@/components/charts/lazy-charts";
 
 /** Weekly points: the kit's 7D/30D/90D toggle becomes the last 4 or 12 weeks (the Home series are weekly). */
@@ -18,8 +19,8 @@ type RangeKey = keyof typeof ranges;
  * report trend card, which also carries every figure in a screen-reader table and keeps withheld weeks as gaps. `empty` replaces the chart when no
  * week has a figure to show.
  */
-export function HomeTrendCard({ id, title, caption, points, series, empty }: {
-  id: string; title: string; caption: string; points: readonly TrendPoint[]; series: readonly TrendSeries[]; empty?: string;
+export function HomeTrendCard({ id, title, caption, points, series, empty, figures }: {
+  id: string; title: string; caption: string; points: readonly TrendPoint[]; series: readonly TrendSeries[]; empty?: string; /** Totals above the chart, as on the Giving card. */ figures?: readonly { label: string; value: string }[];
 }) {
   const t = useTranslations("MinistryHome.dashboard");
   const [timeRange, setTimeRange] = React.useState<RangeKey>("12w");
@@ -43,7 +44,7 @@ export function HomeTrendCard({ id, title, caption, points, series, empty }: {
   );
   if (empty) return <ReportCardShell id={id} title={title} empty={empty} />;
   return <ReportTrendCard id={id} title={title} description={t(`ranges.${timeRange}.long`)} caption={caption} dayHeader={t("week")} points={filteredData}
-    series={series} variant="area" action={toggle} />;
+    series={series} variant="area" action={toggle}>{figures && <TrendFigures stats={figures} data-home-people-stats="" />}</ReportTrendCard>;
 }
 
 /** The same card with the shared empty state instead of the chart. */
