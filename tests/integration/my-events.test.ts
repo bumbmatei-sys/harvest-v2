@@ -9,7 +9,9 @@ import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/li
 import { dueEventReminders, listMyEvents, myEventCalendarFile } from "../../src/server/my-events";
 import { personalCalendar } from "../../src/server/personal-calendar";
 import { personalEventList } from "../../src/server/personal-events";
-import { withRsvpWays } from "../../src/server/personal-rsvp";
+import { getEvent } from "../../src/server/events";
+import type { EventItem } from "../../src/lib/event-view";
+import { withMemberRsvpWays, withRsvpWays } from "../../src/server/personal-rsvp";
 import { rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { withUser } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
@@ -163,6 +165,9 @@ describe("my events", () => {
     await rsvpPublicEvent(f.db, people.owner, handle, openSlug, { state: "going" });
     const going = await ways();
     expect([going.get(placed)!.event.rsvp, going.get(open)!.event.rsvp]).toEqual(["going", "going"]);
+    // The community's Events tab and event page use the same check, and show what was answered on the public page.
+    const asMember = await withMemberRsvpWays(f.db, people.owner, people.tenant, await Promise.all([placed, open, closed].map((id) => getEvent(f.db, people.owner, people.tenant, id))) as EventItem[]);
+    expect(asMember.map((row) => [row.way?.kind ?? null, row.event.rsvp])).toEqual([["community", "going"], ["public", "going"], [null, null]]);
     await rsvpEvent(f.db, people.owner, people.tenant, placed, { state: "not_going", expectedVersion: 1 });
     await rsvpPublicEvent(f.db, people.owner, handle, openSlug, { state: "not_going" });
     const after = await ways();

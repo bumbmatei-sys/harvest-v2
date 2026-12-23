@@ -46,7 +46,12 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
       setBusy(null);
       const outcome = answer?.ok ? (await answer.json().catch(() => null) as { outcome?: string } | null)?.outcome : undefined;
       if (outcome !== "ok") { notify.error(t(outcome === "full" ? "full" : "failed")); router.refresh(); return; }
-      setState((all) => ({ ...all, [event.id]: { ...(all[event.id] ?? own(event)), rsvp: next } }));
+      setState((all) => {
+        const before = all[event.id] ?? own(event);
+        // The count moves with the answer at once, as it does after a community RSVP.
+        const change = Number(next === "going") - Number(before.rsvp === "going");
+        return { ...all, [event.id]: { ...before, rsvp: next, going: before.going === null ? null : before.going + change } };
+      });
       notify.success(t(next === "going" ? "youGoing" : "cancelled"));
       router.refresh();
       return;

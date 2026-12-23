@@ -70,7 +70,13 @@ test("reminder in Activity, note from an event, and one Library tile", async ({ 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole("navigation", { name: "Harvest" }).getByRole("link", { name: "Activity" })).toHaveAttribute("aria-current", "page");
 
+  // Its event page offers no answer either.
+  await page.goto(`/communities/${slug}/events/${lone}`);
+  await expect(page.getByRole("heading", { name: "Elders meeting" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Going|Not going|RSVP)$/ })).toHaveCount(0);
+
   await page.goto(`/communities/${slug}/events/${eventId}`);
+  await expect(page.getByRole("group", { name: "Your response" })).toBeVisible();
   await page.locator("[data-event-note]").click();
   const back = page.locator("[data-note-source]");
   await expect(back).toHaveText("Soon supper");

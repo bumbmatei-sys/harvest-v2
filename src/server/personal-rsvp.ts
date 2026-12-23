@@ -2,6 +2,8 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { bioPages, communities, communityMemberships } from "../db/schema";
+import type { EventItem } from "../lib/event-view";
+import { listMyRegistrations } from "./my-events";
 import type { PersonalEvent } from "./personal-events";
 import { getEventPublicPage } from "./public-events";
 import { withTenant, withUser } from "./tenancy";
@@ -52,4 +54,16 @@ export async function withRsvpWays(db: Database, userId: string, rows: PersonalE
     if (!(await manages(tenantId)) || await admitted(tenantId, event.id, event.title)) return { ...row, way: { kind: "community" } };
     return { ...row, way: await listedPage(tenantId, event.id) };
   }));
+}
+
+/**
+ * The same check for a ministry's events read as its member (the community's Events tab and event page). A public-page answer is a registration, not the
+ * community RSVP, so it is put back on the event for the screen to show.
+ */
+export async function withMemberRsvpWays(db: Database, userId: string, tenantId: string, events: readonly EventItem[]): Promise<{ event: EventItem; way: RsvpWay }[]> {
+  if (!events.length) return [];
+  const rows = await withRsvpWays(db, userId, events.map((event) => ({ event, tenantId, slug: "", href: null, member: true })));
+  if (!rows.some((row) => row.way?.kind === "public")) return rows.map(({ event, way }) => ({ event, way }));
+  const mine = new Map((await listMyRegistrations(db, userId)).filter((row) => row.tenantId === tenantId).map((row) => [row.eventId, row.rsvp]));
+  return rows.map(({ event, way }) => ({ way, event: way?.kind === "public" && !event.rsvp ? { ...event, rsvp: (mine.get(event.id) ?? null) as EventItem["rsvp"] } : event }));
 }
