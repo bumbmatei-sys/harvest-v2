@@ -17,6 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { ShellHeaderPortal } from "@/components/shell-header-slot";
+import { PhoneStageList } from "./phone-stage-list";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCrmRequest } from "../request";
 import { StageDot } from "./stage-badge";
@@ -47,7 +50,13 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
   }
   const kindLabel = (kind: StageKind) => t(`stageKinds.${kind}`);
   return <div className="space-y-4">
-    {writable && <div className="flex justify-end"><Button size="responsive" className="lg:h-8 lg:px-3" onClick={() => setEditing({ kind: "pipeline-new" })}><Plus aria-hidden="true" />{t("newPipeline")}</Button></div>}
+    {/* A phone: New pipeline is under the header's menu. */}
+    {writable && <ShellHeaderPortal><div className="ms-auto lg:hidden" data-pipeline-phone-actions="">
+      <DropdownMenu modal={false}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")}><MoreHorizontal aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => setEditing({ kind: "pipeline-new" })}><Plus aria-hidden="true" />{t("newPipeline")}</DropdownMenuItem></DropdownMenuContent>
+      </DropdownMenu>
+    </div></ShellHeaderPortal>}
+    {writable && <div className="flex justify-end max-lg:hidden"><Button size="responsive" className="lg:h-8 lg:px-3" onClick={() => setEditing({ kind: "pipeline-new" })}><Plus aria-hidden="true" />{t("newPipeline")}</Button></div>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {pipelines.map((pipeline) => {
       const live = pipeline.stages.filter((stage) => !stage.archivedAt), archived = pipeline.stages.filter((stage) => stage.archivedAt);
@@ -56,8 +65,8 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
         <CardHeader><CardTitle className="flex flex-wrap items-center gap-2 text-base"><span className="truncate">{pipeline.name}</span>
           {pipeline.isDefault && <Badge variant="secondary" className="font-normal">{t("default")}</Badge>}
           {pipeline.archivedAt && <Badge variant="secondary" className="font-normal text-muted-foreground">{t("archived")}</Badge>}</CardTitle>
-          {writable && <CardAction className="flex items-center gap-2">
-            {editable && <Button size="responsive" variant="outline" className="lg:h-8 lg:px-3" onClick={() => setEditing({ kind: "stage-new", pipeline })} disabled={live.length >= 20}><Plus aria-hidden="true" />{t("addStage")}</Button>}
+          {writable && <CardAction className="flex items-center gap-2 max-lg:self-center">
+            {editable && <Button size="responsive" variant="outline" className="max-lg:hidden lg:h-8 lg:px-3" onClick={() => setEditing({ kind: "stage-new", pipeline })} disabled={live.length >= 20}><Plus aria-hidden="true" />{t("addStage")}</Button>}
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild><Button size="icon-responsive" variant="ghost" className="lg:size-8" aria-label={t("pipelineActions", { pipeline: pipeline.name })} disabled={!!busy}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -69,7 +78,15 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
             </DropdownMenu>
           </CardAction>}
         </CardHeader>
-        <CardContent className="px-0">
+        {/* A phone: each stage is a row with its whole name, dragged by its handle; "Add stage" is the last row. */}
+        <CardContent className="px-0 lg:hidden">
+          <PhoneStageList pipeline={pipeline} editable={editable} busy={!!busy} kindLabel={kindLabel}
+            onReorder={(stageIds) => run(`order-${pipeline.id}`, `/pipelines/${pipeline.id}/stages`, "PUT", { stageIds })}
+            onRename={(stage) => setEditing({ kind: "stage-edit", stage })}
+            onArchive={(stage, archived) => void run(stage.id, `/stages/${stage.id}`, "PATCH", { archived, version: stage.version })}
+            onAdd={() => setEditing({ kind: "stage-new", pipeline })} />
+        </CardContent>
+        <CardContent className="px-0 max-lg:hidden">
           <div className="@container"><Table aria-label={t("stagesOf", { pipeline: pipeline.name })} className="table-fixed">
             <TableHeader><TableRow>
               {editable && <TableHead className="w-28 pl-6 lg:w-20"><span className="sr-only">{t("order")}</span></TableHead>}
@@ -98,7 +115,7 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
         </CardContent>
       </Card>;
     })}
-    <p className="text-xs leading-relaxed text-muted-foreground">{t("pipelineSettingsHelp")}</p>
+    <p className="text-xs leading-relaxed text-muted-foreground max-lg:hidden">{t("pipelineSettingsHelp")}</p>
     {editing && <SettingsDialog key={JSON.stringify(editing).slice(0, 80)} editing={editing} kindLabel={kindLabel} onClose={() => setEditing(null)}
       onSubmit={async (values) => {
         if (editing.kind === "pipeline-new") return run("new", "/pipelines", "POST", { name: values.name });

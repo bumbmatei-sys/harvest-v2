@@ -148,7 +148,7 @@ function ActionsMenu({ label, actions }: { label: string; actions: KanbanAction[
 function Column({ column, index, empty, children }: { column: KanbanColumn; index: number; empty: boolean; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   return <div ref={setNodeRef} data-board-column={index} role="group" aria-label={column.label}
-    className={cn("flex w-72 shrink-0 snap-start max-sm:w-[85%] flex-col rounded-xl bg-muted/50 text-sm ring-1 transition-colors", isOver ? "ring-primary/20" : "ring-transparent")}>
+    className={cn("flex w-72 shrink-0 snap-start max-sm:w-[85%] flex-col rounded-xl bg-muted text-sm ring-1 dark:bg-muted/50 transition-colors", isOver ? "ring-primary/20" : "ring-transparent")}>
     <div className="flex items-center gap-2 px-3 pt-3 pb-1 font-medium">
       {column.marker}
       <h2 className="min-w-0 truncate text-sm font-medium">{column.title}</h2>

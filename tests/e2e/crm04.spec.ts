@@ -213,6 +213,7 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
     await page.context().addCookies([{ name: "sidebar_state", value: "true", url: origin }]);
     await page.goto(`${root}/crm/pipelines`);
     await expect(page.getByRole("region", { name: "Journey cards board" })).toBeVisible();
+    if (viewport.width < 1024) await expect(page.locator("[data-phone-destination]")).toHaveText("Pipelines");
     if (viewport.width >= 1024) await expect(page.locator('[data-slot="sidebar"][data-state="expanded"]')).toBeVisible();
     expect((await expectBoardShell(page)).boardScrolls).toBe(true);
     await capture(page, `board-${viewport.width}-light`);
@@ -231,7 +232,18 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
     await expect(page.getByRole("table", { name: "Journey cards" })).toBeVisible();
     await expectFullWidthShell(page);
     await page.goto(`${root}/crm/settings/pipelines`);
-    await expect(page.getByRole("table", { name: "Stages of Pipeline" })).toBeVisible();
+    // Below 1024px the stages are a list of rows with whole names; from there on a table.
+    if (viewport.width >= 1024) await expect(page.getByRole("table", { name: "Stages of Pipeline" })).toBeVisible();
+    else {
+      await expect(page.locator("[data-phone-title]").filter({ visible: true })).toHaveText("Stages");
+      const stages = page.getByRole("list", { name: "Stages of Pipeline" });
+      await expect(stages.getByRole("button", { name: "Drag Qualified" })).toBeVisible();
+      await expect(stages.getByRole("button", { name: "Add stage" })).toBeVisible();
+      await stages.getByRole("button", { name: "Actions for Qualified" }).click();
+      for (const name of ["Rename", "Move up", "Move down", "Remove"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
     await expectFullWidthShell(page);
     await page.goto(`${root}/crm/deals/${dealId}`);
     await expect(page.getByRole("heading", { name: "Synthetic roof appeal" })).toBeVisible();

@@ -211,6 +211,21 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await checkScreen(page, "new-person", { dock: false });
   await page.goto(`${root}/crm/settings/pipelines`);
   await checkScreen(page, "pipeline-settings");
+  // Stages reorder by the drag handle (keyboard here) and the new order is saved.
+  const stageRows = page.getByRole("list", { name: "Stages of Pipeline" }), first = stageRows.locator("[data-stage-row]").first();
+  await expect(first).toContainText("New");
+  await stageRows.getByRole("button", { name: "Drag New" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("New at position 1 of 6.");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("New at position 2 of 6.");
+  await page.keyboard.press("Space");
+  await expect(first).toContainText("Contacted");
+  await page.reload();
+  await expect(first).toContainText("Contacted");
+  await stageRows.getByRole("button", { name: "Actions for New" }).click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
+  await expect(first).toContainText("New");
 
   // Desktop keeps the Studio Admin layout: no phone tabs, every record region side by side.
   await page.setViewportSize({ width: 1440, height: 900 });

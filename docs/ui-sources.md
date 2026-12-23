@@ -2155,3 +2155,7 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 - "© OpenStreetMap contributors" (ODbL), also shown on every map.
 - "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
 - **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
+
+### Pipeline stages on phones (23 Dec 2026)
+
+`src/components/crm/deals/phone-stage-list.tsx` holds no kit code: it is the sortable row of `bio-block-row.tsx` (from `list-block26`, approved 27 Nov) on the shadcn `Item` parts, inside the pipeline's Card. Desktop keeps the table.
