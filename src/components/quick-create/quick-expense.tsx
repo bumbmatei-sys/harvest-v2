@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useMinistryToday } from "@/components/crm/ministry-time-zone";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useRequest } from "@/hooks/use-request";
@@ -9,14 +10,11 @@ import { fundraisingCurrencies, looksLikeAccountNumber, parseCents } from "@/lib
 import { notify } from "@/lib/toast";
 import { QuickField, QuickSheet } from "./quick-form";
 
-const pad = (value: number) => String(value).padStart(2, "0");
-const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
-
 /** Create > Expense in place: Finance's "Add expense" fields and service (`POST .../giving/ledger/expenses`), with one idempotency key per sheet. */
-export function QuickExpense({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
+export function QuickExpense({ tenantId, onClose, onSaved }: { tenantId: string; onClose: () => void; /** A screen that holds its own list reads it again. */ onSaved?: () => void }) {
   const t = useTranslations("QuickCreate"), fields = useTranslations("Ledger.fields"), f = useTranslations("Fundraising"), request = useRequest(), router = useRouter();
   const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]), [currency, setCurrency] = useState("USD"), chosen = useRef(false);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(today), key = useRef(crypto.randomUUID());
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(useMinistryToday()), key = useRef(crypto.randomUUID());
   useEffect(() => {
     let live = true;
     // The project list and the last currency are conveniences: without them the form still saves.
@@ -39,7 +37,7 @@ export function QuickExpense({ tenantId, onClose }: { tenantId: string; onClose:
       body: { amountCents, currency, date: value("date"), category: value("category"), note: value("note"), campaignId: value("campaignId") } });
     setBusy(false);
     if (!result.ok) return setError(result.error);
-    notify.success(t("expenseSaved")); onClose(); router.refresh();
+    notify.success(t("expenseSaved")); onClose(); onSaved?.(); router.refresh();
   }
   return <QuickSheet long formId="expense" title={t("expenseTitle")} submitLabel={t("addExpense")} busyLabel={f("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(data) => void submit(data)}>
     <div className="grid grid-cols-[1fr_7rem] gap-[10px]">

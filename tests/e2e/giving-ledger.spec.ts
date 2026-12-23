@@ -232,6 +232,13 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
     // The phone + menu's Expense opens the Add expense form on that screen.
     await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
     await expect(phone.getByRole("dialog", { name: "Add expense" })).toBeVisible();
+    // Add expense on the phone is the same drawer as from +; what it saves shows in the list at once.
+    await expect(phone.locator('[data-quick-create="expense"]')).toBeVisible();
+    await phone.getByRole("dialog").getByLabel("Amount").fill("12.50");
+    await phone.getByRole("dialog").getByLabel("Category").fill("Synthetic candles");
+    await phone.getByRole("dialog").getByRole("button", { name: "Add expense" }).click();
+    await expect(phone.locator('[data-quick-create="expense"]')).toHaveCount(0);
+    await expect(phone.locator("[data-ledger-phone]")).toContainText("Synthetic candles");
   } else {
     // With the earlier phone menu the project ledger opens its expense form itself: Create's row is "Expense".
     await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);

@@ -15944,7 +15944,6 @@
       "endFailed": "The schedule could not be ended. Try again.",
       "noEnd": "No end date",
       "expectedTitle": "Not recorded yet",
-      "expectedEmpty": "Every due gift is recorded.",
       "dueOn": "Due {date}",
       "recordFor": "Record gift for {name} due {date}",
       "save": "Save",

@@ -380,21 +380,18 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 })}
               </ItemGroup>
             ) : (
-              <EmptyState illustration="emptyGiving" title={t("recurring.empty")} action={list.schedules.length ? undefined : add} />
+              <EmptyState illustration="emptyGiving" title={t("recurring.empty")} className="lg:border-0" action={list.schedules.length ? undefined : <div className="lg:hidden">{add}</div>} />
             )
           ) : (
             <div className="lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card"><DataTable label={t("recurring.listLabel")} columns={columns} rows={tableRows} bordered={false}
-              empty={<EmptyState illustration="emptyGiving" title={t("recurring.empty")} action={list.schedules.length ? undefined : add} />} /></div>
+              empty={<EmptyState illustration="emptyGiving" title={t("recurring.empty")} className="lg:border-0" action={list.schedules.length ? undefined : <div className="lg:hidden">{add}</div>} />} /></div>
           )}
         </CardContent>
       </Card>
 
-      {unifiedPhone ? (
+      {expected.length === 0 ? null : unifiedPhone ? (
         <section className="flex flex-col gap-1" data-recurring-expected="" aria-label={t("recurring.expectedTitle")}>
           <h2 className="text-muted-foreground flex min-h-11 items-center border-t border-[var(--hv-row-line)] text-[13px] font-[550]">{t("recurring.expectedTitle")}</h2>
-          {expected.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t("recurring.expectedEmpty")}</p>
-          ) : (
             <ItemGroup className="gap-0 divide-y divide-[var(--hv-row-line)]" role="list">
               {expected.map((due) => {
                 const schedule = schedules.get(due.recurrenceId)!;
@@ -419,7 +416,6 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 );
               })}
             </ItemGroup>
-          )}
         </section>
       ) : (
         <Card className={`w-full ${firstPaint}`} data-recurring-expected="">
@@ -427,7 +423,6 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
             <CardTitle><h2>{t("recurring.expectedTitle")}</h2></CardTitle>
           </CardHeader>
           <CardContent className="px-0">
-            {expected.length === 0 ? <p className="text-muted-foreground px-4 text-sm">{t("recurring.expectedEmpty")}</p> :
             <ul className="divide-y">
               {expected.map((due) => {
                 const schedule = schedules.get(due.recurrenceId)!;
@@ -445,7 +440,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                   </li>
                 );
               })}
-            </ul>}
+            </ul>
           </CardContent>
         </Card>
       )}

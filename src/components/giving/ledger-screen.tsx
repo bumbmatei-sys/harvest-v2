@@ -11,6 +11,8 @@ import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, HandCoins, MoreHor
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { QuickExpense } from "@/components/quick-create/quick-expense";
 import { formatCents } from "@/lib/fundraising";
 import { ledgerFiltersSchema, recallView, rememberView } from "@/lib/remembered-view";
 import { justTraversed } from "@/lib/traversal";
@@ -139,6 +141,8 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
   }));
 
   const phoneList = usePhoneList(), unified = useUnifiedPhone();
+  // Below 1024px "Add expense" is the same drawer as from +; wider it stays the screen's own dialog.
+  const wide = useMediaQuery("(min-width: 1024px)");
   // Charts show one currency at a time (never added across currencies): the chosen one while it is in the totals, else the largest.
   const currencies = page.totals.map((total) => total.currency);
   const chartCurrency = currency && currencies.includes(currency) ? currency : leadCurrency(page.totals);
@@ -223,7 +227,8 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
 
     <LedgerEntrySheet entry={open} title={title} campaignName={campaignName} onClose={() => setOpen(null)}
       onEdit={(entry) => { setOpen(null); setEditing(entry); }} onVoid={(entry) => { setOpen(null); setVoiding(entry); }} />
-    <ExpenseDialog endpoint={`${api}/expenses`} campaigns={campaigns} open={creating} onOpenChange={setCreating} defaultCurrency={page.entries[0]?.currency} onSaved={reload} />
+    {creating && !wide ? <QuickExpense tenantId={tenantId} onClose={() => setCreating(false)} onSaved={reload} />
+      : <ExpenseDialog endpoint={`${api}/expenses`} campaigns={campaigns} open={creating} onOpenChange={setCreating} defaultCurrency={page.entries[0]?.currency} onSaved={reload} />}
     {editing && editing.version !== null && <ExpenseDialog key={editing.id} endpoint={`${api}/expenses`} campaigns={campaigns} open onOpenChange={(value) => { if (!value) setEditing(null); }}
       entry={{ ...editing, version: editing.version }} onSaved={reload} />}
     <ConfirmDialog open={voiding !== null} onOpenChange={(value) => { if (!value) setVoiding(null); }} title={t("voidTitle")} description={t("voidDescription")}
