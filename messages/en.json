@@ -2169,7 +2169,7 @@
     "noTasksYet": "No tasks yet",
     "noTasksYetHelp": "Add a follow-up for your team.",
     "noTasksYetViewer": "Tasks your team adds will appear here",
-        "noMatchingTasks": "No matching tasks",
+    "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
     "nothingAssignedToYou": "Nothing assigned to you",
     "nothingAssignedToYouHelp": "Open tasks assigned to you will appear here.",
@@ -10660,10 +10660,22 @@
   },
   "HostedForm": {
     "pageTitle": "Form",
-    "loading": "Loading",
-    "busy": "Too many requests. Try again in a minute.",
-    "unavailable": "This form is not available.",
-    "madeWith": "Made with Harvest"
+    "madeWith": "Made with Harvest",
+    "loading": "Loading the form",
+    "thanks": "Thank you",
+    "thanksNamed": "Thank you, {name}",
+    "hasAnswers": "{ministry} has your answers.",
+    "weHaveAnswers": "We have your answers.",
+    "visit": "Visit our page",
+    "again": "Fill in again",
+    "closedTitle": "This form isn’t open",
+    "closedLine": "Ask the person who shared it for a new link.",
+    "retry": "Try again",
+    "busy": "Try again in a few minutes",
+    "kindChurch": "Church",
+    "kindMinistry": "Ministry",
+    "kindMissionary": "Missionary",
+    "kindIn": "{kind} in {city}"
   },
   "LinkInBio": {
     "title": "Your page",
@@ -15488,7 +15500,11 @@
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
       "document": "Document",
-      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
+      "pinKinds": {
+        "person": "Person",
+        "project": "Project",
+        "form": "Form"
+      }
     },
     "savedDraft": "Saved draft",
     "listing": {

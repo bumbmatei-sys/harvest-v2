@@ -3230,3 +3230,6 @@ export const CALM_COVERS = {
   sand: { sky: ["#a9998c", "#e0c8aa", "#f7e2c0"], light: "#fff4de", land: [["#bfa18a", "#e0c9b0"], ["#a58468", "#c4a68a"], ["#826248", "#a18269"], ["#5b4132", "#422e23"]] },
   green: { sky: ["#7c9a95", "#bdcdbe", "#eef0d8"], light: "#fbfbe6", land: [["#93a894", "#c4ceba"], ["#68866f", "#92a78d"], ["#416250", "#658068"], ["#29463a", "#1a3129"]] },
 } as const;
+
+/** The two drawn pictures of the visitor form (docs/design/reference/form-page): the few colours of theirs that no palette token stands for. */
+export const FORM_ART = { accent: "#33637a", done: "#2f8f63", closed: "#5d7189", logo: "#1d455a", tick: "#ffffff", shadow: "#10202c" } as const;

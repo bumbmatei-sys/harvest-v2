@@ -820,3 +820,12 @@ export const calmCoverReference = {
   approvedOn: "2026-12-23",
   files: ["src/components/cards/calm-cover.tsx"],
 } as const;
+
+/** The visitor form's screens and pictures, from the approved drawings (docs/design/reference/form-page): no new kit item. */
+export const visitorFormReference = {
+  item: "form page drawings",
+  registry: "founder-mockup",
+  approvedBy: "founder",
+  approvedOn: "2026-12-23",
+  files: ["src/components/forms/visitor-frame.tsx", "src/components/forms/form-art.tsx", "src/components/forms/hosted-form.tsx"],
+} as const;

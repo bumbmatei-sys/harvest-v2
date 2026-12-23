@@ -17,6 +17,8 @@ import { createView } from "../../src/server/crm-views";
 import { createPipeline } from "../../src/server/crm-deals";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { message } from "../../src/i18n/messages";
+import { saveBioDraft } from "../../src/server/link-in-bio";
+import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { withTenant } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
@@ -552,4 +554,41 @@ it("limits each visitor per form and across forms, charges proofs, and isolates 
   expect(await status("other-ministry", "203.0.113.16")).toBe(400);
   const { rows: scopes } = await fixture.admin.query("select scope from crm_form_quotas");
   expect(scopes.every(row => /^(proof|visitor-form|visitor|ministry):/.test(row.scope) && !row.scope.includes("203.0.113."))).toBe(true);
+});
+
+it("tells a served form's visitor about the ministry only what its published, listed page shows", async () => {
+  const owner = people.owner, tenant = people.tenant;
+  const form = await draft();
+  await publish(form.id, "ministry-card-form", form.revision);
+  const ministry = async () => ((await (await get("ministry-card-form")).json()) as { ministry: unknown }).ministry;
+  const asked = async (slug: string) => (await fixture.pool.query("select public.crm_form_public_ministry($1) as result", [slug])).rows[0].result;
+  // No page yet.
+  expect(await ministry()).toBeNull();
+
+  const page = await saveBioDraft(fixture.db, owner, tenant, { version: 0, handle: "card-ministry", definition: { ...emptyBioDefinition("Card Ministry"), blocks: [] } });
+  // Saved, not published.
+  expect(await ministry()).toBeNull();
+  await fixture.admin.query("update bio_pages set status='published', published=draft, published_at=now() where id=$1", [page.id]);
+  expect(await ministry()).toEqual({ handle: "card-ministry", kind: null, city: null, logo: false });
+
+  // A city in Settings shows only once the page itself shows the place.
+  const { readMinistryDetails, saveMinistryProfile } = await import("../../src/server/ministry-profile");
+  await saveMinistryProfile(fixture.db, owner, tenant, { version: (await readMinistryDetails(fixture.db, owner, tenant)).version, published: true, fields: { name: { value: "Card Ministry", visibility: "public" } },
+    locations: [{ name: "Hall", address1: "1 Example Road", city: "Valletta", country: "Malta", primary: true, visibility: "public" }] });
+  expect(await ministry()).toMatchObject({ city: null });
+  await fixture.admin.query(`update bio_pages set published = jsonb_set(published, '{blocks}', '[{"type":"locations","id":"places01","hidden":false,"tab":"home","title":""}]') where id=$1`, [page.id]);
+  expect(await ministry()).toMatchObject({ city: "Valletta" });
+
+  // Unlisted, then unpublished: the same empty answer.
+  await fixture.admin.query("update bio_pages set visibility='unlisted' where id=$1", [page.id]);
+  expect(await ministry()).toBeNull();
+  await fixture.admin.query("update bio_pages set visibility='public', status='draft', published=null, published_at=null where id=$1", [page.id]);
+  expect(await ministry()).toBeNull();
+  await fixture.admin.query("update bio_pages set status='published', published=draft, published_at=now() where id=$1", [page.id]);
+  expect(await asked("ministry-card-form")).not.toBeNull();
+
+  // It answers only for a form that is itself served.
+  await transitionCrmForm(fixture.db, people.admin, tenant, form.id, { action: "retire" });
+  expect(await asked("ministry-card-form")).toBeNull();
+  expect(await asked("no-such-form")).toBeNull();
 });

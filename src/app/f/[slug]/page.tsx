@@ -12,5 +12,7 @@ export async function generateMetadata() {
 
 export default async function FormPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  return <main id="main-content" className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 py-8 sm:py-12"><HostedForm slug={slug} /></main>;
+  // The whole address follows the visitor's device, light or dark.
+  const script = "(function(){var d=document.documentElement,m=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=m;d.classList.toggle('dark',m==='dark')})()";
+  return <main id="main-content" className="relative"><script dangerouslySetInnerHTML={{ __html: script }} /><HostedForm slug={slug} /></main>;
 }
