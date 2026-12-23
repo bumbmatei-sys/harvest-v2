@@ -4348,6 +4348,7 @@
     "soon": "{name}: coming soon",
     "apps": "Apps",
     "views": { "library": "Library views", "calendar": "Calendar views" },
+    "pageTitle": { "library": "Library", "calendar": "Calendar" },
     "view": { "courses": "Courses", "resources": "Resources", "all": "All", "events": "Events" }
   },
   "CommunityShelf": {

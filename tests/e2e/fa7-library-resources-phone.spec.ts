@@ -194,7 +194,7 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await page.setViewportSize({ width: 1440, height: 900 });
   await scheme(page, "light");
   await page.goto("/account/learning");
-  await expect(page.getByRole("heading", { name: "Learning", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-free-phone-header]")).toBeHidden();
   await page.goto("/account/resources");

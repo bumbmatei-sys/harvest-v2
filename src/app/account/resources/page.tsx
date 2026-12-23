@@ -1,4 +1,4 @@
-import { PageChips } from "@/components/shell/page-chips";
+import { PageTitle } from "@/components/shell/page-chips";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -31,8 +31,8 @@ export default async function MyResources({ searchParams }: { searchParams: Prom
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="lg:space-y-4" data-account-screen="resources">
-      <PageChips pair="library" current="resources" />
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("resourcesTitle")}</h1>
+      <PageTitle pair="library" current="resources" />
+      <h1 className="sr-only lg:hidden">{t("resourcesTitle")}</h1>
       <LibraryList resources={resources} user={session.user.id} initial={show} />
     </div>
   </DiscoverFrame>;
