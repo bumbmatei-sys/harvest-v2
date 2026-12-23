@@ -37,25 +37,28 @@ export function DealStageControl({ stageId, stages }: { stageId: string; stages:
     setBusy(true); setError("");
     const failure = await sendTo("/move", { stageId: target, ...(reason ? { closedReason: reason } : {}) }, "POST");
     setBusy(false);
-    if (failure) setError(failure);
+    // The dialog closes only once the move worked, so a failed move keeps the typed reason.
+    if (failure) setError(failure); else setClosing(null);
   }
   function choose(target: string) {
     const stage = stages.find((item) => item.id === target);
     if (!stage || target === stageId) return;
+    setError("");
     if (stage.kind !== "open") setClosing({ stageId: target, reason: "" }); else void move(target, null);
   }
   return <Row label={t("stage")} htmlFor={writable ? "deal-stage-select" : undefined}>
     {writable ? <NativeSelect id="deal-stage-select" size="sm" value={stageId} disabled={busy} onChange={(event) => choose(event.target.value)} className="w-full text-sm">
       {stages.map((stage) => <NativeSelectOption key={stage.id} value={stage.id} disabled={stage.archived}>{stage.archived ? t("archivedStage", { stage: stage.name }) : stage.name}</NativeSelectOption>)}
     </NativeSelect> : <p className="min-h-8 px-2 py-1.5 text-sm">{current?.name}</p>}
-    <Problem busy={busy} error={error} />
-    <Dialog open={!!closing} onOpenChange={(open) => { if (!open) setClosing(null); }}>
+    <Problem busy={busy} error={closing ? "" : error} />
+    <Dialog open={!!closing} onOpenChange={(open) => { if (!open && !busy) { setClosing(null); setError(""); } }}>
       <DialogContent className="rounded-xl sm:max-w-[440px]">
         <DialogHeader><DialogTitle>{closing ? t("closeDealTitle", { stage: stages.find((stage) => stage.id === closing.stageId)?.name ?? "" }) : ""}</DialogTitle><DialogDescription>{t("closeDealDescription")}</DialogDescription></DialogHeader>
-        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (closing) void move(closing.stageId, closing.reason.trim() || null); setClosing(null); }}>
+        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (closing && !busy) void move(closing.stageId, closing.reason.trim() || null); }}>
           <Field className="gap-2"><FieldLabel htmlFor="deal-close-reason">{t("closedReason")} <span className="text-xs text-muted-foreground">{t("optional")}</span></FieldLabel>
             <Textarea id="deal-close-reason" maxLength={500} value={closing?.reason ?? ""} onChange={(event) => setClosing((value) => (value ? { ...value, reason: event.target.value } : value))} className="min-h-20" autoFocus /></Field>
-          <DialogFooter><Button type="button" variant="ghost" onClick={() => setClosing(null)}>{t("cancel")}</Button><Button>{t("moveDeal")}</Button></DialogFooter>
+          <Problem busy={busy} error={error} />
+          <DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={() => { setClosing(null); setError(""); }}>{t("cancel")}</Button><Button disabled={busy}>{t("moveDeal")}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
