@@ -21,11 +21,22 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
 
     await page.goto(`${root}/campaigns`);
     await page.goto(`${root}/campaigns/${project}`);
-    const open = page.locator("[data-project-options]"), sheet = page.locator("[data-project-sheet]");
-    await open.click();
-    await expect(sheet).toBeVisible();
-    await page.goBack();
-    await expect(sheet).toHaveCount(0);
+    // From 1024px the project's options are a small menu (left to Escape and outside clicks), below it a sheet.
+    const open = page.locator("[data-project-options]"), sheet = page.locator(width >= 1024 ? "[data-project-menu]" : "[data-project-sheet]");
+    if (width >= 1024) {
+      // Back closes the dialog the menu opens.
+      const confirm = page.getByRole("alertdialog");
+      await open.click();
+      await sheet.getByRole("menuitem", { name: /Archive project/ }).click();
+      await expect(confirm).toBeVisible();
+      await page.goBack();
+      await expect(confirm).toHaveCount(0);
+    } else {
+      await open.click();
+      await expect(sheet).toBeVisible();
+      await page.goBack();
+      await expect(sheet).toHaveCount(0);
+    }
     await expect(page).toHaveURL(new RegExp(`${project}$`));
     // Closed from the screen, one Back still leaves.
     await open.click();
@@ -36,7 +47,7 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     // A link inside a sheet still arrives.
     await page.goto(`${root}/campaigns/${project}`);
     await open.click();
-    await sheet.getByRole("link", { name: /Back to projects/ }).click();
+    await sheet.getByRole(width >= 1024 ? "menuitem" : "link", { name: /Back to projects/ }).click();
     await expect(page).toHaveURL(/\/campaigns$/);
     await page.waitForTimeout(1500);
     await expect(page).toHaveURL(/\/campaigns$/);

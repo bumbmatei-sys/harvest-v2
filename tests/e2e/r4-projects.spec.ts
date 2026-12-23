@@ -143,7 +143,7 @@ test("Projects from 1024px: archive and restore from •••, found again unde
   await signIn(page, `desktop-archive-${randomUUID()}@example.test`);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Desktop Archive Church", audience: "church" } })).json()).tenantId as string;
   expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: "Harbour outreach", type: "local_outreach" } })).status()).toBe(201);
-  const main = page.locator("main"), list = main.getByRole("list", { name: "Projects" }), chips = main.getByRole("navigation", { name: "Show campaigns" }).filter({ visible: true });
+  const main = page.locator("main"), list = main.getByRole("list", { name: "Projects" }), chips = main.getByRole("navigation", { name: "Show projects" }).filter({ visible: true });
   const pictures = async (name: string) => {
     for (const width of [1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });

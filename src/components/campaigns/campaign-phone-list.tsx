@@ -19,7 +19,6 @@ import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { Badge } from "@/components/ui/badge";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { recallView, rememberView } from "@/lib/remembered-view";
 import { cn } from "@/lib/utils";
 import type { campaignTypes } from "@/lib/campaigns";
@@ -46,7 +45,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
   const t = useTranslations("Campaigns"), project = useTranslations("CampaignProject");
   const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<ChipId>("view", "all", chips);
   const needle = query.trim().toLowerCase();
-  const desktop = useMediaQuery("(min-width: 1024px)"), [shape, setShape] = useState<z.infer<typeof layout>>("list");
+  const [shape, setShape] = useState<z.infer<typeof layout>>("list");
   useEffect(() => { const saved = recallView(window.sessionStorage, "projects:layout", layout); if (saved) queueMicrotask(() => setShape(saved)); }, []);
   const chooseShape = (value: string) => { const next = layout.safeParse(value); if (next.success) { setShape(next.data); rememberView(window.sessionStorage, "projects:layout", next.data); } };
   const visible = useMemo(() => rows.filter((row) => (completed || archived || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed, archived]);
@@ -55,9 +54,10 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
     <div {...phoneListFlat} className="flex flex-wrap items-center gap-2">
       <div {...phoneListSlot("lead")} className="relative lg:w-48 xl:w-72"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchProjects")} placeholder={t("searchProjects")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
-      <div {...phoneListSlot("chips")} className="min-w-0 lg:flex-1"><ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0"
+      <div {...phoneListSlot("chips")} className="min-w-0 lg:order-last lg:basis-full xl:order-none xl:flex-1 xl:basis-0"><ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0 lg:flex-nowrap"
         chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && !archived && !planning && view === key, ...(completed || archived || planning ? { href: root } : { onSelect: () => setView(key) }) })),
-          ...(desktop ? [{ id: "planning", label: t("statuses.draft"), active: planning, href: `${root}?status=planning` }] : []),
+          // Rendered from the start and hidden below 1024px (a phone has it in its ••• sheet), so no chip moves under the pointer once the page starts.
+          { id: "planning", label: t("statuses.draft"), active: planning, href: `${root}?status=planning`, className: "max-lg:hidden" },
           { id: "completed", label: t("statuses.completed"), active: completed, href: `${root}?status=completed` },
           { id: "archived", label: project("archived"), active: archived, href: `${root}?status=archived` }]} /></div>
       <ToggleGroup type="single" variant="outline" value={shape} aria-label={t("layout")} onValueChange={chooseShape} className="max-lg:hidden">
