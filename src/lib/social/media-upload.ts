@@ -2,6 +2,7 @@ import { socialRequest, SocialApiError, type FileState } from "./api";
 import { socialMediaMimes } from "./media";
 import { putFile, PutError } from "../put-file";
 import { sha256File } from "./sha256";
+import { withoutHiddenData } from "../public-picture";
 
 export type UploadPhase = "hashing" | "uploading" | "verifying";
 export type UploadCallbacks = { phase: (phase: UploadPhase) => void; progress: (value: number) => void; signal: AbortSignal };
@@ -12,9 +13,10 @@ export const acceptsMime = (mime: string) => (socialMediaMimes as readonly strin
  * The server's resumable flow: create the private upload, send it as one signed PUT or as signed 32 MiB parts, then confirm. The server
  * inspects the stored bytes and scans them; a file is usable only when it comes back `ready`. Progress is 0..100 over the upload phase.
  */
-export async function uploadMedia(tenantId: string, file: File, callbacks: UploadCallbacks): Promise<FileState> {
+export async function uploadMedia(tenantId: string, chosen: File, callbacks: UploadCallbacks): Promise<FileState> {
   const { phase, progress, signal } = callbacks;
   phase("hashing"); progress(0);
+  const file = await withoutHiddenData(chosen);
   const checksum = await sha256File(file, progress, signal);
   const created = await socialRequest<{ file: FileState; upload: { kind: "single" } | { kind: "multipart"; partSize: number; partCount: number } }>(
     tenantId, "/media", { method: "POST", body: { name: file.name, mime: file.type, size: file.size, checksum }, signal });

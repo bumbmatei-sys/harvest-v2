@@ -16,7 +16,7 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 const dir = process.env.B2_SHOTS ?? "audit-shots";
 const post = (page: Page, url: string, data: unknown) => page.request.post(url, { headers: { origin }, data, timeout: 120_000 });
 // A 2 x 2 PNG, enough for the file detail's picture preview.
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGNk+M/AwMDAxMDAwMDAAAAOAAEXu8jxAAAAAElFTkSuQmCC", "base64");
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGOUizrxn4GBgYGJAQoAIX4CQ8Tc1B8AAAAASUVORK5CYII=", "base64");
 
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });

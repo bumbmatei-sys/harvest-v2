@@ -2160,3 +2160,7 @@ No new visual piece: more rows of the same `ToolRows` list (giving pages, upcomi
 ## Image slot (page builder, 23 December 2026)
 
 No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `Button`, `Dialog` and `Spinner` with `PhoneSheetContent`, `FilePicker` and a canvas crop (`src/lib/image-crop.ts`).
+
+## Pictures leave the device without the camera's notes (U05, 23 December 2026)
+
+`src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
