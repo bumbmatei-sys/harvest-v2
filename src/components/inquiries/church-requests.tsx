@@ -28,7 +28,7 @@ export function ChurchRequests({ base }: { base: string }) {
   useEffect(() => { const timer = setTimeout(() => void load(), 0); return () => clearTimeout(timer); }, [load]);
   async function act(id: string, action: "accept" | "decline" | "block") {
     const response = await fetch(`${base}/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, reply: action === "block" ? "" : replies[id]?.trim() ?? "" }) }).catch(() => null);
-    if (!response?.ok) notify.error(shared("failed"));
+    if (!response?.ok) notify.error(shared(response?.status === 409 ? "closed" : "failed"));
     await load();
     window.dispatchEvent(new Event(requestsChanged));
   }

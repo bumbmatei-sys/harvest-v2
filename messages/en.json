@@ -6999,7 +6999,13 @@
         "logo": "Add image"
       },
       "showPlace": "Show address and services",
-      "placeHidden": "Not shown on your profile yet"
+      "placeHidden": "Not shown on your profile yet",
+      "languages": "Languages",
+      "addLanguage": "Add a language",
+      "chooseLanguage": "Choose",
+      "removeLanguage": "Remove {language}",
+      "accessibility": "Accessibility",
+      "languageLimit": "Up to 10 languages"
     }
   },
   "SettingsDialog": {
@@ -14061,7 +14067,23 @@
       "sent": "Waiting",
       "accepted": "Accepted",
       "declined": "Declined",
-      "withdrawn": "Withdrawn"
+      "withdrawn": "Withdrawn",
+      "expired": "No answer"
+    },
+    "closed": "This had no answer for 30 days, so it is closed",
+    "travel": "Travel",
+    "pay": "Pay",
+    "notSaid": "Not mentioned",
+    "travelTerms": {
+      "covered": "Travel covered",
+      "not_covered": "Travel not covered",
+      "discuss": "Travel to discuss"
+    },
+    "payTerms": {
+      "volunteer": "Volunteer",
+      "honorarium": "Honorarium",
+      "paid": "Paid",
+      "discuss": "Pay to discuss"
     }
   },
   "Ministers": {
@@ -18112,7 +18134,25 @@
     "ministryTitle": "Ministry",
     "noLongerPublic": "No longer available",
     "handle": "@{handle}",
-    "viewPage": "View page"
+    "viewPage": "View page",
+    "searchArea": "Search this area",
+    "showAll": "Show all churches",
+    "areaFailed": "Could not search here",
+    "radiusLabel": "Distance",
+    "anyDistance": "Any distance",
+    "distanceChosen": "Distance: {distance}",
+    "filters": "Filters",
+    "filtersActive": "Filters {count}",
+    "denomination": "Denomination",
+    "serviceDay": "Service day",
+    "any": "Any",
+    "reset": "Reset",
+    "done": "Done",
+    "filterFailed": "Could not filter the churches",
+    "language": "Language",
+    "accessibility": "Accessibility",
+    "openListFiltered": "List · {count, plural, one {# filter on} other {# filters on}}",
+    "showMore": "Show more"
   },
   "MyServing": {
     "requestSent": "Request sent",
@@ -18191,7 +18231,9 @@
       "cancel": "Cancel",
       "send": "Send report",
       "sent": "Report sent"
-    }
+    },
+    "courses": "Courses",
+    "facts": "Good to know"
   },
   "ChurchListing": {
     "title": "Church directory",
@@ -18616,5 +18658,11 @@
     "addDate": "Add",
     "removeDate": "Remove {day}",
     "blockTitle": "Stop invitations from {ministry}?"
+  },
+  "Accessibility": {
+    "step_free": "Step-free entrance",
+    "accessible_toilet": "Accessible toilet",
+    "hearing_support": "Hearing support",
+    "parking": "Parking"
   }
 }

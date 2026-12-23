@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useLocale } from "next-intl";
 import type { StyleSpecification } from "maplibre-gl";
 import { streetStyle, themeMapColors } from "@/lib/map-style";
+// The colours are read here, before the map itself (and its own import of this sheet) has loaded: without it here, every colour is the text colour.
+import "@/components/ui/map.css";
 
 /** The one PMTiles file, from configuration (a path on this origin, or our own tile address). */
 const tiles = process.env.NEXT_PUBLIC_MAP_TILES;
