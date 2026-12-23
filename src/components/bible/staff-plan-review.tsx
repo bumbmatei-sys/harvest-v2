@@ -88,7 +88,7 @@ function PlanPanel({ selected, onDone }: { selected: NonNullable<Selected>; onDo
       {draft && <>
         {/* eslint-disable-next-line @next/next/no-img-element -- a redirect to a short-lived signed address */}
         {draft.cover && <img src={`/api/reading-plans/${selected.item.id}/cover?draft=1&v=${draft.cover}`} alt={t("coverAlt")} className="aspect-video w-full rounded-xl object-cover" data-review-cover="" />}
-        {(draft.topics?.length ?? 0) > 0 && <p className="text-sm"><span className="font-medium">{t("topicsLabel")}: </span>{draft.topics.map((topic) => names(`topic.${topic}`)).join(", ")}</p>}
+        {(draft.topics?.length ?? 0) > 0 && <p className="text-sm">{t("topicsLine", { list: draft.topics.map((topic) => names(`topic.${topic}`)).join(", ") })}</p>}
         {draft.description && <p className="whitespace-pre-line break-words text-sm">{draft.description}</p>}
         <ol aria-label={t("daysLabel")} className="divide-y text-sm">{draft.days.map((day, index) => <li key={index} className="py-2">
           <p className="font-medium">{t("day", { number: index + 1 })}</p>

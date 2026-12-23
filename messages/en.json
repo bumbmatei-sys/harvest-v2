@@ -18489,7 +18489,7 @@
     "reauthBody": "Staff review needs a sign-in from the last 15 minutes.",
     "reauthAction": "Sign in again",
     "coverAlt": "Cover of the plan",
-    "topicsLabel": "Topics"
+    "topicsLine": "Topics: {list}"
   },
   "LinkedRecords": {
     "title": "Linked",
