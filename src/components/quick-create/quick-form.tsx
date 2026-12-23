@@ -26,7 +26,7 @@ export function QuickSheet({ long = false, context, secondary, title, submitLabe
   const wide = useMediaQuery("(min-width: 1024px)");
   const desktop = !useFormLayout(true, !wide);
   const change = (open: boolean) => { if (!open && !busy) onClose(); };
-  const body = <form className="flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input]:rounded-[12px] [&_select]:rounded-[12px] [&_textarea]:rounded-[12px] [&_input]:bg-[var(--hv-field)] [&_select]:bg-[var(--hv-field)] [&_textarea]:bg-[var(--hv-field)] [&_textarea]:min-h-24" noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
+  const body = <form className="flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input]:rounded-[12px] [&_select]:rounded-[12px] [&_textarea]:rounded-[12px] [&_input]:bg-[var(--hv-field)] [&_select]:bg-[var(--hv-field)] [&_textarea]:bg-[var(--hv-field)] [&_textarea]:min-h-24" noValidate={false} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

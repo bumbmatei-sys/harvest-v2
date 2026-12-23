@@ -1,44 +1,55 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, ChevronRight, Loader2, LayoutTemplate, Palette, Redo2, Send, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Clock, Copy, Ellipsis, Eye, LayoutTemplate, Mail, Monitor, Palette, Pencil, Plus, Redo2, Send, Smartphone, Undo2, Users } from "lucide-react";
+import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { BuilderHeader, builderFields, builderMainButton } from "@/components/builder/builder-phone";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { FormSection } from "@/components/form-section";
-import { EditorShell } from "@/components/editor/editor-shell";
-import { BlockCanvas } from "@/components/newsletter/block-canvas";
+import { BlockSettings } from "@/components/newsletter/block-settings";
 import { ImagePicker } from "@/components/newsletter/image-picker";
 import { DesignPanel } from "@/components/newsletter/design-panel";
 import { EmailPreview } from "@/components/newsletter/email-preview";
-import { SendStep, type ListOption, type SenderOption, type When } from "@/components/newsletter/send-step";
-import { ReviewStep, type Dispatch, type TestResult } from "@/components/newsletter/review-step";
+import { AudienceFields, SenderFields, WhenFields, useRecipientEstimate, type ListOption, type SenderOption, type When } from "@/components/newsletter/send-step";
+import { EditorRow, SendPanel, type Dispatch, type Place, type TestResult } from "@/components/newsletter/editor/send-panel";
+import { COVER, EmailCanvas } from "@/components/newsletter/editor/canvas";
+import { AddParts } from "@/components/newsletter/editor/add-drawer";
 import { TemplatePicker } from "@/components/newsletter/template-picker";
 import { useCrmRequest } from "@/components/crm/request";
-import { emailDocumentSchema, isEmailDocument, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
+import { emailDocumentSchema, isEmailDocument, moveBlock, newId, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
 import { inboxCheck } from "@/lib/email/inbox-check";
 import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/templates";
 import { commit, redo, startHistory, undo } from "@/lib/crm-forms";
 import { notify } from "@/lib/toast";
 import { scheduleInputValue } from "@/lib/newsletter-schedule";
+import { cn } from "@/lib/utils";
 
 export type CampaignData = { id: string; name: string; state: string; version: number; subject: string; preheader: string | null; senderId: string | null; replyToId: string | null;
   content: unknown; selection: { listIds: string[]; segmentIds: string[] }; scheduledAt?: string | null; timezone?: string | null; frozenAt?: string | null };
 type Draft = { name: string; subject: string; preheader: string; doc: EmailDocument; listIds: string[]; segmentIds: string[]; senderId: string | null; replyToId: string | null };
 type Save = "saved" | "saving" | "error" | "conflict";
+type Panel = null | "audience" | "mail" | "when" | "add" | "design" | "templates" | "send" | "reader" | "rename" | { part: string } | { picture: string };
 const AUTOSAVE_MS = 1200;
 const copyKeys = ["title", "heading", "text", "button", "cite", "date", "time", "location", "caption", "leftHeading", "leftText", "rightHeading", "rightText", "linkOne", "linkTwo", "note"] as const;
 
-/** The campaign editor (shared EditorShell): Write (subject, block canvas, design, templates, preview), Send (audience with a live count, when, inbox check) and Review (summary, blocking checklist, test result, schedule). */
+/** The newsletter editor, one screen (approved drawing, docs/design/reference/newsletter/): the email edited in place, its audience and subject as rows,
+ *  "Add" for new parts and "Next" for sending. Phone: the shared builder's header and drawers; computer: the settings on the left, the email on the right. */
 export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, brandKit, lists, groups, senders, suggestions }: {
   suggestions: boolean; tenantId: string; ministryName: string; timeZone: string; campaign: CampaignData; brandKit: { kit: BrandKit; version: number }; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[];
 }) {
   const t = useTranslations("NewsletterCampaigns"), e = useTranslations("NewsletterCampaigns.editor"), d = useTranslations("NewsletterCampaigns.defaults"), request = useCrmRequest();
+  const r = useTranslations("NewsletterCampaigns.one"), c = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), app = useTranslations("ComponentsAppShell");
+  const phone = useMediaQuery("(max-width: 1023.98px)");
   const initial = useMemo<Draft>(() => {
     // A stored email can lack some or all of its brand details (an old send): the gaps take the plain defaults, never a crash.
     const stored = isEmailDocument(campaign.content) ? withBrand(campaign.content as EmailDocument) : null;
@@ -57,7 +68,7 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
   const [when, setWhen] = useState<When>(() => campaign.scheduledAt ? { mode: "later", at: scheduleInputValue(campaign.scheduledAt, campaign.timezone ?? timeZone) } : { mode: "now", at: "" });
   const [testResult, setTestResult] = useState<TestResult>(null);
   const draft = history.present;
-  const [step, setStep] = useState(locked ? "review" : "write"), [selected, setSelected] = useState<string | null>(null), [panel, setPanel] = useState<"design" | "templates" | null>(null);
+  const [selected, setSelected] = useState<string | null>(null), [panel, setPanel] = useState<Panel>(null), [device, setDevice] = useState<"computer" | "phone">("computer");
   const [save, setSave] = useState<Save>("saved"), [announcement, setAnnouncement] = useState(""), [kitVersion, setKitVersion] = useState(brandKit.version), [kitSaving, setKitSaving] = useState(false);
   const [pendingTemplate, setPendingTemplate] = useState<TemplateId | "blank" | null>(null);
   const version = useRef(campaign.version);
@@ -66,6 +77,7 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
   const parsed = useMemo(() => emailDocumentSchema.safeParse(draft.doc), [draft.doc]);
   const valid = parsed.success && draft.subject.trim().length > 0 && draft.name.trim().length > 0;
   const checks = useMemo(() => inboxCheck({ subject: draft.subject, preheader: draft.preheader, doc: draft.doc }), [draft.subject, draft.preheader, draft.doc]);
+  const { estimate } = useRecipientEstimate(tenantId, draft.listIds, draft.segmentIds);
   const copy = useCallback(() => Object.fromEntries(copyKeys.map((k) => [k, d(k)])), [d]);
 
   const change = useCallback((fn: (draft: Draft) => Draft, key?: string) => { setSave((s) => s === "error" ? "saved" : s); setHistory((h) => commit(h, fn(h.present), Date.now(), key ?? null)); }, []);
@@ -128,58 +140,139 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
     return valid && await flush();
   }
   const changeDispatch = (next: Partial<Dispatch>) => setDispatch((x) => { const merged = { ...x, ...next }; version.current = merged.version; return merged; });
-  const sidebar = { typeLabel: t("heading"), status: { kind: "draft" as const, label: t(`status.${dispatch.state}` as "status.draft") },
-    back: { href: `/workspaces/${tenantId}/newsletter/campaigns`, label: e("back") }, dirty: shown !== "saved" };
-  const preview = <EmailPreview tenantId={tenantId} doc={draft.doc} preheader={draft.preheader} ministryName={ministryName} firstName={t("preview.firstName")} />;
+  // Leaving with something still unsaved asks first.
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(shown !== "saved" && !locked);
 
-  return <div data-newsletter-editor>
-    <EditorShell
-      breadcrumb={<nav aria-label={e("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-        <Link href={`/workspaces/${tenantId}/newsletter/campaigns`} className="inline-flex min-h-11 items-center hover:underline">{e("breadcrumb")}</Link><ChevronRight className="size-4" aria-hidden="true" /><span className="truncate font-medium text-foreground">{draft.name}</span></nav>}
-      title={draft.name || d("name")}
-      status={<span role="status" className="inline-flex items-center gap-1 text-xs text-muted-foreground" data-save-status={shown}>
-        {shown === "saving" ? <Loader2 className="size-3 animate-spin" aria-hidden="true" /> : shown === "saved" ? <Check className="size-3" aria-hidden="true" /> : null}{status}</span>}
-      actions={<>
-        <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
-        <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button>
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => void sendTest()}><Send aria-hidden="true" />{e("sendTest")}</Button>
-      </>}
-      steps={[{ id: "write", label: e("write") }, { id: "send", label: e("send") }, { id: "review", label: e("review") }]} current={step} onStep={setStep} stepsLabel={e("steps")}
-      preview={preview} previewLabel={e("preview")} sidebar={sidebar}>
-      {save === "conflict" && <Alert variant="destructive"><AlertDescription>{e("conflict")}</AlertDescription></Alert>}
-      {locked && step !== "review" && <Alert data-locked><AlertDescription>{e(dispatch.state === "scheduled" ? "lockedScheduled" : "lockedFinished")}</AlertDescription></Alert>}
-      {step === "review" ? <ReviewStep tenantId={tenantId} campaignId={campaign.id} campaignName={draft.name} lists={lists} groups={groups} senders={senders} listIds={draft.listIds} segmentIds={draft.segmentIds}
-        senderId={draft.senderId} replyToId={draft.replyToId} subject={draft.subject} preheader={draft.preheader} checks={checks} when={when} timeZone={timeZone}
-        dispatch={dispatch} onDispatch={changeDispatch} testResult={testResult} onSendTest={sendTest} onStep={setStep} beforeReview={beforeReview} busy={shown === "saving" || shown === "invalid"} />
-      : <div inert={locked || undefined} className="space-y-6" data-editable={!locked}>{step === "write" ? <>
-        <FormSection title={e("write")}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2"><Label htmlFor="nl-name">{e("name")}</Label><Input id="nl-name" className="min-h-11" maxLength={100} value={draft.name} onChange={(ev) => change((x) => ({ ...x, name: ev.target.value }), "name")} /></div>
-            <div className="space-y-2"><Label htmlFor="nl-subject">{e("subject")}</Label><Input id="nl-subject" className="min-h-11" maxLength={150} aria-invalid={!draft.subject.trim() || undefined} value={draft.subject} onChange={(ev) => change((x) => ({ ...x, subject: ev.target.value }), "subject")} /></div>
-            <div className="space-y-2 sm:col-span-2"><Label htmlFor="nl-preheader">{e("previewText")}</Label><Input id="nl-preheader" className="min-h-11" maxLength={200} value={draft.preheader} onChange={(ev) => change((x) => ({ ...x, preheader: ev.target.value }), "preheader")} /></div>
-          </div>
-        </FormSection>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => setPanel("design")}><Palette aria-hidden="true" />{e("design")}</Button>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => setPanel("templates")}><LayoutTemplate aria-hidden="true" />{e("templates")}</Button>
+  const patchPart = (id: string, patch: Record<string, unknown>, key?: string) => changeBlocks((list) => list.map((x) => x.id === id ? { ...x, ...patch } as EmailBlock : x), key);
+  const partIndex = (id: string) => draft.doc.blocks.findIndex((block) => block.id === id);
+  const name = (id: string) => { const block = draft.doc.blocks.find((x) => x.id === id); return block ? types(block.type) : ""; };
+  function addPart(block: EmailBlock) {
+    changeBlocks((list) => { const at = list.findIndex((x) => x.id === selected); return at < 0 ? [...list, block] : [...list.slice(0, at + 1), block, ...list.slice(at + 1)]; });
+    setSelected(block.id); setPanel(null); setAnnouncement(e("added", { label: types(block.type) }));
+    setTimeout(() => document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`)?.scrollIntoView({ block: "nearest" }), 50);
+  }
+  function removePart(id: string) {
+    const label = name(id);
+    if (draft.doc.blocks.length === 1) { notify.error(c("lastPart")); return; }
+    changeBlocks((list) => list.filter((x) => x.id !== id));
+    setSelected(null); setPanel(null); setAnnouncement(e("removed", { label }));
+    notify.success(e("removed", { label }), { action: { label: e("undo"), onClick: () => setHistory(undo) } });
+  }
+  const movePart = (id: string, by: number) => { const at = partIndex(id); changeBlocks((list) => moveBlock(list, at, at + by)); setAnnouncement(e("moved", { label: name(id), position: at + by + 1, total: draft.doc.blocks.length })); };
+  const copyPart = (id: string) => { const clone = newId(); changeBlocks((list) => list.flatMap((x) => x.id === id ? [x, { ...x, id: clone }] : [x])); setSelected(clone); setPanel(null); };
+  const changeCover = (patch: Record<string, unknown>, key?: string) => change((x) => { const cover = { imageUrl: "", alt: "", ...x.doc.cover, ...patch };
+    return { ...x, doc: { ...x.doc, cover: cover.fileId || cover.imageUrl ? cover : undefined } }; }, key);
+
+  const audienceName = [...lists.filter((l) => draft.listIds.includes(l.id)), ...groups.filter((g) => draft.segmentIds.includes(g.id))].map((x) => x.name).join(", ") || r("noAudience");
+  const counted = !draft.listIds.length ? undefined : estimate ? r("people", { count: estimate.eligible }) : r("counting");
+  const back = `/workspaces/${tenantId}/newsletter/campaigns`;
+  const statusLine = <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{status}</span>;
+
+  const panelProps = { tenantId, campaignId: campaign.id, campaignName: draft.name, senders, listIds: draft.listIds, segmentIds: draft.segmentIds, senderId: draft.senderId,
+    replyToId: draft.replyToId, checks, when, timeZone, dispatch, onDispatch: changeDispatch, testResult, onSendTest: sendTest, beforeReview,
+    busy: shown === "saving" || shown === "invalid", readerName: t("preview.firstName"), audienceName,
+    onReader: () => setPanel("reader"), onPlace: (place: Place) => setPanel(place === "content" ? null : place) };
+
+  const notices = <>
+    {save === "conflict" && <Alert variant="destructive"><AlertDescription>{e("conflict")}</AlertDescription></Alert>}
+    {locked && <><Alert data-locked><AlertDescription>{e(dispatch.state === "scheduled" ? "lockedScheduled" : "lockedFinished")}</AlertDescription></Alert><SendPanel mode="status" {...panelProps} /></>}
+  </>;
+  const card = "rounded-[20px] bg-card px-4 shadow-soft";
+  const rows = <div className={card} data-editor-rows="">
+    <EditorRow id="audience" icon={Users} tone="green" title={audienceName} sub={counted} onClick={() => !locked && setPanel("audience")} />
+    <EditorRow id="mail" icon={Mail} tone="blue" title={draft.subject.trim() || r("noSubject")} sub={draft.preheader.trim() || r("noPreview")} onClick={() => !locked && setPanel("mail")} />
+    {!phone && <EditorRow id="when" icon={Clock} tone="violet" title={r("when")} sub={when.mode === "later" && when.at ? when.at.replace("T", " ") : r("chooseBefore")} onClick={() => !locked && setPanel("when")} />}
+  </div>;
+  const canvas = <EmailCanvas tenantId={tenantId} doc={draft.doc} firstName={t("preview.firstName")} ministryName={ministryName} selected={selected} onSelect={setSelected} onPatch={patchPart} onRemove={removePart}
+    onOpenPart={(id) => setPanel({ part: id })} onPicture={(id) => setPanel(id === COVER ? { picture: COVER } : { part: id })} disabled={locked} grip={!phone} />;
+  const menu = <DropdownMenu>
+    <DropdownMenuTrigger asChild><PhoneRoundButton label={r("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuItem className="min-h-11" disabled={locked} onSelect={() => setPanel("rename")}><Pencil aria-hidden="true" />{r("rename")}</DropdownMenuItem>
+      {phone && <><DropdownMenuItem className="min-h-11" disabled={!history.past.length} onSelect={() => setHistory(undo)}><Undo2 aria-hidden="true" />{e("undo")}</DropdownMenuItem>
+        <DropdownMenuItem className="min-h-11" disabled={!history.future.length} onSelect={() => setHistory(redo)}><Redo2 aria-hidden="true" />{e("redo")}</DropdownMenuItem>
+        <DropdownMenuItem className="min-h-11" disabled={locked} onSelect={() => setPanel("templates")}><LayoutTemplate aria-hidden="true" />{e("templates")}</DropdownMenuItem></>}
+      <DropdownMenuItem className="min-h-11" onSelect={() => setPanel("reader")}><Eye aria-hidden="true" />{r("seeAs", { name: t("preview.firstName") })}</DropdownMenuItem>
+    </DropdownMenuContent></DropdownMenu>;
+
+  const part = panel && typeof panel === "object" && "part" in panel ? draft.doc.blocks.find((block) => block.id === panel.part) : undefined;
+  const titles = { audience: r("audience"), mail: r("mail"), when: r("when"), add: r("add"), send: r("send"), design: t("design.title"), rename: r("rename") } as const;
+  const simple = typeof panel === "string" && panel !== "templates" && panel !== "reader" ? panel : null;
+
+  return <div data-newsletter-editor data-builder-screen={phone ? "" : undefined} className={cn("min-w-0", phone ? "flex flex-col gap-3 pb-28" : "flex flex-col gap-4")} data-editable={!locked}>
+    {phone ? <BuilderHeader title={r("title")} savedNote="" status={statusLine} backHref={back} menu={menu} />
+      : <header className="flex items-center gap-3">
+        <PhoneRoundButton asChild label={e("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
+        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="text-[13px] text-muted-foreground">{r("title")}<span aria-hidden="true" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
+        <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button>
+        {menu}
+        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void sendTest()}><Send aria-hidden="true" />{e("sendTest")}</Button>
+        {!locked && <Button type="button" className="min-h-11 rounded-full px-6" onClick={() => setPanel("send")} data-next>{r("next")}</Button>}
+      </header>}
+    {notices}
+    {phone ? <>{rows}{canvas}
+      {!locked && <div className="fixed inset-x-0 bottom-0 z-20 flex gap-3 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+        <Button type="button" variant="outline" className={cn(builderMainButton, "h-[50px] flex-1 bg-card")} onClick={() => setPanel("add")} data-add-open><Plus aria-hidden="true" />{r("add")}</Button>
+        <Button type="button" className={cn(builderMainButton, "h-[50px] flex-1")} onClick={() => setPanel("send")} data-next>{r("next")}</Button>
+      </div>}</>
+      : <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-3">{rows}
+          {!locked && <><section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={r("addToEmail")}><h2 className="mb-3 text-[15px] font-semibold">{r("addToEmail")}</h2><AddParts tenantId={tenantId} copy={copy} onAdd={addPart} /></section>
+            <div className={card}><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} />
+              <EditorRow id="templates" icon={LayoutTemplate} tone="teal" title={e("templates")} onClick={() => setPanel("templates")} /></div></>}
         </div>
-        <FormSection title={e("coverTitle")}>
-          <ImagePicker tenantId={tenantId} id="nl-cover" label={e("coverTitle")} fileId={draft.doc.cover?.fileId} url={draft.doc.cover?.imageUrl ?? ""} alt={draft.doc.cover?.alt ?? ""} decorative={draft.doc.cover?.decorative}
-            requireAlt={false} onChange={(patch, key) => change((x) => { const cover = { imageUrl: "", alt: "", ...x.doc.cover, ...patch };
-              return { ...x, doc: { ...x.doc, cover: cover.fileId || cover.imageUrl ? cover : undefined } }; }, key)} />
-        </FormSection>
-        <BlockCanvas tenantId={tenantId} suggestions={suggestions} blocks={draft.doc.blocks} change={changeBlocks} selected={selected} setSelected={setSelected} notify={setAnnouncement} copy={copy} />
-      </> : <SendStep tenantId={tenantId} lists={lists} groups={groups} senders={senders} listIds={draft.listIds} segmentIds={draft.segmentIds} senderId={draft.senderId} replyToId={draft.replyToId} subject={draft.subject} checks={checks}
-        onSelection={(listIds, segmentIds) => change((x) => ({ ...x, listIds, segmentIds }), "selection")} onIdentity={(key, id) => change((x) => ({ ...x, [key]: id }))}
-        when={when} onWhen={setWhen} timeZone={timeZone} onReview={() => setStep("review")} />}</div>}
-    </EditorShell>
+        <div className="relative min-w-0 rounded-[20px] bg-muted/50 px-4 pt-16 pb-6">
+          <div role="group" aria-label={e("previewTitle")} className="absolute end-3 top-3 flex gap-1">
+            {(["computer", "phone"] as const).map((id) => <Button key={id} type="button" size="icon" variant={device === id ? "secondary" : "ghost"} className="size-11 rounded-full" aria-pressed={device === id} aria-label={r(`device.${id}`)} onClick={() => setDevice(id)}>
+              {id === "computer" ? <Monitor aria-hidden="true" /> : <Smartphone aria-hidden="true" />}</Button>)}</div>
+          <div className={cn("mx-auto w-full", device === "phone" ? "max-w-[375px]" : "max-w-[600px]")}>{canvas}</div>
+        </div>
+      </div>}
+
     <div role="status" aria-live="polite" className="sr-only">{announcement}</div>
-    <Sheet open={panel === "design"} onOpenChange={(open) => !open && setPanel(null)}><SheetContent className="w-full overflow-y-auto sm:max-w-lg" aria-describedby={undefined}><SheetHeader><SheetTitle>{t("design.title")}</SheetTitle></SheetHeader>
-      <div className="p-4"><DesignPanel brand={draft.doc.brand} onChange={changeBrand} onSave={() => void saveKit()} saving={kitSaving} /></div></SheetContent></Sheet>
+    <PhoneSheet open={simple !== null} onOpenChange={(open) => { if (!open) setPanel(null); }}>
+      {simple && <PhoneSheetContent fit title={titles[simple]} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer={simple}>
+        <div className={cn("flex flex-col gap-4", builderFields)}>
+          {simple === "audience" && <AudienceFields tenantId={tenantId} lists={lists} groups={groups} listIds={draft.listIds} segmentIds={draft.segmentIds} onSelection={(listIds, segmentIds) => change((x) => ({ ...x, listIds, segmentIds }), "selection")} />}
+          {simple === "mail" && <>
+            <div className="space-y-2"><Label htmlFor="nl-subject">{e("subject")}</Label><Input id="nl-subject" maxLength={150} aria-invalid={!draft.subject.trim() || undefined} value={draft.subject} onChange={(ev) => change((x) => ({ ...x, subject: ev.target.value }), "subject")} /></div>
+            <div className="space-y-2"><Label htmlFor="nl-preheader">{e("previewText")}</Label><Input id="nl-preheader" maxLength={200} value={draft.preheader} onChange={(ev) => change((x) => ({ ...x, preheader: ev.target.value }), "preheader")} /></div>
+            <SenderFields tenantId={tenantId} senders={senders} senderId={draft.senderId} replyToId={draft.replyToId} onIdentity={(key, id) => change((x) => ({ ...x, [key]: id }))} /></>}
+          {simple === "when" && <WhenFields when={when} onWhen={setWhen} timeZone={timeZone} />}
+          {simple === "rename" && <div className="space-y-2"><Label htmlFor="nl-name">{e("name")}</Label><Input id="nl-name" maxLength={100} value={draft.name} onChange={(ev) => change((x) => ({ ...x, name: ev.target.value }), "name")} /></div>}
+          {simple === "add" && <><AddParts tenantId={tenantId} copy={copy} onAdd={addPart} />
+            <div><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} /></div></>}
+          {simple === "design" && <DesignPanel brand={draft.doc.brand} onChange={changeBrand} onSave={() => void saveKit()} saving={kitSaving} />}
+          {simple === "send" && <SendPanel mode="send" {...panelProps} />}
+        </div></PhoneSheetContent>}
+    </PhoneSheet>
+
+    <PhoneSheet open={Boolean(part)} onOpenChange={(open) => { if (!open) setPanel(null); }}>
+      {part && <PhoneSheetContent fit title={types(part.type)} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer="part">
+        <div className={cn("flex flex-col gap-3", builderFields)}>
+          <BlockSettings block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} />
+          <div className="grid grid-cols-3 gap-2">
+            <Button type="button" variant="outline" className="min-h-11" disabled={partIndex(part.id) === 0} onClick={() => movePart(part.id, -1)}><ArrowUp aria-hidden="true" />{c("up")}</Button>
+            <Button type="button" variant="outline" className="min-h-11" disabled={partIndex(part.id) === draft.doc.blocks.length - 1} onClick={() => movePart(part.id, 1)}><ArrowDown aria-hidden="true" />{c("down")}</Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => copyPart(part.id)}><Copy aria-hidden="true" />{c("copy")}</Button>
+          </div>
+        </div></PhoneSheetContent>}
+    </PhoneSheet>
+
+    <PhoneSheet open={Boolean(panel && typeof panel === "object" && "picture" in panel)} onOpenChange={(open) => { if (!open) setPanel(null); }}>
+      <PhoneSheetContent fit title={e("coverTitle")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer="cover">
+        <ImagePicker tenantId={tenantId} id="nl-cover" label={e("coverTitle")} fileId={draft.doc.cover?.fileId} url={draft.doc.cover?.imageUrl ?? ""} alt={draft.doc.cover?.alt ?? ""} decorative={draft.doc.cover?.decorative} requireAlt={false} onChange={changeCover} />
+      </PhoneSheetContent>
+    </PhoneSheet>
+
     <Dialog open={panel === "templates"} onOpenChange={(open) => !open && setPanel(null)}><DialogContent className="max-h-[90dvh] w-full overflow-y-auto sm:max-w-5xl"><DialogHeader><DialogTitle>{t("pickTemplate")}</DialogTitle></DialogHeader>
       <TemplatePicker brand={draft.doc.brand} ministryName={ministryName} onPick={setPendingTemplate} /></DialogContent></Dialog>
     <Dialog open={pendingTemplate !== null} onOpenChange={(open) => !open && setPendingTemplate(null)}><DialogContent><DialogHeader><DialogTitle>{t("pickTemplateReplace")}</DialogTitle></DialogHeader>
       <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={() => setPendingTemplate(null)}>{t("cancel")}</Button>
         <Button type="button" className="min-h-11" onClick={() => pendingTemplate && applyTemplate(pendingTemplate)}>{t("replace")}</Button></div></DialogContent></Dialog>
+    <Dialog open={panel === "reader"} onOpenChange={(open) => !open && setPanel(null)}><DialogContent className="max-h-[92dvh] w-full overflow-y-auto sm:max-w-3xl" aria-describedby={undefined}><DialogHeader><DialogTitle>{r("seeAs", { name: t("preview.firstName") })}</DialogTitle></DialogHeader>
+      <EmailPreview tenantId={tenantId} doc={draft.doc} preheader={draft.preheader} ministryName={ministryName} firstName={t("preview.firstName")} /></DialogContent></Dialog>
+    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={r("leaveTitle")} description={r("leaveBody")} confirmLabel={r("leave")} cancelLabel={r("stay")} onConfirm={async () => { leave(); }} />
   </div>;
 }

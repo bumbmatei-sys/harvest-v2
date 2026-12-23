@@ -1,42 +1,53 @@
+/** Harvest-owned: "Send" and the state after scheduling, from the approved newsletter drawing. The server review, confirmation, reschedule, cancel and copy
+ *  are the ones the former Review step used; only the missing things are shown, and the blue button names the number of people the server counted. */
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Send } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ChevronRight, CircleAlert, Clock, Eye, Send, Users } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { FormSection } from "@/components/form-section";
+import { AppTile } from "@/components/phone-nav/app-dock";
+import { builderMainButton } from "@/components/builder/builder-phone";
 import { useCrmRequest } from "@/components/crm/request";
-import { ReviewChecklist } from "@/components/newsletter/review-checklist";
 import { ReviewStatus, type StatusAction } from "@/components/newsletter/review-status";
-import { ReviewSummary } from "@/components/newsletter/review-summary";
 import { ScheduleTimePicker } from "@/components/newsletter/schedule-time-picker";
-import { useRecipientEstimate, type ListOption, type SenderOption, type When } from "@/components/newsletter/send-step";
+import { useRecipientEstimate, type SenderOption, type When } from "@/components/newsletter/send-step";
 import type { InboxCheck } from "@/lib/email/inbox-check";
 import { formatScheduled, NEWSLETTER_SCHEDULE_HORIZON_MS, scheduleInputValue, zonedSchedule } from "@/lib/newsletter-schedule";
+import type { PhoneTone } from "@/lib/phone-apps";
+import { cn } from "@/lib/utils";
 
 export type Dispatch = { state: string; version: number; scheduledAt: string | null; timezone: string | null; frozenAt: string | null };
 export type TestResult = { ok: boolean; at: number } | null;
+/** Where a missing thing is fixed. */
+export type Place = "audience" | "mail" | "when" | "content" | "design";
 type Review = { token: string; version: number; expiresAt: string; estimate: { selected: number; eligible: number } };
-type Item = { id: string; level: "pass" | "warn" | "fail"; fix?: { step?: "write" | "send"; href?: string } };
+type Item = { id: string; level: "pass" | "warn" | "fail"; fix?: { place?: Place; href?: string } };
 
 /** Fixed server conflict codes the screen explains; anything else shows the catalogue message from the server. */
 const knownCodes = ["IDENTITY_REQUIRED", "IDENTITY_UNVERIFIED", "SELECTION_REQUIRED", "SELECTION_CHANGED", "SCHEDULE_IN_PAST", "SCHEDULE_TOO_FAR",
   "MAILING_ADDRESS_REQUIRED", "STALE_VERSION", "REVIEW_REQUIRED", "NOT_RESCHEDULABLE"] as const;
 
-/**
- * Review before sending: what goes out (audience and count, subject, preview text, from), a checklist of blocking problems with a way to fix
- * each, the last test send, and scheduling. Sending is off: a scheduled email is queued and nobody receives it, which the screen says plainly.
- * Scheduling runs the server review (a one-use token for this exact revision, recipients and time) and asks for confirmation before it queues.
- */
-export function ReviewStep({ tenantId, campaignId, campaignName, lists, groups, senders, listIds, segmentIds, senderId, replyToId, subject, preheader, checks, when, timeZone,
-  dispatch, onDispatch, testResult, onSendTest, onStep, beforeReview, busy }: {
-  tenantId: string; campaignId: string; campaignName: string; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[]; listIds: string[]; segmentIds: string[];
-  senderId: string | null; replyToId: string | null; subject: string; preheader: string; checks: InboxCheck[]; when: When; timeZone: string;
+/** A row of the drawing: a coloured tile, a name, a line under it, and where it goes. */
+export function EditorRow({ icon, tone, title, sub, onClick, id }: { icon: typeof Users; tone: PhoneTone; title: string; sub?: string; onClick: () => void; id?: string }) {
+  return <button type="button" onClick={onClick} data-editor-row={id} className="flex min-h-14 w-full items-center gap-3 border-b border-[var(--hv-row-line)] py-2 text-start outline-none last:border-b-0 focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <AppTile app={{ icon, tone }} className="size-9" />
+    <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{title}</span>{sub && <span className="block truncate text-[13px] text-muted-foreground">{sub}</span>}</span>
+    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+  </button>;
+}
+
+export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, listIds, segmentIds, senderId, replyToId, checks, when, timeZone,
+  dispatch, onDispatch, testResult, onSendTest, onPlace, onReader, readerName, audienceName, beforeReview, busy }: {
+  /** "send": the drawer behind Next. "status": what stands above a scheduled or finished email. */ mode: "send" | "status";
+  tenantId: string; campaignId: string; campaignName: string; senders: SenderOption[]; listIds: string[]; segmentIds: string[];
+  senderId: string | null; replyToId: string | null; checks: InboxCheck[]; when: When; timeZone: string;
   dispatch: Dispatch; onDispatch: (next: Partial<Dispatch>) => void; testResult: TestResult; onSendTest: () => Promise<void>;
-  onStep: (step: "write" | "send") => void; beforeReview: () => Promise<boolean>; busy: boolean;
+  onPlace: (place: Place) => void; onReader: () => void; readerName: string; audienceName: string; beforeReview: () => Promise<boolean>; busy: boolean;
 }) {
   const t = useTranslations("NewsletterCampaigns.review"), c = useTranslations("NewsletterCampaigns.checks"), s = useTranslations("NewsletterCampaigns.status");
   const locale = useLocale(), request = useCrmRequest(), router = useRouter();
@@ -50,8 +61,6 @@ export function ReviewStep({ tenantId, campaignId, campaignName, lists, groups, 
   const base = `/api/workspaces/${tenantId}/newsletter/campaigns/${campaignId}`;
   const audienceHref = `/workspaces/${tenantId}/newsletter/audience`, senderHref = `/workspaces/${tenantId}/newsletter/sender`;
   const zone = dispatch.timezone ?? timeZone;
-  const sender = senders.find((x) => x.id === senderId), reply = senders.find((x) => x.id === replyToId);
-  const names = [...lists.filter((l) => listIds.includes(l.id)), ...groups.filter((g) => segmentIds.includes(g.id))].map((x) => x.name);
   const schedule = when.mode === "later" ? zonedSchedule(when.at, timeZone) : null;
   const level = (id: InboxCheck["id"]) => checks.find((check) => check.id === id)?.level ?? "pass";
   const timeLevel = (at: string): Item["level"] => {
@@ -59,17 +68,17 @@ export function ReviewStep({ tenantId, campaignId, campaignName, lists, groups, 
     return Number.isNaN(ms) || ms <= now || ms > now + NEWSLETTER_SCHEDULE_HORIZON_MS ? "fail" : "pass";
   };
   const items: Item[] = [
-    { id: "audience", level: listIds.length ? "pass" : "fail", fix: { step: "send" } },
+    { id: "audience", level: listIds.length ? "pass" : "fail", fix: { place: "audience" } },
     { id: "recipients", level: !listIds.length || !estimate ? (failed ? "fail" : "warn") : estimate.eligible > 0 ? "pass" : "fail", fix: { href: audienceHref } },
-    { id: "subject", level: level("subject") === "fail" ? "fail" : "pass", fix: { step: "write" } },
-    { id: "content", level: level("content"), fix: { step: "write" } },
-    { id: "links", level: level("links"), fix: { step: "write" } },
-    { id: "address", level: level("address"), fix: { step: "write" } },
+    { id: "subject", level: level("subject") === "fail" ? "fail" : "pass", fix: { place: "mail" } },
+    { id: "content", level: level("content"), fix: { place: "content" } },
+    { id: "links", level: level("links"), fix: { place: "content" } },
+    { id: "address", level: level("address"), fix: { place: "design" } },
     { id: "unsubscribe", level: "pass" },
-    { id: "sender", level: senderId && replyToId ? "pass" : "fail", fix: senders.length ? { step: "send" } : { href: senderHref } },
-    { id: "time", level: when.mode === "now" ? "fail" : schedule ? timeLevel(schedule.at) : "fail", fix: { step: "send" } },
-    { id: "preview", level: level("preview") === "pass" ? "pass" : "warn", fix: { step: "write" } },
-    { id: "imageAlt", level: level("imageAlt"), fix: { step: "write" } },
+    { id: "sender", level: senderId && replyToId ? "pass" : "fail", fix: senders.length ? { place: "mail" } : { href: senderHref } },
+    { id: "time", level: when.mode === "now" ? "fail" : schedule ? timeLevel(schedule.at) : "fail", fix: { place: "when" } },
+    { id: "preview", level: level("preview") === "pass" ? "pass" : "warn", fix: { place: "mail" } },
+    { id: "imageAlt", level: level("imageAlt"), fix: { place: "content" } },
   ];
   const blocking = items.filter((item) => item.level === "fail");
   const ready = blocking.length === 0 && !busy;
@@ -138,60 +147,46 @@ export function ReviewStep({ tenantId, campaignId, campaignName, lists, groups, 
     ...(finished ? [{ id: "duplicate" as const, label: t("duplicate"), onClick: () => void duplicate(), disabled: working }] : []),
   ];
   const share = estimate?.selected ? Math.round((estimate.eligible / estimate.selected) * 100) : 0;
-  const recipientText = !listIds.length ? t("noAudience") : failed ? t("countFailed") : !estimate ? t("counting") : t("count", { eligible: estimate.eligible, selected: estimate.selected });
+  const whenText = scheduled && dispatch.scheduledAt ? formatScheduled(dispatch.scheduledAt, zone, locale) : schedule ? formatScheduled(schedule.at, timeZone, locale) : t("noTime");
+  const missing = items.filter((item) => item.level === "fail");
+  const errorLine = error && <Alert variant="destructive" role="alert" data-review-error><AlertDescription>{error}</AlertDescription></Alert>;
+  const test_ = testResult ? (testResult.ok ? t("testSent", { time: new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) }) : t("testFailed")) : undefined;
 
-  return <div className="space-y-6" data-review-step>
-    <Alert data-sending-off><AlertTitle>{t("offTitle")}</AlertTitle><AlertDescription>{t("offBody")}</AlertDescription></Alert>
-    {error && <Alert variant="destructive" role="alert" data-review-error><AlertDescription>{error}</AlertDescription></Alert>}
-
-    {(scheduled || finished) && <ReviewStatus title={t("statusTitle")} state={dispatch.state} stateLabel={s(dispatch.state as "draft")}
-      tone={scheduled ? "live" : dispatch.state === "cancelled" ? "off" : "warn"} moreLabel={t("moreActions")}
-      description={scheduled ? t("queued") : dispatch.state === "cancelled" ? t("cancelledBody") : undefined}
-      stats={scheduled && dispatch.scheduledAt ? [{ key: "date", label: t("statusDate"), value: scheduledParts(dispatch.scheduledAt).date },
-        { key: "time", label: t("statusTime"), value: scheduledParts(dispatch.scheduledAt).time }, { key: "zone", label: t("statusZone"), value: zone }] : undefined}
-      recipients={scheduled && estimate && listIds.length ? { label: t("recipients"), value: t("statusOf", { eligible: estimate.eligible, selected: estimate.selected }),
-        percent: share, percentLabel: t("statusPercent", { percent: share }), progressLabel: t("recipientsProgress") } : undefined}
-      actions={statusActions}>
-      {scheduled && changing && <div className="space-y-3" data-change-time>
-        <ScheduleTimePicker id="nl-new-at" legend={t("newTime")} timeLabel={t("newTimeOfDay")} describedBy="nl-new-at-zone" timeZone={zone} value={newAt} onChange={setNewAt} />
-        <p id="nl-new-at-zone" className="text-sm text-muted-foreground">{t("zone", { zone })}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" className="min-h-11" aria-disabled={working || undefined} onClick={() => void reschedule()}>{working && <Spinner decorative />}{t("saveTime")}</Button>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => setChanging(false)}>{t("keepTime")}</Button></div>
-      </div>}
-    </ReviewStatus>}
-
-    <ReviewSummary title={t("summary")} status={!scheduled && !finished ? { label: blocking.length ? t("notReady") : t("ready"), ready: blocking.length === 0 } : undefined} details={[
-      { key: "audience", label: t("audience"), value: names.length ? names.join(", ") : t("noAudience") },
-      { key: "recipients", label: t("recipients"), value: recipientText, live: true },
-      { key: "subject", label: t("subject"), value: subject.trim() || t("missing") },
-      { key: "preheader", label: t("preheader"), value: preheader.trim() || t("missing") },
-      { key: "from", label: t("from"), value: sender ? (sender.displayName ? t("fromValue", { name: sender.displayName, address: sender.address }) : sender.address) : t("missing") },
-      { key: "replyTo", label: t("replyTo"), value: reply?.address ?? t("missing") },
-      { key: "when", label: t("when"), value: scheduled && dispatch.scheduledAt ? t("scheduledFor", { when: formatScheduled(dispatch.scheduledAt, zone, locale), zone })
-        : schedule ? t("scheduledFor", { when: formatScheduled(schedule.at, timeZone, locale), zone: timeZone }) : when.mode === "now" ? t("whenNow") : t("noTime") },
-    ]} />
-
-    {!scheduled && !finished && <ReviewChecklist title={t("checklist")} blocking={blocking.length} progressLabel={t("checklistProgress")}
-      status={blocking.length ? t("blocking", { count: blocking.length }) : t("noBlocking")}
-      items={items.map((item) => ({ id: item.id, level: item.level, text: checkText(item),
-        fix: item.level === "pass" || !item.fix ? undefined : { label: t(`fix.${item.id}` as "fix.audience"), href: item.fix.href, onFix: item.fix.step ? () => onStep(item.fix!.step!) : undefined } }))} />}
-
-    <FormSection title={t("test")}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm" role="status" data-test-result={testResult ? (testResult.ok ? "sent" : "failed") : "none"}>
-          {testResult ? (testResult.ok ? t("testSent", { time: new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) }) : t("testFailed")) : t("testNone")}</p>
-        <Button type="button" variant="outline" className="min-h-11" aria-disabled={testing || undefined} onClick={() => { if (!testing) void test(); }}>{testing ? <Spinner decorative /> : <Send aria-hidden="true" />}{t("sendTest")}</Button>
-      </div>
-    </FormSection>
-
-    {!scheduled && !finished && <div className="flex flex-wrap items-center gap-2">
-      {when.mode === "now"
-        ? <Button type="button" className="min-h-11" disabled data-send-button>{t("sendNow")}</Button>
-        : <Button type="button" className="min-h-11" disabled={!ready} aria-busy={working || undefined} onClick={() => void startSchedule()} data-schedule-button>{working && <Spinner decorative />}{t("schedule")}</Button>}
-      <p className="text-sm text-muted-foreground">{when.mode === "now" ? t("nowOff") : !ready ? t("fixFirst") : t("scheduleHint")}</p>
+  const status = <ReviewStatus title={t("statusTitle")} state={dispatch.state} stateLabel={s(dispatch.state as "draft")}
+    tone={scheduled ? "live" : dispatch.state === "cancelled" ? "off" : "warn"} moreLabel={t("moreActions")}
+    description={scheduled ? t("queued") : dispatch.state === "cancelled" ? t("cancelledBody") : undefined}
+    stats={scheduled && dispatch.scheduledAt ? [{ key: "date", label: t("statusDate"), value: scheduledParts(dispatch.scheduledAt).date },
+      { key: "time", label: t("statusTime"), value: scheduledParts(dispatch.scheduledAt).time }, { key: "zone", label: t("statusZone"), value: zone }] : undefined}
+    recipients={scheduled && estimate && listIds.length ? { label: t("recipients"), value: t("statusOf", { eligible: estimate.eligible, selected: estimate.selected }),
+      percent: share, percentLabel: t("statusPercent", { percent: share }), progressLabel: t("recipientsProgress") } : undefined}
+    actions={statusActions}>
+    {scheduled && changing && <div className="space-y-3" data-change-time>
+      <ScheduleTimePicker id="nl-new-at" legend={t("newTime")} timeLabel={t("newTimeOfDay")} describedBy="nl-new-at-zone" timeZone={zone} value={newAt} onChange={setNewAt} />
+      <p id="nl-new-at-zone" className="text-sm text-muted-foreground">{t("zone", { zone })}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" className="min-h-11" aria-disabled={working || undefined} onClick={() => void reschedule()}>{working && <Spinner decorative />}{t("saveTime")}</Button>
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => setChanging(false)}>{t("keepTime")}</Button></div>
     </div>}
+  </ReviewStatus>;
 
+  return <div className="space-y-3" data-send-panel={mode}>
+    {errorLine}
+    {mode === "status" ? <>{status}<Alert data-sending-off><AlertDescription>{t("offShort")}</AlertDescription></Alert></> : <>
+      <div>
+        <EditorRow id="send-audience" icon={Users} tone="green" title={audienceName} sub={!listIds.length ? t("noAudience") : failed ? t("countFailed") : !estimate ? t("counting") : t("saidYes", { count: estimate.eligible })} onClick={() => onPlace("audience")} />
+        <EditorRow id="send-when" icon={Clock} tone="violet" title={t("when")} sub={whenText} onClick={() => onPlace("when")} />
+        <EditorRow id="send-reader" icon={Eye} tone="blue" title={t("seeAs", { name: readerName })} onClick={onReader} />
+        <EditorRow id="send-test" icon={Send} tone="orange" title={t("sendTest")} sub={testing ? t("counting") : test_} onClick={() => { if (!testing) void test(); }} />
+      </div>
+      <p role="status" className="sr-only" data-test-result={testResult ? (testResult.ok ? "sent" : "failed") : "none"}>{test_}</p>
+      {missing.length > 0 && <ul className="overflow-hidden rounded-2xl border" aria-label={t("checklist")} data-missing="">{missing.map((item) => <li key={item.id} className="border-b border-[var(--hv-row-line)] last:border-b-0" data-blocking={item.id}>
+        {item.fix?.href ? <Link href={item.fix.href} className="flex min-h-12 items-center gap-3 px-3 text-sm"><CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" /><span className="min-w-0 flex-1">{checkText(item)}</span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></Link>
+          : <button type="button" onClick={() => item.fix?.place && onPlace(item.fix.place)} className="flex min-h-12 w-full items-center gap-3 px-3 text-start text-sm"><CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" /><span className="min-w-0 flex-1">{checkText(item)}</span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></button>}
+      </li>)}</ul>}
+      <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={!ready} aria-busy={working || undefined} onClick={() => void startSchedule()} data-schedule-button>
+        {working && <Spinner decorative />}{estimate && listIds.length ? t("scheduleFor", { count: estimate.eligible }) : t("schedule")}</Button>
+      <p className="text-center text-xs text-muted-foreground" data-sending-off>{t("offShort")}</p>
+    </>}
     <ConfirmDialog open={review !== null} onOpenChange={(open) => { if (!open) setReview(null); }} tone="neutral" title={t("confirmTitle")}
       description={review && schedule ? t("confirmBody", { eligible: review.estimate.eligible, selected: review.estimate.selected, when: formatScheduled(schedule.at, timeZone, locale), zone: timeZone }) : undefined}
       confirmLabel={t("confirm")} cancelLabel={t("back")} busyLabel={t("scheduling")} onConfirm={confirmSchedule} />

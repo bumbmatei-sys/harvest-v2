@@ -9869,7 +9869,11 @@
       "checklistProgress": "Checks passed",
       "ready": "Ready",
       "notReady": "Not ready",
-      "statusPercent": "{percent}%"
+      "statusPercent": "{percent}%",
+      "saidYes": "{count, plural, one {# person said yes to emails} other {# people said yes to emails}}",
+      "scheduleFor": "Schedule for {count, plural, one {# person} other {# people}}",
+      "offShort": "Sending is off: the email is queued and nobody receives it.",
+      "seeAs": "See it as {name}"
     },
     "phone": {
       "more": "More actions",
@@ -9882,6 +9886,58 @@
       },
       "count": "{count, plural, one {# campaign} other {# campaigns}}",
       "search": "Search newsletter…"
+    },
+    "one": {
+      "title": "Newsletter",
+      "noAudience": "Choose who gets it",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "counting": "Counting…",
+      "noSubject": "Add a subject",
+      "noPreview": "Add a preview line",
+      "when": "When",
+      "chooseBefore": "Choose before sending",
+      "more": "More",
+      "rename": "Rename",
+      "seeAs": "See it as {name}",
+      "next": "Next",
+      "add": "Add",
+      "addToEmail": "Add to the email",
+      "designHint": "Colours and letters",
+      "audience": "Who gets it",
+      "mail": "Subject and sender",
+      "send": "Send",
+      "device": {
+        "computer": "Computer view",
+        "phone": "Phone view"
+      },
+      "leaveTitle": "Leave without saving?",
+      "leaveBody": "Your last change is still being saved.",
+      "leave": "Leave",
+      "stay": "Stay"
+    },
+    "canvas": {
+      "addPicture": "Add a picture",
+      "parts": "{count, plural, one {# part} other {# parts}} of the email",
+      "toolbar": "{label} tools",
+      "options": "{label}: all options",
+      "remove": "Delete {label}",
+      "noAddress": "Add your mailing address in Design",
+      "unsubscribe": "Unsubscribe",
+      "lastPart": "An email needs at least one part.",
+      "up": "Move up",
+      "down": "Move down",
+      "copy": "Copy"
+    },
+    "add": {
+      "text": "Text",
+      "picture": "Picture",
+      "button": "Button",
+      "event": "Event",
+      "article": "Article",
+      "more": "More",
+      "newEvent": "New event",
+      "newArticle": "New article",
+      "readMore": "Read more"
     }
   },
   "NewsletterAudience": {
