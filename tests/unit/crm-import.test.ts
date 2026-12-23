@@ -65,7 +65,7 @@ describe("row validation and identity keys", () => {
   it("normalizes identifiers into tenant-unique keys and never keys on the name", () => {
     expect(parsePersonRow(["  Ada   Lovelace ", "ADA@Example.test", "+49 (151) 123-45678", "@Ada_L", "grace.example"], mapping)).toEqual({
       ok: true, keys: ["email:ada@example.test", "phone:+4915112345678", "social:ada_l"],
-      value: { name: "Ada Lovelace", normalizedName: "ada lovelace", email: "ada@example.test", phone: "+4915112345678", social: "@Ada_L", notes: "", company: "grace.example", title: "" },
+      value: { name: "Ada Lovelace", normalizedName: "ada lovelace", email: "ada@example.test", phone: "+4915112345678", social: "@Ada_L", notes: "", company: "grace.example", title: "", kinds: [] },
     });
     expect(parsePersonRow(["Ada", "", "", "", ""], mapping)).toMatchObject({ ok: true, keys: [] });
   });

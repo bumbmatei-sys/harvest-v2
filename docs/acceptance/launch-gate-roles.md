@@ -452,6 +452,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/contacts/[contactId]/restriction` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/contacts/[contactId]/star` | PUT | PUT |
 | `/api/workspaces/[tenantId]/contacts/[contactId]/timeline` | GET | GET |
+| `/api/workspaces/[tenantId]/contacts/kinds` | POST | POST |
 | `/api/workspaces/[tenantId]/content` | GET | GET |
 | `/api/workspaces/[tenantId]/crm/associations` | POST | POST |
 | `/api/workspaces/[tenantId]/crm/deals` | GET, POST | GET, POST |
