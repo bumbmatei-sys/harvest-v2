@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item stat-card12 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (C19 member points screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useState } from "react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
@@ -26,7 +27,7 @@ export function ChallengeList({ base, challenges, now, host, target, settings, s
   shell?: boolean;
 }) {
   const t = useTranslations("CommunityPoints.challenges"), d = useTranslations("CommunityPoints.detail"), h = useTranslations("CommunityPoints.host"), format = useFormatter();
-  const [query, setQuery] = useState(""), [filter, setFilter] = useState<ChallengeFilter>("all"), [creating, setCreating] = useState(false), [editing, setEditing] = useState(false);
+  const [query, setQuery] = useRemembered<string>("search", ""), [filter, setFilter] = useRemembered<ChallengeFilter>("filter", "all", challengeFilters), [creating, setCreating] = useState(false), [editing, setEditing] = useState(false);
   const shown = filterChallenges(challenges, filter, query, now);
   const day = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium" });
   return <div className="space-y-3" data-testid="challenge-list">

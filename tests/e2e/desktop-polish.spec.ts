@@ -24,7 +24,7 @@ test("desktop polish: store, events, audience, forms and connect at 1280", async
 
   // The title stands clear of the card under it.
   const title = (await page.getByRole("heading", { level: 1, name: "Store" }).boundingBox())!;
-  const under = (await page.locator("[data-store-dashboard] > :nth-child(2)").boundingBox())!;
+  const under = (await page.locator("[data-store-dashboard] > h1 + *").boundingBox())!;
   expect(under.y - (title.y + title.height)).toBeGreaterThanOrEqual(20);
 
   // A long title gives way in the Courses and Products tables: the row's buttons stay inside them.

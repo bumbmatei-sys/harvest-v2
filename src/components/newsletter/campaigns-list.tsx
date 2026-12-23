@@ -1,4 +1,5 @@
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -48,7 +49,7 @@ const shows: Record<Exclude<Show, "all">, readonly string[]> = { draft: ["draft"
 export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { tenantId: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
   const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList(), unified = useUnifiedPhone();
   const [show, setShow] = useState<Show>("all");
-  const [query, setQuery] = useState(""), [sort, setSort] = useState<Sort>("name"), [error, setError] = useState(""), [picker, setPicker] = useState(false), [busy, setBusy] = useState(false);
+  const [query, setQuery] = useRemembered<string>("search", ""), [sort, setSort] = useRemembered<Sort>("sort", "name", ["name", "status"]), [error, setError] = useState(""), [picker, setPicker] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("newsletter", () => setPicker(true));
   const base = `/workspaces/${tenantId}/newsletter/campaigns`;
 

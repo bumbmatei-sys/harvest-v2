@@ -222,6 +222,8 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(me.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   await expect(rows.first()).not.toContainText("New");
   await me.goto("/account/churches");
+  // The filter chips answer only once the page's scripts have run: wait for that before the tap.
+  await me.waitForFunction(() => [...document.querySelectorAll("button[data-chip]")].some((chip) => Object.keys(chip).some((key) => key.startsWith("__reactProps"))));
   await me.getByRole("button", { name: "Following", exact: true }).click();
   const row = me.getByTestId("ministry-row");
   await expect(row).toContainText("Open Fields Ministry");

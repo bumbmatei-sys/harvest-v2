@@ -198,7 +198,7 @@ test("rules and questions, open join with answers, applications reviewed by the 
       waitForCommunityResponse(withdrawing.page, "PATCH", ownApplicationPath),
       withdrawing.page.getByRole("button", { name: "Withdraw", exact: true }).click(),
     ]);
-    await expect(withdrawing.page.getByText("No applications.", { exact: true })).toBeVisible();
+    await expect(withdrawing.page.getByText("No applications", { exact: true })).toBeVisible();
     await page.goto(editUrl);
     await steps.getByRole("button", { name: /People/ }).click();
     await expect(page.getByText("No applications waiting.", { exact: true })).toBeVisible();

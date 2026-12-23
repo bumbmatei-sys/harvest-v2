@@ -53,7 +53,7 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   await task.getByLabel("Priority").selectOption("high");
   await task.getByLabel("Notes").fill("Ask about chairs.");
   await audit(page, "quick-task");
-  await task.getByRole("button", { name: "Save task" }).click();
+  await task.getByRole("button", { name: "Create task" }).click();
   await expect(task).toBeHidden();
   await expect(page.getByText("Task added")).toBeVisible();
   const tasks = await get<{ tasks: { title: string; priority: string; assigneeName?: string | null }[] }>("crm/tasks");
@@ -125,9 +125,9 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   });
   const again = await open("task");
   await again.getByLabel("Title").fill("Lost task");
-  await again.getByRole("button", { name: "Save task" }).click();
+  await again.getByRole("button", { name: "Create task" }).click();
   await expect(again.getByRole("alert")).toContainText("may already be saved");
-  await expect(again.getByRole("button", { name: "Save task" })).toBeDisabled();
+  await expect(again.getByRole("button", { name: "Create task" })).toBeDisabled();
   expect(posts).toBe(1);
   await page.unroute("**/crm/tasks");
 
@@ -157,4 +157,24 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   await night.getByLabel("Name").fill("Night prayer");
   await night.getByRole("button", { name: "Save draft" }).click();
   await expect(night).toBeHidden();
+});
+
+test("Quick create: the person, expense, project and document drawers on a phone", async ({ page }) => {
+  test.setTimeout(240_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  // The Project row keeps its registry id.
+  for (const [row, kind, title] of [["person", "person", "New person"], ["expense", "expense", "Add expense"], ["campaign", "project", "New project"], ["document", "document", "New document"]] as const) {
+    await page.goto(`/workspaces/${tenant}/home`);
+    const plus = page.locator("[data-phone-create]");
+    await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+    await plus.click();
+    await page.locator(`[data-create-kind="${row}"]`).click();
+    const sheet = page.locator(`[data-quick-create="${kind}"]`);
+    await expect(sheet).toBeVisible();
+    await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+    await audit(page, `quick-${kind}`);
+  }
 });

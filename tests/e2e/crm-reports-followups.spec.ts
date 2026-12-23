@@ -142,22 +142,20 @@ test("CRM reports follow-ups: time zone, stage movement and export", async ({ pa
   if (unifiedNavOn) await page.getByTestId("phone-detail-back").click();
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // Settings: the zone is a field of Ministry settings for owners and admins.
+  // Settings: owners and admins change the zone in the Settings pop-up (the old address opens it); it saves as it is chosen.
   await page.goto(`${root}/settings`);
-  const zone = page.getByRole("combobox", { name: /Time zone/ });
-  await expect(zone).toContainText("Pacific/Auckland");
-  await expect(zone).toContainText(/UTC\+1[23]/); // local time and offset are shown
-  await zone.click();
-  await page.getByPlaceholder("Search time zones").fill("New York");
-  await page.getByRole("option", { name: /New York/ }).click();
-  await expect(zone).toContainText("America/New_York");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Notifications" }).getByText("Ministry settings saved.", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/settings=ministry/);
+  await page.goto(`${root}/home?settings=ministry/general`);
+  const zone = page.getByRole("dialog").getByRole("combobox", { name: "Ministry time zone" });
+  await expect(zone).toHaveValue("Pacific/Auckland");
+  const saved = page.waitForResponse((response) => response.url().endsWith("/time-zone") && response.request().method() === "PATCH");
+  await zone.selectOption("America/New_York");
+  expect((await saved).status()).toBe(200);
   await page.reload();
-  await expect(page.getByRole("combobox", { name: /Time zone/ })).toContainText("America/New_York");
+  await expect(zone).toHaveValue("America/New_York");
   for (const [width, height] of [[1280, 900], [768, 1024], [360, 800]] as const) {
     await page.setViewportSize({ width, height });
-    for (const mode of ["light", "dark"] as const) { await setMode(page, mode); await capture(page, `settings-owner-${width}-${mode}`, async () => { await expect(page.getByRole("combobox", { name: /Time zone/ })).toBeVisible(); }); }
+    for (const mode of ["light", "dark"] as const) { await setMode(page, mode); await capture(page, `settings-owner-${width}-${mode}`, async () => { await expect(page.getByRole("combobox", { name: "Ministry time zone" })).toBeVisible(); }); }
   }
   await setMode(page, "light");
   await page.setViewportSize({ width: 1280, height: 900 });

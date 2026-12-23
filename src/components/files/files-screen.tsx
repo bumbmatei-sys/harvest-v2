@@ -1,14 +1,15 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/file-manager/page.tsx and app/dashboard/(auth)/apps/file-manager/components/file-manager.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useBackLayer } from "@/hooks/use-back-layer";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Cable, FileText, FolderOpen, Home, LayoutGrid, List, RotateCw, Search, TriangleAlert, X, Upload } from "lucide-react";
+import { ArrowLeft, Cable, FolderOpen, LayoutGrid, List, RotateCw, Search, TriangleAlert, X, Upload } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -47,7 +48,7 @@ function useDebounced(value: string, ms: number) {
  * The one Files screen. Harvest's own uploads are always a source; the person's own connected drives (Google Drive, OneDrive) join them through the Office routes,
  * listed live with no bytes stored. A source filter picks one, any combination or all (only connected sources are offered); while more than one is shown each icon
  * carries a small source mark and a name that includes its source. Home shows the folder cards, recent files and the Harvest storage overview; opening a folder, searching or
- * "all files" switches to the list view with breadcrumbs. Everything that leaves the ministry (provider downloads, sharing, uploads, deletes) is hard-off and absent.
+ * "all files" switches to the list view, named after where the person is, with one step back. Everything that leaves the ministry (provider downloads, sharing, uploads, deletes) is hard-off and absent.
  */
 export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initialSearch = "" }: { initialSearch?: string; tenantId: string; files: readonly (Omit<HarvestFile, "createdAt"> & { createdAt: string | Date })[]; canUpload: boolean; officeEnabled: boolean }) {
   const t = useTranslations("FilesScreen");
@@ -70,7 +71,8 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
   const sources = useMemo(() => [harvestSource, ...drives], [drives]);
 
   const [selection, setSelection] = useState<Selection>(none);
-  const [query, setQuery] = useState(initialSearch), search = useDebounced(query.trim(), 300);
+  // A search the address asks for wins over one remembered from a plain visit, so each keeps its own.
+  const [query, setQuery] = useRemembered<string>(initialSearch ? `search:${initialSearch}` : "search", initialSearch), search = useDebounced(query.trim(), 300);
   const [nav, setNav] = useState<Nav | null>(null), [browseAll, setBrowseAll] = useState(false);
   const shown = shownSources(sources, selection), marked = showMarks(shown);
   const harvestShown = shown.some((source) => source.kind === "harvest");
@@ -148,7 +150,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
   // Below 1024px (where the table becomes rows); the desktop keeps the folder cards, table and storage card.
   const flatPhone = useIsMobile() && unifiedPhone;
   // All and Recent (no file carries a star); the connected sources open from •••. Storage use is in Settings, Plan and usage.
-  const [phoneChip, setPhoneChip] = useState<"all" | "recent">("all"), [sourcesOpen, setSourcesOpen] = useState(false);
+  const [phoneChip, setPhoneChip] = useRemembered<"all" | "recent">("chip", "all", ["all", "recent"]), [sourcesOpen, setSourcesOpen] = useState(false);
   const tool = useToolChips<never>({ view: phoneChip, onView: (next) => { if (next !== "favorites") { setPhoneChip(next); home(); } }, filters: [], filter: null, onFilter: () => {} });
   const allFiles = orderRecent([...(harvestShown ? harvestEntries : []), ...shownDrives.flatMap(providerEntries)], sources);
   // The unified phone draws one flat list (the reference's Files screen): no card frame around it.
@@ -171,20 +173,19 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
     </div>;
   });
 
-  const noneYet = <EmptyState icon={FileText} size="compact" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
+  const noneYet = <EmptyState illustration="emptyFiles" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
     action={canUpload ? <Button type="button" className="min-h-11 lg:hidden" onClick={() => setUploadOpen(true)}><Upload aria-hidden="true" />{t("upload.open")}</Button> : undefined} />;
   const tableProps = { marked, busyId, onOpenFolder: openFolder, onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void harvestAction(entry, action), onPreview: (entry: FileEntry) => void preview(entry) };
 
-  // Breadcrumbs: Files, then (with marks) the source, then the folder path or the current search.
-  const crumbs = (() => {
-    const items: { key: string; label: React.ReactNode; onSelect?: () => void }[] = [];
-    if (nav) {
-      if (marked) items.push({ key: "source", label: <span className="inline-flex items-center gap-1.5"><SourceLogo source={nav.source.kind} className="size-4" />{nav.source.name}</span>, onSelect: nav.path.length || search ? () => { setQuery(""); setNav({ source: nav.source, path: [] }); } : undefined });
-      nav.path.forEach((crumb, index) => items.push({ key: `${index}:${crumb.ref}`, label: crumb.name, onSelect: index < nav.path.length - 1 || search ? () => { setQuery(""); setNav({ source: nav.source, path: nav.path.slice(0, index + 1) }); } : undefined }));
-    } else if (browseAll && !search) items.push({ key: "all", label: t("allFiles") });
-    if (search) items.push({ key: "search", label: t("searchResults") });
-    return items;
-  })();
+  // No breadcrumbs (U03-11): the list is named after where the person is, with one step back up (folder, then the drive's top, then Files).
+  const place = search ? t("searchResults") : nav ? nav.path.at(-1)?.name ?? nav.source.name : t("allFiles");
+  const up = () => {
+    if (search) setQuery("");
+    else if (nav && (nav.path.length > 1 || (marked && nav.path.length === 1))) setNav({ source: nav.source, path: nav.path.slice(0, -1) });
+    else home();
+  };
+  // Inside a folder, browser or Android Back goes one level up, like the button.
+  useBackLayer({ open: nav !== null, onOpenChange: (next) => { if (!next) up(); } });
 
   // Phone list header (founder rule, 5 Dec 2026): PhoneListHead puts the search with the sources and round upload buttons on its row, then the Recent
   // and All files pills (with the source chips when a drive is connected), then the count.
@@ -222,11 +223,11 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
 
     {explorer
       ? <Card className={flatCard} data-testid="files-explorer">
-        {!flatPhone && <CardHeader className="border-b py-4"><Breadcrumb aria-label={t("location")}><BreadcrumbList>
-          <BreadcrumbItem><BreadcrumbLink asChild><button type="button" onClick={home} className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 lg:min-h-8" data-testid="crumb-root"><Home className="size-4" aria-hidden="true" />{t("title")}</button></BreadcrumbLink></BreadcrumbItem>
-          {crumbs.map((crumb) => <Fragment key={crumb.key}><BreadcrumbSeparator />
-            <BreadcrumbItem>{crumb.onSelect ? <BreadcrumbLink asChild><button type="button" onClick={crumb.onSelect} className="inline-flex min-h-11 items-center rounded-md px-1 lg:min-h-8">{crumb.label}</button></BreadcrumbLink> : <BreadcrumbPage>{crumb.label}</BreadcrumbPage>}</BreadcrumbItem></Fragment>)}
-        </BreadcrumbList></Breadcrumb></CardHeader>}
+        {!flatPhone && <CardHeader className="border-b py-4"><CardTitle className="flex min-w-0 items-center gap-2" data-testid="files-location">
+          <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 lg:size-8" aria-label={t("up")} onClick={up} data-testid="files-up"><ArrowLeft aria-hidden="true" /></Button>
+          {marked && nav && !search && <SourceLogo source={nav.source.kind} className="size-4 shrink-0" />}
+          <h2 className="min-w-0 truncate">{place}</h2>
+        </CardTitle></CardHeader>}
         <CardContent className="p-0">
           <FilesTable {...tableProps} entries={explorerEntries} label={t("listLabel")} note={unifiedPhone && harvestFiles.length < HARVEST_LIMIT ? undefined : harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && explorerEntries.length === 0 ? "loading" : "ready"}
             empty={<EmptyState icon={FolderOpen} size="compact" title={search ? t("noMatches") : t("emptyFolder")} />} pagination={<>{moreButtons}</>} />
