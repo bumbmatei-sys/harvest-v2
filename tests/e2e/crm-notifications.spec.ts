@@ -97,6 +97,10 @@ test("due and overdue notices appear once, can be switched off per kind, and pas
   await dialog.getByRole("link", { name: /Synthetic call about the tent/ }).click();
   await expect(page).toHaveURL(/task=/);
   await expect(page.getByRole("dialog").filter({ has: page.locator('input[name="title"]') })).toBeVisible();
+  // Back closes the opened task first and stays on the list it opened over; the next Back returns to where the person was.
+  await page.goBack();
+  await expect(page.getByRole("dialog").filter({ has: page.locator('input[name="title"]') })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/task=/);
   await page.goBack();
   await expect(page).toHaveURL(`${root}/crm/tasks`);
   expect(pageErrors).toEqual([]);

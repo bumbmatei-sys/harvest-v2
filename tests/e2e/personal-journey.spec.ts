@@ -54,7 +54,7 @@ for (const [size, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as 
   expect((await owner.request.put(`${events}/communities/${made.id}`, { headers, data: {} })).ok()).toBe(true);
   const admin = await discoverAdmin();
   try {
-    const reading = JSON.stringify({ title: plan, description: "Two short readings.", days: [{ passages: [{ book: "JHN", chapter: 1, verse: 1, endVerse: 14 }] }, { passages: [{ book: "PSA", chapter: 117 }] }] });
+    const reading = JSON.stringify({ title: plan, description: "Two short readings.", days: [{ id: randomUUID(), passages: [{ book: "JHN", chapter: 1, verse: 1, endVerse: 14 }] }, { id: randomUUID(), passages: [{ book: "PSA", chapter: 117 }] }] });
     await admin.q("insert into reading_plans (tenant_id, draft, published, status) values ($1, $2, $2, 'approved')", [tenant, reading]);
     await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [tenant]);
     await person.route("**/map-dev/city.pmtiles", (route) => {
@@ -161,13 +161,16 @@ for (const [size, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as 
     await hydrated(person);
     // The plan is listed in more than one section of the page: open the first that shows.
     await person.getByRole("link", { name: new RegExp(plan) }).filter({ visible: true }).first().click();
-    await person.getByRole("button", { name: "Follow this plan" }).click();
-    const day = person.getByRole("button", { name: "Day 1 read" });
-    await day.click();
-    await expect(day).toHaveAttribute("aria-pressed", "true");
-    await expect(person.getByText("1 of 2 days")).toBeVisible();
-    await person.getByRole("link", { name: "John 1:1–14" }).click();
+    await person.getByRole("link", { name: "Start" }).filter({ visible: true }).last().click();
+    await person.getByRole("button", { name: "Start plan" }).click();
+    await expect(person.getByText("Day 1 of 2")).toBeVisible();
+    await person.getByRole("link", { name: "Start reading" }).click();
     await expect(person.getByText("In the beginning was the Word").filter({ visible: true }).first()).toBeVisible();
+    await person.getByRole("button", { name: "Next part" }).press("Enter");
+    const mark = person.getByRole("button", { name: "Mark day read" }), onward = person.getByRole("link", { name: "Continue to day 2" });
+    await expect(mark.or(onward)).toBeVisible();
+    if (await mark.isVisible()) await mark.click();
+    await expect(onward).toBeVisible();
     await shot(person, `4-reading-${size}`);
 
     // Private things of their own: a note, a prayer, a highlighted verse and a note on the course's lesson.
