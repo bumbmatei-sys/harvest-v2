@@ -158,7 +158,8 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         <p className="text-xs break-all text-muted-foreground">{address}</p></Field>
     </> },
     ...(course ? [{ id: "structure", title: b("structure"), meta: b("lessonCount", { count: form.lessons.length }), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
-    { id: "author", title: b("author"), meta: props.authorRow.name, icon: UserRound, tone: "violet", body: props.author },
+    // Shown once, as the row under the title.
+    { id: "author", title: b("author"), icon: UserRound, tone: "violet", body: props.author, unlisted: true },
     { id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia", body: props.sales },
     { id: "access", title: course ? b("whoCanJoin") : t("steps.access"), meta: props.accessLabel, icon: Users, tone: "green", body: props.access },
     ...(published ? [{ id: "discover", title: b("discover"), icon: Globe, tone: "teal" as PhoneTone, body: props.discover }] : []),
