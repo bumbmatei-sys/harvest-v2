@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { languageCodes } from "./language-codes";
 import { denominations } from "./ministry-profile";
+
+export { languageCodes };
 
 /** A person's opt-in minister profile (U06, PRD DIR-02). Coarse facts only: there is no field for a phone, email, address, pin or calendar. */
 export const ministerRoles = ["pastor", "evangelist", "missionary", "teacher", "worship_leader", "musician", "speaker", "worker", "volunteer"] as const;
@@ -8,9 +11,6 @@ export const ministerAvailabilities = ["available", "limited", "not_accepting"] 
 export const ministerTerms = ["volunteer", "honorarium", "paid"] as const;
 export const ministerLimits = { displayName: 80, skills: 12, skill: 40, languages: 10, about: 1000, experience: 1500, region: 60, denomination: 60 } as const;
 
-/** ISO 639-1 codes offered for languages; names come from the browser. */
-export const languageCodes = ("af am ar az be bg bn bs ca cs cy da de el en es et eu fa fi fil fr ga gl gu ha he hi hr ht hu hy id ig is it ja ka kk km kn ko ky lo lt lv mg mk ml mn mr ms mt my ne nl no " +
-  "ny om or pa pl ps pt ro ru rw si sk sl sm sn so sq sr st sv sw ta te tg th ti tk tn to tr uk ur uz vi wo xh yi yo zh zu").split(" ");
 /** ISO 3166-1 alpha-2 codes. */
 export const countryCodes = ("AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET " +
   "FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ " +

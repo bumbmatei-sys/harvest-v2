@@ -83,14 +83,15 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   return <div className="space-y-6" data-slot="sales-page-editor">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
-    <FormSection title={t("title")}>
+    {/* The step's own heading already reads "Sales page". */}
+    <FormSection title={<span className="sr-only">{t("title")}</span>}>
       <Field><FieldLabel htmlFor="sales-subtitle">{t("subtitle")}</FieldLabel>
         <Input id="sales-subtitle" className="min-h-11" maxLength={landingLimits.subtitle} value={landing.subtitle} disabled={disabled} onChange={(e) => set("subtitle", e.target.value)} /></Field>
       <div className="space-y-2">
         <p className="text-sm font-medium" id="sales-body-label">{t("body")}</p>
         <div className="rounded-md border">
           <DocEditorSurface content={(landing.body as DocContent | null) ?? emptyContent()} readOnly={disabled} showToolbar={!disabled} handleRef={surface} label={t("body")}
-            bodyClassName="min-h-48 w-full px-4 pb-6 pt-2" slashExclude={slashExclude} mentions={false}
+            bodyClassName="w-full px-4 pb-4 [&_.docs-prose]:min-h-24! [&>div]:mt-2" slashExclude={slashExclude} mentions={false}
             onChange={(read) => { readBody.current = read; setNotice(""); }} onNewPage={() => {}} onInsert={() => {}} mentionSource={async () => []} onOutline={() => {}} onStats={() => {}} />
         </div>
       </div>

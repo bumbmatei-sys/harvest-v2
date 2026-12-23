@@ -100,18 +100,63 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
 });
 
-// A new address typed just before leaving is still saved: neither the pause before saving nor the check may lose it.
-for (const leave of ["reload", "back"] as const) test(`public identity: a handle typed just before ${leave === "reload" ? "reloading" : "going back"} is saved`, async ({ page }) => {
+// Leaving right after typing: nothing is lost, and an address the check has not passed is never sent (it is a public address).
+for (const leave of ["reload", "back"] as const) test(`public identity: ${leave === "reload" ? "reloading" : "going back"} keeps a confirmed handle and never sends an unchecked one`, async ({ page }) => {
+  const tenant = await ministry(page);
+  const stored = async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).handle as string;
+  const go = async () => { if (leave === "reload") await page.reload(); else await page.getByTestId("settings-back-bar").getByRole("button").first().click(); };
+  const enter = async () => { await open(page, tenant, "ministry"); await open(page, tenant, "ministry/public"); await expect(content(page).getByLabel("Handle", { exact: true })).toBeEnabled(); };
+  await enter();
+  const confirmed = `leave-${Date.now().toString(36)}`.slice(0, 30);
+  await content(page).getByLabel("Handle", { exact: true }).fill(confirmed);
+  await expect(content(page).getByRole("status").filter({ hasText: "Available." })).toBeVisible();
+  await go();
+  await expect.poll(stored).toBe(confirmed);
+  await enter();
+  // The check is held back, so the next address is still unchecked when the person leaves.
+  await page.route("**/link-in-bio/handle?*", () => {});
+  let sent = 0;
+  page.on("request", (request) => { if (request.method() === "PUT" && request.url().includes("/link-in-bio")) sent++; });
+  await content(page).getByLabel("Handle", { exact: true }).fill(`${confirmed}-x`.slice(0, 30));
+  await page.waitForTimeout(1_500);
+  await go();
+  await page.waitForTimeout(1_500);
+  expect(sent).toBe(0);
+  expect(await stored()).toBe(confirmed);
+});
+
+test("public identity: a failed availability check says so, sends nothing and keeps Copy off until it can be checked", async ({ page }) => {
   const tenant = await ministry(page);
   await open(page, tenant, "ministry");
   await open(page, tenant, "ministry/public");
-  const handle = content(page).getByLabel("Handle", { exact: true });
+  const handle = content(page).getByLabel("Handle", { exact: true }), status = content(page).getByRole("status").filter({ hasText: "Couldn't check this address, so it isn't saved." });
+  const copy = content(page).getByRole("button", { name: /^Copy/ }), retry = content(page).getByRole("button", { name: "Try again" });
   await expect(handle).toBeEnabled();
-  const next = `leave-${Date.now().toString(36)}`.slice(0, 30);
+  await page.route("**/link-in-bio/handle?*", (route) => route.fulfill({ status: 500, json: { error: "down" } }));
+  let sent = 0;
+  page.on("request", (request) => { if (request.method() === "PUT" && request.url().includes("/link-in-bio")) sent++; });
+  const next = `down-${Date.now().toString(36)}`.slice(0, 30);
   await handle.fill(next);
-  if (leave === "reload") await page.reload();
-  else await page.getByTestId("settings-back-bar").getByRole("button").first().click();
-  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).handle).toBe(next);
+  await expect(status).toBeVisible();
+  await expect(copy).toBeDisabled();
+  expect(sent).toBe(0);
+  expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.unroute("**/link-in-bio/handle?*");
+  await retry.click();
+  await expect(content(page).getByRole("status").filter({ hasText: "Available." })).toBeVisible();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json()).handle).toBe(next);
+  await expect(copy).toBeEnabled();
+  await expect(retry).toBeHidden();
+});
+
+// The other fields save through the same autosave: text typed just before leaving is stored.
+for (const leave of ["reload", "back"] as const) test(`ministry profile: a description typed just before ${leave === "reload" ? "reloading" : "going back"} is saved`, async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  const words = `Typed just before leaving (${leave}).`;
+  await content(page).getByLabel("Description").fill(words);
+  if (leave === "reload") await page.reload(); else await page.getByTestId("settings-back-bar").getByRole("button").first().click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe(words);
 });
 
 async function addLocation(page: Page, name: string, city: string) {
@@ -373,6 +418,55 @@ test("church profile: what is switched on is on the church page, what is off is 
   await expect(page.locator("[data-church-page]").getByText("Daniel Brooks")).toHaveCount(0);
 });
 
+test("church profile: languages and access are on the church page only when ticked", async ({ page }) => {
+  test.setTimeout(90_000);
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).published).toBe(true);
+  await page.goto(`/account/churches/${tenant}`);
+  await expect(page.locator("[data-church-page]")).toBeVisible();
+  await expect(page.locator("[data-church-page]").getByText("Good to know")).toHaveCount(0);
+  await open(page, tenant, "ministry/church");
+  await content(page).getByLabel("Add a language").selectOption("ro");
+  await content(page).getByLabel("Add a language").selectOption("en");
+  await content(page).getByRole("switch", { name: "Step-free entrance" }).click();
+  await content(page).getByRole("switch", { name: "Parking" }).click();
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.settings?.languages, p.settings?.accessibility]; })
+    .toEqual([{ value: ["ro", "en"], visibility: "public" }, { value: ["step_free", "parking"], visibility: "public" }]);
+  for (const scheme of ["light", "dark"]) { await page.emulateMedia({ colorScheme: scheme as "light" | "dark" }); await audit(page, "church-facts-form", scheme); }
+  await page.goto(`/account/churches/${tenant}`);
+  const church = page.locator("[data-church-page]");
+  for (const text of ["Good to know", "Romanian, English", "Step-free entrance", "Parking"]) await expect(church.getByText(text)).toBeVisible();
+  await expect(church.getByText("Hearing support")).toHaveCount(0);
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme as "light" | "dark" });
+    // The personal pages take the system's scheme when they load.
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    await expect(church.getByText("Good to know")).toBeVisible();
+    await settleForAxe(page);
+    await church.getByText("Good to know").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${shots}/church-facts-page-390-${scheme}.png`, animations: "disabled" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: `${shots}/church-facts-page-1440-${scheme}.png`, animations: "disabled" });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  // Ten is the most: the list to add from gives way to a line saying so.
+  await open(page, tenant, "ministry/church");
+  await expect(content(page).getByText("Up to 10 languages")).toHaveCount(0);
+  for (const code of ["de", "es", "fr", "hu", "it", "nl", "pl", "pt"]) await content(page).getByLabel("Add a language").selectOption(code);
+  await expect(content(page).getByText("Up to 10 languages")).toBeVisible();
+  await expect(content(page).getByLabel("Add a language")).toHaveCount(0);
+  await expect.poll(async () => (await profile(page, tenant)).settings?.languages?.value?.length).toBe(10);
+  for (const name of ["German", "Spanish", "French", "Hungarian", "Italian", "Dutch", "Polish", "Portuguese"]) await content(page).getByRole("button", { name: `Remove ${name}` }).click();
+  // Taking the last one away removes the fact, not "no".
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("button", { name: "Remove Romanian" }).click();
+  await content(page).getByRole("button", { name: "Remove English" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.languages ?? null).toBeNull();
+});
+
 test("church profile: a picture is added from storage, shown as a thumbnail and changed", async ({ page }) => {
   // Its own poll allows 60 s, more than the default limit of the whole test.
   test.setTimeout(120_000);
@@ -502,4 +596,20 @@ test("desktop: a side-list link goes straight there when nothing is unsaved", as
   await open(page, tenant, "account");
   await dialog(page).getByRole("link", { name: "Delete account" }).click();
   await expect(page).toHaveURL(/\/account\/delete/);
+});
+
+test("church profile: a picture is uploaded from the phone and chosen at once", async ({ page }) => {
+  test.setTimeout(120_000);
+  const tenant = await ministry(page);
+  // A signed upload from the browser must not carry the sign-in helper's forwarded-for header (CORS preflight).
+  await page.context().setExtraHTTPHeaders({});
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, tenant, "ministry/church");
+  const card = content(page).locator('[data-church-picture="cover"]');
+  await card.getByRole("button").first().click();
+  const picker = page.getByRole("dialog", { name: /cover/i });
+  await picker.locator('input[type="file"]').setInputFiles({ name: "hall.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+  await expect(picker).toHaveCount(0, { timeout: 60_000 });
+  await expect(card.locator("img")).toBeVisible();
+  await expect.poll(async () => Boolean((await profile(page, tenant)).settings?.cover?.value)).toBe(true);
 });

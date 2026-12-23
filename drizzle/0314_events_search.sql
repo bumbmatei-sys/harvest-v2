@@ -16,8 +16,8 @@ BEGIN
     SELECT q.id, q.title,
         CASE WHEN NOT is_manager THEN (SELECT c.slug FROM public.community_event_links l
           JOIN public.communities c ON c.tenant_id = l.tenant_id AND c.id = l.community_id
-          WHERE l.tenant_id = p_tenant AND l.event_id = q.id
-            AND EXISTS (SELECT FROM jsonb_object_keys(public.events_sources(p_tenant, q.id, actor, moment)) k WHERE starts_with(k, l.id::text || ':'))
+          -- Only a community that lets the person in (the rule its pages use), never merely one they have a membership row in.
+          WHERE l.tenant_id = p_tenant AND l.event_id = q.id AND c.status = 'published' AND public.community_can_read(p_tenant, c.id)
           ORDER BY c.name, c.slug LIMIT 1) END AS community,
         row_number() OVER (ORDER BY (q.ends_at < moment), CASE WHEN q.ends_at >= moment THEN q.starts_at END, q.starts_at DESC, q.id) AS rank
       FROM public.events q
@@ -31,10 +31,11 @@ END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.events_search(uuid, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.events_search(uuid, text) TO harvest_app;
 --> statement-breakpoint
--- The public event search of Discover: published, listed events of ministries whose public page is published, across ministries, readable signed out.
+-- The public event search of Discover: published, listed events of ministries whose public page is published and Public (an Unlisted page is for those
+-- with the link, so it is in no search), across ministries, readable signed out.
 -- No counts, no drafts, no cancelled and no link-only events. The flag opens only those rows, only to this function, and is cleared before it returns.
 CREATE POLICY public_event_search ON public.bio_pages FOR SELECT TO CURRENT_USER
-  USING (status = 'published' AND current_setting('app.public_event_search', true) = 'on');--> statement-breakpoint
+  USING (status = 'published' AND visibility = 'public' AND current_setting('app.public_event_search', true) = 'on');--> statement-breakpoint
 CREATE POLICY public_event_search ON public.events FOR SELECT TO CURRENT_USER
   USING (status = 'published' AND current_setting('app.public_event_search', true) = 'on');--> statement-breakpoint
 CREATE POLICY public_event_search ON public.event_public_pages FOR SELECT TO CURRENT_USER
@@ -51,7 +52,7 @@ BEGIN
       FROM public.event_public_pages p
       JOIN public.events e ON e.tenant_id = p.tenant_id AND e.id = p.event_id
       JOIN public.bio_pages b ON b.tenant_id = p.tenant_id
-      WHERE p.listed AND e.status = 'published' AND b.status = 'published'
+      WHERE p.listed AND e.status = 'published' AND b.status = 'published' AND b.visibility = 'public'
         AND e.ends_at > coalesce(p_from, clock_timestamp()) AND (p_to IS NULL OR e.starts_at < p_to)
         AND (needle = '' OR position(needle in lower(e.title)) > 0 OR position(needle in lower(coalesce(b.published->>'name', ''))) > 0)
         AND (p_after_start IS NULL OR p_after_id IS NULL OR (e.starts_at, e.id) > (p_after_start, p_after_id))

@@ -84,3 +84,28 @@ it("opens an event for a community member on their community's page, coming even
   await f.admin.query("insert into entitlements (tenant_id, id, user_id, resource_type, resource_id, source) values ($1, gen_random_uuid(), 'ws-viewer', 'community', $2, 'admin_grant')", [tenant, community]);
   expect((await events("ws-viewer"))[0]).toEqual({ id: next, kind: "event", title: "Choir night next week", href: `/communities/choir/events/${next}` });
 });
+
+it("opens an event only in a community that admits the person, not in one whose access has lapsed", async () => {
+  const day = 86_400_000, at = (days: number) => new Date(Date.now() + days * day).toISOString();
+  const join = async (name: string, lapsed: boolean) => {
+    const id = (await createCommunity(f.db, "ws-owner", tenant, { name, slug: name.toLowerCase() })).id;
+    await f.admin.query("update communities set status = 'published' where id = $1", [id]);
+    await f.admin.query("insert into community_memberships (tenant_id, community_id, user_id, status) values ($1, $2, 'ws-viewer', 'active')", [tenant, id]);
+    await f.admin.query(`insert into entitlements (tenant_id, id, user_id, resource_type, resource_id, source, valid_from, valid_until)
+      values ($1, gen_random_uuid(), 'ws-viewer', 'community', $2, 'admin_grant', now() - interval '2 days', ${lapsed ? "now() - interval '1 day'" : "null"})`, [tenant, id]);
+    return id;
+  };
+  // The lapsed one sorts first by name.
+  const alpha = await join("Alpha", true), beta = await join("Beta", false);
+  const make = async (title: string, communitiesOf: string[]) => {
+    const id = crypto.randomUUID();
+    await saveEvent(f.db, "ws-owner", tenant, id, { version: 0, title, timeZone: "Europe/Bucharest", startsAt: at(3), endsAt: at(3.05) });
+    for (const community of communitiesOf) await f.admin.query("insert into community_event_links (tenant_id, event_id, community_id) values ($1, $2, $3)", [tenant, id, community]);
+    await transitionEvent(f.db, "ws-owner", tenant, id, { action: "publish", version: 1 });
+    return id;
+  };
+  const both = await make("Retreat for both", [alpha, beta]), only = await make("Retreat for the lapsed", [alpha]), other = await make("Retreat for Beta", [beta]);
+  const hrefs = (await searchWorkspaceRecords(f.db, "ws-viewer", tenant, "Retreat for")).filter((hit) => hit.kind === "event").map((hit) => hit.href).sort();
+  expect(hrefs).toEqual([`/communities/beta/events/${both}`, `/communities/beta/events/${other}`].sort());
+  expect(hrefs.join()).not.toContain(only);
+});

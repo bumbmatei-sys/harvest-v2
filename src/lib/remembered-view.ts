@@ -24,3 +24,11 @@ export const ledgerFiltersSchema = z.object({
   type: z.enum(["income", "expense"]).optional(), from: z.iso.date().optional(), to: z.iso.date().optional(),
   category: z.string().min(1).max(80).optional(), campaignId: z.uuid().optional(),
 }).strict();
+
+/** A list's address query (filters, sort, page), kept so a link back to the list from a record can carry it. */
+export function rememberQuery(storage: Pick<Storage, "setItem" | "removeItem"> | undefined, path: string, search: string) {
+  rememberView(storage, `${path}#query`, { q: search.replace(/^\?/, "") });
+}
+export function recallQuery(storage: Pick<Storage, "getItem">, path: string): string {
+  return recallView(storage, `${path}#query`, z.object({ q: z.string().max(2000) }))?.q ?? "";
+}

@@ -66,7 +66,7 @@ export function InviteDialog({ tenantId, open, owner, onOpenChange, onInvited }:
   );
   // A phone gets the bottom sheet of the reference ("Invite a member"); from 1024px the existing centred dialog.
   if (phone) return <PhoneSheet open={open} onOpenChange={(next) => { if (!next) reset(); onOpenChange(next); }}>
-    <PhoneSheetContent title={t("invite.title")} closeLabel={t("cancel")} busy={busy} data-invite-dialog="">
+    <PhoneSheetContent title={t("invite.title")} closeLabel={t("cancel")} busy={busy} data-invite-dialog="" data-sheet-tall="">
       {form}
       <Button type="submit" form="member-invite" className="mt-4 min-h-11 w-full" disabled={busy}>{busy && <Spinner />}{t("invite.submit")}</Button>
     </PhoneSheetContent>

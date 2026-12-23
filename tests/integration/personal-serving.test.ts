@@ -104,16 +104,19 @@ it("caps tied shifts globally and orders them consistently across ministries", a
 
 it("marks a shift the person asked to leave", async () => {
   const run = (user: string, input: unknown) => changeVolunteerRoster(ctx.f.db, user, ctx.tenantA, input);
-  const roleId = (await run(owner, { action: "role", name: "Welcome open" })).id;
-  const add = async (title: string, date: string, open: boolean) => (await run(owner, { action: "slot", roleId, title, ...times(date), needed: 1, open })).id!;
-  const free = await add("Open one", day(4), true);
-  await run(member, { action: "signup", slotId: free });
-  await run(member, { action: "decline", slotId: free });
-  expect((await listPersonalServing(ctx.f.db, member, { status: "upcoming" })).filter((shift) => shift.slotId === free).map((shift) => shift.pending)).toEqual(["decline"]);
+  const roleId = (await run(owner, { action: "role", name: "Welcome asked" })).id;
+  // A person is assigned (there is no sign-up), then asks not to serve.
+  const assigned = async (title: string, date: string) => {
+    const slotId = (await run(owner, { action: "slot", roleId, title, ...times(date), needed: 1 })).id!;
+    await run(owner, { action: "assign", slotId, userId: member });
+    return slotId;
+  };
+  const left = await assigned("Asked to leave", day(4));
+  await run(member, { action: "decline", slotId: left });
+  expect((await listPersonalServing(ctx.f.db, member, { status: "upcoming" })).filter((shift) => shift.slotId === left).map((shift) => shift.pending)).toEqual(["decline"]);
 
-  // A pending swap request holds the shift too.
-  const swapped = await add("Swapped", day(6), true);
-  await run(member, { action: "signup", slotId: swapped });
-  await run(member, { action: "swap", slotId: swapped, replacementUserId: owner });
+  // A swap request left pending from before swaps were dropped still marks its shift.
+  const swapped = await assigned("Swapped", day(6));
+  await ctx.f.admin.query("insert into volunteer_requests(tenant_id,slot_id,user_id,replacement_user_id,kind) values($1,$2,$3,$4,'swap')", [ctx.tenantA, swapped, member, owner]);
   expect((await listPersonalServing(ctx.f.db, member, { status: "upcoming" })).find((shift) => shift.slotId === swapped)?.pending).toBe("swap");
 });

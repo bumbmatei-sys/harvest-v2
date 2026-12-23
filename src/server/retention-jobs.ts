@@ -7,7 +7,7 @@ import { requireWorkerRole, workerDatabaseUrl } from "./worker-role";
 const rules = [
   "connect_responses", "connect_tombstones", "hosted_form_responses", "verified_contact_review", "closed_followup_cases",
   "newsletter_deliveries", "newsletter_clicks", "newsletter_automation_clicks",
-  "giving_statement_rows", "community_live_prayers", "community_applications", "community_channel_messages", "community_direct_messages", "event_checkin_actions", "public_address_holds", "minister_reports", "inquiries", "serving_invitations", "audit_logs", "retention_run_logs",
+  "giving_statement_rows", "community_live_prayers", "community_applications", "community_channel_messages", "community_direct_messages", "event_checkin_actions", "public_address_holds", "minister_reports", "inquiries", "church_listing_facts", "serving_invitations", "audit_logs", "retention_run_logs",
 ] as const;
 
 export type RetentionAlert = { rule: string; reason: "failed" | "stale"; errorCode: string | null };
@@ -68,9 +68,19 @@ export async function runRetentionWorker(
     pool.on("error", () => output.error("retention_pool_failed"));
     await requireWorkerRole(pool);
     const runs = mode === "run" ? await runRetentionRules(pool) : [];
+    // The restore record (0306): removed after 30 days whether or not it was ever exported. Its failure is reported like a rule's and stops nothing else.
+    let restoreRecordsRemoved = 0;
+    if (mode === "run") {
+      const started = performance.now();
+      try {
+        restoreRecordsRemoved = (await pool.query<{ n: number }>("select public.restore_journal_expire() as n")).rows[0].n;
+      } catch {
+        runs.push({ rule: "restore_journal_expiry", durationMs: Math.round(performance.now() - started), deleted: 0, anonymised: 0, flagged: 0, errorCode: "database_error" });
+      }
+    }
     const health = await checkRetentionRules(pool, sendAlert);
     const referrals = syntheticReferralsEnabled({ ...env, DATABASE_URL: databaseUrl }) ? await churchReferralRetention(pool, mode === "run") : null;
-    output.log(JSON.stringify({ runs, ...health, ...(referrals && { referrals }) }));
+    output.log(JSON.stringify({ runs, ...health, restoreRecordsRemoved, ...(referrals && { referrals }) }));
     const referralBacklog = referrals && (referrals.late || referrals.stale || (mode === "run" && referrals.backlog));
     return health.healthy && !health.alertFailed && !runs.some(run => run.errorCode) && !referralBacklog ? 0 : 1;
   } catch {

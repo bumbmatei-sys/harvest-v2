@@ -80,7 +80,7 @@ test("Website / Blog articles on phones: flat rows, search, chips, actions behin
 
   const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
   await filterBy("Published");
-  await expect(main.getByText("No articles match.").filter({ visible: true })).toBeVisible();
+  await expect(main.getByText("No articles match").filter({ visible: true })).toBeVisible();
   await chips.getByTestId("tool-filter").click();
   await filterBy("Drafts");
   await expect(rows).toHaveCount(2);

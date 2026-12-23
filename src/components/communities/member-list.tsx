@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables9 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 7). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
-import { useState } from "react";
+import { useRemembered } from "@/hooks/use-remembered";
+
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { Search, ShieldCheck, UserCog, Users } from "lucide-react";
@@ -22,7 +23,7 @@ const roleIcon = { owner: ShieldCheck, admin: ShieldCheck, moderator: UserCog } 
  */
 export function MemberList({ label, members, audience, unnamedLabel }: { label: string; members: MemberListItem[]; audience: "manage" | "member"; unnamedLabel: string }) {
   const t = useTranslations("CommunityScreens.members"), roles = useTranslations("CommunityEditor.roles"), statuses = useTranslations("CommunityEditor.memberStatuses"), format = useFormatter();
-  const profile = useTranslations("CommunityProfile"), profileOf = (name: string) => profile("viewProfileOf", { name }), manage = audience === "manage", [query, setQuery] = useState(""), [status, setStatus] = useState("all");
+  const profile = useTranslations("CommunityProfile"), profileOf = (name: string) => profile("viewProfileOf", { name }), manage = audience === "manage", [query, setQuery] = useRemembered<string>("search", ""), [status, setStatus] = useRemembered<string>("status", "all");
   const tabs = manage ? statusTabs(members) : [];
   const shown = filterMembers(members, query).filter((member) => status === "all" || member.status === status);
   const columns: DataTableColumn[] = [

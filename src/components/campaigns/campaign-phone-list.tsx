@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item list-block22 (premium), registry retrieved 2026-12-01, approved 2026-12-01 (campaign dashboard) and again 2026-12-10 (phone batch 2, M6 Ministry): the project card (title, a line under it, a status badge with a dot in the card action, the Progress row with its percentage, and a footer line with the due date). Kit layout and markup, rewritten for Harvest data; local changes: docs/ui-sources.md. */
 "use client";
 
+import { useRemembered } from "@/hooks/use-remembered";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -41,29 +42,30 @@ const percentOf = (row: CampaignPhoneRow) => row.progress && row.progress.total 
  * reference; the header places come from PhoneListHead). A wide screen has the same filters, adds Planning as a chip (a phone has it in its ••• sheet) and shows
  * the projects as rows or as the same cards, whichever the person chose last.
  */
-export function CampaignPhoneList({ rows, root, total, completed = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Planning view (`?status=planning`), a page of its own too. */ planning?: boolean }) {
-  const t = useTranslations("Campaigns");
-  const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
+export function CampaignPhoneList({ rows, root, total, completed = false, archived = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Archived view, `?status=archived`. */ archived?: boolean; /** The Planning view (`?status=planning`), a page of its own too. */ planning?: boolean }) {
+  const t = useTranslations("Campaigns"), project = useTranslations("CampaignProject");
+  const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<ChipId>("view", "all", chips);
   const needle = query.trim().toLowerCase();
   const desktop = useMediaQuery("(min-width: 1024px)"), [shape, setShape] = useState<z.infer<typeof layout>>("list");
   useEffect(() => { const saved = recallView(window.sessionStorage, "projects:layout", layout); if (saved) queueMicrotask(() => setShape(saved)); }, []);
   const chooseShape = (value: string) => { const next = layout.safeParse(value); if (next.success) { setShape(next.data); rememberView(window.sessionStorage, "projects:layout", next.data); } };
-  const visible = useMemo(() => rows.filter((row) => (completed || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed]);
+  const visible = useMemo(() => rows.filter((row) => (completed || archived || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed, archived]);
 
   return <div {...phoneListFlat} className="space-y-3" data-density="compact" data-campaigns-list="">
     <div {...phoneListFlat} className="flex flex-wrap items-center gap-2">
       <div {...phoneListSlot("lead")} className="relative lg:w-48 xl:w-72"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchProjects")} placeholder={t("searchProjects")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
       <div {...phoneListSlot("chips")} className="min-w-0 lg:flex-1"><ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0"
-        chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && !planning && view === key, ...(completed || planning ? { href: root } : { onSelect: () => setView(key) }) })),
+        chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && !archived && !planning && view === key, ...(completed || archived || planning ? { href: root } : { onSelect: () => setView(key) }) })),
           ...(desktop ? [{ id: "planning", label: t("statuses.draft"), active: planning, href: `${root}?status=planning` }] : []),
-          { id: "completed", label: t("statuses.completed"), active: completed, href: `${root}?status=completed` }]} /></div>
+          { id: "completed", label: t("statuses.completed"), active: completed, href: `${root}?status=completed` },
+          { id: "archived", label: project("archived"), active: archived, href: `${root}?status=archived` }]} /></div>
       <ToggleGroup type="single" variant="outline" value={shape} aria-label={t("layout")} onValueChange={chooseShape} className="max-lg:hidden">
         <ToggleGroupItem value="list" aria-label={t("layoutList")}><List aria-hidden="true" /></ToggleGroupItem>
         <ToggleGroupItem value="cards" aria-label={t("layoutCards")}><LayoutGrid aria-hidden="true" /></ToggleGroupItem>
       </ToggleGroup>
     </div>
-    <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("count", { count: (completed || view === "all") && !needle ? total : visible.length })}</span></p>
+    <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("count", { count: (completed || archived || view === "all") && !needle ? total : visible.length })}</span></p>
     {visible.length ? <>
     {shape === "list" && <ItemGroup aria-label={t("title")} className="gap-2 max-lg:hidden">
       {visible.map((campaign) => { const percent = percentOf(campaign); return <div key={campaign.id} role="listitem" className="flex items-center gap-1" data-campaign-row={campaign.name}><Item variant="outline" asChild>
@@ -73,7 +75,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
             <ItemDescription>{t("listRowTasks", { type: t(`types.${campaign.type}`), count: campaign.tasks })}</ItemDescription></ItemContent>
           {percent !== null && <span className="flex w-40 flex-col gap-1.5"><Progress value={percent} aria-label={t("percentComplete", { percent })} className="h-[5px] bg-muted" />
             <span className="text-muted-foreground text-xs">{t("percentComplete", { percent })}</span></span>}
-          <Badge variant="secondary">{t(`statuses.${campaign.status}`)}</Badge><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Badge variant="secondary">{archived ? project("archived") : t(`statuses.${campaign.status}`)}</Badge><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Link>
       </Item>
         {/* Phase 0 S5: the campaign summary in the shared side pane, beside the list. */}
@@ -88,7 +90,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
               <AppTile app={phoneAppPresentation("projects")} className="size-8 rounded-[9px] [&>svg]:size-[18px]" />
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-[550]">{campaign.name}</span>
                 <span className="text-muted-foreground block text-[13px]">{t("listRowTasks", { type: t(`types.${campaign.type}`), count: campaign.tasks })}</span></span>
-              <Badge variant="secondary" className="max-lg:hidden">{t(`statuses.${campaign.status}`)}</Badge>
+              {archived ? <Badge variant="secondary">{project("archived")}</Badge> : <Badge variant="secondary" className="max-lg:hidden">{t(`statuses.${campaign.status}`)}</Badge>}
               <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
             </span>
             {percent !== null && <span className="mt-3 flex flex-col gap-1.5">
@@ -98,6 +100,6 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
           </Link>
         </li>;
       })}
-    </ul></> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t(total ? "emptyPage" : completed ? "emptyCompleted" : "phoneEmptyTitle")} />}
+    </ul></> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t(total ? "emptyPage" : archived ? "emptyArchived" : completed ? "emptyCompleted" : "phoneEmptyTitle")} />}
   </div>;
 }

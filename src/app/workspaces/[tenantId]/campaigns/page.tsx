@@ -28,12 +28,12 @@ export default async function CampaignsPage({ params, searchParams }: {
 }) {
   const t = await getTranslations("Campaigns"), wizard = await getTranslations("CampaignWizard"), session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) notFound();
-  const query = await searchParams, completed = query.status === "completed", planning = query.status === "planning";
+  const query = await searchParams, completed = query.status === "completed", planning = query.status === "planning", archived = query.status === "archived";
   const page = campaignPage.safeParse(query.page);
-  const read = (options: { completed?: boolean; ongoing?: boolean; planning?: boolean }) => listCampaigns(getDb(), session.user.id, tenantId, page.success ? page.data : 1, options)
+  const read = (options: { completed?: boolean; ongoing?: boolean; planning?: boolean; archived?: boolean }) => listCampaigns(getDb(), session.user.id, tenantId, page.success ? page.data : 1, options)
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
-  // All leaves ended campaigns out (they are under Completed), on phones and wide screens alike.
-  const result = await read(completed ? { completed } : { ongoing: true, planning });
+  // All leaves ended campaigns out (they are under Completed), on phones and wide screens alike; archived ones are under Archived only.
+  const result = await read(completed ? { completed } : archived ? { archived } : { ongoing: true, planning });
   if (!result) notFound();
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   const canStart = workspace ? can(workspace.role, "campaigns:write") : false;
@@ -63,8 +63,8 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <PhoneRoundButton asChild label={wizard("newCampaign")} data-list-add className="lg:hidden"><Link href={`${root}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       </div>
     </div>
-    <CampaignPhoneList rows={phoneRows} root={root} total={result.total} completed={completed} planning={planning} />
-    {pager(result, completed ? "&status=completed" : planning ? "&status=planning" : "")}
+    <CampaignPhoneList rows={phoneRows} root={root} total={result.total} completed={completed} archived={archived} planning={planning} />
+    {pager(result, archived ? "&status=archived" : completed ? "&status=completed" : planning ? "&status=planning" : "")}
     <p className="flex items-center gap-1.5 text-xs text-muted-foreground [[data-unified-phone]_&]:max-lg:hidden"><LockKeyhole className="size-3.5" aria-hidden="true" />{t("private")}</p>
   </PhoneListHead>;
 }

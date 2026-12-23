@@ -4,6 +4,7 @@
 import { AboutIcon, ConnectIcon, CoursesIcon, EventsIcon, ForumIcon, InboxMark, LiveIcon, ModerationIcon, PeopleIcon, PointsIcon, StoreIcon, ProfileIcon } from "@/lib/phone-icons";
 import { AppFrame } from "@/components/shell/app-frame";
 import * as React from "react";
+import { GlassSelection } from "@/components/ui/glass-selection";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -194,17 +195,18 @@ function CommunityDock({ items, isActive, label }: { items: Item[]; isActive: (i
   const pathname = usePathname();
   useEffect(() => { resetScrollChrome(); }, [pathname]);
   return <nav data-community-bar="" aria-label={t("navigation")} className="fixed inset-x-0 bottom-0 z-40 px-[calc(0.75rem+env(safe-area-inset-right))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] lg:hidden">
-    <ul className="mx-auto flex h-11 max-w-sm items-center rounded-full border border-control-border bg-control/95 px-[5px] shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
+    <ul className="relative mx-auto flex h-11 max-w-sm items-center rounded-full border border-control-border bg-control/95 px-[5px] shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
+      <GlassSelection as="li" items='[data-state="on"][data-community-tab]' className="bg-control-selected shadow-[inset_0_0_0_1px_var(--control-ring)]" />
       {tabs.map((item) => { const active = isActive(item); return <li key={item.id} className="min-w-0 flex-1">
         <Link href={item.href!} prefetch={false} aria-current={active ? "page" : undefined} data-state={active ? "on" : "off"} data-community-tab={item.id} className={tab}>
-          <span className={pill}><item.icon className="size-[18px]" aria-hidden="true" />
+          <span data-glass-target="" className={pill}><item.icon className="size-[18px]" aria-hidden="true" />
             {item.badge ? <span className="absolute -top-2 right-0.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-xs leading-[18px] font-medium text-primary-foreground" aria-hidden="true">{count(item.badge)}</span> : null}</span>
           <span className="sr-only">{label(item)}</span>
           {item.badge ? <span className="sr-only">{t(item.id === "chat" ? "unread" : "toReview", { count: item.badge })}</span> : null}
         </Link></li>; })}
       {more.length > 0 && <li className="min-w-0 flex-1"><DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><button type="button" data-state={moreActive ? "on" : "off"} data-community-tab="more" className={tab}>
-          <span className={pill}><Ellipsis className="size-[18px]" aria-hidden="true" />
+          <span data-glass-target="" className={pill}><Ellipsis className="size-[18px]" aria-hidden="true" />
             {moreBadge > 0 && <span className="absolute top-0.5 right-3 size-2 rounded-full bg-primary" aria-hidden="true" />}</span>
           <span className="sr-only">{t("more")}</span>
           {moreBadge > 0 && <span className="sr-only">{t("toReview", { count: moreBadge })}</span>}
