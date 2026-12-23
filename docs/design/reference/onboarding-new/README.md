@@ -1,11 +1,19 @@
 # Onboarding in the new design (roadmap U09)
 
-Approved by the founder on 23 December 2026. Steps, order and content come from `../onboarding/onboarding-reference.html`; the look comes from here. Synthetic data only.
+Asked for by the founder on 23 December 2026: every onboarding screen in the rich style of the welcome cards, because the first computer screens felt empty. Steps, order and content come from `../onboarding/onboarding-reference.html`; the look comes from here. Synthetic data only. Every file has a light and a dark version.
 
-- `welcome.html` replaces the Welcome screen in `start-*.html`: the founder asked for new pictures on the two cards. Layered cards, a soft two-colour background, calm landscape covers. The verse is from the King James text.
-- The tour, code, profile, ministry type, goal and Home are in the other files. The tour pictures use the same richer style as `welcome.html`, one per step.
-- All pictures are drawn in code, hidden from screen readers, without movement, with their own light and dark colours. No faces, no house on a hill.
-- Choices are rows with a coloured tile and one check mark. One blue button at the bottom.
+- `welcome.html`: phone Welcome, two cards.
+- `tour-personal-*`: 5 pages that present the personal app. `tour-ministry-*`: 6 pages that present the ministry app. The tour can be skipped on every page.
+- `steps-*`: phone code, profile, ministry type, goal, and Home with first steps.
+- `desktop-{welcome,tour,profile,ministry,goal,home}-*`: 1440 x 900.
+
+## Rules
+- One set of 11 pictures (Bible, church, community, course, serving, workspace, people, projects, giving, teaching, messages), one component each, used at three sizes: full page, left side on the computer, small on the choice cards. Do not draw a picture twice.
+- Pictures are drawn in code, hidden from screen readers, without movement, with their own light and dark colors. No faces, no house on a hill. The verse is from the King James text.
+- A picture never shows a feature that does not work. If something in a picture is switched off for real people, change the picture.
+- Choices are cards with a picture, a colored icon and one check mark; the whole card is the control (radio group). One blue button.
+- Profile: the card above the form is a live preview of the name, city and photo.
 - "Skip" is always there for ministry type and goal; the app works without them.
-- First steps on Home: 3 to 5 steps that fit the ministry type and the goal. A step ticks itself from what was really done. ••• hides the card; Settings brings it back. It never blocks anything.
-- Computer: picture on the left, the step in the middle of the right side.
+- Home: the next step is large with one button, "First steps" (3 to 5 steps for the ministry type and goal) beside or below it. A step ticks itself from what was really done. ••• hides the card; Settings brings it back. It never blocks anything.
+- "Ready to use" on Home shows only templates that exist.
+- 320 px: pictures get smaller, words and button never get cut off. With the keyboard open the code and the profile form stay visible.
