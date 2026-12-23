@@ -18492,6 +18492,26 @@
     "reauthBody": "Staff review needs a sign-in from the last 15 minutes.",
     "reauthAction": "Sign in again"
   },
+  "LinkedDrafts": {
+    "title": "Drafts",
+    "make": "Make a draft",
+    "changed": "Source changed",
+    "from": "From {source}",
+    "course": "Course",
+    "newCourse": "New course",
+    "create": "Create draft",
+    "targets": {
+      "social": "Social post",
+      "newsletter": "Newsletter",
+      "lesson": "Lesson"
+    },
+    "sources": {
+      "article": "article",
+      "event": "event",
+      "doc": "document",
+      "project": "project"
+    }
+  },
   "LinkedRecords": {
     "title": "Linked",
     "add": "Add",

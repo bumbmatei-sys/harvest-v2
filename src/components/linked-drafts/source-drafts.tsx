@@ -1,0 +1,80 @@
+/** Drafts made from a record (U07). Harvest composition of the shared Card, Item rows, DropdownMenu, PhoneDrawer (Dialog from 1024px) and NativeSelect. */
+"use client";
+import { useEffect, useId, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { BookOpen, FilePenLine, Mail, Plus, Share2 } from "lucide-react";
+import { PhoneDrawer } from "@/components/phone-drawer";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useRequest } from "@/hooks/use-request";
+import type { DraftSource, DraftTarget, MadeDraft } from "@/lib/linked-drafts";
+import { notify } from "@/lib/toast";
+
+type Data = { drafts: MadeDraft[]; targets: DraftTarget[]; courses: { id: string; title: string }[] };
+const icons = { social: Share2, newsletter: Mail, lesson: BookOpen } as const;
+
+/** Make a social, newsletter or lesson draft from this record, and see which drafts came from it. Nothing is sent or published. */
+export function SourceDrafts({ tenantId, source, sourceId }: { tenantId: string; source: DraftSource; sourceId: string }) {
+  const t = useTranslations("LinkedDrafts"), locale = useLocale(), request = useRequest(), router = useRouter(), courseField = useId();
+  const phone = useMediaQuery("(max-width: 1023.98px)");
+  const [data, setData] = useState<Data | null>(null), [busy, setBusy] = useState(false), [lesson, setLesson] = useState(false), [course, setCourse] = useState("");
+  const endpoint = `/api/workspaces/${tenantId}/linked-drafts`;
+  useEffect(() => {
+    let live = true;
+    // Someone who may make nothing here, or may not read the record, gets no card.
+    void request<Data>(`${endpoint}?source=${source}&sourceId=${sourceId}`, { method: "GET" }).then((result) => { if (live && result.ok) setData(result.data); });
+    return () => { live = false; };
+  }, [request, endpoint, source, sourceId]);
+  if (!data) return null;
+  async function make(target: DraftTarget) {
+    setBusy(true);
+    const result = await request<{ href: string }>(endpoint, { method: "POST", body: { source, sourceId, target, requestId: crypto.randomUUID(), ...(target === "lesson" && course ? { courseId: course } : {}) } });
+    setBusy(false);
+    if (!result.ok) { notify.error(result.error); return; }
+    setLesson(false);
+    router.push(result.data.href);
+  }
+  const pick = <div className="grid gap-4">
+    <Field><FieldLabel htmlFor={courseField}>{t("course")}</FieldLabel>
+      <NativeSelect id={courseField} value={course} onChange={(event) => setCourse(event.target.value)} className="min-h-11 w-full">
+        <NativeSelectOption value="">{t("newCourse")}</NativeSelectOption>
+        {data.courses.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.title}</NativeSelectOption>)}
+      </NativeSelect></Field>
+    <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void make("lesson")}>{t("create")}</Button>
+  </div>;
+  return <Card className="gap-3" data-source-drafts="">
+    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+      <CardTitle className="flex items-center gap-2 text-sm"><FilePenLine className="size-4 text-muted-foreground" aria-hidden="true" />{t("title")}</CardTitle>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11 lg:min-h-9" disabled={busy}><Plus aria-hidden="true" />{t("make")}</Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52" sheetTitle={t("make")}>
+          {data.targets.map((target) => { const Icon = icons[target]; return <DropdownMenuItem key={target} className="min-h-11 lg:min-h-8"
+            onSelect={() => { if (target === "lesson") setLesson(true); else void make(target); }}><Icon aria-hidden="true" />{t(`targets.${target}`)}</DropdownMenuItem>; })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {phone ? <PhoneDrawer fit open={lesson} onOpenChange={setLesson} title={t("targets.lesson")}>
+        <div className="px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{pick}</div>
+      </PhoneDrawer> : <Dialog open={lesson} onOpenChange={setLesson}>
+        <DialogContent aria-describedby={undefined} className="max-w-sm"><DialogHeader><DialogTitle>{t("targets.lesson")}</DialogTitle></DialogHeader>{pick}</DialogContent>
+      </Dialog>}
+    </CardHeader>
+    {data.drafts.length > 0 && <CardContent><ul className="divide-y">{data.drafts.map((draft) => { const Icon = icons[draft.target]; return <li key={draft.id} data-draft-row={draft.target}>
+      <Item size="sm" asChild className="min-h-14 flex-nowrap rounded-none border-0 px-0">
+        <Link href={draft.href} prefetch={false}>
+          <ItemMedia className="size-10 !translate-y-0 !self-center rounded-xl bg-muted"><Icon aria-hidden="true" className="size-[19px]" /></ItemMedia>
+          <ItemContent className="min-w-0 gap-0.5"><ItemTitle>{t(`targets.${draft.target}`)}</ItemTitle>
+            <ItemDescription className="text-xs">{new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(draft.createdAt))}</ItemDescription></ItemContent>
+          {draft.changed && <ItemActions><StatusBadge tone="warning" label={t("changed")} /></ItemActions>}
+        </Link>
+      </Item></li>; })}</ul></CardContent>}
+  </Card>;
+}

@@ -439,6 +439,8 @@ const tablesWithoutClassifiedUserColumns = [
   "community_daily_counts",
   "community_email_feedback_grants",
   "community_event_links",
+  // Where a draft came from (record ids and a fingerprint); no person.
+  "linked_drafts",
   "event_public_pages",
   // The rule of a repeating event (how often, until when); no person.
   "event_series",

@@ -6275,3 +6275,24 @@ export const inquiryBlocks = pgTable("inquiry_blocks", {
   uniqueIndex("inquiry_blocks_minister").on(t.blockerUserId, t.blockedTenantId),
   uniqueIndex("inquiry_blocks_church").on(t.blockerTenantId, t.blockedUserId),
 ]);
+
+// 0303: where a draft came from. The draft itself lives in its own module; this row only remembers the source and a fingerprint of its words then.
+export const linkedDrafts = pgTable("linked_drafts", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").notNull().defaultRandom(),
+  sourceKind: text("source_kind", { enum: ["article", "event", "doc", "project"] }).notNull(),
+  sourceId: uuid("source_id").notNull(),
+  sourceVersion: integer("source_version"),
+  sourceHash: text("source_hash").notNull(),
+  targetKind: text("target_kind", { enum: ["social", "newsletter", "lesson"] }).notNull(),
+  targetId: uuid("target_id").notNull(),
+  targetPart: uuid("target_part"),
+  requestId: uuid("request_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  unique("linked_drafts_request").on(t.tenantId, t.requestId),
+  index("linked_drafts_source_idx").on(t.tenantId, t.sourceKind, t.sourceId),
+  index("linked_drafts_target_idx").on(t.tenantId, t.targetKind, t.targetId),
+  check("linked_drafts_kinds", sql`${t.sourceKind} in ('article','event','doc','project') and ${t.targetKind} in ('social','newsletter','lesson')
+    and ${t.sourceHash} ~ '^[0-9a-f]{64}$'`),
+]);

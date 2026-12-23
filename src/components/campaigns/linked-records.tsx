@@ -7,6 +7,8 @@ import { BookOpen, Ellipsis, FileText, FolderKanban, Link2, Newspaper, Paperclip
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
+import { DraftOrigin } from "@/components/linked-drafts/draft-origin";
+import { SourceDrafts } from "@/components/linked-drafts/source-drafts";
 import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { EmptyState } from "@/components/empty-state";
@@ -78,7 +80,10 @@ export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: stri
       endpoint={campaignId ? `${read}?kind=${chosen}` : `${read}?candidates=1`} toItem={(row) => ({ id: String(row.id), label: String(row.label) })}
       exclude={rows.filter((row) => row.kind === chosen).map((row) => row.id)} onSelect={(item) => change({ kind: chosen, id: item.id, label: item.label }, true)} />
   </div>;
-  return <Card className="gap-3" data-linked-records="">
+  // Records that words can be taken from offer drafts; a course says where its lessons came from.
+  const source = campaignId ? { source: "project" as const, sourceId: campaignId }
+    : record && (record.kind === "article" || record.kind === "event" || record.kind === "doc") ? { source: record.kind, sourceId: record.id } : null;
+  return <><Card className="gap-3" data-linked-records="">
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle className="flex items-center gap-2 text-sm"><Link2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("title")}</CardTitle>
       {chosen && <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" aria-label={t("addTitle")} onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("add")}</Button>}
@@ -107,5 +112,8 @@ export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: stri
         </Item>
       </li>; })}</ul>}
     </CardContent>
-  </Card>;
+  </Card>
+    {source && <SourceDrafts tenantId={tenantId} {...source} />}
+    {recordKind === "course" && recordId && <DraftOrigin tenantId={tenantId} target="lesson" targetId={recordId} />}
+  </>;
 }
