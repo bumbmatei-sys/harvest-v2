@@ -1843,7 +1843,7 @@
     "pickedUp": "Picked up {deal}.",
     "overStage": "Over {stage}.",
     "droppedIn": "Dropped in {stage}.",
-    "dragCancelled": "Move cancelled.",
+    "dragCancelled": "{stage} returned.",
     "reload": "Reload",
     "closeDealTitle": "Move to {stage}",
     "closeDealDescription": "Optionally record why the journey card closed. It appears on the journey card and can be edited later.",
@@ -1984,8 +1984,7 @@
     "dragInstructions": "Press space to pick up, arrow keys to move, space to drop, escape to cancel.",
     "dragStarted": "Picked up {stage}.",
     "dragMovedTo": "{stage} at position {position} of {total}.",
-    "dragDropped": "{stage} dropped at position {position} of {total}.",
-    "dragCancelled": "{stage} returned."
+    "dragDropped": "{stage} dropped at position {position} of {total}."
   },
   "Tasks": {
     "subtasks": "Subtasks",
@@ -2758,6 +2757,9 @@
       "mission_trip": "Mission Trip",
       "conference": "Conference",
       "local_outreach": "Local Outreach",
+      "fundraiser": "Fundraiser",
+      "church_planting": "Church Planting",
+      "course_launch": "Course Launch",
       "custom_project": "Custom Project"
     },
     "statuses": {
@@ -10376,6 +10378,18 @@
         "label": "Local Outreach",
         "description": "Street evangelism, smaller outreach events, volunteer coordination, and follow-up."
       },
+      "fundraiser": {
+        "label": "Fundraiser",
+        "description": "A goal, a budget, the people who help and the story you share."
+      },
+      "church_planting": {
+        "label": "Church Planting",
+        "description": "A new congregation: partners, outreach, teams, giving and follow-up."
+      },
+      "course_launch": {
+        "label": "Course Launch",
+        "description": "Preparing and announcing a course, registration and the first learners."
+      },
       "custom_project": {
         "label": "Custom Project",
         "description": "A blank project with customizable features."
@@ -13164,14 +13178,16 @@
     "aMember": "A member",
     "tileLabel": "{label}: {value}",
     "leadLine": "Project lead · {name}",
-    "dot": "·"
+    "dot": "·",
+    "tools": "Tools",
+    "toolsHint": "What this project shows",
+    "toolsSave": "Save tools"
   },
   "CampaignDashboard": {
     "title": "Project setup",
     "departments": "Departments",
     "leadersAssigned": "Departments with a leader",
     "peoplePlaced": "People placed",
-    "toolsOn": "Tools enabled",
     "setup": "Setup done",
     "ofTotal": "{done} of {total}",
     "teams": "Teams",
@@ -13183,9 +13199,6 @@
     "pending": "{count} invitation pending",
     "aMember": "A ministry member",
     "noDepartments": "No departments were included.",
-    "tools": "Tools",
-    "toolsDescription": "What was turned on when the project was created.",
-    "noTools": "No tools were enabled.",
     "noConfiguration": "This project was not created with the setup wizard, so there is no configuration to show.",
     "notYet": "Not tracked yet",
     "notYetDescription": "No figure is shown for these yet.",

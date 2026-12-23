@@ -195,6 +195,12 @@ export const campaignCases = areaCases<Records>("/campaigns", [
       ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { status: "active" },
     }),
   },
+  {
+    path: campaignPath + "/tools", method: "PUT", ...manage, tables: [campaigns],
+    prepare: async (fixture, records) => ({
+      ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { modules: ["tasks_boards"] },
+    }),
+  },
   { path: campaignPath + "/follow-up", method: "GET", ...followup, prepare: ownCampaign },
   {
     path: campaignPath + "/follow-up", method: "PATCH", ...followup, tables: [campaignFollowupTeam],

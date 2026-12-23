@@ -9,8 +9,8 @@ import { Progress } from "@/components/ui/progress";
 import { initials } from "@/lib/volunteer-roster-ui";
 
 /** The project at a glance: the kit's header (logo tile, title, team avatar group), then status and progress. The name is the page's h1. */
-export function ProjectSummaryCard({ name, type, status, done, total, progressLabel, activeLabel, people, moreLabel, viewTeamLabel, teamEnabled }: {
-  name: string; type: string; status: string; activeLabel: string; done: number; total: number; progressLabel: string; people: string[]; moreLabel: string | null; viewTeamLabel: string; teamEnabled: boolean;
+export function ProjectSummaryCard({ name, type, status, done, total, showProgress, progressLabel, activeLabel, people, moreLabel, viewTeamLabel, teamEnabled }: {
+  name: string; type: string; status: string; activeLabel: string; done: number; total: number; /** Off with the tasks tool: no progress bar. */ showProgress: boolean; progressLabel: string; people: string[]; moreLabel: string | null; viewTeamLabel: string; teamEnabled: boolean;
 }) {
   const percent = total ? Math.round((done / total) * 100) : 0;
   const avatars = <AvatarGroup>
@@ -32,14 +32,14 @@ export function ProjectSummaryCard({ name, type, status, done, total, progressLa
         </div>
       </div>
     </header>
-    <div className="space-y-2 border-t px-4 py-4 sm:px-6">
-      <Progress value={percent} aria-label={progressLabel} />
+    {(showProgress || people.length > 0) && <div className="space-y-2 border-t px-4 py-4 sm:px-6">
+      {showProgress && <Progress value={percent} aria-label={progressLabel} />}
       <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 text-xs text-muted-foreground tabular-nums">{progressLabel}</p>
+        {showProgress ? <p className="min-w-0 text-xs text-muted-foreground tabular-nums">{progressLabel}</p> : <span />}
         {people.length > 0 && (teamEnabled
           ? <button type="button" aria-label={viewTeamLabel} onClick={() => openProjectTab("team")} className="-my-3 flex min-h-11 shrink-0 items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{avatars}</button>
           : <div className="shrink-0">{avatars}</div>)}
       </div>
-    </div>
+    </div>}
   </Card>;
 }

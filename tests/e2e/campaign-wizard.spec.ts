@@ -88,7 +88,7 @@ test("create a draft, fill steps 1 to 3 with autosave, resume it, and activate a
   await expect(page.getByRole("link", { name: "Drafts", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "New campaign", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New campaign", level: 1 })).toBeVisible();
-  await expect(page.getByRole("radio")).toHaveCount(5);
+  await expect(page.getByRole("radio")).toHaveCount(8);
   await expect(page.getByText("A blank project with customizable features.")).toBeVisible();
   await shoot(page, "start-type");
   await page.getByRole("radio", { name: /Local Outreach/ }).click();
@@ -330,7 +330,7 @@ test("axe: the wizard and the drafts list at 360, 768 and 1280 in light and dark
         const card = await page.locator('[data-slot="wizard-layout"]').boundingBox(), main = await page.locator("main").boundingBox();
         expect(card!.width).toBeGreaterThan(main!.width * 0.9);
         const cards = await page.getByRole("radio").evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size);
-        expect(cards).toBe(2); // 3 per row: two rows for five types
+        expect(cards).toBe(3); // 3 per row: three rows for eight types
       }
       await page.goto(`${root}/drafts`);
       await expect(page.getByRole("heading", { name: "Campaign drafts", level: 1 })).toBeVisible();
@@ -628,7 +628,8 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
     await expect(page.getByText("Not available yet")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Teams", level: 3 })).toBeVisible();
     await expect(page.getByText("Leader: ").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Tools", level: 3 })).toBeVisible();
+    // The tools are no longer listed here: they show by what the screen offers, and are changed from the header's menu.
+    await expect(page.getByRole("heading", { name: "Tools", level: 3 })).toHaveCount(0);
     // The Budget tab replaces the old "Open budget" link card.
     await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab", { name: "Budget", exact: true })).toBeVisible();
     expect((await (await page.request.get(`/api${root}/${campaignId}/overview`)).json())).toMatchObject({ unavailable: ["funding"], budget: null, funding: null });

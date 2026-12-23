@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { pageTools } from "../../src/lib/campaign-wizard";
 import { expectFullWidthShell } from "./helpers/layout";
 
 test.use({ reducedMotion: "reduce" });
@@ -52,6 +53,8 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     let version = await step(draft.version, "basics", { name: "Synthetic Spring Outreach", description: "A shared plan for our local outreach team.", mission: null });
     version = await step(version, "place", { country: "Chile", cityRegion: "Santiago", startDate: "2027-05-01", endDate: "2027-05-02", timeZone: "America/Santiago", structure: "single" });
     version = await step(version, "leaders", { departments: ["prayer_intercession"] });
+    // Every tool with a place on the screen, so all four tabs and figures show.
+    version = await step(version, "tools", { modules: [...pageTools] });
     const finished = await post(page, `${drafts}/${draft.id}/finish`, { version });
     expect(finished.status(), await finished.text()).toBe(200);
     const campaign = { id: (await finished.json()).campaignId as string };
@@ -175,6 +178,41 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         await who.page.keyboard.press("Escape");
       }
     }
+    // The tools decide what the screen shows: an owner turns Budget off and back on from the header's menu; a member is not offered the choice.
+    await plain.page.goto(url);
+    await plain.page.getByRole("button", { name: "Project options" }).click();
+    await expect(plain.page.getByRole("button", { name: "Tools" })).toHaveCount(0);
+    await plain.page.keyboard.press("Escape");
+    for (const size of sizes) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto(url);
+      const tabs = page.getByRole("tablist", { name: "Project sections" }), sheet = page.locator("[data-project-sheet]");
+      const budgetTool = async (on: boolean) => {
+        await page.getByRole("button", { name: "Project options" }).click();
+        await page.getByRole("button", { name: "Tools" }).click();
+        const toggle = sheet.getByRole("switch", { name: "Budget & Expenses" });
+        await expect(toggle).toHaveAttribute("aria-checked", String(!on));
+        await toggle.click();
+        if (!on) await page.screenshot({ path: `${shots}/${size.name}-tools.png` });
+        await sheet.getByRole("button", { name: "Save tools" }).click();
+        await expect(sheet).toHaveCount(0);
+        await expect(tabs.getByRole("tab", { name: "Budget", exact: true })).toHaveCount(on ? 1 : 0);
+      };
+      await budgetTool(false);
+      await page.reload();
+      await expect(tabs.getByRole("tab", { name: "Tasks", exact: true })).toBeVisible();
+      await expect(tabs.getByRole("tab", { name: "Budget", exact: true })).toHaveCount(0);
+      await budgetTool(true);
+    }
+    // A project keeps only its chosen tools: without tasks there is no progress, milestone or task figure.
+    expect((await page.request.put(`${capi}/tools`, { headers: { origin }, data: { modules: ["budget_expenses"] } })).status()).toBe(200);
+    await page.goto(url);
+    await expect(page.locator("[data-project-summary]").getByRole("progressbar")).toHaveCount(0);
+    await expect(page.locator("[data-project-milestones]")).toHaveCount(0);
+    await expect(page.locator("[data-metric=tasks], [data-metric=team], [data-metric=events]")).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText(["Overview", "Budget"]);
+    await clean(page);
+
     expect(errors).toEqual([]);
   } finally {
     await admin.context.close();

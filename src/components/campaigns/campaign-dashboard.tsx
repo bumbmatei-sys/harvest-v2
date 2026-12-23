@@ -6,8 +6,7 @@ import { formatCurrency } from "@/lib/money";
 import type { CampaignOverview } from "@/server/campaign-overview";
 
 /**
- * The campaign dashboard for people who set the campaign up: what the finished draft configured (departments, who leads and who joined, the tools that
- * are on) as stat cards and a staffing bar per department, plus the setup checklist progress and the tasks, milestones and progress recorded on the
+ * The campaign dashboard for people who set the campaign up: what the finished draft configured (departments, who leads and who joined) as stat cards and a staffing bar per department, plus the setup checklist progress and the tasks, milestones and progress recorded on the
  * campaign's boards, budget spent of planned, and funding raised of goal. Only figures that exist are shown: events while Events is off and funding
  * without a linked fundraiser (or for someone who may not see raised totals) are listed as not available, never as zero; progress with no tasks reads
  * "No tasks yet", not 0%, and a campaign with no budget reads "No budget yet". No donor, response or Connect data appears.
@@ -24,7 +23,6 @@ export async function CampaignDashboard({ overview, connectHref, formHref }: { o
   const stats: [string, string][] = config ? [
     [t("departments"), String(config.departments.length)],
     [t("leadersAssigned"), t("ofTotal", { done: staffed, total: config.departments.length })],
-    [t("toolsOn"), t("ofTotal", { done: config.modules.length, total: 18 })],
     [t("setup"), t("ofTotal", { done: overview.checklist.done, total: overview.checklist.total })],
   ] : [[t("setup"), t("ofTotal", { done: overview.checklist.done, total: overview.checklist.total })]];
   const locale = await getLocale();
@@ -35,7 +33,7 @@ export async function CampaignDashboard({ overview, connectHref, formHref }: { o
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label={t("title")}>
       {stats.map(([label, value]) => <li key={label}><Card className="h-full gap-0 py-0"><CardContent className="space-y-1 p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="break-words text-2xl font-semibold tabular-nums">{value}</p></CardContent></Card></li>)}
     </ul>
-    {config ? <div className="grid gap-4 lg:grid-cols-2">
+    {config ? <div className="grid gap-4">
       <Card><CardHeader><CardTitle><h3 className="text-sm font-semibold">{t("teams")}</h3></CardTitle><CardDescription>{t("teamsDescription")}</CardDescription></CardHeader>
         <CardContent>{config.departments.length ? <ul className="space-y-3">{config.departments.map((department) => {
           const count = department.leaders.length + department.members.length;
@@ -45,8 +43,6 @@ export async function CampaignDashboard({ overview, connectHref, formHref }: { o
             <p className="break-words text-xs text-muted-foreground">{[department.leaders.length ? t("leaders", { names: department.leaders.join(", ") || t("aMember") }) : t("noLeader"), department.pending ? t("pending", { count: department.pending }) : ""].filter(Boolean).join(" · ")}</p>
           </li>;
         })}</ul> : <p className="text-sm text-muted-foreground">{t("noDepartments")}</p>}</CardContent></Card>
-      <Card><CardHeader><CardTitle><h3 className="text-sm font-semibold">{t("tools")}</h3></CardTitle><CardDescription>{t("toolsDescription")}</CardDescription></CardHeader>
-        <CardContent>{config.modules.length ? <ul className="flex flex-wrap gap-2">{config.modules.map((key) => <li key={key} className="rounded-md border bg-muted/40 px-2 py-1 text-sm">{tw(`modules.${key}` as "modules.tasks_boards")}</li>)}</ul> : <p className="text-sm text-muted-foreground">{t("noTools")}</p>}</CardContent></Card>
     </div> : <p className="text-sm text-muted-foreground">{t("noConfiguration")}</p>}
     {config && <Card><CardHeader><CardTitle><h3 className="text-sm font-semibold">{t("budget")}</h3></CardTitle><CardDescription>{t("budgetDescription")}</CardDescription></CardHeader>
       <CardContent><dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{([

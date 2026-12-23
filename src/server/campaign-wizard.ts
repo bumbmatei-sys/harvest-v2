@@ -6,7 +6,7 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignDraftAssignments, campaignDrafts, campaigns, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
-  campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft,
+  campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft, toolsStep,
   versionInput, wizardSteps, type DataStep, type DraftSnapshot, type Issue,
 } from "../lib/campaign-wizard";
 import { message } from "../i18n/messages";
@@ -170,7 +170,7 @@ export async function finishDraft(db: Database, userId: string, workspace: strin
     const campaign = await insertCampaign(tx, userId, tenantId, {
       name: current.name, type: current.type, description: current.description, mission: current.mission, country: current.country,
       cityRegion: current.cityRegion, startDate: current.startDate, endDate: current.endDate, timeZone: current.timeZone, structure: current.structure,
-    }, `wizard-${id}`, { owner, coverFileId: current.coverFileId });
+    }, `wizard-${id}`, { owner, coverFileId: current.coverFileId, tools: current.modules });
     // Public Campaign Registration gets one unpublished registration form, but only when the person finishing may create forms (owners and admins); the id
     // is chosen here and recorded by the same update that wins the finish, so a losing or repeated finish creates none.
     const registrationFormId = current.outreach.registration && can(role, "crm:forms_manage") ? randomUUID() : null;
@@ -189,6 +189,18 @@ export async function finishDraft(db: Database, userId: string, workspace: strin
     if (registrationFormId) await createDraftForm(tx, tenantId, userId, { id: registrationFormId, title: message("Campaigns.registrationFormTitle", { name: campaign.name }).slice(0, 200) });
     await audit(tx, tenantId, userId, "campaign.draft.finish", id, { campaign: campaign.id });
     return { draft: await view(tx, row as DraftRow), campaignId: campaign.id };
+  });
+}
+
+/** Which tools the project page shows. Owners and admins, on a live campaign; changes only the list. */
+export async function setCampaignTools(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
+  const id = uuidInput.parse(campaign), { modules } = toolsStep.parse(raw);
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:activate", async (tx, tenantId) => {
+    const [row] = await tx.update(campaigns).set({ tools: modules, updatedAt: new Date() })
+      .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id), isNull(campaigns.archivedAt))).returning({ id: campaigns.id, tools: campaigns.tools });
+    if (!row) throw new AccessError(404, message("Campaigns.notFound"));
+    await audit(tx, tenantId, userId, "campaign.tools", id);
+    return row;
   });
 }
 

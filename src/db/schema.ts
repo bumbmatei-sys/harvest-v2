@@ -220,6 +220,8 @@ export const campaigns = pgTable("campaigns", {
   structure: text("structure").$type<typeof campaignStructures[number]>(),
   idempotencyKey: text("idempotency_key").notNull(), fingerprint: text("fingerprint").notNull(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  // The wizard's tools, deciding what the project page shows; null (made without the wizard) shows everything. Owners and admins change them (0325).
+  tools: text("tools").array(),
   // Optional cover image or logo, carried over from the wizard draft's cover when the draft is finished.
   coverFileId: uuid("cover_file_id").references((): AnyPgColumn => campaignFiles.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -228,7 +230,7 @@ export const campaigns = pgTable("campaigns", {
   uniqueIndex("campaigns_tenant_idempotency_idx").on(t.tenantId, t.idempotencyKey),
   index("campaigns_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
   index("campaigns_tenant_owner_idx").on(t.tenantId, t.ownerUserId),
-  check("campaign_type", sql`${t.type} in ('evangelistic_crusade', 'mission_trip', 'conference', 'local_outreach', 'custom_project')`),
+  check("campaign_type", sql`${t.type} in ('evangelistic_crusade', 'mission_trip', 'conference', 'local_outreach', 'fundraiser', 'church_planting', 'course_launch', 'custom_project')`),
   check("campaign_status", sql`${t.status} in ('draft', 'active')`),
   check("campaign_name", sql`length(btrim(${t.name})) between 1 and 200 and ${t.name} = btrim(${t.name})`),
   check("campaign_description", sql`length(${t.description}) <= 5000`),
@@ -238,6 +240,7 @@ export const campaigns = pgTable("campaigns", {
   check("campaign_time_zone", sql`length(${t.timeZone}) between 1 and 100`),
   check("campaign_dates", sql`${t.endDate} >= ${t.startDate}`),
   check("campaign_structure", sql`${t.structure} in ('single', 'multi', 'online_hybrid')`),
+  check("campaign_tools", sql`cardinality(${t.tools}) <= 18`),
   check("campaign_idempotency_key", sql`length(${t.idempotencyKey}) between 1 and 200 and ${t.idempotencyKey} ~ '^[A-Za-z0-9._:-]+$'`),
   check("campaign_fingerprint", sql`${t.fingerprint} ~ '^[a-f0-9]{64}$'`),
 ]);
@@ -276,7 +279,7 @@ export const campaignDrafts = pgTable("campaign_drafts", {
   check("campaign_draft_status", sql`${t.status} in ('draft', 'finished', 'discarded')`),
   check("campaign_draft_version", sql`${t.version} >= 1`),
   check("campaign_draft_step", sql`${t.currentStep} between 1 and 8`),
-  check("campaign_draft_type", sql`${t.type} is null or ${t.type} in ('evangelistic_crusade', 'mission_trip', 'conference', 'local_outreach', 'custom_project')`),
+  check("campaign_draft_type", sql`${t.type} is null or ${t.type} in ('evangelistic_crusade', 'mission_trip', 'conference', 'local_outreach', 'fundraiser', 'church_planting', 'course_launch', 'custom_project')`),
   check("campaign_draft_name", sql`${t.name} is null or (length(btrim(${t.name})) between 1 and 200 and ${t.name} = btrim(${t.name}))`),
   check("campaign_draft_text", sql`length(${t.description}) <= 5000 and length(${t.mission}) <= 5000 and length(${t.country}) between 1 and 100 and length(${t.cityRegion}) between 1 and 200 and length(${t.timeZone}) between 1 and 100`),
   check("campaign_draft_dates", sql`${t.endDate} >= ${t.startDate}`),

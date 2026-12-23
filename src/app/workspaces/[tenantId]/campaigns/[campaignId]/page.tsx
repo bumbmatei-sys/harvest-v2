@@ -31,7 +31,8 @@ import { CampaignBudget } from "@/components/campaigns/campaign-budget";
 import { ProjectSummaryCard } from "@/components/campaigns/project-summary-card";
 import { ProjectTabs } from "@/components/campaigns/project-tabs";
 import { ProjectTeam, type TeamMember } from "@/components/campaigns/project-team";
-import { ProjectOverview } from "@/components/campaigns/project-overview";
+import { ProjectOverview, type OverviewTile } from "@/components/campaigns/project-overview";
+import { projectSections } from "@/lib/campaign-wizard";
 import { ProjectOptions } from "@/components/campaigns/project-options";
 import { getCampaignBoards } from "@/server/campaign-boards";
 import { getCampaignBudget } from "@/server/campaign-budget";
@@ -83,6 +84,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const eventCandidates = campaignEvents?.manage ? await campaignEventCandidates(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; }) : [];
   // Campaign charts: anyone who can read the campaign; each chart checks its own module's permission and switch (`campaignSummary`).
   const summary = await campaignSummary(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
+  // The tools the project uses decide what this page shows; a project made without the wizard shows everything.
+  const shows = projectSections(campaign.tools);
   const format = await getFormatter(), locale = await getLocale(), project = await getTranslations("CampaignProject"), departmentNames = await getTranslations("CampaignWizard.departments");
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const [boardsView, team, budgetView] = await Promise.all([
@@ -111,33 +114,33 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     [t("owner"), campaign.ownerUserId === session.user.id ? t("you") : campaign.ownerName.trim() || t("workspaceMember")],
   ];
   const money = (cents: string, currency: string) => formatCents(cents, currency, locale);
-  const available = (tab: string) => tab === "tasks" ? boardsView !== null : tab === "team" ? team !== null : budgetView !== null;
+  const available = (tab: string) => tab === "tasks" ? shows.tasks && boardsView !== null : tab === "team" ? shows.team && team !== null : shows.budget && budgetView !== null;
   const overview = <>
     <CampaignCover tenantId={tenantId} campaignId={campaignId} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
     {canActivate && <div className="max-lg:hidden"><CampaignStatusAction tenantId={tenantId} campaignId={campaignId} status={campaign.status} /></div>}
     <ProjectOverview
-      tiles={[
+      tiles={([
         { id: "tasks", value: boardsView ? format.number(tasksDone, "integer") : "—", of: boardsView ? project("of", { total: format.number(allTasks.length, "integer") }) : undefined, percent: boardsView ? (allTasks.length ? (tasksDone / allTasks.length) * 100 : 0) : null },
         { id: "team", value: team ? format.number(teamPeople.length, "integer") : "—" },
         { id: "raised", value: raised && raisedCents !== null ? money(raisedCents, raised.currency) : "—", of: raised && raisedCents !== null ? project("of", { total: money(raised.goalCents, raised.currency) }) : undefined,
           percent: raised && raisedCents !== null && BigInt(raised.goalCents) > 0n ? Math.min(100, Number((BigInt(raisedCents) * 100n) / BigInt(raised.goalCents))) : null },
         { id: "events", value: upcomingEvents === null ? "—" : format.number(upcomingEvents, "integer") },
-      ]}
-      events={upcoming} tabs={projectTabIds.filter((id) => id !== "overview" && available(id))}
-      milestones={milestones.map((milestone) => ({ id: milestone.id, title: milestone.title, dueDate: milestone.dueDate, department: departmentOf(milestone.board), tasks: milestone.tasks, tasksDone: milestone.tasksDone }))}
-      description={campaign.description ?? ""} lead={campaign.ownerUserId === session.user.id ? t("you") : campaign.ownerName.trim() || t("workspaceMember")} />
+      ] as OverviewTile[]).filter((tile) => tile.id === "raised" ? shows.fundraising : shows[tile.id])}
+      events={shows.events ? upcoming : null} tabs={projectTabIds.filter((id) => id !== "overview" && available(id))}
+      milestones={(shows.tasks ? milestones : []).map((milestone) => ({ id: milestone.id, title: milestone.title, dueDate: milestone.dueDate, department: departmentOf(milestone.board), tasks: milestone.tasks, tasksDone: milestone.tasksDone }))}
+      showMilestones={shows.tasks} description={campaign.description ?? ""} lead={campaign.ownerUserId === session.user.id ? t("you") : campaign.ownerName.trim() || t("workspaceMember")} />
     {dashboard && <CampaignDashboard overview={dashboard} connectHref={archived ? null : `/workspaces/${tenantId}/campaigns/${campaignId}/connect`} formHref={workspace && can(workspace.role, "crm:forms_manage") ? `/workspaces/${tenantId}/crm/forms` : null} />}
-    {summary && <CampaignCharts summary={summary} />}
-    {campaignEvents && <CampaignEvents tenantId={tenantId} campaignId={campaignId} view={archived ? { ...campaignEvents, manage: false } : campaignEvents} candidates={eventCandidates} now={serverNow()} />}
-    {followUp && <CampaignFollowUp tenantId={tenantId} campaignId={campaignId} {...followUp} />}
+    {summary && shows.analytics && <CampaignCharts summary={summary} />}
+    {campaignEvents && shows.events && <CampaignEvents tenantId={tenantId} campaignId={campaignId} view={archived ? { ...campaignEvents, manage: false } : campaignEvents} candidates={eventCandidates} now={serverNow()} />}
+    {followUp && shows.followUp && <CampaignFollowUp tenantId={tenantId} campaignId={campaignId} {...followUp} />}
     {!archived && workspace && <LinkedRecords tenantId={tenantId} campaignId={campaignId} />}
-    {fundraising && <CampaignFundraisingCard tenantId={tenantId} campaignId={campaignId} campaignName={campaign.name} {...fundraising} canManage={!archived && can(workspace!.role, "fundraising:manage")} />}
+    {fundraising && shows.fundraising && <CampaignFundraisingCard tenantId={tenantId} campaignId={campaignId} campaignName={campaign.name} {...fundraising} canManage={!archived && can(workspace!.role, "fundraising:manage")} />}
     {checklist && <CampaignChecklist tenantId={tenantId} campaignId={campaignId} initial={checklist} />}
     <Card><CardHeader><CardTitle className="flex items-center gap-2"><Info className="size-4 text-muted-foreground" aria-hidden="true" />{t("details")}</CardTitle></CardHeader><CardContent>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}</dl>
       {campaign.mission && <div className="mt-4"><h2 className="text-xs text-muted-foreground">{t("mission")}</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm">{campaign.mission}</p></div>}
     </CardContent></Card>
-    {!archived && <Card><CardContent className="flex flex-wrap items-center justify-between gap-4">
+    {!archived && shows.links && <Card><CardContent className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3"><QrCode className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <div className="min-w-0"><h2 className="text-base font-semibold">{links("openLinks")}</h2></div></div>
       <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`}>{links("openLinks")}</Link></Button>
@@ -147,18 +150,18 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const today = zonedIsoDate(new Date(), timeZoneOrDefault(workspace?.timeZone));
   const panels: Record<string, React.ReactNode> = {
     overview,
-    ...(boardsView ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
-    ...(team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:manage") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} ministersHref={ministerDirectoryEnabled() && workspace && can(workspace.role, "contacts:read") ? `/workspaces/${tenantId}/ministers` : null} /> } : {}),
-    ...(budgetView ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={archived ? { ...budgetView, manage: false } : budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
+    ...(boardsView && shows.tasks ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
+    ...(team && shows.team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:manage") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} ministersHref={ministerDirectoryEnabled() && workspace && can(workspace.role, "contacts:read") ? `/workspaces/${tenantId}/ministers` : null} /> } : {}),
+    ...(budgetView && shows.budget ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={archived ? { ...budgetView, manage: false } : budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
   };
   const tabs = projectTabIds.filter((id) => panels[id]).map((id) => ({ id, label: project(`tabs.${id}`) }));
   const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
-    <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
-      progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))}
-      moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null} />
+    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null && shows.team} tools={campaign.tools} canChangeTools={canActivate} backHref={`/workspaces/${tenantId}/campaigns`} />
+    <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length} showProgress={shows.tasks}
+      progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={(shows.team ? teamPeople : []).slice(0, 4).map((person) => person.name || initials(null))}
+      moreLabel={shows.team && teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null && shows.team} />
     <ProjectTabs label={project("tabsLabel")} tabs={tabs} panels={panels} />
   </div>;
 }
