@@ -169,7 +169,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   const courseRow = saved.locator('[data-saved-row="course"]');
   await expect(courseRow).toContainText("Walking with God");
   await saved.locator("[data-phone-more]").click();
-  await expect(member.getByRole("dialog").getByRole("link", { name: "Your notes" })).toHaveAttribute("href", "/account/notes");
+  await expect(member.getByRole("dialog").getByRole("link", { name: "Notes" })).toHaveAttribute("href", "/account/notes");
   await member.keyboard.press("Escape");
   // The course to continue keeps its own bookmark row, so it can still be removed and is counted.
   await expect(saved.locator("[data-saved-resume]")).toContainText("Walking with God");

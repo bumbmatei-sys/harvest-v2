@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import { PageTitle } from "@/components/shell/page-chips";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -40,10 +42,11 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
   // Upcoming, Going and Past: the same page addresses on a phone and on desktop.
   const views = personalEventViews.map((id) => ({ id, label: t(`view.${id}`), active: id === view, href: id === "upcoming" ? "/account/events" : `/account/events?view=${id}` }));
+  const discover = <Button asChild size="responsive"><Link href="/discover?section=events" prefetch={false}>{t("discover")}</Link></Button>;
   return <DiscoverFrame signedIn tab="events" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <div className="cp lg:hidden" data-personal-events={view}><EventsScreen bare events={rows} emptyText={t(`${view}Empty`)} listTitle={t("title")}
+    <div className="cp lg:hidden" data-personal-events={view}><EventsScreen bare events={rows} emptyText={t(`${view}Empty`)} emptyAction={discover} listTitle={t("title")}
       chips={{ label: t("views"), chips: views }} /></div>
     <div className="space-y-4 max-lg:hidden" data-personal-events-desktop={view}>
       <PageTitle pair="calendar" current="events" only={personalAppGates().tools ? undefined : ["events"]} />
@@ -51,7 +54,7 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
       {events.length ? <ul className="space-y-3">{events.map(({ event, slug, tenantId }) => <li key={`${slug}:${event.id}`} className="flex flex-wrap items-center justify-end gap-x-3 rounded-2xl bg-card shadow-soft">
         <EventCard event={event} clocks={clocks} now={now} href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} className="min-w-0 flex-1 rounded-2xl border-0 bg-transparent shadow-none" tile="calendar" />
         {view !== "past" && <InlineRsvp tenantId={tenantId} event={event} />}
-      </li>)}</ul> : <EmptyState illustration="emptyFiles" size="compact" title={t(`${view}Empty`)} />}
+      </li>)}</ul> : <EmptyState illustration="emptyEvents" title={t(`${view}Empty`)} action={discover} />}
     </div>
   </DiscoverFrame>;
 }

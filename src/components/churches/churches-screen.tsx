@@ -244,6 +244,11 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     const joined = { ...answer, items: [...from.items, ...answer.items] };
     if (inArea) setInArea(joined); else setMatched(joined);
   }
+  /** The way out of an empty list: no search, filter, distance or chip. */
+  function everything() {
+    setText(""); setSought(""); void narrow({}, null);
+    if (filter !== "all") router.replace("/account/churches", { scroll: false });
+  }
   function filtersOpen(open: boolean) {
     // One drawer at a time on a phone: the list gives way and comes back.
     if (open) { fromList.current = listOpen; setListOpen(false); }
@@ -266,7 +271,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     ? <ul className="space-y-3" data-my-requests="">{asked.requests.map((item) => <li key={item.id}><RequestCard request={item} title={initial.find((church) => church.ministryId === item.ministryId)?.name ?? requests("aChurch")} onWithdraw={asked.withdraw} /></li>)}</ul>
     : anyFilter && !inArea && matched === null ? <div aria-busy="true" className="flex justify-center py-6"><Spinner /></div>
     : shown.length === 0 && followedShown.length === 0 && !held?.next
-    ? <EmptyState icon={Church} size="compact" title={t(filter === "following" && !wanted && !inArea ? "emptyFollowing" : all.length === 0 ? "empty" : "emptyFiltered")} description={filter !== "following" && all.length === 0 ? t("emptyDescription") : undefined} />
+    ? <EmptyState icon={Church} size="compact" title={t(filter === "following" && !wanted && !inArea ? "emptyFollowing" : all.length === 0 ? "empty" : "emptyFiltered")}
+      action={!choices && (narrowedBy > 0 || radius !== null || filter === "following" || wanted) ? <Button type="button" variant="outline" size="responsive" onClick={() => void everything()}>{t("showAll")}</Button> : undefined} />
     : <ToolRows label={t("title")}>{shown.map((church) => {
       const km = far.get(church.ministryId);
       return <ToolRow key={church.ministryId} app={tile} title={church.name} subtitle={church.denomination} href={`/account/churches/${church.ministryId}`}

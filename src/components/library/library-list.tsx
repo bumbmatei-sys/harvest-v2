@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Compass } from "lucide-react";
 import { ToolScreen } from "@/components/personal/tool-screen";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { PageChips } from "@/components/shell/page-chips";
 import type { MyResource } from "@/lib/my-resources";
 import { DownloadsList } from "./downloads-list";
 import { ResourcesList } from "./resources-list";
@@ -18,6 +19,7 @@ export function LibraryList({ resources, user, initial = "all" }: { resources: M
   const label = view === "all" ? t("search") : t("searchDownloads");
   return <div data-library="">
     <ToolScreen search={{ value: query, onChange: setQuery, label, placeholder: view === "all" ? t("searchPlaceholder") : label }} moreTitle={t("resourcesTitle")} more={[{ id: "discover", label: t("explore"), icon: Compass, href: "/discover" }]}>
+    <PageChips pair="library" current="resources" phone />
     <ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={[
       { id: "all", label: t("viewAll"), active: view === "all", onSelect: () => { setView("all"); setQuery(""); } },
       { id: "downloads", label: t("viewDownloads"), active: view === "downloads", onSelect: () => { setView("downloads"); setQuery(""); } },

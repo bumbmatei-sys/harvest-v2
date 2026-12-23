@@ -79,24 +79,26 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
       </InputGroup>
-      <section aria-label={t("todayTitle")} className="rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px] shadow-soft" data-prayer-today>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[17px] font-semibold">{t("todayTitle")}</h2>
-          <Badge variant="secondary" data-prayer-progress="" className="rounded-[8px] bg-selected text-[color-mix(in_oklab,var(--primary)_45%,var(--foreground))]">{t("progress", { done, total: active.length })}</Badge>
-        </div>
-        <Progress className="mt-3 h-[5px] bg-[var(--hv-line)] [&>*]:bg-[var(--primary)]" value={active.length ? Math.round(100 * done / active.length) : 0} aria-label={t("todayTitle")} />
-        <p className="text-muted-foreground mt-3 text-xs">{t("private")}</p>
-        {active.length > 0 && (next ? <Button type="button" className={`mt-3 ${sheetPrimary}`} onClick={() => setOpenId(next.id)}>{t("prayNext")}</Button>
-          : <p className="mt-3 text-sm font-medium" role="status">{t("caughtUp")}</p>)}
-      </section>
-      <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />
-      <ToolGroup title={t("listTitle")} add={{ label: t("newPrayer"), onClick: openNew }}>
-        {shown.length === 0 ? <EmptyState icon={HeartHandshake} size="compact" title={t(rows.length ? "emptyFiltered" : "empty")} description={rows.length ? undefined : t("emptyDescription")} />
-          : <ToolRows label={t("listTitle")}>{shown.map((row) => <ToolRow key={row.id} app={tile} title={row.title} subtitle={row.body || t("noDetails")}
-            onOpen={() => { setError(""); setOpenId(row.id); }} data={{ "data-testid": "prayer-row", "data-answered": !!row.answeredAt }}
-            end={row.answeredAt ? <StatusBadge tone="success" label={t("answered")} />
-              : prayed(row) ? <Check className="size-4" aria-label={t("prayedToday")} role="img" /> : <ChevronRight className="size-4" aria-hidden="true" />} />)}</ToolRows>}
-      </ToolGroup>
+      {rows.length === 0 ? <EmptyState illustration="coverPrayerRequest" title={t("empty")} action={<Button type="button" size="responsive" onClick={openNew}>{t("addPrayer")}</Button>} /> : <>
+        <section aria-label={t("todayTitle")} className="rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px] shadow-soft" data-prayer-today>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[17px] font-semibold">{t("todayTitle")}</h2>
+            <Badge variant="secondary" data-prayer-progress="" className="rounded-[8px] bg-selected text-[color-mix(in_oklab,var(--primary)_45%,var(--foreground))]">{t("progress", { done, total: active.length })}</Badge>
+          </div>
+          <Progress className="mt-3 h-[5px] bg-[var(--hv-line)] [&>*]:bg-[var(--primary)]" value={active.length ? Math.round(100 * done / active.length) : 0} aria-label={t("todayTitle")} />
+          <p className="text-muted-foreground mt-3 text-xs">{t("private")}</p>
+          {active.length > 0 && (next ? <Button type="button" className={`mt-3 ${sheetPrimary}`} onClick={() => setOpenId(next.id)}>{t("prayNext")}</Button>
+            : <p className="mt-3 text-sm font-medium" role="status">{t("caughtUp")}</p>)}
+        </section>
+        <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />
+        <ToolGroup title={t("listTitle")} add={{ label: t("newPrayer"), onClick: openNew }}>
+          {shown.length === 0 ? <EmptyState icon={HeartHandshake} size="compact" title={t("emptyFiltered")} />
+            : <ToolRows label={t("listTitle")}>{shown.map((row) => <ToolRow key={row.id} app={tile} title={row.title} subtitle={row.body || t("noDetails")}
+              onOpen={() => { setError(""); setOpenId(row.id); }} data={{ "data-testid": "prayer-row", "data-answered": !!row.answeredAt }}
+              end={row.answeredAt ? <StatusBadge tone="success" label={t("answered")} />
+                : prayed(row) ? <Check className="size-4" aria-label={t("prayedToday")} role="img" /> : <ChevronRight className="size-4" aria-hidden="true" />} />)}</ToolRows>}
+        </ToolGroup>
+      </>}
     </ToolScreen>
 
     <ResponsivePanel name="data-prayer-detail" title={t("title")} open={!!current && !form} onOpenChange={(open) => { if (!open) { setOpenId(null); setError(""); } }}>

@@ -3149,7 +3149,7 @@
     "welcomeBody": "Your personal account is ready. Explore the free resources or manage your profile. You have not been added to an Organization or community, enrolled in a course, or charged for anything.",
     "profile": "Manage my profile",
     "return": "Return to the outreach page",
-    "profileTitle": "Your personal profile",
+    "profileTitle": "Profile",
     "accountHome": "Back to your account",
     "signOut": "Sign out",
     "pendingBody": "Your choices are recorded as pending requests. No newsletter subscription was activated and no counselor was assigned. If you requested an account invitation, delivery is queued; it has not been confirmed.",
@@ -3965,7 +3965,7 @@
       "count": "{count, plural, one {# community} other {# communities}}",
       "empty": "No communities here yet",
       "noMatch": "No community found",
-      "explore": "Explore communities",
+      "explore": "Discover communities",
       "chat": "Chat",
       "messages": "Messages",
       "chatUnread": "{count, plural, one {Chat, # unread message} other {Chat, # unread messages}}",
@@ -7147,7 +7147,7 @@
       "modules": "Module setup",
       "data": "Data management",
       "purchases": "Purchases and receipts",
-      "saved": "Saved items",
+      "saved": "Saved",
       "help": "Help and support"
     },
     "profile": {
@@ -7347,7 +7347,7 @@
       "applicationsIntro": "Configure the tools your ministry uses. Each module has one place for its defaults.",
       "open": {
         "purchases": "Purchases and receipts",
-        "saved": "Saved items",
+        "saved": "Saved",
         "help": "Help and support"
       },
       "dangerIntro": "These actions affect the entire ministry. Review their consequences carefully.",
@@ -14757,7 +14757,7 @@
     "searchPlaceholder": "Search notes…",
     "search": "Search notes",
     "noMatch": "Nothing matches",
-    "title": "My notes",
+    "title": "Notes",
     "empty": "No notes yet",
     "emptyDescription": "Notes you write on lessons appear here.",
     "unavailable": "Course no longer available",
@@ -14881,7 +14881,7 @@
     "searchPlaceholder": "Search library…"
   },
   "MyLearning": {
-    "title": "Learning",
+    "title": "Library",
     "empty": "No courses yet",
     "explore": "Explore courses",
     "continueTitle": "Continue learning",
@@ -14915,7 +14915,7 @@
       "resume": "Pick up where you left off",
       "filters": "Show",
       "all": "All",
-      "search": "Search your learning",
+      "search": "Search your library",
       "noMatch": "No courses in this view",
       "line": "{done} of {total} lessons · {state}",
       "lessons": "{count, plural, one {# lesson} other {# lessons}}",
@@ -14925,7 +14925,7 @@
       "previewFailed": "The lessons could not be loaded.",
       "done": "Completed",
       "recent": "Recent",
-      "searchPlaceholder": "Search learning…"
+      "searchPlaceholder": "Search library…"
     }
   },
   "CommunityTakedown": {
@@ -15542,9 +15542,9 @@
     "notifications": "Notifications",
     "help": "Help and support",
     "purchases": "Purchases and receipts",
-    "saved": "Saved items",
+    "saved": "Saved",
     "learning": "Your learning",
-    "notes": "Your notes",
+    "notes": "Notes",
     "resources": "Free resources",
     "responseRights": "Response preferences",
     "ministry": "Switch to ministry",
@@ -15564,10 +15564,11 @@
     "verseLine": "{reference} · {version}",
     "verseQuote": "“{text}”",
     "events": {
+      "discover": "Discover events",
       "title": "Events",
-      "upcomingEmpty": "No upcoming events.",
-      "goingEmpty": "You are not going to any events yet.",
-      "pastEmpty": "No past events.",
+      "upcomingEmpty": "No upcoming events",
+      "goingEmpty": "You are not going to any events yet",
+      "pastEmpty": "No past events",
       "views": "Event views",
       "view": {
         "upcoming": "Upcoming",
@@ -15655,7 +15656,8 @@
     "noPurchases": "Nothing purchased yet",
     "purchasesTitle": "Purchases",
     "activity": {
-      "title": "Your activity",
+      "discover": "Discover",
+      "title": "Activity",
       "filters": "Show",
       "all": "All",
       "note": "Lesson note",
@@ -16715,7 +16717,7 @@
       "noUnread": "Nothing unread"
     },
     "saved": {
-      "title": "Saved items",
+      "title": "Saved",
       "seeAll": "See all saved in Discover",
       "other": "Your other saved things",
       "notes": "Your notes",
@@ -17955,6 +17957,7 @@
     }
   },
   "MyConnect": {
+    "discover": "Discover communities",
     "pageTitle": "Connect",
     "search": "Search connect",
     "searchPlaceholder": "Search connect…",
@@ -18167,6 +18170,7 @@
     "notes": "Notes"
   },
   "MyPrayers": {
+    "addPrayer": "Add a prayer",
     "title": "Prayer",
     "listTitle": "Prayer list",
     "newPrayer": "New prayer",
