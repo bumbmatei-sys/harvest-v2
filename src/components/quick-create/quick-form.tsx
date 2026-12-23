@@ -6,17 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { useFormLayout } from "@/hooks/use-form-layout";
 
 /**
  * The quick-create sheet (navigation reference, `edit()`): the shared phone sheet with a title, the form's fields stacked, one full-width button in the reference's light variant (`.primary`: foreground fill, background ink, from the theme tokens) and the
  * error above it. Every quick-create form is this shell over its own fields and its own existing service call; nothing else is drawn here.
- * On desktop it is never a bottom sheet nor a side panel: the shared centred dialog, like Edit task, with the same fields and validation.
+ * The same sheet at every width: from 1024px it is a centred dialog (PhoneSheetContent), title in the middle with a round close button, never a side panel.
  */
-/** The new form look (founder's reference): small muted labels over soft grey 48px fields, the same grey in dark too. Every short drawer uses it, with QuickField. */
-export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input]:rounded-[12px] [&_select]:rounded-[12px] [&_textarea]:rounded-[12px] [&_input]:bg-[var(--hv-field)] [&_select]:bg-[var(--hv-field)] [&_textarea]:bg-[var(--hv-field)] dark:[&_input]:bg-[var(--hv-field)] dark:[&_select]:bg-[var(--hv-field)] dark:[&_textarea]:bg-[var(--hv-field)] [&_textarea]:min-h-24";
+/** A quick form's layout. Its fields, choices and button take the shared form look of every drawer and dialog (globals.css, `data-form-look`). */
+export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12";
 
 export function QuickSheet({ context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
     /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
@@ -24,22 +21,14 @@ export function QuickSheet({ context, secondary, title, submitLabel, busyLabel, 
   title: string; submitLabel: string; busyLabel: string; busy: boolean; error: string; onClose: () => void; onSubmit: (form: FormData) => void; children: React.ReactNode; formId: string;
 }) {
   const t = useTranslations("ComponentsAppShell");
-  const wide = useMediaQuery("(min-width: 1024px)");
-  const desktop = !useFormLayout(true, !wide);
   const change = (open: boolean) => { if (!open && !busy) onClose(); };
   const body = <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-        <Button type="submit" size="lg" className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled}>{busy ? busyLabel : submitLabel}</Button>
+        <Button type="submit" size="lg" className="h-12 w-full bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled}>{busy ? busyLabel : submitLabel}</Button>
         {secondary}
       </form>;
-  if (desktop) return <Dialog open onOpenChange={change}>
-    <DialogContent aria-describedby={undefined} className="max-h-[90dvh] gap-3 overflow-y-auto sm:max-w-md" data-quick-create={formId}>
-      <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
-      {body}
-    </DialogContent>
-  </Dialog>;
   return <PhoneSheet open onOpenChange={change}>
     <PhoneSheetContent title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
       {body}

@@ -63,7 +63,7 @@ export function QuickNote({ tenantId, ministryName, canLinkPerson, onClose }: { 
     <QuickField id="qn-text" label={t("note")}><Textarea id="qn-text" name="text" required maxLength={5000} /></QuickField>
     {maybeSaved && <Link href={person ? `/workspaces/${tenantId}/crm/people/${person.id}` : `/workspaces/${tenantId}/docs`} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{person ? t("openPerson", { name: person.label }) : t("openDocs")}</Link>}
     {canLinkPerson && !hasDoc && <QuickField id="qn-link" label={t("linkTo")} optional={t("optional")}>
-      <div className="flex h-12 items-center gap-2 rounded-[12px] border bg-[var(--hv-field)] px-3">
+      <div data-form-row="" className="flex h-12 items-center gap-2 rounded-[12px] border px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
         <span id="qn-link" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("noLink")}</span>
         <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={person ? [person.id] : []} title={t("choosePersonTitle")}

@@ -149,6 +149,8 @@ function SheetContent({
       <SheetOverlay className={overlayClassName} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
+        // Drawers and side panels hold forms; a left sheet is the menu.
+        data-form-look={side === "bottom" || side === "right" ? "" : undefined}
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-popover shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
           sheetSideClasses[side],
