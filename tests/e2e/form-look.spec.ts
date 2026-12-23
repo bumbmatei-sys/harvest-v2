@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "./helpers/test";
+import { BRAND_THEMES } from "../../src/lib/theme-registry";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -13,6 +14,35 @@ async function picture(page: Page, name: string, width: number) {
     await page.screenshot({ path: `audit-shots/${tag}-${name}-${width}-${mode}.png` });
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
+}
+
+/** In every palette, light and dark: what a field draws over its drawer, and how far its words stand from that (4.5:1 for text). */
+async function readable(page: Page) {
+  const field = page.getByRole("dialog").filter({ visible: true }).last().getByLabel(/Email address/);
+  for (const theme of BRAND_THEMES) for (const mode of ["light", "dark"] as const) {
+    const [placeholder, typed] = await field.evaluate((node, [brand, value]) => {
+      const root = document.documentElement;
+      root.dataset.brandTheme = brand; root.dataset.theme = value; root.classList.toggle("dark", value === "dark");
+      (node as HTMLElement).style.transition = "none";
+      const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const lum = (colors: string[]) => {
+        paint.clearRect(0, 0, 1, 1);
+        for (const color of colors) { paint.fillStyle = color; paint.fillRect(0, 0, 1, 1); }
+        const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => { const c = n / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const surfaces: string[] = [];
+      for (let element: Element | null = node; element; element = element.parentElement) {
+        const color = getComputedStyle(element).backgroundColor;
+        surfaces.unshift(color);
+        if (element.getAttribute("role") === "dialog") break;
+      }
+      const back = lum(surfaces);
+      return [getComputedStyle(node, "::placeholder").color, getComputedStyle(node).color].map((color) => { const front = lum([...surfaces, color]); return (Math.max(front, back) + 0.05) / (Math.min(front, back) + 0.05); });
+    }, [theme, mode] as const);
+    expect(placeholder, `placeholder ${theme} ${mode}`).toBeGreaterThanOrEqual(4.5);
+    expect(typed, `text ${theme} ${mode}`).toBeGreaterThanOrEqual(4.5);
+  }
 }
 
 test("six drawers and dialogs", async ({ page }) => {
@@ -36,6 +66,11 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(email).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     await dialog().getByLabel("Full name").focus();
     await picture(page, "1-person", width);
+    if (width === 390) {
+      await readable(page);
+      await page.goto(`${root}/crm/people?create=person`);
+      await expect(dialog().getByLabel("Full name")).toBeVisible();
+    }
     await dialog().getByLabel("Full name").fill("   ");
     await dialog().getByRole("button", { name: "Save person" }).click();
     await expect(dialog().getByRole("alert")).toBeVisible();
@@ -62,6 +97,9 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(people).toBeChecked();
     expect((await organizations.locator("xpath=..").boundingBox())!.y).toBeGreaterThan((await people.locator("xpath=..").boundingBox())!.y);
     await picture(page, "4-choices", width);
+    // The check sits in the middle of its row.
+    const offset = await people.evaluate((radio) => { const row = radio.parentElement!.getBoundingClientRect(), mark = radio.getBoundingClientRect(); return Math.abs(row.top + row.height / 2 - (mark.top + mark.height / 2)); });
+    expect(offset).toBeLessThanOrEqual(2);
     await people.focus();
     // Held until the choice follows: the radio group checks what an arrow key focuses while the key is down.
     await page.keyboard.down("ArrowDown");
@@ -70,6 +108,9 @@ test("six drawers and dialogs", async ({ page }) => {
 
     await page.goto(`${root}/crm/tasks?create=task`);
     await expect(dialog().locator("#task-title")).toBeVisible();
+    // Only the X is drawn round: "Cancel" shares its slot name and must not grow a circle.
+    expect(await dialog().getByRole("button", { name: "Cancel" }).evaluate((node) => getComputedStyle(node, "::before").width)).not.toBe("34px");
+    expect(await dialog().getByRole("button", { name: "Close" }).evaluate((node) => getComputedStyle(node, "::before").width)).toBe("34px");
     await picture(page, "6-task", width);
   }
 });

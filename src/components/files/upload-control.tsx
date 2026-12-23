@@ -73,11 +73,11 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
   return <div className="space-y-4">
     {!canUpload && <Alert><AlertDescription>{t("yourViewerRoleCanDownloadFilesAskA")}</AlertDescription></Alert>}
     <form onSubmit={submit}><FieldGroup>
-      <Field><FieldLabel htmlFor="upload-file">{t("chooseFile")}</FieldLabel><Input id="upload-file" name="file" type="file" accept={FILE_MIME_TYPES.join(",")} required disabled={busy || !canUpload} aria-describedby="upload-help" className="max-lg:sr-only"
+      <Field><FieldLabel htmlFor="upload-file">{t("chooseFile")}</FieldLabel><Input id="upload-file" name="file" type="file" accept={FILE_MIME_TYPES.join(",")} required disabled={busy || !canUpload} aria-describedby="upload-help" className="sr-only"
           onChange={(event) => setChosen(event.currentTarget.files?.[0]?.name ?? "")} />
         {/* Phones: the kit drop area (form-layout15) is the file field's label, so a tap opens the picker; it names the chosen file. */}
-        <DropZone htmlFor="upload-file" className="lg:hidden" title={chosen || t("chooseFile")} hint={t("jPEGJpgJpegPNGPngWebPWebpPDF")} />
-        <FieldDescription id="upload-help" className="max-lg:sr-only">{t("jPEGJpgJpegPNGPngWebPWebpPDF")}</FieldDescription>
+        <DropZone htmlFor="upload-file" title={chosen || t("chooseFile")} hint={t("jPEGJpgJpegPNGPngWebPWebpPDF")} />
+        <FieldDescription id="upload-help" className="sr-only">{t("jPEGJpgJpegPNGPngWebPWebpPDF")}</FieldDescription>
       </Field>
       <Field><FieldLabel htmlFor="upload-visibility">{t("visibility")}</FieldLabel>
         <NativeSelect id="upload-visibility" name="visibility" defaultValue="private" disabled={busy || !canUpload} aria-describedby="visibility-help">

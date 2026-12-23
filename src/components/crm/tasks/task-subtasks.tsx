@@ -52,7 +52,7 @@ export function SubtaskFields({ value, onChange }: { value: Subtask[]; onChange:
         autoFocus={!item.id && !item.title} />
       <Button type="button" variant="ghost" size="icon" className="-ms-1.5 -me-3 size-11 shrink-0 lg:mx-0 lg:size-9" aria-label={t("removeSubtask", { number: index + 1 })} onClick={() => onChange(value.filter((_, at) => at !== index))}><X aria-hidden="true" /></Button>
     </div>)}
-    {value.length < TASK_SUBTASK_MAX && <Button type="button" variant="outline" className="min-h-11 self-start lg:min-h-9" onClick={() => onChange([...value, { title: "", done: false }])}><Plus aria-hidden="true" />{t("addSubtask")}</Button>}
+    {value.length < TASK_SUBTASK_MAX && <Button type="button" variant="outline" data-form-row="" className="min-h-11 self-start lg:min-h-9" onClick={() => onChange([...value, { title: "", done: false }])}><Plus aria-hidden="true" />{t("addSubtask")}</Button>}
   </Field>;
 }
 
