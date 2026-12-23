@@ -23,7 +23,8 @@ export function EventBadges({ event, now, manage = false }: { event: EventItem; 
 
 /** An event in a list: date tile, title, time in the event's own zone and badges. The whole card is one link of at least 44px; without `href` (the viewer has
  * no event screen to open, e.g. a campaign showing an event) it is the same card, not a link. */
-export function EventCard({ event, href, now, manage = false, className, tile = "muted", clocks }: { /** The person's clock convention (`clockLocale`). */ clocks?: string; event: EventItem; href?: string; now: number; manage?: boolean; className?: string;
+export function EventCard({ event, href, now, manage = false, className, tile = "muted", wide = false, clocks }: { /** The person's clock convention (`clockLocale`). */ clocks?: string; event: EventItem; href?: string; now: number; manage?: boolean; className?: string;
+  /** A full-width list row (Events tab): on desktop the place and the badges sit on the right of the row instead of under the time. */ wide?: boolean;
   /** `calendar` (the free app Home's Coming up, FA-8; founder, 12 Dec 2026): a calendar tile with the month on a red band over the day number. */ tile?: "muted" | "calendar" }) {
   const locale = useLocale();
   const [weekday, ...rest] = formatDay(event.startsAt, event.timeZone, locale).replace(",", "").split(" ");
@@ -38,10 +39,15 @@ export function EventCard({ event, href, now, manage = false, className, tile = 
         <span className="text-xs text-muted-foreground uppercase">{weekday}</span>
         <span className="text-sm font-semibold">{rest.join(" ")}</span>
       </span>}
-    <span className="min-w-0 flex-1 space-y-1.5">
-      <span className={cn("block truncate text-base font-semibold", cancelled && "line-through")}>{event.title}</span>
-      <span className="block text-sm text-muted-foreground">{formatTimeRange(event, locale, clocks)}</span>
-      <EventBadges event={event} now={now} manage={manage} />
+    <span className={cn("min-w-0 flex-1 space-y-1.5", wide && "lg:flex lg:items-start lg:justify-between lg:gap-4 lg:space-y-0")}>
+      <span className="block min-w-0 space-y-1.5">
+        <span className={cn("block truncate text-base font-semibold", cancelled && "line-through")}>{event.title}</span>
+        <span className="block text-sm text-muted-foreground">{formatTimeRange(event, locale, clocks)}</span>
+      </span>
+      <span className={cn("block", wide && "lg:flex lg:max-w-[45%] lg:min-w-0 lg:shrink-0 lg:flex-col lg:items-end lg:gap-1.5")}>
+        {wide && event.location && <span className="hidden max-w-full truncate text-sm text-muted-foreground lg:block" data-event-place="">{event.location}</span>}
+        <EventBadges event={event} now={now} manage={manage} />
+      </span>
     </span>
   </>;
   const frame = "flex min-h-11 items-start gap-4 rounded-xl border bg-card p-4";

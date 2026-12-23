@@ -104,6 +104,16 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await expect(page.locator("[data-calendar-form]")).toBeVisible();
   await expect(page).toHaveURL(/\/account\/calendar$/);
   await page.keyboard.press("Escape");
+  await expect(page.locator("[data-calendar-form]")).toHaveCount(0);
+  // Asking again on the same screen opens it again, every time.
+  for (let again = 0; again < 2; again++) {
+    await openCreate(page);
+    await sheet(page).getByRole("option", { name: "Personal event" }).click();
+    await expect(page.locator("[data-calendar-form]")).toBeVisible();
+    await expect(page).toHaveURL(/\/account\/calendar$/);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-calendar-form]")).toHaveCount(0);
+  }
 
   // Activity rows open the prayer or the reminder itself.
   await page.goto("/account/activity");

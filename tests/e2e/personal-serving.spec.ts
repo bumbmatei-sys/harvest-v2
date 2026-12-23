@@ -34,6 +34,11 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await page.goto("/account/serving");
   await expect(page.getByRole("heading", { name: "Serving", level: 1 })).toBeVisible();
   await expect(page.getByText("No shifts yet")).toBeVisible();
+  // Home says nothing about serving to a person with no shift.
+  await page.goto("/account/welcome");
+  await expect(page.locator('[data-home-group="favorites"]:visible')).toBeVisible();
+  await expect(page.locator('a[href="/account/serving"]')).toHaveCount(0);
+  await page.goto("/account/serving");
   await expect(page.getByRole("searchbox", { name: "Search serving" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Your shifts" })).toBeVisible();
   await audit(page, "serving-empty");
@@ -69,6 +74,11 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   const now = rows.filter({ hasText: "Now" });
   await expect(now).toHaveCount(1);
   await audit(page, "serving-now");
+  // The list screens' header: the search in the band, then the small chips.
+  expect((await page.locator("[data-phone-slot=chips] button").first().boundingBox())!.height).toBeLessThanOrEqual(33);
+  await page.goto("/account/welcome");
+  await expect(page.locator("[data-home-serving] a:visible")).toContainText("Welcome team · Now");
+  await page.goto("/account/serving");
   const past = page.locator('[data-home-group="serving-past"]');
   await expect(past.getByTestId("serving-row")).toHaveCount(1);
   await past.scrollIntoViewIfNeeded();
@@ -90,4 +100,44 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await expect(detail.getByRole("heading", { name: "Welcome team" })).toBeVisible();
   await expect(detail).toContainText("Sunday welcome");
   await audit(page, "serving-detail", "[data-serving-detail]");
+
+  // "I can't serve" asks the ministry, after a confirm step.
+  await detail.getByRole("button", { name: "I can’t serve" }).click();
+  await audit(page, "serving-cant-confirm", "[role=alertdialog]");
+  await page.getByRole("button", { name: "Send request" }).click();
+  await expect(detail).toHaveCount(0);
+  await page.locator('[data-home-group="serving-coming"]').getByTestId("serving-row").nth(1).click();
+  await expect(detail).toContainText("Waiting for your ministry to reply");
+  await expect(detail.getByRole("button", { name: "I can’t serve" })).toHaveCount(0);
+  await audit(page, "serving-decline-pending", "[data-serving-detail]");
+  await page.keyboard.press("Escape");
+
+  // A shift that is open to the whole ministry and not assigned to the person is not listed: no open shifts and no self sign-up.
+  const startsAt = new Date(Date.now() + 9 * 86_400_000), endsAt = new Date(startsAt.getTime() + 3_600_000);
+  expect((await page.request.post(api, { headers, data: { action: "slot", roleId, title: "Parking help", needed: 2, open: true, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } })).ok()).toBe(true);
+  await page.reload();
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByText("Parking help")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign up" })).toHaveCount(0);
+  // A home church (chosen through the API; its page comes later) shows on Home by name, with its initials until it has a logo.
+  expect((await page.request.put("/api/account/home-church", { headers, data: { tenantId: tenant } })).ok()).toBe(true);
+  // With a shift, Home is the way there, on the phone and on desktop.
+  await page.goto("/account/welcome");
+  const row = page.locator("[data-home-serving] a:visible");
+  await expect(row).toContainText("Your serving");
+  const church = page.locator("[data-home-church] a:visible");
+  await expect(church).toContainText(name);
+  await expect(church.locator("[data-home-church-initials]")).toBeVisible();
+  await expect(row).toContainText("Welcome team");
+  await expect(row).toHaveAttribute("href", "/account/serving");
+  await page.screenshot({ path: `${dir}/home-serving-390-light.png` });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("[data-home-serving] a:visible")).toContainText("Welcome team");
+  await page.screenshot({ path: `${dir}/home-serving-desktop-1440.png` });
+  await page.goto("/account/serving");
+  // Desktop keeps the same rules: only the person's own shifts.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByText("Parking help")).toHaveCount(0);
+  await expect(rows).toHaveCount(4);
+  await page.screenshot({ path: `${dir}/serving-desktop-1440.png` });
 });

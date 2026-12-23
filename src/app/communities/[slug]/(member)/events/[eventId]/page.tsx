@@ -27,7 +27,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const ctx = await forumContext(getDb(), session.user.id, slug);
   if (!ctx) redirect(`/communities/${encodeURIComponent(slug)}`);
   const found = await orNotFound(getEvent(getDb(), session.user.id, ctx.tenantId, eventId)) as EventItem;
-  const [{ event, way }] = await withMemberRsvpWays(getDb(), session.user.id, ctx.tenantId, [found]);
+  const [{ event, way, registered }] = await withMemberRsvpWays(getDb(), session.user.id, ctx.tenantId, [found]);
   const t = await getTranslations("Events"), locale = await getLocale(), now = serverNow();
   // M20 (Eden 22): a past event's replay and recap; hosts add them. The read answers null before the event ends or when there is none.
   const ended = eventPhase(event, now) === "ended";
@@ -45,7 +45,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         {ended && <EventReplay slug={ctx.slug} eventId={event.id} title={event.title} initial={replay} canEdit={ctx.canModerate} />}
         {event.description && <div className="space-y-1"><h3 className="text-base font-semibold">{t("about")}</h3><p className="whitespace-pre-line break-words">{event.description}</p></div>}
       </div>
-      <div className="min-w-0 space-y-3"><EventActions tenantId={ctx.tenantId} initial={event} way={way} now={now} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} passes={eventCheckInEnabled()} />
+      <div className="min-w-0 space-y-3"><EventActions tenantId={ctx.tenantId} initial={event} way={way} now={now} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} passes={eventCheckInEnabled() && !registered} />
         {freeCatalogEnabled() && <Button asChild variant="outline" className="min-h-11 w-full"><Link href={`/account/notes/new?event=${event.id}`} prefetch={false} data-event-note=""><NotebookPen aria-hidden="true" />{t("addNote")}</Link></Button>}</div>
     </div>
   </article>;

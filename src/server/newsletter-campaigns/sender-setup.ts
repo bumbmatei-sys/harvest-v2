@@ -64,7 +64,7 @@ export async function readiness(tx: Transaction, tenant: string) {
 
 /** Review and send refuse a message that would print "Mailing address not set". */
 export async function assertMailingAddress(tx: Transaction, tenant: string, content: unknown) {
-  const own = isEmailDocument(content) ? content.brand.address.trim() : "";
+  const own = isEmailDocument(content) ? content.brand?.address?.trim() ?? "" : "";
   if (own || (!isEmailDocument(content) && (await mailingAddress(tx, tenant)).address)) return;
   throw new AccessError(409, message("Errors.mailingAddressRequired"), { code: "MAILING_ADDRESS_REQUIRED" });
 }

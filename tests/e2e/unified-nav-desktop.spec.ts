@@ -138,7 +138,12 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
   await expect(page.locator('[data-slot="sidebar"][data-state="collapsed"]')).toHaveCount(1);
   const rail = sidebar(page);
-  for (const name of destinations) expect((await rail.getByRole("button", { name, exact: true }).boundingBox())!.width, name).toBeLessThanOrEqual(40);
+  // The collapsed sidebar: a 40px round button with its name under it (founder, 22 Dec 2026).
+  for (const name of destinations) {
+    const entry = rail.getByRole("button", { name, exact: true });
+    await expect(entry).toContainText(name);
+    expect((await entry.locator("span").first().boundingBox())!.width, name).toBe(40);
+  }
   await rail.getByRole("button", { name: "Connect", exact: true }).click();
   const flyout = page.getByRole("menu");
   await expect(flyout.getByRole("menuitem")).toHaveText(["People", "Projects", "Communities", "Connections"]);
@@ -173,7 +178,7 @@ test("desktop screenshots: each destination's first screen, light and dark, with
     await link.click();
     // Each destination must really navigate: its own address, its destination marked, a page that differs from the last one.
     await expect(page).toHaveURL(new RegExp(`${href.replace(/[/.]/g, "\\$&")}$`));
-    await expect(menu.locator(`[data-nav-destination="${name.toLowerCase()}"] [data-nav-destination-link]`)).toHaveAttribute("data-active", "true");
+    await expect(menu.locator(`[data-nav-destination="${name.toLowerCase()}"] [data-nav-destination-link]`)).toHaveAttribute("data-current-section", "true");
     expect(seen.has(href), `${name} opens its own page`).toBe(false);
     seen.add(href);
     await expectScreen(page);
