@@ -173,7 +173,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   </div>;
 
   return <>
-    <InboxFrame testId="mail" title={t("title")} toggleRow="items-center p-2 md:px-3" hosted={hosted} slot={slot} filterPane={filterPane} labels={{ filters: t("folders"), filtersDescription: t("foldersDescription"), thread: t("thread.label") }}
+    <InboxFrame testId="mail" title={t("title")} titleAlways toggleRow="items-center p-2 md:px-3" hosted={hosted} slot={slot} filterPane={filterPane} labels={{ filters: t("folders"), filtersDescription: t("foldersDescription"), thread: t("thread.label") }}
       paneOpen={paneOpen} onPaneOpenChange={setPaneOpen} selected={!!threadRef || !!composer} listOpen={listOpen}
       toggleRef={toggleRef} onToggleList={hosted ? toggleList : undefined} toggleLabels={{ show: t("list.expand"), hide: t("list.collapse") }} headerless={!threadRef || !!composer}
       list={<MailList key={placeKey} mode={mode} threads={threads} drafts={draftList} search={search} selected={selectedId}
