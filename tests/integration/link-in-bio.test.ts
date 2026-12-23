@@ -646,3 +646,57 @@ it("routes only the published ministry's creator, giving and visible event links
   expect(await giving()).toBeNull();
   expect(publishedEventLink(await getPublicBio(db(), page.handle), block.id)).toBeNull();
 });
+
+it("fills About and Service times from the public facts, and never from a hidden one", async () => {
+  const { saveMinistryProfile, readMinistryDetails } = await import("../../src/server/ministry-profile");
+  const { tenant, owner } = people;
+  const current = await readMinistryDetails(db(), owner, tenant);
+  await saveMinistryProfile(db(), owner, tenant, { version: current.version, details: { denomination: "Baptist", description: "Synthetic about us", serviceTimes: ["Sundays 10:00"] } });
+  const blocks = [{ type: "about" as const, id: "about001", tab: "home" as const, hidden: false, title: "About" }, { type: "services" as const, id: "serve001", tab: "home" as const, hidden: false, title: "Service times" }];
+  const page = await getBioPage(db(), owner, tenant);
+  const saved = await saveBioDraft(db(), owner, tenant, { version: page.version, definition: def(blocks) });
+  await transitionBioPage(db(), owner, tenant, { action: "publish", version: saved.version });
+  const shown = async () => (await getPublicBio(db(), saved.handle))!.tabs.flatMap((tab) => tab.blocks);
+  expect(await shown()).toMatchObject([{ type: "about", text: "Synthetic about us", denomination: "Baptist" }, { type: "services", groups: [{ place: "", times: ["Sundays 10:00"] }] }]);
+  // A fact hidden from the public page leaves the block, and a block with nothing left is not shown.
+  const later = await readMinistryDetails(db(), owner, tenant);
+  await saveMinistryProfile(db(), owner, tenant, { version: later.version, fields: { name: { value: "Grace Church", visibility: "public" }, description: { value: "Staff only text" }, tradition: { value: "Baptist" } } });
+  const after = await shown();
+  expect(JSON.stringify(after)).not.toContain("Staff only text");
+  expect(after.map((block) => block.type)).toEqual(["services"]);
+});
+
+it("fills Locations and Contact from the public facts, and never from a hidden or staff one", async () => {
+  const { saveMinistryProfile, readMinistryProfile } = await import("../../src/server/ministry-profile");
+  const { tenant, owner } = people;
+  const version = async () => (await readMinistryProfile(db(), owner, tenant) as { version: number }).version;
+  const places = [
+    { name: "Main hall", address1: "1 Public Road", city: "Lincoln", region: "Midlands", postalCode: "LN1", country: "GB", serviceTimes: ["Sunday 10:00"], latitude: 53.2, longitude: -0.5, primary: true, visibility: "public" as const },
+    { name: "Private home", address1: "9 Hidden Lane", city: "Lincoln", country: "GB", serviceTimes: ["Tuesday 19:00"], primary: false, visibility: "staff" as const },
+  ];
+  await saveMinistryProfile(db(), owner, tenant, { version: await version(), fields: { name: { value: "Grace Church", visibility: "public" },
+    email: { value: "hello@example.invalid", visibility: "public" }, phone: { value: "+44 1522 000000", visibility: "staff" }, website: { value: "https://example.org/", visibility: "public" },
+    socialLinks: { value: [{ label: "Instagram", url: "https://instagram.com/synthetic" }], visibility: "public" } }, locations: places });
+  const blocks = [{ type: "locations" as const, id: "place001", tab: "home" as const, hidden: false, title: "Find us" }, { type: "contacts" as const, id: "reach001", tab: "home" as const, hidden: false, title: "Contact" }];
+  const page = await getBioPage(db(), owner, tenant);
+  const saved = await saveBioDraft(db(), owner, tenant, { version: page.version, definition: def(blocks) });
+  await transitionBioPage(db(), owner, tenant, { action: "publish", version: saved.version });
+  const shown = async () => (await getPublicBio(db(), saved.handle))!.tabs.flatMap((tab) => tab.blocks);
+  const first = await shown();
+  expect(first).toEqual([
+    { type: "locations", id: "place001", title: "Find us", places: [{ name: "Main hall", address: "1 Public Road, Lincoln, Midlands, LN1, GB", times: ["Sunday 10:00"], services: [] }] },
+    { type: "contacts", id: "reach001", title: "Contact", email: "hello@example.invalid", phone: "", website: "https://example.org/", socials: [{ network: "instagram", url: "https://instagram.com/synthetic" }] },
+  ]);
+  // Directions and the contact links are counted like any other block's clicks.
+  for (const [block, ip] of [["place001", "203.0.113.90"], ["reach001", "203.0.113.91"]]) {
+    expect((await respondToBioClick(request(`/l/${saved.handle}/click`, { method: "POST", body: JSON.stringify({ block }), ip }), ctx(saved.handle))).status).toBe(204);
+  }
+  expect((await getBioPage(db(), owner, tenant)).clicks).toMatchObject({ place001: 1, reach001: 1 });
+  // Nor a map pin: the public profile withholds those.
+  expect(JSON.stringify(first)).not.toMatch(/Hidden Lane|Private home|Tuesday|000000|53\.2/);
+  // Hiding what is left empties the blocks, and an empty block is not shown.
+  await saveMinistryProfile(db(), owner, tenant, { version: await version(), fields: { name: { value: "Grace Church", visibility: "public" }, email: { value: "hello@example.invalid", visibility: "staff" },
+    website: { value: "https://example.org/", visibility: "members" }, socialLinks: { value: [{ label: "Instagram", url: "https://instagram.com/synthetic" }], visibility: "staff" } },
+    locations: places.map((place) => ({ ...place, visibility: "staff" as const })) });
+  expect(await shown()).toEqual([]);
+});

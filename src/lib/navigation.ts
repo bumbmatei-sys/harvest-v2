@@ -141,7 +141,9 @@ export const navEntries: readonly NavEntry[] = [
   { id: "churchProfile", group: "workspace", mode: "operations", label: "ministryPage", icon: Landmark, path: "/church-profile", match: under("/church-profile"),
     // Owners and admins only, as the profile API: members:write is the owner/admin permission no collaborator grant reaches (not settings:write).
     // phoneRank after every other entry: Campaigns stays the phone Ministry section's landing page (and keeps its Create button); desktop order is unchanged.
-    permission: "members:write", phoneRank: 2000 },
+    permission: "members:write", phoneRank: 2000,
+    // "Your page" takes its place wherever that is on; where it is off (production today) this editor stays.
+    offWhen: "linkInBio" },
   // Volunteers (5 Dec 2026): the roster API's own read rule (owners, admins, members, and collaborators with a Volunteers grant); staff controls on the page follow volunteers:manage.
   // U06: the ministers directory (public profiles; a verified church also sees "churches only" ones). Hidden unless the directory is open (never in production).
   { id: "ministers", group: "workspace", mode: "operations", label: "ministers", icon: UserRoundSearch, path: "/ministers", match: under("/ministers"), permission: "contacts:read", feature: "ministers" },
@@ -206,6 +208,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "newsletterAudience", group: "newsletter", mode: "public", label: "audience", icon: ContactRound, path: "/newsletter/audience", match: under("/newsletter/audience"), permission: "newsletter:read", feature: "newsletter" },
   { id: "signupForms", group: "newsletter", mode: "public", label: "signupForms", icon: ClipboardPen, path: "/newsletter/forms", match: under("/newsletter/forms"), permission: "newsletter:manage", feature: "newsletter" },
   { id: "newsletterSender", group: "newsletter", mode: "public", label: "newsletterSender", icon: ShieldCheck, path: "/newsletter/sender", match: under("/newsletter/sender"), permission: "newsletter:delivery", feature: "newsletter" },
+  // Publish > Pages (U05-06): the list of the ministry's public pages. Where "Your page" is off the Ministry page stays the section's first page.
+  { id: "publishPages", group: "website", mode: "public", label: "navPages", icon: GalleryVerticalEnd, path: "/pages", match: under("/pages"), permission: "bio:manage", feature: "linkInBio" },
   { id: "linkInBio", group: "website", mode: "public", label: "linkInBio", icon: Link2, path: "/link-in-bio", match: under("/link-in-bio"), permission: "bio:manage", feature: "linkInBio" },
   { id: "articles", group: "website", mode: "public", label: "articles", icon: Newspaper, path: "/blog", match: under("/blog"), permission: "blog:manage", feature: "blog" },
   { id: "website", group: "website", mode: "public", status: "planned", label: "websiteBuilder", icon: LayoutTemplate, path: "/website", match: under("/website") },

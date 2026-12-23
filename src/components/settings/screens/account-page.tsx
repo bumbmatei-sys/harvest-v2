@@ -1,5 +1,5 @@
 "use client";
-import { Globe, KeyRound, Mail, Receipt, UserRound } from "lucide-react";
+import { Globe, Hash, KeyRound, Mail, Receipt, ShieldCheck, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SettingsList } from "@/components/settings/settings-list";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,8 +9,8 @@ import { useAccountProfile } from "@/hooks/use-account-profile";
  * Account, as in the Settings reference: Sign-in (the email address, which opens its change screen, and how you sign in), Account preferences (Language and region,
  * Purchases and receipts) and Account information. Security and devices come with the Privacy and security section.
  */
-export function AccountPage({ onOpen }: { onOpen: (key: string) => void }) {
-  const t = useTranslations("SettingsScreens.account"), list = useTranslations("SettingsDialog.screens"), languages = useTranslations("Profile"), { state } = useAccountProfile();
+export function AccountPage({ accountId, onOpen }: { accountId?: string; onOpen: (key: string) => void }) {
+  const t = useTranslations("SettingsScreens.account"), list = useTranslations("SettingsDialog.screens"), names = useTranslations("SettingsDialog.sectionNames"), languages = useTranslations("Profile"), { state } = useAccountProfile();
   if (state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-28 w-full" /><Skeleton className="h-28 w-full" /></div>;
   const profile = state.status === "ready" ? state.profile : null;
   const language = profile?.locale ? languages(`languages.${profile.locale as "en"}`) : t("automatic");
@@ -22,9 +22,10 @@ export function AccountPage({ onOpen }: { onOpen: (key: string) => void }) {
       ] },
       { id: "preferences", label: t("preferences"), rows: [
         { id: "language", kind: "open", icon: Globe, label: list("account/language"), value: language, onSelect: () => onOpen("account/language") },
-        { id: "purchases", kind: "open", icon: Receipt, label: list("account/purchases"), onSelect: () => onOpen("account/purchases") },
+        { id: "purchases", kind: "link", icon: Receipt, label: list("account/purchases"), href: "/account/purchases" },
+        { id: "security", kind: "open", icon: ShieldCheck, label: names("security"), onSelect: () => onOpen("security") },
       ] },
-      { id: "information", label: t("information"), rows: [{ id: "type", kind: "value", icon: UserRound, label: t("accountType"), value: t("personal") }] },
+      { id: "information", label: t("information"), rows: [{ id: "type", kind: "value", icon: UserRound, label: t("accountType"), value: t("personal") }, ...(accountId ? [{ id: "account-id", kind: "copy" as const, icon: Hash, label: t("accountId"), value: accountId }] : [])] },
     ]} />
     <p className="st-note">{t("note")}</p>
   </div>;

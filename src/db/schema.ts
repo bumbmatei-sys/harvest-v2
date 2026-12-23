@@ -4282,6 +4282,8 @@ export const docNotifications = pgTable("doc_notifications", {
 // SECURITY DEFINER functions (public page, photo, click, message), never straight to a table. Policies, grants and the functions are in the migration.
 export const bioPages = pgTable("bio_pages", {
   handleLocked: boolean("handle_locked").notNull().default(false),
+  // 0300: 'unlisted' works by its link but is never indexed or listed in a directory. Draft is `status`.
+  visibility: text("visibility").$type<"public" | "unlisted">().notNull().default("public"),
   profileLogoId: uuid("profile_logo_id"), profileCoverId: uuid("profile_cover_id"),
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
@@ -4298,9 +4300,33 @@ export const bioPages = pgTable("bio_pages", {
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [unique("bio_pages_tenant_id_uq").on(t.tenantId, t.id), unique("bio_pages_tenant_uq").on(t.tenantId), uniqueIndex("bio_pages_handle_uq").on(t.handle),
-  check("bio_pages_handle", sql`public.valid_bio_handle(${t.handle})`), check("bio_pages_status", sql`${t.status} in ('draft','published')`),
+  check("bio_pages_handle", sql`public.valid_bio_handle(${t.handle})`), check("bio_pages_visibility", sql`${t.visibility} in ('public','unlisted')`), check("bio_pages_status", sql`${t.status} in ('draft','published')`),
   check("bio_pages_draft", sql`jsonb_typeof(${t.draft})='object' and ${t.draft}->>'kind'='bio-v1' and pg_column_size(${t.draft})<=65536`),
   check("bio_pages_published", sql`(${t.status}='published') = (${t.published} is not null) and (${t.published} is null or (jsonb_typeof(${t.published})='object' and pg_column_size(${t.published})<=65536))`)]);
+// 0300: the one namespace of public addresses (/@handle): a ministry's link in bio and blog, and a person's page. Written only by the database
+// (triggers and definer functions). A row with no owner is held: the address was published once and may not be taken over.
+export const publicAddresses = pgTable("public_addresses", {
+  handle: text("handle").primaryKey(),
+  /** The handle with look-alike characters folded, so one address cannot imitate another owner's. */
+  skeleton: text("skeleton").notNull(),
+  tenantId: uuid("tenant_id").references(() => workspaces.tenantId, { onDelete: "set null" }),
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  bio: boolean("bio").notNull().default(false),
+  blog: boolean("blog").notNull().default(false),
+  /** Another ministry whose blog already used this handle before the registry: it takes the address over if the holder leaves it. */
+  sharedBlogTenantId: uuid("shared_blog_tenant_id").references(() => workspaces.tenantId, { onDelete: "set null" }),
+  /** A person's address once their web page was on with it: it can no longer change. */
+  locked: boolean("locked").notNull().default(false),
+  /** When a person confirmed their public web page; null while it is off (the default). */
+  webConfirmedAt: timestamp("web_confirmed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("public_addresses_skeleton_idx").on(t.skeleton), index("public_addresses_tenant_idx").on(t.tenantId),
+  uniqueIndex("public_addresses_user_uq").on(t.userId), check("public_addresses_owner", sql`${t.tenantId} is null or ${t.userId} is null`)]);
+// A deleted person's address, blocked for 90 days: a hash of its folded form and an end date, nothing that names them. Removed by retention.
+export const publicAddressHolds = pgTable("public_address_holds", {
+  hash: text("hash").primaryKey(),
+  until: timestamp("until", { withTimezone: true }).notNull(),
+}, (t) => [index("public_address_holds_until_idx").on(t.until)]);
 export const bioFiles = pgTable("bio_files", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(), pageId: uuid("page_id").notNull(),

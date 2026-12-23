@@ -123,7 +123,7 @@ export function EventBody({ event, model, ended = false }: { event: PublicEvent;
   const path = `/@${encodeURIComponent(model.handle)}/events/${encodeURIComponent(event.slug)}`;
   return <>
     {event.description && <p className="whitespace-pre-line text-muted-foreground">{event.description}</p>}
-    {(event.going !== null || event.capacity !== null) && <small className="block text-xs text-muted-foreground">{t("goingOf", { going: event.going ?? 0, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</small>}
+    {event.going !== null && <small className="block text-xs text-muted-foreground">{t("goingOf", { going: event.going ?? 0, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</small>}
     {ended ? <p className="text-muted-foreground">{t("eventEnded")}</p> : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`} />}
   </>;
 }

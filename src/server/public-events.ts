@@ -41,10 +41,11 @@ export async function setEventPublicPage(db: Database, user: string, tenantId: s
 
 type Listed = Omit<PublicEvent, "id"> & { listedAt?: string };
 // `listedAt` is for a follower's activity feed only; the public page does not carry it.
+// A visitor is told how many are going only from five: a smaller number can point at who. The exact count stays with the ministry.
 const publicEvent = (listed: Listed): PublicEvent => {
   const event = { ...listed };
   delete event.listedAt;
-  return { ...event, id: event.slug };
+  return { ...event, id: event.slug, going: event.going !== null && event.going >= 5 ? event.going : null };
 };
 
 /** The upcoming public events of a published page (empty when the page, the module or the events are not there). */

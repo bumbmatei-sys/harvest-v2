@@ -5804,6 +5804,13 @@
           "notNull": true,
           "default": false
         },
+        "visibility": {
+          "name": "visibility",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'public'"
+        },
         "profile_logo_id": {
           "name": "profile_logo_id",
           "type": "uuid",
@@ -5980,6 +5987,10 @@
         "bio_pages_handle": {
           "name": "bio_pages_handle",
           "value": "public.valid_bio_handle(\"bio_pages\".\"handle\")"
+        },
+        "bio_pages_visibility": {
+          "name": "bio_pages_visibility",
+          "value": "\"bio_pages\".\"visibility\" in ('public','unlisted')"
         },
         "bio_pages_status": {
           "name": "bio_pages_status",
@@ -55318,6 +55329,215 @@
         "workspace_audience": {
           "name": "workspace_audience",
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.public_address_holds": {
+      "name": "public_address_holds",
+      "schema": "",
+      "columns": {
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "until": {
+          "name": "until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "public_address_holds_until_idx": {
+          "name": "public_address_holds_until_idx",
+          "columns": [
+            {
+              "expression": "until",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.public_addresses": {
+      "name": "public_addresses",
+      "schema": "",
+      "columns": {
+        "handle": {
+          "name": "handle",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "skeleton": {
+          "name": "skeleton",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bio": {
+          "name": "bio",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "blog": {
+          "name": "blog",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "shared_blog_tenant_id": {
+          "name": "shared_blog_tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked": {
+          "name": "locked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "web_confirmed_at": {
+          "name": "web_confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "public_addresses_skeleton_idx": {
+          "name": "public_addresses_skeleton_idx",
+          "columns": [
+            {
+              "expression": "skeleton",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "public_addresses_tenant_idx": {
+          "name": "public_addresses_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "public_addresses_user_uq": {
+          "name": "public_addresses_user_uq",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "public_addresses_tenant_id_workspaces_tenant_id_fk": {
+          "name": "public_addresses_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "public_addresses",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "public_addresses_user_id_users_id_fk": {
+          "name": "public_addresses_user_id_users_id_fk",
+          "tableFrom": "public_addresses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "public_addresses_shared_blog_tenant_id_workspaces_tenant_id_fk": {
+          "name": "public_addresses_shared_blog_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "public_addresses",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "shared_blog_tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "public_addresses_owner": {
+          "name": "public_addresses_owner",
+          "value": "\"public_addresses\".\"tenant_id\" is null or \"public_addresses\".\"user_id\" is null"
         }
       },
       "isRLSEnabled": false

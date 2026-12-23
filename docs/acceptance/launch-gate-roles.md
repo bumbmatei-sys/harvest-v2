@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 879 |
-| Role matrix | 772 |
+| Explicit API methods | 883 |
+| Role matrix | 776 |
 | Not covered by ministry roles | 107 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -140,6 +140,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/places` | GET | GET |
 | `/api/account/prayers` | GET, POST | GET, POST |
 | `/api/account/profile` | GET, PUT | GET, PUT |
+| `/api/account/public-address` | GET, PUT | GET, PUT |
+| `/api/account/public-address/web-page` | PUT | PUT |
 | `/api/account/reading-plans` | GET, POST | GET, POST |
 | `/api/account/reading-plans/[planId]` | PATCH, DELETE | PATCH, DELETE |
 | `/api/account/reminders` | POST | POST |
@@ -606,6 +608,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/link-in-bio/photo/cover/uploads` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/photo/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/publication` | POST | POST |
+| `/api/workspaces/[tenantId]/link-in-bio/visibility` | PUT | PUT |
 | `/api/workspaces/[tenantId]/members` | PUT | PUT |
 | `/api/workspaces/[tenantId]/members/[userId]` | DELETE | — |
 | `/api/workspaces/[tenantId]/ministers` | GET | GET |

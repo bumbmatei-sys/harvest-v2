@@ -2,13 +2,18 @@ import { getDb } from "@/db/client";
 import { claimChurchListing, confirmChurchListing, readChurchListing, setChurchDirectoryOptIn } from "@/server/church-directory";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { readBoundedJson } from "@/server/request-json";
+import { supportEmail } from "@/lib/support";
 
 type Context = { params: Promise<{ tenantId: string }> };
 const answer = (body: unknown) => Response.json(body, { headers: { "Cache-Control": "private, no-store" } });
 
 // The ministry owner's own directory listing: its state, claiming or removing it (PUT), and confirming the details are current (POST).
 export async function GET(request: Request, { params }: Context) {
-  try { return answer(await readChurchListing(getDb(), await verifiedUser(request), (await params).tenantId)); } catch (error) { return errorResponse(error); }
+  try {
+    const listing = await readChurchListing(getDb(), await verifiedUser(request), (await params).tenantId);
+    // Where to write is only needed once Harvest removed the listing.
+    return answer(listing.state === "suspended" ? { ...listing, help: supportEmail() } : listing);
+  } catch (error) { return errorResponse(error); }
 }
 export async function PUT(request: Request, { params }: Context) {
   try {

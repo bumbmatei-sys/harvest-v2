@@ -16,6 +16,7 @@ const exported = {
     personal_pins: "user_id",
     personal_reading_plans: "user_id",
     minister_profiles: "user_id",
+    public_addresses: "user_id",
     minister_reports: "reporter_id",
     inquiries: "sender_id",
     inquiry_blocks: "blocker_user_id blocked_user_id",
@@ -316,6 +317,7 @@ ORDER BY 1
 // Every current base table must have an explicit entry. Classifications refer
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
+    "public_address_holds",
   // Account, credentials and abuse-control metadata.
   "otp_cooldowns",
   "rate_limits",

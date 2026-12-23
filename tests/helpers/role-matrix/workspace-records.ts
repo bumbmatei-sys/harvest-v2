@@ -272,6 +272,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { ...row("/profile/images/[field]", "GET", { staff: writers, denied: 404 }, 302), prepare: () => ({ params: { field: "logo" } }) } as MatrixCase<Records>,
   { ...row("/link-in-bio/publication", "POST", p("bio:manage", 403), 200, undefined, [bioPages]),
     prepare: async (fixture: MatrixFixture) => ({ body: { action: "unpublish", version: await bioVersion(fixture) } }) } as MatrixCase<Records>,
+  row("/link-in-bio/visibility", "PUT", p("bio:manage", 403), 200, { visibility: "unlisted" }, [bioPages]),
   // Newsletter
   row("/newsletter/images", "POST", p("newsletter:campaigns", 404), 200, { name: "matrix.png", mime: "image/png", size: 12, checksum: "a".repeat(64) }),
   row("/newsletter/images/suggest", "POST", p("newsletter:campaigns", 404), 400, { videoUrl: "https://video.example.invalid/x" }),

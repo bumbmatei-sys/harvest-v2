@@ -395,3 +395,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-sheet-menu][data-account-menu] { padding-inline: 0; }
   [data-sheet-menu][data-account-menu] > [data-sheet-title] { padding-inline: 20px; }
 }
+
+/* Page editor, Ministry details on phones: the step box already names the step, so the card's own heading stays for screen readers only. */
+@media (max-width: 1023.98px) {
+  [data-slot="card"]:has([data-ministry-details]) > [data-slot="card-header"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
