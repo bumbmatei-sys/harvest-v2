@@ -23,7 +23,8 @@ export function PageChips({ pair, current, only, phone = false }: { /** The copy
   const t = useTranslations("FreeShell");
   const items = pairs[pair].filter((item) => !only || only.includes(item.id));
   if (items.length < 2) return null;
-  return <div className={phone ? "lg:hidden" : "max-lg:hidden"} data-page-chips={pair}>
+  // The phone's copy is part of the header band, between the title and the search (globals.css, `data-phone-views`).
+  return <div className={phone ? "lg:hidden" : "max-lg:hidden"} data-page-chips={pair} data-phone-views={phone ? "" : undefined}>
     <ChipRow label={t(`views.${pair}`)} labelHidden className="mx-0 px-0" chips={items.map((item) => ({ id: item.id, label: t(`view.${item.id}`), href: item.href, active: item.id === current }))} />
   </div>;
 }

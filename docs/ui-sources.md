@@ -2155,3 +2155,10 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 - "© OpenStreetMap contributors" (ODbL), also shown on every map.
 - "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
 - **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
+
+## Library and Prayer icons (founder, 23 December 2026)
+
+Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `HeartHandshakeIcon` (was `HandPrayerIcon`), both from the package
+already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
+`HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
+

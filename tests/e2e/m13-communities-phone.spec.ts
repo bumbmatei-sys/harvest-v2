@@ -141,7 +141,7 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Invited" }).click();
     await expect(phone).toHaveURL(/show=invited/);
-    await expect(phone.locator("[data-phone-count]")).toHaveText("0 communities");
+    await expect(phone.locator("[data-phone-count]")).toHaveCount(0);
     await expect(phone.getByRole("heading", { name: "No communities here yet" })).toBeVisible();
     await expect(phone.locator("[data-joined-cards]")).toHaveCount(0);
     await expect(phone.getByText("No invitations.")).toBeHidden();

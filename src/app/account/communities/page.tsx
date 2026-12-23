@@ -75,7 +75,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   return <DiscoverFrame signedIn tab="connect" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-4 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    {personalAppGates().connect && <div className="relative z-10 mb-4 lg:hidden"><PageChips pair="connect" current="communities" phone /></div>}
+    {personalAppGates().connect && <PageChips pair="connect" current="communities" phone />}
     <div data-phone-shell="list" data-density="compact" data-unified-phone={phone.unified ? "" : undefined} className="[--phone-list-top:calc(env(safe-area-inset-top)+57px)]"><PhoneListHead className="space-y-6" data-my-communities="">
       <div className="flex flex-wrap items-center justify-between gap-3 max-lg:contents">
         <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{personalAppGates().connect ? (await getTranslations("FreeShell"))("pageTitle.connect") : t("title")}</h1>
@@ -84,13 +84,13 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
       </div>
       <form role="search" aria-label={p("search")} action="/account/communities" method="get" className="lg:hidden" {...phoneListSlot("lead")}>
         {show !== "all" && <input type="hidden" name="show" value={show} />}
-        <InputGroup className="min-h-11 w-full"><InputGroupAddon><Search /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" defaultValue={q} maxLength={80} enterKeyHint="search" className="min-h-11" placeholder={p("searchPlaceholder")} aria-label={p("search")} /></InputGroup>
+        <InputGroup className="h-11 w-full rounded-[12px]"><InputGroupAddon><Search /></InputGroupAddon>
+          <InputGroupInput type="search" name="q" defaultValue={q} maxLength={80} enterKeyHint="search" className="h-11" placeholder={p("searchPlaceholder")} aria-label={p("search")} /></InputGroup>
       </form>
       <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}><PhoneMoreSheet title={t("title")} actions={[{ id: "discover", label: t("discover"), href: "/discover?type=community" }]} /></div>
       <div className="lg:hidden" {...phoneListSlot("chips")}><ChipRow label={p("chipsLabel")} labelHidden className="mx-0 px-0"
         chips={shows.filter((value) => value !== "removed" || bans.length > 0).map((value) => ({ id: value, label: p(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
-      <p data-phone-count className="pb-3 text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>
+      {count > 0 && <p data-phone-count className="pb-3 text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>}
       {count === 0 && <MyCommunitiesPhoneEmpty searched={!!q} />}
       {/* Phones: the reference's plain rows. A member count shows from 5 members, as in Discover; below that a community that is not listed says it is private. */}
       {(show === "all" || show === "joined") && joined.length > 0 && <MyCommunitiesRows label={t("joined")} rows={await Promise.all(joined.map(async (c) => {
