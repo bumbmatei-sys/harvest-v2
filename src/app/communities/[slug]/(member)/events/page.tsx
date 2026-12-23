@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { forumContext } from "@/server/community-forum";
-import { listEvents } from "@/server/events";
-import { orNotFound, requireEvents, serverNow, upcomingRange } from "@/server/event-page";
+import { listComingEvents, listEvents } from "@/server/events";
+import { orNotFound, requireEvents, serverNow } from "@/server/event-page";
 import { pageSession } from "@/server/page-session";
 import { EventsBoard } from "@/components/events/events-board";
 import { dateKey, monthKey, parseDate, parseEventsView, parseMonth, pastRange, viewRange, type EventItem } from "@/lib/event-view";
@@ -28,8 +28,8 @@ export default async function EventsPage({ params, searchParams }: Props) {
   const now = serverNow(), view = parseEventsView(query.view), month = parseMonth(query.month, new Date(now)), date = parseDate(query.date, new Date(now));
   // Phones (Eden 21/24): Upcoming or Past from the small menu; with nothing coming up, the latest past events under the empty state. Members never see drafts.
   const filter = view === "list" && query.filter === "past" ? "past" : "upcoming";
-  const range = viewRange(view, month, date) ?? (filter === "past" ? pastRange(now) : upcomingRange(now));
-  const events = await orNotFound(listEvents(getDb(), session.user.id, ctx.tenantId, range)) as EventItem[];
+  const range = viewRange(view, month, date) ?? (filter === "past" ? pastRange(now) : null);
+  const events = await orNotFound(range ? listEvents(getDb(), session.user.id, ctx.tenantId, range) : listComingEvents(getDb(), session.user.id, ctx.tenantId, now)) as EventItem[];
   const past = view === "list" && filter === "upcoming" && events.length === 0 ? await orNotFound(listEvents(getDb(), session.user.id, ctx.tenantId, pastRange(now))) as EventItem[] : [];
   const t = await getTranslations("Events"), base = `/communities/${ctx.slug}/events`;
   // Phones (founder mockup): "Gather together" with Upcoming and Going; the calendar and past lists keep their existing phone layout.

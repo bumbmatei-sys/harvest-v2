@@ -83,7 +83,8 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const pastSlice = phone ? filterEvents(phone.past, "past", now).slice(0, 5) : [];
   const phoneEmpty = <div className="space-y-6" data-events-phone-empty="">
     {/* The month cards are Calendar's drawing for nothing coming up; a search or a filter that finds nothing shows the tile. */}
-    {needle || filter === "drafts" || filter === "past" ? <EmptyState icon={needle ? Search : CalendarDays} title={t(filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : "noMatch")} />
+    {needle || filter === "drafts" || filter === "past" ? <EmptyState icon={needle ? Search : CalendarDays} title={t(needle ? "noMatch" : filter === "drafts" ? "emptyDrafts" : "emptyPast")}
+      action={needle ? <Button type="button" variant="outline" className="min-h-11" onClick={() => setQuery("")}>{t("clearSearch")}</Button> : undefined} />
       : <CardsEmptyState title={t("emptyComing")} action={emptyAction}
       cards={[{ icon: CalendarDays, label: monthLabel(0), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarPlus, label: monthLabel(1), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarCheck, label: monthLabel(2), badge: "bg-accent-rose-soft text-accent-rose" }]} />}
     {filter === "upcoming" && !needle && pastSlice.length > 0 && <section aria-labelledby="past-events" className="space-y-2">
@@ -122,8 +123,10 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
     <ChipRow label={t("filtersLabel")} labelHidden className="mx-0 px-0" chips={eventsFilters.map((value) => ({ id: value, label: t(`filters.${value}`), active: filter === value || (filter === "all" && value === "upcoming"), href: value === "upcoming" ? base : `${base}?filter=${value}` }))} />
     <ListSearch className="ms-auto w-72" value={query} onChange={setQuery} label={t("search")} placeholder={t("searchPlaceholder")} />
   </div>;
-  const noneOfFilter = filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : needle ? "noMatch" : null;
-  const desktopEmpty = noneOfFilter ? <EmptyState illustration="emptyEvents" solid title={t(noneOfFilter)} />
+  // A search that finds nothing says so, whatever the filter: "no drafts" would be wrong while there are some.
+  const noneOfFilter = needle ? "noMatch" : filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : null;
+  const clearSearch = needle ? <Button type="button" variant="outline" className="min-h-11" onClick={() => setQuery("")}>{t("clearSearch")}</Button> : undefined;
+  const desktopEmpty = noneOfFilter ? <EmptyState illustration="emptyEvents" solid title={t(noneOfFilter)} action={clearSearch} />
     : <EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />;
   return <div {...(phone ? phoneListFlat : {})} className="min-w-0 space-y-4">
     {phoneHead}

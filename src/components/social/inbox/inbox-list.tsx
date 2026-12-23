@@ -24,12 +24,12 @@ export type ListView = {
 };
 
 /** The conversation list: tabs, type and search controls, honest partial and error states, and one row per conversation. */
-export function InboxList({ tenantId, view, filters, search, selected, me, accountCount, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane, hosted, settingsHref, onMarkAllRead }: {
+export function InboxList({ tenantId, view, filters, search, selected, me, accountCount, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane, hosted, settingsHref, onMarkAllRead, unreadTotal }: {
   tenantId: string; view: ListView; filters: Filters; search: string; selected: string | null; me: string; accountCount: number | null;
   onFilters: (filters: Filters) => void; onSearch: (value: string) => void; onSelect: (id: string) => void; onLoadMore: () => void; onRetry: () => void; onFilterPane: () => void;
   /** True when the filters live in the shell's sidebar: the button only opens that drawer on phones, and the list can collapse. */
   hosted: boolean; /** The inbox settings screen. */ settingsHref: string;
-  /** The phone's "Mark all read": the unread conversations listed now. */ onMarkAllRead: () => void;
+  /** "Mark all read": every unread conversation. Absent while the list is filtered or searched. */ onMarkAllRead?: () => void; unreadTotal: number;
 }) {
   const t = useTranslations("SocialInbox"), [draft, setDraft] = useState(search);
   const phone = useTranslations("SocialPhone.inbox");
@@ -57,9 +57,9 @@ export function InboxList({ tenantId, view, filters, search, selected, me, accou
           {(draft || searching) && <InputGroupAddon align="inline-end"><Button type="button" variant="ghost" size="icon-responsive" className="-mr-2" aria-label={t("search.clear")} onClick={() => { setDraft(""); onSearch(""); }}><X aria-hidden="true" /></Button></InputGroupAddon>}
         </InputGroup>
       </form>
-      <div className="-mb-2 flex justify-end">
-        <Button type="button" variant="ghost" size="sm" className="min-h-11 text-muted-foreground lg:min-h-8" disabled={view.status !== "ready" || view.items.every((item) => item.readInHarvest)} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>
-      </div>
+      {onMarkAllRead && <div className="-mb-2 flex justify-end">
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 text-muted-foreground lg:min-h-8" disabled={view.status !== "ready" || unreadTotal === 0} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>
+      </div>}
     </div>
 
     <ListNotices tenantId={tenantId} view={view} onRetry={onRetry} />

@@ -72,7 +72,10 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Synthetic building fund")).toBeVisible();
   await dialog.getByLabel("Title").fill("Synthetic follow-up call");
-  await dialog.getByLabel("Due").fill(tomorrowAtTen());
+  const [day, time] = tomorrowAtTen().split("T");
+  await dialog.getByLabel("Due date", { exact: true }).fill(day!);
+  await dialog.getByLabel("Time", { exact: true }).fill(time!);
+  await dialog.getByRole("button", { name: "More details" }).click();
   await dialog.getByLabel("Priority").selectOption("high");
   await capture(page, "task-dialog-light");
   await dialog.getByRole("button", { name: "Create task" }).click();

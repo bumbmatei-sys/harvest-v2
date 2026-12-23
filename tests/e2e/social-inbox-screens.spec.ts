@@ -366,6 +366,8 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await page.getByTestId("status-chips").getByRole("button", { name: "Instagram", exact: true }).click();
     await expect.poll(async () => (await rows.evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.platform))).every((value) => value === "instagram")).toBe(true);
     await expect(page.getByRole("heading", { name: "Instagram", level: 2 })).toBeVisible();
+    // It covers every conversation, so it is not offered on a list that shows only some of them.
+    await expect(page.getByTestId("mark-all-read")).toHaveCount(0);
     await page.getByTestId("status-chips").getByRole("button", { name: "All", exact: true }).click();
     // Mark all read marks the unread conversations on screen through the bulk route.
     await expect(page.getByTestId("mark-all-read")).toBeEnabled();
@@ -373,6 +375,11 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await expect(page.getByTestId("unread-dot")).toHaveCount(0);
     await expect(page.getByTestId("mark-all-read")).toBeDisabled();
     await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(base); await listReady();
+    await expect(page.getByTestId("mark-all-read")).toBeVisible();
+    await page.getByTestId("list-pane").getByRole("textbox", { name: "Search inbox notes" }).fill("zzz");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("mark-all-read")).toHaveCount(0);
   }
 
   // Nothing leaves the browser console as an error, and the stored data holds no message text.
