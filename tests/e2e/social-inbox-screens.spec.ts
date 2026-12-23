@@ -274,6 +274,13 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await row("Maria Santos").click();
     const threadWidth = async () => (await page.getByTestId("thread-pane").boundingBox())!.width;
     const wide = await threadWidth();
+    // Back closes the conversation and stays in the Inbox; choosing it again opens it.
+    await expect(page).toHaveURL(/[?&]item=/);
+    await expect(page.getByTestId("messages")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/social\/inbox$/);
+    await expect(page.getByTestId("messages")).toHaveCount(0);
+    await row("Maria Santos").click();
     await page.getByTestId("list-collapse").click();
     await expect(page.getByTestId("list-pane")).toBeHidden(); await expect(page.getByTestId("list-expand")).toBeFocused();
     await expect(page.getByTestId("list-expand")).toHaveAttribute("aria-expanded", "false");
