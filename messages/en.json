@@ -11513,7 +11513,8 @@
       "scripturePlaceholder": "Psalm 23:1 The Lord is my shepherd",
       "outline": "Outline",
       "outlinePlaceholder": "One point per line",
-      "outlineInvalid": "Up to 30 points of 200 characters each."
+      "outlineInvalid": "Up to 30 points of 200 characters each.",
+      "addVideo": "Add a video"
     },
     "structure": {
       "namesTitle": "Names",
@@ -11544,7 +11545,9 @@
       "bodyLabel": "Content of {label} {number}",
       "moveUp": "Move {label} {number} up",
       "moveDown": "Move {label} {number} down",
-      "remove": "Remove {label} {number}"
+      "remove": "Remove {label} {number}",
+      "addVideoLesson": "Add video {label}",
+      "addTextLesson": "Add text {label}"
     },
     "files": {
       "chosen": "Files in this download",

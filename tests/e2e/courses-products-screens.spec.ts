@@ -70,11 +70,11 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
 
   // Lessons: add, write, reorder, publish one; Save keeps the order across a reload.
   await openStep(page, "Lessons");
-  await page.getByRole("button", { name: "Add lesson" }).click();
+  await page.getByRole("button", { name: "Add text lesson" }).click();
   await page.getByLabel("Title of lesson 1").fill("Welcome");
   await page.getByRole("textbox", { name: "Content of lesson 1" }).click();
   await page.keyboard.type("Start here.");
-  await page.getByRole("button", { name: "Add lesson" }).click();
+  await page.getByRole("button", { name: "Add text lesson" }).click();
   await page.getByLabel("Title of lesson 2").fill("Prayer");
   await page.getByRole("button", { name: "Move lesson 1 down" }).click();
   await expect(page.getByLabel("Title of lesson 1")).toHaveValue("Prayer");
@@ -90,7 +90,7 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await expect(page.getByLabel("Title of lesson 2")).toHaveValue("Welcome");
 
   // A lesson without a title is refused before any request.
-  await page.getByRole("button", { name: "Add lesson" }).click();
+  await page.getByRole("button", { name: "Add text lesson" }).click();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Give every lesson a title." })).toBeVisible();
   await page.getByRole("button", { name: "Remove lesson 3" }).click();

@@ -7,7 +7,8 @@ import { auditLogs, catalogItems, catalogLessonAttachments, catalogLessons, cata
 import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogKind, type CatalogPublicationVisibility } from "../lib/catalog";
 import { catalogCardPrice, type LandingAuthor, type LandingPrice } from "../lib/catalog-landing";
 import { coverMimes } from "../lib/forum";
-import { sanitizeRichText, type RichDoc } from "../lib/rich-text";
+import type { RichDoc } from "../lib/rich-text";
+import { sanitizeDocContent } from "../lib/docs";
 import { parseVideoLink, type LessonVideo } from "../lib/lesson-video";
 import { labelLimit, maxLevels, maxSections, type CourseLabels } from "../lib/course-structure";
 import { noteLimit, validNote, type ProgressSummary } from "../lib/course-progress";
@@ -37,10 +38,12 @@ const scripture = z.string().max(2000).refine((value) => !/[\u0000-\u0008\u000b\
 const outline = z.array(z.string().max(200).refine(plain)).max(60).nullable().optional()
   .transform((items) => { if (items === undefined) return undefined; const kept = (items ?? []).map((item) => item.trim()).filter(Boolean); return kept.length ? kept : null; })
   .refine((items) => !items || items.length <= 30, "Too many outline points");
+const lessonBody = (input: unknown) => { try { return sanitizeDocContent(input) as unknown as RichDoc; } catch { return null; } };
 const lesson = z.object({ attachmentFileIds: attachmentIds.optional(), id: uuid.optional(), title, published: z.boolean(), body: z.unknown(), videoUrl: z.string().max(2048).nullable().optional(),
   scripture, outline, durationMinutes: z.number().int().min(1).max(1440).nullable().optional() }).strict()
   .transform(({ videoUrl, ...input }, ctx) => {
-    const body = sanitizeRichText(input.body);
+    // A lesson's text follows the Docs rules (its editor is the Docs one); the earlier rich text is a part of them.
+    const body = lessonBody(input.body);
     if (!body || Buffer.byteLength(JSON.stringify(body)) > 28_000) {
       ctx.addIssue({ code: "custom", path: ["body"], message: "Invalid lesson body" });
       return z.NEVER;

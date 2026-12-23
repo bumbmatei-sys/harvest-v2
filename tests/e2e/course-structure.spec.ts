@@ -67,7 +67,7 @@ test("owner names and builds levels and sections with a video lesson; the learne
   const week2 = page.locator("[data-section]").nth(1);
   // The dev server may apply a hot update during the first click; retry until the lesson is there (one click adds one lesson).
   await expect(async () => {
-    if (await week2.locator("[data-lesson]").count() === 0) await week2.getByRole("button", { name: "Add lesson" }).click();
+    if (await week2.locator("[data-lesson]").count() === 0) await week2.getByRole("button", { name: "Add video lesson" }).click();
     await expect(week2.locator("[data-lesson]")).toHaveCount(1, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await page.getByLabel("Title of lesson 2").fill("Praying daily");
@@ -82,7 +82,7 @@ test("owner names and builds levels and sections with a video lesson; the learne
   await expect(page.getByRole("button", { name: "Move lesson 1 up" })).toBeDisabled();
 
   // A link that is not an accepted video link stops the save; a real one is kept as provider and id.
-  const video = page.getByLabel("Video link").nth(1);
+  const video = page.getByLabel("Video link").last();
   await video.fill("javascript:alert(1)");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Use a video link from a supported site." })).toBeVisible();
@@ -98,7 +98,7 @@ test("owner names and builds levels and sections with a video lesson; the learne
   await expect(page.getByLabel("Level name")).toHaveValue("Module");
   await expect(page.getByLabel("Title of Module 1")).toHaveValue("Foundations");
   await expect(page.getByLabel("Title of Week 2")).toHaveValue("Prayer");
-  await expect(page.getByLabel("Video link").nth(1)).toHaveValue("https://youtu.be/dQw4w9WgXcQ");
+  await expect(page.getByLabel("Video link").last()).toHaveValue("https://youtu.be/dQw4w9WgXcQ");
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [360, 800]] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });

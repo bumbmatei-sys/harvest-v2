@@ -101,8 +101,9 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(owner.getByRole("list", { name: "Files of lesson 1" }).getByText("prayer-guide.txt")).toBeVisible();
   // The video link is optional: the text-only lesson saves with no video problem, the video lesson keeps its link.
-  await expect(owner.getByLabel("Video link").first()).toHaveValue("");
-  await expect(owner.getByLabel("Video link").nth(1)).toHaveValue(/youtu/);
+  // Lesson 1 is a text lesson (no link field until asked); lesson 2 keeps its video.
+  await expect(owner.getByLabel("Video link")).toHaveCount(1);
+  await expect(owner.getByLabel("Video link")).toHaveValue(/youtu/);
   await expect(owner.getByText("Use a supported video link.")).toHaveCount(0);
   await owner.getByRole("button", { name: "Save draft" }).click();
   await expect(owner.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();

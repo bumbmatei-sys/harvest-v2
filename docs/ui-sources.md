@@ -2155,3 +2155,8 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 - "© OpenStreetMap contributors" (ODbL), also shown on every map.
 - "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
 - **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
+
+## Lesson screen (founder, 23 December 2026)
+
+No new kit item. A lesson's text uses the Docs writing surface (`components/catalog/lesson-text-editor.tsx` around `DocEditorSurface`), its video preview the learner's
+`LessonVideoPlayer`; "Add video lesson" and "Add text lesson" are the shared `Button`. The server checks the text with the Docs rules (`sanitizeDocContent`).
