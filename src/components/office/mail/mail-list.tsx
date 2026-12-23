@@ -1,7 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-list.tsx and mail.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { FileText, Inbox as InboxIcon, Link2, ListFilter, PanelLeftClose, PenSquare, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
+import { FileText, Inbox as InboxIcon, Link2, ListFilter, PenSquare, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ export const emptyView = <T,>(): ListView<T> => ({ status: "loading", items: [],
 type Props = {
   mode: "threads" | "drafts"; threads: ListView<ThreadSummary>; drafts: ListView<Draft>; search: string; selected: string | null;
   onSearch: (value: string) => void; onSelect: (ref: string) => void; onLoadMore: () => void; onRetry: () => void; onRefresh: () => void; onCompose: () => void;
-  onFolderPane: () => void; onCollapse: () => void; collapseRef: React.Ref<HTMLButtonElement>; hosted: boolean; folderName: string;
+  onFolderPane: () => void; hosted: boolean; folderName: string;
 };
 
 /**
@@ -26,7 +26,7 @@ type Props = {
  * markers, honest loading, empty, failure and partial states, and the Drafts view. Rows come straight from the mailbox page; nothing is filtered locally,
  * so a page is never presented as a complete result.
  */
-export function MailList({ mode, threads, drafts, search, selected, onSearch, onSelect, onLoadMore, onRetry, onRefresh, onCompose, onFolderPane, onCollapse, collapseRef, hosted, folderName }: Props) {
+export function MailList({ mode, threads, drafts, search, selected, onSearch, onSelect, onLoadMore, onRetry, onRefresh, onCompose, onFolderPane, hosted, folderName }: Props) {
   const t = useTranslations("OfficeMail"), [draft, setDraft] = useState(search);
   const view = mode === "drafts" ? drafts : threads, searching = search.trim().length > 0;
   // Typing searches after a pause; Enter searches at once. The cursor resets in the parent whenever the query changes.
@@ -41,7 +41,6 @@ export function MailList({ mode, threads, drafts, search, selected, onSearch, on
         <Button type="button" variant="outline" size="icon-responsive" className={hosted ? "md:hidden" : "xl:hidden"} aria-label={t("list.filters")} onClick={onFolderPane}><ListFilter aria-hidden="true" /></Button>
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold" data-testid="list-title">{folderName}</h2>
         <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("refresh")} onClick={onRefresh} data-testid="refresh"><RotateCw aria-hidden="true" /></Button>
-        {hosted && <Button ref={collapseRef} type="button" variant="ghost" size="icon-responsive" className="max-md:hidden" aria-expanded={true} aria-controls="inbox-list-pane" aria-label={t("list.collapse")} onClick={onCollapse} data-testid="list-collapse"><PanelLeftClose aria-hidden="true" /></Button>}
         <Button type="button" size="responsive" onClick={onCompose} data-testid="compose-new"><PenSquare aria-hidden="true" /><span className="max-sm:sr-only">{t("compose.new")}</span></Button>
       </div>
       {mode === "threads" && <form role="search" onSubmit={(event) => { event.preventDefault(); submit(draft.trim()); }}>

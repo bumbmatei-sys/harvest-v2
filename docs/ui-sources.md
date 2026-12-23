@@ -996,9 +996,13 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 | Week grid (from 1024px) | shared `WeekView` (Office Calendar) | `rota.tsx` | List or Week toggle; the phone keeps the list by day. |
 | Shift detail | shared right `Sheet`, `PhoneDetailHeader`, `PhoneRoundButton` (button-group15) | `src/components/volunteers/shift-sheet.tsx` | Full screen on a phone; staff Edit and Assign in the More menu. |
 | New or edit shift, new or edit team | form-layout18 (premium) | `src/components/volunteers/shift-dialog.tsx`, `role-dialog.tsx` | 11 of 89 (12%) and 14 of 61 (22%). datetime-local start and end in the ministry's time zone, as the event form; no react-hook-form. |
-| Assign people, ask for a swap | dashboard-modal17 (premium, registry file modal-dialogs/21) | `src/components/volunteers/assign-dialog.tsx`, `swap-dialog.tsx` | 7 of 51 (13%) and 5 of 44 (11%). |
+| Assign people | dashboard-modal17 (premium, registry file modal-dialogs/21) | `src/components/volunteers/assign-dialog.tsx` | 7 of 51 (13%). The swap dialog was removed with swaps (22 Dec 2026). |
+| A person's own serving: invitation card, shifts, teams, away dates (0289) | No kit code: shared `Card`, `Item`, `AppTile`, `Checkbox`, `Button`, `DropdownMenu`, `AlertDialog`, `Input` | `src/components/serving/my-serving.tsx` | Harvest composition. Home, the bell and the church page place this one component. |
+| Invite to serve: invite dialog and a team's invitations (0289) | No kit code: shared phone form `Dialog`, `Field`, `Input`, `NativeSelect`, `Checkbox`, and `PersonRow` with a `DropdownMenu` | `src/components/volunteers/invite-dialog.tsx` | Harvest composition of existing shared parts. |
 | Teams list and team sheet, avatar group | list-block24 (premium) | `src/components/volunteers/teams.tsx`, `people.tsx` | 11 of 122 (9%) and 2 of 33 (6%). Add from People uses the CRM `RecordPicker`. |
 | Requests | tables7 (premium) on the shared `DataTable` | `src/components/volunteers/requests.tsx` | 7 of 60 (11%). Approve stays off until the replacement accepts. |
+| Add people (team sheet and new team form), team search (U02-03) | list-block24 (premium) controls, moved; the page search is the existing `InputGroup` | `src/components/volunteers/add-people.tsx`, `teams.tsx`, `role-dialog.tsx`, `volunteers-screen.tsx` | No new kit item: the two add controls already on the team sheet, the shared `RecordPicker`, `PersonRow` for the people chosen. |
+| Teams list rows (UI review of #781) | list-block24 (premium) list with the shared `AppTile` and a chevron; flat on phones like the other phone lists | `src/components/volunteers/teams.tsx` | No new kit item. The initials tile gave way to the icon tile; the avatar group shows from 1024px only. |
 | Availability month | shared `MonthCalendar` (new "Volunteers.availability" label set) | `src/components/volunteers/availability.tsx` | Harvest-owned composition; the day row uses the dashboard-dropdown2 row style. |
 | Header, pills, phone list order | CRM list header, `PillRow` (scroll-shadow11), `PhoneListHead` | `src/components/volunteers/volunteers-screen.tsx` | Search, pills, count on a phone; nothing in the phone top bar. |
 
@@ -2069,6 +2073,13 @@ No new kit item. Layout source: the personal `create()` sheet in `docs/design/re
 No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.
 
 ## Page editor: Ministry details step (U05-02, 22 December 2026)
+
+No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up it makes "Open cases" reachable with the unified menu, where the round button is hidden.
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+## Create on desktop (founder, 22 Dec 2026)
+
+Harvest composition of the shadcn `Dialog` and right `Sheet`, no kit code: `QuickSheet` (src/components/quick-create/quick-form.tsx) uses them from 1024px, the phone sheet below. The desktop sidebar Create lists the same rows as the phone.
 
 No new kit code. `src/components/link-in-bio/ministry-details-step.tsx` composes shadcn `Item` and `Button` with the shared `StatusBadge` and `FormSection` inside the existing link-in-bio editor; facts are edited in the one Settings form. The publish step gained the visitors' existing share sheet (`BioShare`), and the shared `StickySaveBar` now sits above the phone dock.
 

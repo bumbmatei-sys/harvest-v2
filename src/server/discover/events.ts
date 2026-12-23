@@ -25,6 +25,9 @@ const missingFunction = (error: unknown) => {
   return false;
 };
 
+/** Whether this deployment offers public events in Discover at all (the chip shows only then). */
+export const searchesPublicEvents = () => eventsEnabled() && discoverGateOpen();
+
 /**
  * Listed public events by the database's own search (`public.public_event_search`, which decides what may be shown). Null when events are not offered here:
  * Events or Discover is off, or the database has no such search yet.

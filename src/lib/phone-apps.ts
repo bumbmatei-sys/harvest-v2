@@ -71,13 +71,12 @@ export const closedPersonalApps: PersonalAppGates = { connect: false, churches: 
 const personalTools = ["notes", "prayer", "calendar", "serving"];
 const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...phoneAppPresentation(id), href, active, pinnable });
 /**
- * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Serving, Prayer, Churches, Calendar, Settings).
+ * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings). Serving has no tile: it lives in the home church (founder, 22 Dec 2026).
  * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
  */
 export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
   return [
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
-    gates.tools && extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
     gates.tools && extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
     gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches") || under(pathname, "/account/ministers"), true),
     gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
@@ -85,7 +84,8 @@ export function personalExtraApps(pathname: string, gates: PersonalAppGates = cl
   ].filter((app): app is PhoneApp => app !== false);
 }
 
-/** The personal app's pinnable tools (those with a screen today) and Home groups, saved on the person's own profile (`user_profiles.personal_favorites`, 0263). */
+/** `serving` stays a known id so a pin saved before it lost its tile is still accepted (and simply not drawn).
+ * The personal app's pinnable tools (those with a screen today) and Home groups, saved on the person's own profile (`user_profiles.personal_favorites`, 0263). */
 export const personalAppIds = ["bible", "library", "learning", "notes", "saved", "events", "serving", "prayer", "churches", "communities", "calendar", "settings"] as const;
 export type PersonalAppId = typeof personalAppIds[number];
 export const personalGroupIds = ["favorites", "continueLearning", "myCommunities", "upcomingEvents", "recentlySaved"] as const;
@@ -94,7 +94,7 @@ export type PersonalGroupId = typeof personalGroupIds[number];
 export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "prayer"];
 
 /**
- * The personal dock and grid (navigation reference: Home, Discover, Connect and the grid of Bible, Library, Learning, Notes, Saved, Events, Serving, Prayer,
+ * The personal dock and grid (navigation reference: Home, Discover, Connect and the grid of Bible, Library, Learning, Notes, Saved, Events, Prayer,
  * Churches, Communities, Calendar, Settings), drawn from the compact model's groups plus the screens outside it. Connect opens the person's chats and My
  * communities their joined communities; each shows only while its gate is open. The grid keeps the reference's order (`personalAppIds`).
  */

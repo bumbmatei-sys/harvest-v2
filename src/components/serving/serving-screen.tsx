@@ -12,16 +12,28 @@ import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { phoneAppPresentation } from "@/lib/phone-apps";
+import { useRouter } from "next/navigation";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useRequest } from "@/hooks/use-request";
+import { conflictKey, type RosterWarning } from "@/lib/volunteer-roster-ui";
+import { notify } from "@/lib/toast";
 import type { listPersonalServing } from "@/server/personal-serving";
 
-type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], "startsAt" | "endsAt"> & { startsAt: string; endsAt: string };
+type Times = { startsAt: string; endsAt: string };
+type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], keyof Times> & Times;
 
 /**
- * Serving (missing-screens reference, Personal → Serving): the person's own shifts from their ministries' volunteer rosters, with All and Weekend chips, a search
- * and a detail sheet. The reference's public opportunities, Interested and bookmark controls have no feature behind them and are left out. Times are shown in the
- * ministry's time zone.
+ * Serving (missing-screens reference, Personal → Serving): only the person's own shifts from their ministries' volunteer rosters (founder, 22 Dec 2026: no
+ * open shifts and no self sign-up in the free app), with All and Weekend chips, a search and a detail sheet (ask not to serve, which the ministry
+ * answers). Times are shown in the ministry's time zone.
  */
-export function ServingScreen({ shifts }: { shifts: Shift[] }) {
+export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What waits for an answer, above the list (an invitation to serve). */ intro?: React.ReactNode }) {
+  const router = useRouter(), request = useRequest(), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const roster = useTranslations("Volunteers");
+  // The shift the sheet shows stays on screen (with its message) even when a refresh takes it off the list.
+  const [picked, setPicked] = useState<Shift | null>(null);
   const t = useTranslations("MyServing"), shell = useTranslations("ComponentsAppShell"), format = useFormatter();
   const [folded, setFolded] = useState({ coming: false, past: false });
   const [filter, setFilter] = useState<"all" | "weekend">("all"), [text, setText] = useState(""), [openId, setOpenId] = useState<string | null>(null);
@@ -29,21 +41,40 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
   const time = (iso: string, timeZone: string) => format.dateTime(new Date(iso), { hour: "numeric", minute: "2-digit", timeZone });
   const weekend = (shift: Shift) => /^S/.test(new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: shift.timeZone }).format(new Date(shift.startsAt)));
   const wanted = text.trim().toLocaleLowerCase();
-  const shown = shifts.filter((shift) => (filter === "all" || weekend(shift))
-    && (!wanted || [shift.roleName, shift.title, shift.ministryName].some((value) => value.toLocaleLowerCase().includes(wanted))));
+  const matches = (shift: Shift) => (filter === "all" || weekend(shift))
+    && (!wanted || [shift.roleName, shift.title, shift.ministryName].some((value) => value.toLocaleLowerCase().includes(wanted)));
+  const shown = shifts.filter(matches);
   const coming = shown.filter((shift) => shift.status !== "recent"), past = shown.filter((shift) => shift.status === "recent").reverse();
-  const current = shifts.find((shift) => shift.id === openId) ?? null;
+  const assigned = shifts.find((shift) => shift.id === openId) ?? null;
+  const current = assigned ?? (openId ? picked : null);
+  // A shift on now says only its times: the date is today, and the row has its Now badge.
+  const when = (shift: Shift) => shift.status === "ongoing"
+    ? t("onNow", { ministry: shift.ministryName, time: t("timeRange", { start: time(shift.startsAt, shift.timeZone), end: time(shift.endsAt, shift.timeZone) }) })
+    : t("meta", { ministry: shift.ministryName, day: day(shift), time: time(shift.startsAt, shift.timeZone) });
+  async function change(shift: Shift) {
+    setBusy(true); setError("");
+    const result = await request<{ warnings?: RosterWarning[] }>(`/api/workspaces/${shift.ministryId}/volunteers`, { method: "POST", body: { action: "decline", slotId: shift.slotId } });
+    setBusy(false);
+    if (!result.ok) {
+      const failed = result.status === 409 ? roster(`errors.${conflictKey(result.details?.code)}`) : result.error;
+      setError(failed); router.refresh(); return failed;
+    }
+    const warning = result.data.warnings?.[0];
+    if (warning) notify.info(roster("warned", { warning: roster(`warnings.${warning}`) })); else notify.success(t("requestSent"));
+    setOpenId(null); router.refresh();
+  }
   const tile = phoneAppPresentation("serving");
   // The Home's foldable group (chevron and divider); an empty list says why inside it, so search, chips and heading stay on screen.
-  const list = (id: "coming" | "past", title: string, rows: Shift[]) => <HomeGroup id={`serving-${id}`} title={title} open={!folded[id]} onOpenChange={(open) => setFolded((now) => ({ ...now, [id]: !open }))}>
-    {rows.length === 0 ? <EmptyState icon={HandHeart} title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} description={shifts.length === 0 ? t("emptyDescription") : undefined} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => <ChatListRow key={shift.id} active={null} onSelect={() => setOpenId(shift.id)}
-      className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "serving-row", "data-status": shift.status }}
+  const list = (id: "coming" | "past", title: string, rows: (Shift)[]) => <HomeGroup id={`serving-${id}`} title={title} open={!folded[id]} onOpenChange={(open) => setFolded((now) => ({ ...now, [id]: !open }))}>
+    {rows.length === 0 ? <EmptyState icon={HandHeart} className="[&_[data-slot=empty-icon]]:max-lg:bg-[var(--hv-tile-rose)]" title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} description={shifts.length === 0 ? t("emptyDescription") : undefined} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => { const key = shift.id, status = shift.status; return <ChatListRow key={key} active={null} onSelect={() => { setError(""); setPicked(shift); setOpenId(key); }}
+      className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "serving-row", "data-status": status }}
       avatar={<AppTile app={tile} />} name={shift.roleName}
-      preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{t("meta", { ministry: shift.ministryName, day: day(shift), time: time(shift.startsAt, shift.timeZone) })}</span>}
-      trailing={<span className="flex items-center gap-1.5">{shift.status === "ongoing" && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />)}</ul>}
+      preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{when(shift)}</span>}
+      end={<span className="flex items-center gap-1.5">{status === "ongoing" && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />; })}</ul>}
   </HomeGroup>;
   const chips = (["all", "weekend"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
-  return <div className="space-y-4">
+  // The list screens' header (founder rule), as on Discover: the search sits in the band under the title, the chips under it.
+  return <div className="space-y-4 [--phone-list-top:calc(env(safe-area-inset-top)+57px)]" data-phone-shell="list" data-unified-phone="" data-serving-root="">
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         <div role="search" {...phoneListSlot("lead")}>
@@ -53,14 +84,16 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
             {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="size-11" aria-label={t("clearSearch")} onClick={() => setText("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
           </InputGroup>
         </div>
-        <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
+        <div {...phoneListSlot("chips")} className="mb-0!"><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
-    <div>
+    {intro}
+    {/* A shift shown above (a ministry the person serves without belonging to it) is not followed by "No shifts yet". */}
+    <div className={shifts.length === 0 ? "[[data-serving-root]:has([data-serving-shift])_&]:hidden" : undefined}>
       {(coming.length > 0 || past.length === 0) && list("coming", t("yourShifts"), coming)}
       {past.length > 0 && list("past", t("pastShifts"), past)}
     </div>
 
-    <PhoneSheet open={!!current} onOpenChange={(open) => { if (!open) setOpenId(null); }}>
+    <PhoneSheet open={!!current} onOpenChange={(next) => { if (!next && !busy) { setOpenId(null); setError(""); } }}>
       {current && <PhoneSheetContent title={t("detailsTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-serving-detail>
         <div className="flex flex-col gap-3 pb-2">
           <div className="rounded-[15px] border border-[var(--hv-line)] bg-card p-4" data-serving-panel>
@@ -68,6 +101,10 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
             <p className="text-muted-foreground mt-2 text-xs break-words">{t("meta", { ministry: current.ministryName, day: day(current), time: t("timeRange", { start: time(current.startsAt, current.timeZone), end: time(current.endsAt, current.timeZone) }) })}</p>
             {current.title && current.title !== current.roleName && <p className="text-muted-foreground mt-3 text-[13px] leading-relaxed break-words">{current.title}</p>}
           </div>
+          {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+          {assigned?.pending && <p role="status" className="text-muted-foreground text-sm">{assigned.pending === "swap" ? t("swapPending") : t("declinePending")}</p>}
+          {assigned && assigned.status === "upcoming" && !assigned.pending && <ConfirmDialog trigger={<Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold">{t("cantServe")}</Button>}
+            title={t("cantServeTitle")} description={t("cantServeDescription")} confirmLabel={t("cantServeConfirm")} cancelLabel={t("cancel")} onConfirm={() => change(assigned)} />}
         </div>
       </PhoneSheetContent>}
     </PhoneSheet>

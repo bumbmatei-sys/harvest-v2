@@ -79,11 +79,12 @@ it("authorizes volunteer management only for owners, admins and explicit manager
   });
   expect(slot.status).toBe(200);
   expect((await call(changeRoster, coordinator, { action: "assign", slotId: (await slot.json()).id, userId: member })).status).toBe(200);
-  expect((await call(roster, member)).status).toBe(200);
+  // Founder decision 22 Dec 2026: an assigned member does not get the roster.
+  expect((await call(roster, member)).status).toBe(404);
   expect((await call(roster, wrong)).status).toBe(404);
 });
 
-it("gives a collaborator exactly the Volunteers level granted: manage manages, view only reads, none sees nothing", async () => {
+it("gives a collaborator exactly the Volunteers level granted: manage manages, view and none see no roster", async () => {
   const role = await (await call(changeRoster, coordinator, { action: "role", name: "Synthetic greeters" })).json();
   const created = await call(changeRoster, coordinator, { action: "slot", title: "Synthetic welcome shift", roleId: role.id, needed: 2,
     startsAt: "2026-11-28T12:00:00Z", endsAt: "2026-11-28T13:00:00Z", open: true });
@@ -98,15 +99,9 @@ it("gives a collaborator exactly the Volunteers level granted: manage manages, v
     assignments: expect.arrayContaining([expect.objectContaining({ slotId, userId: member })]),
     volunteers: expect.any(Array),
   });
-  // View: the roles and shifts with their fill counts, no directory, and no change of any kind.
-  const view = await call(roster, rosterViewer);
-  expect(view.status).toBe(200);
-  const read = await view.json();
-  expect(read.roles.map((row: { id: string }) => row.id)).toContain(role.id);
-  expect(read.slots.find((slot: { id: string; filled: number }) => slot.id === slotId)).toMatchObject({ filled: 1 });
-  expect(read.assignments).toEqual([]);
-  expect(read.volunteers).toBeUndefined();
-  for (const body of [{ action: "role", name: "Refused" }, { action: "signup", slotId }, { action: "availability", date: "2026-11-28", unavailable: true }]) {
+  // View: seeing is not assigning, so no roster and no change of any kind.
+  expect((await call(roster, rosterViewer)).status).toBe(404);
+  for (const body of [{ action: "role", name: "Refused" }, { action: "decline", slotId }, { action: "availability", date: "2026-11-28", unavailable: true }]) {
     expect((await call(changeRoster, rosterViewer, body)).status).toBe(404);
   }
   // None: collaborators without the area get the same "not found" as an outsider.

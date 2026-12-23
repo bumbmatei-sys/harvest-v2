@@ -89,9 +89,10 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   const tableRows: DataTableRow[] = shown.map((row) => ({
     id: row.id, label: row.title,
     cells: {
-      title: <span className="flex min-w-0 items-center gap-3">
+      // A long title or address gives way, so "Open page" and "Edit" stay inside the table at 1280.
+      title: <span className="flex w-max max-w-[14rem] min-w-0 items-center gap-3 whitespace-normal min-[1440px]:max-w-[24rem]">
         <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-10 shrink-0 rounded-lg border" />
-        <span className="min-w-0"><Link href={`${root}/${row.id}`} className="block truncate font-medium underline-offset-4 hover:underline">{row.title}</Link>
+        <span className="min-w-0"><Link href={`${root}/${row.id}`} className="line-clamp-2 font-medium wrap-anywhere underline-offset-4 hover:underline">{row.title}</Link>
           <span className="block truncate text-xs text-muted-foreground" dir="ltr">{publicPath(row.kind, row.slug)}</span></span></span>,
       kind: t(`kinds.${row.kind}`),
       state: <StatusBadge tone={stateTone(row.state)} label={t(`states.${row.state}`)} dot />,
@@ -116,7 +117,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     {none && searchLead("relative hidden phone-list:block")}
     {none && start && <div className="hidden pb-4 phone-list:block">{start}</div>}
     {none
-      ? <EmptyState illustration="emptyCourses" title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} solid />
+      ? <EmptyState illustration="emptyCourses" title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t(kind === "course" ? "emptyCoursesDescription" : "emptyDescription") : undefined} action={create ?? undefined} solid />
       : <><div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
         {/* Phone list (prototype, founder 3 Dec 2026): the search (with the page's round add button on its right), the type chips, the page's
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}

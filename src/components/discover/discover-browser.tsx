@@ -97,13 +97,13 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
     {between}
 
     <div aria-busy={pending}>
-      <Results key={filtersToParams(filters).toString()} filters={filters} initial={initial} signedIn={signedIn} failed={failed} shelves={shelves} control={control} base={base} onSort={(sort) => go({ ...filters, sort })} />
+      <Results key={filtersToParams(filters).toString()} quiet={!!between} filters={filters} initial={initial} signedIn={signedIn} failed={failed} shelves={shelves} control={control} base={base} onSort={(sort) => go({ ...filters, sort })} />
     </div>
   </div></DiscoverItemBase>;
 }
 
 /** The shelves and the results for one search. Keyed by the search, so a new search starts from the server's first page, while the controls above stay mounted. */
-function Results({ filters, initial, signedIn, failed, shelves, control, base, onSort }: { filters: DiscoverFilters; initial: DiscoverPage; signedIn: boolean; failed: boolean; shelves: DiscoverShelves;
+function Results({ quiet, filters, initial, signedIn, failed, shelves, control, base, onSort }: { /** Something is already shown above, so an empty catalog says nothing. */ quiet?: boolean; filters: DiscoverFilters; initial: DiscoverPage; signedIn: boolean; failed: boolean; shelves: DiscoverShelves;
   control: SaveControl; base: string; onSort: (sort: DiscoverFilters["sort"]) => void }) {
   const t = useTranslations("DiscoverScreens");
   const [items, setItems] = useState<DiscoverRowItem[]>(initial.items), [next, setNext] = useState(initial.next), [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
@@ -135,7 +135,7 @@ function Results({ filters, initial, signedIn, failed, shelves, control, base, o
       : items.length === 0
         ? hasAnyFilter(filters)
           ? <EmptyState illustration="emptySearch" title={t("noResultsTitle")} description={t("noResultsBody")} action={<Button asChild variant="outline" size="responsive"><Link href={base} prefetch={false}>{t("resetFilters")}</Link></Button>} />
-          : <EmptyState icon={Compass} title={t("emptyTitle")} description={t("emptyBody")} />
+          : quiet ? null : <EmptyState icon={Compass} title={t("emptyTitle")} description={t("emptyBody")} />
         : <>
           {/* Phone (prototype): rows, no shelves. On the catalog pages the count sits under the pills. */}
           <div className="space-y-6 lg:hidden" data-discover-phone="">
