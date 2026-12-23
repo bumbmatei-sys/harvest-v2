@@ -84,10 +84,10 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     expect(await page.locator("[data-shell-header]").evaluate((node) => (node as HTMLElement).inert)).toBe(true);
     await expect(composer.getByRole("heading", { name: "New post" })).toBeVisible();
     // Schedule is the full-width button under the toolbar and the When row (approved drawing, 23 Dec 2026); the header keeps close at the left and More at the far right.
-    const toolbar = page.getByTestId("phone-toolbar"), schedule = composer.getByRole("button", { name: "Schedule", exact: true });
-    await expect(schedule).toBeVisible();
+    const toolbar = page.getByTestId("phone-toolbar"), scheduleButton = composer.getByRole("button", { name: "Schedule", exact: true });
+    await expect(scheduleButton).toBeVisible();
     await expect(composer.locator("header").getByRole("button", { name: "Schedule" })).toHaveCount(0);
-    const [scheduleBox, toolbarBox, closeBox, moreBox] = [await schedule.boundingBox(), await toolbar.boundingBox(),
+    const [scheduleBox, toolbarBox, closeBox, moreBox] = [await scheduleButton.boundingBox(), await toolbar.boundingBox(),
       await composer.getByRole("link", { name: "Close" }).boundingBox(), await composer.getByRole("button", { name: "More" }).boundingBox()];
     expect(scheduleBox!.height).toBeGreaterThanOrEqual(44);
     expect(scheduleBox!.width).toBeGreaterThan(300);
