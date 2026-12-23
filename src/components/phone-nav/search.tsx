@@ -60,7 +60,7 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: 
   const empty = apps.length === 0 && records.length === 0 && pages.length === 0;
   const done = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setFound(null); setKeyboard(false); } };
   return <PhoneSheet open={open} onOpenChange={done}>
-    <PhoneSheetTrigger asChild><button type="button" data-phone-search="" aria-label={t("phoneSearch")} className={cn(className, "flex h-11 min-w-0 flex-1 items-center gap-[9px] rounded-[12px] border-0 bg-[var(--hv-search-fill,var(--muted))] px-3 text-left text-sm text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Search aria-hidden="true" className="size-[19px] shrink-0" /><span className="truncate">{t("phoneSearchPill")}</span></button></PhoneSheetTrigger>
+    <PhoneSheetTrigger asChild><button type="button" data-phone-search="" aria-label={t("phoneSearch")} className={cn(className, "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] border-0 bg-[var(--hv-search-fill,var(--muted))] px-3 text-left text-base text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Search aria-hidden="true" className="size-[19px] shrink-0" /><span className="truncate">{t("phoneSearchPill")}</span></button></PhoneSheetTrigger>
     <PhoneSheetContent title={t("phoneSearchTitle")} closeLabel={t("phoneBack")} data-phone-search-menu="" className="pb-0">
       {/* shadcn Command (cmdk): the search field and the grouped list; the matching is ours (pages by name here, records from the server). */}
       <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
