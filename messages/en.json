@@ -1327,6 +1327,7 @@
     "church-referral-v1": "Church referral notice version 1"
   },
   "Calendar": {
+    "pickDate": "Pick a date",
     "previousMonth": "Go to previous month",
     "nextMonth": "Go to next month",
     "chooseMonth": "Choose the month",

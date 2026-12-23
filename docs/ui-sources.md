@@ -2155,3 +2155,15 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 - "© OpenStreetMap contributors" (ODbL), also shown on every map.
 - "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
 - **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
+
+**Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.
+
+## Picture upload in the image picker (U05, 23 December 2026)
+
+No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
+
+## Pictures leave the device without the camera's notes (U05, 23 December 2026)
+
+`src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
+
+**Date field (23 Dec 2026, fixing queue).** `src/components/date-field.tsx` is the popover date picker of `form-layout8`, moved out of the giving dialogs so every form draws one date control. No new kit item. The time keeps the device's own picker in the quick-create soft look.

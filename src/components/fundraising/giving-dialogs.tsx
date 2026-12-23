@@ -4,12 +4,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { CalendarIcon, UserRound, X } from "lucide-react";
+import { UserRound, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Calendar, usePreloadCalendar } from "@/components/lazy-calendar";
+import { DateField } from "@/components/date-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
@@ -28,11 +28,6 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@/components/ui/input-group";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -57,7 +52,6 @@ type Common = { endpoint: string; trigger?: React.ReactNode; open?: boolean; onO
 const pad = (value: number) => String(value).padStart(2, "0");
 // Picked dates are local calendar days, sent as YYYY-MM-DD.
 const isoDay = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-const fromIso = (value: string) => { const [year, month, day] = value.split("-").map(Number); return new Date(year, month - 1, day); };
 const today = () => isoDay(new Date());
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim() || null;
 const NONE = "none";
@@ -187,58 +181,6 @@ function TextField({ name, label, max, defaultValue, hint, placeholder, required
         className="min-h-11 lg:min-h-9"
       />
       {hint && <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>}
-    </Field>
-  );
-}
-
-/** The kit's popover date picker; the chosen local day is submitted as YYYY-MM-DD under `name`. */
-function DateField({ name, label, defaultValue, optional }: { name: string; label: string; defaultValue?: string; optional?: boolean }) {
-  usePreloadCalendar();
-  const t = useTranslations("Fundraising"), format = useFormatter(), id = useId();
-  const [value, setValue] = useState<Date | undefined>(defaultValue ? fromIso(defaultValue) : undefined);
-  const [dateOpen, setDateOpen] = useState(false);
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>
-        {label}
-        {optional && <>{" "}
-        <span className="text-muted-foreground font-normal">
-          {t("optional")}
-        </span></>}
-      </FieldLabel>
-      <input type="hidden" name={name} value={value ? isoDay(value) : ""} />
-      <Popover
-        open={dateOpen}
-        onOpenChange={setDateOpen}
-      >
-        <PopoverTrigger asChild>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            className={cn(
-              "min-h-11 w-full justify-between font-normal lg:min-h-9",
-              !value && "text-muted-foreground",
-            )}
-          >
-            {value
-              ? format.dateTime(value, { dateStyle: "medium" })
-              : t("pickDate")}
-            <CalendarIcon className="text-muted-foreground" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
-          <Calendar
-            mode="single"
-            selected={value}
-            defaultMonth={value ?? new Date()}
-            onSelect={(date) => {
-              setValue(date);
-              setDateOpen(false);
-            }}
-          />
-        </PopoverContent>
-      </Popover>
     </Field>
   );
 }
@@ -387,7 +329,7 @@ export function PledgeDialog({ endpoint, trigger, currency, onSaved }: Common & 
       <FieldLegend>{t("sections.pledge")}</FieldLegend>
       <FieldGroup className="grid sm:grid-cols-2">
         <AmountField name="amount" label={t("fields.amount")} currency={currency} />
-        <DateField name="expectedOn" label={t("fields.expectedOn")} optional />
+        <DateField name="expectedOn" label={t("fields.expectedOn")} optional={t("optional")} />
       </FieldGroup>
     </FieldSet>
 
@@ -675,7 +617,7 @@ export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChan
         <OptionField name="frequency" label={t("fields.frequency")} defaultValue="monthly"
           options={recurrenceFrequencies.map((value) => ({ value, label: t(`recurring.frequencies.${value}`) }))} />
         <DateField name="startsOn" label={t("fields.startsOn")} defaultValue={today()} />
-        <DateField name="endsOn" label={t("fields.endsOn")} optional />
+        <DateField name="endsOn" label={t("fields.endsOn")} optional={t("optional")} />
       </FieldGroup>
     </FieldSet>
   </FormDialog>;
@@ -691,7 +633,7 @@ export function RecurrenceEndDialog({ endpoint, open, onOpenChange, endsOn, onSa
       onSaved(); return null;
     }}>
     <FieldGroup className="grid sm:grid-cols-2">
-      <DateField name="endsOn" label={t("fields.endsOn")} defaultValue={endsOn ?? undefined} optional />
+      <DateField name="endsOn" label={t("fields.endsOn")} defaultValue={endsOn ?? undefined} optional={t("optional")} />
     </FieldGroup>
   </FormDialog>;
 }
