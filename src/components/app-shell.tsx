@@ -319,10 +319,7 @@ function UnifiedNavigationView({ nav, create, header, search }: { nav: UnifiedNa
     {search}
     <SidebarCreate groups={create} />
     <div data-mode-entries="">
-      <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0">
-        <SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
-      </SidebarGroup>
-      <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
+      <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
         {nav.destinations.map((destination) => <DestinationGroup key={destination.id} destination={destination} label={t(destination.label)} sections={destination.sections.map((section) => ({ id: section.id, label: t(section.label), href: section.href, active: section.active }))} />)}
       </SidebarMenu></SidebarGroup>
     </div>
@@ -451,7 +448,6 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             <span className="truncate text-[13px] font-medium text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{displayName}</span>
             </div>
             <ThemeToggle />
-            <SidebarTrigger size="icon-responsive" className="shrink-0 text-sidebar-foreground [&_svg]:size-[17px] [&_svg]:stroke-[1.7]" />
           </div>
         </SidebarFooter>
       </div>

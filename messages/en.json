@@ -468,7 +468,8 @@
     "createPersonal": "Personal",
     "createInvite": "Invite someone",
     "createQr": "QR code",
-    "applicationSettings": "Application settings"
+    "applicationSettings": "Application settings",
+    "allMinistries": "All ministries"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -1974,10 +1975,8 @@
     "deleteTask": "Delete task",
     "deletedToast": "Task deleted",
     "completedToast": "Task completed",
-    "crm": "Office",
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",
-    "tasksDescription": "Follow-ups for you and your team, linked to {links, select, all {people, organizations and deals} organizations {people and organizations} cards {people and deals} other {people}}.",
     "phoneCount": "{count, plural, one {# task} other {# tasks}}",
     "addTask": "Add task",
     "add": "Add",

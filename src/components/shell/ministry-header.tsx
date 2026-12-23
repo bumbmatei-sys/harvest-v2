@@ -14,21 +14,22 @@ export function MinistryHeader({ ministries, selected, name, logoUrl }: { minist
   const t = useTranslations("ComponentsAppShell");
   const { state, isMobile, setOpenMobile } = useSidebar();
   const [open, setOpen] = useState(false), [searchOpen, setSearchOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null), pending = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null), pending = useRef(false), byPointer = useRef(false);
   const collapsed = state === "collapsed" && !isMobile;
   return <SidebarHeader className="gap-0 px-[13px] pt-2 pb-1 group-data-[collapsible=icon]:p-0">
     <SidebarMenu><SidebarMenuItem>
       <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>{collapsed
-          ? <SidebarMenuButton ref={trigger} className={railEntry} aria-label={t("switchMinistry")} data-ministry-header=""><RailFace icon={<MinistryMark logoUrl={logoUrl} />} name={name} /></SidebarMenuButton>
-          : <SidebarMenuButton ref={trigger} size="lg" className="h-11 gap-2 rounded-[10px]" data-ministry-header="">
+        <DropdownMenuTrigger asChild onPointerDown={() => { byPointer.current = true; }} onKeyDown={() => { byPointer.current = false; }}>{collapsed
+          ? <SidebarMenuButton ref={trigger} className={railEntry} data-ministry-header=""><RailFace icon={<MinistryMark logoUrl={logoUrl} />} name={name} /><span className="sr-only">{t("switchMinistry")}</span></SidebarMenuButton>
+          : <SidebarMenuButton ref={trigger} size="lg" className="h-auto min-h-11 gap-2 rounded-[10px] py-1" data-ministry-header="">
             <MinistryMark logoUrl={logoUrl} />
-            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-sidebar-accent-foreground">{name}</span>
+            <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-tight font-semibold wrap-break-word text-sidebar-accent-foreground">{name}</span>
             <ChevronsUpDown aria-hidden="true" className="text-muted-foreground" /><span className="sr-only">{t("switchMinistry")}</span>
           </SidebarMenuButton>}</DropdownMenuTrigger>
         <DropdownMenuContent align="start" side={collapsed ? "right" : "bottom"} className="w-64"
-          onCloseAutoFocus={(event) => { if (pending.current) event.preventDefault(); }}>
-          <MinistrySwitcher ministries={ministries} selected={selected} onNavigate={() => setOpenMobile(false)} onOpenSearch={() => { pending.current = true; setSearchOpen(true); }} />
+          // A mouse user gets no focus ring left on the header after closing the menu; a keyboard user gets focus back.
+          onCloseAutoFocus={(event) => { if (pending.current || byPointer.current) event.preventDefault(); }}>
+          <MinistrySwitcher ministries={ministries} selected={selected} onNavigate={() => setOpenMobile(false)} onOpenSearch={() => { pending.current = true; setSearchOpen(true); }} allHref="/" />
         </DropdownMenuContent>
       </DropdownMenu>
     </SidebarMenuItem></SidebarMenu>
