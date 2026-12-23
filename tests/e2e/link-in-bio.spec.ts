@@ -103,7 +103,7 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   // Social and website icons: one style for the page.
   await page.getByRole("button", { name: "Add social icon" }).click();
   await page.getByLabel("Profile link (https)").fill("https://example.org/grace");
-  await page.getByRole("radio", { name: "Colour" }).click();
+  await page.getByRole("radio", { name: "Color" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-socials]")).toHaveAttribute("data-bio-icon-style", "color");
   await expect(page.locator("[data-bio-preview] [data-bio-socials] [data-colored]")).toHaveCount(1);
 

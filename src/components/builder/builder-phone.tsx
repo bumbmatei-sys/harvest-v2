@@ -62,7 +62,7 @@ export type BuilderAddOption = { key: string; group: string; name: string; icon:
   /** When set, tapping opens a drawer with this instead: pick one that exists or make one. `done` closes it and shows the new row. */ choose?: (done: (id: string) => void) => ReactNode };
 export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode };
 /** One thing that stops publishing, and where tapping it goes: a row's drawer, a section's drawer, the Add drawer, or (none) back to the page. */
-export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean };
+export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean; /** Anywhere else: called once the drawer is closed. */ go?: () => void };
 
 /** One row: its tile, name, a line of what is inside, a handle to drag and a menu that does the same without dragging. */
 function Row({ row, onOpen, onMenu }: { row: BuilderRow; onOpen: () => void; /** Absent: the row only opens, and ends in a chevron. */ onMenu?: () => void }) {
@@ -93,7 +93,7 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
     onMove: (id: string, by: number) => void; /** Absent: the rows cannot be hidden. */ onToggle?: (id: string) => void; /** Removes the row and returns what puts it back. */ onRemove: (id: string) => () => void };
   add: { label: string; searchLabel: string; options: BuilderAddOption[]; /** Faint rows for what is usually here and is not yet. */ suggested: BuilderAddOption[]; /** Nothing more fits, said in this line. */ full?: string; /** Add is the last row inside the rows card ("Add lesson") instead of a button under it. */ inline?: boolean; /** A second button beside Add ("Add section"). */ secondary?: { label: string; onClick: () => void } };
   sections: BuilderSection[];
-  publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
+  publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Set once it is live: shown instead of the checks and the button. */ done?: { title: string; body: ReactNode }; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
 }) {
   const t = useTranslations("Builder"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false);
@@ -149,6 +149,7 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
     if (problem.row) setEditing(problem.row);
     else if (problem.section) setSection(problem.section);
     else if (problem.add) setAdding(true);
+    else if (problem.go) setTimeout(problem.go, 350);
     else window.scrollTo({ top: 0 });
   }
   const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
@@ -168,7 +169,7 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
         </DndContext>
         {add.inline && <button type="button" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45"><Plus aria-hidden="true" className="size-5" />{add.label}</button>}
       </div>}
-      {add.suggested.length > 0 && <ul className="overflow-hidden rounded-2xl border border-dashed" data-builder-suggested="">
+      {add.suggested.length > 0 && <ul className={card} data-builder-suggested="">
         {add.suggested.map((option) => <li key={option.key} className="flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] ps-3 pe-2 last:border-b-0">
           <AppTile app={{ icon: option.icon, tone: option.tone }} className="size-8 opacity-50" />
           <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{option.name}</span>
@@ -216,7 +217,8 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
         </div>
         {groups.map((group) => <section key={group} className="mb-3">
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">{group}</h3>
-          <ul className="grid auto-rows-fr grid-cols-3 gap-2">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
+          {/* Three to a row; a last row with one or two tiles stretches, so there are no holes. */}
+          <ul className="grid auto-rows-fr grid-cols-6 gap-2 [&>li]:col-span-2 [&>li:nth-child(3n+1):last-child]:col-span-6 [&>li:nth-child(3n+1):nth-last-child(2)]:col-span-3 [&>li:nth-child(3n+2):last-child]:col-span-3">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
             <button type="button" disabled={Boolean(option.disabled)} onClick={() => addOne(option)} data-builder-tile={option.key}
               className="flex h-full min-h-24 w-full flex-col items-center justify-start gap-1.5 rounded-[18px] bg-[var(--hv-field)] p-2 pt-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
               <AppTile app={{ icon: option.icon, tone: option.tone }} className="size-8" />{option.name.replace(/-/g, "\u2011")}
@@ -238,8 +240,9 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
     </PhoneSheet>
 
     <PhoneSheet open={publish.open} onOpenChange={publish.onOpenChange}>
-      <PhoneSheetContent fit title={publish.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-publish-drawer="">
+      <PhoneSheetContent fit title={publish.done?.title ?? publish.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-publish-drawer="">
         <div className={cn("flex flex-col gap-4", builderFields)}>
+          {publish.done ? publish.done.body : <>
           {publish.body}
           {/* Only what still stops it; each line goes to the place that fixes it. */}
           {publish.problems.length > 0 ? <ul className="overflow-hidden rounded-xl border" data-builder-problems="">{publish.problems.map((problem) => <li key={problem.key} className="border-b border-[var(--hv-row-line)] last:border-b-0">
@@ -247,6 +250,7 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
               <span className="min-w-0 flex-1">{problem.text}</span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" /></button>
           </li>)}</ul> : <p className="flex items-center gap-2 text-sm" data-builder-ready=""><Check aria-hidden="true" className="size-4" />{t("ready")}</p>}
           <Button type="button" className={builderMainButton} disabled={publish.disabled || publish.problems.length > 0} onClick={publish.onConfirm} data-builder-confirm="">{publish.label}</Button>
+          </>}
         </div></PhoneSheetContent>
     </PhoneSheet>
   </div>;

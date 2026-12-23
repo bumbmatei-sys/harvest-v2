@@ -133,7 +133,7 @@ test("one bad link does not stop the rest, survives a reload, and nothing typed 
   await drawer.getByRole("textbox", { name: "Text", exact: true }).fill("Saved beside a bad link.");
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await stored()).map((block) => block.type)).toEqual(["text"]);
-  await expect(builder.getByRole("status").filter({ hasText: "Saved, except what needs attention" })).toBeVisible();
+  await expect(builder.getByRole("status").filter({ hasText: "Check marked items" })).toBeVisible();
   await page.reload();
   await expect(builder.locator("[data-builder-block]")).toHaveCount(2);
   await expect(builder.locator("[data-builder-block]").first()).toContainText("Needs attention");
@@ -194,7 +194,12 @@ test("from an empty ministry a form is added without leaving the builder, publis
   await page.locator("[data-builder-publish]").click();
   await expect(page.locator("[data-builder-also] li")).toHaveText([/Contact.*Published with the page/, /Newsletter sign-up.*Published with the page/]);
   await shot(page, "9-publish-with-form");
+  // Said before the first publish, not after.
+  await expect(page.locator("[data-builder-permanent]")).toBeVisible();
   await page.locator("[data-builder-confirm]").click();
+  await expect(page.locator("[data-builder-live]")).toBeVisible();
+  await expect(page.locator('[data-builder-live] img')).toHaveJSProperty("complete", true);
+  await shot(page, "13-live");
   const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
   await expect.poll(async () => (await (await page.request.get(endpoint)).json()).status).toBe("published");
   const handle = (await (await page.request.get(endpoint)).json()).handle as string;
@@ -277,3 +282,57 @@ test("publishing sends what is on screen, a failed save can be tried again, and 
   await page.unroute(`**${endpoint}`);
   await expect.poll(async () => (await read()).draft.blocks.find((block) => block.type === "text")?.body, { timeout: 60_000 }).toBe("Written without a connection.");
 });
+
+test("text kept on the phone never replaces newer text by itself: the person is asked", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Older Church", audience: "church" } })).json()).tenantId as string;
+  const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
+  const read = async () => (await (await page.request.get(endpoint)).json()) as { version: number; handle: string; draft: { blocks: { id: string; type: string; body?: string }[] } };
+  const builder = page.locator("[data-builder-screen]"), drawer = page.locator("[data-builder-drawer]"), older = page.locator("[data-older-text]");
+  const text = async () => (await read()).draft.blocks.find((block) => block.type === "text")?.body;
+  /** Another device stores its own version of the page. */
+  const elsewhere = async (change: (blocks: Awaited<ReturnType<typeof read>>["draft"]["blocks"]) => unknown) => { const now = await read();
+    expect((await page.request.put(endpoint, { headers: { origin }, data: { version: now.version, handle: now.handle, definition: { ...now.draft, blocks: change(now.draft.blocks) } } })).ok()).toBe(true); };
+  /** Types without the save getting through, then leaves. */
+  const typeAndClose = async (words: string) => {
+    await page.route(`**${endpoint}`, async (route) => { if (route.request().method() === "PUT") await route.abort(); else await route.continue(); });
+    await builder.locator("[data-builder-open]").first().click();
+    await drawer.getByRole("textbox", { name: "Text", exact: true }).fill(words);
+    await page.goto("about:blank");
+    await page.unroute(`**${endpoint}`);
+  };
+  const reopen = async () => { await page.goto(`/workspaces/${tenant}/link-in-bio`); await expect(builder).toBeVisible(); };
+
+  await reopen();
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="text"]').click();
+  await drawer.getByRole("textbox", { name: "Text", exact: true }).fill("First words.");
+  await expect.poll(text).toBe("First words.");
+  await page.keyboard.press("Escape");
+
+  // Changed elsewhere.
+  await typeAndClose("Typed on the phone.");
+  await elsewhere((blocks) => blocks.map((block) => ({ ...block, body: "Changed elsewhere." })));
+  await reopen();
+  await expect(builder.locator("[data-builder-block]")).toContainText(["You have older unsaved text"]);
+  await page.waitForTimeout(3000);
+  expect(await text()).toBe("Changed elsewhere.");
+  await builder.locator("[data-builder-open]").first().click();
+  await older.getByRole("button", { name: "Use it" }).click();
+  await expect.poll(text).toBe("Typed on the phone.");
+  await page.keyboard.press("Escape");
+
+  // Deleted elsewhere: it does not come back unless asked for.
+  await typeAndClose("Written before it was deleted.");
+  await elsewhere(() => []);
+  await reopen();
+  await expect(older).toBeVisible();
+  await page.waitForTimeout(3000);
+  expect((await read()).draft.blocks).toEqual([]);
+  await older.getByRole("button", { name: "Discard" }).click();
+  await reopen();
+  await expect(older).toHaveCount(0);
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(0);
+});
+

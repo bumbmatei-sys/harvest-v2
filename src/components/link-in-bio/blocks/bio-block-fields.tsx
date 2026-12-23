@@ -1,4 +1,5 @@
 "use client";
+import { withHttps } from "@/lib/link-paste";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, Plus, Trash2, Upload } from "lucide-react";
@@ -43,7 +44,7 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
         <Input id={id("cda")} type="datetime-local" className="min-h-11" value={localValue(block.at)} aria-invalid={issue === "url" || undefined}
           onChange={(e) => { const at = fromLocal(e.target.value); if (at) patch({ at }); }} /></Field>
       <Field className="sm:col-span-2"><FieldLabel htmlFor={id("cdu")}>{t("countdownUrl")}</FieldLabel>
-        <Input id={id("cdu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} onChange={(e) => patch({ url: e.target.value })} />
+        <Input id={id("cdu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} onChange={(e) => patch({ url: e.target.value })} onBlur={(e) => { if (e.target.value) patch({ url: withHttps(e.target.value) }); }} />
         {issue === "url" && <FieldError>{t("countdownProblem")}</FieldError>}</Field>
     </>;
     case "catalog": case "files": {
@@ -102,7 +103,7 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
       <Field data-invalid={issue === "required" || undefined}><FieldLabel htmlFor={id("lt")}>{t("liveTitle")}</FieldLabel>
         <Input id={id("lt")} className="min-h-11" maxLength={bioLimits.label} value={block.title} aria-invalid={issue === "required" || undefined} onChange={(e) => patch({ title: e.target.value })} /></Field>
       <Field data-invalid={issue === "url" || undefined}><FieldLabel htmlFor={id("lu")}>{t("liveUrl")}</FieldLabel>
-        <Input id={id("lu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={issue === "url" || undefined} onChange={(e) => patch({ url: e.target.value })} /></Field>
+        <Input id={id("lu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={issue === "url" || undefined} onChange={(e) => patch({ url: e.target.value })} onBlur={(e) => { if (e.target.value) patch({ url: withHttps(e.target.value) }); }} /></Field>
     </>;
     case "testimonials": {
       const items = block.items, set = (next: typeof items) => patch({ items: next });

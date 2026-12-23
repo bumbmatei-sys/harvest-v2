@@ -44,3 +44,29 @@ test("a pasted address gets https://, a name and an icon by itself", async ({ pa
   await expect(url).toHaveValue("https://instagram.com/openfields");
   await expect(row.getByLabel("Label", { exact: true })).toHaveValue("Instagram");
 });
+
+test("a label the person has tapped is never filled, and every link field adds https://", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Tap Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  // At 320 without a cover, "Add cover" is clear of the photo circle.
+  const cover = (await page.locator('[data-image-slot="cover"]').boundingBox())!, photo = (await page.locator('[data-image-slot="circle"]').boundingBox())!;
+  expect(photo.y).toBeGreaterThanOrEqual(cover.y + cover.height);
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="link"]').click();
+  const drawer = page.locator("[data-builder-drawer]"), label = drawer.getByLabel("Label", { exact: true }), url = drawer.getByLabel("Link (https)");
+  await url.fill("example.org");
+  await label.click();
+  await expect(url).toHaveValue("https://example.org/");
+  await expect(label).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="event"]').click();
+  const address = drawer.locator('input[type="url"]');
+  await address.fill("example.org/supper");
+  await address.blur();
+  await expect(address).toHaveValue("https://example.org/supper");
+});
+

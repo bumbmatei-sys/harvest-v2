@@ -65,7 +65,10 @@ export function handleProblem(value: string): HandleProblem | null {
 export const bioHandleSchema = z.string().trim().toLowerCase().refine((value) => handleProblem(value) === null);
 /** A suggestion from the ministry name: lower-case words joined by single hyphens, cut to 30 characters. Empty when nothing usable is left. */
 export function suggestHandle(name: string) {
-  const base = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/g, "");
+  const whole = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  // A long name is cut between words, never inside one.
+  const fits = whole.slice(0, 31), cut = fits.lastIndexOf("-");
+  const base = (whole.length > 30 && cut >= 3 ? fits.slice(0, cut) : whole.slice(0, 30)).replace(/-+$/g, "");
   return handleProblem(base) === null ? base : "";
 }
 
