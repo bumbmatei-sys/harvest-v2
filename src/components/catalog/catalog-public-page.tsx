@@ -8,6 +8,8 @@ import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { publicLanding } from "@/server/catalog-landing";
+import { publicAuthor } from "@/server/authors";
+import { authorPath } from "@/lib/creator-page";
 import { displayPrice } from "@/lib/catalog-landing";
 import { AccessError } from "@/server/permissions";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
@@ -62,6 +64,9 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const t = await getTranslations("CatalogPublic"), l = await getTranslations("CatalogLanding"), session = await optionalSession();
   const landing = await publicLanding(getDb(), slug, session?.user.id ?? null);
   if (!landing) notFound();
+  const chosen = await publicAuthor(getDb(), slug, session?.user.id);
+  if (chosen) landing.shownAuthor = { name: chosen.name, line: chosen.line, photoSrc: chosen.photo ? `/api/catalog/${slug}/author-photo?v=${chosen.photo.slice(0, 8)}` : null,
+    tenantId: chosen.page?.tenantId ?? null, id: chosen.page?.id ?? null };
   const content = session ? await getCatalogContent(getDb(), session.user.id, slug).catch(missing) : null;
   const here = publicPath(kind, slug), signIn = `/sign-in?personal=1&next=${encodeURIComponent(here)}`;
   const shown = displayPrice(landing.price), photoSrc = `/api/catalog/${slug}/photo`;
@@ -106,7 +111,9 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   // Phones (FA-5, founder 11 Dec 2026): the compact full-screen product page of the free app's prototype, with no top pill, dock or site footer; from 1024px the landing.
   const p = await getTranslations("CatalogPhone");
   const data: PhoneProductData = { kind, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
-    creatorHref: landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
+    author: landing.shownAuthor ?? null,
+    creatorHref: landing.shownAuthor ? (landing.shownAuthor.tenantId && landing.shownAuthor.id ? authorPath(landing.shownAuthor.tenantId, landing.shownAuthor.id) : null)
+      : landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
     price, oldPrice, priceNote: paid ? (content ? "" : l("buy.checkoutSoon")) : "", included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
     stats: [...(landing.stats.modules > 0 ? [l("meta.modules", { count: landing.stats.modules })] : []), ...(landing.stats.lessons > 0 ? [l("meta.lessons", { count: landing.stats.lessons })] : []),
       ...(landing.stats.files > 0 ? [l("meta.files", { count: landing.stats.files })] : [])] };

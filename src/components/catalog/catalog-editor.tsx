@@ -28,6 +28,7 @@ import { ListInDiscover } from "@/components/discover/list-in-discover";
 import { CatalogPreview } from "@/components/catalog/catalog-preview";
 import { LessonListEditor } from "@/components/catalog/lesson-list-editor";
 import { CatalogBuilderPhone } from "@/components/catalog/catalog-builder-phone";
+import { AuthorPanel, useItemAuthor } from "@/components/catalog/author-panel";
 import { LessonScreen } from "@/components/catalog/lesson-screen";
 import { addLesson, canMoveLesson, maxCourseLessons, moveLesson, ordered } from "@/lib/course-structure";
 import { useAutosave } from "@/components/builder/use-autosave";
@@ -77,6 +78,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
   // A saved course or product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
   const phone = useMediaQuery("(max-width: 1023.98px)"), builder = phone && item !== null;
+  const author = useItemAuthor(tenantId, writable && initial ? initial.id : null);
   const [openLesson, setOpenLesson] = useState<string | null>(null), [videoLessons, setVideoLessons] = useState<ReadonlySet<string>>(() => new Set());
   // The cover saves by its own route and moves the version too: the two never run together, and both read the newest one here.
   const [coverBusy, setCoverBusy] = useState(false), version = useRef(initial?.version ?? 0);
@@ -261,6 +263,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
 
   if (builder && item) return <>
     <CatalogBuilderPhone kind={kind} tenantId={tenantId}
+      author={<AuthorPanel author={author} ministry={host} editable={editable} />}
+      authorRow={(() => { const chosen = author.data?.authors.find((row) => row.userId === author.data?.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), userId: chosen.userId } : { name: host, line: shared("author.ministry"), userId: null }; })()}
       setStructure={setStructure} onOpenLesson={setOpenLesson} onVideoLesson={(key) => setVideoLessons((keys) => new Set(keys).add(key))}
       structure={kind === "course" ? <LessonListEditor value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined}
       linked={kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined}
@@ -292,6 +296,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         cover={writable && <CatalogCoverField tenantId={tenantId} itemId={item?.id ?? null} coverFileId={item?.coverFileId ?? null} version={item?.version ?? 0} files={files} onFiles={setFiles}
           disabled={!editable} onSaved={({ coverFileId, version }) => { setNotice(""); setError(""); setItem((current) => current && { ...current, coverFileId, version }); }} />}
         status={status} access={t(`access.choices.${choiceOf(form.visibility)}`)} onAccess={() => setStep("access")} />}
+      {step === "details" && item && writable && <Card><CardHeader><CardTitle><h3 className="text-base font-semibold">{shared("builder.author")}</h3></CardTitle></CardHeader>
+        <CardContent><AuthorPanel author={author} ministry={host} editable={editable} /></CardContent></Card>}
       {step === "details" && kind === "course" && item && <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} />}
       {step === "content" && (kind === "course"
         ? <LessonListEditor value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}

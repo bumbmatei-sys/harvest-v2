@@ -11734,7 +11734,8 @@
       "publishCourse": "Publish course",
       "saved": "Saved",
       "addSection": "Add {label}",
-      "videoMinutes": "Video · {minutes} min"
+      "videoMinutes": "Video · {minutes} min",
+      "author": "Author"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -11760,6 +11761,17 @@
       "length": "Length",
       "lengthMinutes": "Minutes",
       "minutes": "{minutes} min"
+    },
+    "author": {
+      "loading": "Loading authors",
+      "choose": "Author shown",
+      "ministry": "Ministry",
+      "author": "Author",
+      "showMe": "Show me as an author",
+      "showNote": "Your name, photo and short bio can then appear on courses and products.",
+      "line": "Your line (optional)",
+      "linePlaceholder": "Pastor",
+      "save": "Save"
     }
   },
   "Ads": {

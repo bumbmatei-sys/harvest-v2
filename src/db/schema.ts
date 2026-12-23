@@ -3254,6 +3254,8 @@ export const catalogItems = pgTable("catalog_items", {
   version: integer("version").notNull().default(1),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // 0322: the author the public sees, only while that person has chosen to be shown (workspace_authors).
+  authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
   // 0130: a course's own names for its levels, sections and lessons ("Module", "Week"). Null is the default label.
   levelLabel: text("level_label"), sectionLabel: text("section_label"), lessonLabel: text("lesson_label"),
 }, (t) => [
@@ -6250,3 +6252,13 @@ export const inquiryBlocks = pgTable("inquiry_blocks", {
   uniqueIndex("inquiry_blocks_minister").on(t.blockerUserId, t.blockedTenantId),
   uniqueIndex("inquiry_blocks_church").on(t.blockerTenantId, t.blockedUserId),
 ]);
+
+/** 0322: a member's own choice to be shown as an author (off by default), with an optional line such as "Pastor". Photo, name and bio stay on the person. */
+export const workspaceAuthors = pgTable("workspace_authors", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  shown: boolean("shown").notNull().default(false),
+  line: text("line"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.userId] }), index("workspace_authors_user_idx").on(t.userId),
+  check("workspace_authors_line", sql`${t.line} is null or char_length(trim(${t.line})) between 1 and 60`)]);

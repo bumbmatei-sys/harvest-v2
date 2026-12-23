@@ -18,6 +18,7 @@ const exported = {
     personal_pins: "user_id",
     personal_reading_plans: "user_id",
     minister_profiles: "user_id",
+    workspace_authors: "user_id",
     public_addresses: "user_id",
     minister_reports: "reporter_id",
     inquiries: "sender_id",

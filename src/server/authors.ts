@@ -1,0 +1,72 @@
+import { and, asc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database } from "../db/client";
+import { catalogItems, users, workspaceAuthors } from "../db/schema";
+import { message } from "../i18n/messages";
+import { freeCatalogEnabled } from "./free-catalog-mode";
+import { AccessError } from "./permissions";
+import { withTenant, withUser } from "./tenancy";
+
+/** Who a course or product can show as its author. Being shown is each person's own choice (off by default); staff only choose among those. */
+export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; shown: boolean; line: string }; authors: { userId: string; name: string; line: string }[] };
+export type PublicAuthor = { name: string; line: string | null; bio: string | null; photo: string | null; page: { tenantId: string; id: string } | null };
+
+const ownInput = z.object({ shown: z.boolean(), line: z.string().trim().max(60) }).strict();
+const changeInput = z.object({ authorUserId: z.string().min(1).max(200).nullable().optional(), own: ownInput.optional() }).strict();
+const notFound = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
+function open(tenant: string, item: string) {
+  if (!freeCatalogEnabled() || !z.uuid().safeParse(tenant).success || !z.uuid().safeParse(item).success) throw notFound();
+}
+
+export async function getItemAuthor(db: Database, user: string, tenant: string, item: string): Promise<AuthorChoices> {
+  open(tenant, item);
+  return withTenant(db, user, tenant, "catalog:manage", async (tx, scope) => {
+    const [found] = await tx.select({ chosen: catalogItems.authorUserId }).from(catalogItems).where(and(eq(catalogItems.tenantId, scope), eq(catalogItems.id, item)));
+    if (!found) throw notFound();
+    const [me] = await tx.select({ name: users.name }).from(users).where(eq(users.id, user));
+    const rows = await tx.select({ userId: workspaceAuthors.userId, name: users.name, shown: workspaceAuthors.shown, line: workspaceAuthors.line }).from(workspaceAuthors)
+      .innerJoin(users, eq(users.id, workspaceAuthors.userId)).where(eq(workspaceAuthors.tenantId, scope)).orderBy(asc(users.name), asc(users.id));
+    const mine = rows.find((row) => row.userId === user);
+    const authors = rows.filter((row) => row.shown).map((row) => ({ userId: row.userId, name: row.name, line: row.line ?? "" }));
+    return { chosen: authors.some((row) => row.userId === found.chosen) ? found.chosen : null,
+      own: { userId: user, name: me?.name ?? "", shown: mine?.shown ?? false, line: mine?.line ?? "" }, authors };
+  });
+}
+
+/** The person's own switch and line, and which author this course or product shows. Choosing someone who is not shown is refused. */
+export async function setItemAuthor(db: Database, user: string, tenant: string, item: string, raw: unknown): Promise<AuthorChoices> {
+  open(tenant, item);
+  const input = changeInput.parse(raw);
+  await withTenant(db, user, tenant, "catalog:manage", async (tx, scope) => {
+    if (input.own) {
+      const values = { shown: input.own.shown, line: input.own.line || null, updatedAt: new Date() };
+      // Update first: only these columns are writable, and a row is created only the first time.
+      const updated = await tx.update(workspaceAuthors).set(values).where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))).returning({ userId: workspaceAuthors.userId });
+      if (!updated.length) await tx.execute(sql`insert into workspace_authors (tenant_id, user_id, shown, line) values (${scope}, ${user}, ${values.shown}, ${values.line}) on conflict (tenant_id, user_id) do nothing`);
+    }
+    if (input.authorUserId !== undefined) {
+      if (input.authorUserId !== null) {
+        const [shown] = await tx.select({ userId: workspaceAuthors.userId }).from(workspaceAuthors)
+          .where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, input.authorUserId), eq(workspaceAuthors.shown, true)));
+        if (!shown) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+      }
+      const changed = await tx.update(catalogItems).set({ authorUserId: input.authorUserId }).where(and(eq(catalogItems.tenantId, scope), eq(catalogItems.id, item))).returning({ id: catalogItems.id });
+      if (!changed.length) throw notFound();
+    }
+  });
+  return getItemAuthor(db, user, tenant, item);
+}
+
+/** The author the public sees, or null. The database decides: the item must be open to this viewer and the person still shown and a member. */
+export async function publicAuthor(db: Database, slug: string, user?: string): Promise<PublicAuthor | null> {
+  if (!freeCatalogEnabled()) return null;
+  const query = sql`select public.catalog_author(${slug}) as data`;
+  const result = user ? await withUser(db, user, (tx) => tx.execute<{ data: PublicAuthor | null }>(query)) : await db.execute<{ data: PublicAuthor | null }>(query);
+  return result.rows[0]?.data ?? null;
+}
+export async function publicAuthorPhoto(db: Database, slug: string, user?: string) {
+  if (!freeCatalogEnabled()) return null;
+  const query = sql`select mime, bytes from public.catalog_author_photo(${slug})`;
+  const result = user ? await withUser(db, user, (tx) => tx.execute<{ mime: string; bytes: Buffer }>(query)) : await db.execute<{ mime: string; bytes: Buffer }>(query);
+  return result.rows[0] ?? null;
+}
