@@ -113,7 +113,7 @@ export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: stri
       </li>; })}</ul>}
     </CardContent>
   </Card>
-    {source && <SourceDrafts tenantId={tenantId} {...source} />}
+    {source && <SourceDrafts tenantId={tenantId} {...source} card={!!campaignId} />}
     {recordKind === "course" && recordId && <DraftOrigin tenantId={tenantId} target="lesson" targetId={recordId} />}
   </>;
 }

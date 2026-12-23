@@ -6276,7 +6276,7 @@ export const inquiryBlocks = pgTable("inquiry_blocks", {
   uniqueIndex("inquiry_blocks_church").on(t.blockerTenantId, t.blockedUserId),
 ]);
 
-// 0303: where a draft came from. The draft itself lives in its own module; this row only remembers the source and a fingerprint of its words then.
+// 0329: where a draft came from. The draft itself lives in its own module; this row only remembers the source and a fingerprint of its words then.
 export const linkedDrafts = pgTable("linked_drafts", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),

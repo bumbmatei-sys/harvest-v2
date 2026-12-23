@@ -23,7 +23,7 @@ type Data = { drafts: MadeDraft[]; targets: DraftTarget[]; courses: { id: string
 const icons = { social: Share2, newsletter: Mail, lesson: BookOpen } as const;
 
 /** Make a social, newsletter or lesson draft from this record, and see which drafts came from it. Nothing is sent or published. */
-export function SourceDrafts({ tenantId, source, sourceId }: { tenantId: string; source: DraftSource; sourceId: string }) {
+export function SourceDrafts({ tenantId, source, sourceId, card = false }: { tenantId: string; source: DraftSource; sourceId: string; /** On a page of cards; inside an editor's card it is a flat section. */ card?: boolean }) {
   const t = useTranslations("LinkedDrafts"), locale = useLocale(), request = useRequest(), router = useRouter(), courseField = useId();
   const phone = useMediaQuery("(max-width: 1023.98px)");
   const [data, setData] = useState<Data | null>(null), [busy, setBusy] = useState(false), [lesson, setLesson] = useState(false), [course, setCourse] = useState("");
@@ -51,8 +51,9 @@ export function SourceDrafts({ tenantId, source, sourceId }: { tenantId: string;
       </NativeSelect></Field>
     <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void make("lesson")}>{t("create")}</Button>
   </div>;
-  return <Card className="gap-3" data-source-drafts="">
-    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+  const Frame = card ? Card : "section", Head = card ? CardHeader : "div", Body = card ? CardContent : "div";
+  return <Frame className={card ? "gap-3" : "grid gap-3 border-t pt-4"} data-source-drafts="">
+    <Head className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle className="flex items-center gap-2 text-sm"><FilePenLine className="size-4 text-muted-foreground" aria-hidden="true" />{t("title")}</CardTitle>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11 lg:min-h-9" disabled={busy}><Plus aria-hidden="true" />{t("make")}</Button></DropdownMenuTrigger>
@@ -66,8 +67,8 @@ export function SourceDrafts({ tenantId, source, sourceId }: { tenantId: string;
       </PhoneDrawer> : <Dialog open={lesson} onOpenChange={setLesson}>
         <DialogContent aria-describedby={undefined} className="max-w-sm"><DialogHeader><DialogTitle>{t("targets.lesson")}</DialogTitle></DialogHeader>{pick}</DialogContent>
       </Dialog>}
-    </CardHeader>
-    {data.drafts.length > 0 && <CardContent><ul className="divide-y">{data.drafts.map((draft) => { const Icon = icons[draft.target]; return <li key={draft.id} data-draft-row={draft.target}>
+    </Head>
+    {data.drafts.length > 0 && <Body><ul className="divide-y">{data.drafts.map((draft) => { const Icon = icons[draft.target]; return <li key={draft.id} data-draft-row={draft.target}>
       <Item size="sm" asChild className="min-h-14 flex-nowrap rounded-none border-0 px-0">
         <Link href={draft.href} prefetch={false}>
           <ItemMedia className="size-10 !translate-y-0 !self-center rounded-xl bg-muted"><Icon aria-hidden="true" className="size-[19px]" /></ItemMedia>
@@ -75,6 +76,6 @@ export function SourceDrafts({ tenantId, source, sourceId }: { tenantId: string;
             <ItemDescription className="text-xs">{new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(draft.createdAt))}</ItemDescription></ItemContent>
           {draft.changed && <ItemActions><StatusBadge tone="warning" label={t("changed")} /></ItemActions>}
         </Link>
-      </Item></li>; })}</ul></CardContent>}
-  </Card>;
+      </Item></li>; })}</ul></Body>}
+  </Frame>;
 }

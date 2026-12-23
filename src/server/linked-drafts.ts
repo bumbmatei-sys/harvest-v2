@@ -23,7 +23,7 @@ import { socialRouteDeps } from "./social-publish-gate";
 import { withTenant } from "./tenancy";
 
 /**
- * Drafts made from another record (0303). The draft is created through the module that owns it, so that module's switch, permission and limits apply,
+ * Drafts made from another record (0329). The draft is created through the module that owns it, so that module's switch, permission and limits apply,
  * and the source is read with the same person's own access. The link remembers the source and a fingerprint of its words. Nothing here sends,
  * publishes or edits a draft later.
  */
