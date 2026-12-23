@@ -138,3 +138,25 @@ it("takes no claim before the page is published, and says so while a claim waits
   await save("4 Hidden Road", false);
   expect(await readChurchListing(f.db, owner, tenant)).toMatchObject({ state: "pending", published: false });
 });
+
+const facts = async (id: string) => (await f.admin.query("select verified_facts from church_directory_entries where tenant_id = $1", [id])).rows[0].verified_facts;
+const sweep = async () => (await f.workerPool.query("select public.retention_run_rule('church_listing_facts') as outcome")).rows[0].outcome;
+
+it("forgets the approved facts of a church that left long ago, and keeps those of an active or recently left one", async () => {
+  await save("5 Kept Road");
+  await staffVerifyChurch(f.db, staffAdmin, tenant, { verified: false });
+  await staffVerifyChurch(f.db, staffAdmin, tenant, { verified: true });
+  await staffVerifyChurch(f.db, staffAdmin, other, { verified: true });
+  // Old approval but still listed: kept. Left recently: kept.
+  await f.admin.query("update church_directory_entries set verified_at = now() - interval '14 months' where tenant_id = $1", [other]);
+  await setChurchDirectoryOptIn(f.db, owner, tenant, { optedIn: false });
+  expect(await sweep()).toMatchObject({ anonymised: 0, errorCode: null });
+  expect(await facts(tenant)).not.toBeNull();
+  expect(await facts(other)).not.toBeNull();
+  await f.admin.query("update church_directory_entries set verified_at = now() - interval '12 months 31 days' where tenant_id = $1", [tenant]);
+  expect(await sweep()).toMatchObject({ anonymised: 1, errorCode: null });
+  expect(await facts(tenant)).toBeNull();
+  expect(await facts(other)).not.toBeNull();
+  expect(await sweep()).toMatchObject({ anonymised: 0, errorCode: null });
+  expect(await claimChurchListing(f.db, owner, tenant, claim)).toMatchObject({ state: "pending" });
+});

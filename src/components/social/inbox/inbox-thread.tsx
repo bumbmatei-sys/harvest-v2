@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/dashboard/(auth)/apps/mail/components/mail-display.tsx and apps/chat/components/chat-header.tsx, chat-bubbles.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, CheckCheck, EyeOff, Mail, MailOpen, Paperclip, RotateCw, ShieldAlert, Star, TriangleAlert, UserRound, ListPlus, UserRoundPlus, FolderPlus } from "lucide-react";
@@ -105,7 +106,7 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
   }
 
   const bare = phone ? <PhoneThreadHeader title={hint?.title ?? t("thread.label")} meta={hint ? platformLabels[hint.account.platform] : ""} platform={hint?.account.platform ?? null} markers={null} me={me} assignees={assignees} busy={false} onBack={onBack} /> : <Header back={onBack} />;
-  if (load.status === "loading") return <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="thread-loading">{bare}
+  if (load.status === "loading") return <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="thread-loading">{phone ? bare : <Header back={onBack}><Skeleton className="size-10 shrink-0 rounded-[11px]" /><span className="space-y-2"><Skeleton className="block h-4 w-32" /><Skeleton className="block h-3 w-48" /></span></Header>}
     <div className="space-y-4 p-4" role="status" aria-label={t("thread.loading")}>{[0, 1, 2].map((row) => <div key={row} className={cn("flex gap-3", row === 1 && "justify-end")}><Skeleton className="size-10 shrink-0 rounded-full" /><Skeleton className={cn("h-14 rounded-xl", row === 1 ? "w-2/3" : "w-3/4")} /></div>)}</div></div>;
   if (load.status === "gone") return <div className="flex min-h-0 flex-1 flex-col">{bare}<div className="p-4"><EmptyState icon={ShieldAlert} title={t("thread.goneTitle")} description={t("thread.gone")} solid /></div></div>;
   if (load.status === "error") return <div className="flex min-h-0 flex-1 flex-col">{bare}<div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("thread.failed")}
@@ -191,6 +192,7 @@ function Header({ back, children }: { back: () => void; children?: React.ReactNo
   const t = useTranslations("SocialInbox");
   return <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
     <Button type="button" variant="ghost" size="icon-responsive" className="md:hidden" aria-label={t("thread.back")} onClick={back}><ArrowLeft aria-hidden="true" /></Button>
+    <ListToggleSlot />
     {children}
   </header>;
 }

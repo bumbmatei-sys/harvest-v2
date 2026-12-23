@@ -1,57 +1,91 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { Hash, MessageCircle, Plus } from "lucide-react";
+import { CheckCheck, MessageCircle, Plus, Search, X } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ChatListRow } from "@/components/chat/chat-list-row";
 import DmNewMessageDialog from "@/components/communities/chat/dm-new-message-dialog";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { HomeGroup } from "@/components/home/home-group";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { avatarTone } from "@/lib/avatar-tone";
+import { inboxStamp } from "@/lib/inbox-time";
+import { browserTimeZone } from "@/lib/social/time";
 import { memberInitials } from "@/lib/community-members";
-import { harvestHref, type HarvestRow } from "@/lib/harvest-inbox";
+import { harvestHref, harvestReadEndpoint, type HarvestRow } from "@/lib/harvest-inbox";
 
 type Filter = "all" | "direct" | "unread" | "community";
 
 /**
- * The personal Connect screen (navigation reference, Personal → Connect): a Chats list across the person's communities with Direct, Unread and Community chips, a round new-chat
- * button, and rows with the time and an unread badge. Each row opens the community's own private message or chat screen; nothing is written here except a new private message,
- * which goes through the communities' own dialog.
+ * The personal Connect screen (missing-screens reference, Personal → Connect): search with •••, Direct, Unread and Community chips, and the foldable Chats list across the
+ * person's communities (coloured initials; the time as an accent badge while unread). Each row opens the community's own private message or chat screen; a new private
+ * message goes through the communities' own dialog, and Mark all read uses their own read routes. Times are in the viewer's zone.
  */
-export function ConnectChats({ rows, communities }: { rows: HarvestRow[]; communities: { slug: string; name: string }[] }) {
+export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[]; communities: { slug: string; name: string }[] }) {
   const t = useTranslations("MyConnect"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), router = useRouter();
-  const [filter, setFilter] = useState<Filter>("all"), [picking, setPicking] = useState(false), [slug, setSlug] = useState<string | null>(null);
-  const shown = rows.filter((row) => filter === "all" || (filter === "direct" ? row.kind === "dm" : filter === "unread" ? row.unread > 0 : row.kind === "channel"));
+  const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all"), [picking, setPicking] = useState(false), [slug, setSlug] = useState<string | null>(null);
+  const [text, setText] = useState(""), [open, setOpen] = useState(true), [readFailed, setReadFailed] = useState(false);
+  // The viewer's own zone and day are known only in the browser.
+  const [clock, setClock] = useState<{ now: Date; timeZone: string } | null>(null);
+  useEffect(() => { const tick = () => setClock({ now: new Date(), timeZone: browserTimeZone() }); tick(); const timer = setInterval(tick, 60_000); return () => clearInterval(timer); }, []);
+  const wanted = text.trim().toLocaleLowerCase();
+  const shown = rows.filter((row) => (filter === "all" || (filter === "direct" ? row.kind === "dm" : filter === "unread" ? row.unread > 0 : row.kind === "channel"))
+    && (!wanted || [row.title, row.preview ?? "", row.communityName].some((value) => value.toLocaleLowerCase().includes(wanted))));
   const chips = (["all", "direct", "unread", "community"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
-  const when = (at: string | null) => { if (!at) return null; const date = new Date(at); return format.dateTime(date, new Date().toDateString() === date.toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }); };
+  const when = (at: string | null) => {
+    if (!at || !clock) return null;
+    const date = new Date(at), stamp = inboxStamp(date, clock.now, clock.timeZone);
+    return stamp === "yesterday" ? t("yesterday") : format.dateTime(date, stamp);
+  };
   const startChat = () => { if (communities.length === 1) setSlug(communities[0].slug); else setPicking(true); };
-  return <div className="space-y-4">
+  const unreadRows = rows.filter((row) => row.unread > 0);
+  async function markAllRead() {
+    setReadFailed(false);
+    const done = await Promise.all(unreadRows.map((row) => fetch(harvestReadEndpoint(row), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ upTo: row.latestRev }) }).then((response) => response.ok, () => false)));
+    const marked = new Set(unreadRows.filter((_, index) => done[index]).map((row) => row.key));
+    setRows((current) => current.map((row) => marked.has(row.key) ? { ...row, unread: 0 } : row));
+    if (marked.size < unreadRows.length) setReadFailed(true);
+  }
+  const actions = [
+    { id: "new", label: t("newChat"), icon: Plus, onSelect: startChat, hidden: communities.length === 0 },
+    { id: "read", label: t("markAllRead"), icon: CheckCheck, onSelect: () => void markAllRead(), hidden: unreadRows.length === 0 },
+  ];
+  // The list screens' header (founder rule): the search stays pinned in the band under the title.
+  return <div className="space-y-4 [--phone-list-top:calc(env(safe-area-inset-top)+57px)]" data-phone-shell="list" data-unified-phone="">
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-        {communities.length > 0 && <PhoneRoundButton label={t("newChat")} data-list-add {...phoneListSlot("actions")} onClick={startChat}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("pageTitle")}</h1>
+      <div role="search" className="min-w-0" {...phoneListSlot("lead")}>
+          <InputGroup className="h-11 rounded-[12px]">
+            <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+            <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11 [&::-webkit-search-cancel-button]:hidden" />
+            {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="size-11" aria-label={t("clearSearch")} onClick={() => setText("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
+          </InputGroup>
       </div>
-      <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
+      {actions.some((action) => !action.hidden) && <div className="flex" {...phoneListSlot("actions")}><PhoneMoreSheet title={t("pageTitle")} actions={actions} className="flex" /></div>}
+      <div {...phoneListSlot("chips")} className="mb-0!"><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
-    {shown.length === 0 ? <EmptyState icon={MessageCircle} title={t(rows.length === 0 ? "empty" : "emptyFiltered")} description={rows.length === 0 ? t("emptyDescription") : undefined} />
-      : <ul aria-label={t("title")} className="flex flex-col">{shown.map((row) => {
-        const unread = row.unread > 0, title = row.title || t("formerMember"), time = when(row.at);
-        return <ChatListRow key={row.key} active={null} onSelect={() => router.push(harvestHref(row))} className="pe-0" buttonClassName="min-h-14 items-start gap-3 px-0 py-2"
-          nameClassName={unread ? "text-sm font-semibold" : "text-sm font-medium"} buttonProps={{ "data-testid": "chat-row", "data-kind": row.kind, "data-unread": unread }}
-          avatar={<Avatar className="mt-0.5 size-8" aria-hidden="true" data-avatar-tone={avatarTone(row.key)}><AvatarFallback className="bg-transparent text-xs text-foreground">{row.kind === "channel" ? <Hash className="size-4" aria-hidden="true" /> : memberInitials(title)}</AvatarFallback></Avatar>}
-          name={title.replace(/^#/, "")}
-          time={time && <time dateTime={row.at ?? undefined} className="text-muted-foreground shrink-0 text-xs tabular-nums">{time}</time>}
-          preview={<span className="text-muted-foreground line-clamp-2 min-w-0 flex-1 text-xs leading-snug">{row.preview ?? t(unread ? "channelUnread" : "channelIn", { count: row.unread, community: row.communityName })}</span>}
-          trailing={<span className="ms-auto flex shrink-0 items-center gap-1.5 self-start pt-0.5">
-            {unread ? <Badge variant="secondary" className="h-5 min-w-5 rounded-full border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-badge" aria-label={t("unreadCount", { count: row.unread })}>{row.unread}</Badge>
-              : <span className="text-muted-foreground text-xs" data-testid="row-caption">{t(row.kind === "dm" ? "direct" : "community")}</span>}
-          </span>} />;
-      })}</ul>}
+    {readFailed && <p role="alert" className="text-destructive text-sm">{t("markFailed")}</p>}
+    <HomeGroup id="connect-chats" title={t("title")} open={open} onOpenChange={setOpen} action={communities.length > 0 ? { label: t("newChat"), onClick: startChat } : undefined}>
+      {shown.length === 0 ? <EmptyState icon={MessageCircle} title={t(rows.length === 0 ? "empty" : "emptyFiltered")} description={rows.length === 0 ? t("emptyDescription") : undefined} />
+        : <ul aria-label={t("title")} className="flex flex-col divide-y divide-[var(--hv-row-line)]">{shown.map((row) => {
+          const unread = row.unread > 0, title = (row.title || t("formerMember")).replace(/^#/, ""), time = when(row.at), tone = avatarTone(row.key);
+          return <ChatListRow key={row.key} active={null} onSelect={() => router.push(harvestHref(row))} className="pe-0" buttonClassName="min-h-[65px] items-center gap-3 px-0 py-2"
+            nameClassName={unread ? "text-sm font-semibold" : "text-sm font-[550]"} buttonProps={{ "data-testid": "chat-row", "data-kind": row.kind, "data-unread": unread }}
+            avatar={<Avatar className="size-8" aria-hidden="true"><AvatarFallback className="text-xs font-semibold text-[var(--hv-avatar-fg)]" style={{ background: `var(--hv-avatar-${tone})` }}>{memberInitials(title)}</AvatarFallback></Avatar>}
+            name={title}
+            preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{row.preview ?? t(unread ? "channelUnread" : "channelIn", { count: row.unread, community: row.communityName })}</span>}
+            end={(unread || time) && <span>
+              {unread ? <Badge variant="secondary" className="h-5 rounded-[7px] border-0 bg-[color:var(--hv-filter-on)] px-2 text-xs font-medium tabular-nums text-[color:color-mix(in_srgb,var(--primary)_45%,var(--foreground))]" data-testid="unread-badge">{time ? <time dateTime={row.at ?? undefined}>{time}</time> : <span aria-hidden="true">{row.unread}</span>}<span className="sr-only">{t("unreadCount", { count: row.unread })}</span></Badge>
+                : <time dateTime={row.at ?? undefined} className="text-muted-foreground text-xs tabular-nums" data-testid="row-caption">{time}</time>}
+            </span>} />;
+        })}</ul>}
+    </HomeGroup>
 
     <PhoneSheet open={picking} onOpenChange={setPicking}>
       <PhoneSheetContent title={t("pickCommunity")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-connect-picker>

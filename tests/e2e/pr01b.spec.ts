@@ -76,7 +76,8 @@ async function capture(page: Page, name: string) {
 }
 async function surfaces(page: Page, palette: string) {
   const colors = await page.evaluate(() => {
-    const hex = (rgb: string) => "#" + rgb.match(/[\d.]+/g)!.slice(0, 3).map((value) => Number(value).toString(16).padStart(2, "0")).join("");
+    // A mixed theme colour (the desktop frame) computes to color(srgb r g b) with channels from 0 to 1.
+    const hex = (rgb: string) => "#" + rgb.match(/[\d.]+/g)!.slice(0, 3).map((value) => Math.round(Number(value) * (rgb.startsWith("color(srgb") ? 255 : 1)).toString(16).padStart(2, "0")).join("");
     const panel = getComputedStyle(document.querySelector('[data-slot="sidebar-inset"]')!);
     return {
       canvas: hex(getComputedStyle(document.querySelector('[data-slot="sidebar-wrapper"]')!).backgroundColor),
@@ -88,10 +89,17 @@ async function surfaces(page: Page, palette: string) {
     };
   });
   if (palette === "original-light") {
-    // Harvest Mobile Day: the page and sidebar are the light page colour, cards are white.
+    // Desktop frame (founder, 22 Dec 2026): the frame is the header colour, the sidebar lies on it without a box, the sheet is the page colour.
     expect(colors.panel).toBe(themeRegistry.original.light["--surface"]);
-    expect(colors.canvas).toBe(themeRegistry.original.light["--shell-canvas"]);
-    await expect(page.locator('[data-sidebar="sidebar"]').first()).toHaveCSS("background-color", "rgb(246, 247, 247)");
+    expect(await page.locator('[data-slot="sidebar-wrapper"]').evaluate((frame) => {
+      const probe = document.createElement("div");
+      probe.style.background = "var(--hv-header)";
+      frame.append(probe);
+      const header = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return getComputedStyle(frame).backgroundColor === header;
+    })).toBe(true);
+    await expect(page.locator('[data-sidebar="sidebar"]').first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   }
   expect(colors.cards.length).toBeGreaterThan(0);
   for (const card of colors.cards) {
@@ -159,17 +167,19 @@ async function shellMatrix(page: Page) {
   expect(await current.locator('[data-workspace-name]').evaluate((label) => label.scrollWidth > label.clientWidth)).toBe(true);
   await page.keyboard.press("Escape");
   await page.mouse.move(1000, 0);
-  const trigger = footer.locator('[data-sidebar="trigger"]');
+  // The sidebar is collapsed from the top bar only (founder, 22 Dec 2026).
+  const trigger = page.locator('[data-shell-header] [data-sidebar="trigger"]');
+  await expect(footer.locator('[data-sidebar="trigger"]')).toHaveCount(0);
   await expect(sidebar).toHaveAttribute("data-state", "expanded");
-  await expect(inset).toHaveCSS("border-radius", "14px");
-  for (const edge of ["top", "right", "bottom"]) await expect(inset).toHaveCSS(`margin-${edge}`, "8px");
-  await expect(inset).toHaveCSS("border-top-width", "1px");
-  await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeVisible();
+  // The desktop frame's sheet (founder, 22 Dec 2026).
+  await expect(inset).toHaveCSS("border-radius", "20px");
+  for (const edge of ["top", "right", "bottom"]) await expect(inset).toHaveCSS(`margin-${edge}`, "10px");
+  await expect(inset).toHaveCSS("border-top-width", "0px");
   await expect(trigger).toBeVisible();
   await expect(footer.getByRole("button", { name: /^Switch to/ })).toBeVisible();
   const logo = sidebar.locator('img');
   await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  await expect(sidebar.getByRole("link", { name: "Harvest", exact: true })).toBeVisible();
+  await expect(sidebar.locator("[data-ministry-header]")).toBeVisible();
   // Keyboard access to the relocated brand radio group.
   for (const [name, slug] of [["Original", "original"], ["Terracotta", "terracotta"]] as const) {
     await openAppearance(page);
@@ -181,7 +191,7 @@ async function shellMatrix(page: Page) {
   }
   for (const brand of ["original", "terracotta"] as const) for (const mode of ["light", "dark"] as const) {
     await theme(page, brand, mode);
-    await expect(sidebar.getByRole("link", { name: "Harvest", exact: true }).getByText("Harvest", { exact: true })).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
+    await expect(sidebar.locator("[data-ministry-header]")).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
     await expect(page.getByRole("heading", { name: /^People/ })).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
     shellSurfaces.push(await surfaces(page, `${brand}-${mode}`));
     await capture(page, `shell-expanded-${brand}-${mode}`);
@@ -201,7 +211,7 @@ async function shellMatrix(page: Page) {
     // The rail shows section icons (founder, 4 Dec 2026); People is the People section's icon, its pages open in a flyout.
     await expect(sidebar.getByRole("button", { name: railSection, exact: true })).toBeVisible();
     await expect(footer.getByRole("button", { name: "Account menu" })).toBeVisible();
-    await expect(sidebar.getByRole("button", { name: /^Switch ministry/ })).toHaveCount(0);
+    await expect(sidebar.getByRole("button", { name: /Switch ministry$/ })).toHaveCount(1);
     if (brand === "terracotta" && mode === "dark") {
       await footer.getByRole("button", { name: "Account menu" }).click();
       await expect(current).toBeVisible();
@@ -458,7 +468,9 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await expect(page.getByRole("link", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
   await page.goto(detail);
   await page.getByRole("button", { name: "Erase contact", exact: true }).click();
+  await expect(page.getByText("Messages stay on the social platform.", { exact: false })).toBeVisible();
   await capture(page, "contact-erasure-dialog-terracotta-dark");
+  await page.screenshot({ path: "audit-shots/contact-erasure-dialog.png" });
   await page.getByRole("button", { name: "Erase personal data", exact: true }).click();
   await expect(page).toHaveURL(`${origin}${base}`);
   await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();

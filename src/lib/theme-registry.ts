@@ -2700,7 +2700,7 @@ const phoneChromeCss = [
   `:root{${cssVars({ ...phoneChrome.light, ...homeHeroVars(true) })}}`,
   `:root[data-theme="dark"]{${cssVars({ ...phoneChrome.dark, ...homeHeroVars(false) })}}`,
   // Original dark on the phone shell only: the reference's neutral near-black surfaces (founder's navigation reference). Desktop and the other palettes are unchanged.
-  `@media (max-width: 1023.98px){:root[data-theme="dark"]:not([data-brand-theme]):has([data-unified-phone]),:root[data-theme="dark"][data-brand-theme="${DEFAULT_BRAND_THEME}"]:has([data-unified-phone]){${cssVars(originalPhoneDark)}}}`,
+  `@media (max-width: 1023.98px){:root[data-theme="dark"]:not([data-brand-theme]):has([data-unified-phone],.phone-header-curve),:root[data-theme="dark"][data-brand-theme="${DEFAULT_BRAND_THEME}"]:has([data-unified-phone],.phone-header-curve){${cssVars(originalPhoneDark)}}}`,
   ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => {
     const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"], "--hv-dock-shadow": phoneChrome.light["--hv-dock-shadow"] } : {};
     return `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars({ ...phoneChromeThemed, ...light })}}`;
