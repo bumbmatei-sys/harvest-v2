@@ -64,3 +64,12 @@ it("keeps a service and a saved order when their maker's account goes, without t
   const rows = await f.admin.query("select created_by from services where id=$1 union all select created_by from service_orders where id=$2", [id, order.id]);
   expect(rows.rows).toEqual([{ created_by: null }, { created_by: null }]);
 });
+
+it("still names a team that was archived on the part that has it", async () => {
+  const [role] = (await f.admin.query("insert into volunteer_roles (tenant_id, name) values ($1, 'Choir') returning id", [people.tenant])).rows;
+  const { id } = await createService(f.db, people.owner, people.tenant, { title: "With choir", startsAt: "2027-03-07T09:00:00.000Z", from: null });
+  await saveService(f.db, people.owner, people.tenant, id, { version: 1, title: "With choir", startsAt: "2027-03-07T09:00:00.000Z", arriveMinutes: 45,
+    parts: [{ kind: "song", title: "Anthem", minutes: 5, who: "", roleId: role.id, songKey: null, note: "", noteShared: false }] });
+  await f.admin.query("update volunteer_roles set archived = true where id = $1", [role.id]);
+  expect((await getService(f.db, people.owner, people.tenant, id)).roles).toContainEqual({ id: role.id, name: "Choir", archived: true });
+});

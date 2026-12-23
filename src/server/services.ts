@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, gte, inArray, lt, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lt, or, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, serviceOrders, serviceParts, services, volunteerRoles } from "../db/schema";
@@ -58,8 +58,10 @@ export type ServiceRecord = Awaited<ReturnType<typeof read>>;
 export function getService(db: Database, user: string, tenant: string, id: string) {
   return planning(db, user, tenant, async (tx, tenantId) => {
     const record = await read(tx, tenantId, uuid.parse(id));
-    const roles = await tx.select({ id: volunteerRoles.id, name: volunteerRoles.name }).from(volunteerRoles)
-      .where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.archived, false), sql`${volunteerRoles.campaignId} is null`)).orderBy(asc(volunteerRoles.name));
+    // Teams that can be chosen, and any a part already has even though it was archived since, so its name still shows.
+    const used = record.parts.map((part) => part.roleId).filter((role): role is string => role !== null);
+    const roles = await tx.select({ id: volunteerRoles.id, name: volunteerRoles.name, archived: volunteerRoles.archived }).from(volunteerRoles)
+      .where(and(eq(volunteerRoles.tenantId, tenantId), sql`${volunteerRoles.campaignId} is null`, used.length ? or(eq(volunteerRoles.archived, false), inArray(volunteerRoles.id, used)) : eq(volunteerRoles.archived, false))).orderBy(asc(volunteerRoles.name));
     return { service: record, roles };
   });
 }

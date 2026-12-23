@@ -18750,29 +18750,6 @@
     "hearing_support": "Hearing support",
     "parking": "Parking"
   },
-  "Builder": {
-    "back": "Back",
-    "preview": "Preview",
-    "drag": "Drag {label} to reorder",
-    "add": "Add",
-    "addNamed": "Add {name}",
-    "more": "Actions for {label}",
-    "needsAttention": "Needs attention",
-    "hidden": "Hidden",
-    "show": "Show",
-    "hide": "Hide",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
-    "remove": "Remove",
-    "removed": "Removed",
-    "moved": "Moved",
-    "hiddenDone": "Hidden",
-    "shownDone": "Shown",
-    "undo": "Undo",
-    "noMatch": "Nothing matches",
-    "ready": "Ready to publish",
-    "retry": "Try again"
-  },
   "Services": {
     "title": "Services",
     "new": "New service",
@@ -18840,6 +18817,11 @@
     "startsAt": "Starts {time}",
     "endsAt": "Ends {time}",
     "changedElsewhere": "Someone else changed this service.",
-    "reload": "Load their version"
+    "reload": "Load their version",
+    "leaveTitle": "Leave without saving?",
+    "leaveBody": "What you changed here will be lost.",
+    "stay": "Stay",
+    "leave": "Leave",
+    "archivedTeam": "{name} (archived)"
   }
 }
