@@ -29,8 +29,9 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
   const t = useTranslations("QuickCreate"), f = useTranslations("Fundraising"), giving = useTranslations("ManualGiving"), request = useRequest(), router = useRouter();
   const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]);
   const [person, setPerson] = useState<PickerItem | null>(preset ?? null), [agreed, setAgreed] = useState(false), [more, setMore] = useState(false);
-  // The currency starts as the newest gift's (as on the Gifts screen); the choice stays in view until that is known, or when there is no gift yet.
-  const [currency, setCurrency] = useState("USD"), [fromLast, setFromLast] = useState(false), chosen = useRef(false);
+  // The currency is the newest gift's (as on the Gifts screen). Until that is known the field is empty and nothing can be saved, so no other currency
+  // is ever shown first; a choice the person makes stays. With no gift yet it is USD; if the read fails, the person chooses.
+  const [currency, setCurrency] = useState(""), [fromLast, setFromLast] = useState(false), chosen = useRef(false);
   const [fund, setFund] = useState(""), [check, setCheck] = useState(false);
   // Which field is on top is settled by whether the project list had arrived when the person first typed there, so it never changes under their fingers.
   const [typedFund, setTypedFund] = useState(false), projectsOnTop = campaigns.length > 0 && !typedFund;
@@ -42,8 +43,9 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
     // The campaign picker is optional: a member without campaigns:read, or a failed read, simply names the fund by hand.
     void request<{ campaigns: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/campaigns`, { method: "GET" }).then((result) => { if (live && result.ok) setCampaigns(result.data.campaigns.map(({ id, name }) => ({ id, name }))); });
     void request<{ entries: { currency: string }[] }>(`/api/workspaces/${tenantId}/giving/gifts?limit=1`, { method: "GET" }).then((result) => {
-      const last = result.ok ? result.data.entries[0]?.currency : undefined;
-      if (live && last && !chosen.current) { setCurrency(last); setFromLast(true); }
+      if (!live || chosen.current || !result.ok) return;
+      const last = result.data.entries[0]?.currency;
+      setCurrency(last ?? "USD"); setFromLast(Boolean(last));
     });
     return () => { live = false; };
   }, [request, tenantId]);
@@ -71,10 +73,11 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
     notify.success(t("giftSaved")); onClose(); router.refresh();
   }
   const currencyField = <QuickField id="qg-currency" label={f("fields.currency")}><NativeSelect id="qg-currency" value={currency} className="w-full" onChange={(event) => { chosen.current = true; setCurrency(event.target.value); }}>
+    {!currency && <NativeSelectOption value="" disabled>{t("chooseCurrency")}</NativeSelectOption>}
     {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
   </NativeSelect></QuickField>;
-  return <QuickSheet long formId="gift" title={t("giftSheetTitle")} context={ministryName && t("giftContext", { name: ministryName })} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
-    <QuickField id="qg-amount" label={t("amountIn", { currency })}><Input id="qg-amount" name="amount" inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="!h-[70px] text-[29px] font-semibold" /></QuickField>
+  return <QuickSheet formId="gift" title={t("giftSheetTitle")} context={ministryName && t("giftContext", { name: ministryName })} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} submitDisabled={!currency} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+    <QuickField id="qg-amount" label={currency ? t("amountIn", { currency }) : f("fields.amount")}><Input id="qg-amount" name="amount" inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="!h-[70px] text-[29px] font-semibold" /></QuickField>
     {!fromLast && currencyField}
     <QuickField id="qg-donor" label={t("donor")}>
       <div className="flex h-12 items-center gap-2 rounded-[12px] border bg-[var(--hv-field)] px-3">

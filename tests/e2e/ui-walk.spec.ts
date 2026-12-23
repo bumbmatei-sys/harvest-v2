@@ -25,3 +25,40 @@ test("phone header names the page; drafts and requests say one thing once", asyn
   await expect(page.getByRole("heading", { name: "No drafts", level: 2 })).toBeVisible();
   await expect(page.locator("main").getByRole("link", { name: "New project" })).toHaveCount(1);
 });
+
+test("a new gift or expense never shows a currency before the ministry's own is known", async ({ page }) => {
+  test.setTimeout(400_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Euro Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/giving`;
+  expect((await page.request.post(`${api}/gifts`, { headers: { origin, "idempotency-key": "walk-gift" }, data: { amountCents: "2500", currency: "EUR", giftDate: "2026-11-21", fundName: "Missions", confirmed: true } })).ok()).toBe(true);
+  expect((await page.request.post(`${api}/ledger/expenses`, { headers: { origin, "idempotency-key": "walk-expense" }, data: { amountCents: "400", currency: "EUR", date: "2026-11-22", category: "Printing" } })).ok()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let release = () => {};
+  await page.route(/\/giving\/(gifts\?limit=1|ledger$)/, async (route) => { await new Promise<void>((done) => { release = done; }); await route.continue(); });
+  for (const [kind, save] of [["gift", "Record gift"], ["expense", "Add expense"]] as const) {
+    await page.goto(`/workspaces/${tenant}/home`);
+    const plus = page.locator("[data-phone-create]").filter({ visible: true }).first();
+    await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+    await plus.click();
+    await page.locator(`[data-create-kind="${kind}"]`).click();
+    const form = page.locator(`[data-quick-create="${kind}"]`);
+    await expect(form.getByLabel("Currency")).toHaveValue("");
+    await expect(form.getByRole("button", { name: save, exact: true })).toBeDisabled();
+    release();
+    await expect(kind === "gift" ? form.getByLabel("Amount · EUR") : form.getByLabel("Currency")).toBeVisible();
+    if (kind === "expense") await expect(form.getByLabel("Currency")).toHaveValue("EUR");
+    await expect(form.getByRole("button", { name: save, exact: true })).toBeEnabled();
+  }
+  // A choice made while the answer is still on its way stays.
+  await page.goto(`/workspaces/${tenant}/home`);
+  const plus = page.locator("[data-phone-create]").filter({ visible: true }).first();
+  await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  await plus.click();
+  await page.locator('[data-create-kind="expense"]').click();
+  const form = page.locator('[data-quick-create="expense"]');
+  await form.getByLabel("Currency").selectOption("GBP");
+  release();
+  await page.waitForTimeout(1500);
+  await expect(form.getByLabel("Currency")).toHaveValue("GBP");
+});

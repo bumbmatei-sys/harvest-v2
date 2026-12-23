@@ -48,7 +48,7 @@ export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClos
       return !first.ok && first.status === 409 ? create(withSuffix(address(v.name))) : first;
     }, steps, openEditor, v.name);
   }
-  return <QuickSheet long formId="community" title={t("communityTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} submitDisabled={state.blocked} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
+  return <QuickSheet formId="community" title={t("communityTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} submitDisabled={state.blocked} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
     secondary={state.draft || state.blocked ? null : <OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>
     <fieldset disabled={state.draft !== null} className="contents">
       <QuickField id="qc-name" label={t("name")}><Input id="qc-name" name="name" required maxLength={80} autoComplete="off" /></QuickField>

@@ -29,7 +29,7 @@ export function QuickProject({ tenantId, onClose }: { tenantId: string; onClose:
     if (!result.ok) return setError(result.error);
     notify.success(t("projectSaved")); onClose(); router.push(`/workspaces/${tenantId}/campaigns/${result.data.id}`);
   }
-  return <QuickSheet long formId="project" title={t("projectTitle")} submitLabel={t("createProject")} busyLabel={t("creating")} busy={busy} error={error} onClose={onClose} onSubmit={(data) => void submit(data)}
+  return <QuickSheet formId="project" title={t("projectTitle")} submitLabel={t("createProject")} busyLabel={t("creating")} busy={busy} error={error} onClose={onClose} onSubmit={(data) => void submit(data)}
     secondary={<Button asChild variant="ghost" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`} onClick={onClose}>{t("moreOptions")}</Link></Button>}>
     <QuickField id="qj-name" label={t("title")}><Input id="qj-name" name="name" required maxLength={200} autoComplete="off" /></QuickField>
     <QuickField id="qj-details" label={t("details")} optional={t("optional")}><Textarea id="qj-details" name="description" maxLength={5000} /></QuickField>

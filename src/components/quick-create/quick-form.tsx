@@ -7,21 +7,19 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useFormLayout } from "@/hooks/use-form-layout";
 
 /**
  * The quick-create sheet (navigation reference, `edit()`): the shared phone sheet with a title, the form's fields stacked, one full-width button in the reference's light variant (`.primary`: foreground fill, background ink, from the theme tokens) and the
  * error above it. Every quick-create form is this shell over its own fields and its own existing service call; nothing else is drawn here.
- * On desktop it is never a bottom sheet (founder, 22 Dec 2026): the shared dialog, or the right side sheet for the longer forms, with the same fields and validation.
+ * On desktop it is never a bottom sheet nor a side panel: the shared centred dialog, like Edit task, with the same fields and validation.
  */
-/** The new form look (founder's reference): small muted labels over soft grey 48px fields. Every short drawer uses it, with QuickField. */
-export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input]:rounded-[12px] [&_select]:rounded-[12px] [&_textarea]:rounded-[12px] [&_input]:bg-[var(--hv-field)] [&_select]:bg-[var(--hv-field)] [&_textarea]:bg-[var(--hv-field)] [&_textarea]:min-h-24";
+/** The new form look (founder's reference): small muted labels over soft grey 48px fields, the same grey in dark too. Every short drawer uses it, with QuickField. */
+export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input]:rounded-[12px] [&_select]:rounded-[12px] [&_textarea]:rounded-[12px] [&_input]:bg-[var(--hv-field)] [&_select]:bg-[var(--hv-field)] [&_textarea]:bg-[var(--hv-field)] dark:[&_input]:bg-[var(--hv-field)] dark:[&_select]:bg-[var(--hv-field)] dark:[&_textarea]:bg-[var(--hv-field)] [&_textarea]:min-h-24";
 
-export function QuickSheet({ long = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
-  /** A longer form: on desktop it opens at the right side instead of in the dialog. */ long?: boolean;
-  /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
+export function QuickSheet({ context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
+    /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
   /** Keeps the button off while the form still lacks something it needs (a Reminder waits for the signed-in person, so it is never saved unassigned). */ submitDisabled?: boolean;
   title: string; submitLabel: string; busyLabel: string; busy: boolean; error: string; onClose: () => void; onSubmit: (form: FormData) => void; children: React.ReactNode; formId: string;
 }) {
@@ -36,12 +34,6 @@ export function QuickSheet({ long = false, context, secondary, title, submitLabe
         <Button type="submit" size="lg" className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled}>{busy ? busyLabel : submitLabel}</Button>
         {secondary}
       </form>;
-  if (desktop && long) return <Sheet open onOpenChange={change}>
-    <SheetContent side="right" aria-describedby={undefined} className="w-full gap-2 overflow-y-auto sm:max-w-md" data-quick-create={formId}>
-      <SheetHeader className="pb-0"><SheetTitle>{title}</SheetTitle></SheetHeader>
-      <div className="px-4 pb-4">{body}</div>
-    </SheetContent>
-  </Sheet>;
   if (desktop) return <Dialog open onOpenChange={change}>
     <DialogContent aria-describedby={undefined} className="max-h-[90dvh] gap-3 overflow-y-auto sm:max-w-md" data-quick-create={formId}>
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>

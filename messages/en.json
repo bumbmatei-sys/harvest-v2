@@ -17989,6 +17989,7 @@
     "emptyFiltered": "Nothing here"
   },
   "QuickCreate": {
+    "chooseCurrency": "Choose",
     "documentTitle": "New document",
     "createDocument": "Create document",
     "documentKind": "Type",

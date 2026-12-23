@@ -51,7 +51,7 @@ export function QuickEvent({ tenantId, canLinkProject, onClose }: { tenantId: st
       return linked.ok ? { ok: true } : { ok: false, error: linked.error };
     } }] : [], openEditor, v.title);
   }
-  return <QuickSheet long formId="event" title={t("eventTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
+  return <QuickSheet formId="event" title={t("eventTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
     secondary={state.draft ? null : <OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>
     <fieldset disabled={state.draft !== null} className="contents">
       <QuickField id="qe-title" label={t("name")}><Input id="qe-title" name="title" required maxLength={120} autoComplete="off" /></QuickField>
