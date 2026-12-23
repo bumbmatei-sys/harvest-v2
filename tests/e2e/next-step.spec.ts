@@ -26,6 +26,12 @@ async function pictures(page: Page, name: string, widths = [390, 1440], focus?: 
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+/** The same page opened again at phone width: what picks a sheet over a dialog is decided as the page and the form open. */
+async function asPhone(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+}
+
 /** An open menu fails axe by design (focus stays outside it), so it is only pictured, light and dark. */
 async function shoot(page: Page, name: string, width: number) {
   for (const mode of ["light", "dark"] as const) {
@@ -78,7 +84,7 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await sheet.getByLabel("Email").fill("synthetic-helper@example.invalid");
   await pictures(page, "next-step-person-invite", [1440]);
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 390, height: 844 });
+  await asPhone(page);
   await page.locator("[data-record-more]").click();
   await page.getByRole("menuitem", { name: "Invite to serve" }).click();
   await expect(page.locator('[data-slot="phone-sheet"]')).toBeVisible();
@@ -89,7 +95,7 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await expect(sheet.locator("[data-invite-shared]")).toBeVisible();
   await sheet.getByRole("button", { name: "Done" }).click();
   await expect(sheet).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await asPhone(page);
   await page.locator("[data-record-more]").click();
   await expect(page.getByRole("menuitem", { name: "Invite to serve" })).toBeVisible();
   await shoot(page, "next-step-person-menu", 390);
@@ -111,10 +117,21 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
 
   // Project: a new event already belongs to it.
   await page.goto(`${root}/campaigns/${project}`);
+  await expect(menu).toBeVisible();
+  await pictures(page, "next-step-project", [1440]);
   await menu.click();
   await page.getByRole("menuitem", { name: "Add event" }).click();
   await expect(sheet.getByLabel("Project")).toHaveValue(project);
-  await pictures(page, "next-step-project-event", [390, 1440]);
+  await pictures(page, "next-step-project-event", [1440]);
+  await page.keyboard.press("Escape");
+  await asPhone(page);
+  await page.locator("[data-project-options]").click();
+  await page.locator('[data-project-next="addEvent"]').click();
+  await expect(sheet.getByLabel("Project")).toHaveValue(project);
+  await pictures(page, "next-step-project-event", [390]);
+  await page.goto(`${root}/campaigns/${project}`);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Add event" }).click();
   await sheet.getByLabel("Name").fill("Quay supper");
   await sheet.getByRole("button", { name: "Save draft" }).click();
   await expect.poll(async () => ((await (await page.request.get(`${api}/campaigns/${project}/events`)).json()) as { events: { title: string }[] }).events.map((found) => found.title)).toContain("Quay supper");
@@ -187,7 +204,7 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await expect(sheet).toContainText("Synthetic Donor");
   await pictures(page, "next-step-gift-thanks", [1440]);
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 390, height: 844 });
+  await asPhone(page);
   await menu.click();
   await page.getByRole("menuitem", { name: "Say thank you" }).click();
   await expect(page.locator('[data-slot="phone-sheet"]')).toBeVisible();

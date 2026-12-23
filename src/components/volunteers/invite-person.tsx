@@ -57,7 +57,7 @@ export function InvitePerson({ tenantId, contactId, person, email, link, pickPro
       {!SERVING_INVITATION_LIVE_DELIVERY && <><p className="text-sm text-muted-foreground">{t("shareNote")}</p>
         <div className="flex items-center gap-2"><Input readOnly aria-label={t("link")} value={link} onFocus={(event) => event.currentTarget.select()} /><CopyButton value={link} label={t("copyLink")} /></div></>}
     </div> : <>
-      {pickProject && choices && <QuickField id="serve-project" label={n("project")}><NativeSelect id="serve-project" className="w-full" value={chosenProject} onChange={(event) => setProject(event.target.value)}>
+      {pickProject && choices && projects.length > 0 && <QuickField id="serve-project" label={n("project")}><NativeSelect id="serve-project" className="w-full" value={chosenProject} onChange={(event) => setProject(event.target.value)}>
         <NativeSelectOption value={NEW}>{n("newProject")}</NativeSelectOption>{projects.map((row) => <NativeSelectOption key={row.id} value={row.id}>{row.name}</NativeSelectOption>)}
       </NativeSelect></QuickField>}
       {starting ? <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new?person=${contactId}`} prefetch={false}>{n("newProject")}</Link></Button> : <>

@@ -9,7 +9,7 @@ import { CalendarPlus, Clock, DollarSign, Ellipsis, FolderOpen, PiggyBank, Plus,
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { QuickEvent } from "@/components/quick-create/quick-event";
 import { QuickFundraiser } from "@/components/quick-create/quick-fundraiser";
 import { InvitePerson } from "@/components/volunteers/invite-person";
@@ -55,7 +55,7 @@ export function NextStep({ tenantId, actions, className, phone }: { tenantId: st
   if (!actions.length) return null;
   const menu = (trigger: React.ReactNode, listed: NextStepAction[], more?: React.ReactNode) => <DropdownMenu>
     <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-56" sheetTitle={t("button")}>{more ? <DropdownMenuLabel>{t("button")}</DropdownMenuLabel> : null}<NextStepItems actions={listed} onPick={setOpen} />{more ? <><DropdownMenuSeparator />{more}</> : null}</DropdownMenuContent>
+    <DropdownMenuContent align="end" className="w-56" sheetTitle={t("button")}><NextStepItems actions={listed} onPick={setOpen} />{more ? <><DropdownMenuSeparator />{more}</> : null}</DropdownMenuContent>
   </DropdownMenu>;
   return <>
     {menu(<Button type="button" variant="outline" className={cn("min-h-11", phone && "max-lg:hidden", className)} data-next-step=""><Plus aria-hidden="true" />{t("button")}</Button>, actions)}

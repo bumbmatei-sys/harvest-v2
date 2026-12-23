@@ -387,3 +387,13 @@ it("gives an accepted invitation the role on a project's team, and names the pro
   await changeCampaignTeam(f.db, owner, tenant, project, { action: "remove", department: "volunteers", userId: person.id });
   expect((await listCampaignTeam(f.db, owner, tenant, project)).people).toEqual([]);
 });
+
+it("never picks a project's archived team: the next first invitation makes a live one", async () => {
+  const projectId = (await createCampaign(f.db, owner, tenant, { name: "Synthetic archived team project", type: "conference" }, randomUUID())).id;
+  const first = (name: string, email: string) => inviteToServe(f.db, owner, tenant, { newTeam: { projectId, name }, email }, sender);
+  await first("Old crew", "serve-archived-a@example.invalid");
+  await f.admin.query("update volunteer_roles set archived=true where tenant_id=$1 and campaign_id=$2", [tenant, projectId]);
+  await first("New crew", "serve-archived-b@example.invalid");
+  const rows = (await f.admin.query("select name, archived from volunteer_roles where tenant_id=$1 and campaign_id=$2 order by name", [tenant, projectId])).rows;
+  expect(rows).toEqual([{ name: "New crew", archived: false }, { name: "Old crew", archived: true }]);
+});

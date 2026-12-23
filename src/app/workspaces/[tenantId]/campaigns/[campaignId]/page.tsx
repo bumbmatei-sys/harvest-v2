@@ -11,7 +11,6 @@ import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { getCampaignReport } from "@/server/campaign-report";
 import { CampaignReport } from "@/components/campaigns/campaign-report";
-import { NextStep } from "@/components/next-step/next-step";
 import type { NextStepAction } from "@/lib/next-step";
 import { eventsEnabled } from "@/server/events-mode";
 import { AccessError, can } from "@/server/permissions";
@@ -171,7 +170,6 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   ] : [];
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    {nextSteps.length > 0 && <div className="flex justify-end max-lg:hidden"><NextStep tenantId={tenantId} actions={nextSteps} /></div>}
     <ProjectOptions next={nextSteps} tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} canArchive={canArchive} archived={archived} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} pinned={await isHomePinned(getDb(), session.user.id, tenantId, "project", campaignId)} />
     <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={archived ? project("archived") : t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
       progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))}

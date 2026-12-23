@@ -10,7 +10,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { notify } from "@/lib/toast";
 import { useHomePin } from "@/components/home/use-home-pin";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
-import { NextStepForm } from "@/components/next-step/next-step";
+import { NextStep, NextStepForm } from "@/components/next-step/next-step";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import type { NextStepAction } from "@/lib/next-step";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
@@ -26,7 +26,7 @@ import { useRequest } from "@/hooks/use-request";
  * and time zone is refused with the server's message.
  */
 export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, backHref, pinned, next = [] }: {
-  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; canArchive: boolean; archived: boolean; teamEnabled: boolean; backHref: string; pinned: boolean; /** "Next step" entries, shown first on a phone. */ next?: NextStepAction[];
+  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; canArchive: boolean; archived: boolean; teamEnabled: boolean; backHref: string; pinned: boolean; /** "Next step" entries: a button beside ••• on a computer, first in the sheet on a phone. */ next?: NextStepAction[];
 }) {
   const n = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
   const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), request = useRequest(), router = useRouter();
@@ -52,7 +52,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
   if (desktop) {
     const fail = (message: string) => notify.error(message);
     return <>
-      <ShellHeaderPortal><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="ms-auto size-9 rounded-full" aria-label={t("options")} data-project-options=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+      <ShellHeaderPortal><div className="ms-auto flex items-center gap-2"><NextStep tenantId={tenantId} actions={next} className="h-9 min-h-9" /><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" aria-label={t("options")} data-project-options=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56" data-project-menu="">
           {canChangeStatus && <><DropdownMenuLabel>{t("changeStatus")}</DropdownMenuLabel>
             {(["draft", "active"] as const).map((value) => <DropdownMenuItem key={value} disabled={busy} onSelect={() => void choose(value, fail)}><Check aria-hidden="true" className={value === status ? undefined : "invisible"} />{c(`statuses.${value}`)}</DropdownMenuItem>)}
@@ -63,7 +63,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
             ? <DropdownMenuItem disabled={busy} onSelect={() => void setArchived(false, fail)}><ArchiveRestore aria-hidden="true" />{t("restore")}</DropdownMenuItem>
             : <DropdownMenuItem onSelect={() => setConfirming(true)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>)}
           <DropdownMenuItem asChild><Link href={backHref}><ArrowLeft aria-hidden="true" />{t("backToProjects")}</Link></DropdownMenuItem>
-        </DropdownMenuContent></DropdownMenu></ShellHeaderPortal>
+        </DropdownMenuContent></DropdownMenu></div></ShellHeaderPortal>
       <ConfirmDialog tone="neutral" open={confirming} onOpenChange={setConfirming} title={t("archive")} description={t("archiveConsequence")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
         onConfirm={async () => { let failure = ""; await setArchived(true, (message) => { failure = message; }); return failure || undefined; }} />
     </>;

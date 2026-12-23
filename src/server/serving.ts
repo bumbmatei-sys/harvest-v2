@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { ServingChoices } from "../lib/serving-teams";
 import type { Database, Transaction } from "../db/client";
+import { departmentKeys } from "../lib/campaign-wizard";
 import { users, volunteerInvitations, volunteerRoles, volunteerSlots, workspaceMembers, campaigns } from "../db/schema";
 import { message } from "../i18n/messages";
 import { runtimeEnv } from "../lib/env";
@@ -89,9 +90,14 @@ async function send(db: Database, mail: { email: string; token: string } | null,
 async function firstTeam(tx: Transaction, tenantId: string, actor: string, team: { projectId: string; name: string }) {
   const [project] = await tx.select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, team.projectId), isNull(campaigns.archivedAt)));
   if (!project) throw missing();
-  const [existing] = await tx.select({ id: volunteerRoles.id }).from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.campaignId, project.id), eq(volunteerRoles.department, "volunteers")));
+  // An archived team is never picked: the live volunteers team is used, else a new one takes the first area the project has no team in (archived ones keep theirs).
+  const roles = await tx.select({ id: volunteerRoles.id, department: volunteerRoles.department, archived: volunteerRoles.archived }).from(volunteerRoles)
+    .where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.campaignId, project.id)));
+  const existing = roles.find((role) => role.department === "volunteers" && !role.archived);
   if (existing) return existing.id;
-  const [made] = await tx.insert(volunteerRoles).values({ tenantId, campaignId: project.id, department: "volunteers", name: team.name }).returning({ id: volunteerRoles.id });
+  const department = (["volunteers", ...departmentKeys] as const).find((key) => !roles.some((role) => role.department === key));
+  if (!department) throw missing();
+  const [made] = await tx.insert(volunteerRoles).values({ tenantId, campaignId: project.id, department, name: team.name }).returning({ id: volunteerRoles.id });
   await audit(tx, tenantId, actor, "volunteers.role", made.id);
   return made.id;
 }

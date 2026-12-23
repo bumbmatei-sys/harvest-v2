@@ -7,7 +7,7 @@ import { Ban, Copy, Ellipsis, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
-import { NextStep, NextStepForm } from "@/components/next-step/next-step";
+import { NextStep, NextStepItems, NextStepForm } from "@/components/next-step/next-step";
 import type { NextStepAction } from "@/lib/next-step";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -48,7 +48,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   /** Duplicate only: the join link carried over from the original, named above the form so it is noticed (it sits on a later step). */ copiedJoinLink?: string;
 }) {
   const t = useTranslations("Events"), format = useFormatter(), request = useCrmRequest(), router = useRouter(), hosted = useEditorHosted();
-  const next = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
+  const [stepping, setStepping] = useState<NextStepAction | null>(null);
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<EventStep>("details"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [touched, setTouched] = useState(false), [confirmCancel, setConfirmCancel] = useState(false), [coverBusy, setCoverBusy] = useState(false);
@@ -114,9 +114,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("eventActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52" sheetTitle={t("eventActions")}>
         {rosterHref && <DropdownMenuItem asChild className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("attendees")}</Link></DropdownMenuItem>}
-        {data && nextSteps.map((action) => "href" in action
-          ? <DropdownMenuItem key={action.label} asChild className="min-h-11"><Link href={action.href} prefetch={false}>{next(`actions.${action.label}`)}</Link></DropdownMenuItem>
-          : <DropdownMenuItem key={action.label} className="min-h-11" onSelect={() => setStepping(action)}>{next(`actions.${action.label}`)}</DropdownMenuItem>)}
+        {data && <NextStepItems actions={nextSteps} onPick={setStepping} />}
         {data && <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></DropdownMenuItem>}
         {data && !cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => setConfirmCancel(true)}><Ban aria-hidden="true" />{t("cancelEvent")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
