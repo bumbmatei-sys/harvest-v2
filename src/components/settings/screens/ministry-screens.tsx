@@ -57,7 +57,7 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
   const handle = useHandle(ministry), [preview, setPreview] = useState(false), [name, setName] = useState(ministry.name), [audience, setAudience] = useState(ministry.audience), [problem, setProblem] = useState<string | null>(null);
   const send = async (path: string, body: object) => {
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
     if (response.status === 401) { router.replace("/sign-in"); return true; }
     if (response.ok) router.refresh();
     return response.ok;
@@ -116,7 +116,7 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
   const t = useTranslations("SettingsScreens.ministry"), router = useRouter();
   const [zone, setZone] = useState(ministry.timeZone ?? "UTC");
   const zoneSave = useSettingsAutosave<string>(async (value) => {
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/time-zone`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone: value }) });
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/time-zone`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone: value }), keepalive: true });
     if (response.status === 401) { router.replace("/sign-in"); return true; }
     if (response.ok) router.refresh();
     return response.ok;
@@ -219,7 +219,7 @@ export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: 
       <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>
       <p className="st-note" style={{ marginTop: -12 }}>{t("gatheringsNote")}</p>
       {ministry.role === "owner" && <SettingsList groups={[{ id: "map", label: pinText("section"), rows: [{ id: "pin", kind: "open", icon: MapPin, label: pinText("row"), value: pinText(pinState(current)), onSelect: () => setPinning(true) }] }]} />}
-      {pinning && <LazyPinPicker name={current.name} value={current.latitude === null || current.longitude === null ? null : { latitude: current.latitude, longitude: current.longitude }}
+      {pinning && <LazyPinPicker name={current.name} address={current} value={current.latitude === null || current.longitude === null ? null : { latitude: current.latitude, longitude: current.longitude }}
         onClose={() => setPinning(false)} onSave={(pin) => { patch(pinChange(pin)); setPinning(false); page.flush(); }} />}
       <SettingsList groups={[{ id: "listing", label: t("listing"), rows: [{ id: "public", kind: "switch", icon: Eye, label: t("showOnPage"), detail: t("showOnPageDetail"), checked: current.visibility === "public", onCheckedChange: (on) => { patch({ visibility: on ? "public" : "staff" }); page.flush(); } }] }]} />
       <div className="st-stack">
@@ -253,7 +253,7 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
   const t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
   const [preview, setPreview] = useState(false), [bio, setBio] = useState<Bio | "error" | null>(ministry.linkInBio ? null : "error"), [handle, setHandle] = useState(""), [check, setCheck] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean } | null>(null);
-  const endpoint = `/api/workspaces/${ministry.tenantId}/link-in-bio`, bioRef = useRef<Bio | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const endpoint = `/api/workspaces/${ministry.tenantId}/link-in-bio`, bioRef = useRef<Bio | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), typedRef = useRef("");
   useEffect(() => {
     if (!ministry.linkInBio) return;
     let cancelled = false;
@@ -263,7 +263,7 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
   const handleSave = useSettingsAutosave<string>(async (value) => {
     const current = bioRef.current;
     if (!current) return false;
-    const result = await request<Bio>(endpoint, { method: "PUT", body: { version: current.version, handle: value, definition: current.draft } });
+    const result = await request<Bio>(endpoint, { method: "PUT", body: { version: current.version, handle: value, definition: current.draft }, keepalive: true });
     if (!result.ok) return false;
     bioRef.current = result.data; setBio(result.data);
     return true;
@@ -273,17 +273,20 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
   const { draft, conflict } = page.state, locked = bio !== "error" && bioHandleLocked(bio);
   function typed(value: string) {
     const next = value.toLowerCase().trim();
-    setHandle(next);
+    setHandle(next); typedRef.current = next;
     if (timer.current) clearTimeout(timer.current);
     const local = handleProblem(next);
-    if (local) { setCheck({ value: next, problem: local, checking: false }); return; }
-    if (bio !== null && bio !== "error" && next === bio.handle) { setCheck(null); return; }
+    if (local) { handleSave.cancel(); setCheck({ value: next, problem: local, checking: false }); return; }
+    if (bio !== null && bio !== "error" && next === bio.handle) { handleSave.cancel(); setCheck(null); return; }
+    // Waiting from the first keystroke, so leaving before the check answers still sends it (the server refuses a taken one).
+    handleSave.schedule(next);
     timer.current = setTimeout(async () => {
       setCheck({ value: next, problem: null, checking: true });
       const result = await request<{ problem: HandleProblem | "taken" | null }>(`${endpoint}/handle?handle=${encodeURIComponent(next)}`, { method: "GET" });
+      if (typedRef.current !== next) return;
       const found = result.ok ? result.data.problem : null;
       setCheck({ value: next, problem: found, checking: false });
-      if (!found) handleSave.schedule(next);
+      if (found) handleSave.cancel(); else handleSave.flush();
     }, 350);
   }
   const shown = check?.value === handle ? check : null, address = `${bio !== "error" ? bio.publicOrigin : ""}${bioPath(handle)}`;

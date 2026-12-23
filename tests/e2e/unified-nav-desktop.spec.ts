@@ -27,7 +27,7 @@ async function settled(page: Page) { await expect(page.locator("[data-hydrated=t
 async function expectScreen(page: Page) {
   await settled(page);
   await expect(page.locator("main#main-content")).toBeVisible();
-  await expect(page.getByText(/This page could not be found|Application error|Something went wrong/i)).toHaveCount(0);
+  await expect(page.getByText(/This page could not be found|Page not found|Couldn’t load this page|Application error|Something went wrong/i)).toHaveCount(0);
 }
 const destinations = ["Home", "Connect", "Inbox", "Publish", "Manage"];
 
@@ -109,7 +109,7 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   await expectScreen(page);
   const title = pageMenuTrigger(page);
   await expect(title).toHaveText("People");
-  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience"]);
+  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Ministers", "Imports", "Audience"]);
   await expect(await tabItem(page, "People")).toHaveAttribute("aria-current", "page");
   await closePageMenu(page);
   await openTab(page, "Organizations");

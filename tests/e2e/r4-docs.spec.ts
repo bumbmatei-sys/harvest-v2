@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -69,23 +70,58 @@ test("Docs on unified phones: flat ItemGroup rows, folders, chips, search, and M
   await expect(main.locator("[data-phone-count]")).toContainText("2");
 
   const chips = main.locator("[data-phone-slot='chips']");
-  await expect(chips.getByRole("button")).toHaveText(["All", "Starred", "Archived", "Trash"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Created by me", "Shared with me", "Private"]);
 
   await audit(page, "docs");
+  await expectToolScreen(page, "Docs");
 
-  // Star one doc and verify it shows under the Starred chip.
-  await main.getByRole("button", { name: /Sunday Order/i }).filter({ hasText: /^$/ }).first().click();
-  await chips.getByRole("button", { name: "Starred" }).click();
+  // Rows end in a chevron; the star is in the row's actions (a long press, or this keyboard button). Archived and Trash are ••• filters.
+  await main.getByRole("button", { name: "Actions for Sunday Order" }).press("Enter");
+  await page.locator("[data-row-options-sheet]").getByRole("button", { name: "Star Sunday Order" }).click();
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Filter: Starred" }).click();
   await expect(page).toHaveURL(/favorites=1/);
   await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(1);
   await expect(main.locator("[data-docs-unified-rows]")).toContainText("Sunday Order");
-
-  // Return to All and verify More sheet opens with sort options.
+  await chips.getByTestId("tool-filter").click();
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
+  // Whose docs: both are this person's, private until shared with the ministry, and none is someone else's.
+  await chips.getByRole("button", { name: "Created by me" }).click();
+  await expect(page).toHaveURL(/scope=mine/);
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
+  await chips.getByRole("button", { name: "Shared with me" }).click();
+  await expect(page).toHaveURL(/scope=shared/);
+  await expect(main.locator("[data-docs-unified-rows]")).toHaveCount(0);
   await chips.getByRole("button", { name: "All" }).click();
   await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
   await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Filter: Trash" }).click();
+  await expect(page).toHaveURL(/status=trash/);
+  await chips.getByTestId("tool-filter").click();
+  // A trashed doc opens nothing, so its row opens its actions on a tap (it ends in •••), and Restore brings it back.
+  await main.getByRole("button", { name: "Actions for Sunday Order" }).press("Enter");
+  await page.locator("[data-row-options-sheet]").getByRole("button", { name: "Move to trash" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Move to trash" }).click();
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(1);
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Filter: Trash" }).click();
+  await expect(page).toHaveURL(/status=trash/);
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(1);
+  await main.locator("[data-docs-unified-rows] [data-doc-row]").click();
+  await page.locator("[data-row-options-sheet]").getByRole("button", { name: "Restore" }).click();
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(0);
+  await chips.getByTestId("tool-filter").click();
+  await expect(main.locator("[data-docs-unified-rows] [data-doc-row]")).toHaveCount(2);
+
+  // The ••• sheet still holds the sort options.
+  await main.locator("[data-phone-more]").click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  // No bell in the header: notifications are a row in ••• (with a count only when something is unread).
+  await expect(main.locator("[data-list-actions] svg.lucide-bell")).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Notifications", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Notifications" })).toContainText("No notifications");
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Search narrows the list.
   const search = main.locator("[data-phone-slot='lead'] input[type='search']");

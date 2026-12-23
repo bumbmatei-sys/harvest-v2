@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { unifiedNavOn } from "./helpers/unified-nav";
@@ -10,16 +11,27 @@ test("desktop: Ctrl+K and Enter, and the switcher, ask before unsaved typing is 
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  const form = `/workspaces/${tenant}/church-profile`;
+  // A campaign landing page's editor: typed words held until saved, inside the normal sidebar.
+  const made = async (path: string, data: object, extra: Record<string, string> = {}) => {
+    const response = await page.request.post(path, { headers: { origin, ...extra }, data });
+    expect(response.status(), await response.text()).toBe(201);
+    return (await response.json()).id as string;
+  };
+  const campaign = await made(`/api/workspaces/${tenant}/campaigns`, { name: "Welcome Evening", type: "conference" }, { "Idempotency-Key": randomUUID() });
+  const root = `/workspaces/${tenant}/campaigns/${campaign}/connect`;
+  const version = await made(`/api${root}/forms`, { name: "Synthetic invitation preset", notice: "Synthetic test notice only", retentionDays: 1, purposes: ["newsletter", "outreach_follow_up", "account_communications"], definition: { kind: "connect-intake-v2", syntheticOnly: true, preferredName: true, followUpChannel: "email" } });
+  const link = await made(`/api${root}/links`, { label: "Screen A", formVersionId: version });
+  const form = `${root}/${link}/landing`;
   await page.goto(form);
-  const description = page.getByLabel("Description", { exact: true }), question = page.getByRole("alertdialog");
+  const description = page.getByLabel("Welcome heading (optional)", { exact: true }), question = page.getByRole("alertdialog");
   const dirty = async () => {
     await expect(description).toBeVisible();
-    // The field is drawn before the page is interactive, so a fill can be lost: repeat it until the save bar shows.
+    // The field is drawn before the page is interactive, so a fill can be lost: repeat it until the page asks before closing.
     await expect(async () => {
+      await description.fill("");
       await description.fill("Typed and not saved");
-      await expect(page.getByRole("button", { name: "Discard" })).toBeVisible({ timeout: 2_000 });
-    }).toPass();
+      expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
+    }).toPass({ timeout: 30_000 });
   };
   const search = async () => {
     await page.keyboard.press("Control+k");
@@ -32,9 +44,9 @@ test("desktop: Ctrl+K and Enter, and the switcher, ask before unsaved typing is 
   await dirty();
   await search();
   await expect(question).toBeVisible();
-  await question.getByRole("button", { name: "Stay" }).click();
+  await question.getByRole("button", { name: /^(Stay|Keep editing)$/ }).click();
   await expect(question).toBeHidden();
-  await expect(page).toHaveURL(new RegExp("/church-profile$"));
+  await expect(page).toHaveURL(new RegExp("/landing$"));
   await expect(description).toHaveValue("Typed and not saved");
 
   // The switcher's "All ministries" from the keyboard.
@@ -43,11 +55,11 @@ test("desktop: Ctrl+K and Enter, and the switcher, ask before unsaved typing is 
   await page.getByRole("menuitem", { name: "All ministries" }).focus();
   await page.keyboard.press("Enter");
   await expect(question).toBeVisible();
-  await question.getByRole("button", { name: "Stay" }).click();
+  await question.getByRole("button", { name: /^(Stay|Keep editing)$/ }).click();
   await expect(description).toHaveValue("Typed and not saved");
 
   await search();
   await expect(question).toBeVisible();
-  await question.getByRole("button", { name: "Leave" }).click();
-  await expect(page).not.toHaveURL(new RegExp("/church-profile$"));
+  await question.getByRole("button", { name: /^Leave/ }).click();
+  await expect(page).not.toHaveURL(new RegExp("/landing$"));
 });

@@ -1,11 +1,11 @@
 "use client";
+import { ChipRow } from "@/components/discover/discover-chips";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { sourceKinds, sourceMatches, sourceRoutes, sourceRule, type SourceKind, type SourceRule } from "@/lib/crm-fields";
 import type { SourceOptions } from "@/server/crm-sources";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -82,8 +82,7 @@ export function SourceRuleEditor({ initial, resume, onChange, options, error: lo
   return <form className="space-y-3 p-3" onSubmit={(event) => { event.preventDefault(); stage(); }}>
     <div className="flex items-center gap-1.5"><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("chooseAnotherField")} onClick={onBack}><ArrowLeft aria-hidden="true" /></Button><p className="truncate text-sm font-medium">{t("sourceFilters.rule")}</p></div>
     <fieldset className="space-y-1.5"><legend className="mb-1.5 text-xs font-medium">{t("sourceFilters.mode")}</legend>
-      <ButtonGroup className="w-full">{(["include", "exclude"] as const).map((mode) => <Button key={mode} type="button" variant={rule.mode === mode ? "default" : "outline"} aria-pressed={rule.mode === mode}
-        className="h-11 flex-1 lg:h-9" onClick={() => update({ mode })}>{label(mode)}</Button>)}</ButtonGroup>
+      <ChipRow label={t("sourceFilters.mode")} labelHidden className="mx-0 px-0" chips={(["include", "exclude"] as const).map((mode) => ({ id: mode, label: label(mode), active: rule.mode === mode, onSelect: () => update({ mode }) }))} />
     </fieldset>
     {!unknown && <Field className="gap-1.5"><FieldLabel htmlFor={`${id}-match`} className="text-xs">{t("sourceFilters.match")}</FieldLabel>
       <NativeSelect id={`${id}-match`} value={rule.match} onChange={(event) => update({ match: event.target.value as SourceRule["match"] })} className="h-11 w-full lg:h-9">

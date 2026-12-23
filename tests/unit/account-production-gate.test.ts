@@ -33,6 +33,7 @@ const open: Record<string, string> = {
   "src/app/api/account/onboarding/route.ts": "the account's first set-up",
   "src/app/api/account/photo/[userId]/route.ts": "profile photos",
   "src/app/api/account/photo/route.ts": "profile photo",
+  "src/app/api/account/places/route.ts": "a town from the built-in list, for the ministry's map pin screen; no personal data",
   "src/app/api/account/profile/route.ts": "the person's profile",
 };
 

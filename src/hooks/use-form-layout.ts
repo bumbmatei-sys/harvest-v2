@@ -2,11 +2,11 @@
 import { useState } from "react";
 
 /**
- * Whether a form that is a drawer on phones and a dialog or side sheet on desktop takes the phone layout. The choice is made when the form opens and held
- * until it closes: switching containers would mount the form again and lose the typed text (an iPad turned while typing crosses 1024px).
+ * The layout a form opened in, kept until it closes. A form that is a drawer below 1024px and a dialog above it must not switch while it is open
+ * (a tablet turned over): the fields would be built again and what was typed would be gone. `open` is the form's open state, `compact` the layout now.
  */
 export function useFormLayout(open: boolean, compact: boolean) {
-  const [held, setHeld] = useState({ open, compact });
-  if (held.open !== open) { setHeld({ open, compact }); return compact; }
-  return open ? held.compact : compact;
+  const [held, setHeld] = useState(compact);
+  if (!open && held !== compact) setHeld(compact);
+  return open ? held : compact;
 }

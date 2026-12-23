@@ -36,7 +36,7 @@ const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fiel
  * ministry's locations, each field with who sees it (Public, Members, Staff). One save writes the whole page with its version; a page changed
  * elsewhere is never overwritten (Reload). Only an owner may make a contact email or phone public (the server's rule).
  */
-export function MinistryPageEditor({ tenantId, initial, owner }: { tenantId: string; initial: MinistryPageRead; owner: boolean }) {
+export function MinistryPageEditor({ tenantId, initial, owner, directory }: { tenantId: string; initial: MinistryPageRead; owner: boolean; directory?: React.ReactNode }) {
   const t = useTranslations("MinistryPage"), shell = useTranslations("ComponentsAppShell"), request = useRequest();
   const endpoint = `/api/workspaces/${tenantId}/profile`;
   const [read, setRead] = useState(initial);
@@ -119,11 +119,11 @@ export function MinistryPageEditor({ tenantId, initial, owner }: { tenantId: str
 
     {/* Page: published on or off (the switch-card1 row of ListInDiscover). On a phone the row ends with the round Preview and More buttons (the top
         bar keeps its section pills); More holds Published and Discard. */}
-    <Card className="py-3 lg:py-4" data-ministry-section="page"><CardContent className="flex items-center gap-3 px-4 lg:px-6">
+    <Card className="py-3 lg:py-4" data-ministry-section="page"><CardContent className="flex items-center gap-3 px-4 max-[359px]:gap-2 max-[359px]:px-3 lg:px-6">
       <label htmlFor="ministry-published" className="min-w-0 flex-1 text-base font-medium">{t("published.label")}</label>
       {/* A 44px tap area on a phone (an invisible extension around the switch). */}
       <Switch id="ministry-published" className="relative shrink-0 max-lg:after:absolute max-lg:after:-inset-[13px]" checked={draft.published} onCheckedChange={(published) => setDraft((d) => ({ ...d, published }))} />
-      <div className="ms-2 flex shrink-0 items-center gap-2 lg:hidden" data-ministry-phone-actions="">
+      <div className="ms-2 flex shrink-0 items-center gap-2 max-[359px]:ms-0 lg:hidden" data-ministry-phone-actions="">
         <PhoneRoundButton label={t("preview.open")} onClick={() => setPreview(true)}><Eye aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
@@ -132,6 +132,8 @@ export function MinistryPageEditor({ tenantId, initial, owner }: { tenantId: str
           </DropdownMenuContent></DropdownMenu>
       </div>
     </CardContent></Card>
+
+    {directory}
 
     {section(t("sections.identity"), <>
       <div data-ministry-images="">

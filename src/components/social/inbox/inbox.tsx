@@ -1,8 +1,9 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/dashboard/(auth)/apps/mail/components/mail.tsx (three panes, one pane at a time on phones); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useThreadAddress } from "@/hooks/use-thread-address";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowLeft, MessagesSquare, Settings2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
   const { listOpen, toggleList, toggleRef } = useCollapsibleList();
   const mobile = useIsMobile();
   const api = useMemo(() => inboxApi(tenantId), [tenantId]);
-  const router = useRouter(), pathname = usePathname(), params = useSearchParams(), selected = params.get("item");
+  const pathname = usePathname(), params = useSearchParams(), selected = params.get("item");
   const [filters, setFilters] = useState<Filters>(defaultFilters), [search, setSearch] = useState("");
   const [list, setList] = useState<ListView>(emptyList), [sidebar, setSidebar] = useState<SidebarView>({ status: "loading", data: null });
   const [harvestRows, setHarvestRows] = useState<HarvestRow[] | null>(harvest), [harvestOnly, setHarvestOnly] = useState(false);
@@ -113,12 +114,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); window.removeEventListener("online", tick); };
   }, [loadSidebar]);
 
-  const go = useCallback((next: Record<string, string | null>) => {
-    const query = new URLSearchParams(params.toString());
-    for (const [key, value] of Object.entries(next)) { if (value) query.set(key, value); else query.delete(key); }
-    const text = query.toString();
-    router.replace(text ? `${pathname}?${text}` : pathname, { scroll: false });
-  }, [params, pathname, router]);
+  const go = useThreadAddress("item");
   const onChanged = useCallback((id: string, version: number, fields: Partial<InboxItem>) => {
     setList((current) => ({ ...current, items: patchItem(current.items, id, version, fields) }));
     void loadSidebar();

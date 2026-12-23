@@ -30,7 +30,7 @@ export function PhoneSlots({ rows, onChange }: { rows: readonly SlotRow[]; onCha
             <ToggleGroup type="multiple" variant="outline" value={row.days.map(String)} aria-label={t("days", { time: row.time })}
               onValueChange={(value) => patch(index, { days: weekOrder.filter((day) => value.includes(String(day))) })} className="grid w-full grid-cols-7">
               {weekOrder.map((day) => (
-                <ToggleGroupItem key={day} value={String(day)} aria-label={dayName(day, "long")} className="h-11 min-w-0 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+                <ToggleGroupItem key={day} value={String(day)} aria-label={dayName(day, "long")} className="h-11 min-w-0">
                   <span aria-hidden="true">{dayName(day, "narrow")}</span>
                 </ToggleGroupItem>
               ))}

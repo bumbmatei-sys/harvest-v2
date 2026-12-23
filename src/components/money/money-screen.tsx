@@ -58,8 +58,9 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     const target = opener.current?.isConnected && opener.current !== document.body ? opener.current : transactionsHeading.current ?? mainRef.current;
     target?.focus();
   };
-  // The + in the top row (and the create intent "expense") opens a small sheet: Record gift first, Record expense second. The shell's floating + is hidden here (moneyStyles).
-  useCreateIntent("expense", () => setSheet({ kind: "record" }), canExport);
+  // The + in the top row opens a small sheet: Record gift first, Record expense second. Create's "Expense" row asks for the expense form itself (the sheet, with
+  // its "new project" line, only where nothing can be recorded yet). The shell's floating + is hidden here (moneyStyles).
+  useCreateIntent("expense", () => setSheet(data.view.manage && data.transactions !== null && data.view.currency !== null ? { kind: "expense" } : { kind: "record" }), canExport);
   const { view, transactions } = data, currency = view.currency, manage = view.manage && transactions !== null;
   const project = projects.find((entry) => entry.id === projectId) ?? projects[0];
   const money = (cents: string) => wholeMoney(cents, currency, locale);
@@ -91,6 +92,12 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
   const categories = shownCategories(view.categories);
   const lineOf = new Map(view.lines.map((line) => [line.category, line]));
 
+  // While a save runs the sheet cannot be dismissed.
+  const [saving, setSaving] = useState(false);
+  async function track(save: Promise<FormResult>) {
+    setSaving(true);
+    try { return await save; } finally { setSaving(false); }
+  }
   async function recordGift(value: { amountCents: string; name: string; kind: string; date: string; key: string }): Promise<FormResult> {
     const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` },
       body: { amountCents: value.amountCents, giftDate: value.date, supporterName: value.name || undefined, methodLabel: t(`methods.${value.kind}`), currency: view.currency, campaignId: projectId, confirmed: true } });
@@ -136,7 +143,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     <main>
       <Tabs value={tab} onValueChange={(value) => changeTab(value as "finance" | "budget")} className="gap-0">
         <div className="mb-4 flex items-center gap-2 max-lg:hidden">
-          <TabsList variant="line" aria-label={t("tabs")} className="justify-start">
+          <TabsList aria-label={t("tabs")} className="justify-start">
             {(["finance", "budget"] as const).map((value) => <TabsTrigger key={value} value={value}>{t(`title.${value}`)}</TabsTrigger>)}
           </TabsList>
         </div>
@@ -209,17 +216,17 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
       </Tabs>
     </main>
 
-    {sheet && <MoneySheet open onCloseAutoFocus={returnFocus} onOpenChange={(open) => { if (!open) setSheet(null); }} title={sheetTitle} backLabel={sheet.kind === "detail" ? t("detail.back") : undefined}>
-      {sheet.kind === "gift" && <MoneyForm mode="gift" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} onSubmit={recordGift} />}
+    {sheet && <MoneySheet busy={saving} open onCloseAutoFocus={returnFocus} onOpenChange={(open) => { if (!open) setSheet(null); }} title={sheetTitle} backLabel={sheet.kind === "detail" ? t("detail.back") : undefined}>
+      {sheet.kind === "gift" && <MoneyForm mode="gift" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} onSubmit={(value) => track(recordGift(value))} />}
       {sheet.kind === "expense" && <MoneyForm mode="expense" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} expense={sheet.edit}
-        onSubmit={(value) => recordExpense(value, sheet.edit)} />}
+        onSubmit={(value) => track(recordExpense(value, sheet.edit))} />}
       {sheet.kind === "detail" && <TransactionDetail row={sheet.row} projectName={project?.name ?? ""} currency={currency} other={budgetTab ? t("detail.openFinance") : t("detail.openBudget")}
         onEdit={() => setSheet({ kind: "expense", edit: sheet.row })} onVoid={() => setSheet({ kind: "void", row: sheet.row })} onOther={otherView} />}
       {sheet.kind === "void" && <div>
         <p>{t("void.body", { amount: money(sheet.row.amountCents.replace("-", "")) })}</p>
-        <VoidActions onConfirm={() => voidExpense(sheet.row)} onCancel={() => setSheet({ kind: "detail", row: sheet.row })} />
+        <VoidActions onConfirm={() => track(voidExpense(sheet.row))} onCancel={() => setSheet({ kind: "detail", row: sheet.row })} />
       </div>}
-      {sheet.kind === "plan" && <PlanForm currency={currency} planned={new Map(view.lines.map((line) => [line.category, line]))} onSubmit={savePlan} />}
+      {sheet.kind === "plan" && <PlanForm currency={currency} planned={new Map(view.lines.map((line) => [line.category, line]))} onSubmit={(values) => track(savePlan(values))} />}
       {sheet.kind === "info" && <div>
         <p>{currency ? t("info.intro", { currency }) : t("info.introPlain")}</p>
         <Line label={t("info.net")} value={t("info.netValue")} /><Line label={t("info.remaining")} value={t("info.remainingValue")} />

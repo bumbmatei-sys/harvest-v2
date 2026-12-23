@@ -1,7 +1,8 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail.tsx (three panes, one pane at a time on phones); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useThreadAddress } from "@/hooks/use-thread-address";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { MailOpen, RotateCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const { hosted, slot } = useContextualSidebar(exit ? { title: t("title"), back: { href: exit.href, label: nav(exit.label) }, label: t("sidebarLabel") } : null);
   const { listOpen, toggleList, toggleRef } = useCollapsibleList();
   const small = useIsMobile();
-  const router = useRouter(), pathname = usePathname(), params = useSearchParams();
+  const params = useSearchParams();
   const threadRef = params.get("thread"), folderParam = params.get("folder"), drafts = params.get("view") === "drafts";
   const draftsAvailable = connection.capabilities.drafts === "available" && connection.capabilities.createDraft === "available";
   const canReply = draftsAvailable;
@@ -56,13 +57,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
     return saved && saved.revision > startRevision ? { ...item, marker: saved.marker } : item;
   }), []);
 
-  const go = useCallback((next: Record<string, string | null>) => {
-    const query = new URLSearchParams(params.toString());
-    for (const [key, value] of Object.entries(next)) { if (value) query.set(key, value); else query.delete(key); }
-    const text = query.toString();
-    if (text === params.toString()) return;
-    router.replace(text ? `${pathname}?${text}` : pathname, { scroll: false });
-  }, [params, pathname, router]);
+  const go = useThreadAddress("thread");
 
   const loadFolders = useCallback(async (signal?: AbortSignal) => {
     try {

@@ -3,7 +3,9 @@ import { loadNotes } from "@/app/account/notes/load";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { listNotes, writeNote } from "@/server/personal-notes";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
+import { readPersonalJson } from "@/server/request-json";
 
+// A note holds up to 100,000 characters.
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request) {
   if (!freeCatalogEnabled()) return new Response(null, { status: 404 });
@@ -20,6 +22,6 @@ export async function POST(request: Request) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
-    return Response.json(await writeNote(getDb(), user, await request.json()), { headers });
+    return Response.json(await writeNote(getDb(), user, await readPersonalJson(request, 700_000)), { headers });
   } catch (error) { return errorResponse(error); }
 }
