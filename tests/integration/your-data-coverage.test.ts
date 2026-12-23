@@ -9,6 +9,8 @@ afterAll(async () => { await fixture?.close(); });
 // capability. The catalog also catches SQL-only tables.
 const exported = {
     blog_posts: "created_by",
+    // The project links the account made (0295).
+    campaign_links: "created_by",
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
     personal_notes: "user_id",
@@ -66,7 +68,10 @@ const exported = {
     volunteer_assignments: "user_id",
     volunteer_availability: "user_id",
     volunteer_requests: "replacement_user_id user_id",
-    volunteers: "user_id",
+    // An invited person's records name their account; the invitations they accepted or are waiting on are in the download (0294).
+    volunteers: "account_id user_id",
+    volunteer_invitations: "accepted_by",
+    volunteer_invite_blocks: "account_id",
     workspace_members: "user_id",
     workspace_ownership_offers: "from_user_id to_user_id",
 };
@@ -76,6 +81,8 @@ const reviewedNotExported = {
     account_deletions: "user_id",
     account_erase_grants: "user_id",
     account_export_requests: "user_id",
+    // Who sent an invitation is staff accountability.
+    volunteer_invitations: "created_by invited_member_id",
     email_change_requests: "user_id",
     accounts: "user_id",
     ai_tool_approvals: "requested_by",

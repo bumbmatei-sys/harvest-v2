@@ -144,16 +144,16 @@ export const navEntries: readonly NavEntry[] = [
     permission: "members:write", phoneRank: 2000,
     // "Your page" takes its place wherever that is on; where it is off (production today) this editor stays.
     offWhen: "linkInBio" },
-  // Volunteers (5 Dec 2026): the roster API's own read rule (owners, admins, members, and collaborators with a Volunteers grant); staff controls on the page follow volunteers:manage.
   // U06: the ministers directory (public profiles; a verified church also sees "churches only" ones). Hidden unless the directory is open (never in production).
   { id: "ministers", group: "workspace", mode: "operations", label: "ministers", icon: UserRoundSearch, path: "/ministers", match: under("/ministers"), permission: "contacts:read", feature: "ministers" },
-  { id: "volunteers", area: "volunteers", group: "workspace", mode: "operations", label: "volunteers", icon: UserCheck, path: "/volunteers", match: (pathname) => under("/volunteers")(pathname.split("?")[0]) && !volunteerViews.test(pathname), permission: "volunteers:read",
+  // Volunteers (founder, 22 Dec 2026): only the people who assign others to serve (volunteers:manage). Everyone else sees only their own serving.
+  { id: "volunteers", area: "volunteers", group: "workspace", mode: "operations", label: "volunteers", icon: UserCheck, path: "/volunteers", match: (pathname) => under("/volunteers")(pathname.split("?")[0]) && !volunteerViews.test(pathname), permission: "volunteers:manage",
     // phoneRank after Campaigns and Events: Campaigns stays the phone Ministry section's landing page (and keeps its Create button).
     phoneRank: 1999 },
   // The phone's Volunteers views (rota, teams, requests, availability) are pages of the Volunteers dropdown (founder, 18 Dec 2026: no second tab row). Phone only; the page tells them apart by ?tab=.
-  { id: "volunteersTeams", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersTeams", icon: UsersRound, path: "/volunteers?tab=teams", match: (pathname) => /\/volunteers\?(?:.*&)?tab=teams(?:&|$)/.test(pathname), permission: "volunteers:read", phoneOnly: true, unifiedOnly: true },
+  { id: "volunteersTeams", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersTeams", icon: UsersRound, path: "/volunteers?tab=teams", match: (pathname) => /\/volunteers\?(?:.*&)?tab=teams(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
   { id: "volunteersRequests", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersRequests", icon: ArrowLeftRight, path: "/volunteers?tab=requests", match: (pathname) => /\/volunteers\?(?:.*&)?tab=requests(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
-  { id: "volunteersAvailability", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersAvailability", icon: CalendarX2, path: "/volunteers?tab=availability", match: (pathname) => /\/volunteers\?(?:.*&)?tab=availability(?:&|$)/.test(pathname), permission: "volunteers:read", phoneOnly: true, unifiedOnly: true },
+  { id: "volunteersAvailability", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersAvailability", icon: CalendarX2, path: "/volunteers?tab=availability", match: (pathname) => /\/volunteers\?(?:.*&)?tab=availability(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
   { id: "livestream", group: "workspace", mode: "operations", status: "planned", label: "livestream", icon: Radio, path: "/livestream", match: under("/livestream") },
   { id: "campaigns", area: "campaigns", group: "workspace", mode: "operations", label: "campaigns", icon: Flag, path: "/campaigns", match: under("/campaigns") },
   // HC-13: the follow-up queue. Owners, admins and members open it (a member sees only the cases assigned to them); viewers never see a dead link.
