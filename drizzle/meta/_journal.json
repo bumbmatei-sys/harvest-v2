@@ -2059,6 +2059,34 @@
       "when": 1798000000300,
       "tag": "0318_home_groups_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1798000000400,
+      "tag": "0319_personal_welcome",
+      "breakpoints": true
+    },
+    {
+      "idx": 320,
+      "version": "7",
+      "when": 1798000000500,
+      "tag": "0320_events_answerable",
+      "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "7",
+      "when": 1798000000600,
+      "tag": "0321_notice_kinds",
+      "breakpoints": true
+    },
+    {
+      "idx": 328,
+      "version": "7",
+      "when": 1798000000700,
+      "tag": "0328_event_series",
+      "breakpoints": true
     }
   ]
 }
