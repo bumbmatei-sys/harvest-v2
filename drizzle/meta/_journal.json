@@ -2024,6 +2024,13 @@
       "when": 1798023147612,
       "tag": "0300_project_team_serving",
       "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1798037464795,
+      "tag": "0301_serving_from_inquiry",
+      "breakpoints": true
     }
   ]
 }

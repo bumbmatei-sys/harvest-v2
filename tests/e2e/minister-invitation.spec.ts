@@ -93,6 +93,28 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(invite).toContainText("Yes, gladly.");
       await expect(invite.getByRole("button", { name: "Invite again" })).toBeVisible();
       await audit(page, "invite-accepted", scheme);
+
+      // Confirming the role is its own step: staff invite them to a team, and only their own yes puts them on it.
+      expect((await page.request.post(`/api/workspaces/${tenant}/volunteers`, { headers, data: { action: "role", name: "Teaching team" } })).ok()).toBe(true);
+      await invite.getByRole("button", { name: "Invite to a team" }).click();
+      const drawer = page.locator('[data-quick-create="serve"]');
+      await expect(drawer.getByLabel("Team")).toContainText("Teaching team");
+      await expect(drawer.getByLabel("Email")).toHaveCount(0);
+      await audit(page, "invite-team-form", scheme, [390]);
+      await drawer.getByRole("button", { name: "Invite", exact: true }).click();
+      await expect(drawer.locator("[data-invite-shared]")).toBeVisible();
+      await drawer.getByRole("button", { name: "Done" }).click();
+      await minister.goto("/account/serving");
+      await expect(minister.getByText("Teaching team").first()).toBeVisible();
+      await audit(minister, "serving-invitation", scheme);
+      await minister.getByLabel("I am 18 or older").click();
+      await minister.getByRole("button", { name: "Accept" }).click();
+      await expect(minister.getByText("You're on the team").first()).toBeVisible();
+      await audit(minister, "serving-joined", scheme);
+      await page.goto(`/workspaces/${tenant}/volunteers?tab=teams`);
+      await page.getByText("Teaching team").first().click();
+      await expect(page.getByRole("dialog").getByText(name)).toBeVisible();
+      await audit(page, "serving-team", scheme, [390]);
     } finally {
       await admin.q("update minister_profiles set visibility = 'hidden' where display_name = $1", [name]);
       await admin.end();

@@ -19,7 +19,7 @@ Notices are written by the notifications work, not here.
 | Answer | the team's invitation list | My serving: Accept or Decline | accepted: the person is on the roster and the project's Team tab | My serving | existing | declined: "not accepted"; withdrawn: gone from My serving |
 | Serve | Project, Team tab; rota | My serving: team and shifts | a leave or "I can't serve" | the list | existing | leaving removes the person from the team |
 
-## C. Ask a minister, then confirm the role (not built yet)
+## C. Ask a minister, then confirm the role
 
 | Step | Staff screen | Person's screen | Other side sees | Back goes | Screen | Empty, declined, cancelled |
 |---|---|---|---|---|---|---|

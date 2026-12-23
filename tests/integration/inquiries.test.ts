@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { users } from "../../src/db/schema";
 import { blankMinisterProfile, dayAfter, type MinisterProfileInput } from "../../src/lib/minister-profile";
@@ -10,6 +11,8 @@ import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { inviteToServe, listServingInvitations, respondToServing, servingMine } from "../../src/server/serving";
+import { changeVolunteerRoster } from "../../src/server/volunteer-roster";
 import { actOnChurchInquiry, actOnInvitation, churchInquiryCount } from "../../src/server/inquiries";
 
 const staff = "iq-staff", pastor = "iq-pastor", member = "iq-member", other = "iq-other", asker = "iq-asker", listed = "iq-listed", quiet = "iq-quiet";
@@ -70,6 +73,24 @@ it("shows it to that minister alone, who accepts with a reply that creates nothi
   expect((await invitations(pastor, church))![0]).toMatchObject({ status: "accepted", reply: "Gladly" });
   const counts = await f.admin.query("select (select count(*) from workspace_members where user_id = $1)::int as members, (select count(*) from contacts where tenant_id = $2)::int as contacts", [listed, church]);
   expect(counts.rows[0]).toEqual({ members: 0, contacts: 0 });
+});
+
+it("invites a minister who accepted onto a team by account, and only an invitation of their own puts them there", async () => {
+  const [accepted] = (await invitations(pastor, church))!;
+  // A serving invitation is shown only to a confirmed address, as for every invited person.
+  await f.admin.query("update users set email_verified = true where id = $1", [listed]);
+  const team = (await changeVolunteerRoster(f.db, pastor, church, { action: "role", name: "Teaching team" })).id!;
+  const invite = (user: string, inquiryId: unknown) => inviteToServe(f.db, user, church, { roleId: team, inquiryId }, async () => undefined);
+  await expect(invite(pastor, randomUUID())).rejects.toMatchObject({ status: 404 });
+  await expect(invite(member, accepted.id)).rejects.toMatchObject({ status: 404 });
+  const { id } = await invite(pastor, accepted.id);
+  const list = await listServingInvitations(f.db, pastor, church, team);
+  expect(list).toEqual([expect.objectContaining({ state: "pending", name: "iq-listed" })]);
+  expect(JSON.stringify(list)).not.toContain("example.invalid");
+  expect((await servingMine(f.db, listed)).invitations).toEqual([expect.objectContaining({ id, team: "Teaching team" })]);
+  expect((await f.admin.query("select count(*)::int as n from volunteers where tenant_id = $1", [church])).rows[0].n).toBe(0);
+  await respondToServing(f.db, listed, { id, action: "accept", adult: true });
+  expect((await f.admin.query("select account_id from volunteers where tenant_id = $1", [church])).rows).toEqual([{ account_id: listed }]);
 });
 
 it("reports and blocks without telling the church it was blocked", async () => {
