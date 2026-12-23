@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  catalogItems, catalogLandings, catalogLessonAttachments, catalogLessons, catalogLevels, catalogReviews, catalogSections, readingPlans,
+  catalogItems, catalogLandings, catalogLessonAttachments, catalogLessons, catalogLevels, catalogReviews, catalogSections, readingPlans, readingPlanCoverFiles,
   discoverControls, discoverListings,
 } from "@/db/schema";
 import { saveLanding, saveReview } from "@/server/catalog-landing";
@@ -145,4 +145,22 @@ catalogCases.push(
     prepare: async (fixture) => { const plan = await seededPlan(fixture); return { params: { planId: plan.id }, body: { action: "submit", version: plan.version } }; } },
   { path: "/api/workspaces/[tenantId]/reading-plans/[planId]", method: "DELETE", ...planManage, tables: [readingPlans],
     prepare: async (fixture) => ({ params: { planId: (await seededPlan(fixture)).id } }) },
+);
+const coverPath = "/api/workspaces/[tenantId]/reading-plans/[planId]/cover";
+/** A plan whose draft names a ready cover file, written directly: the upload itself is the event cover's. */
+async function planWithCover(fixture: MatrixFixture) {
+  const plan = await seededPlan(fixture), file = randomUUID(), tenant = fixture.people.tenant;
+  await fixture.admin.query("insert into reading_plan_cover_files (id, tenant_id, key, name, mime, size, checksum, status) values ($1,$2,$3,'cover.png','image/png',10,$4,'ready')",
+    [file, tenant, `workspaces/${tenant}/reading-plans/covers/${file}`, "a".repeat(64)]);
+  await fixture.admin.query("update reading_plans set draft = jsonb_set(draft, '{cover}', to_jsonb($2::text)) where id = $1", [plan.id, file]);
+  return { params: { planId: plan.id } };
+}
+catalogCases.push(
+  { path: coverPath, method: "GET", ...planManage, prepare: planWithCover, verify: (text) => expect(JSON.parse(text)).toHaveProperty("url") },
+  { path: coverPath, method: "PUT", ...planManage, tables: [readingPlans],
+    prepare: async (fixture) => { const plan = await seededPlan(fixture); return { params: { planId: plan.id }, body: { fileId: null, version: plan.version } }; } },
+  { path: `${coverPath}/uploads`, method: "POST", ...planManage, status: 201, tables: [readingPlanCoverFiles],
+    prepare: async (fixture) => ({ params: { planId: (await seededPlan(fixture)).id }, body: { kind: "cover", name: "cover.png", mime: "image/png", size: 10, checksum: "a".repeat(64) } }) },
+  { path: `${coverPath}/uploads/[fileId]/confirm`, method: "POST", ...planManage, status: 404, tables: [readingPlanCoverFiles],
+    prepare: async (fixture) => ({ params: { planId: (await seededPlan(fixture)).id, fileId: "00000000-0000-4000-8000-000000000005" } }) },
 );

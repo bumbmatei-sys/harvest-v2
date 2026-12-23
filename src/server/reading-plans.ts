@@ -2,23 +2,15 @@ import "server-only";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, personalReadingPlans as followed, readingPlans as plans } from "../db/schema";
+import { auditLogs, personalReadingPlans as followed, personalSavedPlans as saved, readingPlans as plans } from "../db/schema";
 import { message } from "../i18n/messages";
-import { bookByCode } from "../lib/bible/books";
+import { addDays, daysBetween, dayParts, nextDay, planContent as content, type PlanDay, type ReadingPlanContent } from "../lib/reading-plan";
+import { requireAccount } from "./account-lock";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
 
 const text = (max: number) => z.string().trim().max(max).refine((value) => value.isWellFormed() && !value.includes("\0"));
-const verse = z.number().int().min(1).max(200);
-/** A passage is a reference only; the words are read from the imported Bible. */
-const passage = z.strictObject({ book: z.string(), chapter: z.number().int().min(1), verse: verse.optional(), endVerse: verse.optional() })
-  .refine((ref) => bookByCode(ref.book)?.code === ref.book && ref.chapter <= bookByCode(ref.book)!.chapters &&
-    (ref.endVerse === undefined || (ref.verse !== undefined && ref.endVerse >= ref.verse)));
-const content = z.strictObject({
-  title: text(120).min(1), description: text(1000).default(""),
-  days: z.array(z.strictObject({ passages: z.array(passage).min(1).max(10), note: text(1000).optional() })).max(366),
-});
-export type ReadingPlanContent = z.output<typeof content>;
+export type { ReadingPlanContent };
 const version = z.number().int().min(1).max(2_147_483_646);
 const missing = () => new AccessError(404, message("Errors.workspaceUnavailable"));
 const stale = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
@@ -50,7 +42,7 @@ export async function createReadingPlan(db: Database, userId: string, tenant: st
   });
 }
 export async function saveReadingPlan(db: Database, userId: string, tenant: string, id: string, raw: unknown) {
-  const { version: expected, ...draft } = content.extend({ version }).parse(raw), target = uuid(id);
+  const { version: expected, ...rest } = z.looseObject({ version }).parse(raw), draft = content.parse(rest), target = uuid(id);
   return withTenant(db, userId, tenant, "catalog:manage", async (tx, scope) => {
     const own = and(eq(plans.tenantId, scope), eq(plans.id, target));
     const [row] = await tx.update(plans).set({ draft, version: sql`${plans.version} + 1`, updatedAt: sql`now()` }).where(and(own, eq(plans.version, expected))).returning();
@@ -117,16 +109,28 @@ export async function decideReadingPlan(db: Database, userId: string, id: string
   return { status: outcome };
 }
 
-export type PublishedReadingPlan = { id: string; title: string; description: string; ministry: string; days: number };
+/** A card of an approved plan. `cover` is the file's id, to know there is one. */
+export type PublishedReadingPlan = { id: string; title: string; description: string; ministry: string; days: number; topics: string[]; books: string[]; cover: string | null; publishedAt: string | null };
+/** One approved plan: its days, its ministry's public page (when it has one) and, only from five, how many people read it. */
+export type PublishedReadingPlanDetail = Omit<PublishedReadingPlan, "days"> & { days: PlanDay[]; handle: string | null; logo: boolean; readers: number | null };
 export async function listPublishedReadingPlans(db: Database, raw?: string) {
   const at = page.parse(raw);
   const { items, next } = paged((await db.execute<{ p: PublishedReadingPlan[] }>(sql`select public.reading_plans_published(null, ${at}) as p`)).rows[0].p, at);
   return { plans: items, next };
 }
+/** Every approved plan, for the shelves of Find. Bounded: four pages (200 plans). */
+export async function allPublishedReadingPlans(db: Database) {
+  const all: PublishedReadingPlan[] = [];
+  for (let at: number | null = 1; at && at <= 4;) {
+    const { plans: found, next }: Awaited<ReturnType<typeof listPublishedReadingPlans>> = await listPublishedReadingPlans(db, String(at));
+    all.push(...found);
+    at = next;
+  }
+  return all;
+}
 export async function getPublishedReadingPlan(db: Database, id: string) {
   const target = uuid(id);
-  const [found] = (await db.execute<{ p: (Omit<PublishedReadingPlan, "days"> & { days: ReadingPlanContent["days"] })[] }>(
-    sql`select public.reading_plans_published(${target}::uuid) as p`)).rows[0].p;
+  const [found] = (await db.execute<{ p: PublishedReadingPlanDetail[] }>(sql`select public.reading_plans_published(${target}::uuid) as p`)).rows[0].p;
   if (!found) throw missing();
   return found;
 }
@@ -135,39 +139,115 @@ export async function getPublishedReadingPlan(db: Database, id: string) {
 const counted = (done: number[], days: unknown[] | null) => [...done].sort((a, b) => a - b).filter((day) => !days || day <= days.length);
 const own = (userId: string, planId: string) => and(eq(followed.userId, userId), eq(followed.planId, planId));
 const published = (db: Database, id: string) => getPublishedReadingPlan(db, id).catch((error) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
+const date = z.iso.date();
+/** A calendar day as the person's own device names it: never more than a day away from the server's in either direction of the time zones. */
+const localDay = date.refine((value) => Math.abs(daysBetween(new Date().toISOString().slice(0, 10), value)) <= 2);
 
-/** Following again changes nothing and answers with what has been read. */
-export async function followReadingPlan(db: Database, userId: string, id: string) {
+/** Following again changes nothing and answers with what has been read. A start date is today or within a year. */
+export async function followReadingPlan(db: Database, userId: string, id: string, startDate?: string) {
   const target = uuid(id);
+  const start = date.optional().refine((value) => !value || (daysBetween(new Date().toISOString().slice(0, 10), value) >= -2 && daysBetween(new Date().toISOString().slice(0, 10), value) <= 366)).parse(startDate);
   const row = await withUser(db, userId, async (tx) => {
+    await requireAccount(tx, userId);
+    const before = await tx.select({ planId: followed.planId }).from(followed).where(own(userId, target));
     const open = (await tx.execute<{ ok: boolean }>(sql`select public.reading_plan_follow(${target}::uuid) as ok`)).rows[0].ok;
+    if (open && !before.length && start) await tx.update(followed).set({ startDate: start }).where(own(userId, target));
     return open ? (await tx.select().from(followed).where(own(userId, target)))[0] : undefined;
   });
   if (!row) throw missing();
   return { planId: target, following: true, done: counted(row.done, (await published(db, target))?.days ?? null) };
 }
+/** Stopping removes the person's progress, stars and reminder. */
 export async function unfollowReadingPlan(db: Database, userId: string, id: string) {
   const target = uuid(id);
   await withUser(db, userId, (tx) => tx.delete(followed).where(own(userId, target)));
   return { planId: target, following: false };
 }
-type Mine = { planId: string; done: number[]; startedAt: string; title: string | null; description: string | null; ministry: string | null; days: ReadingPlanContent["days"] | null };
+type Mine = { planId: string; done: number[]; parts: Record<string, string[]>; startedAt: string; startDate: string | null; finishedAt: string | null; stars: number | null;
+  reminderAt: string | null; reminderZone: string | null; title: string | null; description: string | null; ministry: string | null; cover: string | null; days: PlanDay[] | null };
 /** The person's plans. A plan that is no longer published stays listed with their progress, marked unavailable. */
 export async function listMyReadingPlans(db: Database, userId: string) {
   const rows = await withUser(db, userId, async (tx) => (await tx.execute<{ p: Mine[] }>(sql`select public.my_reading_plans() as p`)).rows[0].p);
-  return rows.map((row) => ({ ...row, available: row.days !== null, done: counted(row.done, row.days), startedAt: new Date(row.startedAt).toISOString() }));
+  return rows.map((row) => ({ ...row, available: row.days !== null, done: counted(row.done, row.days),
+    startDate: row.startDate ?? new Date(row.startedAt).toISOString().slice(0, 10), startedAt: new Date(row.startedAt).toISOString() }));
 }
-export async function setReadingDay(db: Database, userId: string, id: string, raw: unknown) {
-  const { day, done } = z.strictObject({ day: z.number().int().min(1).max(366), done: z.boolean() }).parse(raw), target = uuid(id);
+export type MyReadingPlan = Awaited<ReturnType<typeof listMyReadingPlans>>[number];
+
+const change = z.union([
+  z.strictObject({ day: z.number().int().min(1).max(366), done: z.boolean() }),
+  z.strictObject({ day: z.number().int().min(1).max(366), part: z.string().min(1).max(40), read: z.boolean() }),
+  z.strictObject({ catchUp: localDay }),
+  z.strictObject({ stars: z.number().int().min(1).max(5) }),
+  z.strictObject({ reminder: z.strictObject({ at: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+    zone: z.string().max(64).refine((zone) => { try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; } catch { return false; } }) }).nullable() }),
+]);
+/** Every change to a followed plan: a day or one part of it read or unread, catching up, the stars and the reminder. */
+export async function updateMyReadingPlan(db: Database, userId: string, id: string, raw: unknown) {
+  const input = change.parse(raw), target = uuid(id);
   // Unticking always works, also for a day a newer version dropped or a plan that was taken down.
   const plan = await published(db, target);
-  if (done && !plan) throw missing();
+  const adds = ("done" in input && input.done) || ("read" in input && input.read);
+  if (adds && !plan) throw missing();
   return withUser(db, userId, async (tx) => {
+    await requireAccount(tx, userId);
     const [row] = await tx.select().from(followed).where(own(userId, target)).for("update");
     if (!row) throw missing();
-    if (done && day > plan!.days.length) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
-    const days = done ? [...new Set([...row.done, day])] : row.done.filter((value) => value !== day);
-    await tx.update(followed).set({ done: days.sort((a, b) => a - b), updatedAt: sql`now()` }).where(own(userId, target));
-    return { planId: target, done: counted(days, plan?.days ?? null) };
+    let done = row.done;
+    const set: Partial<typeof followed.$inferInsert> = {};
+    if ("day" in input) {
+      if (adds && input.day > plan!.days.length) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+      const all = plan?.days[input.day - 1] ? dayParts(plan.days[input.day - 1]) : [];
+      const parts = { ...row.parts };
+      let read = parts[input.day] ?? (done.includes(input.day) ? all : []);
+      if ("done" in input) {
+        read = input.done ? all : [];
+        done = input.done ? [...new Set([...done, input.day])] : done.filter((value) => value !== input.day);
+      } else {
+        if (input.read && !all.includes(input.part)) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+        read = input.read ? [...new Set([...read, input.part])] : read.filter((value) => value !== input.part);
+        // A day is done once every part it has now is read; unticking a part opens it again.
+        if (input.read && all.every((part) => read.includes(part))) done = [...new Set([...done, input.day])];
+        if (!input.read) done = done.filter((value) => value !== input.day);
+      }
+      if (read.length) parts[input.day] = read; else delete parts[input.day];
+      set.parts = parts;
+      set.done = [...done].sort((a, b) => a - b);
+      if (plan) {
+        const complete = counted(done, plan.days).length === plan.days.length;
+        set.finishedAt = complete ? row.finishedAt ?? new Date() : null;
+      }
+    } else if ("catchUp" in input) {
+      if (!plan) throw missing();
+      set.startDate = addDays(input.catchUp, 1 - nextDay(done, plan.days.length));
+    } else if ("stars" in input) {
+      if (!row.finishedAt) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+      set.stars = input.stars;
+    } else {
+      set.reminderAt = input.reminder?.at ?? null;
+      set.reminderZone = input.reminder?.zone ?? null;
+    }
+    await tx.update(followed).set({ ...set, updatedAt: sql`now()` }).where(own(userId, target));
+    return { planId: target, done: counted(set.done ?? done, plan?.days ?? null) };
   });
+}
+
+export const setReadingDay = updateMyReadingPlan;
+
+/** Saved for later: only a published plan can be saved; the list leaves out plans since withdrawn. */
+export async function saveReadingPlanForLater(db: Database, userId: string, id: string) {
+  const target = uuid(id);
+  const ok = await withUser(db, userId, async (tx) => {
+    await requireAccount(tx, userId);
+    return (await tx.execute<{ ok: boolean }>(sql`select public.reading_plan_save(${target}::uuid) as ok`)).rows[0].ok;
+  });
+  if (!ok) throw missing();
+  return { planId: target, saved: true };
+}
+export async function unsaveReadingPlan(db: Database, userId: string, id: string) {
+  const target = uuid(id);
+  await withUser(db, userId, (tx) => tx.delete(saved).where(and(eq(saved.userId, userId), eq(saved.planId, target))));
+  return { planId: target, saved: false };
+}
+export async function listSavedReadingPlans(db: Database, userId: string) {
+  return withUser(db, userId, async (tx) => (await tx.execute<{ p: PublishedReadingPlan[] }>(sql`select public.my_saved_plans() as p`)).rows[0].p);
 }

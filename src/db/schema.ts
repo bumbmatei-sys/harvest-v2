@@ -17,7 +17,7 @@ import type { ConnectPurpose, formVersionStatuses, responseConsentActors, respon
 import { associationConsentPurposes } from "../lib/consent-purposes";
 import type { FollowUpCaseState } from "../lib/follow-up-cases";
 import { sql } from "drizzle-orm";
-import { pgTable, type AnyPgColumn, text, timestamp, boolean, integer, bigint, uuid, primaryKey, uniqueIndex, unique, index, foreignKey, check, jsonb, doublePrecision, date, numeric, customType } from "drizzle-orm/pg-core";
+import { pgTable, type AnyPgColumn, text, timestamp, boolean, integer, bigint, uuid, primaryKey, uniqueIndex, unique, index, foreignKey, check, jsonb, doublePrecision, date, numeric, customType, smallint, time } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
@@ -6028,11 +6028,13 @@ export const readingPlans = pgTable("reading_plans", {
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  // 0316: when the plan last became published (set by a trigger), for "New".
+  publishedAt: timestamp("published_at", { withTimezone: true }),
 }, t => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   unique("reading_plans_id").on(t.id),
   check("reading_plans_status", sql`${t.status} in ('draft', 'submitted', 'approved', 'rejected', 'suspended') and ${t.version} > 0`),
-  check("reading_plans_size", sql`jsonb_typeof(${t.draft}) = 'object' and pg_column_size(${t.draft}) <= 262144`),
+  check("reading_plans_size", sql`jsonb_typeof(${t.draft}) = 'object' and pg_column_size(${t.draft}) <= 1048576`),
 ]);
 /** The plans a person follows and the days they have read. Owner-only; no scores or streaks. */
 export const personalReadingPlans = pgTable("personal_reading_plans", {
@@ -6041,10 +6043,47 @@ export const personalReadingPlans = pgTable("personal_reading_plans", {
   done: integer("done").array().default(sql`'{}'`).notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  // 0316. `parts` is {day number: finished part keys}; stars are the person's own; the reminder is a time of day in their zone.
+  startDate: date("start_date"),
+  parts: jsonb("parts").$type<Record<string, string[]>>().notNull().default(sql`'{}'::jsonb`),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  stars: smallint("stars"),
+  reminderAt: time("reminder_at"),
+  reminderZone: text("reminder_zone"),
 }, t => [
   primaryKey({ columns: [t.userId, t.planId] }),
   check("personal_reading_plans_done", sql`cardinality(${t.done}) <= 366`),
+  check("personal_reading_plans_parts", sql`jsonb_typeof(${t.parts}) = 'object' and pg_column_size(${t.parts}) <= 131072`),
+  check("personal_reading_plans_stars", sql`${t.stars} between 1 and 5`),
+  check("personal_reading_plans_reminder", sql`(${t.reminderAt} is null) = (${t.reminderZone} is null) and length(${t.reminderZone}) <= 64`),
   index("personal_reading_plans_plan_idx").on(t.planId),
+]);
+/** Plans a person kept for later (0316). Owner-only rows. */
+export const personalSavedPlans = pgTable("personal_saved_plans", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  planId: uuid("plan_id").notNull().references(() => readingPlans.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.planId] }), index("personal_saved_plans_plan_idx").on(t.planId)]);
+/** A ministry's plan covers (0316): uploaded like a community picture, shown where the plan names one. */
+export const readingPlanCoverFiles = pgTable("reading_plan_cover_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  uploaderId: text("uploader_id").references(() => users.id, { onDelete: "set null" }),
+  key: text("key").notNull().unique(),
+  name: text("name").notNull(),
+  mime: text("mime", { enum: ["image/jpeg", "image/png", "image/webp"] }).notNull(),
+  size: integer("size").notNull(),
+  checksum: text("checksum").notNull(),
+  status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready"] }).default("pending").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  check("reading_plan_cover_mime", sql`${t.mime} in ('image/jpeg','image/png','image/webp')`),
+  check("reading_plan_cover_name", sql`length(btrim(${t.name})) between 1 and 200`),
+  check("reading_plan_cover_size", sql`${t.size} between 1 and 10485760`),
+  check("reading_plan_cover_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`),
+  check("reading_plan_cover_status", sql`${t.status} in ('pending','uploaded','quarantined','ready')`),
+  check("reading_plan_cover_key", sql`${t.key} = 'workspaces/' || ${t.tenantId}::text || '/reading-plans/covers/' || ${t.id}::text`),
+  index("reading_plan_cover_files_tenant").on(t.tenantId),
 ]);
 /** A person's opt-in minister profile (U06, 0276). Owner-only rows; directory reads go through definer functions. `suspended_at` is set by Harvest staff only. */
 export const ministerProfiles = pgTable("minister_profiles", {

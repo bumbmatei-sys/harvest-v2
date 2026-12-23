@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
@@ -49,6 +49,12 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/reading-plans/[planId]", method: "DELETE", ...account, tables: [personalReadingPlans],
     prepare: () => ({ params: { planId: "00000000-0000-4000-8000-000000000004" } }),
     verify: text => expect(JSON.parse(text)).toEqual({ planId: "00000000-0000-4000-8000-000000000004", following: false }) },
+  { path: "/api/account/reading-plans/[planId]/saved", method: "PUT", ...account, tables: [personalSavedPlans],
+    prepare: async ({ admin, people }) => ({ params: { planId: await publishedPlan(admin, people.tenant) } }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ saved: true }) },
+  { path: "/api/account/reading-plans/[planId]/saved", method: "DELETE", ...account, tables: [personalSavedPlans],
+    prepare: () => ({ params: { planId: "00000000-0000-4000-8000-000000000004" } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ planId: "00000000-0000-4000-8000-000000000004", saved: false }) },
   { path: "/api/account/events", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ events: [] }) },
   // Nobody in the matrix registered for this event, so every signed-in caller gets the same 404; my-events.test.ts covers a registrant's download.

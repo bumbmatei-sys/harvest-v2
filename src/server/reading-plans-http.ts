@@ -15,7 +15,7 @@ function failure(error: unknown) {
   response.headers.set("Cache-Control", headers["Cache-Control"]);
   return response;
 }
-const body = (request: Request) => readBoundedJson(request, 256 * 1024, () => new AccessError(413, message("Errors.checkTheSuppliedDetails")));
+const body = (request: Request) => readBoundedJson(request, 1024 * 1024, () => new AccessError(413, message("Errors.checkTheSuppliedDetails")));
 
 type Run<P> = (args: { db: Database; user: string; params: P; body: unknown; request: Request }) => Promise<unknown>;
 /** A signed-in route of the reading plans: off where the free app's Bible is off, own origin for writes. */
