@@ -59,12 +59,16 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn }: { tenan
 
   return <div className="flex min-w-0 flex-col gap-3 pb-24 lg:pb-6" data-builder-screen="" data-event-team="">
     <header className="flex items-center justify-between gap-2">{back}
+      <div className="flex items-center gap-2">
+      {/* The computer keeps the main button in the header, as the editor does; the phone has it at the bottom. */}
+      {!cancelled && <Button asChild data-round="" className="hidden h-11 rounded-full px-6 font-semibold lg:inline-flex"><Link href={`${base}/edit`} data-event-edit=""><Pencil aria-hidden="true" />{t("edit")}</Link></Button>}
       <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={events("eventActions")} data-event-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56" sheetTitle={events("eventActions")}>
           <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${event.id}`}><Copy aria-hidden="true" />{events("duplicate")}</Link></DropdownMenuItem>
           {series && <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/edit?do=end`}><Repeat aria-hidden="true" />{events("repeat.change")}</Link></DropdownMenuItem>}
           {!cancelled && <DropdownMenuItem asChild variant="destructive" className="min-h-11"><Link href={`${base}/edit?do=cancel`}><Ban aria-hidden="true" />{events("cancelEvent")}</Link></DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
+      </div>
     </header>
     <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <div className="grid min-w-0 gap-3">
@@ -81,7 +85,6 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn }: { tenan
         <ul className={cn("grid gap-2", tiles.length > 1 ? "grid-cols-2" : "grid-cols-1")}>{tiles.map(({ id, label, icon: Icon, href, tone }) => <li key={id}>
           <Link href={href} prefetch={false} data-event-tile={id} className={cn(eventCard, "flex min-h-18 flex-col items-center justify-center gap-1.5 text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Icon aria-hidden="true" className={cn("size-5", tone)} />{label}</Link>
         </li>)}</ul>
-        <div className="hidden lg:block">{edit}</div>
       </div>
       <section aria-labelledby="event-dates" className="grid min-w-0 gap-2">
         <h2 id="event-dates" className="text-base font-semibold">{series ? events("repeat.dates") : t("date")}</h2>

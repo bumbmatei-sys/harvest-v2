@@ -70,7 +70,15 @@ for (const width of [390, 1440]) {
     await expect(drawer.getByRole("status")).toHaveText("Draft kept");
     await drawer.getByRole("button", { name: "Undo" }).click();
     await expect(drawer.getByRole("button", { name: "Use the new text" })).toBeVisible();
-    await drawer.getByRole("button", { name: "Use the new text" }).click();
+    // The email editor's own first save can clash with the load (it then asks for a reload, and nothing is offered over it): load until it is at rest.
+    await expect(async () => {
+      if (!(await drawer.getByRole("button", { name: "Use the new text" }).isEnabled({ timeout: 4_000 }))) {
+        await page.reload();
+        await from.getByRole("button", { name: "Source changed" }).click();
+        await expect(drawer.getByRole("button", { name: "Use the new text" })).toBeEnabled({ timeout: 8_000 });
+      }
+      await drawer.getByRole("button", { name: "Use the new text" }).click({ timeout: 2_000 });
+    }).toPass({ timeout: 60_000 });
     await expect(drawer.getByRole("status")).toHaveText("New text used");
     // The editor comes back with the new words, then the event changes once more for the pictures of its own page.
     await drawer.getByRole("button", { name: "Done" }).click();

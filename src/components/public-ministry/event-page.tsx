@@ -34,12 +34,13 @@ export function EventPage({ model, event, ended }: { model: PublicMinistryModel;
     URL.revokeObjectURL(link.href);
   }
   return <div data-public-ministry className="min-h-dvh bg-background text-foreground" lang={locale}>
-    <main id="main-content" className="relative mx-auto max-w-[520px] pb-10 sm:pt-4">
-      <div className="absolute inset-x-3 top-3 z-10 flex items-center justify-between sm:top-7">
+    <main id="main-content" className="relative mx-auto max-w-[520px] pb-10 sm:pt-4 lg:max-w-[1040px]">
+      {/* Over the cover on a phone; its own row above the two columns on a computer. */}
+      <div className="absolute inset-x-3 top-3 z-10 flex items-center justify-between sm:top-7 lg:static lg:mb-3 lg:px-4">
         <PhoneRoundButton asChild label={t("backToMinistry", { name: model.name })}><a href={base}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></a></PhoneRoundButton>
         <PhoneRoundButton label={t("share")} onClick={() => void share()}><Share2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
-      <VisitorEvent heading="h1" cover={<CoverArt url={null} className="h-56 sm:rounded-t-[25px]" />} title={event.title} ministry={{ name: model.name, logoUrl: model.logoUrl }}
+      <VisitorEvent heading="h1" wide cover={<CoverArt url={null} className="h-56 sm:rounded-t-[25px] lg:h-80" />} title={event.title} ministry={{ name: model.name, logoUrl: model.logoUrl }}
         startsAt={event.startsAt} endsAt={event.endsAt} timeZone={event.timeZone} place={place} directionsHref={!event.online && event.location ? mapsHref(event.location) : undefined}
         onAddToCalendar={ended ? undefined : addToCalendar} description={event.description}
         repeats={event.repeats ? t("repeats", { frequency: event.repeats }) : undefined}

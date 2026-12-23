@@ -34,36 +34,42 @@ function Line({ icon, tone, title, detail, end, href, label }: { icon: LucideIco
 
 export type VisitorDate = { key: string; startsAt: string; cancelled: boolean; current: boolean; href?: string };
 
-export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZone, place, directionsHref, onAddToCalendar, repeats, dates, description, children, heading: Heading = "h2" }: {
+export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZone, place, directionsHref, onAddToCalendar, repeats, dates, description, children, heading: Heading = "h2", wide = false }: {
   cover: ReactNode; title: string; ministry: { name: string; logoUrl: string | null }; startsAt: string | null; endsAt: string | null; timeZone: string;
   place: string | null; directionsHref?: string; onAddToCalendar?: () => void; repeats?: string; dates?: VisitorDate[]; description: string; children?: ReactNode; heading?: "h1" | "h2";
+  /** The public page on a computer: cover and words on the left, date, dates and answer in a card on the right. The editor's preview stays one column. */ wide?: boolean;
 }) {
   const t = useTranslations("PublicEvent"), format = useFormatter();
   const day = startsAt ? format.dateTime(new Date(startsAt), { weekday: "long", day: "numeric", month: "long", timeZone }) : t("noDate");
   const clock = (at: string) => format.dateTime(new Date(at), { hour: "numeric", minute: "2-digit", timeZone });
-  return <div className="grid min-w-0 gap-3" data-visitor-event="">
-    <div className="relative -mb-9">{cover}<span className="absolute end-3 bottom-9 rounded-full bg-card/90 px-3 py-1 text-xs font-semibold">{t("free")}</span></div>
-    <div className="relative grid min-w-0 gap-3 rounded-t-[25px] bg-background px-4 pt-5">
-      <Heading className="text-2xl font-bold tracking-tight break-words">{title}</Heading>
-      <div className="flex min-w-0 items-center gap-2">
-        {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's published logo */}
-        {ministry.logoUrl ? <img src={ministry.logoUrl} alt="" className="size-7 rounded-full object-cover" /> : <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{ministry.name.slice(0, 1)}</span>}
-        <span className="truncate text-sm font-semibold">{ministry.name}</span>
-      </div>
-      <div className={eventCard}>
-        <Line icon={Clock} tone="rose" title={day} detail={startsAt && endsAt ? t("hours", { from: clock(startsAt), to: clock(endsAt) }) : undefined}
-          end={onAddToCalendar && <button type="button" onClick={onAddToCalendar} aria-label={t("addToCalendar")} className="-me-1 grid size-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-5 text-muted-foreground" /></button>} />
-        {place && <Line icon={MapPin} tone="orange" title={place} detail={directionsHref ? t("directions") : undefined} href={directionsHref} end={directionsHref && <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />} />}
-      </div>
-      {dates && dates.length > 1 && <nav aria-label={t("otherDates")} className="grid min-w-0 gap-2">
-        {repeats && <p className="text-sm font-semibold">{repeats}</p>}
-        <ul className="flex gap-2 overflow-x-auto pb-1">{dates.map((date) => <li key={date.key} data-event-date="">
-          {date.href && !date.current ? <a href={date.href} className="block rounded-[14px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><DayTile at={date.startsAt} timeZone={timeZone} cancelled={date.cancelled} /></a>
-            : <span aria-current={date.current ? "date" : undefined} className="block"><DayTile at={date.startsAt} timeZone={timeZone} current={date.current} cancelled={date.cancelled} /></span>}
-        </li>)}</ul>
-      </nav>}
-      {description && <p className="text-sm whitespace-pre-line break-words">{description}</p>}
-      {children}
+  const cover_ = <div className={cn("relative -mb-9", wide && "lg:col-start-1 lg:mb-0 lg:overflow-hidden lg:rounded-[18px]")}>{cover}<span className={cn("absolute end-3 bottom-9 rounded-full bg-card/90 px-3 py-1 text-xs font-semibold", wide && "lg:bottom-3")}>{t("free")}</span></div>;
+  const who = <div className={cn("relative grid min-w-0 gap-3 rounded-t-[25px] bg-background px-4 pt-5", wide && "lg:col-start-1 lg:rounded-none lg:px-0 lg:pt-0")}>
+    <Heading className="text-2xl font-bold tracking-tight break-words">{title}</Heading>
+    <div className="flex min-w-0 items-center gap-2">
+      {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's published logo */}
+      {ministry.logoUrl ? <img src={ministry.logoUrl} alt="" className="size-7 rounded-full object-cover" /> : <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{ministry.name.slice(0, 1)}</span>}
+      <span className="truncate text-sm font-semibold">{ministry.name}</span>
     </div>
+  </div>;
+  const facts = <div className={eventCard}>
+    <Line icon={Clock} tone="rose" title={day} detail={startsAt && endsAt ? t("hours", { from: clock(startsAt), to: clock(endsAt) }) : undefined}
+      end={onAddToCalendar && <button type="button" onClick={onAddToCalendar} className="-me-1 flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-4" />{t("addToCalendar")}</button>} />
+    {place && <Line icon={MapPin} tone="orange" title={place} detail={directionsHref ? t("directions") : undefined} href={directionsHref} end={directionsHref && <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />} />}
+  </div>;
+  const others = dates && dates.length > 1 && <nav aria-label={t("otherDates")} className="grid min-w-0 gap-2">
+    {repeats && <p className="text-sm font-semibold">{repeats}</p>}
+    <ul className="flex gap-2 overflow-x-auto pb-1">{dates.map((date) => <li key={date.key} data-event-date="">
+      {date.href && !date.current ? <a href={date.href} className="block rounded-[14px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><DayTile at={date.startsAt} timeZone={timeZone} cancelled={date.cancelled} /></a>
+        : <span aria-current={date.current ? "date" : undefined} className="block"><DayTile at={date.startsAt} timeZone={timeZone} current={date.current} cancelled={date.cancelled} /></span>}
+    </li>)}</ul>
+  </nav>;
+  const words = description && <p className="text-sm whitespace-pre-line break-words">{description}</p>;
+  const column = "grid min-w-0 content-start gap-3 bg-background px-4";
+  if (!wide) return <div className="grid min-w-0 gap-3" data-visitor-event="">{cover_}{who}<div className={column}>{facts}{others}{words}{children}</div></div>;
+  // One column on a phone; from 1024px two, the answer card beside the cover and the words.
+  return <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-8 lg:px-4" data-visitor-event="">
+    {cover_}{who}
+    <div className={cn(column, "lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:rounded-[18px] lg:border lg:border-border lg:bg-card lg:p-4")}>{facts}{others}{children}</div>
+    {words && <div className="min-w-0 px-4 lg:col-start-1 lg:px-0">{words}</div>}
   </div>;
 }

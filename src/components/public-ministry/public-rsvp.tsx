@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { tapArea } from "@/lib/tap-area";
 import { request } from "@/hooks/use-request";
 
@@ -14,7 +14,7 @@ type Answer = "going" | "not_going";
  */
 export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false }: { handle: string; slug: string; signedIn: boolean; signInHref: string; /** More dates can be answered at once. */ repeats?: boolean }) {
   const t = useTranslations("PublicMinistry");
-  const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [answered, setAnswered] = useState<Answer | null>(null);
+  const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [shownByButton, setShownByButton] = useState(false), [answered, setAnswered] = useState<Answer | null>(null);
   // One date by default; "all dates" is a choice.
   const [all, setAll] = useState(false);
   // What the person already answered on other dates, and the answer waiting for a second press because it would replace one.
@@ -37,7 +37,7 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
   async function answer(state: Answer) {
     const replaced = all && confirming !== state ? earlier.filter((answer) => answer.slug !== slug && answer.state !== state).length : 0;
     if (replaced) { setConfirming(state); setMessage(t("rsvpReplaces", { count: replaced })); return; }
-    setBusy(true); setMessage(""); setConfirming(null);
+    setBusy(true); setMessage(""); setConfirming(null); setShownByButton(false);
     const result = await request<{ outcome: "ok" | "full"; rsvp?: Answer; answered?: number; full?: number; here?: "ok" | "full" }>(address, { method: "POST", body: { state, ...(all ? { all: true } : {}) } });
     if (!result.ok) setMessage(result.status === 404 ? t("rsvpMembers") : t("rsvpFailed"));
     else if (result.data.answered !== undefined) {
@@ -46,13 +46,14 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
       const dates = result.data.answered ? t(state === "going" ? "rsvpGoingDates" : "rsvpNotGoingDates", { count: result.data.answered }) : "";
       setMessage([dates, result.data.full ? t("rsvpSomeFull", { count: result.data.full }) : ""].filter(Boolean).join(" "));
     } else if (result.data.outcome === "full") setMessage(t("rsvpFull"));
-    else { setAnswered(state); setMessage(t("rsvpSaved", { answer: t(state === "going" ? "rsvpGoing" : "rsvpNotGoing") })); }
+    // The blue button already says it: the sentence is for screen readers.
+    else { setAnswered(state); setShownByButton(true); setMessage(t("rsvpSaved", { answer: t(state === "going" ? "rsvpGoing" : "rsvpNotGoing") })); }
     // What is stored now, for the next "all dates": full dates kept their old answer and unanswered ones have one.
     if (repeats && result.ok) await read();
     setBusy(false);
   }
   return <div className="grid gap-2" data-public-rsvp>
-    {repeats && <Label className="flex min-h-11 items-center gap-3"><Checkbox className={tapArea.box} checked={all} disabled={busy} onCheckedChange={(value) => { setAll(value === true); setConfirming(null); setMessage(""); }} />{t("allDates")}</Label>}
+    {repeats && <Label className="flex min-h-14 items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 shadow-soft">{t("allDates")}<Switch className={tapArea.switch} checked={all} disabled={busy} onCheckedChange={(value) => { setAll(value); setConfirming(null); setMessage(""); setShownByButton(false); }} /></Label>}
     <div className="grid grid-cols-2 gap-2">
       {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy || (all && known !== "ready")} aria-pressed={answered === state}
         onClick={() => void answer(state)}>{t(state === "going" ? "rsvpGoing" : "rsvpNotGoing")}</Button>)}
@@ -61,6 +62,6 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
       <p role="alert" className="text-sm text-muted-foreground">{t("answersFailed")}</p>
       <Button type="button" variant="outline" className="min-h-11" onClick={() => { setKnown("loading"); void read(); }}>{t("tryAgain")}</Button>
     </div>}
-    <p role="status" className="min-h-5 text-sm text-muted-foreground">{message}</p>
+    <p role="status" className={shownByButton ? "sr-only" : "min-h-5 text-sm text-muted-foreground"}>{message}</p>
   </div>;
 }

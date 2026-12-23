@@ -153,9 +153,14 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
   await expect(going).toHaveAttribute("aria-pressed", "false");
   expect(await smallTouchTargets(person, { scope: "main", heightOnly: true })).toEqual([]);
   await shots(person, "u07-event-visitor", 390);
+  await expect(person.getByRole("button", { name: "Add to calendar" })).toBeVisible();
+  await expect(person.getByRole("switch", { name: "Answer for all dates" })).not.toBeChecked();
   await going.click();
   await expect(going).toHaveAttribute("aria-pressed", "true");
   await person.setViewportSize({ width: 1440, height: 900 });
+  // Nothing floats over the card on a computer.
+  const shareBox = (await person.getByRole("button", { name: "Share" }).boundingBox())!, addBox = (await person.getByRole("button", { name: "Add to calendar" }).boundingBox())!;
+  expect(shareBox.y + shareBox.height).toBeLessThanOrEqual(addBox.y);
   await shots(person, "u07-event-visitor", 1440);
   await context.close();
 
@@ -168,6 +173,9 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
     await expect(team.locator("[data-event-date-row]")).toHaveCount(5);
     await expect(team.getByText("1 of 40 going")).toBeVisible();
     if (width === 390) expect(await smallTouchTargets(page, { scope: "[data-event-team]", heightOnly: true })).toEqual([]);
+    // Edit sits in the header on a computer and at the bottom on a phone.
+    const edit = (await page.locator("[data-event-edit]").filter({ visible: true }).boundingBox())!;
+    if (width === 1440) expect(edit.y).toBeLessThan(200); else expect(edit.y).toBeGreaterThan(700);
     await shots(page, "u07-event-team", width);
   }
   await page.locator("[data-event-edit]").filter({ visible: true }).click();

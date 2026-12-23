@@ -155,7 +155,7 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   await person.goto(`/@${handle}/events/${slug}`);
   await expect(person.getByText("Every week", { exact: true })).toBeVisible();
   await expect(person.getByRole("navigation", { name: "Other dates" }).getByRole("link")).toHaveCount(3);
-  const all = person.getByRole("checkbox", { name: "Answer for all dates" });
+  const all = person.getByRole("switch", { name: "Answer for all dates" });
   await all.click();
   await expect(person.getByRole("button", { name: "Going", exact: true })).toBeDisabled();
   await person.getByRole("button", { name: "Try again" }).click();
