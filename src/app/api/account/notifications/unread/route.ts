@@ -1,4 +1,5 @@
 import { getDb } from "@/db/client";
+import { eventFeed } from "@/server/event-notices";
 import { errorResponse, verifiedUser } from "@/server/http";
 import { personalNoticeSummary } from "@/server/personal-notices";
 import { communitiesEnabled } from "@/server/communities-mode";
@@ -10,6 +11,7 @@ export async function GET(request: Request) {
   if (!communitiesEnabled()) return new Response(null, { status: 404 });
   try {
     const user = await verifiedUser(request);
-    return Response.json({ unread: (await personalNoticeSummary(getDb(), user, 0)).unread }, { headers: { "Cache-Control": "private, no-store" } });
+    const [summary, events] = await Promise.all([personalNoticeSummary(getDb(), user, 0), eventFeed(getDb(), user)]);
+    return Response.json({ unread: summary.unread + events.filter((item) => item.unread).length }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return errorResponse(error); }
 }

@@ -134,3 +134,27 @@ describe("my events", () => {
     expect(flags).toEqual({ a: "", b: "", c: "", d: "" });
   });
 });
+
+// Notices (0321): a published event's time or place changes, once per person while unread, never to the editor.
+describe("event change notices", () => {
+  it("tells a registered person once, shows the title only with their access, and marks it read", async () => {
+    const { eventFeed, readEventNotices } = await import("../../src/server/event-notices");
+    const id = await event("Moving lunch");
+    await setEventPlacement(f.db, people.owner, people.tenant, id, circle, true);
+    await rsvpEvent(f.db, people.member, people.tenant, id, { state: "going", expectedVersion: 0 });
+    const change = (location: string) => f.admin.query("update events set location=$2 where id=$1", [id, location]);
+    await change("14 Synthetic Street");
+    await change("16 Synthetic Street");
+    const moving = async (user: string) => (await eventFeed(f.db, user)).filter((row) => row.subject === "Moving lunch");
+    const mine = await moving(people.member);
+    expect(mine.map((row) => [row.subject, row.unread])).toEqual([["Moving lunch", true]]);
+    expect(await moving(people.owner)).toEqual([]);
+    await readEventNotices(f.db, people.member, "all");
+    expect((await moving(people.member))[0].unread).toBe(false);
+    // The event's own writer path fires it too.
+    const current = (await f.admin.query("select version, starts_at, ends_at from events where id=$1", [id])).rows[0];
+    await saveEvent(f.db, people.owner, people.tenant, id, { version: current.version, title: "Moving lunch", description: "Worship and lunch.", timeZone: "America/New_York",
+      startsAt: when(900), endsAt: when(1000), capacity: 40, joinUrl: null, location: "16 Synthetic Street", reminderMinutes: 60 });
+    expect((await moving(people.member)).filter((row) => row.unread)).toHaveLength(1);
+  });
+});

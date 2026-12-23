@@ -6,6 +6,7 @@ import { createTask } from "../../src/server/crm-tasks";
 import { changeVolunteerRoster } from "../../src/server/volunteer-roster";
 
 vi.mock("server-only", () => ({}));
+vi.stubEnv("HARVEST_EVENTS", "synthetic");
 let f: Awaited<ReturnType<typeof testDatabase>>, people: Awaited<ReturnType<typeof seedPeople>>, spy: ReturnType<typeof noNetwork>;
 
 beforeAll(async () => {

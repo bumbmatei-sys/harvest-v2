@@ -62,3 +62,73 @@ END $$;--> statement-breakpoint
 CREATE TRIGGER serving_unavailable_notice AFTER INSERT ON public.volunteer_requests
   FOR EACH ROW WHEN (NEW.kind = 'decline' AND NEW.state = 'pending') EXECUTE FUNCTION public.serving_unavailable_notice();--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.serving_invitation_notice(), public.serving_unavailable_notice() FROM PUBLIC;
+--> statement-breakpoint
+-- A published event's time or place changes (Builder 13's journeys): everyone registered as going, maybe or waiting is told, except who changed it.
+-- Registrants need not belong to the ministry, so these are the person's own rows. One unread notice per person per series (a repeating event's
+-- dates share series_root once that column exists; a single event is its own). Ids only: the title is read live with the person's access.
+CREATE TABLE "event_notices" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"recipient_user_id" text NOT NULL,
+	"event_id" uuid NOT NULL,
+	"group_key" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"read_at" timestamp with time zone
+);
+--> statement-breakpoint
+ALTER TABLE "event_notices" ADD CONSTRAINT "event_notices_tenant_id_event_id_events_tenant_id_id_fk" FOREIGN KEY ("tenant_id","event_id") REFERENCES "public"."events"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "event_notices" ADD CONSTRAINT "event_notices_recipient_user_id_users_id_fk" FOREIGN KEY ("recipient_user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "event_notice_unread" ON "event_notices" USING btree ("tenant_id","recipient_user_id","group_key") WHERE "event_notices"."read_at" is null;--> statement-breakpoint
+CREATE INDEX "event_notice_recipient" ON "event_notices" USING btree ("recipient_user_id","created_at");--> statement-breakpoint
+ALTER TABLE public.event_notices ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE public.event_notices FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+REVOKE ALL ON public.event_notices FROM PUBLIC, harvest_app;--> statement-breakpoint
+GRANT SELECT ON public.event_notices TO harvest_app;--> statement-breakpoint
+GRANT UPDATE (read_at) ON public.event_notices TO harvest_app;--> statement-breakpoint
+CREATE POLICY event_notices_own ON public.event_notices TO harvest_app
+  USING (recipient_user_id = nullif(current_setting('app.user_id', true), '')) WITH CHECK (recipient_user_id = nullif(current_setting('app.user_id', true), ''));--> statement-breakpoint
+SELECT public.account_guard_table('public.event_notices', 'recipient_user_id');--> statement-breakpoint
+CREATE FUNCTION public.event_change_notice() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), '');
+BEGIN
+  PERFORM set_config('app.event_notice', NEW.tenant_id::text, true);
+  INSERT INTO public.event_notices (tenant_id, recipient_user_id, event_id, group_key)
+    SELECT NEW.tenant_id, r.user_id, NEW.id, coalesce((to_jsonb(NEW) ->> 'series_root')::uuid, NEW.id) FROM public.event_rsvps r
+      WHERE r.tenant_id = NEW.tenant_id AND r.event_id = NEW.id AND r.state IN ('going', 'maybe', 'waitlisted') AND r.user_id IS DISTINCT FROM actor
+    ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO NOTHING;
+  PERFORM set_config('app.event_notice', '', true);
+  RETURN NULL;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.event_change_notice() FROM PUBLIC, harvest_app;--> statement-breakpoint
+CREATE TRIGGER event_change_notice AFTER UPDATE OF starts_at, ends_at, time_zone, location ON public.events
+  FOR EACH ROW WHEN (NEW.status = 'published' AND (OLD.starts_at, OLD.ends_at, OLD.time_zone, OLD.location) IS DISTINCT FROM (NEW.starts_at, NEW.ends_at, NEW.time_zone, NEW.location))
+  EXECUTE FUNCTION public.event_change_notice();--> statement-breakpoint
+DO $$ DECLARE definition text; patched text; fn text; marker constant text := '''app.events_tenant''';
+  live text := $l$(pg_catalog.current_setting('app.account_erase', true) <> '' AND EXISTS (SELECT 1 FROM public.account_erase_grants g
+      WHERE g.token::text = pg_catalog.current_setting('app.account_erase', true) AND g.user_id = nullif(pg_catalog.current_setting('app.user_id', true), '')
+        AND g.created_at = pg_catalog.now()))$l$;
+BEGIN
+  -- The writer's own flag, open only while the trigger runs, for the event's ministry.
+  EXECUTE format($p$CREATE POLICY event_notice_rsvps ON public.event_rsvps FOR SELECT TO %I USING (tenant_id::text = current_setting('app.event_notice', true))$p$, current_user);
+  EXECUTE format($p$CREATE POLICY event_notice_write ON public.event_notices TO %I
+    USING (tenant_id::text = current_setting('app.event_notice', true)) WITH CHECK (tenant_id::text = current_setting('app.event_notice', true))$p$, current_user);
+  EXECUTE format($p$CREATE POLICY account_erase_recipient_user_id ON public.event_notices TO %I USING (recipient_user_id = nullif(current_setting('app.user_id', true), '') AND %s)$p$, current_user, live);
+  EXECUTE format($p$CREATE POLICY export_personal_entry ON public.event_notices FOR SELECT TO %I
+    USING (current_setting('app.account_export', true) = 'on' AND recipient_user_id = nullif(current_setting('app.user_id', true), ''))$p$, current_user);
+  FOREACH fn IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_catalog.pg_get_functiondef(fn::regprocedure);
+    IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, marker, '')) <> pg_catalog.length(marker) THEN RAISE EXCEPTION 'event notice: unexpected body of %', fn; END IF;
+    EXECUTE pg_catalog.replace(definition, marker, marker || ',''app.event_notice''');
+  END LOOP;
+  definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
+  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'eventNotices', coalesce(jsonb_agg(to_jsonb(n) - 'recipient_user_id'), '[]') FROM public.event_notices n WHERE n.recipient_user_id = actor
+    UNION ALL SELECT 'personalPins',$s$);
+  IF definition = patched THEN RAISE EXCEPTION 'missing event notice export anchor'; END IF;
+  EXECUTE patched;
+  definition := pg_catalog.pg_get_functiondef('public.account_delete(text)'::regprocedure);
+  patched := pg_catalog.replace(definition, 'DELETE FROM public.personal_pins WHERE user_id = actor;', $s$DELETE FROM public.event_notices WHERE recipient_user_id = actor;
+  DELETE FROM public.personal_pins WHERE user_id = actor;$s$);
+  IF definition = patched THEN RAISE EXCEPTION 'missing event notice deletion anchor'; END IF;
+  EXECUTE patched;
+END $$;

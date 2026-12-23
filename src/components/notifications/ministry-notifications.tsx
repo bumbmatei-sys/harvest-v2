@@ -18,7 +18,7 @@ function look(item: FeedItem): { icon: DockApp["icon"]; tone: DockApp["tone"] } 
   if (item.kind === "serving_accepted") return { icon: UserCheck, tone: "green" };
   if (item.kind === "serving_declined" || item.kind === "serving_unavailable") return { icon: UserX, tone: "rose" };
   const bySource = { task: { icon: ListChecks, tone: "violet" }, giving: { icon: Gift, tone: "green" }, roster: { icon: CalendarDays, tone: "orange" }, ownership: { icon: Building2, tone: "violet" },
-    doc: { icon: FileText, tone: "violet" }, social: { icon: Share2, tone: "orange" }, referral: { icon: Send, tone: "green" }, community: { icon: AtSign, tone: "violet" } } as const;
+    doc: { icon: FileText, tone: "violet" }, social: { icon: Share2, tone: "orange" }, referral: { icon: Send, tone: "green" }, community: { icon: AtSign, tone: "violet" }, event: { icon: CalendarDays, tone: "orange" } } as const;
   return bySource[item.source];
 }
 

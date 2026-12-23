@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database } from "../db/client";
 import { crmNotifications, users, volunteerRoles, volunteerSlots } from "../db/schema";
 import { feedReadInput, newestFirst, type FeedItem } from "../lib/notification-feed";
+import { eventFeed, readEventNotices } from "./event-notices";
 import { listNotifications as listTaskNotices, markNotificationsRead as markTaskNotices } from "./crm-tasks";
 import { referralNotices } from "./church-referrals";
 import { listNotifications as listDocNotices, markNotificationsRead as markDocNotices } from "./docs-notify";
@@ -60,6 +61,8 @@ export async function ministryFeed(db: Database, user: string, workspace: string
       createdAt: item.createdAt, unread: !item.read, href: `${root}/social/publish` }))),
     orNone(async () => (await referralNotices(db, user, tenant) as { id: string; referralId: string; kind: string; createdAt: string; readAt: string | null }[] | null ?? []).map((item): FeedItem => ({
       source: "referral", id: item.id, kind: item.kind, subject: null, actorName: null, createdAt: new Date(item.createdAt).toISOString(), unread: !item.readAt, href: `${root}/connect/referrals/${item.referralId}` }))),
+    // Changes to events the person is registered for in this ministry.
+    (await eventFeed(db, user)).filter((item) => item.tenantId === tenant).map((item): FeedItem => ({ source: item.source, id: item.id, kind: item.kind, subject: item.subject, actorName: null, createdAt: item.createdAt, unread: item.unread, href: item.href })),
   ]);
   const items = newestFirst(lists.flat());
   return { items, unread: items.filter((item) => item.unread).length + olderTasks };
@@ -81,6 +84,8 @@ export async function readMinistryFeed(db: Database, user: string, workspace: st
   if (ownership.length) await markOwnershipNotifications(db, user, tenant, ownership);
   const docs = uuids(of("doc"));
   if (docs.length) await markDocNotices(db, user, tenant, { ids: docs.slice(0, 50) });
+  const eventIds = uuids(of("event"));
+  if (eventIds.length) await readEventNotices(db, user, eventIds);
   for (const id of uuids(of("social"))) await markApprovalNoticeRead(db, user, tenant, id, socialRouteDeps());
   for (const id of uuids(of("referral"))) await referralNotices(db, user, tenant, id);
   return { ok: true };

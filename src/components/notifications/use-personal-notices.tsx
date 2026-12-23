@@ -1,10 +1,11 @@
 "use client";
 import { useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { AtSign, Heart, Megaphone, MessageCircle, MessagesSquare, ShieldCheck } from "lucide-react";
+import { AtSign, CalendarDays, Heart, Megaphone, MessageCircle, MessagesSquare, ShieldCheck } from "lucide-react";
 import type { PersonalNotice } from "@/components/home/personal-notifications";
 import type { DockApp } from "@/components/phone-nav/app-dock";
 import { notificationHref, summaryKey } from "@/lib/notifications";
+import type { FeedItem } from "@/lib/notification-feed";
 import type { NotificationRow } from "./notification-sheet";
 
 function look(kind: PersonalNotice["kind"]): { icon: DockApp["icon"]; tone: DockApp["tone"] } {
@@ -25,5 +26,12 @@ export function usePersonalRows() {
       createdAt: item.createdAt, unread: !item.read, href: notificationHref(item.slug, item), ...look(item.kind), onOpen: () => onOpen(item) };
   }), [t]);
 }
+/** "This event changed" rows (they are not a community's). */
+export function useEventRows() {
+  const t = useTranslations("Notifications");
+  return useCallback((items: readonly FeedItem[], onOpen: (item: FeedItem) => void): NotificationRow[] => items.map((item) => ({ id: `event-${item.id}`, title: item.subject ?? "", detail: t("kinds.event_changed"),
+    createdAt: item.createdAt, unread: item.unread, href: item.href, icon: CalendarDays, tone: "orange", onOpen: () => onOpen(item) })), [t]);
+}
+export const markEventNotices = (ids: string[] | "all") => fetch("/api/account/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }), keepalive: true }).then((response) => response.ok, () => false);
 export const markCommunityNotices = (slug: string, ids: string[] | null) => fetch(`/api/communities/${encodeURIComponent(slug)}/notifications/read`,
   { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ ids }), keepalive: true }).then((response) => response.ok, () => false);

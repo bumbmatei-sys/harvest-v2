@@ -15232,6 +15232,7 @@
       "serving_accepted": "{actor} accepted the invitation",
       "serving_declined": "An invitation was not accepted",
       "serving_unavailable": "{actor} can't serve",
+      "event_changed": "Time or place changed",
       "ownership_transfer": "Ownership transfer update",
       "mention": "{actor} mentioned you",
       "reply": "{actor} replied",
