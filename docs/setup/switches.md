@@ -30,6 +30,7 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_COMMUNITY_LIVE_COMMENTS` | unset | off unless `enabled` | on | off | live comments | Live activation |
 | `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM` | unset | off unless `enabled` | on | off | host control room | Live activation |
 | `HARVEST_COMMUNITY_LIVE_PRAYER` | unset | off unless `enabled` (development or test only) | off | off (refused by the code) | collecting prayer requests | HC-DEC3/4/5, pack §12 |
+| `HARVEST_LINK_IN_BIO` | unset | on | on | off (the screens rule; no value opens it) | link in bio; `disabled` turns it off, which the earlier-editor CI job uses | link in bio activation |
 | `HARVEST_UNIFIED_NAV` | unset | on | on | off unless `enabled` | the newer phone menu; `disabled` restores the old one | founder approval of the phone rework |
 | `HARVEST_PHONE_MENU` | on | on | on | **on** | Harvest Mobile phone menu; `disabled` is the emergency off switch | approved 4 Dec |
 | `HARVEST_SHELL_MODES` | on | on | on | **on** | shell modes; `disabled` turns them off | – |
@@ -95,6 +96,7 @@ These are `false` in the code. No variable or dashboard setting can turn one on:
 | `INTEGRATION_ENABLED`, `OFFICE_INTEGRATION_ENABLED`, `OFFICE_MAIL_SEND_ENABLED`, `OFFICE_CALENDAR_WRITE_ENABLED`, `OFFICE_FILE_EXPORT_ENABLED`, `OFFICE_LIVE_NETWORK` | connected mail, calendar and files |
 | `COMMUNITY_EMAIL_LIVE_DELIVERY`, `COMMUNITY_EMAIL_FEEDBACK_ENABLED`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `CRM_NOTIFICATION_EMAIL_ENABLED`, `CRM_NOTIFICATION_PUSH_ENABLED` | sending to real people |
 | `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED` | collecting from real people |
+| `SERVING_INVITATION_LIVE_DELIVERY` | mailing serving invitations; the leader shares the link |
 | `CONNECT_LIVE_ENABLED` | real ministry payments |
 | `MANAGED_KEY_SERVICE_ENABLED` | a managed key service |
 | `DISCOVER_SERVER_ENABLED`, `COMMUNITY_ACQUISITION_COUNTING_ENABLED` | public Discover and visit counting |
