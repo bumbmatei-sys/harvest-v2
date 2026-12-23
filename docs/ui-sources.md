@@ -2140,3 +2140,7 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 ## Picture upload in the image picker (U05, 23 December 2026)
 
 No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
+
+## Pictures leave the device without the camera's notes (U05, 23 December 2026)
+
+`src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.

@@ -19,10 +19,16 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
   const t = useTranslations("FilePicker"), request = useRequest();
   const [rows, setRows] = useState<FileRow[] | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null), problems = useTranslations("Catalog.files.problems");
-  async function choose(file: FileRow) { const e = await onPick(file); if (typeof e === "string" && e) setError(e); else onOpenChange(false); }
+  // One number per opening: an upload that finishes after the picker was closed or reopened is dropped, never chosen.
+  const opening = useRef(0);
+  useEffect(() => { opening.current += 1; }, [open]);
+  function change(next: boolean) { if (!next) { opening.current += 1; setBusy(false); setError(""); } onOpenChange(next); }
+  async function choose(file: FileRow) { const e = await onPick(file); if (typeof e === "string" && e) setError(e); else change(false); }
   async function upload(file: File) {
     setError(""); setBusy(true);
+    const mine = opening.current;
     const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, onStage: () => undefined, onProgress: () => undefined });
+    if (mine !== opening.current) { setBusy(false); return; }
     if (input.current) input.current.value = "";
     setBusy(false);
     if (outcome.ok) await choose({ id: outcome.id, name: file.name, mime: file.type, size: file.size, status: outcome.status });
@@ -34,7 +40,7 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
     request<FileRow[]>(`/api/workspaces/${tenantId}/files`, { method: "GET" }).then((r) => { if (!live) return; if (r.ok) setRows(r.data.filter((f) => f.status === "ready" && (!imagesOnly || f.mime.startsWith("image/")))); else { setError(r.error); setRows([]); } });
     return () => { live = false; setRows(null); };
   }, [open, request, tenantId, imagesOnly]);
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
+  return <Dialog open={open} onOpenChange={change}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
     <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {imagesOnly && <>
