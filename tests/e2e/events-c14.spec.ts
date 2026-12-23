@@ -27,8 +27,11 @@ async function join(page: Page, slug: string, communityName: string) {
   await page.getByRole("button", { name: "Join", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `Join ${communityName}` });
   await dialog.getByLabel("I confirm I am 18 or older").click();
+  const answered = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname === `/api/communities/${slug}/join`);
   await dialog.getByRole("button", { name: "Join", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/communities/${slug}/forum$`));
+  expect((await answered).ok()).toBe(true);
+  // The forum page is compiled on its first visit by the dev server, which can outlast the usual wait on a busy machine.
+  await expect(page).toHaveURL(new RegExp(`/communities/${slug}/forum$`), { timeout: 120_000 });
 }
 /** Axe and no sideways scroll in both colour schemes and at 1280 and 360; one screenshot per scheme and width (360 at device scale 2). */
 async function audit(page: Page, name: string) {
