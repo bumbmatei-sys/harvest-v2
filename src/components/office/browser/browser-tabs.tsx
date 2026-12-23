@@ -33,7 +33,9 @@ export function BrowserTabStrip({ tabs, active, max, onClose, onNew }: { tabs: B
   const t = useTranslations("OfficeBrowser");
   const full = tabs.length >= max;
   const strip = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => { strip.current?.querySelector('[data-testid="browser-tab"][data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [active, tabs.length]);
+  // Again when a title changes: a tab widens as its address loads, and its close mark must stay in reach.
+  const titles = tabs.map((tab) => tab.title).join("\n");
+  React.useEffect(() => { strip.current?.querySelector('[data-testid="browser-tab"][data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [active, titles]);
   return (
     <div ref={strip} className="flex min-w-0 items-center gap-1" data-testid="browser-tab-strip">
       <ScrollArea className="min-w-0">

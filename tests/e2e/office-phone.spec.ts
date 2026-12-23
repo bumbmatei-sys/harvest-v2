@@ -295,7 +295,8 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await page.goto(`${root}/mail`);
   await expect(page.getByTestId("folder-pane")).toBeVisible();
   await expect(page.getByTestId("phone-folder-picker")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1, name: "Email" })).toBeVisible();
+  // Desktop: the only page title is the open folder's name inside the list panel (founder, 22 Dec 2026).
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
   await rows.first().click();
   await expect(page.getByTestId("thread").getByTestId("star-toggle")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("phone-detail-header")).toHaveCount(0);
