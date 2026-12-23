@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
-import type { ChangePart } from "@/lib/linked-drafts";
+import type { ChangePart, DraftSource } from "@/lib/linked-drafts";
+import { useHasUnsavedWords } from "@/lib/unsaved-words";
 
-type View = { seen: string; editable: boolean; placeHidden: boolean; changes: { part: ChangePart; old: string | null; now: string | null; edited: boolean }[] };
+type View = { source: DraftSource; seen: string; editable: boolean; placeHidden: boolean; changes: { part: ChangePart; old: string | null; now: string | null; edited: boolean }[] };
 
 export function SourceChanged({ tenantId, linkId, onClose }: { tenantId: string; linkId: string; /** `wrote` when the draft's words were changed, here or back again. */ onClose: (result: { wrote: boolean }) => void }) {
   const t = useTranslations("LinkedDrafts"), request = useRequest();
-  const phone = useMediaQuery("(max-width: 1023.98px)");
+  const phone = useMediaQuery("(max-width: 1023.98px)"), unsaved = useHasUnsavedWords();
   const [open, setOpen] = useState(false), [view, setView] = useState<View | null>(null), [busy, setBusy] = useState(false);
   const [done, setDone] = useState<"use" | "keep" | null>(null), [undo, setUndo] = useState<unknown>(null), [error, setError] = useState(""), [wrote, setWrote] = useState(false);
   const endpoint = `/api/workspaces/${tenantId}/linked-drafts`;
@@ -47,19 +48,20 @@ export function SourceChanged({ tenantId, linkId, onClose }: { tenantId: string;
     </> : view && <>
       <ul className="grid gap-3">{view.changes.map((change, index) => <li key={index} className="grid min-w-0 gap-1 break-words text-sm" data-change={change.part}>
         <span className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">{t(`parts.${change.part}`)}{change.edited && view.editable && <StatusBadge tone="warning" label={t("edited")} />}</span>
-        {change.old !== null && <del className="text-muted-foreground">{change.old}</del>}
-        {change.now !== null && <ins className="no-underline">{change.now}</ins>}
+        {change.old !== null && <><span className="text-xs text-muted-foreground">{t("inDraft")}</span><del className="text-muted-foreground no-underline">{change.old}</del></>}
+        {change.now !== null && <><span className="text-xs text-muted-foreground">{t("nowIn", { source: t(`sources.${view.source}`) })}</span><ins className="font-medium no-underline">{change.now}</ins></>}
       </li>)}</ul>
       {view.placeHidden && view.changes.some((change) => change.part === "place") && <p className="text-sm text-muted-foreground" data-place-hidden="">{t("placeHidden")}</p>}
       <div className="grid gap-2">
-        {usable && <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void act("use")}>{t("use")}</Button>}
+        {usable && unsaved && <p className="text-sm text-muted-foreground">{t("saveFirst")}</p>}
+        {usable && <Button type="button" className="min-h-11 w-full" disabled={busy || unsaved} onClick={() => void act("use")}>{t("use")}</Button>}
         <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => void act("keep")}>{t("keep")}</Button>
       </div>
     </>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </div>;
   return <>
-    <Button type="button" variant="outline" size="sm" className="min-h-11 shrink-0 lg:min-h-9" onClick={() => void show()}>
+    <Button type="button" variant="outline" size="sm" data-round="" className="relative h-8 shrink-0 text-xs after:absolute after:inset-x-0 after:-inset-y-1.5 lg:h-9 lg:text-sm" onClick={() => void show()}>
       <span aria-hidden="true" className="size-2 rounded-full bg-warning" />{t("changed")}</Button>
     {phone ? <PhoneDrawer fit open={open} onOpenChange={close} title={t("changed")}>
       <div className="px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{body}</div>

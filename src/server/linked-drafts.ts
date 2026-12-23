@@ -7,7 +7,8 @@ import { message } from "../i18n/messages";
 import { draftPayload, formFromItem, newLesson } from "../lib/catalog";
 import { docText, sanitizeDocContent, type DocContent, type DocNode } from "../lib/docs";
 import { blankDocument } from "../lib/email/templates";
-import { asParagraphs, asText, draftSources, draftTargets, oneLine, type DraftOrigin, type DraftSource, type DraftTarget, type Line, type MadeDraft, type NowLine, type SourceText } from "../lib/linked-drafts";
+import { asParagraphs, asText, draftSources, draftTargets, maxLines, oneLine, type DraftOrigin, type DraftSource, type DraftTarget, type Line, type MadeDraft, type NowLine, type SourceText } from "../lib/linked-drafts";
+import { slugFromTitle } from "../lib/blog";
 import type { RichDoc } from "../lib/rich-text";
 import { getBlogPost } from "./blog";
 import { getCampaign } from "./campaigns";
@@ -43,7 +44,7 @@ export const hashLine = (tenant: string, line: string) => createHash("sha256").u
 export function sourceLines(tenant: string, source: SourceText): NowLine[] {
   const line = (part: NowLine["part"], text: string) => ({ part, text, hash: hashLine(tenant, text) });
   return [line("title", source.title), ...(source.time ? [line("time", source.time)] : []), ...(source.place ? [line("place", source.place)] : []),
-    ...source.text.map((text) => line("text", text))];
+    ...source.text.map((text) => line("text", text))].slice(0, maxLines);
 }
 export const fingerprint = (tenant: string, source: SourceText) => hashLine(tenant, JSON.stringify(sourceLines(tenant, source).map((line) => [line.part, line.hash])));
 /** What the link keeps: each line with the forms it takes in a draft. `post` is a social draft's text, whose last line may be cut to fit. */
@@ -116,7 +117,8 @@ async function make(db: Database, user: string, tenant: string, target: DraftTar
   const body = { type: "doc", content: asParagraphs(source, 24_000) } as RichDoc;
   const title = oneLine(source.title, 120) || "Draft";
   if (!courseId) {
-    const slug = `lesson-${randomUUID().slice(0, 12)}`;
+    // An address that reads like the title, made unique.
+    const words = slugFromTitle(title).slice(0, 48).replace(/-+$/, ""), slug = `${words || "lesson"}-${randomUUID().slice(0, 6)}`;
     const course = await createCatalogItem(db, user, tenant, { kind: "course", title, slug, lessons: [{ title, body, published: false }] });
     const made = await getCatalogDraft(db, user, tenant, course.id);
     return { id: course.id, part: "lessons" in made ? made.lessons[0]?.id ?? null : null };
@@ -132,7 +134,7 @@ async function make(db: Database, user: string, tenant: string, target: DraftTar
   return { id: courseId, part: "lessons" in after ? after.lessons.find((lesson) => !before.has(lesson.id))?.id ?? null : null };
 }
 
-export const href = (tenant: string, target: DraftTarget, id: string) => `/workspaces/${tenant}/${target === "social" ? `social/compose?draft=${id}` : target === "newsletter" ? `newsletter/campaigns/${id}` : `products/${id}`}`;
+export const href = (tenant: string, target: DraftTarget, id: string) => `/workspaces/${tenant}/${target === "social" ? `social/compose?draft=${id}` : target === "newsletter" ? `newsletter/campaigns/${id}` : `products/${id}?step=content`}`;
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** A claim left behind by a request that never finished. */
