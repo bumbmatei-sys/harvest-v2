@@ -12,7 +12,7 @@ export type RailItem = { id: string; icon: LucideIcon; soon?: true; href?: strin
 export type RailLabels = { navigation: string; /** The name of the pinned list when there is one. */ endNavigation?: string; comingSoon: string; /** The tooltip of a disabled item. */ soon: (name: string) => string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string };
 
 /** The kit's icon rail (round buttons, the open one filled) in an inset sidebar; shared by the community shell and the member shell. */
-export function IconRailSidebar({ items, endItems = [], isActive, label, home, labels, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels }) {
+export function IconRailSidebar({ items, endItems = [], endSlot, isActive, label, home, labels, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; /** A control of the host's own pinned under them (the free app's account menu). */ endSlot?: React.ReactNode; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels }) {
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader className="py-6 md:items-center">
@@ -33,7 +33,10 @@ export function IconRailSidebar({ items, endItems = [], isActive, label, home, l
       <SidebarContent className="justify-start">
         <NavMain items={items} isActive={isActive} label={label} navLabel={labels.navigation} labels={labels} />
       </SidebarContent>
-      {endItems.length > 0 && <SidebarFooter className="pb-6"><NavMain items={endItems} isActive={isActive} label={label} navLabel={labels.endNavigation ?? labels.navigation} labels={labels} /></SidebarFooter>}
+      {(endItems.length > 0 || endSlot) && <SidebarFooter className="pb-6">
+        {endItems.length > 0 && <NavMain items={endItems} isActive={isActive} label={label} navLabel={labels.endNavigation ?? labels.navigation} labels={labels} />}
+        {endSlot}
+      </SidebarFooter>}
     </Sidebar>
   );
 }

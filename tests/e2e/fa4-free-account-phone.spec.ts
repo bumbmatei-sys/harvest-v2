@@ -22,7 +22,7 @@ async function scheme(page: Page, value: "light" | "dark") {
 }
 // Screenshots keep the caret as it is: hiding it injects a style into inputs that have not hydrated yet, which React then reports as a mismatch.
 /** axe, no sideways scroll, every visible control 44px tall, at 390 and 360 in light and dark, with a viewport screenshot each. */
-async function audit(page: Page, name: string) {
+async function audit(page: Page, name: string, /** Cards that are the tap area of a visually hidden radio (the Appearance picker). */ cards?: string) {
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });
     for (const value of ["light", "dark"] as const) {
@@ -30,7 +30,13 @@ async function audit(page: Page, name: string) {
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${value}`).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);
-      expect(await smallTouchTargets(page, { heightOnly: true }), `${name} ${width} ${value} small targets`).toEqual([]);
+      const small = await smallTouchTargets(page, { heightOnly: true });
+      expect(cards ? small.filter((line) => !/^BUTTON\s+2x2$/.test(line)) : small, `${name} ${width} ${value} small targets`).toEqual([]);
+      if (cards) {
+        const heights = await page.locator(cards).evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+        expect(heights.length, `${name} ${width} ${value} cards`).toBeGreaterThan(0);
+        expect(Math.min(...heights), `${name} ${width} ${value} smallest card`).toBeGreaterThanOrEqual(44);
+      }
       await page.screenshot({ caret: "initial", path: `${shots}/${name}-${width}-${value}.png` });
     }
   }
@@ -116,28 +122,23 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   const menu = await openAccountMenu(member);
   await expect(menu.getByRole("link", { name: /^Help and support/ })).toHaveAttribute("href", "/account/help");
 
-  // Preferences: one list of existing settings, each row a 44px+ target.
+  // Settings: the same pop-up as the ministry app, with the person's own rows.
   await menu.getByRole("button", { name: /^Settings/ }).click();
-  await expect(member).toHaveURL(/\/account\/preferences$/);
-  await nativeScreen(member, "Settings");
-  const hub = member.locator("[data-preferences-hub]");
-  for (const [name, href] of [["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Response preferences", "/connect/rights"], ["Language", "/account/profile"], ["Delete account", "/account/delete"]] as const)
-    await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
-  await expect(hub.getByRole("button", { name: "Sign out everywhere" })).toBeVisible();
-  const [download] = await Promise.all([member.waitForEvent("download"), hub.getByRole("button", { name: "Download my data" }).click()]);
-  expect(download.suggestedFilename()).toMatch(/\.json$/);
-  await expect(hub.getByText("Your data was downloaded.")).toBeVisible();
-  await audit(member, "preferences");
-
-  // Appearance: the existing colour mode and theme pickers.
-  await hub.getByRole("link", { name: /^Appearance/ }).click();
-  await nativeScreen(member, "Appearance");
-  await member.getByTestId("appearance-mode-dark").click();
-  await expect(member.locator("html")).toHaveAttribute("data-theme", "dark");
-  await member.getByTestId("appearance-mode-system").click();
-  await audit(member, "appearance");
-  await member.getByTestId("account-phone-header").getByRole("button", { name: "Back" }).click();
-  await expect(member).toHaveURL(/\/account\/preferences$/);
+  const settings = member.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await expect(member).toHaveURL(/[?&]settings=home/);
+  for (const id of ["profile", "account", "appearance", "notifications", "privacy", "security", "personal-data", "ministries", "purchases", "help", "sign-out", "delete-account"])
+    await expect(settings.locator(`[data-settings-row="${id}"]`), id).toBeVisible();
+  await expect(settings.locator('[data-settings-row="delete-account"]')).toHaveAttribute("href", "/account/delete");
+  await audit(member, "settings");
+  // Appearance opens inside the pop-up and Back returns to the list.
+  await settings.locator('[data-settings-row="appearance"]').click();
+  await expect(member).toHaveURL(/[?&]settings=appearance/);
+  await audit(member, "appearance", ".st-mode, .st-theme");
+  await settings.getByTestId("settings-back-bar").getByRole("button").first().click();
+  await expect(member).toHaveURL(/[?&]settings=home/);
+  await settings.getByTestId("settings-top-bar").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(settings).toHaveCount(0);
 
   // Notifications: All and Unread, the unread count, Mark all read through each community's read route.
   await member.goto("/account/notifications");
@@ -212,13 +213,14 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   const fresh = await context.newPage();
   await fresh.goto("/account/preferences/appearance");
   await fresh.getByTestId("account-phone-header").getByRole("button", { name: "Back" }).click();
-  await expect(fresh).toHaveURL(/\/account\/preferences$/);
+  // That address opens Settings over the profile.
+  await expect(fresh).toHaveURL(/\/account\/profile\?settings=/);
   await fresh.close();
 
-  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Your data and Back to your account; purchases keep the cards.
+  // Desktop 1440: the profile has the signed-in rail with its account menu, title, email, Your data and Back to your account; purchases keep the cards.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/profile");
-  await expect(member.locator("header").first()).toBeVisible();
+  await expect(member.locator("[data-free-rail-account]")).toBeVisible();
   await expect(member.getByRole("heading", { name: "Your personal profile", level: 1 })).toBeVisible();
   await expect(member.getByTestId("account-phone-header")).toBeHidden();
   await expect(member.getByRole("heading", { name: "Your data" })).toBeVisible();
@@ -229,8 +231,10 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member.locator("[data-slot=my-purchases]").getByRole("heading", { name: "Walking with God" })).toBeVisible();
   await expect(member.getByRole("heading", { name: "Purchases", level: 1 })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
+  // The old Preferences address opens the pop-up over the profile page.
   await member.goto("/account/preferences");
-  await expect(member.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(member).toHaveURL(/\/account\/profile\?settings=/);
+  await expect(member.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);
