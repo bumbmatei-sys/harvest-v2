@@ -1,0 +1,133 @@
+import { mkdir } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as baseExpect, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+
+// Service planning (U03-15): the services list, a new service, its order with times worked out from the start, moving and removing parts, saved orders
+// and a change made somewhere else. Synthetic @example.invalid people only.
+test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
+const expect = baseExpect.configure({ timeout: 30000 });
+const shots = process.env.SERVICE_SHOTS ?? "audit-shots/services";
+const sizes = [["phone", 390, 844], ["desktop", 1440, 900]] as const;
+
+/** Phone and desktop, light and dark: axe, no sideways scroll, 44px targets on the phone, and a picture. Leaves the phone size. */
+async function shoot(page: Page, name: string, prepare?: () => Promise<void>, touch = "body") {
+  for (const scheme of ["light", "dark"] as const) for (const [label, width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.reload(); await page.waitForTimeout(500);
+    await prepare?.();
+    await settleForAxe(page);
+    expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${label} ${scheme}`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${label} sideways scroll`).toBe(true);
+    if (label === "phone") expect(await smallTouchTargets(page, { scope: touch }), `${name} 44px`).toEqual([]);
+    await page.screenshot({ path: `${shots}/${name}-${label}-${scheme}.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+const parts = [["Song", "Great is the light", "5"], ["Reading", "Isaiah 9", "5"], ["Message", "The light has come", "25"], ["Prayer", "For our town", "5"]] as const;
+
+test("Services: plan an order, move parts, keep it as a saved order and start the next from it", async ({ page }) => {
+  test.setTimeout(900_000);
+  await mkdir(shots, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error" && !/Failed to load resource/.test(message.text())) errors.push(message.text()); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `services-${randomUUID()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Hope Church", audience: "church" } })).json()).tenantId as string;
+
+  await page.goto(`/workspaces/${tenant}/services`);
+  await expect(page.getByText("No services yet")).toBeVisible();
+  await page.locator("[data-service-new]").locator("visible=true").click();
+  const drawer = page.locator("[data-service-new-drawer]");
+  await drawer.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(drawer.getByRole("alert")).toHaveText("Give it a name and a start time.");
+  await drawer.getByLabel("Starts").fill("2027-01-10T09:00");
+  await drawer.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/services/[0-9a-f-]+$`));
+  const url = page.url(), id = url.split("/").at(-1)!;
+  const stored = async () => (await (await page.request.get(`/api/workspaces/${tenant}/services/${id}`)).json()) as { service: { version: number; parts: { title: string }[] } };
+  const titles = async () => (await stored()).service.parts.map((part) => part.title);
+
+  const part = page.locator("[data-service-part-drawer]");
+  for (const [kind, title, minutes] of parts) {
+    await page.locator("[data-service-add]").click();
+    await part.getByRole("radio", { name: kind, exact: true }).click();
+    await part.getByRole("textbox", { name: "Title" }).fill(title);
+    await part.getByRole("spinbutton", { name: "Minutes" }).fill(minutes);
+    if (kind === "Song") { await part.getByLabel("Who").fill("Worship team"); await part.getByLabel("Key").fill("G"); }
+    await part.getByRole("button", { name: "Add to the service" }).click();
+    await expect(part).toHaveCount(0);
+  }
+  const times = page.locator("[data-service-part-time]");
+  await expect(times).toHaveText([/9:00/, /9:05/, /9:10/, /9:35/]);
+  await expect(page.locator("[data-service-span]")).toContainText(/Ends 9:40/);
+  await expect.poll(titles).toEqual(parts.map(([, title]) => title));
+
+  // Move up from the part's drawer: every time after it follows. Then remove, and undo.
+  await page.locator("[data-service-part]").nth(2).getByRole("button").first().click();
+  await part.getByRole("button", { name: "Move up" }).click();
+  await expect(times).toHaveText([/9:00/, /9:05/, /9:30/, /9:35/]);
+  await expect.poll(titles).toEqual(["Great is the light", "The light has come", "Isaiah 9", "For our town"]);
+  await page.locator("[data-service-part]").nth(3).getByRole("button").first().click();
+  await part.getByRole("button", { name: "Remove part" }).click();
+  await expect(page.locator("[data-service-part]")).toHaveCount(3);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("[data-service-part]")).toHaveCount(4);
+  await expect.poll(async () => (await titles()).length).toBe(4);
+  // The handle moves it too, from the keyboard.
+  const handle = page.getByRole("button", { name: "Drag Great is the light to reorder" });
+  await handle.focus();
+  await page.keyboard.press("Space"); await page.waitForTimeout(200);
+  await page.keyboard.press("ArrowDown"); await page.waitForTimeout(200);
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await titles())[0]).toBe("The light has come");
+  await shoot(page, "order");
+  const openPart = async () => { await page.locator("[data-service-part]").nth(1).getByRole("button").first().click(); await expect(part).toBeVisible(); };
+  await shoot(page, "part-drawer", openPart, "[data-service-part-drawer]");
+  await page.reload();
+
+  // Saved as an order to start from again.
+  await page.locator("[data-service-menu]").locator("visible=true").click();
+  await page.getByRole("button", { name: "Save as a saved order" }).click();
+  await page.getByLabel("Name of the order").fill("Usual Sunday");
+  await page.getByRole("button", { name: "Save as a saved order" }).click();
+  await expect(page.getByText("Order saved")).toBeVisible();
+
+  // A change made somewhere else is never written over.
+  const before = (await stored()).service.version;
+  expect((await page.request.put(`/api/workspaces/${tenant}/services/${id}`, { headers: { origin }, data: { version: before, title: "Sunday service", startsAt: "2027-01-10T09:00:00.000Z", arriveMinutes: 45, parts: [] } })).ok()).toBe(true);
+  await page.locator("[data-service-add]").click();
+  await part.getByRole("textbox", { name: "Title" }).fill("Late notice");
+  await part.getByRole("button", { name: "Add to the service" }).click();
+  await expect(page.getByText("Someone else changed this service.")).toBeVisible();
+  expect(await titles()).toEqual([]);
+  await page.getByRole("button", { name: "Load their version" }).click();
+  await expect(page.locator("[data-service-part]")).toHaveCount(0);
+
+  // The list, and a new service from the saved order.
+  await page.goto(`/workspaces/${tenant}/services`);
+  await expect(page.locator("[data-service-next]")).toContainText("Sunday service");
+  await page.locator("[data-service-order]").click();
+  await drawer.getByLabel("Starts").fill("2027-01-17T09:00");
+  await drawer.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.locator("[data-service-part]")).toHaveCount(4);
+  await page.goto(`/workspaces/${tenant}/services`);
+  await expect(page.locator("[data-service-row]")).toHaveCount(1);
+  await shoot(page, "services");
+  await page.locator("[data-service-new]").locator("visible=true").click();
+  await shoot(page, "new-service", async () => { await page.locator("[data-service-new]").locator("visible=true").click(); }, "[data-service-new-drawer]");
+
+  // Delete asks first.
+  await page.goto(url);
+  await page.locator("[data-service-menu]").locator("visible=true").click();
+  await page.getByRole("button", { name: "Delete service" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete service" }).click();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/services$`));
+  expect((await page.request.get(`/api/workspaces/${tenant}/services/${id}`)).status()).toBe(404);
+  expect(errors).toEqual([]);
+});

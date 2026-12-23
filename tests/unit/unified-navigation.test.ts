@@ -30,7 +30,7 @@ describe("unified navigation: the five destinations", () => {
     const names = (id: string, screen: NavScreen) => destinationDefs.find((destination) => destination.id === id)!.sections.filter((section) => !section.screen || section.screen === screen).map((section) => label(section.label));
     expect(names("home", "phone")).toEqual(["Today", "Calendar", "Activity"]);
     expect(names("home", "desktop")).toEqual(["Today", "My tasks", "Calendar", "Activity"]);
-    expect(names("connect", "phone")).toEqual(["People", "Projects", "Communities", "Connections"]);
+    expect(names("connect", "phone")).toEqual(["People", "Projects", "Services", "Communities", "Connections"]);
     expect(names("inbox", "phone")).toEqual(["All", "Email", "Social", "Team", "Requests"]);
     expect(names("publish", "phone")).toEqual(["Content", "Calendar", "Pages", "Analytics"]);
     expect(names("manage", "phone")).toEqual(["Finance", "Products", "Files", "Automations"]);
@@ -224,7 +224,7 @@ describe("unified phone shell (bottom bar and top row, no page pill row)", () =>
     const nav = phone();
     expect(nav.tabs.map((tab) => label(tab.label))).toEqual(["Home", "Connect", "Inbox", "Publish", "Manage"]);
     expect(nav.tab?.id).toBe("connect");
-    expect(nav.tab?.sections.map((section) => label(section.label))).toEqual(["People", "Projects", "Communities", "Connections"]);
+    expect(nav.tab?.sections.map((section) => label(section.label))).toEqual(["People", "Projects", "Services", "Communities", "Connections"]);
     expect(nav.section?.id).toBe("people");
     expect(phone("owner", `${root}/home`).tab?.sections.map((section) => label(section.label))).toEqual(["Today", "Calendar", "Activity"]);
     expect(phone("owner", `${root}/giving/ledger`).tab?.sections.map((section) => label(section.label))).toEqual(["Finance", "Products", "Files", "Automations"]);

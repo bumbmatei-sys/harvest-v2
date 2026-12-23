@@ -57,6 +57,7 @@ export const scopeNamespaces = {
   "workspaces/[tenantId]/products": ["Catalog","CatalogLanding","ComponentsDataTable","ComponentsStickySaveBar","DiscoverScreens","Docs","LinkedRecords","RichText","ShareLink"],
   "workspaces/[tenantId]/reading-plans": ["Bible","ReadingPlanEditor"],
   "workspaces/[tenantId]/requests": [],
+  "workspaces/[tenantId]/services": ["Builder","Services"],
   "workspaces/[tenantId]/settings": ["ComponentsMinistrySettingsForm","ComponentsStickySaveBar","ComponentsTimeZoneCombobox"],
   "workspaces/[tenantId]/site": ["WebsiteHub"],
   "workspaces/[tenantId]/social": ["Ads","Blog.external","Blog.planner","Blog.status","Calendar","ComponentsDataTable","ComponentsStickySaveBar","CrmForms","CrmReports","Events","OfficeCalendar.month","SocialAnalytics","SocialAutoDm","SocialInbox","SocialPhone.analytics","SocialPhone.dashboard","SocialPhone.inbox","SocialPhone.publish","SocialPhone.queue","SocialPhone.slots","SocialPublish.composer","SocialPublish.destination","SocialPublish.drafts","SocialPublish.media","SocialPublish.nav","SocialPublish.options","SocialPublish.phone","SocialPublish.planner","SocialPublish.preview","SocialPublish.results","SocialPublish.review","SocialPublish.schedule","SocialPublish.schedules","SocialPublish.status","Volunteers.availability"],

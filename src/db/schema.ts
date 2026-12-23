@@ -5517,8 +5517,12 @@ export const volunteerSlots = pgTable("volunteer_slots", {
   endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
   needed: integer("needed").notNull(),
   open: boolean("open").notNull().default(false),
+  // 0339: the service this shift belongs to (the team of a service order).
+  serviceId: uuid("service_id"),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("set null"),
+  index("volunteer_slot_service").on(t.tenantId, t.serviceId).where(sql`${t.serviceId} is not null`),
   unique("volunteer_slot_role").on(t.tenantId, t.id, t.roleId),
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }),
@@ -5533,6 +5537,8 @@ export const volunteerAssignments = pgTable("volunteer_assignments", {
   roleId: uuid("role_id").notNull(),
   userId: text("user_id"),
   volunteerId: uuid("volunteer_id"),
+  // 0339: the person said "I'll be there".
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   unique("volunteer_assignment_slot_user").on(t.tenantId, t.slotId, t.userId),
@@ -6278,4 +6284,60 @@ export const inquiryBlocks = pgTable("inquiry_blocks", {
     or (${t.blockerTenantId} is not null and ${t.blockedUserId} is not null and ${t.blockerUserId} is null and ${t.blockedTenantId} is null)`),
   uniqueIndex("inquiry_blocks_minister").on(t.blockerUserId, t.blockedTenantId),
   uniqueIndex("inquiry_blocks_church").on(t.blockerTenantId, t.blockedUserId),
+]);
+
+export const servicePartKinds = ["song", "reading", "message", "prayer", "other"] as const;
+/** 0339 (U03-15): a service and its order. Part times are computed from the start and the minutes, never stored. */
+export const services = pgTable("services", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  id: uuid("id").notNull().defaultRandom(),
+  title: text("title").notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  arriveMinutes: integer("arrive_minutes").default(45),
+  eventId: uuid("event_id"),
+  version: integer("version").notNull().default(1),
+  sharedAt: timestamp("shared_at", { withTimezone: true }),
+  sharedVersion: integer("shared_version"),
+  shared: jsonb("shared"),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("set null"),
+  index("services_starts").on(t.tenantId, t.startsAt, t.id),
+  check("service_details", sql`length(btrim(${t.title})) between 1 and 120 and (${t.arriveMinutes} is null or ${t.arriveMinutes} between 0 and 600) and ${t.version} > 0`),
+]);
+export const serviceParts = pgTable("service_parts", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  serviceId: uuid("service_id").notNull(),
+  position: integer("position").notNull(),
+  kind: text("kind", { enum: servicePartKinds }).notNull(),
+  title: text("title").notNull(),
+  minutes: integer("minutes").notNull(),
+  who: text("who").notNull().default(""),
+  roleId: uuid("role_id"),
+  songKey: text("song_key"),
+  note: text("note").notNull().default(""),
+  noteShared: boolean("note_shared").notNull().default(false),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("set null"),
+  index("service_parts_order").on(t.tenantId, t.serviceId, t.position),
+  check("service_part_kind", sql`${t.kind} in ('song','reading','message','prayer','other')`),
+  check("service_part_details", sql`length(btrim(${t.title})) between 1 and 120 and ${t.minutes} between 0 and 600 and length(${t.who}) <= 120 and (${t.songKey} is null or length(${t.songKey}) between 1 and 8) and length(${t.note}) <= 2000 and ${t.position} >= 0`),
+]);
+export const serviceOrders = pgTable("service_orders", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  id: uuid("id").notNull().defaultRandom(),
+  name: text("name").notNull(),
+  parts: jsonb("parts").notNull(),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  index("service_orders_name").on(t.tenantId, t.name),
+  check("service_order_details", sql`length(btrim(${t.name})) between 1 and 120 and jsonb_typeof(${t.parts}) = 'array' and jsonb_array_length(${t.parts}) <= 100 and octet_length(${t.parts}::text) <= 300000`),
 ]);

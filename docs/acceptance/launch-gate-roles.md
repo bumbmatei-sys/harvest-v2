@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 901 |
-| Role matrix | 793 |
+| Explicit API methods | 908 |
+| Role matrix | 800 |
 | Not covered by ministry roles | 108 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -56,7 +56,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 - Newsletter list membership, automations, campaign delivery steps, sender domains and identities, mailing address and signup forms. Signup forms and list removal also need CRM access. [Newsletter operation cases](../../tests/helpers/role-matrix/newsletter-ops.ts)
 - Campaign Connect links and covers, community pictures and shelves, Connect privacy records, Discover listings, docs attachments and shares, follow-up cases, giving statements, fundraising covers, invitations, jobs, link in bio, Office and volunteer notices. The assistant, church referrals, Connect intake settings and ministry payments are switched off here and answer every caller, signed out included, with 404. [Workspace boundary cases](../../tests/helpers/role-matrix/workspace-misc.ts)
 - Community member routes: chat channels and messages, direct messages, the forum, reports and moderation, notifications, the welcome card, joining and leaving, presence, member profiles, files, event replays, live events and their notes, plus the account appeal and application pages. The ministry's owner created the community, so they are its owner; ministry admins reach chat and live events through their ministry role. A member refused an action above their rank receives the route's documented 403, and everyone else the neutral 404. [Community member cases](../../tests/helpers/role-matrix/community-member.ts)
-- Records beside the earlier matrices: account deletion, Discover saves and reports, external blog refresh and delivery, Connect link actions, exports and landing pages, church directory and network links, community shelves, points and review requests, docs imports, templates, shares and public links, uploads and covers for files, link in bio, campaign drafts, communities and fundraising, follow-up writes, giving statement review, invitation links, Office bookmarks, ministry profile images, rights request updates and volunteers. Social approval notices, reply receipts and media upload steps are in the social operation cases; newsletter run logs and image confirmation in the newsletter operation cases; schedule removal in the social cases. [Workspace record cases](../../tests/helpers/role-matrix/workspace-records.ts)
+- Records beside the earlier matrices: account deletion, Discover saves and reports, external blog refresh and delivery, Connect link actions, exports and landing pages, church directory and network links, community shelves, points and review requests, docs imports, templates, shares and public links, uploads and covers for files, link in bio, campaign drafts, communities and fundraising, follow-up writes, giving statement review, invitation links, Office bookmarks, ministry profile images, rights request updates, service planning and volunteers. Social approval notices, reply receipts and media upload steps are in the social operation cases; newsletter run logs and image confirmation in the newsletter operation cases; schedule removal in the social cases. [Workspace record cases](../../tests/helpers/role-matrix/workspace-records.ts)
 - Community live comments, prayer and the control room, which are switched off and answer every caller with 404. [Community live cases](../../tests/helpers/role-matrix/community-live.ts)
 - **Boundary rows.** Some rows use fresh identifiers or a step that needs a signed dispatch, so a permitted caller receives the route's own not-found, validation or stale answer while every other caller is refused first and nothing changes. Those rows prove the role boundary; each module's own suite proves the success path.
 
@@ -702,6 +702,10 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/rights-requests` | GET, POST, PATCH | GET, POST, PATCH |
 | `/api/workspaces/[tenantId]/rights-requests/[requestId]/export` | POST | POST |
 | `/api/workspaces/[tenantId]/search` | GET | GET |
+| `/api/workspaces/[tenantId]/service-orders` | POST | POST |
+| `/api/workspaces/[tenantId]/service-orders/[orderId]` | DELETE | DELETE |
+| `/api/workspaces/[tenantId]/services` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/services/[serviceId]` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/workspaces/[tenantId]/social/ads/[...path]` | GET, POST, PATCH, DELETE | GET, POST, PATCH, DELETE |
 | `/api/workspaces/[tenantId]/social/analytics` | GET | GET |
 | `/api/workspaces/[tenantId]/social/analytics/posts/[postId]` | GET | GET |

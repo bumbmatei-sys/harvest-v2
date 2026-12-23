@@ -494,3 +494,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
      bends what is inside a button (the avatar) and cannot follow the segments' two corner sizes. */
   :root[data-phone-curve] .phone-header-curve .phone-actions > * { background: color-mix(in srgb, var(--hv-segment) 80%, transparent) !important; background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)) !important; outline: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); outline-offset: -1px; -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
 }
+
+/* The phone page builder is its own screen: no app header and no bottom bar over it (founder, 23 Dec 2026). */
+@media (max-width: 767px) {
+  :root:has([data-builder-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
+}
