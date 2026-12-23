@@ -15,6 +15,6 @@ export function ChannelRow({ emoji, name, sub, menu, children, ...props }: Omit<
 }
 
 export function NewChannelRow({ label, className, ...props }: Omit<React.ComponentProps<"button">, "children"> & { label: string }) {
-  return <button type="button" {...props} className={cn(line, "w-full text-start text-[15px] font-medium text-[var(--hv-blue)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50", className)}>
-    <span className="grid size-9 shrink-0 place-items-center"><Plus aria-hidden="true" className="size-4" /></span>{label}</button>;
+  return <button type="button" {...props} className={cn(line, "w-full text-start text-[15px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50", className)}>
+    <span className="grid size-9 shrink-0 place-items-center text-[var(--hv-blue)]"><Plus aria-hidden="true" className="size-4" /></span>{label}</button>;
 }
