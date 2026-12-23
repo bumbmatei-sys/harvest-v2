@@ -116,28 +116,23 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   const menu = await openAccountMenu(member);
   await expect(menu.getByRole("link", { name: /^Help and support/ })).toHaveAttribute("href", "/account/help");
 
-  // Preferences: one list of existing settings, each row a 44px+ target.
+  // Settings: the same pop-up as the ministry app, with the person's own rows.
   await menu.getByRole("button", { name: /^Settings/ }).click();
-  await expect(member).toHaveURL(/\/account\/preferences$/);
-  await nativeScreen(member, "Settings");
-  const hub = member.locator("[data-preferences-hub]");
-  for (const [name, href] of [["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Response preferences", "/connect/rights"], ["Language", "/account/profile"], ["Delete account", "/account/delete"]] as const)
-    await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
-  await expect(hub.getByRole("button", { name: "Sign out everywhere" })).toBeVisible();
-  const [download] = await Promise.all([member.waitForEvent("download"), hub.getByRole("button", { name: "Download my data" }).click()]);
-  expect(download.suggestedFilename()).toMatch(/\.json$/);
-  await expect(hub.getByText("Your data was downloaded.")).toBeVisible();
-  await audit(member, "preferences");
-
-  // Appearance: the existing colour mode and theme pickers.
-  await hub.getByRole("link", { name: /^Appearance/ }).click();
-  await nativeScreen(member, "Appearance");
-  await member.getByTestId("appearance-mode-dark").click();
-  await expect(member.locator("html")).toHaveAttribute("data-theme", "dark");
-  await member.getByTestId("appearance-mode-system").click();
+  const settings = member.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await expect(member).toHaveURL(/[?&]settings=home/);
+  for (const id of ["profile", "account", "appearance", "notifications", "privacy", "security", "personal-data", "ministries", "purchases", "help", "sign-out", "delete-account"])
+    await expect(settings.locator(`[data-settings-row="${id}"]`), id).toBeVisible();
+  await expect(settings.locator('[data-settings-row="delete-account"]')).toHaveAttribute("href", "/account/delete");
+  await audit(member, "settings");
+  // Appearance opens inside the pop-up and Back returns to the list.
+  await settings.locator('[data-settings-row="appearance"]').click();
+  await expect(member).toHaveURL(/[?&]settings=appearance/);
   await audit(member, "appearance");
-  await member.getByTestId("account-phone-header").getByRole("button", { name: "Back" }).click();
-  await expect(member).toHaveURL(/\/account\/preferences$/);
+  await settings.getByTestId("settings-back-bar").getByRole("button").first().click();
+  await expect(member).toHaveURL(/[?&]settings=home/);
+  await settings.getByTestId("settings-top-bar").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(settings).toHaveCount(0);
 
   // Notifications: All and Unread, the unread count, Mark all read through each community's read route.
   await member.goto("/account/notifications");
@@ -229,8 +224,10 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member.locator("[data-slot=my-purchases]").getByRole("heading", { name: "Walking with God" })).toBeVisible();
   await expect(member.getByRole("heading", { name: "Purchases", level: 1 })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
+  // The old Preferences address opens the pop-up over Home.
   await member.goto("/account/preferences");
-  await expect(member.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(member).toHaveURL(/\/account\/welcome\?settings=/);
+  await expect(member.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);

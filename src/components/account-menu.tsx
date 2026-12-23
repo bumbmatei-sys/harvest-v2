@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowUp, Check, ChevronRight, ChevronsUpDown, LogOut, Plus, Settings, UserRound } from "lucide-react";
+import { ArrowUp, Check, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, Plus, Settings, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -117,6 +117,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
         </DropdownMenuGroup>}
         <DropdownMenuGroup className={block}>
           <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" className={iconSize} /><span className="flex-1">{t("settings")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>
+          <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open("help", triggerRef.current); }}><CircleHelp aria-hidden="true" className={iconSize} /><span className="flex-1">{t("phoneHelp")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuGroup className={block}>
           <DropdownMenuItem className={row} disabled={busy} onSelect={onSignOut}><LogOut aria-hidden="true" className={iconSize} />{t("signOut")}</DropdownMenuItem>
