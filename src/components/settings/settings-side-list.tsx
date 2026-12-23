@@ -10,7 +10,6 @@ import { useRootRows } from "@/components/settings/settings-home";
 import type { SettingsContext, SettingsSection } from "@/lib/settings-sections";
 import { cn } from "@/lib/utils";
 
-/** The key a row of the list opens, or null for a row that leaves the pop-up or acts at once. */
 /** A plain click on a link that leaves the pop-up goes through the unsaved-changes question first; a new tab or window does not leave. */
 export function followLink(href: string, onFollow: (href: string) => void) {
   return (event: React.MouseEvent) => {
@@ -19,6 +18,7 @@ export function followLink(href: string, onFollow: (href: string) => void) {
   };
 }
 
+/** The key a row of the list opens, or null for a row that leaves the pop-up or acts at once. */
 export const rowKey = (row: { id: string; soon?: true; open?: string; href?: string; run?: () => void }) => row.soon ? `help/soon/${row.id}` : row.open ?? null;
 
 const line = "flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-start text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-9";
