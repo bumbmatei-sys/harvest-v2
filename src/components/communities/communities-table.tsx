@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
 import { ToolRows } from "@/components/phone-nav/tool-rows";
 import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -69,11 +70,11 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
   const t = useTranslations("CommunitiesPage");
   const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query)), phoneList = usePhoneList(), unified = useUnifiedPhone();
   const [view, setView] = useState<ToolView>("all");
-  const shownRows = unified ? toolView(communities, view, (community) => community.updatedAt) : communities;
+  const shownRows = toolView(communities, view, (community) => community.updatedAt);
   const columns: DataTableColumn[] = [
     { id: "name", header: t("name"), card: "title" }, { id: "status", header: t("status") }, { id: "visibility", header: t("visibility") }, { id: "points", header: t("points"), align: "end" },
   ];
-  const rows: DataTableRow[] = communities.map((community) => ({ id: community.id, label: community.name, cells: {
+  const rows: DataTableRow[] = shownRows.map((community) => ({ id: community.id, label: community.name, cells: {
     name: <Link className="inline-flex min-h-11 items-center gap-3 font-medium underline-offset-4 hover:underline lg:min-h-0" href={`/workspaces/${tenantId}/communities/${community.id}/edit`}>
       <Avatar aria-hidden="true" className="rounded-lg border">
         {community.picture && <AvatarImage src={community.picture} alt="" className="object-cover" data-community-picture />}
@@ -113,6 +114,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
         </ItemGroup>
       )
     ) : phoneList && empty}</div>
+    {views.active === "created" && <ToolViewChips view={view} onView={setView} label={t("title")} />}
     <div className="phone-list:hidden"><DataTable label={t("title")} columns={columns} rows={rows} empty={!phoneList && empty} /></div>
   </>;
 }

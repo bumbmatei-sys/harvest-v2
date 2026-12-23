@@ -56,8 +56,8 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
     if (unifiedNavOn) {
-      // Unified menu: Docs is a tab of Manage's Files section, between Storage and Browser.
-      expect(await tabNames(page)).toEqual(["Storage", "Docs", "Browser"]);
+      // Unified menu: Docs is a tab of Manage's Files section, after Storage; Browser has its own desktop sidebar row.
+      expect(await tabNames(page)).toEqual(["Storage", "Docs"]);
       await expect(await tabItem(page, "Docs")).toHaveAttribute("aria-current", "page");
     } else {
     const office = await sidebar.getByRole("link").evaluateAll((links) => links.map((l) => l.textContent?.trim()));

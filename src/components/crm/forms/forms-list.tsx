@@ -22,6 +22,7 @@ import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
 import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
+import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useContextualSidebar } from "@/components/editor/editor-context";
@@ -76,7 +77,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
     { id: "name", header: t("columns.name"), card: "title" }, { id: "savesTo", header: t("columns.savesTo"), showFrom: "@md" }, { id: "createdBy", header: t("columns.createdBy"), showFrom: "@lg" },
     { id: "viewed", header: t("columns.lastViewed"), showFrom: "@md" }, { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions", className: "w-24" },
   ];
-  const tableRows: DataTableRow[] = rows.map((f) => {
+  const tableRows: DataTableRow[] = toolView(rows, view, (f) => f.updatedAt, (f) => prefs.favorites.includes(f.id)).map((f) => {
     const starred = prefs.favorites.includes(f.id), viewed = prefs.viewed[f.id];
     return { id: f.id, label: f.title, cells: {
       name: <span className="flex min-w-0 items-center gap-2"><ClipboardList className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -165,10 +166,11 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
               <Illustration name={templateCover[id]} size="sm" className="size-12" />
               <span className="min-w-0"><span className="block font-semibold">{tt(`${id}.name`)}</span><span className="block text-sm text-muted-foreground">{tt(`${id}.description`)}</span></span></Link></Card></li>)}</ul></section>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        <ToolViewChips view={view} onView={setView} favorites label={tp("show")} />
         <DataTable label={t("tableLabel")} columns={columns} rows={tableRows} bordered
           tabs={{ label: tp("show"), value: show, onValueChange: (value) => setShow(value as Show), items: (["all", "published", "draft"] as const).map((value) => ({ value, label: tp(`chips.${value}`) })) }}
-          toolbar={{ search: <div className="flex items-center gap-2 rounded-md border px-3 focus-within:ring-[3px] focus-within:ring-ring/50"><Search className="size-4 text-muted-foreground" aria-hidden="true" />
-            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} className="h-11 border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" /></div>,
+          toolbar={{ search: <div className="flex items-center gap-2 rounded-md border px-3 shadow-search focus-within:ring-[3px] focus-within:ring-ring/50"><Search className="size-4 text-muted-foreground" aria-hidden="true" />
+            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} className="h-11 border-0 px-0 shadow-none! focus-visible:ring-0 dark:bg-transparent" /></div>,
             filters: <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11"><ArrowUpDown aria-hidden="true" />{t("sort.label")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start"><DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortKey)}>{sortKeys.map((key) => <DropdownMenuRadioItem key={key} value={key} className="min-h-11">{t(`sort.${key}`)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu> }}
           empty={<EmptyState icon={ClipboardList} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size="compact" action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />} />

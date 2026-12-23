@@ -4386,17 +4386,21 @@
     "apps": "Apps",
     "views": {
       "library": "Library views",
-      "calendar": "Calendar views"
+      "calendar": "Calendar views",
+      "connect": "Connect views"
     },
     "pageTitle": {
       "library": "Library",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "connect": "Connect"
     },
     "view": {
       "courses": "Courses",
       "resources": "Resources",
       "all": "All",
-      "events": "Events"
+      "events": "Events",
+      "chats": "Chats",
+      "communities": "Communities"
     }
   },
   "CommunityShelf": {
@@ -17881,7 +17885,7 @@
       "all": "All",
       "direct": "Direct",
       "unread": "Unread",
-      "community": "Community"
+      "community": "Groups"
     },
     "direct": "Message",
     "community": "Community",

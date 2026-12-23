@@ -101,6 +101,9 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   // The weekly table carries every figure; the range toggle shows the last 4 or 12 weeks.
   const people = main.getByTestId("report-card-home-people");
   await expect(people.getByTestId("report-table-home-people").locator("tbody tr")).toHaveCount(12);
+  // The card and its buttons arrive as server HTML before the lazily loaded chart part is interactive, and a click in that gap is dropped.
+  // The chart draws only in the browser, so a drawn chart means the toggle works.
+  await expect(people.locator(".recharts-surface").first()).toBeVisible();
   await people.getByRole("radio", { name: "Last 4 weeks" }).click();
   await expect(people.getByTestId("report-table-home-people").locator("tbody tr")).toHaveCount(4);
   await expect(people.getByTestId("report-table-home-people").locator("tbody tr").last()).toContainText("5");

@@ -23,7 +23,7 @@ export function WebsiteHub({ rows, publicPage }: { rows: readonly WebsiteRow[]; 
   // The ministry page keeps no edit time, so Recent puts it last, also behind a part with nothing edited yet.
   const shown = view === "recent" ? toolView([...found].sort((a, b) => Number(a.id === "page") - Number(b.id === "page")), view, (row) => row.editedAt) : found;
   return <PhoneListHead className="min-w-0 space-y-4" data-website-hub="">
-    <h1 className="sr-only">{t("title")}</h1>
+    <h1 className="text-page-title font-semibold tracking-tight phone-list:sr-only">{t("title")}</h1>
     <div {...phoneListSlot("lead")} className="relative min-w-0">
       <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[13px] ps-10" />

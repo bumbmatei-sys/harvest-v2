@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { defineStatusTones } from "@/lib/status-tone";
 import { EntryIcon } from "@/components/files/entry-icon";
 import { FileDetail } from "@/components/files/file-detail";
+import { cn } from "@/lib/utils";
 import { ViewToggle } from "@/components/discover/catalog-view-bar";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
 import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
@@ -74,7 +75,7 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
     } };
   });
   const table = <DataTable label={label} note={note} columns={columns} rows={rows} state={state} bordered={bordered} empty={empty} error={error} pagination={pagination} loadingLabel={t("loading")} />;
-  if (!phone || state !== "ready" || entries.length === 0) return table;
+  if (state !== "ready" || entries.length === 0 || (!phone && view === "list")) return table;
   const open = (entry: FileEntry) => entry.kind === "folder" ? onOpenFolder(entry) : setOpened(entry);
   const sizeOf = (entry: FileEntry) => { const size = entry.size === null ? null : byteSize(entry.size); return size ? t("sizeValue", { value: format.number(size.value, size.unit === "B" ? "integer" : "fileSize"), unit: size.unit }) : null; };
   const meta = (entry: FileEntry) => [sizeOf(entry), entry.addedAt ? format.dateTime(new Date(entry.addedAt), "date") : null, marked ? entry.source.name : null].filter(Boolean).join(" · ");
@@ -87,6 +88,18 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
       subtitle: isFolder ? [t("phoneFolder"), count !== undefined && t("items", { count }), marked && entry.source.name] : [scan, sizeOf(entry), entry.addedAt && format.dateTime(new Date(entry.addedAt), "date"), marked && entry.source.name],
       media: marked ? <EntryIcon glyph={glyphOf(entry)} source={entry.source} /> : undefined };
   });
+  const grid = <ul aria-label={label} className={cn("grid gap-3", phone ? "grid-cols-2" : "grid-cols-4 p-3 xl:grid-cols-6")} data-phone-grid={phone ? "" : undefined} data-files-grid="">{entries.map((entry) => <li key={entry.key}>
+          <button type="button" onClick={() => open(entry)} aria-label={nameOf(entry)} data-file-tile={entry.kind}
+            className="flex min-h-11 w-full flex-col items-start gap-2 rounded-xl border bg-card p-3 text-start outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <EntryIcon glyph={glyphOf(entry)} source={marked ? entry.source : undefined} size="lg" />
+            <span className="w-full min-w-0 truncate text-sm font-medium">{entry.name}</span>
+            <span className="w-full min-w-0 truncate text-xs text-muted-foreground">{entry.kind === "folder" ? entry.source.name : sizeOf(entry) ?? entry.source.name}</span>
+            {badge(entry)}
+          </button></li>)}</ul>;
+  const detail = <FileDetail entry={opened} onClose={() => setOpened(null)} busy={busyId !== null && busyId === opened?.harvest?.id} tone={scanTone}
+      onHarvestAction={onHarvestAction} onPreview={onPreview} />;
+  // Desktop grid: the phone's tiles, four or six to a row; the switch sits on the view chips row.
+  if (!phone) return <>{grid}{pagination}{detail}</>;
   return <div className={unified ? "space-y-3" : "space-y-3 p-3"} data-files-phone={view}>
     <div className={unified && !(note && phoneNote) ? "sr-only" : "flex items-center justify-between gap-2"}>
       {note && phoneNote ? <p className="text-xs text-muted-foreground">{note}</p> : <span>{note && <span className="sr-only">{note}</span>}</span>}
@@ -96,16 +109,8 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
       ? unified ? <ToolRows app="files" label={label} rows={toolRows} /> : <PhoneItemList label={label} flat items={entries.map((entry) => ({ id: entry.key, bareIcon: true,
           icon: <EntryIcon glyph={glyphOf(entry)} source={marked ? entry.source : undefined} />, title: entry.name, onOpen: () => open(entry), openLabel: nameOf(entry),
           badge: badge(entry), meta: entry.kind === "folder" ? undefined : meta(entry), data: { "data-file-row": entry.kind } }))} />
-      : <ul aria-label={label} className="grid grid-cols-2 gap-3" data-phone-grid="">{entries.map((entry) => <li key={entry.key}>
-          <button type="button" onClick={() => open(entry)} aria-label={nameOf(entry)} data-file-tile={entry.kind}
-            className="flex min-h-11 w-full flex-col items-start gap-2 rounded-xl border bg-card p-3 text-start outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <EntryIcon glyph={glyphOf(entry)} source={marked ? entry.source : undefined} size="lg" />
-            <span className="w-full min-w-0 truncate text-sm font-medium">{entry.name}</span>
-            <span className="w-full min-w-0 truncate text-xs text-muted-foreground">{entry.kind === "folder" ? entry.source.name : sizeOf(entry) ?? entry.source.name}</span>
-            {badge(entry)}
-          </button></li>)}</ul>}
+      : grid}
     {pagination}
-    <FileDetail entry={opened} onClose={() => setOpened(null)} busy={busyId !== null && busyId === opened?.harvest?.id} tone={scanTone}
-      onHarvestAction={onHarvestAction} onPreview={onPreview} />
+    {detail}
   </div>;
 }

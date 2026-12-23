@@ -444,3 +444,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 }
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }
+
+/* Connect's Chats / Communities on phones: one header band with the title above and the search below, the same height on both (founder, 23 Dec 2026). */
+@media (max-width: 1023.98px) {
+  [data-phone-views] { position: relative; z-index: 6; margin: -16px -16px 0 !important; padding: 0 16px 8px; height: 60px; background: var(--hv-header); }
+  [data-phone-views] + * { margin-top: 0 !important; }
+}
+
