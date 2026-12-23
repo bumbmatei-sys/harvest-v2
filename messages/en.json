@@ -434,7 +434,8 @@
       "churches": "Churches",
       "myCommunities": "My communities",
       "settings": "Settings",
-      "more": "More"
+      "more": "More",
+      "readingPlans": "Reading plans"
     },
     "phoneAppsOpen": "Open applications",
     "phoneSwitchAccount": "{name}, switch account",
@@ -487,7 +488,8 @@
     "ministers": "Ministers",
     "churchRequests": "Requests",
     "navRequests": "Requests",
-    "navRequestsCount": "Requests ({count})"
+    "navRequestsCount": "Requests ({count})",
+    "readingPlans": "Reading plans"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -1239,7 +1241,8 @@
     "ownedMinistryElsewhere": "This account already owns a ministry, so it can’t take ownership of another one.",
     "linkInBioPhotoMissing": "Add a profile photo to publish.",
     "theNextTaskHasChanged": "The next task in this series has changed, so this was not undone.",
-    "pageUnlisted": "Your page is unlisted. Make it public first."
+    "pageUnlisted": "Your page is unlisted. Make it public first.",
+    "eventAlreadyEnded": "This event has already ended. Change the date to publish it."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -3834,7 +3837,8 @@
   "CommunityPage": {
     "rules": "Community rules",
     "closed": "Joining is by invitation only.",
-    "busy": "Too many requests. Try again in a minute."
+    "busy": "Too many requests. Try again in a minute.",
+    "open": "Open"
   },
   "JoinDialog": {
     "join": "Join",
@@ -4179,7 +4183,11 @@
     "priceFree": "Free",
     "unavailableItem": "Unavailable item",
     "morePhotos": "+{count}",
-    "photoAlt": "Photo {n} of {total}"
+    "photoAlt": "Photo {n} of {total}",
+    "savePost": "Save",
+    "unsavePost": "Remove from saved",
+    "postSaved": "Saved",
+    "postUnsaved": "Removed from saved"
   },
   "RichText": {
     "toolbar": "Formatting",
@@ -6615,7 +6623,10 @@
     "remove": "Remove from calendar",
     "removeTitle": "Remove from calendar?",
     "removeDescription": "It is removed from your calendar.",
-    "private": "Only you can see this."
+    "private": "Only you can see this.",
+    "saveChanges": "Save changes",
+    "editReminder": "Edit reminder",
+    "locationOptional": "Location (optional)"
   },
   "SettingsScreens": {
     "personal": {
@@ -15383,9 +15394,6 @@
       "title": "Your activity",
       "filters": "Show",
       "all": "All",
-      "learning": "Learning",
-      "community": "Community",
-      "notes": "Notes",
       "note": "Lesson note",
       "noteIn": "Lesson note · {course}",
       "lessons": "{count, plural, one {# lesson completed} other {# lessons completed}}",
@@ -15396,8 +15404,18 @@
         "ownNote": "Note",
         "prayer": "Prayer",
         "reminder": "Reminder",
-        "church": "Followed church"
-      }
+        "church": "Followed ministry"
+      },
+      "ministries": "Ministries",
+      "communities": "Communities",
+      "markRead": "Mark all read",
+      "unread": "New",
+      "feedPost": "Post · {from} · {date}",
+      "feedEvent": "Event · {from} · {date}",
+      "feedCourse": "Course · {from} · {date}",
+      "feedReply": "Reply in {from} · {date}",
+      "followedNamed": "Followed {name}",
+      "followedGone": "Followed ministry · No longer available"
     }
   },
   "ComponentsPhoneDrawer": {
@@ -16423,8 +16441,6 @@
     },
     "saved": {
       "title": "Saved items",
-      "communities": "Communities",
-      "growth": "Courses and products",
       "seeAll": "See all saved in Discover",
       "other": "Your other saved things",
       "notes": "Your notes",
@@ -16432,24 +16448,7 @@
       "explore": "Explore Discover",
       "saveFailed": "Could not change your saved items. Try again.",
       "pins": {
-        "heading": "Pinned",
-        "chipsLabel": "Filter pinned items",
-        "searchLabel": "Search pinned items",
-        "searchPlaceholder": "Search pinned",
-        "all": "All",
-        "note": "Notes",
-        "prayer": "Prayers",
-        "reminder": "Reminders",
-        "typeLabel": {
-          "note": "Note",
-          "prayer": "Prayer",
-          "reminder": "Reminder"
-        },
-        "untitled": "Untitled",
-        "unpin": "Remove pin for {title}",
-        "unpinFailed": "Could not remove that pin. Try again.",
-        "noMatch": "No matching pinned items",
-        "listLabel": "Pinned items"
+        "untitled": "Untitled"
       },
       "heading": "Saved",
       "chipsLabel": "Saved filters",
@@ -16462,7 +16461,10 @@
         "product": "Resources",
         "note": "Notes",
         "prayer": "Prayers",
-        "reminder": "Reminders"
+        "reminder": "Reminders",
+        "bookmark": "Bookmarks",
+        "highlight": "Highlights",
+        "post": "Posts"
       },
       "kind": {
         "course": "Course",
@@ -16470,18 +16472,25 @@
         "product": "Resource",
         "note": "Note",
         "prayer": "Prayer",
-        "reminder": "Reminder"
+        "reminder": "Reminder",
+        "bookmark": "Bookmark",
+        "highlight": "Highlight",
+        "post": "Post"
       },
       "continueLesson": "Continue lesson",
       "lessons": "{done} of {total} lessons",
       "resume": "Resume",
-      "bookmarks": "Bookmarks · {count}",
       "noMatchHint": "Try another filter or explore Discover.",
       "noMatch": "Nothing here yet",
       "listLabel": "Bookmarks",
       "openItem": "Open",
       "remove": "Remove from Saved",
-      "saveBookmark": "Save bookmark"
+      "saveBookmark": "Save bookmark",
+      "fromBible": "Bible · {version}",
+      "unavailable": "No longer available",
+      "savedOn": "Saved {date}",
+      "showMore": "Show more",
+      "groupCount": "{name} · {count}"
     },
     "help": {
       "title": "Help",
@@ -16612,7 +16621,7 @@
     "verseNumber": "Verse {number}",
     "verseLabel": "Verse",
     "bookmarked": "Bookmarked",
-    "hasReflection": "Has a reflection",
+    "hasReflection": "Has a note",
     "highlightVerse": "Highlight {reference}",
     "highlightAVerse": "Highlight a verse",
     "addNote": "Add a note",
@@ -16662,11 +16671,11 @@
     "highlightRemoved": "Highlight removed",
     "highlighted": "Highlighted",
     "close": "Close",
-    "reflectionLabel": "Reflection on {reference}",
+    "reflectionLabel": "Note on {reference}",
     "reflectionPlaceholder": "Write what this verse means to you",
     "cancel": "Cancel",
     "save": "Save",
-    "reflectionSaved": "Reflection saved",
+    "reflectionSaved": "Note saved",
     "highlight": "Highlight",
     "colors": {
       "sage": "Green highlight",
@@ -16679,10 +16688,10 @@
     "bookmarkSaved": "Bookmark saved",
     "removeBookmark": "Remove bookmark",
     "saveBookmark": "Save bookmark",
-    "editReflection": "Edit reflection",
-    "writeReflection": "Write a reflection",
-    "reflectionDeleted": "Reflection deleted",
-    "deleteReflection": "Delete reflection",
+    "editReflection": "Edit note",
+    "writeReflection": "Write a note",
+    "reflectionDeleted": "Note deleted",
+    "deleteReflection": "Delete note",
     "copied": "Verse copied",
     "copy": "Copy",
     "shareLink": "Share link",
@@ -16722,13 +16731,13 @@
     "kinds": {
       "bookmark": "Bookmarks",
       "highlight": "Highlights",
-      "reflection": "Reflections"
+      "reflection": "Notes"
     },
     "noSavedMatch": "Nothing matches",
     "kind": {
       "bookmark": "Bookmark",
       "highlight": "Highlight",
-      "reflection": "Reflection"
+      "reflection": "Note"
     },
     "sizeGlyph": "A",
     "pillRead": "Read",
@@ -16736,7 +16745,8 @@
     "pillSaved": "Saved",
     "biblePages": "Bible pages",
     "loadFailed": "Couldn't load the Bible",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "tooLongToSave": "A note on this device is too long to save to your account. It stays on this device."
   },
   "AccountMenu": {
     "harvestAccount": "Harvest account",
@@ -17031,7 +17041,10 @@
     "rsvpFailed": "Could not save your answer.",
     "backToMinistry": "Back to {name}",
     "eventEnded": "This event has ended.",
-    "goingOf": "{hasCapacity, select, yes {{going} going of {capacity} places} other {{going} going}}"
+    "goingOf": "{hasCapacity, select, yes {{going} going of {capacity} places} other {{going} going}}",
+    "follow": "Follow",
+    "following": "Following",
+    "followFailed": "That did not save. Try again."
   },
   "PublicGive": {
     "title": "Give",
@@ -17921,7 +17934,11 @@
     "empty": "No churches listed yet",
     "emptyDescription": "Verified churches that choose to be listed appear here.",
     "emptyFollowing": "You are not following any church",
-    "emptyFiltered": "No churches found"
+    "emptyFiltered": "No churches found",
+    "ministryTitle": "Ministry",
+    "noLongerPublic": "No longer available",
+    "handle": "@{handle}",
+    "viewPage": "View page"
   },
   "FilePicker": {
     "loading": "Loading…",
@@ -18189,5 +18206,130 @@
     "now": "New",
     "rejectTitle": "Reject {name}",
     "suspendTitle": "Suspend {name}"
+  },
+  "ReadingPlans": {
+    "title": "Plans",
+    "back": "Back",
+    "yours": "Your plans",
+    "all": "Reading plans",
+    "empty": "No reading plans yet",
+    "listLine": "{ministry} · {days, plural, one {# day} other {# days}}",
+    "progress": "{done} of {total, plural, one {# day} other {# days}}",
+    "progressLabel": "Days read",
+    "day": "Day {number}",
+    "dayRead": "Day {number} read",
+    "follow": "Follow this plan",
+    "options": "Plan options",
+    "completed": "Plan completed",
+    "stop": "Stop following",
+    "signIn": "Sign in to follow this plan",
+    "unavailable": "This plan is no longer available",
+    "failed": "Could not save. Try again.",
+    "more": "More plans"
+  },
+  "ReadingPlanEditor": {
+    "title": "Reading plans",
+    "newPlan": "New plan",
+    "empty": "No reading plans yet",
+    "save": "Save",
+    "saved": "Saved",
+    "name": "Name",
+    "description": "Description",
+    "days": "Days",
+    "day": "Day {number}",
+    "addDay": "Add day",
+    "removeDay": "Remove day",
+    "noPassages": "No passages",
+    "addPassage": "Add passage",
+    "removePassage": "Remove {reference}",
+    "fromVerse": "From verse",
+    "toVerse": "To verse",
+    "dayNote": "Note",
+    "done": "Done",
+    "close": "Close",
+    "send": "Send for review",
+    "unsent": "Changes not sent yet",
+    "passageCount": "{count, plural, one {# passage} other {# passages}}",
+    "dayOptions": "Day {number} options",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "duplicate": "Duplicate",
+    "search": "Search plans",
+    "noMatches": "No matching plans",
+    "count": "{count, plural, one {# plan} other {# plans}}",
+    "withdraw": "Withdraw",
+    "options": "Plan options",
+    "delete": "Delete plan",
+    "deleteTitle": "Delete this plan?",
+    "deleteFollowers": "{count, plural, one {# person follows this plan and will lose their progress.} other {# people follow this plan and will lose their progress.}}",
+    "withdrawInstead": "Withdraw instead",
+    "cancel": "Cancel",
+    "leaveTitle": "Leave without saving?",
+    "leave": "Leave",
+    "failed": "Could not save. Try again.",
+    "changed": "This plan changed. Reload and try again.",
+    "incomplete": "Add a name and a passage to every day.",
+    "checkVerses": "Check the verse numbers.",
+    "followers": "{count, plural, one {# follower} other {# followers}}",
+    "listLine": "{days, plural, one {# day} other {# days}} · {status}",
+    "statusDraft": "Draft",
+    "statusSubmitted": "Waiting for review",
+    "statusApproved": "Published",
+    "statusRejected": "Changes needed",
+    "statusSuspended": "Suspended"
+  },
+  "ReadingPlanStaff": {
+    "title": "Reading plan review",
+    "skip": "Skip to the reading plans",
+    "roles": {
+      "reviewer": "Reviewer",
+      "admin": "Admin"
+    },
+    "tableLabel": "Reading plans",
+    "tabsLabel": "Reading plan lists",
+    "tabs": {
+      "pending": "Pending",
+      "published": "Published"
+    },
+    "columns": {
+      "plan": "Plan",
+      "ministry": "Ministry",
+      "days": "Days",
+      "submitted": "Submitted",
+      "actions": "Actions"
+    },
+    "review": "Review",
+    "reviewNamed": "Review {name}",
+    "refresh": "Refresh",
+    "retry": "Try again",
+    "loadFailed": "The reading plans could not load.",
+    "empty": {
+      "pending": "Nothing is waiting for review",
+      "published": "No published plans"
+    },
+    "previous": "Previous",
+    "next": "Next",
+    "daysLabel": "Days of the plan",
+    "day": "Day {number}",
+    "reasonLabel": "Reason (shown to the ministry)",
+    "reasonRequired": "Write a reason.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "takeDown": "Take down",
+    "cancel": "Cancel",
+    "confirmReject": "Reject this plan?",
+    "confirmRejectBody": "The ministry sees your reason and can change the plan and send it again.",
+    "confirmTakeDown": "Take this plan down?",
+    "confirmTakeDownBody": "It leaves the app at once. The ministry sees your reason.",
+    "decided": {
+      "approved": "The plan is published.",
+      "rejected": "The plan was rejected.",
+      "suspended": "The plan was taken down."
+    },
+    "stale": "This plan changed. Refresh and look again.",
+    "failed": "That didn't work. Try again.",
+    "reauthTitle": "Sign in again",
+    "reauthBody": "Staff review needs a sign-in from the last 15 minutes.",
+    "reauthAction": "Sign in again"
   }
 }

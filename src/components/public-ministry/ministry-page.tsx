@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CopyButton } from "@/components/copy-button";
+import { FollowButton } from "@/components/public-ministry/follow-button";
 import { PublicRsvp } from "@/components/public-ministry/public-rsvp";
 import { eventMatches, eventParts, initialsOf, type EventFilter, type PublicEvent, type PublicMinistryModel } from "@/lib/public-ministry";
 import { cn } from "@/lib/utils";
@@ -59,7 +60,7 @@ function EventRow({ event, onOpen }: { event: PublicEvent; onOpen: () => void })
   </button>;
 }
 
-export function MinistryPage({ model }: { model: PublicMinistryModel }) {
+export function MinistryPage({ model, followOpen = false }: { model: PublicMinistryModel; /** Whether following is switched on here. */ followOpen?: boolean }) {
   const t = useTranslations("PublicMinistry"), locale = useLocale();
   const [tab, setTab] = useState<Tab>("overview");
   const [filter, setFilter] = useState<EventFilter>("all");
@@ -80,6 +81,7 @@ export function MinistryPage({ model }: { model: PublicMinistryModel }) {
           <h1 className="font-bold mt-2.5 mb-1 text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px]">{model.name}</h1>
           <small className="block text-xs text-muted-foreground">{t("handle", { handle: model.handle })}</small>
           {model.tagline && <p className="my-2.5 text-muted-foreground">{model.tagline}</p>}
+          {followOpen && <FollowButton handle={model.handle} signInHref={model.signedIn ? undefined : `/sign-in?next=${encodeURIComponent(`/@${encodeURIComponent(model.handle)}/ministry`)}`} />}
           {model.location && <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-2 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><MapPin className="size-4" aria-hidden="true" />{model.location}</span></div>}
         </div>
       </div>

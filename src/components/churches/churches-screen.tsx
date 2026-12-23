@@ -7,6 +7,10 @@ import { Church, List, LocateFixed, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { AppTile } from "@/components/phone-nav/app-dock";
+import { ResponsivePanel } from "@/components/responsive-panel";
+import { request } from "@/hooks/use-request";
+import type { FollowedMinistry } from "@/server/follows";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -16,13 +20,20 @@ import { EmptyState } from "@/components/empty-state";
 import { useMapStyle } from "@/components/map/use-map-style";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { useApplicationSettings } from "@/components/personal/application-settings";
-import { ToolRow, ToolRows, ToolScreen } from "@/components/personal/tool-screen";
+import { SheetPanel, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { hasStreets } from "@/lib/map-style";
 import { cn } from "@/lib/utils";
 import type { Position } from "./churches-map";
 
 const ChurchesMap = dynamic(() => import("./churches-map"), { ssr: false });
 const tile = { icon: Church, tone: "teal" as const };
+/** A ministry's own public picture (its page photo), the church tile while there is none or it does not load. */
+function MinistryPicture({ handle, className }: { handle: string; className: string }) {
+  return <Avatar className={`${className} after:hidden`}>
+    <AvatarImage src={`/@${encodeURIComponent(handle)}/photo`} alt="" className="rounded-[inherit] object-cover" />
+    <AvatarFallback className="rounded-[inherit] bg-transparent"><AppTile app={tile} className={className} /></AvatarFallback>
+  </Avatar>;
+}
 /** Nearby pages read for distances: the closest 80 churches with a pin. */
 const pages = 4;
 
@@ -60,7 +71,7 @@ async function nearby(point: Position) {
  * the church's picture, name, denomination and, once the person shares where they are, the distance; it opens the church's page. Without a street map
  * the list is the whole screen.
  */
-export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
+export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
   const asked = useMyRequests(), requests = useTranslations("Requests");
   const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
   const [filter, setFilter] = useState<"all" | "following" | "requests">("all"), [text, setText] = useState("");
@@ -82,6 +93,17 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
     && (!wanted || [church.name, ...church.places].some((value) => value.toLocaleLowerCase().includes(wanted))))
     .sort((a, b) => (far.get(a.ministryId) ?? Infinity) - (far.get(b.ministryId) ?? Infinity));
   const open = (id: string) => router.push(`/account/churches/${id}`);
+  const [ministries, setMinistries] = useState(others), [openMinistry, setOpenMinistry] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const followedShown = filter === "following" ? ministries.filter((ministry) => !wanted || (ministry.name ?? "").toLocaleLowerCase().includes(wanted)) : [];
+  const ministry = ministries.find((item) => item.tenantId === openMinistry) ?? null;
+  async function unfollow(tenantId: string) {
+    setBusy(true); setError("");
+    const result = await request("/api/account/churches", { method: "POST", body: { tenantId, follow: false } });
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    setMinistries((list) => list.filter((item) => item.tenantId !== tenantId)); setOpenMinistry(null);
+  }
 
   function locate() {
     setProblem(false);
@@ -110,15 +132,19 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
   const problemNote = problem && <Alert variant="destructive" role="alert"><AlertDescription>{t("locationFailed")}</AlertDescription></Alert>;
   const rows = view === "requests"
     ? <ul className="space-y-3" data-my-requests="">{asked.requests.map((item) => <li key={item.id}><RequestCard request={item} title={initial.find((church) => church.ministryId === item.ministryId)?.name ?? requests("aChurch")} onWithdraw={asked.withdraw} /></li>)}</ul>
-    : shown.length === 0
-    ? <EmptyState icon={Church} size="compact" title={t(all.length === 0 ? "empty" : filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")} description={all.length === 0 ? t("emptyDescription") : undefined} />
+    : shown.length === 0 && followedShown.length === 0
+    ? <EmptyState icon={Church} size="compact" title={t(filter === "following" && !wanted ? "emptyFollowing" : all.length === 0 ? "empty" : "emptyFiltered")} description={filter !== "following" && all.length === 0 ? t("emptyDescription") : undefined} />
     : <ToolRows label={t("title")}>{shown.map((church) => {
       const km = far.get(church.ministryId);
       return <ToolRow key={church.ministryId} app={tile} title={church.name} subtitle={church.denomination} href={`/account/churches/${church.ministryId}`}
         picture={<Avatar aria-hidden="true" className="size-10"><AvatarImage src={`/api/public/ministries/${church.ministryId}/profile/images/logo`} alt="" className="object-cover" /><AvatarFallback><Church className="size-5" /></AvatarFallback></Avatar>}
         data={{ "data-testid": "church-row", "data-following": church.following }}
         end={km == null ? <span /> : <span className="tabular-nums" data-church-distance="">{distance(km, locale)}</span>} />;
-    })}</ToolRows>;
+    })}
+      {followedShown.map((item) => <ToolRow key={item.tenantId} app={tile} picture={item.name !== null && item.handle ? <MinistryPicture handle={item.handle} className="size-10 rounded-full" /> : undefined}
+        title={item.name ?? t("noLongerPublic")} subtitle={item.handle ? t("handle", { handle: item.handle }) : t("noDetails")}
+        onOpen={() => { setError(""); setListOpen(false); setOpenMinistry(item.tenantId); }} data={{ "data-testid": "ministry-row", "data-following": true }} />)}
+    </ToolRows>;
   const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />;
 
   return <div>
@@ -144,7 +170,7 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
               {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button>
           </div>
           {/* A search that matches nothing empties the map: say so, since the list is closed on a phone. */}
-          {(wanted !== "" || filter === "following") && shown.length === 0 && <p role="status" data-church-none="" className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 rounded-xl border bg-background px-4 py-3 text-center text-sm shadow-soft lg:hidden">{t(filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")}</p>}
+          {(wanted !== "" || filter === "following") && shown.length === 0 && followedShown.length === 0 && <p role="status" data-church-none="" className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 rounded-xl border bg-background px-4 py-3 text-center text-sm shadow-soft lg:hidden">{t(filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")}</p>}
         </div>}
       </div>
     </ToolScreen>
@@ -160,5 +186,17 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
         </div>
       </PhoneSheetContent>
     </PhoneSheet>
+    <ResponsivePanel open={!!ministry} onOpenChange={(next) => { if (!next) { setOpenMinistry(null); setError(""); } }} title={t("ministryTitle")} name="data-ministry-detail">
+      {/* The panel's own bottom padding is enough in the dialog. */}
+      {ministry && <div className="flex flex-col gap-3 lg:-mb-2">
+        <SheetPanel>
+          {ministry.name !== null && ministry.handle ? <MinistryPicture handle={ministry.handle} className="size-10 rounded-[12px]" /> : <AppTile app={tile} className="size-10 rounded-[12px] [&_svg]:size-6" />}
+          <h2 className="pt-1.5 text-[17px] font-semibold break-words">{ministry.name ?? t("noLongerPublic")}</h2>
+        </SheetPanel>
+        {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        {ministry.handle && ministry.name !== null && <Button asChild className={sheetPrimary}><a href={`/@${encodeURIComponent(ministry.handle)}/ministry`}>{t("viewPage")}</a></Button>}
+        <Button type="button" variant="secondary" className={`${sheetSecondary} bg-foreground/10 hover:bg-foreground/15`} disabled={busy} onClick={() => void unfollow(ministry.tenantId)}>{t("unfollow")}</Button>
+      </div>}
+    </ResponsivePanel>
   </div>;
 }

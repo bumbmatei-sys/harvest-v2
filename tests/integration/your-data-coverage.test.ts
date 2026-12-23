@@ -12,7 +12,9 @@ const exported = {
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
     personal_notes: "user_id",
+    personal_bible_saved: "user_id",
     personal_pins: "user_id",
+    personal_reading_plans: "user_id",
     minister_profiles: "user_id",
     public_addresses: "user_id",
     minister_reports: "reporter_id",
@@ -22,6 +24,8 @@ const exported = {
     note_folders: "user_id",
     personal_prayers: "user_id",
     church_follows: "user_id",
+    community_post_saves: "user_id",
+    activity_reads: "user_id",
     church_listing_reports: "reporter_id",
     home_churches: "user_id",
     catalog_progress: "user_id",
@@ -81,6 +85,8 @@ const reviewedNotExported = {
     platform_staff_audit: "actor_id",
     workspace_ownership_grants: "actor_id",
     platform_staff: "granted_by user_id",
+    // A ministry's reading plan is the ministry's publishing record; the author reference is staff attribution.
+    reading_plans: "created_by",
     workspace_member_access: "granted_by user_id",
     // Replay receipts duplicate attendance data and are kept for idempotency.
     event_checkin_actions: "user_id",
