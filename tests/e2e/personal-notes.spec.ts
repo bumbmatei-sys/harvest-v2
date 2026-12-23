@@ -86,7 +86,14 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   await expect(body.locator('[data-type="taskList"] input')).not.toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
   // Two to-dos: each row is at least 44px, and the lower edge of the first one's tap area ticks only the first.
+  // The row above the keyboard offers Indent only once the editor itself has the caret in a list: keys sent before that go where the caret still was
+  // (the last paragraph), and Enter splits that instead of the to-do.
+  const indent = page.locator("[data-docs-keyboard-bar]").getByRole("button", { name: "Indent" });
+  await body.getByText("Done.", { exact: true }).click();
+  await expect(indent).toBeDisabled();
   await body.locator('[data-type="taskList"] p').first().click();
+  await expect(body).toBeFocused();
+  await expect(indent).toBeEnabled();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("give thanks");

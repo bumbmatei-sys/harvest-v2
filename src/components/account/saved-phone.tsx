@@ -55,6 +55,7 @@ export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpe
     ...items.map((item): Entry => ({ key: `${item.type}:${item.id}`, kind: item.type, title: item.name, detail: item.hostName ?? t(`kind.${item.type}`), text: item.summary ?? undefined,
       href: hrefOf(item), url: "/api/discover/saves", body: { type: item.type, id: item.id } })),
     ...pins.map((pin): Entry => ({ key: `${pin.itemType}:${pin.itemId}`, kind: pin.itemType, title: pin.title.trim() || t("pins.untitled"), detail: t(`kind.${pin.itemType}`), text: pin.text?.trim() || undefined,
+      // A prayer or reminder opens itself (the reminder on its day), not only the screen.
       href: pin.itemType === "note" ? pinHref.note : personalItemHref(pin.itemType, pin.itemId, pin.dueOn ?? null), url: "/api/account/pins", body: { itemType: pin.itemType, itemId: pin.itemId } })),
     ...verses.map((verse): Entry => ({ key: `verse:${verse.id}`, kind: verse.kind, title: verse.title, detail: t("fromBible", { version: verse.version }), text: verse.text,
       href: verse.href, url: "/api/account/bible/saved", body: { id: verse.id } })),

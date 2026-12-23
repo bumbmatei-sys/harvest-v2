@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/shell/page-chips";
+import { communitiesEnabled } from "@/server/communities-mode";
 import { clockLocale } from "@/server/clock-locale";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -28,6 +30,7 @@ export default async function MyCalendar({ searchParams }: { searchParams: Promi
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <PersonalCalendar clocks={await clockLocale(session.user.id)} openReminder={typeof open === "string" ? open : undefined} startDay={typeof day === "string" ? day : undefined} />
+    <div className="space-y-4"><PageTitle pair="calendar" current="all" only={communitiesEnabled() ? undefined : ["all"]} />
+    <PersonalCalendar openReminder={typeof open === "string" ? open : undefined} startDay={typeof day === "string" ? day : undefined} clocks={await clockLocale(session.user.id)} /></div>
   </DiscoverFrame>;
 }

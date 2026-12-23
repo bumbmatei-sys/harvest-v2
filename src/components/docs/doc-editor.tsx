@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import UserAvatar from "@/components/user-avatar";
+import { DocProjectsSheet, useHasLinkedProjects } from "@/components/campaigns/linked-projects-sheet";
 import { DocMenu, type MenuAction } from "@/components/docs/doc-menu";
 import { CommentsSheet } from "@/components/docs/phone/comments-sheet";
 import { PagesDrawer } from "@/components/docs/phone/pages-drawer";
@@ -247,6 +248,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       case "delete": setDeleteTarget(target); return;
     }
   }
+  // The "Projects" item of the menu appears only when a linked project can be read; asked again after the card closes.
+  const [projectsOpen, setProjectsOpen] = useState(false), hasProjects = useHasLinkedProjects(tenantId, doc.id, projectsOpen);
   const [renameTarget, setRenameTarget] = useState<(typeof pages)[number] | null>(null), [deleteTarget, setDeleteTarget] = useState<(typeof pages)[number] | null>(null);
   const deleting = deleteTarget ?? pages.find((p) => p.id === page.id)!;
   const deleteCount = subtreeIds(pages, deleting.id).length;
@@ -259,6 +262,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     const current = pages.find((p) => p.id === page.id)!;
     switch (action) {
       case "renameDoc": setDialog("renameDoc"); return;
+      case "projects": setProjectsOpen(true); return;
       case "copyDocLink": case "copyPageLink": { const ok = await copyText(`${origin}${action === "copyDocLink" ? docHref(tenantId, doc.id) : pageHref(page.id)}`); if (ok) notify.success(t("linkCopied")); else notify.error(t("linkNotCopied")); return; }
       case "favorite": { const next = !favorite; setFavorite(next); setFavoritePlacement(next ? "top" : null); const r = await call(next ? "PUT" : "DELETE", "/favorite", next ? { placement: "top" } : undefined); if (!r.ok) { setFavorite(!next); setFavoritePlacement(doc.favoritePlacement); } else router.refresh(); return; }
       case "favoriteTop": case "favoriteSidebar": { const to = action === "favoriteTop" ? "top" : "sidebar"; setFavorite(true); setFavoritePlacement(to); const r = await call("PUT", "/favorite", { placement: to }); if (!r.ok) { setFavorite(doc.favorite); setFavoritePlacement(doc.favoritePlacement); } else router.refresh(); return; }
@@ -349,7 +353,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     {wiki && <Badge variant="secondary" className="gap-1"><BadgeCheck className="size-3" aria-hidden="true" />{t("wiki")}</Badge>}
     {doc.archivedAt && <Badge variant="secondary">{t("statusArchived")}</Badge>}
   </>;
-  const menu = (variant: "popover" | "drawer") => <DocMenu variant={variant} tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={rights.write && !pageOnly} canManage={rights.manage} favorite={favorite} favoritePlacement={favoritePlacement} archived={Boolean(doc.archivedAt)} wiki={wiki} docProtected={allProtected} pageProtected={locked} publicOffered={false} blogOffered={blogOffered && !pageOnly} onAction={(a) => void menuAction(a)} onShare={(a, sc) => void shareAction(a, sc)} />;
+  const menu = (variant: "popover" | "drawer") => <DocMenu variant={variant} tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={rights.write && !pageOnly} canManage={rights.manage} favorite={favorite} favoritePlacement={favoritePlacement} archived={Boolean(doc.archivedAt)} wiki={wiki} docProtected={allProtected} pageProtected={locked} publicOffered={false} blogOffered={blogOffered && !pageOnly} hasProjects={hasProjects} onAction={(a) => void menuAction(a)} onShare={(a, sc) => void shareAction(a, sc)} />;
   const trailing = <div className="ml-auto flex shrink-0 items-center gap-1">
     {rights.write && <span role="status" aria-live="polite" data-save-state={save} className={cn("px-2 text-sm", save === "error" || save === "conflict" ? "text-destructive" : "text-muted-foreground")}>{saveLabel}</span>}
     {!pageOnly && <Button type="button" variant="ghost" className="min-h-11 gap-1 px-2 lg:min-h-9" onClick={() => setDialog("share")}><UserRound aria-hidden="true" />{t("share")}</Button>}
@@ -435,6 +439,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     <ShareDialog origin={origin} open={dialog === "share"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} docTitle={doc.title} protectedDoc={allProtected} onProtect={() => void menuAction("protectDoc")} onChanged={() => router.refresh()} />
     <FilePicker open={dialog === "attach"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("attachFile")} onPick={async (f) => { const r = await call("POST", "/attachments", { fileId: f.id }); if (!r.ok) return r.error; void loadAttachments(); }} />
     <FilePicker open={dialog === "cover"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("chooseCover")} imagesOnly onPick={async (f) => { await changeStyle({ ...style, coverFileId: f.id, header: { ...style.header, cover: true } }); }} />
+    <DocProjectsSheet tenantId={tenantId} docId={doc.id} open={projectsOpen} onOpenChange={setProjectsOpen} />
     <PageShareDialog open={dialog === "sharePage"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} />
     <InsertDialog mode={insertMode} onClose={() => setInsertMode(null)} onInsert={(mode, v) => {
       if (mode === "markdown") surface.current?.insertContent(v.blocks);

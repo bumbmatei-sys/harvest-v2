@@ -48,7 +48,7 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
   // A follow row names the ministry; one whose page is gone says so. A followed church links to the directory, so it is left out while the directory is off.
   const ministryName = new Map(followed.map((ministry) => [`church-${ministry.tenantId}`, ministry.name]));
   const rows = personalActivity({ notes, courses, communities, own: churchDirectoryListingEnabled() ? own : own.filter((item) => item.type !== "church"), feed: feed.items, reminders }, kind), format = await getFormatter();
-  const reminderNames = new Map((await listReminderTitles(db, session.user.id)).map((item) => [`reminder-${item.id}`, item.title]));
+  const reminderNames = new Map((catalog ? await listReminderTitles(db, session.user.id) : []).map((item) => [`reminder-${item.id}`, item.title]));
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "activity", signedIn: true, name: session.user.name, returnTo: "/account/activity", create };
   const on = (at: string) => format.dateTime(new Date(at), { day: "numeric", month: "short" });
   const meta = (row: PersonalActivityRow) => row.kind === "note" ? (row.course ? t("noteIn", { course: row.course }) : t("note"))

@@ -1,6 +1,6 @@
 import {
   BibleIcon, CalendarIcon, ChurchesIcon, CommunitiesIcon, ConnectIcon, CoursesIcon, DiscoverIcon, DocsIcon, EventsIcon, ExpenseIcon, FilesIcon, FinanceIcon, FollowUpIcon, FormsIcon,
-  BellIcon, GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReadingPlansIcon, ReminderIcon,
+  ActivityIcon, BellIcon, GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReadingPlansIcon, ReminderIcon,
   ReportsIcon, SavedIcon, ServingIcon, SettingsIcon, SocialIcon, StoreIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
 } from "./phone-icons";
 import type { CompactGroup } from "./compact-phone-navigation";
@@ -47,7 +47,7 @@ const presentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   more: { icon: GridIcon, tone: "slate" }, page: { icon: WebsiteIcon, tone: "indigo" },
 };
 const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
-  saved: { icon: SavedIcon, tone: "violet" }, reminder: { icon: BellIcon, tone: "violet" }, serving: { icon: ServingIcon, tone: "rose" }, prayer: { icon: PrayerIcon, tone: "fuchsia" }, churches: { icon: ChurchesIcon, tone: "teal" },
+  activity: { icon: ActivityIcon, tone: "orange" }, saved: { icon: SavedIcon, tone: "violet" }, reminder: { icon: BellIcon, tone: "violet" }, serving: { icon: ServingIcon, tone: "rose" }, prayer: { icon: PrayerIcon, tone: "fuchsia" }, churches: { icon: ChurchesIcon, tone: "teal" },
   settings: { icon: SettingsIcon, tone: "slate" },
 };
 /** The icon and tile tone of an app id (the grid's and the Home's one drawing; an unknown id is drawn as More). */
@@ -71,13 +71,12 @@ export const closedPersonalApps: PersonalAppGates = { connect: false, churches: 
 const personalTools = ["notes", "prayer", "calendar", "serving"];
 const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...phoneAppPresentation(id), href, active, pinnable });
 /**
- * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Serving, Prayer, Churches, Calendar, Settings).
+ * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings). Serving has no tile: it lives in the home church (founder, 22 Dec 2026).
  * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
  */
 export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
   return [
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
-    gates.tools && extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
     gates.tools && extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
     gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches") || under(pathname, "/account/ministers"), true),
     gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
@@ -85,7 +84,8 @@ export function personalExtraApps(pathname: string, gates: PersonalAppGates = cl
   ].filter((app): app is PhoneApp => app !== false);
 }
 
-/** The personal app's pinnable tools (those with a screen today) and Home groups, saved on the person's own profile (`user_profiles.personal_favorites`, 0263). */
+/** `serving` stays a known id so a pin saved before it lost its tile is still accepted (and simply not drawn).
+ * The personal app's pinnable tools (those with a screen today) and Home groups, saved on the person's own profile (`user_profiles.personal_favorites`, 0263). */
 export const personalAppIds = ["bible", "library", "learning", "notes", "saved", "events", "serving", "prayer", "churches", "communities", "calendar", "settings"] as const;
 export type PersonalAppId = typeof personalAppIds[number];
 export const personalGroupIds = ["favorites", "continueLearning", "myCommunities", "upcomingEvents", "recentlySaved"] as const;
@@ -96,7 +96,7 @@ export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "lib
 export const shownFavorites = (ids: readonly string[]) => [...new Set(ids.map((id) => (id === "learning" ? "library" : id)))];
 
 /**
- * The personal dock and grid (navigation reference: Home, Discover, Connect and the grid of Bible, Library, Learning, Notes, Saved, Events, Serving, Prayer,
+ * The personal dock and grid (navigation reference: Home, Discover, Connect and the grid of Bible, Library, Learning, Notes, Saved, Events, Prayer,
  * Churches, Communities, Calendar, Settings), drawn from the compact model's groups plus the screens outside it. Connect opens the person's chats and My
  * communities their joined communities; each shows only while its gate is open. The grid keeps the reference's order (`personalAppIds`).
  */

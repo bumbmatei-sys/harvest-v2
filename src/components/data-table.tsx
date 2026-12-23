@@ -111,7 +111,7 @@ export function DataTable({ label, note, columns, rows, groups, totals, state = 
   const body = state === "loading"
     ? <div role="status" aria-label={loadingLabel ?? t("loading")} data-slot="data-table-loading" className="divide-y">{[0, 1, 2, 3].map((index) => <div key={index} className="flex items-center gap-4 p-4"><Skeleton className="h-4 w-1/3" /><Skeleton className="h-4 w-1/4" /><Skeleton className="ms-auto h-4 w-16" /></div>)}</div>
     : state === "error" ? <div data-slot="data-table-error" className="p-4">{error}</div>
-    : rows.length === 0 ? <div data-slot="data-table-empty" className="p-2">{empty}</div>
+    : rows.length === 0 ? <div data-slot="data-table-empty" className={cn("p-2", bordered && "[&_[data-slot=empty]]:border-0")}>{empty}</div>
     : mode === "table" ? <Table aria-label={label} aria-rowcount={rows.length} className={fixed ? "table-fixed" : undefined}>
       <TableHeader><TableRow>
         {selection && <TableHead className="w-16"><SelectBox checked={state_ === "all" ? true : state_ === "some" ? "indeterminate" : false} label={t("selectAll")} onChange={() => selection.onChange(toggleAll(ids, picked))} /></TableHead>}

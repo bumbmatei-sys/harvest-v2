@@ -215,10 +215,10 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(fresh).toHaveURL(/\/account\/preferences$/);
   await fresh.close();
 
-  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Your data and Back to your account; purchases keep the cards.
+  // Desktop 1440: the profile sits in the personal frame (the rail, no brand header) with its title, email, Your data and Back to your account; purchases keep the cards.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/profile");
-  await expect(member.locator("header").first()).toBeVisible();
+  await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(member.getByRole("heading", { name: "Your personal profile", level: 1 })).toBeVisible();
   await expect(member.getByTestId("account-phone-header")).toBeHidden();
   await expect(member.getByRole("heading", { name: "Your data" })).toBeVisible();
@@ -231,6 +231,9 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
   await member.goto("/account/preferences");
   await expect(member.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  // Desktop: the screen is centred on the sheet, not a column at the left.
+  const box = (await member.locator("[data-account-screen=preferences]").boundingBox())!;
+  expect(Math.abs(box.x - 80 - (1440 - (box.x + box.width)))).toBeLessThanOrEqual(24);
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);

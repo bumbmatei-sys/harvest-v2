@@ -77,7 +77,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
       </RadioGroup>
     </FormSection>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-    {mode === "profile" ? <SavedStatus state={auto.state} /> : <div className="flex flex-wrap gap-3">
+    {mode === "profile" ? <SavedStatus state={auto.state} className="st-saved flex items-center gap-1.5 whitespace-nowrap" /> : <div className="flex flex-wrap gap-3">
       <Button className="min-h-11" disabled={!hydrated || busy || !name.trim()}>{t(busy ? "saving" : "saveContinue")}</Button>
       <Button type="button" variant="outline" className="min-h-11" disabled={!hydrated || busy} onClick={() => void send("/api/account/onboarding", "POST", { action: "skip" }, welcome)}>{t("skip")}</Button>
     </div>}

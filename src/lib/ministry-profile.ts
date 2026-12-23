@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { languageCodes } from "./language-codes";
+
+/** What a church may say about getting in and taking part (0310). Only what it ticked is shown; nothing ticked says nothing. */
+export const accessibilityOptions = ["step_free", "accessible_toilet", "hearing_support", "parking"] as const;
+export const churchLanguages = z.enum(languageCodes as [string, ...string[]]);
+const once = (items: unknown[]) => new Set(items).size === items.length;
 
 const label = (length: number) => z.string().trim().min(1).max(length).refine(text => !/[\p{Cc}]/u.test(text));
 const httpsUrl = z.url({ protocol: /^https$/ }).max(2048).refine(value => {
@@ -27,6 +33,8 @@ export const profileFields = z.strictObject({
   socialLinks: field(z.array(z.strictObject({ label: label(40), url: httpsUrl })).max(12)),
   serviceTimes: field(z.array(label(160)).max(20)),
   pastor: field(label(100)),
+  languages: field(z.array(churchLanguages).min(1).max(10).refine(once)),
+  accessibility: field(z.array(z.enum(accessibilityOptions)).min(1).max(accessibilityOptions.length).refine(once)),
 });
 
 /** Five decimals is about a metre: enough for a front door, and nothing finer is kept. */

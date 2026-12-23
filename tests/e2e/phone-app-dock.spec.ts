@@ -130,8 +130,8 @@ test("personal dock: Home, Discover, Connect, the grid of tools", async ({ page 
   await expect(dock(page).getByRole("link", { name: "Discover" })).toBeVisible();
   await expect(dock(page).getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/account/connect"); // the person's chats
   await dock(page).getByRole("button", { name: "Open applications" }).click();
-  expect((await page.locator("[data-app-grid] li").allInnerTexts()).map((n) => n.trim())).toEqual(expect.arrayContaining(["Bible", "Library", "Notes", "Events", "Saved", "Serving", "Prayer", "Churches", "Communities", "Calendar", "Settings"]));
-  await expect(page.locator("[data-app-grid]").getByRole("link", { name: "Serving", exact: true })).toHaveAttribute("href", "/account/serving");
+  expect((await page.locator("[data-app-grid] li").allInnerTexts()).map((n) => n.trim())).toEqual(expect.arrayContaining(["Bible", "Library", "Notes", "Events", "Saved", "Prayer", "Churches", "Communities", "Calendar", "Settings"]));
+  await expect(page.locator("[data-app-grid]").getByRole("link", { name: "Serving", exact: true })).toHaveCount(0);
   await expect(page.locator("[data-app-grid]").getByRole("link", { name: "Bible" })).toHaveAttribute("href", "/bible");
   await checks(page, "personal-grid");
   // Edit pins to the person's own profile: the choice survives a reload.

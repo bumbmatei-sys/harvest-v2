@@ -25,7 +25,7 @@ export function EditorStepBar({ context, onStep, onPreview, className }: { conte
   const position = stepPosition(context.steps, context.current);
   if (!position) return null;
   const steps = editorStepViews(context.steps, context.current);
-  return <div data-slot="editor-step-bar" className={cn("sticky top-2 z-10 rounded-xl border bg-card shadow-sm lg:hidden", className)}>
+  return <div data-slot="editor-step-bar" className={cn("sticky top-0 z-10 rounded-xl border bg-card shadow-sm lg:hidden", className)}>
     <Sheet open={open} onOpenChange={setOpen}>
       <div className="flex items-center gap-1 pr-2">
         <SheetTrigger asChild>

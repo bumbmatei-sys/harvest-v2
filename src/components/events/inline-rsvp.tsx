@@ -17,7 +17,7 @@ export function InlineRsvp({ tenantId, event, publicRsvp }: { tenantId: string; 
   /** Answer through the event's public page: the person is in no community that admits them to it. */ publicRsvp?: { handle: string; slug: string } }) {
   const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter();
   const [current, setCurrent] = useState(event), [busy, setBusy] = useState<EventState | null>(null), [error, setError] = useState("");
-  if (current.capacity !== null && current.available === 0 && current.rsvp !== "going") return <p role="status" className="text-muted-foreground mt-2 text-sm">{t("fullNotice")}</p>;
+  if (current.capacity !== null && current.available === 0 && current.rsvp !== "going") return <p role="status" className="basis-full py-2 pe-3 text-end text-sm text-muted-foreground">{t("fullNotice")}</p>;
   async function respond(state: EventState) {
     setBusy(state); setError("");
     if (publicRsvp) {
@@ -34,10 +34,10 @@ export function InlineRsvp({ tenantId, event, publicRsvp }: { tenantId: string; 
     if (result.data.outcome === "full") { setError(t("fullNotice")); router.refresh(); return; }
     setCurrent(result.data.event); router.refresh();
   }
-  const choice = (state: EventState, label: string) => <Button type="button" variant={current.rsvp === state ? "default" : "outline"} className="min-h-11 flex-1 rounded-full"
+  const choice = (state: EventState, label: string) => <Button type="button" variant={current.rsvp === state ? "default" : "outline"} size="sm" className="min-h-11 rounded-full"
     aria-pressed={current.rsvp === state} aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null && current.rsvp !== state) void respond(state); }}>
     {busy === state && <Spinner decorative size="sm" />}{label}</Button>;
-  return <div role="group" aria-label={t("yourResponse")} className="mt-2 flex flex-wrap gap-2">
+  return <div role="group" aria-label={t("yourResponse")} className="flex flex-wrap justify-end gap-2 py-2 pe-3">
     {choice("going", t("going"))}{choice("not_going", t("notGoing"))}
     {error && <p role="alert" className="basis-full text-sm text-destructive">{error}</p>}
   </div>;
