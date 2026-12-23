@@ -12,7 +12,8 @@ test("the yearly statement's buttons show their whole words on the narrowest pho
   const contact = await post(`/api/workspaces/${tenant}/contacts`, { name: "Synthetic Donor" });
   await post(`/api/workspaces/${tenant}/fundraising/${fund.id}/gifts`, { amountCents: "2500", giftDate: "2026-11-21", confirmed: true, contactId: contact.id });
   await page.goto(`/workspaces/${tenant}/crm/people/${contact.id}/statements/2026`);
-  const pdf = page.locator("[data-receipt-pdf]");
+  // While the page streams in there is a hidden copy for a moment: take the button that is on screen.
+  const pdf = page.locator("[data-receipt-pdf]").filter({ visible: true });
   await expect(pdf).toBeVisible();
   // Nothing inside the button is wider than the button, and it stays on the screen.
   expect(await pdf.evaluate((node) => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth)).toBe(true);
