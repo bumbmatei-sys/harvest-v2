@@ -1,5 +1,5 @@
 import { platformCharacterCounters, type CharacterCount } from "./characters";
-import type { ComposerInput, ComposerOptions } from "./composer";
+import { partMedia, partText, type ComposerAttachment, type ComposerInput, type ComposerOptions, type ThreadPost } from "./composer";
 import { mediaKind, mediaRulesFor, type MediaKind } from "./media";
 import type { ConnectionView } from "./api";
 import { supportsThread, type DraftType, type SocialPlatform } from "./platforms";
@@ -9,6 +9,7 @@ export type Attachment = {
   key: string; fileId: string | null; name: string; mime: string; size: number; kind: MediaKind;
   width?: number; height?: number; durationMs?: number; previewUrl: string | null; altText: string;
   phase: "hashing" | "uploading" | "verifying" | "ready" | "failed" | "quarantined"; progress: number; error: string | null;
+  /** A picture of a later thread post: not one of the post's own, only where a thread post names its key. */ inPart?: boolean;
 };
 /** The option rows of the main page: each applies to every selected account that supports it (the platforms that do not are named on the row). */
 export type SharedOptions = {
@@ -19,11 +20,12 @@ export const emptyShared = (): SharedOptions => ({ firstCommentOn: false, firstC
 /** Settings that belong to one platform and live in its "Each platform" panel. */
 export type DestinationOptions = {
   format: "" | "reel" | "short"; title: string; subreddit: string; boardId: string; channelId: string;
+  /** This network's own first comment; null follows the shared one. */ firstComment: string | null;
   tiktokPrivacy: "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "FOLLOWER_OF_CREATOR" | "SELF_ONLY" | ""; tiktokConfirmed: boolean;
   coverTimeMs: number | null; coverFileId: string | null;
 };
-/** A post after the first in a thread; the key only keeps the editor's rows stable. */
-export type ThreadPart = { key: string; text: string };
+/** A post after the first in a thread, with the keys of its own pictures; the key only keeps the editor's rows stable. */
+export type ThreadPart = { key: string; text: string; media?: string[] };
 export const threadKey = () => globalThis.crypto.randomUUID();
 export type DestinationState = { custom: boolean; content: string; /** Its own thread after its own first post (used while `custom`). */ thread: ThreadPart[]; /** null: every attachment. */ mediaKeys: string[] | null; options: DestinationOptions };
 export type ComposerState = {
@@ -32,7 +34,7 @@ export type ComposerState = {
   destinations: Partial<Record<SocialPlatform, DestinationState>>;
 };
 export const emptyOptions = (): DestinationOptions => ({
-  format: "", title: "", subreddit: "", boardId: "", channelId: "", tiktokPrivacy: "", tiktokConfirmed: false, coverTimeMs: null, coverFileId: null,
+  format: "", title: "", subreddit: "", boardId: "", channelId: "", firstComment: null, tiktokPrivacy: "", tiktokConfirmed: false, coverTimeMs: null, coverFileId: null,
 });
 export const emptyDestination = (): DestinationState => ({ custom: false, content: "", thread: [], mediaKeys: null, options: emptyOptions() });
 export const emptyComposer = (type: DraftType = "post"): ComposerState => ({ type, content: "", thread: [], connectionIds: [], attachments: [], shared: emptyShared(), destinations: {} });
@@ -46,8 +48,12 @@ export const destinationThread = (state: ComposerState, platform: SocialPlatform
 };
 export const destinationMedia = (state: ComposerState, platform: SocialPlatform) => {
   const keys = destinationOf(state, platform).mediaKeys;
-  return state.attachments.filter(item => item.phase === "ready" && (keys === null || keys.includes(item.key)));
+  return state.attachments.filter(item => item.phase === "ready" && (keys === null ? !item.inPart : keys.includes(item.key)));
 };
+/** The post's own pictures (the first post of a thread), in every phase. */
+export const rootAttachments = (state: Pick<ComposerState, "attachments">) => state.attachments.filter(item => !item.inPart);
+/** A thread post's own pictures, in its order. */
+export const partAttachments = (state: { attachments: readonly Attachment[] }, part: ThreadPart) => (part.media ?? []).flatMap(key => state.attachments.filter(item => item.key === key));
 export const mediaMode = (items: readonly Pick<Attachment, "kind">[]) => items.some(item => item.kind === "video") ? "video" as const : items.length ? "image" as const : "none" as const;
 
 /** The ring for one account: the shared per-platform counter, nothing else. */
@@ -78,7 +84,8 @@ export function sharedSupport(connection: Caps, type: DraftType, mode: "none" | 
 export function buildOptions(connection: Caps, type: DraftType, shared: SharedOptions, raw: DestinationOptions, mode: "none" | "image" | "video"): ComposerOptions | undefined {
   const options: ComposerOptions = {}, platform = connection.platform, support = sharedSupport(connection, type, mode);
   if (hasText(raw.title)) options.title = raw.title.trim();
-  if (support.firstComment && shared.firstCommentOn && hasText(shared.firstComment)) options.firstComment = shared.firstComment;
+  const comment = hasText(raw.firstComment ?? "") ? raw.firstComment! : shared.firstCommentOn ? shared.firstComment : "";
+  if (support.firstComment && hasText(comment)) options.firstComment = comment;
   if (support.madeWithAi && shared.madeWithAi) options.madeWithAi = true;
   if (support.link && hasText(shared.linkUrl)) options.linkUrl = shared.linkUrl.trim();
   if (raw.format) options.format = raw.format;
@@ -99,17 +106,18 @@ export function buildDocument(state: ComposerState, connections: readonly (Caps 
   const media = (items: readonly Attachment[]) => items.flatMap(item => item.fileId ? [{ fileId: item.fileId, ...(item.altText.trim() ? { altText: item.altText.trim() } : {}) }] : []);
   const chosen = connections.filter(connection => state.connectionIds.includes(connection.id));
   const platforms = [...new Set(chosen.map(connection => connection.platform))];
+  const posts = (thread: readonly ThreadPart[]): ThreadPost[] => thread.map(part => { const own = media(partAttachments(state, part).filter(item => item.phase === "ready")); return own.length ? { text: part.text, media: own } : part.text; });
   const variants: ComposerInput["variants"] = {};
   for (const platform of platforms) {
     const own = destinationOf(state, platform), items = destinationMedia(state, platform), connection = chosen.find(entry => entry.platform === platform)!;
     const options = buildOptions(connection, state.type, state.shared, own.options, mediaMode(items));
     const customMedia = own.mediaKeys !== null;
-    const ownThread = own.custom && state.type === "post" && own.thread.length ? { thread: own.thread.map(part => part.text) } : {};
+    const ownThread = own.custom && state.type === "post" && own.thread.length ? { thread: posts(own.thread) } : {};
     if (own.custom || customMedia) variants[platform] = { mode: "custom", ...(own.custom ? { content: own.content, ...ownThread } : {}), ...(customMedia ? { media: media(items) } : {}), ...(options ? { options } : {}) };
     else if (options) variants[platform] = { mode: "same", options };
   }
-  const thread = state.type === "post" && state.thread.length && platforms.some(supportsThread) ? { thread: state.thread.map(part => part.text) } : {};
-  return { type: state.type, content: state.content, ...thread, media: media(state.attachments.filter(item => item.phase === "ready")), connectionIds: state.connectionIds, variants };
+  const thread = state.type === "post" && state.thread.length && platforms.some(supportsThread) ? { thread: posts(state.thread) } : {};
+  return { type: state.type, content: state.content, ...thread, media: media(state.attachments.filter(item => item.phase === "ready" && !item.inPart)), connectionIds: state.connectionIds, variants };
 }
 
 /** Whether the post can be sent for review: text or media, at least one destination, and nothing still uploading. */
@@ -124,17 +132,29 @@ export function itemLimit(connection: Pick<ConnectionView, "mediaCapabilities">,
 export { mediaKind, mediaRulesFor };
 
 /** Restores the editor from a stored document. Attachments come back as placeholders: the draft stores file ids, not names or previews. */
-export function stateFromDocument(document: ComposerInput): ComposerState {
-  const parts = (texts: readonly string[] | undefined) => (texts ?? []).map(text => ({ key: threadKey(), text }));
+export function stateFromDocument(document: ComposerInput, connections: readonly (Caps & { id: string })[] = []): ComposerState {
+  const attachments: Attachment[] = [];
+  const restore = (item: ComposerAttachment, inPart: boolean) => {
+    if (!attachments.some(held => held.key === item.fileId)) attachments.push({ key: item.fileId, fileId: item.fileId, name: `Attachment ${attachments.length + 1}`, mime: "application/octet-stream", size: 0, kind: "document",
+      previewUrl: null, altText: item.altText ?? "", phase: "ready", progress: 100, error: null, ...(inPart ? { inPart } : {}) });
+    return item.fileId;
+  };
+  for (const item of document.media) restore(item, false);
+  const parts = (posts: readonly ThreadPost[] | undefined): ThreadPart[] => (posts ?? []).map(post => ({ key: threadKey(), text: partText(post),
+    ...(partMedia(post).length ? { media: partMedia(post).map(item => restore(item, true)) } : {}) }));
   const state: ComposerState = { ...emptyComposer(document.type), content: document.content, thread: parts(document.thread), connectionIds: [...document.connectionIds] };
-  state.attachments = document.media.map((item, index) => ({ key: item.fileId, fileId: item.fileId, name: `Attachment ${index + 1}`, mime: "application/octet-stream", size: 0, kind: "document",
-    previewUrl: null, altText: item.altText ?? "", phase: "ready", progress: 100, error: null }));
-  for (const [platform, variant] of Object.entries(document.variants) as [SocialPlatform, NonNullable<ComposerInput["variants"][SocialPlatform]>][]) {
+  const variants = Object.entries(document.variants) as [SocialPlatform, NonNullable<ComposerInput["variants"][SocialPlatform]>][];
+  // One first comment on every chosen network that takes one is the shared comment; anything else stays on the networks that have it.
+  const taking = [...new Set(connections.filter(connection => document.connectionIds.includes(connection.id) && connection.capabilities.firstComment !== "unavailable").map(connection => connection.platform))];
+  const comments = variants.flatMap(([, variant]) => variant.options?.firstComment ? [variant.options.firstComment] : []);
+  const sharedComment = comments.length && new Set(comments).size === 1 && taking.every(platform => document.variants[platform]?.options?.firstComment) ? comments[0] : null;
+  if (sharedComment !== null) { state.shared.firstCommentOn = true; state.shared.firstComment = sharedComment; }
+  for (const [platform, variant] of variants) {
     const options = emptyOptions(), source = variant.options;
     if (source) {
       options.title = source.title ?? ""; options.format = source.format ?? ""; options.subreddit = source.subreddit ?? ""; options.boardId = source.boardId ?? ""; options.channelId = source.channelId ?? "";
       options.coverTimeMs = source.coverTimeMs ?? null; options.coverFileId = source.coverFileId ?? null;
-      if (source.firstComment) { state.shared.firstCommentOn = true; state.shared.firstComment = source.firstComment; }
+      if (source.firstComment && sharedComment === null) options.firstComment = source.firstComment;
       if (source.madeWithAi) state.shared.madeWithAi = true;
       if (source.linkUrl) state.shared.linkUrl = source.linkUrl;
       if (source.repost) { state.shared.repostOn = true; state.shared.repostDays = String(source.repost.intervalDays);
@@ -142,8 +162,9 @@ export function stateFromDocument(document: ComposerInput): ComposerState {
       if (source.tiktok) options.tiktokPrivacy = source.tiktok.privacy; // the confirmation is never restored: it is given again before each send
     }
     state.destinations[platform] = variant.mode === "custom"
-      ? { custom: variant.content !== undefined, content: variant.content ?? "", thread: parts(variant.thread), mediaKeys: variant.media ? variant.media.map(item => item.fileId) : null, options }
+      ? { custom: variant.content !== undefined, content: variant.content ?? "", thread: parts(variant.thread), mediaKeys: variant.media ? variant.media.map(item => restore(item, !document.media.some(root => root.fileId === item.fileId))) : null, options }
       : { ...emptyDestination(), options };
   }
+  state.attachments = attachments;
   return state;
 }

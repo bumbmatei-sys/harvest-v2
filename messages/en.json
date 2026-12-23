@@ -5501,7 +5501,9 @@
       "accepted": "Accepted",
       "rejected": "Rejected: {reasons}",
       "nothingMore": "Nothing more to set for this platform.",
-      "moreFor": "More for {platform}"
+      "moreFor": "More for {platform}",
+      "firstComment": "First comment",
+      "firstCommentFor": "First comment for {platform}"
     },
     "media": {
       "dropHint": "Drop files here or add them.",
@@ -5964,7 +5966,8 @@
       "threadRemove": "Remove {label}",
       "threadCounter": "{part} · {count}",
       "write": "Write",
-      "writeOrPreview": "Write or preview"
+      "writeOrPreview": "Write or preview",
+      "threadPicture": "Add a picture to {label}"
     },
     "thread": {
       "tooLong": "Too long for {platform}: {over} over",
@@ -5981,7 +5984,8 @@
       "firstOnly": "First part only",
       "everything": "Everything as one post",
       "tooLongWhole": "Everything would be too long for {platform}.",
-      "choice": "What {platform} gets"
+      "choice": "What {platform} gets",
+      "picturesLeftOut": "Pictures on later posts are not sent to {platform}."
     },
     "version": {
       "same": "Same as the others",

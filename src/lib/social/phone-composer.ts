@@ -1,6 +1,6 @@
 import { socialMediaMimes } from "./media";
 import { platformCharacterCounters, type CharacterCount } from "./characters";
-import { destinationOf, destinationThread, threadKey, type ComposerState, type ThreadPart } from "./composer-state";
+import { destinationOf, destinationThread, rootAttachments, threadKey, type ComposerState, type ThreadPart } from "./composer-state";
 import type { ComposerAutoDm } from "./auto-dm-composer";
 import { maxThreadParts, supportsThread, type DraftType, type SocialPlatform } from "./platforms";
 
@@ -21,7 +21,7 @@ export const hasOwnText = (state: ComposerState, platform: SocialPlatform) => de
 /** "Customize": the platform gets its own text, starting from the shared post. */
 export function customize(state: ComposerState, platform: SocialPlatform): ComposerState {
   const own = destinationOf(state, platform);
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: state.content, thread: supportsThread(platform) ? state.thread.map((part) => ({ key: threadKey(), text: part.text })) : [] } } };
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: state.content, thread: supportsThread(platform) ? state.thread.map((part) => ({ ...part, key: threadKey() })) : [] } } };
 }
 /** "Reset to shared": the platform follows the shared post again and its own text is dropped. */
 export function resetToShared(state: ComposerState, platform: SocialPlatform): ComposerState {
@@ -38,19 +38,28 @@ export function editPlatformText(state: ComposerState, platform: SocialPlatform,
 // Threads (M17, Eden 12, 05, 06): the editor works on every post of a thread, the first included. The first post is the text (shared or the platform's own);
 // the others are the thread. `null` is the shared post.
 const rootKey = "first";
+/** The pictures of the first post on a tab: the post's own, or the ones a network picked. */
+const rootKeys = (state: ComposerState, platform: SocialPlatform | null) => (platform && destinationOf(state, platform).mediaKeys) || rootAttachments(state).map((item) => item.key);
+const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((key, index) => key === b[index]);
+
 /** Every post of the thread on a tab, the first included, with stable keys for the editor's rows. */
 export function threadParts(state: ComposerState, platform: SocialPlatform | null): ThreadPart[] {
-  if (platform === null) return [{ key: rootKey, text: state.content }, ...state.thread];
+  const root = (text: string): ThreadPart => { const media = rootKeys(state, platform); return { key: rootKey, text, ...(media.length ? { media } : {}) }; };
+  if (platform === null) return [root(state.content), ...state.thread];
   const own = destinationOf(state, platform);
-  return [{ key: rootKey, text: own.custom ? own.content : state.content }, ...destinationThread(state, platform)];
+  return [root(own.custom ? own.content : state.content), ...destinationThread(state, platform)];
 }
 /** Writes a tab's posts back: the first becomes the text, the rest the thread. Editing on a platform tab gives that platform its own text. */
 export function setThreadParts(state: ComposerState, platform: SocialPlatform | null, parts: readonly ThreadPart[]): ComposerState {
   const [first, ...rest] = parts.length ? parts : [{ key: rootKey, text: "" }];
   const thread = rest.slice(0, maxThreadParts - 1).map((part) => part.key === rootKey ? { key: threadKey(), text: part.text } : part);
-  if (platform === null) return { ...state, content: first.text, thread };
+  // Pictures travel with their post: when another post takes the first place, its pictures become the first post's and the others stay with theirs.
+  const before = rootKeys(state, platform), after = first.media ?? [], moved = !sameKeys(before, after);
+  if (platform === null) return { ...state, content: first.text, thread,
+    ...(moved ? { attachments: [...after.flatMap((key) => state.attachments.filter((item) => item.key === key).map((item) => ({ ...item, inPart: false }))),
+      ...state.attachments.filter((item) => !after.includes(item.key)).map((item) => before.includes(item.key) ? { ...item, inPart: true } : item)] } : {}) };
   const own = destinationOf(state, platform);
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: first.text, thread } } };
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: first.text, thread, ...(moved ? { mediaKeys: [...after] } : {}) } } };
 }
 /** A drag on the thread's handles ends: the post `activeKey` takes the place of the post `overKey` and the posts between shift by one.
  * Null when nothing moves (dropped on itself or outside the list). */

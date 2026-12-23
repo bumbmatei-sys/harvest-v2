@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Transaction } from "../../db/client";
 import { files, socialConnections } from "../../db/schema";
-import type { ComposerInput, ComposerOptions } from "../../lib/social/composer";
+import { partMedia, partText, type ComposerInput, type ComposerOptions, type ThreadPost } from "../../lib/social/composer";
 import { platformCharacterCounters } from "../../lib/social/characters";
 import { mediaFileErrors, mediaKind, mediaRulesFor, mediaRulesVersion, type ReadyMedia } from "../../lib/social/media";
 import { platformCapabilities, supportsThread, type DraftType, type SocialPlatform } from "../../lib/social/platforms";
@@ -15,13 +15,17 @@ const mayUseFirstComment = (platform: SocialPlatform) => platformCapabilities[pl
  * The posts after the first that one platform publishes as a thread. A platform with its own text has its own thread (possibly none); otherwise it takes the
  * shared thread, which platforms without thread support never receive (they publish the first post only).
  */
-export function threadFor(input: Pick<ComposerInput, "type" | "thread" | "variants">, platform: SocialPlatform): string[] {
+export function threadFor(input: Pick<ComposerInput, "type" | "thread" | "variants">, platform: SocialPlatform): ThreadPost[] {
   const variant = input.variants[platform];
   if (variant?.mode === "custom" && variant.content !== undefined) return variant.thread ?? [];
   return supportsThread(platform) ? input.thread ?? [] : [];
 }
 
-export function destinationErrors(platform: SocialPlatform, type: DraftType, text: string, options: ComposerOptions | undefined, media: ReadyMedia[], thread: readonly string[] = []) {
+const tooLong = (platform: SocialPlatform, type: DraftType, text: string) => {
+  const used = platformCharacterCounters[platform](text, { type, media: "none" });
+  return used.remaining !== null && used.remaining < 0 || platform === "bluesky" && new TextEncoder().encode(text).length > 3000;
+};
+export function destinationErrors(platform: SocialPlatform, type: DraftType, text: string, options: ComposerOptions | undefined, media: ReadyMedia[], thread: readonly ThreadPost[] = []) {
   const caps = platformCapabilities[platform];
   const mode = media.some(file => mediaKind(file.mime) === "video") ? "video" : media.length ? "image" : "none";
   const characters = platformCharacterCounters[platform](text, { type, media: mode });
@@ -40,11 +44,10 @@ export function destinationErrors(platform: SocialPlatform, type: DraftType, tex
   }
   if (platform === "googlebusiness" && /https?:\/\//i.test(text)) warnings.push("USE_LINK_TARGET");
   if (thread.length) {
-    // Each post of a thread has its own limit; follow-on posts carry text only (the attachments go with the first).
+    // Each post of a thread has its own limit. Its pictures are checked by `inspectThread`, which has the files.
     if (type !== "post" || !supportsThread(platform)) errors.push("THREAD_UNAVAILABLE");
-    if (thread.some(part => !part.trim())) errors.push("THREAD_PART_EMPTY");
-    if (thread.some(part => { const used = platformCharacterCounters[platform](part, { type, media: "none" }); return used.remaining !== null && used.remaining < 0; })
-      || (platform === "bluesky" && thread.some(part => new TextEncoder().encode(part).length > 3000))) errors.push("THREAD_PART_TOO_LONG");
+    if (thread.some(part => !partText(part).trim() && !partMedia(part).length)) errors.push("THREAD_PART_EMPTY");
+    if (thread.some(part => tooLong(platform, type, partText(part)))) errors.push("THREAD_PART_TOO_LONG");
   }
   if (options?.firstComment !== undefined && (type !== "post" || !mayUseFirstComment(platform))) errors.push("FIRST_COMMENT_UNAVAILABLE");
   const commentLimit = platform === "threads" ? 500 : platform === "instagram" ? 2200 : platform === "linkedin" ? 1250 : 8000;
@@ -125,14 +128,31 @@ export function inspectAttachments(platform: SocialPlatform, type: DraftType, op
   } : null };
 }
 
+/** What is wrong with each post after the first on one network, so the editor can say it at that post: its length and its own pictures (the network's limits per post). */
+export function inspectThread(platform: SocialPlatform, type: DraftType, thread: readonly ThreadPost[], filesById: Map<string, ReadyMedia>) {
+  return thread.flatMap((part, index) => {
+    const media = partMedia(part), checked = media.length ? inspectAttachments(platform, type, undefined, media, filesById) : null;
+    const errors = [...new Set([
+      ...(!partText(part).trim() && !media.length ? ["THREAD_PART_EMPTY"] : []),
+      ...(tooLong(platform, type, partText(part)) ? ["THREAD_PART_TOO_LONG"] : []),
+      ...(checked ? [...checked.issues, ...checked.results.flatMap(result => result.errors)] : []),
+    ])];
+    return errors.length ? [{ index, errors }] : [];
+  });
+}
+
 export async function inspectComposer(tx: Transaction, tenantId: string, input: ComposerInput, allowUnavailable = false) {
   const connections: Connection[] = input.connectionIds.length ? await tx.select({
     id: socialConnections.id, platform: socialConnections.platform, status: socialConnections.status,
     health: socialConnections.health, displayName: socialConnections.displayName, version: socialConnections.version,
   }).from(socialConnections).where(and(eq(socialConnections.tenantId, tenantId), inArray(socialConnections.id, input.connectionIds))).orderBy(socialConnections.id).for("share") : [];
   if (input.connectionIds.length !== connections.length) throw unavailable();
+  // Every file the post names, those on later thread posts included: each must be this ministry's own ready upload.
   const fileIds = new Set(input.media.map(attachment => attachment.fileId));
+  const threadFiles = (thread: readonly ThreadPost[] | undefined) => { for (const part of thread ?? []) for (const attachment of partMedia(part)) fileIds.add(attachment.fileId); };
+  threadFiles(input.thread);
   for (const variant of Object.values(input.variants)) {
+    if (variant.mode === "custom") threadFiles(variant.thread);
     if (variant.mode === "custom") for (const attachment of variant.media ?? []) fileIds.add(attachment.fileId);
     if (variant.options?.coverFileId) fileIds.add(variant.options.coverFileId);
     for (const track of variant.options?.subtitles ?? []) fileIds.add(track.fileId);
@@ -149,10 +169,11 @@ export async function inspectComposer(tx: Transaction, tenantId: string, input: 
     const attachmentsResult = inspectAttachments(connection.platform, input.type, options, attachments, filesById);
     const thread = threadFor(input, connection.platform);
     const validation = destinationErrors(connection.platform, input.type, content, options, attachmentsResult.media, thread);
+    const threadProblems = inspectThread(connection.platform, input.type, thread, filesById);
     if (connection.status !== "active" || connection.health === "failing") validation.errors.push("ACCOUNT_UNAVAILABLE");
-    return { account: connection, content, thread, mode: variant?.mode ?? "same", attachments, options, ...validation,
+    return { account: connection, content, thread, threadProblems, mode: variant?.mode ?? "same", attachments, options, ...validation,
       media: attachmentsResult.results, cover: attachmentsResult.cover, subtitles: attachmentsResult.subtitles, mediaRulesVersion: attachmentsResult.version,
-      errors: [...new Set([...validation.errors, ...attachmentsResult.issues, ...attachmentsResult.results.flatMap(result => result.errors), ...attachmentsResult.subtitles.flatMap(result => result.errors), ...(attachmentsResult.cover?.errors ?? [])])],
+      errors: [...new Set([...validation.errors, ...attachmentsResult.issues, ...attachmentsResult.results.flatMap(result => result.errors), ...attachmentsResult.subtitles.flatMap(result => result.errors), ...(attachmentsResult.cover?.errors ?? []), ...threadProblems.flatMap(problem => problem.errors)])],
     };
   });
   return { previews, missingMedia: fileIds.size !== rows.length };

@@ -30,7 +30,8 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
  * platform's override panel: its own text, which attached files it takes and whether the platform accepts them (from the server's media rules), the
  * reel or short switch, the cover frame and the settings only this platform has. Counts come from the shared counter, passed in as `count`.
  */
-export function DestinationCard({ connection, type, state, count, attachments, preview, open, onOpenChange, onChange, bare = false }: {
+export function DestinationCard({ connection, type, state, count, attachments, preview, open, onOpenChange, onChange, bare = false, sharedComment = "" }: {
+  /** The comment every network gets unless it has its own. */ sharedComment?: string;
   connection: ConnectionView; type: DraftType; state: DestinationState; count: CharacterCount; attachments: readonly Attachment[]; preview?: DestinationPreview;
   open: boolean; onOpenChange: (open: boolean) => void; onChange: (next: DestinationState) => void;
   /** The phone composer's "More for X": the text and title live in its own card, so this panel keeps only the other per-platform settings. */
@@ -42,6 +43,7 @@ export function DestinationCard({ connection, type, state, count, attachments, p
   const ready = attachments.filter((item) => item.phase === "ready"), post = type === "post";
   const maxItems = itemLimit(connection, type, options.format);
   const reel = connection.mediaCapabilities.reel !== null, short = connection.mediaCapabilities.short !== null;
+  const comment = post && connection.capabilities.firstComment !== "unavailable";
   const video = ready.find((item) => item.kind === "video"), frame = (options.format === "reel" ? connection.mediaCapabilities.reel : connection.mediaCapabilities.post)?.frame;
   const over = count.limit !== null && count.used > count.limit, errors = preview?.errors.filter((code) => !code.startsWith("MEDIA_") && !code.startsWith("ALT_")) ?? [];
   const counter = count.limit === null ? t("counterNone", { used: count.used }) : t(count.rule === "estimate" ? "counterEstimate" : "counter", { used: count.used, limit: count.limit });
@@ -83,10 +85,12 @@ export function DestinationCard({ connection, type, state, count, attachments, p
       </Block>}
       {frame && video?.previewUrl && <Block title={t("cover")}><CoverFramePicker src={video.previewUrl} valueMs={options.coverTimeMs} onChange={(coverTimeMs) => set({ coverTimeMs })} /></Block>}
       {!bare && (requiresTitle.has(platform) || type === "article") && <Block title={t("title")}><Input aria-label={t("title")} value={options.title} onChange={(event) => set({ title: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
+      {comment && <Block title={t("firstComment")}><Textarea aria-label={t("firstCommentFor", { platform: label })} value={options.firstComment ?? ""} placeholder={sharedComment}
+        onChange={(event) => set({ firstComment: event.target.value || null })} className="min-h-20" /></Block>}
       {platform === "reddit" && <Block title={t("subreddit")}><Input aria-label={t("subreddit")} value={options.subreddit} onChange={(event) => set({ subreddit: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {platform === "pinterest" && <Block title={t("board")}><Input aria-label={t("board")} value={options.boardId} onChange={(event) => set({ boardId: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {platform === "discord" && <Block title={t("channel")}><Input aria-label={t("channel")} inputMode="numeric" value={options.channelId} onChange={(event) => set({ channelId: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
-      {!ready.length && !((!bare && requiresTitle.has(platform)) || platform === "reddit" || platform === "pinterest" || platform === "discord") && !(post && (reel || short)) && <p className="text-xs text-muted-foreground">{t("nothingMore")}</p>}
+      {!ready.length && !comment && !((!bare && requiresTitle.has(platform)) || platform === "reddit" || platform === "pinterest" || platform === "discord") && !(post && (reel || short)) && <p className="text-xs text-muted-foreground">{t("nothingMore")}</p>}
     </CollapsibleContent>
   </Collapsible>;
 }

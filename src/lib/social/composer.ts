@@ -30,9 +30,16 @@ export const publishOptionsInput = z.object({
   }).strict().optional(),
 }).strict();
 const content = storedText(100_000).transform(normalizeSocialText);
-/** The posts after the first in a thread, in order. The first post is the content. */
-const thread = z.array(storedText(25_000).transform(normalizeSocialText)).min(1).max(maxThreadParts - 1);
 const media = z.array(attachment).max(35).refine(items => new Set(items.map(item => item.fileId)).size === items.length);
+const threadText = storedText(25_000).transform(normalizeSocialText);
+/**
+ * One post after the first in a thread. A post without pictures is stored as its text alone (the shape of every draft and delivery made before pictures
+ * per post), so both shapes are read everywhere: use `partText` and `partMedia`.
+ */
+const threadPost = z.union([threadText, z.object({ text: threadText, media: media.optional() }).strict()
+  .transform(part => part.media?.length ? { text: part.text, media: part.media } : part.text)]);
+/** The posts after the first in a thread, in order. The first post is the content. */
+const thread = z.array(threadPost).min(1).max(maxThreadParts - 1);
 const variant = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("same"), options: publishOptionsInput.optional() }).strict(),
   z.object({ mode: z.literal("custom"), content: content.optional(), thread: thread.optional(), media: media.optional(), options: publishOptionsInput.optional() }).strict()
@@ -50,6 +57,9 @@ export const composerInput = z.object({
 export type ComposerInput = z.infer<typeof composerInput>;
 export type ComposerAttachment = z.infer<typeof attachment>;
 export type ComposerOptions = z.infer<typeof publishOptionsInput>;
+export type ThreadPost = z.infer<typeof threadPost>;
+export const partText = (part: ThreadPost) => typeof part === "string" ? part : part.text;
+export const partMedia = (part: ThreadPost): ComposerAttachment[] => typeof part === "string" ? [] : part.media ?? [];
 /** `thread`: the posts after the first, published as one thread with it (thread platforms only). */
-export type DeliveryPayload = { type: ComposerInput["type"]; media: ComposerAttachment[]; options?: ComposerOptions; thread?: string[] };
+export type DeliveryPayload = { type: ComposerInput["type"]; media: ComposerAttachment[]; options?: ComposerOptions; thread?: ThreadPost[] };
 export type WeeklySlot = { day: number; time: string };

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
 import { hasOwnText } from "@/lib/social/phone-composer";
-import { destinationMedia, destinationText, destinationThread, ringFor, type ComposerState } from "@/lib/social/composer-state";
+import { partAttachments, rootAttachments, type Attachment, destinationMedia, destinationText, destinationThread, ringFor, type ComposerState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
 import { MediaThumb } from "@/components/social/media-strip";
 import { PlatformLogo } from "@/components/social/platform-logo";
@@ -21,7 +21,7 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
   const selected = connections.filter((connection) => state.connectionIds.includes(connection.id));
   const current = selected.find((connection) => connection.id === picked) ?? null, platform = (current ?? selected[0])?.platform ?? null;
   const preview = current ? previews.find((item) => item.account.id === current.id) : undefined;
-  const text = platform ? destinationText(state, platform) : state.content, media = platform ? destinationMedia(state, platform) : state.attachments.filter((item) => item.phase === "ready");
+  const text = platform ? destinationText(state, platform) : state.content, media = platform ? destinationMedia(state, platform) : rootAttachments(state).filter((item) => item.phase === "ready");
   const count = platform ? ringFor(state, platform) : null, author = (current ?? selected[0])?.displayName ?? t("you");
   return <section className="space-y-3 rounded-xl border bg-card p-3" data-testid="composer-preview" aria-label={t("title")}>
     {selected.length > 0 && <ToggleGroup type="single" value={current ? current.id : "all"} onValueChange={(value) => { if (value) setPicked(value); }} aria-label={t("tabs")} className="w-full justify-start">
@@ -38,10 +38,8 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author}</p>{platform && <PlatformLogo colored platform={platform} className="size-4 text-muted-foreground" />}</header>
       {text ? <p className="whitespace-pre-wrap break-words text-sm" data-testid="preview-text">{text}</p> : <p className="text-sm text-muted-foreground" data-testid="preview-empty">{t("noText")}</p>}
       {platform && state.type === "post" && destinationThread(state, platform).map((part, index, all) => <div key={part.key} className="border-t pt-2" data-testid="preview-part">
-        <p className="text-xs text-muted-foreground">{threadText("part", { index: index + 2, total: all.length + 1 })}</p><p className="whitespace-pre-wrap break-words text-sm">{part.text}</p></div>)}
-      {media.length > 0 && <ul className="m-0 grid list-none grid-cols-3 gap-1 p-0">{media.map((item) => <li key={item.key} className="relative aspect-square overflow-hidden rounded-md bg-muted">
-        <MediaThumb item={item} alt={item.altText} />
-      </li>)}</ul>}
+        <p className="text-xs text-muted-foreground">{threadText("part", { index: index + 2, total: all.length + 1 })}</p><p className="whitespace-pre-wrap break-words text-sm">{part.text}</p><Pictures items={partAttachments(state, part).filter((item) => item.phase === "ready")} /></div>)}
+      <Pictures items={media} />
       {preview && <div className="space-y-1">
         {preview.errors.filter((code) => !code.startsWith("MEDIA_")).map((code) => <p key={code} className="text-xs font-medium text-destructive" role="status">{reason(code)}</p>)}
         {preview.warnings.filter((code) => code !== "CHARACTER_COUNT_ESTIMATE").map((code) => <p key={code} className="text-xs text-muted-foreground">{reason(code)}</p>)}
@@ -49,4 +47,11 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
       </div>}
     </article>
   </section>;
+}
+
+function Pictures({ items }: { items: readonly Attachment[] }) {
+  if (!items.length) return null;
+  return <ul className="m-0 mt-1 grid list-none grid-cols-3 gap-1 p-0">{items.map((item) => <li key={item.key} className="relative aspect-square overflow-hidden rounded-md bg-muted">
+    <MediaThumb item={item} alt={item.altText} />
+  </li>)}</ul>;
 }

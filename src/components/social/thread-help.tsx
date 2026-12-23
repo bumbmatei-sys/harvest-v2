@@ -45,6 +45,7 @@ export function ThreadHelp({ state, platforms, onChange, onOpenNetwork }: {
             const own = base.destinations[platform]!; onChange({ ...base, destinations: { ...base.destinations, [platform]: { ...own, custom: true, content: whole, thread: [] } } }); }}>
           {(["first", "whole"] as const).map((value) => <ToggleGroupItem key={value} value={value} disabled={value === "whole" && whole === null} className="min-h-11 flex-none px-3">{t(value === "first" ? "firstOnly" : "everything")}</ToggleGroupItem>)}
         </ToggleGroup>
+        {state.thread.some((part) => part.media?.length) && <p className="text-xs text-muted-foreground" data-testid="no-threads-pictures">{t("picturesLeftOut", { platform: label })}</p>}
         {whole === null && <p className="text-xs text-muted-foreground">{t("tooLongWhole", { platform: label })}</p>}
       </div>; })}
     <Sheet open={preview !== null} onOpenChange={(open) => { if (!open) setPreview(null); }}>

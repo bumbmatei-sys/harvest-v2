@@ -10,7 +10,7 @@ import { ComposerPreview } from "@/components/social/composer-preview";
 import { DestinationCard } from "@/components/social/destination-card";
 import { MediaStrip } from "@/components/social/media-strip";
 import { OptionRows } from "@/components/social/option-rows";
-import { PhoneThread, PhoneThreadAdd } from "@/components/social/phone/phone-thread";
+import { PhoneThread, PhoneThreadAdd, useThreadMedia } from "@/components/social/phone/phone-thread";
 import { ConnectCircle, PlatformRing } from "@/components/social/platform-ring";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { ThreadHelp } from "@/components/social/thread-help";
@@ -23,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
-import { destinationOf, destinationText, ringFor, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
+import { destinationOf, destinationText, ringFor, rootAttachments, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
 import { addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
@@ -37,7 +37,7 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
   onWhen: () => void; onSchedule: () => void; onSaveDraft: () => void; onPublishNow: () => void; onDrafts: () => void; draftCount: number; onManage: () => void;
   onToggle: (id: string) => void; reasonFor: (connection: ConnectionView) => string | undefined; typeSupported: (type: ComposerState["type"]) => boolean;
   onDestination: (platform: SocialPlatform, next: DestinationState) => void;
-  onFiles: (files: File[]) => void; onMove: (from: number, to: number) => void; onRemove: (key: string) => void; onAlt: (key: string, text: string) => void;
+  onFiles: (files: File[], inPart?: boolean) => string[]; onMove: (from: number, to: number) => void; onRemove: (key: string) => void; onAlt: (key: string, text: string) => void;
 }) {
   const t = useTranslations("SocialPublish.composer"), own = useTranslations("SocialPublish.version"), threadText = useTranslations("SocialPublish.thread");
   const [picked, setPicked] = useState("all"), [openMore, setOpenMore] = useState(false);
@@ -48,6 +48,7 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
   const parts = threadParts(state, platform), threadShown = state.type === "post" && parts.length > 1 && (!platform || custom);
   const threadOn = platform ? custom && state.type === "post" && supportsThread(platform) : threadOffered(state.type, chosen);
   const [undone, setUndone] = useState<{ platform: SocialPlatform; before: ComposerState["destinations"] } | null>(null);
+  const threadMedia = useThreadMedia({ attachments: state.attachments, previews, selected, platform, onFiles, onRemove, onAlt });
   const tiktok = selected.find((connection) => connection.platform === "tiktok");
   const openNetwork = (value: SocialPlatform) => { const target = selected.find((connection) => connection.platform === value); if (target) setPicked(target.id); };
   const comment = () => { change((value) => ({ ...value, shared: { ...value.shared, firstCommentOn: true } })); setOpenMore(true); };
@@ -93,7 +94,7 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
           </div>}
           {undone && undone.platform === platform && !custom && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-undo"><p className="text-sm text-muted-foreground">{own("usingShared")}</p>
             <Button type="button" variant="ghost" size="responsive" onClick={() => { const before = undone.before; change((value) => ({ ...value, destinations: before })); setUndone(null); }}>{threadText("undo")}</Button></div>}
-          <MediaStrip attachments={state.attachments} onFiles={onFiles} onMove={onMove} onRemove={onRemove} onCancel={onRemove} onAlt={onAlt}
+          <MediaStrip attachments={rootAttachments(state)} onFiles={onFiles} onMove={onMove} onRemove={onRemove} onCancel={onRemove} onAlt={onAlt}
             toolbar={<>
               <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
                 <PopoverContent className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={t("emoji")}>{emoji.map((value) => <button key={value} type="button"
@@ -102,7 +103,7 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
               <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("firstComment")} onClick={comment}><MessageSquare aria-hidden="true" /></Button>
               <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("options")} aria-expanded={openMore} onClick={() => setOpenMore((value) => !value)}><SlidersHorizontal aria-hidden="true" /></Button>
             </>}>
-            {threadShown ? <PhoneThread parts={parts} onChange={(next) => change((value) => setThreadParts(value, platform, next))}
+            {threadShown ? <PhoneThread media={threadMedia} parts={parts} onChange={(next) => change((value) => setThreadParts(value, platform, next))}
               label={(index, total) => threadText("part", { index: index + 1, total })} placeholder={() => t("placeholder")} count={(text) => threadPartCount(text, platform ? [platform] : chosen, state.type, "none")} />
               : platform && !custom ? <p className="min-h-32 whitespace-pre-wrap break-words py-2 text-muted-foreground" data-testid="synced-text">{state.content || t("placeholder")}</p>
               : <Textarea id="post-text" aria-label={platform ? own("textFor", { platform: platformLabels[platform] }) : t("text")} placeholder={t("placeholder")}
@@ -113,7 +114,7 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
           {threadOn && parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => change((value) => addThreadPart(value, platform))} />}
           {!platform && <ThreadHelp state={state} platforms={chosen} onChange={(next) => change(() => next)} onOpenNetwork={openNetwork} />}
         </section>
-        {current && <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={state.attachments}
+        {current && <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={rootAttachments(state)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
           preview={previews.find((item) => item.account.id === current.id)} open onOpenChange={() => undefined} onChange={(next) => onDestination(current.platform, next)} />}
         {openMore && <div className="space-y-3 rounded-[20px] border border-border/60 bg-card p-4" data-testid="post-options">
           <div className="space-y-1">

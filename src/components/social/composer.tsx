@@ -16,7 +16,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { socialApi, SocialApiError, type Delivery, type DestinationPreview, type Target } from "@/lib/social/api";
 import { autoDmApi } from "@/lib/social/auto-dm-api";
 import { autoDmReady, commentRuleFor, emptyComposerAutoDm, supportsAutoDm, type ComposerAutoDm } from "@/lib/social/auto-dm-composer";
-import { buildDocument, emptyComposer, mediaMode, stateFromDocument, uploading, type Attachment, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
+import { buildDocument, emptyComposer, mediaMode, rootAttachments, stateFromDocument, uploading, type Attachment, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { mediaKind } from "@/lib/social/media";
 import { acceptsMime, PutError, uploadMedia } from "@/lib/social/media-upload";
 import { notify } from "@/lib/toast";
@@ -36,6 +36,8 @@ import { platformLabels } from "@/lib/social/labels";
 import { browserTimeZone } from "@/lib/social/time";
 
 const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊️", "🌟", "🔥", "👏", "💛", "☀️", "🌿", "🎶", "📣", "📅", "📍", "✨", "😇", "🤝", "💬", "🙂", "😍"];
+
+const withoutFile = (thread: ComposerState["thread"], key: string) => thread.map((part) => part.media ? { ...part, media: part.media.filter((entry) => entry !== key) } : part);
 
 export function Composer({ tenantId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
   const locale = useLocale(), t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
@@ -74,9 +76,9 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     loaded.current = initialDraftId;
     void api.draft(initialDraftId).then(({ draft: stored }) => {
       if (stored.status !== "draft") { setError(t("notEditable")); return; }
-      setState(stateFromDocument(stored.document)); setDraft({ id: stored.id, version: stored.version });
+      setState(stateFromDocument(stored.document, data.connections)); setDraft({ id: stored.id, version: stored.version });
     }).catch(() => setError(t("draftMissing")));
-  }, [api, data.state, initialDraftId, t]);
+  }, [api, data.connections, data.state, initialDraftId, t]);
 
   const selected = data.connections.filter((connection) => state.connectionIds.includes(connection.id));
   const document = useMemo(() => buildDocument(state, data.connections), [state, data.connections]);
@@ -107,11 +109,14 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     return t("failed");
   }, [reason, t]);
 
-  function addFiles(files: File[]) {
+  /** `inPart`: pictures for a later thread post; the caller puts the returned keys on that post. */
+  function addFiles(files: File[], inPart = false) {
+    const keys: string[] = [];
     for (const file of files) {
       const key = crypto.randomUUID(), previewUrl = URL.createObjectURL(file), kind = mediaKind(file.type);
       urls.current.add(previewUrl);
-      const base: Attachment = { key, fileId: null, name: file.name, mime: file.type, size: file.size, kind, previewUrl, altText: "", phase: "hashing", progress: 0, error: null };
+      const base: Attachment = { key, fileId: null, name: file.name, mime: file.type, size: file.size, kind, previewUrl, altText: "", phase: "hashing", progress: 0, error: null, ...(inPart ? { inPart } : {}) };
+      keys.push(key);
       if (!acceptsMime(file.type)) { setState((current) => ({ ...current, attachments: [...current.attachments, { ...base, phase: "failed", error: t("typeNotAllowed") }] })); continue; }
       const controller = new AbortController(); controllers.current.set(key, controller);
       setState((current) => ({ ...current, attachments: [...current.attachments, base] }));
@@ -123,14 +128,18 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
           patchAttachment(key, { phase: "failed", error: cause instanceof PutError ? t(cause.code === "CONNECTION" ? "uploadConnection" : "uploadFailed") : describe(cause) });
         }).finally(() => controllers.current.delete(key));
     }
+    return keys;
   }
   const removeAttachment = (key: string) => {
     controllers.current.get(key)?.abort(); controllers.current.delete(key);
     setState((current) => ({ ...current, attachments: current.attachments.filter((item) => item.key !== key),
-      destinations: Object.fromEntries(Object.entries(current.destinations).map(([platform, own]) => [platform, own && own.mediaKeys ? { ...own, mediaKeys: own.mediaKeys.filter((entry) => entry !== key) } : own])) }));
+      thread: withoutFile(current.thread, key),
+      destinations: Object.fromEntries(Object.entries(current.destinations).map(([platform, own]) => [platform, own && { ...own, thread: withoutFile(own.thread, key), ...(own.mediaKeys ? { mediaKeys: own.mediaKeys.filter((entry) => entry !== key) } : {}) }])) }));
   };
   const moveAttachment = (from: number, to: number) => setState((current) => {
-    const next = [...current.attachments], [moved] = next.splice(from, 1); next.splice(to, 0, moved); return { ...current, attachments: next };
+    // The strip shows the first post's pictures only, so the places are places among those.
+    const own = rootAttachments(current), [moved] = own.splice(from, 1); own.splice(to, 0, moved);
+    return { ...current, attachments: [...own, ...current.attachments.filter((item) => item.inPart)] };
   });
   const setDestination = (platform: keyof ComposerState["destinations"], next: DestinationState) => setState((current) => ({ ...current, destinations: { ...current.destinations, [platform]: next } }));
   const toggle = (id: string) => setState((current) => ({ ...current, connectionIds: current.connectionIds.includes(id) ? current.connectionIds.filter((entry) => entry !== id) : [...current.connectionIds, id] }));
@@ -140,14 +149,14 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const shownPreviews = document.connectionIds.length === 0 ? [] : previews;
   const issues = shownPreviews.flatMap((preview) => preview.errors.map((code) => ({ id: preview.account.id, platform: preview.account.platform, code })));
   const autoDmBlocked = !autoDmReady(autoDm) && selected.some((connection) => supportsAutoDm(connection.platform));
-  const blocked = uploading(state) || selected.length === 0 || (!state.content.trim() && state.attachments.length === 0) || previewing || issues.length > 0 || autoDmBlocked;
+  const blocked = uploading(state) || selected.length === 0 || (!state.content.trim() && rootAttachments(state).length === 0) || previewing || issues.length > 0 || autoDmBlocked;
   const [slowCheck, setSlowCheck] = useState(false);
   useEffect(() => {
     if (!previewing) return;
     const timer = setTimeout(() => setSlowCheck(true), 1000);
     return () => { clearTimeout(timer); setSlowCheck(false); };
   }, [previewing]);
-  const blockedText = uploading(state) ? t("blockedUploading") : selected.length === 0 ? t("blockedNoAccount") : !state.content.trim() && state.attachments.length === 0 ? t("blockedEmpty") : previewing ? (slowCheck ? t("blockedChecking") : "")
+  const blockedText = uploading(state) ? t("blockedUploading") : selected.length === 0 ? t("blockedNoAccount") : !state.content.trim() && rootAttachments(state).length === 0 ? t("blockedEmpty") : previewing ? (slowCheck ? t("blockedChecking") : "")
     : issues.length ? t("blockedIssues", { count: issues.length }) : autoDmBlocked ? t("blockedAutoDm") : "";
 
   const writtenNow = JSON.stringify(buildDocument(state, data.connections));
@@ -218,7 +227,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
 
   const typeSupported = (type: ComposerState["type"]) => data.connections.some((connection) => connection.availability === "available" && connection.capabilities.postTypes[type] !== "unavailable");
   const off = blocked || busy !== "";
-  const mode = mediaMode(state.attachments.filter((item) => item.phase === "ready"));
+  const mode = mediaMode(rootAttachments(state).filter((item) => item.phase === "ready"));
   // Shared by both layouts: the review step, the schedule manager and the drafts list.
   const overlays = <>
     <ReviewDialog open={review !== null} onOpenChange={(next) => { if (!next) setReview(null); }} destinations={review?.destinations ?? []} expiresAt={review?.expiresAt} onConfirm={confirmPublish} />
