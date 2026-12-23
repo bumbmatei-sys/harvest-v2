@@ -1,8 +1,9 @@
-import { and, asc, eq, ilike, inArray, isNull, notInArray, type SQL } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, blogPosts, campaignLinks, campaigns, catalogItems, contacts, docs, files, forms } from "../db/schema";
+import { eventsEnabled } from "./events";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
 import { parseRoleToken } from "../lib/access-areas";
@@ -139,6 +140,33 @@ export function recordProjectCandidates(db: Database, userId: string, workspace:
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, _role, access) => {
     await recordCheck(tx, tenantId, access, type, id);
     const linked = (await tx.select({ campaignId: campaignLinks.campaignId }).from(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks[sources[type].column], id)))).map((row) => row.campaignId);
+    return tx.select({ id: campaigns.id, label: campaigns.name }).from(campaigns)
+      .where(and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt), q ? ilike(campaigns.name, like(q)) : undefined, linked.length ? notInArray(campaigns.id, linked) : undefined))
+      .orderBy(asc(campaigns.name), asc(campaigns.id)).limit(20);
+  });
+}
+
+// The back-view from an event. Its links live in Events' own table (campaign_event_links), read through public.event_projects, which checks both
+// rights itself; adding and removing go through the project's events route, which needs more (Events owners and admins who may change projects).
+async function eventProjects(tx: Transaction, tenantId: string, eventId: string) {
+  if (!eventsEnabled()) throw missing();
+  const rows = (await tx.execute<{ v: CampaignLinkTarget[] | null }>(sql`select public.event_projects(${tenantId}::uuid, ${eventId}::uuid) as v`)).rows[0].v;
+  if (!rows) throw missing();
+  return rows;
+}
+
+export function listEventProjects(db: Database, userId: string, workspace: string, event: string): Promise<{ projects: CampaignLinkTarget[]; manage: boolean }> {
+  const id = uuidInput.parse(event);
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId, _role, access) => ({
+    projects: await eventProjects(tx, tenantId, id), manage: eventsEnabled() && can(access, "campaigns:write") && can(access, "communities:manage"),
+  }));
+}
+
+export function eventProjectCandidates(db: Database, userId: string, workspace: string, event: string, raw: unknown): Promise<CampaignLinkTarget[]> {
+  const id = uuidInput.parse(event), q = z.string().trim().max(80).parse(raw);
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, _role, access) => {
+    if (!can(access, "communities:manage")) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+    const linked = (await eventProjects(tx, tenantId, id)).map((row) => row.id);
     return tx.select({ id: campaigns.id, label: campaigns.name }).from(campaigns)
       .where(and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt), q ? ilike(campaigns.name, like(q)) : undefined, linked.length ? notInArray(campaigns.id, linked) : undefined))
       .orderBy(asc(campaigns.name), asc(campaigns.id)).limit(20);

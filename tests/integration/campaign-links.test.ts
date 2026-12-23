@@ -9,7 +9,9 @@ import { changeMemberAccess } from "../../src/server/access";
 import { eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { withUser } from "../../src/server/tenancy";
-import { campaignLinkCandidates, changeCampaignLink, listCampaignLinks, listRecordProjects, recordProjectCandidates } from "../../src/server/campaign-links";
+import { campaignLinkCandidates, changeCampaignLink, listCampaignLinks, listEventProjects, eventProjectCandidates, listRecordProjects, recordProjectCandidates } from "../../src/server/campaign-links";
+import { setCampaignEvent } from "../../src/server/campaign-events";
+import { withTenant } from "../../src/server/tenancy";
 
 // Project links (U02-04): a campaign points at existing records; unlinking removes only the link, and a link never shows a record its module would hide.
 const people = ["cl-owner", "cl-admin", "cl-member", "cl-viewer", "cl-campaigns", "cl-other"];
@@ -122,6 +124,28 @@ it("reads the links from the person's side, and offers adding only to who may li
   await link("cl-owner", "form", form);
   expect((await listRecordProjects(f.db, "cl-owner", tenant, "form", form)).projects.map((row) => row.label)).toContain("Linked project");
   expect(await status(listRecordProjects(f.db, "cl-viewer", tenant, "form", form))).toBe(403);
+});
+
+it("shows the projects of an event only to who may read both projects and the event", async () => {
+  const event = (await f.admin.query("insert into events (tenant_id, id, title, time_zone, starts_at, ends_at) values ($1, gen_random_uuid(), 'Linked event', 'UTC', now(), now() + interval '1 hour') returning id", [tenant])).rows[0].id as string;
+  await setCampaignEvent(f.db, "cl-owner", tenant, campaign, { eventId: event, linked: true });
+  expect((await listEventProjects(f.db, "cl-owner", tenant, event)).projects.map((row) => row.label)).toEqual(["Linked project"]);
+  expect(await eventProjectCandidates(f.db, "cl-owner", tenant, event, "linked")).toEqual([]);
+  // A member reads projects but not a draft event; a Projects-only collaborator has no event right.
+  expect(await status(listEventProjects(f.db, "cl-member", tenant, event))).toBe(404);
+  expect(await status(listEventProjects(f.db, "cl-campaigns", tenant, event))).toBe(404);
+  // No project right (Events only), and another ministry's owner: refused by the function itself, not only by the route.
+  const raw = async (user: string, ministry: string, asked = ministry) => (await withTenant(f.db, user, ministry, "workspace:read", (tx) => tx.execute<{ v: unknown }>(sql`select public.event_projects(${asked}::uuid, ${event}::uuid) as v`))).rows[0].v;
+  await f.db.insert(users).values({ id: "cl-events", name: "cl-events", email: "cl-events@example.test", emailVerified: true });
+  await putMember(f.db, "cl-owner", tenant, "cl-events@example.test", "viewer");
+  await changeMemberAccess(f.db, "cl-owner", tenant, { userId: "cl-events", role: "collaborator", grants: { communities: "manage" } });
+  expect(await raw("cl-owner", tenant)).toHaveLength(1);
+  expect(await raw("cl-events", tenant)).toBeNull();
+  expect(await status(listEventProjects(f.db, "cl-events", tenant, event))).toBe(403);
+  expect(await raw("cl-other", other)).toBeNull();
+  expect(await raw("cl-other", other, tenant)).toBeNull();
+  expect(await status(listEventProjects(f.db, "cl-other", tenant, event))).toBeGreaterThanOrEqual(403);
+  await expect(f.db.execute(sql`select * from campaign_event_links`)).rejects.toThrow();
 });
 
 it("puts the links a person made in their download, and keeps them without a name when the account is deleted", async () => {

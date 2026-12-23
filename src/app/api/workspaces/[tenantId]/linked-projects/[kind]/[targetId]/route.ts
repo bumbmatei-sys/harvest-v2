@@ -1,5 +1,5 @@
 import { getDb } from "@/db/client";
-import { listRecordProjects, recordProjectCandidates } from "@/server/campaign-links";
+import { eventProjectCandidates, listEventProjects, listRecordProjects, recordProjectCandidates } from "@/server/campaign-links";
 import { errorResponse, verifiedUser } from "@/server/http";
 
 export const runtime = "nodejs";
@@ -10,8 +10,10 @@ const headers = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request, context: Context) {
   try {
     const user = await verifiedUser(request), { tenantId, kind, targetId } = await context.params, query = new URL(request.url).searchParams;
-    const data = query.has("candidates") ? { rows: await recordProjectCandidates(getDb(), user, tenantId, kind, targetId, query.get("q") ?? "") }
-      : await listRecordProjects(getDb(), user, tenantId, kind, targetId);
+    const q = query.get("q") ?? "";
+    // An event's links are kept by Events, not with the other linked records.
+    const data = query.has("candidates") ? { rows: kind === "event" ? await eventProjectCandidates(getDb(), user, tenantId, targetId, q) : await recordProjectCandidates(getDb(), user, tenantId, kind, targetId, q) }
+      : kind === "event" ? await listEventProjects(getDb(), user, tenantId, targetId) : await listRecordProjects(getDb(), user, tenantId, kind, targetId);
     return Response.json(data, { headers });
   } catch (error) { return errorResponse(error); }
 }

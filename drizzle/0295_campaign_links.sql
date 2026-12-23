@@ -109,4 +109,30 @@ BEGIN
   END IF;
   EXECUTE patched;
 END $$;--> statement-breakpoint
-SELECT public.account_guard_table('public.campaign_links', 'created_by');
+SELECT public.account_guard_table('public.campaign_links', 'created_by');--> statement-breakpoint
+-- The back-view from an event: the projects it is in, from campaign_event_links (0116), which the app cannot read. Only for someone who may read
+-- projects in this ministry and whom Events shows this event: Events owners/admins, otherwise a published event they can see. Null when not.
+CREATE FUNCTION public.event_projects(p_tenant uuid, p_event uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); stored_role text; is_manager boolean; moment timestamptz := statement_timestamp();
+  previous_tenant text := current_setting('app.events_tenant', true); previous_community text := current_setting('app.community_definer_tenant', true); result jsonb;
+BEGIN
+  IF actor IS NULL OR p_tenant IS NULL OR p_event IS NULL OR p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN RETURN NULL; END IF;
+  SELECT w.role_id INTO stored_role FROM public.workspace_members w WHERE w.tenant_id = p_tenant AND w.user_id = actor;
+  IF stored_role IS NULL OR public.access_role(p_tenant, actor, 'campaigns', stored_role) NOT IN ('owner', 'admin', 'member', 'viewer') THEN RETURN NULL; END IF;
+  is_manager := public.access_role(p_tenant, actor, 'communities', stored_role) IN ('owner', 'admin');
+  PERFORM set_config('app.events_tenant', p_tenant::text, true);
+  PERFORM set_config('app.community_definer_tenant', p_tenant::text, true);
+  PERFORM 1 FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = p_event
+    AND (is_manager OR (e.published_at IS NOT NULL AND e.status = 'published' AND public.events_sources(p_tenant, e.id, actor, moment) <> '{}'::jsonb));
+  IF FOUND THEN
+    SELECT coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'label', q.name) ORDER BY q.name, q.id), '[]'::jsonb) INTO result FROM (
+      SELECT c.id, c.name FROM public.campaign_event_links l JOIN public.campaigns c ON c.tenant_id = l.tenant_id AND c.id = l.campaign_id
+      WHERE l.tenant_id = p_tenant AND l.event_id = p_event AND c.archived_at IS NULL ORDER BY c.name, c.id LIMIT 200) q;
+  END IF;
+  PERFORM set_config('app.events_tenant', coalesce(previous_tenant, ''), true);
+  PERFORM set_config('app.community_definer_tenant', coalesce(previous_community, ''), true);
+  RETURN result;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.event_projects(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.event_projects(uuid, uuid) TO harvest_app;
