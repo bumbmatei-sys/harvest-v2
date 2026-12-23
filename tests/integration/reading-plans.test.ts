@@ -396,3 +396,18 @@ describe("unused plan covers", () => {
     expect(left.rows.map((row) => row.id).sort()).toEqual([used, fresh].sort());
   });
 });
+
+describe("a plan's link to its ministry's page", () => {
+  it("is given for a public page only: an unlisted page's address is not told to anyone", async () => {
+    const made = await createReadingPlan(f.db, people.owner, people.tenant, plan("Linked"));
+    await submitReadingPlan(f.db, people.owner, people.tenant, made.id, { version: made.version });
+    await decideReadingPlan(f.db, staff, made.id, { decision: "approve", version: made.version + 1 });
+    const page = JSON.stringify({ kind: "bio-v1" });
+    await f.admin.query("insert into bio_pages (tenant_id, handle, status, draft, published, created_by) values ($1, 'rp-ministry', 'published', $2, $2, $3)", [people.tenant, page, people.owner]);
+    expect(await getPublishedReadingPlan(f.db, made.id)).toMatchObject({ handle: "rp-ministry" });
+    await f.admin.query("update bio_pages set visibility = 'unlisted' where tenant_id = $1", [people.tenant]);
+    const unlisted = await getPublishedReadingPlan(f.db, made.id);
+    expect(unlisted).toMatchObject({ title: "Linked", handle: null, logo: false });
+    expect(JSON.stringify(unlisted)).not.toContain("rp-ministry\"");
+  });
+});

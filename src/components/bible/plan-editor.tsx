@@ -4,7 +4,7 @@
  * Notes: docs/ui-sources.md.
  */
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ChevronRight, Copy, Plus, Trash2, Undo2, X } from "lucide-react";
@@ -31,8 +31,9 @@ import { formatReference } from "@/lib/bible/reference";
 import { PLAN_TOPICS, type ReadingPlanContent } from "@/lib/reading-plan";
 
 type Passage = { book: string; chapter: number; verse?: number; endVerse?: number };
-type Day = ReadingPlanContent["days"][number];
-type Content = ReadingPlanContent;
+/** `local` tells a day not saved yet apart from the others until the server has given it an id; it is never sent. */
+type Day = ReadingPlanContent["days"][number] & { local?: string };
+type Content = Omit<ReadingPlanContent, "days"> & { days: Day[] };
 type Status = keyof typeof planStatusKey;
 type Plan = { id: string; status: Status; version: number; reviewReason: string | null; draft: Content; published: Content | null; followers: number | null };
 type Saved = Omit<Plan, "followers">;
@@ -43,13 +44,24 @@ const validVerses = ({ verse, endVerse }: Passage) => (verse === undefined || (v
 const complete = (draft: Content | undefined): Content => ({ cover: null, topics: [], title: "", description: "", days: [{ passages: [] }], ...draft });
 /** The devotional as the form shows it: an older day's short note is its text. */
 const devotionalOf = (day: Day) => ({ title: day.devotional?.title ?? "", text: day.devotional?.text ?? day.note ?? "" });
-const withDevotional = (day: Day, next: { title: string; text: string }): Day => ({ ...(day.id ? { id: day.id } : {}), passages: day.passages, ...(next.title || next.text ? { devotional: next } : {}) });
+const withDevotional = (day: Day, next: { title: string; text: string }): Day => ({ ...(day.id ? { id: day.id } : {}), ...(day.local ? { local: day.local } : {}), passages: day.passages, ...(next.title || next.text ? { devotional: next } : {}) });
+const keyOf = (day: Day) => day.id ?? day.local ?? "";
+const sendable = (content: Content): ReadingPlanContent => ({ ...content, days: content.days.map((day) => { const rest = { ...day }; delete rest.local; return rest; }) });
+/** The days of what is on screen take the ids the server gave them in a save; everything typed since stays. */
+const withSavedIds = (current: Content, sent: Content, saved: Content): Content => {
+  const ids = new Map(sent.days.map((day, index) => [keyOf(day), saved.days[index]?.id]));
+  return { ...current, days: current.days.map((day) => { const id = ids.get(keyOf(day)); return id ? { ...day, id } : day; }) };
+};
 const number = (value: string) => value === "" ? undefined : Math.trunc(Number(value));
 
 export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: Plan | null }) {
   const t = useTranslations("ReadingPlanEditor"), names = useTranslations("ReadingPlans"), request = useRequest(), router = useRouter();
   const list = `/workspaces/${tenantId}/reading-plans`, api = `/api/workspaces/${tenantId}/reading-plans`;
   const [plan, setPlan] = useState<Saved | null>(initial), [content, setContent] = useState<Content>(() => complete(initial?.draft));
+  // What is on screen and what is stored, readable after an await.
+  const latest = useRef(content), planRef = useRef<Saved | null>(initial);
+  const put = (next: Content) => { latest.current = next; setContent(next); };
+  const keep = (next: Saved) => { planRef.current = next; setPlan(next); };
   const [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [open, setOpen] = useState<number | null>(null), [picking, setPicking] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false), [coverBusy, setCoverBusy] = useState(false);
@@ -73,32 +85,51 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
   // A published plan's saved changes reach nobody until they are sent: the server keeps it "approved" meanwhile.
   const unsent = plan?.status === "approved" && (dirty || JSON.stringify(plan.draft) !== JSON.stringify(plan.published));
 
-  function change(next: Partial<Content>) { setContent((current) => ({ ...current, ...next })); setDirty(true); setNotice(""); setError(""); }
+  function change(next: Partial<Content>) { put({ ...latest.current, ...next }); setDirty(true); setNotice(""); setError(""); }
   const setDay = (index: number, day: Day) => change({ days: content.days.map((item, at) => at === index ? day : item) });
 
   const failed = (status: number) => setError(t(status === 409 ? "changed" : "failed"));
-  /** Saves what is on screen and returns the saved plan, or null after showing why not. */
-  async function save(): Promise<Saved | null> {
-    if (!content.title.trim() || content.days.some((day) => !day.passages.length)) { setError(t("incomplete")); return null; }
-    if (content.days.some((day) => !day.passages.every(validVerses))) { setError(t("checkVerses")); return null; }
-    if (content.days.some((day) => day.devotional && !day.devotional.text.trim())) { setError(t("devotionalIncomplete")); return null; }
-    const result = await request<Saved>(plan ? `${api}/${plan.id}` : api, { method: plan ? "PUT" : "POST", body: plan ? { ...content, version: plan.version } : content });
+  /**
+   * Saves what is on screen. The fields stay open: what is typed while the save runs is kept and stays unsaved (`clean` is false). Null after
+   * showing why nothing was saved.
+   */
+  async function save(): Promise<{ plan: Saved; clean: boolean } | null> {
+    const stored = planRef.current;
+    const sent = { ...latest.current, days: latest.current.days.map((day) => day.id || day.local ? day : { ...day, local: crypto.randomUUID() }) };
+    put(sent);
+    if (!sent.title.trim() || sent.days.some((day) => !day.passages.length)) { setError(t("incomplete")); return null; }
+    if (sent.days.some((day) => !day.passages.every(validVerses))) { setError(t("checkVerses")); return null; }
+    if (sent.days.some((day) => day.devotional && !day.devotional.text.trim())) { setError(t("devotionalIncomplete")); return null; }
+    const body = sendable(sent);
+    const result = await request<Saved>(stored ? `${api}/${stored.id}` : api, { method: stored ? "PUT" : "POST", body: stored ? { ...body, version: stored.version } : body });
     if (!result.ok) { failed(result.status); return null; }
-    setPlan(result.data); setContent(complete(result.data.draft)); setDirty(false);
-    return result.data;
+    keep(result.data);
+    const clean = latest.current === sent, answer = complete(result.data.draft);
+    put(clean ? answer : withSavedIds(latest.current, sent, answer));
+    setDirty(!clean);
+    return { plan: result.data, clean };
   }
   async function run(work: () => Promise<void>) { setBusy(true); setError(""); setNotice(""); try { await work(); } finally { setBusy(false); } }
   /** A new plan moves to its own address after the first save. */
   const settle = (saved: Saved) => { if (!initial) router.replace(`${list}/${saved.id}`); router.refresh(); };
-  const onSave = () => run(async () => { const saved = await save(); if (saved) { setNotice(t("saved")); settle(saved); } });
+  // A new plan changes its address only once everything on screen is saved, so nothing typed meanwhile is lost.
+  const onSave = () => run(async () => { const result = await save(); if (result?.clean) { setNotice(t("saved")); settle(result.plan); } });
   const step = (action: "submit" | "withdraw") => run(async () => {
-    const saved = action === "submit" && (dirty || !plan) ? await save() : plan;
+    let saved = planRef.current;
+    if (action === "submit" && (dirty || !saved)) {
+      // Never send an older text than the screen's: save again while something was typed during the save.
+      let result = await save();
+      for (let again = 0; result && !result.clean && again < 3; again += 1) result = await save();
+      if (result && !result.clean) setError(t("stillTyping"));
+      if (!result?.clean) return;
+      saved = result.plan;
+    }
     if (!saved) return;
     const result = await request<Saved>(`${api}/${saved.id}`, { method: "PATCH", body: action === "submit" ? { action, version: saved.version } : { action } });
     // The delete dialog closes either way, so a failure is not hidden behind it.
     if (action === "withdraw") setDeleting(false);
     if (!result.ok) { failed(result.status); return; }
-    setPlan(result.data);
+    keep(result.data);
     settle(result.data);
   });
   const remove = async () => {
@@ -123,7 +154,7 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
   const dayActions = (index: number): PhoneAction[] => [
     { id: "up", label: t("moveUp"), icon: ArrowUp, hidden: index === 0, onSelect: () => move(index, index - 1) },
     { id: "down", label: t("moveDown"), icon: ArrowDown, hidden: index === content.days.length - 1, onSelect: () => move(index, index + 1) },
-    { id: "duplicate", label: t("duplicate"), icon: Copy, hidden: content.days.length >= 366, onSelect: () => { change({ days: content.days.toSpliced(index + 1, 0, structuredClone(content.days[index])) }); setOpen(wide ? index + 1 : null); } },
+    { id: "duplicate", label: t("duplicate"), icon: Copy, hidden: content.days.length >= 366, onSelect: () => { change({ days: content.days.toSpliced(index + 1, 0, structuredClone({ passages: content.days[index].passages, note: content.days[index].note, devotional: content.days[index].devotional })) }); setOpen(wide ? index + 1 : null); } },
     { id: "remove", label: t("removeDay"), icon: Trash2, destructive: true, hidden: content.days.length < 2, onSelect: () => { change({ days: content.days.filter((_, at) => at !== index) }); setOpen(wide ? Math.max(index - 1, 0) : null); } },
   ];
   const summary = (item: Day) => !item.passages.length ? t("noPassages")
@@ -175,8 +206,8 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
         <EventCoverPicker namespace="ReadingPlanEditor.cover" endpoint={`${api}/${plan?.id}`} saved={!!plan && !dirty} coverFileId={content.cover} version={plan?.version ?? 1}
           url={cover && cover.file === content.cover ? cover.url : null} onUrlFailed={() => setCover(null)} onBusyChange={setCoverBusy} disabled={busy}
           onChange={({ coverFileId, version }) => {
-            setContent((current) => ({ ...current, cover: coverFileId }));
-            setPlan((current) => current && { ...current, version, draft: { ...current.draft, cover: coverFileId } });
+            put({ ...latest.current, cover: coverFileId });
+            if (planRef.current) keep({ ...planRef.current, version, draft: { ...planRef.current.draft, cover: coverFileId } });
             router.refresh();
           }} />
 

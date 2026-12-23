@@ -75,8 +75,10 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const useUnifiedRows = Boolean(unified && phone && !phone.menu);
   const pastSlice = phone ? filterEvents(phone.past, "past", now).slice(0, 5) : [];
   const phoneEmpty = <div className="space-y-6" data-events-phone-empty="">
-    <CardsEmptyState title={t(filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : needle ? "noMatch" : "emptyComing")} action={(filter === "upcoming" || filter === "all") && !needle ? emptyAction : undefined}
-      cards={[{ icon: CalendarDays, label: monthLabel(0), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarPlus, label: monthLabel(1), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarCheck, label: monthLabel(2), badge: "bg-accent-rose-soft text-accent-rose" }]} />
+    {/* The month cards are Calendar's drawing for nothing coming up; a search or a filter that finds nothing shows the tile. */}
+    {needle || filter === "drafts" || filter === "past" ? <EmptyState icon={needle ? Search : CalendarDays} title={t(filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : "noMatch")} />
+      : <CardsEmptyState title={t("emptyComing")} action={emptyAction}
+      cards={[{ icon: CalendarDays, label: monthLabel(0), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarPlus, label: monthLabel(1), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarCheck, label: monthLabel(2), badge: "bg-accent-rose-soft text-accent-rose" }]} />}
     {filter === "upcoming" && !needle && pastSlice.length > 0 && <section aria-labelledby="past-events" className="space-y-2">
       <h2 id="past-events" className="text-sm font-medium text-muted-foreground">{t("pastEvents")}</h2>
       {useUnifiedRows

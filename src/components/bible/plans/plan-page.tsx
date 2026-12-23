@@ -60,7 +60,7 @@ export function PlanPage({ planId, plan, signedIn, following, saved: initial, re
         </div>
         {bar && <Button asChild className="min-h-12 w-full rounded-full text-base max-lg:hidden" data-plan-start-desktop=""><Link href={bar.href} prefetch={false}>{bar.label}</Link></Button>}
         {plan.description && <div>
-          <p className="text-[15px] leading-relaxed whitespace-pre-line">{long && !open ? `${clip(plan.description)}… ` : `${plan.description} `}
+          <p className="text-[15px] leading-relaxed whitespace-pre-line">{long && !open ? t("clipped", { text: clip(plan.description) }) : `${plan.description} `}
             {/* The word runs on in the line; its tap area reaches 44px without pushing the lines apart. */}
             {long && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="relative font-semibold text-muted-foreground outline-none after:absolute after:-inset-x-3 after:-inset-y-3 focus-visible:underline">{t(open ? "less" : "more")}</button>}
           </p>

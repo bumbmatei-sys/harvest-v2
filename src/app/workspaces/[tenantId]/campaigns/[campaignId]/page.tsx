@@ -32,6 +32,7 @@ import { ProjectSummaryCard } from "@/components/campaigns/project-summary-card"
 import { ProjectTabs } from "@/components/campaigns/project-tabs";
 import { ProjectTeam, type TeamMember } from "@/components/campaigns/project-team";
 import { ProjectOverview } from "@/components/campaigns/project-overview";
+import { RestoreProject } from "@/components/campaigns/restore-project";
 import { ProjectOptions } from "@/components/campaigns/project-options";
 import { getCampaignBoards } from "@/server/campaign-boards";
 import { getCampaignBudget } from "@/server/campaign-budget";
@@ -66,7 +67,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   // An archived project is read only: the server refuses every change, so no write control is drawn.
   const archived = campaign.archivedAt !== null;
-  const canActivate = !archived && workspace ? can(workspace.role, "campaigns:activate") : false;
+  const canArchive = workspace ? can(workspace.role, "campaigns:activate") : false;
+  const canActivate = !archived && canArchive;
   // The setup checklist is for the people who set the campaign up (they can write campaigns), not for read-only members.
   const checklist = !archived && workspace && can(workspace.role, "campaigns:write") ? await getChecklist(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
   const dashboard = workspace && can(workspace.role, "campaigns:write") ? await getCampaignOverview(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
@@ -116,7 +118,9 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     <CampaignCover tenantId={tenantId} campaignId={campaignId} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
     {canActivate && <div className="max-lg:hidden"><CampaignStatusAction tenantId={tenantId} campaignId={campaignId} status={campaign.status} /></div>}
     <ProjectOverview
-      tiles={[
+      tiles={archived ? [
+        { id: "raised", value: raised && raisedCents !== null ? money(raisedCents, raised.currency) : "—", percent: null },
+      ] : [
         { id: "tasks", value: boardsView ? format.number(tasksDone, "integer") : "—", of: boardsView ? project("of", { total: format.number(allTasks.length, "integer") }) : undefined, percent: boardsView ? (allTasks.length ? (tasksDone / allTasks.length) * 100 : 0) : null },
         { id: "team", value: team ? format.number(teamPeople.length, "integer") : "—" },
         { id: "raised", value: raised && raisedCents !== null ? money(raisedCents, raised.currency) : "—", of: raised && raisedCents !== null ? project("of", { total: money(raised.goalCents, raised.currency) }) : undefined,
@@ -155,10 +159,13 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
-    <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
+    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} canArchive={canArchive} archived={archived} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
+    <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={archived ? project("archived") : t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
       progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))}
-      moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null} />
+      moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null}
+      progress={!archived} action={archived && canArchive ? <RestoreProject tenantId={tenantId} campaignId={campaignId} /> : undefined} />
+    {/* The server keeps an archived project's tasks and team closed until it is restored; nothing is lost. */}
+    {archived && <p className="text-sm text-muted-foreground" data-project-archived-note="">{project("archivedNote")}</p>}
     <ProjectTabs label={project("tabsLabel")} tabs={tabs} panels={panels} />
   </div>;
 }

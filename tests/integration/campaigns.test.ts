@@ -61,7 +61,7 @@ describe("CW-01 campaign tenancy and creation", () => {
     expect(grants.rows).toEqual([{ update: false, delete: false }]);
     // The audited network aggregate has a migration-owner SELECT policy for counting linked campaigns.
     expect((await fixture.admin.query("select roles = ARRAY['harvest_app']::name[] as runtime_only from pg_policies where tablename='campaigns' and policyname not in ('connect_definer_campaign_read','intake_campaign_lock','campaign_budget_definer_campaign','ministry_plan_count_read','church_network_count','campaign_list_progress_read')")).rows)
-      .toEqual([{ runtime_only: true }, { runtime_only: true }, { runtime_only: true }, { runtime_only: true }]); // read, create, campaigns_set_status (owner/admin, status only) and campaigns_create_wizard (0106: a wizard Finish by someone other than the draft's creator)
+      .toEqual([{ runtime_only: true }, { runtime_only: true }, { runtime_only: true }, { runtime_only: true }, { runtime_only: true }]); // read, create, campaigns_set_status (owner/admin, status only), campaigns_set_archived (0284: owner/admin) and campaigns_create_wizard (0106: a wizard Finish by someone other than the draft's creator)
     // HC-05 needs an exact-campaign owner UPDATE policy for PostgreSQL shared row locks. Since the campaign wizard (0092) harvest_app also
     // holds UPDATE on status and updated_at only, through campaigns_set_status for owners and admins. That is a different role and policy,
     // so the HC-05 owner-role locking is unchanged, and still no table-wide UPDATE grant.
@@ -206,11 +206,12 @@ describe("CW-01 campaign tenancy and creation", () => {
     expect(await fixture.db.select().from(campaigns)).toEqual([]);
     expect((await fixture.pool.query("select pg_backend_pid() as pid")).rows[0].pid).toBe(pid);
   });
-  it("opens an archived campaign from the Completed list for readers, keeps writes refused and tenants isolated", async () => {
+  it("opens an archived campaign from the Archived list for readers, keeps writes refused and tenants isolated", async () => {
     const archived = (await createCampaign(fixture.db, "member-a", tenantA, { ...input, name: "Synthetic finished outreach" }, "archived-key")).id;
     await fixture.admin.query("update campaigns set archived_at = now() where tenant_id = $1 and id = $2", [tenantA, archived]);
-    const completed = await listCampaigns(fixture.db, "viewer-a", tenantA, 1, { completed: true });
-    expect(completed.campaigns.map((row) => row.id)).toContain(archived);
+    const listed = await listCampaigns(fixture.db, "viewer-a", tenantA, 1, { archived: true });
+    expect(listed.campaigns.map((row) => row.id)).toContain(archived);
+    expect((await listCampaigns(fixture.db, "viewer-a", tenantA, 1, { completed: true })).campaigns.map((row) => row.id)).not.toContain(archived);
     for (const user of ["viewer-a", "member-a", "admin-a", "owner-a"]) {
       const row = await getCampaign(fixture.db, user, tenantA, archived);
       expect(row).toMatchObject({ id: archived, tenantId: tenantA, name: "Synthetic finished outreach" });

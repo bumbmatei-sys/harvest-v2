@@ -4,8 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 900 |
-| Role matrix | 792 |
+| Explicit API methods | 904 |
+| Role matrix | 795 |
+| Not covered by ministry roles | 109 |
 | Not covered by ministry roles | 108 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -274,6 +275,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/feeds/communities/[file]` | GET | — |
 | `/api/feeds/social/[file]` | GET | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
+| `/api/health` | GET | — |
 | `/api/integrations/ads/webhook/[provider]` | POST | — |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | — |
 | `/api/integrations/social/posting-media/[token]` | GET, HEAD | — |
@@ -352,6 +354,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/state` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]` | GET | GET |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/archive` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/milestones` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/milestones/[milestoneId]` | PATCH, DELETE | PATCH, DELETE |
@@ -569,11 +572,13 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/page/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/pledges` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/pledges/[pledgeId]` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/giving/donor-year-export` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/donors/[contactId]/history` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/donors/[contactId]/statements/[year]` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/gifts` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/giving/gifts/[entryId]/corrections` | POST | POST |
 | `/api/workspaces/[tenantId]/giving/gifts/[entryId]/receipt` | GET | GET |
+| `/api/workspaces/[tenantId]/giving/gifts/export` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/ledger` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/ledger/expenses` | POST | POST |
 | `/api/workspaces/[tenantId]/giving/ledger/expenses/[expenseId]` | PATCH | PATCH |
@@ -788,6 +793,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/feeds/communities/[file]` | GET | Private calendar addressed by a revocable bearer token |
 | `/api/feeds/social/[file]` | GET | Public feed file |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
+| `/api/health` | GET | Public, no sign-in: answers only whether the app reaches its database |
 | `/api/integrations/ads/webhook/[provider]` | POST | Signed provider callback |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | Published image visibility |
 | `/api/integrations/social/posting-media/[token]` | GET, HEAD | Signed provider media URL |

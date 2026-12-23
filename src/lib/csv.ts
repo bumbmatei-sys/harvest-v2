@@ -68,12 +68,14 @@ export function parseCsv(input: string): CsvParseResult {
 }
 
 const RISKY = /^(?:[\t\r]|[\s\p{White_Space}]*[=+\-@＝＋－＠])/u;
+/** A number and nothing else: it cannot be a formula, and quoted as text it would drop out of a spreadsheet's sum (a refund, say). */
+const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/;
 /**
  * Neutralizes spreadsheet formulas: a cell starting with a formula marker (possibly after whitespace), tab or CR gets a leading
- * single quote, which spreadsheet apps display as text (OWASP CSV injection guidance).
+ * single quote, which spreadsheet apps display as text (OWASP CSV injection guidance). A plain number such as -9.00 stays a number.
  */
 export function formulaSafe(value: string): string {
-  return RISKY.test(value) ? `'${value}` : value;
+  return RISKY.test(value) && !PLAIN_NUMBER.test(value) ? `'${value}` : value;
 }
 /** Undo formulaSafe on import, so a Harvest export round-trips; other leading quotes are kept. */
 export function stripFormulaGuard(value: string): string {

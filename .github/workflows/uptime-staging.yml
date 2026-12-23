@@ -29,7 +29,7 @@ jobs:
           origin=$(jq -r .CF07_STAGING_ORIGIN cloudflare/staging.json)
           case "$origin" in https://*) ;; *) echo "No https staging origin in cloudflare/staging.json"; exit 1 ;; esac
           # /sign-in is the signed-out page (no database read) and /manifest.webmanifest a dynamic route with no database: both are cheap and both need the Worker to be up.
-          # There is no /api/health route; adding one that touches the database would wake Neon's free compute on every check, so it is a separate decision.
+          # /api/health exists but is not called here: it would wake Neon's free compute on every check, so adding it is the founder's decision.
           failed=0
           for path in /sign-in /manifest.webmanifest; do
             ok=0

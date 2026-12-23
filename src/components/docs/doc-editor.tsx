@@ -376,7 +376,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
           <div className="flex">{menu("drawer")}</div>
         </PhoneHeaderActions>
       </div></ShellHeaderPortal>}
-    <h1 className="sr-only">{title || t("untitled")}</h1>
+    <h1 className="sr-only" data-phone-title-start="">{title || t("untitled")}</h1>
     {!focusPage && !treeCollapsed && <aside id="docs-pages-sidebar" className="hidden w-60 shrink-0 overflow-y-auto border-e p-3 lg:block" aria-label={t("pages")}>{treeEl}</aside>}
     <section className="flex min-w-0 flex-1 flex-col" aria-label={t("pageContent")}>
       {alerts}

@@ -4,7 +4,7 @@ import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Cable, FileText, FolderOpen, Home, LayoutGrid, List, RotateCw, Search, TriangleAlert, X, Upload } from "lucide-react";
+import { Cable, FolderOpen, Home, LayoutGrid, List, RotateCw, Search, TriangleAlert, X, Upload } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -171,7 +171,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
     </div>;
   });
 
-  const noneYet = <EmptyState icon={FileText} size="compact" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
+  const noneYet = <EmptyState illustration="emptyFiles" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
     action={canUpload ? <Button type="button" className="min-h-11 lg:hidden" onClick={() => setUploadOpen(true)}><Upload aria-hidden="true" />{t("upload.open")}</Button> : undefined} />;
   const tableProps = { marked, busyId, onOpenFolder: openFolder, onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void harvestAction(entry, action), onPreview: (entry: FileEntry) => void preview(entry) };
 

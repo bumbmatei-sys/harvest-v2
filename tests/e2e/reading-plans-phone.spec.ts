@@ -99,6 +99,24 @@ test("reading plans: find, save, start, read a day, settings and stop", async ({
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
 
+  // A passage that cannot be loaded says so, and is not ticked by being on screen.
+  const readParts = () => database(async (admin) => JSON.stringify((await admin.query("select parts from personal_reading_plans where plan_id = $1", [planId])).rows[0].parts));
+  await page.route("**/api/bible/chapter?*", (route) => route.abort());
+  await page.goto(`/bible/plans/${planId}/read?day=1&part=PSA.117.1-2`);
+  await expect(page.locator("[data-plan-reader] header h1")).toHaveText("Psalm 117:1–2");
+  await expect(page.locator('[data-plan-part="PSA.117.1-2"]').getByText("Couldn’t load this passage")).toBeVisible();
+  await expect(page.locator('[data-plan-part="PSA.117.1-2"]')).toHaveAttribute("data-ready", "false");
+  await page.waitForTimeout(500);
+  expect(await readParts()).not.toContain("PSA");
+  await page.unroute("**/api/bible/chapter?*");
+  await page.locator('[data-plan-part="PSA.117.1-2"]').getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator('[data-plan-part="PSA.117.1-2"]')).toContainText("O praise the LORD");
+  // Read to its end, it is ticked as any other.
+  await page.locator('[data-plan-part="PSA.117.1-2"]').evaluate((part) => part.parentElement!.scrollTo({ top: (part as HTMLElement).offsetTop }));
+  await expect.poll(readParts).toContain("PSA.117.1-2");
+  await database((admin) => admin.query("update personal_reading_plans set parts = '{}', done_days = '{}' where plan_id = $1", [planId]));
+  await page.goto(`/bible/plans/${planId}/overview`);
+
   // Reading: the devotional to its end, on through both passages to Day complete, and back again, with real touch swipes.
   await page.getByRole("link", { name: "Start reading" }).click();
   const heading = page.locator("[data-plan-reader] header h1"), count = page.locator("[data-plan-part-count]");

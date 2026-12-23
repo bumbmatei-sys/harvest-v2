@@ -128,7 +128,7 @@ BEGIN
     SELECT * INTO plan FROM public.reading_plans r WHERE r.id = p_id AND r.published IS NOT NULL;
     IF FOUND THEN
       SELECT count(*)::integer INTO readers FROM public.personal_reading_plans p WHERE p.plan_id = p_id;
-      SELECT b.handle, b.published_photo_file_id IS NOT NULL AS logo INTO page FROM public.bio_pages b WHERE b.tenant_id = plan.tenant_id AND b.status = 'published';
+      SELECT b.handle, b.published_photo_file_id IS NOT NULL AS logo INTO page FROM public.bio_pages b WHERE b.tenant_id = plan.tenant_id AND b.status = 'published' AND b.visibility = 'public';
       result := jsonb_build_array(public.reading_plan_card(plan) || jsonb_build_object('days', plan.published->'days', 'handle', page.handle,
         'logo', coalesce(page.logo, false), 'readers', CASE WHEN readers >= 5 THEN readers END));
     ELSE

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
-import { MessagesSquare, PenLine, Plus, Search, Settings, Trophy, UsersRound, X } from "lucide-react";
+import { PenLine, Plus, Search, Settings, Trophy, UsersRound, X } from "lucide-react";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { communityPointsHref } from "@/lib/navigation";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -83,7 +83,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
     visibility: t(`visibilities.${community.visibility}`),
     points: <Link className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:underline lg:min-h-0" href={communityPointsHref(tenantId, community.id)} prefetch={false}><Trophy aria-hidden="true" className="size-4" />{t("points")}</Link>,
   } }));
-  const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState icon={MessagesSquare} title={t(manage ? "emptyManage" : "empty")} />;
+  const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState illustration="emptyCommunity" title={t(manage ? "emptyManage" : "empty")} />;
   // Phones (Harvest Mobile M8; unified phone uses the shared ToolRows; legacy phone keeps list-block29 cards). Desktop keeps the table.
   return <>
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shownRows.length} add={manage ? `${views.created}?create=community` : null} unified={unified} view={view} onView={setView} />

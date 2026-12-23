@@ -51,6 +51,7 @@ Run at a quiet time.
 
 ## Changes that alter existing data
 
+- `0316` (reading plans) drops `personal_reading_plans.done`, so old app instances fail on reading plans while a deploy runs: do the deploy right after the migration.
 - When invite to serve is in (#801, not merged at the time of writing): duplicate open volunteer records are ended, the oldest stays; pending shift swaps are cancelled. Nothing is deleted.
 - When #823 is in, for accounts that are already deleted only: their pending email-change requests are removed, and (after its review fix) two kinds of community leftovers.
 

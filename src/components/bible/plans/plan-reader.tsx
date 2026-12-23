@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useBibleClient } from "@/lib/bible/client";
 import { readingFontFamily, readingFontVariables } from "@/lib/bible/fonts";
 import { formatReference } from "@/lib/bible/reference";
-import { LINE_HEIGHT } from "@/lib/bible/settings";
+import { DEFAULT_READING_SETTINGS, LINE_HEIGHT } from "@/lib/bible/settings";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { BibleChapter, ReadingSettings } from "@/lib/bible/types";
 import { dayParts, DEVOTIONAL_PART, passagePart, type PlanDay, type PlanPassage } from "@/lib/reading-plan";
@@ -29,16 +29,19 @@ import { usePlanRequest } from "./use-plan-request";
 
 export type ReaderPlan = { id: string; title: string; cover: string | null; total: number; day: number; content: PlanDay; read: string[]; done: number[]; stars: number | null };
 
-type Passage = { chapter: BibleChapter | null; attribution: string | null } | undefined;
+/** undefined while loading; `failed` when it could not be read, which is not the same as a version without it (`chapter: null`). */
+type Passage = { chapter: BibleChapter | null; attribution: string | null; failed?: boolean } | undefined;
 const only = (chapter: BibleChapter, ref: PlanPassage): BibleChapter => ref.verse === undefined ? chapter
   : { ...chapter, verses: chapter.verses.filter((verse) => verse.number >= ref.verse! && verse.number <= (ref.endVerse ?? ref.verse!)) };
 
-function PassagePart({ passage, loaded }: { passage: PlanPassage; loaded: Passage }) {
+function PassagePart({ passage, loaded, onRetry }: { passage: PlanPassage; loaded: Passage; onRetry: () => void }) {
   const t = useTranslations("ReadingPlans");
   const href = `/bible?ref=${passage.book}.${passage.chapter}${passage.verse ? `&verse=${passage.verse}` : ""}`;
   return <div>
     <h2 className="mb-4 text-center text-sm font-semibold tracking-wide text-[var(--reading-muted,var(--muted-foreground))] uppercase">{formatReference(passage)}</h2>
     {loaded === undefined ? <div className="space-y-3" role="status" aria-label={t("loadingText")}>{[0, 1, 2, 3].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
+      : loaded.failed ? <div className="flex flex-col items-center gap-3 text-center" role="alert" data-plan-load-failed=""><p className="text-sm">{t("loadFailed")}</p>
+        <Button type="button" variant="outline" className="min-h-11 rounded-full bg-transparent" onClick={onRetry}>{t("retry")}</Button></div>
       : loaded.chapter === null ? <p className="text-center text-sm">{t("noText")}</p>
       : <ChapterText chapter={only(loaded.chapter, passage)} saved={[]} selected={null} title={formatReference(passage)} />}
     {loaded?.attribution && <p className="mt-4 text-center"><span className="inline-block rounded-full border px-3 py-1 text-xs text-[var(--reading-muted,var(--muted-foreground))]" data-plan-licence="">{loaded.attribution}</span></p>}
@@ -52,14 +55,15 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
   // The page after the parts is "Day complete"; a sample ends at its last part.
   const pages = parts.length + (sample ? 0 : 1);
   const [settings, setSettings] = useState<ReadingSettings | null>(null), [settingsOpen, setSettingsOpen] = useState(false);
-  const [passages, setPassages] = useState<Record<string, Passage>>({});
+  const [passages, setPassages] = useState<Record<string, Passage>>({}), [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState(plan.read), [done, setDone] = useState(plan.done), [stars, setStars] = useState(plan.stars);
   const [at, setAt] = useState(() => Math.max(0, parts.indexOf(startPart ?? ""))), [within, setWithin] = useState(0);
   const scroller = useRef<HTMLDivElement>(null), sections = useRef<(HTMLElement | null)[]>([]), sent = useRef(new Set(plan.read));
   useReadingTheme(settings);
   const paged = settings?.continuousScroll ?? true;
 
-  useEffect(() => { void client.personal.getSettings().then(setSettings).catch(() => undefined); }, [client]);
+  useEffect(() => { // Without the person's settings the plan is still read, with the usual ones.
+    void client.personal.getSettings().then(setSettings).catch(() => setSettings(DEFAULT_READING_SETTINGS)); }, [client]);
   const version = settings?.version;
   useEffect(() => {
     if (!version) return;
@@ -70,13 +74,13 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
       // The licence line shows only where the version needs one.
       const attribution = found && !/public domain|cc0/i.test(found.licence.name) ? found.attribution : null;
       for (const ref of plan.content.passages) {
-        const chapter = await client.getChapter(version, { book: ref.book, chapter: ref.chapter }).catch(() => null);
+        const loaded = await client.getChapter(version, { book: ref.book, chapter: ref.chapter }).then((chapter) => ({ chapter, attribution }), () => ({ chapter: null, attribution: null, failed: true }));
         if (stale) return;
-        setPassages((now) => ({ ...now, [passagePart(ref)]: { chapter, attribution } }));
+        setPassages((now) => ({ ...now, [passagePart(ref)]: loaded }));
       }
     })();
     return () => { stale = true; };
-  }, [client, version, plan.content]);
+  }, [client, version, plan.content, attempt]);
 
   const finish = useCallback(async (part: string) => {
     if (sample || sent.current.has(part)) return;
@@ -135,12 +139,12 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
       <h2 className="mb-5 text-[1.7em] leading-tight font-bold text-balance">{plan.content.devotional?.title || plan.title}</h2>
       {(plan.content.devotional?.text ?? plan.content.note ?? "").split(/\n{2,}/).map((block, i) => <p key={i} className="mb-[1em] whitespace-pre-line">{block}</p>)}
     </article>;
-    if (part) { const ref = plan.content.passages.find((item) => passagePart(item) === part)!; return <PassagePart passage={ref} loaded={passages[part]} />; }
+    if (part) { const ref = plan.content.passages.find((item) => passagePart(item) === part)!; return <PassagePart passage={ref} loaded={passages[part]} onRetry={() => { setPassages((now) => Object.fromEntries(Object.entries(now).filter(([, value]) => !value?.failed))); setAttempt((value) => value + 1); }} />; }
     return <div className="flex flex-col items-center gap-4 text-center font-sans text-base" data-plan-day-done="">
       <span className="relative size-24 overflow-hidden rounded-2xl shadow-soft"><PlanCover id={plan.id} title="" cover={plan.cover} />
         {complete && <span className="absolute inset-0 grid place-items-center"><span className="grid size-12 place-items-center rounded-full bg-primary text-primary-foreground"><Check aria-hidden="true" className="size-7" /></span></span>}</span>
       <h2 className="text-2xl font-bold">{planDone ? t("planComplete") : complete ? t("dayComplete", { day: plan.day }) : t("dayNumber", { day: plan.day })}</h2>
-      {!complete && <Button type="button" variant="outline" className="min-h-11 rounded-full bg-transparent" onClick={() => { for (const item of parts) if (!read.includes(item)) void finish(item); }}>{t("markDay")}</Button>}
+      {!complete && <Button type="button" variant="outline" className="min-h-11 rounded-full bg-transparent" onClick={() => { for (const [i, item] of parts.entries()) if (!read.includes(item) && ready(i)) void finish(item); }}>{t("markDay")}</Button>}
       {planDone && <div role="radiogroup" aria-label={t("rate")} className="flex">{[1, 2, 3, 4, 5].map((value) =>
         <button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={t("rateStar", { count: value })} onClick={() => void rate(value)}
           className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -149,13 +153,13 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
       <Button type="button" variant="ghost" className="min-h-11 rounded-full" onClick={() => void share(plan.id, plan.title)}><Share aria-hidden="true" />{t("share")}</Button>
     </div>;
   };
-  const ready = (index: number) => { const part = parts[index]; return !part || part === DEVOTIONAL_PART || passages[part] !== undefined; };
+  const ready = (index: number) => { const part = parts[index]; return !part || part === DEVOTIONAL_PART || (passages[part] !== undefined && !passages[part]!.failed); };
   const section = (index: number) => <section key={index} ref={(node) => { sections.current[index] = node; }} data-plan-part={parts[index] ?? "done"} data-ready={ready(index)} aria-label={partName(index)}
     className={cn("relative flex min-h-full flex-col justify-center py-8 pr-11 pl-6 lg:px-11", paged && "snap-start snap-always", index < parts.length && parts[index] === DEVOTIONAL_PART && "justify-start")}>
     <div className="mx-auto w-full max-w-xl" style={index < parts.length ? style : undefined}>{page(index)}</div>
     {!paged && <div className="mx-auto mt-6 flex w-full max-w-xl justify-between gap-3">
       {index > 0 ? <Button type="button" variant="outline" className="min-h-11 rounded-full bg-transparent" onClick={() => go(index - 1)}>{t("previousPart")}</Button> : <span />}
-      {index < pages - 1 && <Button type="button" variant="outline" className="min-h-11 rounded-full bg-transparent" onClick={() => { if (parts[index]) void finish(parts[index]); go(index + 1); }}>{t("nextPart")}</Button>}
+      {index < pages - 1 && <Button type="button" variant="outline" className="min-h-11 rounded-full bg-transparent" onClick={() => { if (parts[index] && ready(index)) void finish(parts[index]); go(index + 1); }}>{t("nextPart")}</Button>}
     </div>}
     {/* A second stop at the end of a long part, so one fling ends there and the next one goes on. */}
     {paged && <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 h-px w-px snap-end snap-always" />}

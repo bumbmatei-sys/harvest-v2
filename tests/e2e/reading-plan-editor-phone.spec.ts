@@ -80,7 +80,17 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   expect((await page.request.get(`/api/reading-plans/${savedId}/cover?draft=1`, { maxRedirects: 0 })).status()).toBe(302);
   await audit(page, "plan-admin-editor");
 
+  // What is typed while a save is running stays on screen, and "Send for review" never sends an older text than that.
+  let release = () => {}, holding = true;
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(`**/reading-plans/${savedId}`, async (route) => { if (holding && route.request().method() === "PUT") { holding = false; await held; } await route.continue(); });
+  await page.getByLabel("Description").fill("Sent with the first save.");
   await page.getByRole("button", { name: "Send for review" }).click();
+  await page.getByLabel("Description").fill("Typed while the save was running.");
+  release();
+  await expect(page.getByText("Waiting for review", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Description")).toHaveValue("Typed while the save was running.");
+  expect((await query("select draft->>'description' as text, status from reading_plans where id = $1", [savedId]))[0]).toEqual({ text: "Typed while the save was running.", status: "submitted" });
   await expect(page.getByText("Waiting for review", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send for review" })).toHaveCount(0);
 
