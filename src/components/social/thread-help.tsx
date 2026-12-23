@@ -1,11 +1,10 @@
-/** Harvest-owned help under the post text, for both composers: the strictest network the text is over on, "Split into a thread" shown before it is applied (with Undo), and what a network without threads receives. Installed Button, Dialog and RadioGroup; no kit code. */
+/** Harvest-owned help under the post text, for both composers: the strictest network the text is over on, "Split into a thread" shown before it is applied (with Undo), and what a network without threads receives. Installed Button, Dialog and ToggleGroup; no kit code. */
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { hasOwnText, resetToShared } from "@/lib/social/phone-composer";
 import type { ComposerState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
@@ -40,11 +39,11 @@ export function ThreadHelp({ state, platforms, onChange, onOpenNetwork }: {
     {without.map((platform) => { const whole = wholeFor(state, platform), everything = getsWhole(state, platform), label = platformLabels[platform];
       return <div key={platform} className="space-y-1 rounded-xl bg-muted/50 px-3 py-2" data-testid="no-threads" data-platform={platform}>
         <p className="text-sm">{t("noThreads", { platform: label })}</p>
-        <RadioGroup value={everything ? "whole" : "first"} aria-label={t("choice", { platform: label })} className="gap-0"
-          onValueChange={(value) => { const base = resetToShared(state, platform); if (value === "first" || whole === null) { onChange(base); return; }
+        <ToggleGroup type="single" variant="outline" value={everything ? "whole" : "first"} aria-label={t("choice", { platform: label })} className="flex-wrap"
+          onValueChange={(value) => { if (!value) return; const base = resetToShared(state, platform); if (value === "first" || whole === null) { onChange(base); return; }
             const own = base.destinations[platform]!; onChange({ ...base, destinations: { ...base.destinations, [platform]: { ...own, custom: true, content: whole, thread: [] } } }); }}>
-          {(["first", "whole"] as const).map((value) => <Label key={value} className="flex min-h-11 items-center gap-2 font-normal"><RadioGroupItem value={value} disabled={value === "whole" && whole === null} />{t(value === "first" ? "firstOnly" : "everything")}</Label>)}
-        </RadioGroup>
+          {(["first", "whole"] as const).map((value) => <ToggleGroupItem key={value} value={value} disabled={value === "whole" && whole === null} className="min-h-11 flex-none px-3">{t(value === "first" ? "firstOnly" : "everything")}</ToggleGroupItem>)}
+        </ToggleGroup>
         {whole === null && <p className="text-xs text-muted-foreground">{t("tooLongWhole", { platform: label })}</p>}
       </div>; })}
     <Dialog open={preview !== null} onOpenChange={(open) => { if (!open) setPreview(null); }}>
