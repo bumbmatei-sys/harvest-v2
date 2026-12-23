@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { communityEventLinks, eventFiles, eventJoinLinks, eventPublicPages, eventRsvps, events, outboxEvents } from "@/db/schema";
+import { communityEventLinks, eventFiles, eventJoinLinks, eventPublicPages, eventRsvps, eventSeries, events, outboxEvents } from "@/db/schema";
 import { createCommunity } from "@/server/communities";
 import { confirmEventCoverUpload, createEventCoverUpload, setEventCover } from "@/server/event-covers";
 import { setEventPublicPage } from "@/server/public-events";
-import { rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "@/server/events";
+import { repeatEvent, rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "@/server/events";
 import { areaCases, managers, type MatrixFixture } from "./cases";
 import { coverIntent, eventStorage } from "./event-storage";
 
@@ -16,6 +16,7 @@ const input = (title: string) => ({ version: 0, title, timeZone: "UTC", startsAt
 const manage = { staff: managers, grants: ["communities", "manage"], denied: 404 } as const;
 const event = "/[eventId]";
 const stateTables = [events, eventFiles, eventJoinLinks, eventRsvps, communityEventLinks, outboxEvents, eventPublicPages] as const;
+const seriesTables = [events, eventSeries, eventJoinLinks, communityEventLinks, outboxEvents, eventPublicPages] as const;
 const coverTables = [events, eventFiles, outboxEvents] as const;
 
 export async function makeDraftEvent(fixture: MatrixFixture, title: string, other = false) {
@@ -25,6 +26,13 @@ export async function makeDraftEvent(fixture: MatrixFixture, title: string, othe
   const eventId = randomUUID();
   await saveEvent(db, owner, tenant, eventId, input(title));
   return { eventId, tenant, owner };
+}
+
+const later = () => new Date(Date.now() + 22 * 86_400_000).toISOString().slice(0, 10);
+async function makeSeries(fixture: MatrixFixture) {
+  const row = await makeDraftEvent(fixture, local);
+  await repeatEvent(fixture.db, row.owner, row.tenant, row.eventId, { version: 1, frequency: "weekly", until: later() });
+  return row.eventId;
 }
 
 async function addCover(fixture: MatrixFixture, event: Awaited<ReturnType<typeof makeDraftEvent>>) {
@@ -121,6 +129,26 @@ export const eventCases = areaCases<Records>("/events", [
   {
     path: event + "/public-page", method: "PUT", ...manage, tables: stateTables,
     prepare: (fixture, records) => ({ ...own(fixture, records), body: { listed: false, online: false, showLocation: false } }),
+  },
+  {
+    path: event + "/series", method: "GET", ...manage, prepare: own, foreign: otherEvent, verify: (text) => expect(JSON.parse(text)).toEqual({ series: null }),
+  },
+  {
+    path: event + "/series", method: "POST", ...manage, tables: seriesTables,
+    prepare: async (fixture) => ({
+      params: { eventId: (await makeDraftEvent(fixture, local)).eventId }, body: { version: 1, frequency: "weekly", until: later() },
+    }),
+  },
+  {
+    path: event + "/series", method: "PUT", ...manage, tables: seriesTables,
+    prepare: async (fixture) => {
+      const eventId = await makeSeries(fixture), { version, ...fields } = input(local);
+      return { params: { eventId }, body: { ...fields, version: version + 2, scope: "all" } };
+    },
+  },
+  {
+    path: event + "/series", method: "PATCH", ...manage, tables: seriesTables,
+    prepare: async (fixture) => ({ params: { eventId: await makeSeries(fixture) }, body: { action: "publish", version: 2 } }),
   },
   {
     path: event + "/cover", method: "GET", ...manage, staff: ["owner", "admin", "member", "viewer"],

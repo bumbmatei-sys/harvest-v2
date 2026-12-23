@@ -21,7 +21,8 @@ import { EventsPhoneRows } from "@/components/events/events-phone-rows";
 import { MonthCalendar } from "@/components/events/month-calendar";
 import { WeekView } from "@/components/calendar/week-view";
 import { Button } from "@/components/ui/button";
-import { dateKey, eventsFilters, eventsViews, filterEvents, type EventsFilter, formatLongDay, groupByDay, parseDate, shiftDays, toCalendarEvents, weekStart, weekTitle, type CalendarEvent, type EventItem, type EventsView, allEvents } from "@/lib/event-view";
+import { joinParts } from "@/lib/social/join";
+import { dateKey, eventsFilters, eventsViews, filterEvents, onePerSeries, type EventsFilter, formatLongDay, groupByDay, parseDate, shiftDays, toCalendarEvents, weekStart, weekTitle, type CalendarEvent, type EventItem, type EventsView, allEvents } from "@/lib/event-view";
 import { cn } from "@/lib/utils";
 
 export type { EventsView } from "@/lib/event-view";
@@ -46,15 +47,19 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const events = useMemo(() => {
     const listed = filter === "all" && view === "list" ? allEvents(all, pastEvents ?? [], now) : filterEvents(all, view === "list" && filter !== "all" ? filter : "upcoming", now);
     if (unified && recent) listed.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    return listed.filter((event) => !needle || event.title.toLowerCase().includes(needle));
-  }, [all, pastEvents, view, filter, now, needle, unified, recent]);
+    const found = listed.filter((event) => !needle || event.title.toLowerCase().includes(needle));
+    // The ministry's plain list: one row per repeating event, at its next date. Past dates and the calendar views stay date by date.
+    return view === "list" && manage && filter !== "past" ? onePerSeries(found) : found;
+  }, [all, pastEvents, view, filter, now, needle, unified, recent, manage]);
   const href = (next: EventsView, value?: string) => next === "list" ? base : next === "calendar" ? `${base}?view=calendar&month=${value ?? month}` : `${base}?view=${next}&date=${value ?? dateKey(day)}`;
   const calendarEvents = useMemo(() => toCalendarEvents(events, now), [events, now]);
   const [year, monthIndex] = month.split("-").map(Number);
   const currentDate = new Date(year, monthIndex - 1, 1);
   const onDay = new Set(selected ? getAllEventsForDay(calendarEvents, selected).map((event) => event.id) : []);
   const dayList = events.filter((event) => onDay.has(event.id));
-  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} clocks={clocks} wide /></li>;
+  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} clocks={clocks} wide />
+    {manage && view === "list" && filter !== "past" && event.series && <p className="mt-1 text-xs text-muted-foreground" data-series-summary="">
+      {joinParts([t("repeat.short", { frequency: event.series.frequency }), t("repeat.count", { count: event.series.dates })])}</p>}</li>;
   const switcher = <ChipRow label={t("viewLabel")} labelHidden className={cn("mx-0 px-0", phone && "phone-list:hidden")}
     chips={eventsViews.map((item) => ({ id: item, label: t(item === "calendar" ? "month" : item), active: view === item, href: href(item) }))} />;
   // Phone list header places (PhoneListHead): the search with the page's + and More, the chips, then the count line.

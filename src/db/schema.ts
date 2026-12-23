@@ -2995,6 +2995,20 @@ export const communityDmReportEvidence = pgTable("community_dm_report_evidence",
   check("community_dm_evidence_bound", sql`jsonb_array_length(${t.snapshot}) between 1 and 6`),
 ]);
 
+// 0328: the rule of a repeating event. Its dates are ordinary `events` rows; reached only through the events definers.
+export const eventSeries = pgTable("event_series", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").notNull().defaultRandom(),
+  frequency: text("frequency", { enum: ["weekly", "biweekly", "monthly_date", "monthly_weekday"] }).notNull(),
+  // The rule counts from `anchorDate`; dates are made up to `madeThrough`; no `untilDate` means it has no end.
+  anchorDate: date("anchor_date").notNull(),
+  madeThrough: date("made_through").notNull(),
+  untilDate: date("until_date"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  check("event_series_frequency", sql`${t.frequency} in ('weekly','biweekly','monthly_date','monthly_weekday')`),
+]);
+
 export const events = pgTable("events", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull(),
@@ -3014,7 +3028,18 @@ export const events = pgTable("events", {
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // 0328: one date of a repeating event. `seriesDate` is the day the rule gave it, which stays when the date itself is moved.
+  seriesId: uuid("series_id"),
+  seriesDate: date("series_date"),
+  // The first series of a repeating event: a split keeps it, so both halves count and list once.
+  seriesRoot: uuid("series_root"),
+  // Edited on its own, so a change to the series leaves it as it is.
+  seriesChanged: boolean("series_changed").notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.seriesId], foreignColumns: [eventSeries.tenantId, eventSeries.id] }),
+  unique("events_series_date").on(t.tenantId, t.seriesId, t.seriesDate),
+  index("events_series_root_idx").on(t.tenantId, t.seriesRoot),
+  check("event_series_pair", sql`(${t.seriesId} is null) = (${t.seriesDate} is null)`),
   index("events_tenant_start_idx").on(t.tenantId, t.startsAt, t.id),
   check("event_content", sql`length(btrim(${t.title})) between 1 and 120 and length(${t.description}) <= 4000 and length(${t.timeZone}) between 1 and 100`),
   check("event_location", sql`length(btrim(${t.location})) between 1 and 240 and ${t.location} !~ '[[:cntrl:]]'`),

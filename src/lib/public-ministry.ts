@@ -1,7 +1,10 @@
 // The public ministry page (view model and pure helpers, client-safe). Built only from fields a visitor may see; nothing here is fetched.
+import type { SeriesFrequency } from "./event-series";
 export type PublicEvent = {
   id: string; slug: string; title: string; description: string; startsAt: string; endsAt: string; timeZone: string;
   online: boolean; location: string | null; capacity: number | null; going: number | null;
+  /** A repeating event: how it repeats and its listed dates still to come. */
+  repeats?: SeriesFrequency; dates?: { slug: string; startsAt: string; cancelled: boolean }[];
 };
 export type PublicMinistryModel = {
   handle: string; name: string; tagline: string; about: string; location: string | null;

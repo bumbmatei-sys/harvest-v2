@@ -53,6 +53,8 @@ export function EventsPhoneRows({
         const meta = joinParts([
           formatDay(event.startsAt, event.timeZone, locale),
           formatTime(event.startsAt, event.timeZone, locale),
+          event.series ? t("repeat.short", { frequency: event.series.frequency }) : undefined,
+          event.series && phase !== "ended" && phase !== "cancelled" ? t("repeat.count", { count: event.series.dates }) : undefined,
           event.location || undefined,
         ]);
 
