@@ -157,6 +157,10 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
       action: { label: t("phone.undo"), onClick: () => void unmarkRead(marked) },
     });
   };
+  // "Mark all read" covers every conversation, so it is offered only on a list that shows them all: All or Unread, nothing narrowing it.
+  const wholeList = (filters.folder === "all" || filters.folder === "unread") && !filters.platform && !filters.account && !filters.kind && !filters.label && !search.trim();
+  // Unread across the whole inbox, not only the rows loaded so far.
+  const unreadTotal = sidebar.data ? sidebar.data.folders.unread : list.items.filter((item) => !item.readInHarvest).length;
   const accounts = sidebar.data?.platforms.flatMap((group) => group.accounts) ?? [];
   const accountCount = sidebar.data ? accounts.length : null;
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -175,7 +179,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
   if (mobile) return <div className="space-y-4" data-testid="inbox">
     <h1 className="sr-only">{t("title")}</h1>
     <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accountCount={accountCount}
-      platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvest={harvestRows} harvestOnly={harvestOnly} onHarvestOnly={setHarvestOnly} settingsHref={`${pathname}?view=settings`} onMarkAllRead={() => void markAllRead()}
+      platforms={sidebar.data?.platforms.map((group) => group.platform) ?? []} harvest={harvestRows} harvestOnly={harvestOnly} onHarvestOnly={setHarvestOnly} settingsHref={`${pathname}?view=settings`} onMarkAllRead={(harvestOnly ? !search.trim() : wholeList) ? () => void markAllRead() : undefined} unreadTotal={unreadTotal}
       onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
     <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
       <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]">
@@ -191,7 +195,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
     <InboxFrame title={t("title")} hosted={hosted} slot={slot} filterPane={filterPane} labels={{ filters: t("filters"), filtersDescription: t("filtersDescription"), thread: t("thread.label") }}
       paneOpen={paneOpen} onPaneOpenChange={setPaneOpen} selected={!!selected} listOpen={listOpen}
       toggleRef={toggleRef} onToggleList={hosted ? toggleList : undefined} toggleLabels={{ show: t("list.expand"), hide: t("list.collapse") }}
-      list={<InboxList onMarkAllRead={() => void markAllRead(false)} tenantId={tenantId} view={list} filters={filters} search={search} selected={selected} me={me} accountCount={accountCount}
+      list={<InboxList onMarkAllRead={wholeList && !harvestOnly ? () => void markAllRead(false) : undefined} unreadTotal={unreadTotal} tenantId={tenantId} view={list} filters={filters} search={search} selected={selected} me={me} accountCount={accountCount}
         onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)} hosted={hosted} settingsHref={`${pathname}?view=settings`} />}
       thread={selected
         ? <InboxThread key={selected} canLink={canLink} canProject={canProject} canTask={canTask} tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />

@@ -23,7 +23,7 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await form.getByRole("textbox", { name: "Subtask 1" }).fill("Print the sheet");
     await form.getByRole("button", { name: "Choose Person" }).click();
     await page.getByRole("option", { name: "Synthetic helper" }).click();
-    await form.getByRole("button", { name: "Save task" }).click();
+    await form.getByRole("button", { name: "Create task" }).click();
     await expect(form).toHaveCount(0);
     const list = (await (await page.request.get(`/api/workspaces/${tenant}/crm/tasks?assignee=any`)).json()) as { tasks: { id: string; title: string }[] };
     const made = list.tasks.find((task) => task.title === "Synthetic weekly prayer")!;

@@ -66,6 +66,6 @@ for (const [from, to] of [[834, 1194], [1194, 834]]) test(`Turning a tablet from
   await page.setViewportSize({ width: to, height: from === 834 ? 834 : 1194 });
   await expect(form.getByLabel("Title")).toHaveValue("Typed before turning");
   await expect(form.getByLabel(/^Notes/)).toHaveValue("And these notes");
-  await form.getByRole("button", { name: "Save task" }).click();
+  await form.getByRole("button", { name: "Create task" }).click();
   await expect(form).toBeHidden();
 });
