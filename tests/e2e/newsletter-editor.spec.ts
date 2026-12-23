@@ -7,7 +7,7 @@ import { defaultBrand, type EmailDocument } from "../../src/lib/email/blocks";
 // The one-screen newsletter editor's promises: typing is never lost while a save is slow, a deleted part comes back with Undo, opening a draft does not
 // change what readers get, and Next schedules the text on the screen. The pictures go to CI's screen shots.
 const expect = baseExpect.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", deviceScaleFactor: 2 });
 
 /** A draft made over the API, with every brand detail stored, so nothing needs filling in when it opens. */
 async function draft(page: Page) {
@@ -63,6 +63,59 @@ test("typing during a slow save is kept, and a deleted part comes back with Undo
   await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
   await expect(part(page, "quote")).toHaveCount(1);
   await expect.poll(async () => (await stored()).content.blocks.some((block) => block.type === "quote"), { timeout: 30_000 }).toBe(true);
+});
+
+test("on a phone: tall buttons, tools above the part, a merge tag that goes as one, and a long press moves a part", async ({ browser }) => {
+  test.setTimeout(400_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const { url, stored } = await draft(page);
+  await page.goto(url);
+  await saved(page);
+  for (const selector of ["[data-add-open]", "[data-next]"]) expect((await page.locator(selector).boundingBox())!.height).toBeGreaterThanOrEqual(48);
+
+  // The tools stand above the chosen text, never on it, and close while a pop-up is open.
+  await part(page, "text").click({ position: { x: 4, y: 4 } });
+  const words = part(page, "text").getByRole("textbox", { name: "Email text" }), tools = page.locator("[data-canvas-toolbar]");
+  await words.scrollIntoViewIfNeeded();
+  const toolBox = (await tools.boundingBox())!, partBox = (await part(page, "text").boundingBox())!;
+  expect(toolBox.y + toolBox.height <= partBox.y + 1 || toolBox.y >= partBox.y + partBox.height - 1).toBe(true);
+  await page.locator("[data-add-open]").click();
+  await expect(tools).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // A merge tag reads as its name while the words are edited, is stored as it was, and one Backspace removes all of it.
+  await words.click();
+  await words.press("ControlOrMeta+a");
+  await words.pressSequentially("Hello {{firstName}}");
+  await expect(words.locator("[data-merge-pill=firstName]")).toHaveText("First name");
+  await expect(words).not.toContainText("{{firstName}}", { useInnerText: true });
+  const body = async () => JSON.stringify((await stored()).content.blocks.find((block) => block.type === "text"));
+  await expect.poll(body, { timeout: 30_000 }).toContain("Hello {{firstName}}");
+  await words.press("End");
+  await words.press("Backspace");
+  await expect(words.locator("[data-merge-pill]")).toHaveCount(0);
+  await expect.poll(body, { timeout: 30_000 }).not.toContain("{{firstName}}");
+  await expect.poll(body).toContain("Hello ");
+  await saved(page);
+
+  // A long press on a part drags it; Undo puts it back.
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const order = () => page.locator("[data-email-canvas] li[data-block]").evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.blockType));
+  const before = await order(), from = part(page, "quote"), to = part(page, "event");
+  await from.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const a = (await from.boundingBox())!, b = (await to.boundingBox())!;
+  const finger = await context.newCDPSession(page), x = a.x + 6, start = a.y + 8, end = b.y + b.height - 8;
+  await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: start }] });
+  await page.waitForTimeout(400);
+  for (let step = 1; step <= 10; step++) { await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: start + (end - start) * step / 10 }] }); await page.waitForTimeout(50); }
+  await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(order).not.toEqual(before);
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "Undo" }).click();
+  await expect.poll(order).toEqual(before);
+  await context.close();
 });
 
 test("pictures: the editor, a chosen text, Add, Next and a new empty newsletter", async ({ page }) => {

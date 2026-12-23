@@ -136,7 +136,7 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
 
   // Brand kit: a colour, a font and the address change the email.
   await row(page, "design").click();
-  await page.getByRole("textbox", { name: "Main colour" }).last().fill("#7a1f3d");
+  await page.getByRole("textbox", { name: "Main color" }).last().fill("#7a1f3d");
   await page.getByLabel("Font").selectOption("verdana");
   await page.getByLabel("Mailing address").fill("12 Mill Road, Springfield");
   await page.getByRole("button", { name: "Save brand kit" }).click();
@@ -164,16 +164,25 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   // Next: only what is missing is listed, a tap opens it, and nothing can be scheduled yet.
   await page.locator("[data-next]").click();
   await expect(page.locator("[data-sending-off]")).toContainText("Sending is off");
-  for (const item of ["audience", "sender", "time", "links"]) await expect(page.locator(`[data-blocking="${item}"]`)).toBeVisible();
+  for (const item of ["sender", "links"]) await expect(page.locator(`[data-blocking="${item}"]`)).toBeVisible();
+  // What has its own row says it there, once.
+  await expect(page.locator('[data-editor-row="send-audience"] [data-missing-row]')).toHaveText("Nobody chosen yet");
+  await expect(page.locator('[data-editor-row="send-when"] [data-missing-row]')).toHaveText("No time chosen yet");
+  for (const item of ["audience", "time"]) await expect(page.locator(`[data-blocking="${item}"]`)).toHaveCount(0);
+  await expect(page.locator('[data-blocking="sender"]')).toContainText("Set up who it comes from");
   await expect(page.locator('[data-blocking="unsubscribe"]')).toHaveCount(0);
   await expect(page.locator("[data-schedule-button]")).toBeDisabled();
-  await page.locator('[data-blocking="audience"]').getByRole("button").click();
+  await page.locator('[data-editor-row="send-audience"]').click();
   await page.getByRole("checkbox", { name: "Weekly list" }).check();
   await expect(page.locator("[data-recipient-count]")).toContainText("people will receive it.");
   await expect(page.locator("[data-recipient-count]")).toContainText("Unsubscribed and bounced people are skipped automatically.");
   await page.keyboard.press("Escape");
   await page.locator("[data-next]").click();
-  await page.locator('[data-blocking="time"]').getByRole("button").click();
+  await page.locator('[data-blocking="links"]').getByRole("button").click();
+  await expect(page.locator("[data-editor-drawer=part]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-next]").click();
+  await page.locator('[data-editor-row="send-when"]').click();
   await expect(page.locator("[data-schedule-picker]").first()).toBeVisible();
   await expect(page.locator("[data-time-zone]")).toContainText("UTC");
   await page.keyboard.press("Escape");

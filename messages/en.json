@@ -9592,8 +9592,8 @@
     "design": {
       "title": "Brand kit",
       "logo": "Logo link",
-      "primary": "Main colour",
-      "accent": "Accent colour",
+      "primary": "Main color",
+      "accent": "Accent color",
       "canvas": "Background",
       "font": "Font",
       "buttonStyle": "Button style",
@@ -9730,11 +9730,9 @@
       "altLabel": "Image description"
     },
     "review": {
-      "offTitle": "Sending is off",
-      "offBody": "Nothing is delivered yet. A scheduled email waits in the queue and nobody receives it until sending is turned on.",
       "statusTitle": "Status",
       "scheduledFor": "{when} ({zone})",
-      "queued": "Queued. Sending is off, so nobody receives it at this time.",
+      "queued": "Sending is off, so nobody receives it yet.",
       "cancelledBody": "The schedule was cancelled. Nobody received this email.",
       "newTime": "New date and time",
       "zone": "Times are in the ministry's time zone: {zone}.",
@@ -9754,7 +9752,7 @@
       "replyTo": "Reply to",
       "when": "When",
       "whenNow": "Now",
-      "noTime": "No time chosen",
+      "noTime": "No time chosen yet",
       "missing": "Not set",
       "noAudience": "No list chosen",
       "counting": "Counting",
@@ -9802,7 +9800,7 @@
         "sender": {
           "pass": "From and reply-to addresses chosen.",
           "warn": "",
-          "fail": "Choose a verified from and reply-to address."
+          "fail": "Set up who it comes from"
         },
         "time": {
           "pass": "Time is in the next 60 days.",
@@ -9832,18 +9830,14 @@
       "testSent": "Test sent to the test inbox at {time}.",
       "testFailed": "The last test could not be sent.",
       "sendTest": "Send me a test",
-      "sendNow": "Send now",
-      "nowOff": "Sending is off. Pick a time to schedule it.",
       "schedule": "Schedule",
-      "scheduleHint": "You confirm the details before it is queued.",
-      "fixFirst": "Fix the problems above to schedule.",
-      "confirmTitle": "Schedule this email?",
-      "confirmBody": "{eligible} of {selected} people, {when} ({zone}). Sending is off, so it waits in the queue.",
+      "confirmTitle": "Schedule for {count, plural, one {# person} other {# people}}?",
+      "confirmBody": "{eligible} of {selected} people, {when} ({zone}). Sending is off, so nobody receives it yet.",
       "confirm": "Schedule",
       "back": "Back",
       "scheduling": "Scheduling",
       "cancelTitle": "Cancel this schedule?",
-      "cancelDescription": "The email leaves the queue. You can duplicate it later.",
+      "cancelDescription": "It will not be sent. You can duplicate it later.",
       "cancelConfirm": "Cancel sending",
       "keepScheduled": "Keep it",
       "errors": {
@@ -9871,10 +9865,11 @@
       "notReady": "Not ready",
       "statusPercent": "{percent}%",
       "saidYes": "{count, plural, one {# person said yes to emails} other {# people said yes to emails}}",
-      "offShort": "Sending is off: the email is queued and nobody receives it.",
+      "offShort": "Sending is off, so nobody receives it yet.",
       "seeAs": "See it as {name}",
-      "queueFor": "Queue for {count, plural, one {# person} other {# people}}",
-      "queue": "Queue"
+      "scheduleFor": "Schedule for {count, plural, one {# person} other {# people}}",
+      "nobody": "Nobody chosen yet",
+      "nobodyCan": "Nobody chosen can be emailed yet"
     },
     "phone": {
       "more": "More actions",
@@ -9903,7 +9898,7 @@
       "next": "Next",
       "add": "Add",
       "addToEmail": "Add to the email",
-      "designHint": "Colours and letters",
+      "designHint": "Colors and letters",
       "audience": "Who gets it",
       "mail": "Subject and sender",
       "send": "Send",

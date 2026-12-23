@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 export type Dispatch = { state: string; version: number; scheduledAt: string | null; timezone: string | null; frozenAt: string | null };
 export type TestResult = { ok: boolean; at: number } | null;
 /** Where a missing thing is fixed. */
-export type Place = "audience" | "mail" | "when" | "content" | "design" | "sender";
+export type Place = "audience" | "mail" | "when" | "content" | "design" | "sender" | "links";
 type Review = { token: string; version: number; expiresAt: string; estimate: { selected: number; eligible: number } };
 type Item = { id: string; level: "pass" | "warn" | "fail"; fix?: { place?: Place; href?: string } };
 
@@ -33,19 +33,19 @@ const knownCodes = ["IDENTITY_REQUIRED", "IDENTITY_UNVERIFIED", "SELECTION_REQUI
   "MAILING_ADDRESS_REQUIRED", "STALE_VERSION", "REVIEW_REQUIRED", "NOT_RESCHEDULABLE"] as const;
 
 /** A row of the drawing: a coloured tile, a name, a line under it, and where it goes. */
-export function EditorRow({ icon, tone, title, sub, onClick, id }: { icon: typeof Users; tone: PhoneTone; title: string; sub?: string; onClick: () => void; id?: string }) {
+export function EditorRow({ icon, tone, title, sub, missing, onClick, id }: { icon: typeof Users; tone: PhoneTone; title: string; sub?: string; /** The line says what is still needed. */ missing?: boolean; onClick: () => void; id?: string }) {
   return <button type="button" onClick={onClick} data-editor-row={id} className="flex min-h-14 w-full items-center gap-3 border-b border-[var(--hv-row-line)] py-2 text-start outline-none last:border-b-0 focus-visible:ring-[3px] focus-visible:ring-ring/50">
     <AppTile app={{ icon, tone }} className="size-9" />
-    <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{title}</span>{sub && <span className="block truncate text-[13px] text-muted-foreground">{sub}</span>}</span>
+    <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{title}</span>{sub && <span data-missing-row={missing || undefined} className={cn("block truncate text-[13px]", missing ? "text-destructive" : "text-muted-foreground")}>{sub}</span>}</span>
     <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
   </button>;
 }
 
-export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, listIds, segmentIds, senderId, replyToId, checks, when, timeZone,
+export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, listIds, segmentIds, senderId, replyToId, noSubject, checks, when, timeZone,
   dispatch, onDispatch, testResult, onSendTest, onPlace, onReader, readerName, audienceName, beforeReview, busy }: {
   /** "send": the drawer behind Next. "status": what stands above a scheduled or finished email. */ mode: "send" | "status";
   tenantId: string; campaignId: string; campaignName: string; senders: SenderOption[]; listIds: string[]; segmentIds: string[];
-  senderId: string | null; replyToId: string | null; checks: InboxCheck[]; when: When; timeZone: string;
+  senderId: string | null; replyToId: string | null; noSubject: boolean; checks: InboxCheck[]; when: When; timeZone: string;
   dispatch: Dispatch; onDispatch: (next: Partial<Dispatch>) => void; testResult: TestResult; onSendTest: () => Promise<void>;
   onPlace: (place: Place) => void; onReader: () => void; readerName: string; audienceName: string; beforeReview: () => Promise<boolean>; busy: boolean;
 }) {
@@ -70,9 +70,9 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
   const items: Item[] = [
     { id: "audience", level: listIds.length ? "pass" : "fail", fix: { place: "audience" } },
     { id: "recipients", level: !listIds.length || !estimate ? (failed ? "fail" : "warn") : estimate.eligible > 0 ? "pass" : "fail", fix: { href: audienceHref } },
-    { id: "subject", level: level("subject") === "fail" ? "fail" : "pass", fix: { place: "mail" } },
+    { id: "subject", level: noSubject || level("subject") === "fail" ? "fail" : "pass", fix: { place: "mail" } },
     { id: "content", level: level("content"), fix: { place: "content" } },
-    { id: "links", level: level("links"), fix: { place: "content" } },
+    { id: "links", level: level("links"), fix: { place: "links" } },
     { id: "address", level: level("address"), fix: { place: "design" } },
     { id: "unsubscribe", level: "pass" },
     { id: "sender", level: senderId && replyToId ? "pass" : "fail", fix: { place: senders.length ? "mail" : "sender" } },
@@ -148,7 +148,10 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
   ];
   const share = estimate?.selected ? Math.round((estimate.eligible / estimate.selected) * 100) : 0;
   const whenText = scheduled && dispatch.scheduledAt ? formatScheduled(dispatch.scheduledAt, zone, locale) : schedule ? formatScheduled(schedule.at, timeZone, locale) : t("noTime");
-  const missing = items.filter((item) => item.level === "fail");
+  // Audience and time have their own rows above, which say what is wrong there.
+  const rowOnly = ["audience", "recipients", "time"], missing = items.filter((item) => item.level === "fail" && !rowOnly.includes(item.id));
+  const audienceMissing = !listIds.length ? t("nobody") : failed ? t("countFailed") : estimate && estimate.eligible === 0 ? t("nobodyCan") : "";
+  const timeMissing = items.some((item) => item.id === "time" && item.level === "fail") ? (schedule ? t("items.time.fail", { count: 0 }) : t("noTime")) : "";
   const errorLine = error && <Alert variant="destructive" role="alert" data-review-error><AlertDescription>{error}</AlertDescription></Alert>;
   const test_ = testResult ? (testResult.ok ? t("testSent", { time: new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) }) : t("testFailed")) : undefined;
 
@@ -171,10 +174,10 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
 
   return <div className="space-y-3" data-send-panel={mode}>
     {errorLine}
-    {mode === "status" ? <>{status}<Alert data-sending-off><AlertDescription>{t("offShort")}</AlertDescription></Alert></> : <>
+    {mode === "status" ? <div data-sending-off="">{status}{!scheduled && <p className="text-center text-xs text-muted-foreground">{t("offShort")}</p>}</div> : <>
       <div>
-        <EditorRow id="send-audience" icon={Users} tone="green" title={audienceName} sub={!listIds.length ? t("noAudience") : failed ? t("countFailed") : !estimate ? t("counting") : t("saidYes", { count: estimate.eligible })} onClick={() => onPlace("audience")} />
-        <EditorRow id="send-when" icon={Clock} tone="violet" title={t("when")} sub={whenText} onClick={() => onPlace("when")} />
+        <EditorRow id="send-audience" icon={Users} tone="green" title={audienceName} missing={audienceMissing !== ""} sub={audienceMissing || (!estimate ? t("counting") : t("saidYes", { count: estimate.eligible }))} onClick={() => onPlace("audience")} />
+        <EditorRow id="send-when" icon={Clock} tone="violet" title={t("when")} missing={timeMissing !== ""} sub={timeMissing || whenText} onClick={() => onPlace("when")} />
         <EditorRow id="send-reader" icon={Eye} tone="blue" title={t("seeAs", { name: readerName })} onClick={onReader} />
         <EditorRow id="send-test" icon={Send} tone="orange" title={t("sendTest")} sub={testing ? t("counting") : test_} onClick={() => { if (!testing) void test(); }} />
       </div>
@@ -184,10 +187,10 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
           : <button type="button" onClick={() => item.fix?.place && onPlace(item.fix.place)} className="flex min-h-12 w-full items-center gap-3 px-3 text-start text-sm"><CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" /><span className="min-w-0 flex-1">{checkText(item)}</span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></button>}
       </li>)}</ul>}
       <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={!ready} aria-busy={working || undefined} onClick={() => void startSchedule()} data-schedule-button>
-        {working && <Spinner decorative />}{estimate && listIds.length ? t("queueFor", { count: estimate.eligible }) : t("queue")}</Button>
+        {working && <Spinner decorative />}{estimate && listIds.length ? t("scheduleFor", { count: estimate.eligible }) : t("schedule")}</Button>
       <p className="text-center text-xs text-muted-foreground" data-sending-off>{t("offShort")}</p>
     </>}
-    <ConfirmDialog open={review !== null} onOpenChange={(open) => { if (!open) setReview(null); }} tone="neutral" title={t("confirmTitle")}
+    <ConfirmDialog open={review !== null} onOpenChange={(open) => { if (!open) setReview(null); }} tone="neutral" title={t("confirmTitle", { count: review?.estimate.eligible ?? 0 })}
       description={review && schedule ? t("confirmBody", { eligible: review.estimate.eligible, selected: review.estimate.selected, when: formatScheduled(schedule.at, timeZone, locale), zone: timeZone }) : undefined}
       confirmLabel={t("confirm")} cancelLabel={t("back")} busyLabel={t("scheduling")} onConfirm={confirmSchedule} />
     <ConfirmDialog open={cancelOpen} onOpenChange={setCancelOpen} title={t("cancelTitle")} description={t("cancelDescription")} confirmLabel={t("cancelConfirm")} cancelLabel={t("keepScheduled")} onConfirm={cancel} />

@@ -107,12 +107,12 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await page.locator("[data-next]").click();
 
   // Next: nothing is missing, the button names the people the server counted, and a test goes to the test inbox.
-  await expect(page.locator("[data-sending-off]")).toContainText("Sending is off");
+  await expect(page.locator("[data-sending-off]")).toContainText("Sending is off, so nobody receives it yet.");
   await expect(page.locator("[data-missing]")).toHaveCount(0);
   await expect(page.locator('[data-editor-row="send-audience"]')).toContainText("Weekly list");
   await expect(page.locator('[data-editor-row="send-audience"]')).toContainText("1 person said yes to emails");
   await expect(page.locator('[data-editor-row="send-when"]')).toContainText("9:00 AM");
-  await expect(page.locator("[data-schedule-button]")).toHaveText("Queue for 1 person");
+  await expect(page.locator("[data-schedule-button]")).toHaveText("Schedule for 1 person");
   await page.locator('[data-editor-row="send-test"]').click();
   await expect(page.locator('[data-editor-row="send-test"]')).toContainText("Test sent to the test inbox");
   const drawer = async () => { if (!(await page.locator("[data-send-panel=send]").count())) await page.locator("[data-next]").click(); await expect(page.locator("[data-send-panel=send]")).toBeVisible(); };
@@ -121,9 +121,9 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
 
   // Schedule: the server review is confirmed in a dialog, then the email is queued, not sent.
   await page.locator("[data-schedule-button]").click();
-  const confirm = page.getByRole("alertdialog", { name: "Schedule this email?" });
+  const confirm = page.getByRole("alertdialog", { name: "Schedule for 1 person?" });
   await expect(confirm).toContainText("1 of 1 people");
-  await expect(confirm).toContainText("Sending is off");
+  await expect(confirm).toContainText("Sending is off, so nobody receives it yet.");
   await confirm.getByRole("button", { name: "Schedule" }).click();
   await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
   await expect(page.locator('[data-scheduled="time"]')).toHaveText("9:00 AM");

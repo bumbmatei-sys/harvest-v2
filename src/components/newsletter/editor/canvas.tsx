@@ -2,7 +2,7 @@
  *  shows the one small toolbar. The sent HTML is made by `renderEmail` alone and is not touched by anything here. */
 "use client";
 import dynamic from "next/dynamic";
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
@@ -25,6 +25,10 @@ const InlineText = dynamic(() => import("@/components/newsletter/editor/inline-t
 
 export const COVER = "cover";
 const Merge = createContext<(value: string) => string>((value) => value);
+type TagNames = Record<"firstName" | "ministryName", string>;
+const Tags = createContext<TagNames>({ firstName: "firstName", ministryName: "ministryName" });
+const named = (value: string, names: TagNames) => value.replace(/\{\{(firstName|ministryName)\}\}/g, (_, key: keyof TagNames) => `[${names[key]}]`);
+const coded = (value: string, names: TagNames) => (Object.keys(names) as (keyof TagNames)[]).reduce((text, key) => text.split(`[${names[key]}]`).join(`{{${key}}}`), value);
 /** The same text with `{{…}}` filled in, for a part that is only being read. */
 function merged(doc: RichDoc, merge: (value: string) => string): RichDoc {
   return JSON.parse(JSON.stringify(doc), (key, value) => key === "text" && typeof value === "string" ? merge(value) : value) as RichDoc;
@@ -33,10 +37,15 @@ type Patch = (id: string, patch: Record<string, unknown>, key?: string) => void;
 
 /** One line or a few, typed straight into the email; the box grows with what is typed. */
 function Field({ value, onChange, label, className, max }: { value: string; onChange: (value: string) => void; label: string; className?: string; max: number }) {
-  // Away from the cursor it reads as the reader gets it; while typing, the merge tags show as they are.
-  const [editing, setEditing] = useState(false), merge = useContext(Merge);
-  return <textarea rows={1} aria-label={label} placeholder={label} maxLength={max} value={editing ? value : merge(value)} onChange={(event) => onChange(event.target.value)}
+  // Away from the cursor it reads as the reader gets it; while typing, a merge tag shows as its name in brackets, never as code.
+  const [editing, setEditing] = useState(false), merge = useContext(Merge), names = useContext(Tags);
+  return <textarea rows={1} aria-label={label} placeholder={label} maxLength={max} value={editing ? named(value, names) : merge(value)} onChange={(event) => onChange(coded(event.target.value, names))}
     onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}
+    onKeyDown={(event) => {
+      // Backspace right after a name takes the whole tag.
+      const box = event.currentTarget, before = box.value.slice(0, box.selectionStart), token = Object.values(names).map((name) => `[${name}]`).find((name) => before.endsWith(name));
+      if (event.key === "Backspace" && token && box.selectionStart === box.selectionEnd) { event.preventDefault(); onChange(coded(before.slice(0, -token.length) + box.value.slice(box.selectionStart), names)); }
+    }}
     className={cn("block min-h-6 w-full min-w-16 resize-none overflow-hidden border-0 bg-transparent p-0 text-inherit outline-none [field-sizing:content] placeholder:text-current placeholder:opacity-40 focus-visible:ring-0", className)} />;
 }
 
@@ -48,20 +57,25 @@ function Picture({ tenantId, url, fileId, alt, empty, onTap, className }: { tena
 }
 
 /** One part in the list, which can be dragged by the grip in its toolbar. */
-function Part({ id, gripLabel, hold, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; gripLabel: string; /** The whole part is the handle, after a long press. */ hold: boolean; children: (grip: ReactNode) => ReactNode }) {
+function Part({ id, gripLabel, hold, chosen, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; gripLabel: string; /** The whole part is the handle, after a long press. */ hold: boolean; chosen: boolean; children: (grip: ReactNode, below: boolean) => ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  // No room above: the first part of the email (the card cuts off what stands over it) or one right under the screen's header.
+  const [below, setBelow] = useState(false), node = useRef<HTMLLIElement | null>(null);
+  useLayoutEffect(() => { if (chosen && node.current) setBelow(node.current.offsetTop < 56 || node.current.getBoundingClientRect().top < 140); }, [chosen]);
+  const ref = useCallback((element: HTMLLIElement | null) => { node.current = element; setNodeRef(element); }, [setNodeRef]);
   const grip = <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={gripLabel}
     className="grid size-11 touch-none place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>;
-  return <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} {...(hold ? { onTouchStart: listeners?.onTouchStart as React.TouchEventHandler<HTMLLIElement> } : {})} {...props}>{children(grip)}</li>;
+  return <li ref={ref} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} {...(hold ? { onTouchStart: listeners?.onTouchStart as React.TouchEventHandler<HTMLLIElement> } : {})} {...props}>{children(grip, below)}</li>;
 }
 
-export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onOpenPart, onPicture, onReorder, disabled, grip }: {
+export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onOpenPart, onPicture, onReorder, disabled, grip, toolsHidden }: {
   tenantId: string; doc: EmailDocument; firstName: string; ministryName: string; selected: string | null; onSelect: (id: string | null) => void; onPatch: Patch;
   onRemove: (id: string) => void; /** Dragging by the grip. */ onReorder: (from: number, to: number) => void; /** The "T" button: every field of the part, moving and copying. */ onOpenPart: (id: string) => void; onPicture: (id: string) => void;
-  disabled?: boolean; /** Computer only: the drag handle for the chosen part. */ grip?: boolean;
+  disabled?: boolean; /** A pop-up is open over the email. */ toolsHidden?: boolean; /** Computer only: the drag handle for the chosen part. */ grip?: boolean;
 }) {
   const t = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), rich = useTranslations("NewsletterCampaigns.fields"), rt = useTranslations("RichText");
   const [editor, setEditor] = useState<Editor | null>(null);
+  const insert = useTranslations("NewsletterCampaigns.editor"), names = useMemo(() => ({ firstName: insert("firstName"), ministryName: insert("ministryName") }), [insert]);
   const keepEditor = useCallback((next: Editor | null) => setEditor(next), []);
   const brand = { ...defaultBrand, ...doc.brand };
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -87,7 +101,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
         <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="mb-4" />
         {field("heading", rich("heading"), 160, "mb-2 text-[26px] leading-8 font-bold tracking-tight")}{field("text", rich("text"), 600, "mb-2 leading-7")}{button(block.buttonLabel, "buttonLabel", block.id)}</div>;
       case "text": return selected === block.id && !disabled
-        ? <InlineText value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
+        ? <InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
         : <div className="min-h-6"><RichTextView doc={merged(block.doc, merge)} /></div>;
       case "imageText": return <div className={cn("flex flex-col gap-4 sm:flex-row", block.side === "right" && "sm:flex-row-reverse")}>
         <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="sm:w-2/5" />
@@ -109,18 +123,18 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
     }
   }
 
-  return <Merge value={merge}><div data-email-canvas="" className="relative overflow-hidden rounded-[20px] shadow-soft" style={{ fontFamily: fontStacks[brand.font], background: emailColors.white, color: emailColors.ink }} inert={disabled || undefined}>
+  return <Tags value={names}><Merge value={merge}><div data-email-canvas="" className="relative overflow-hidden rounded-[20px] shadow-soft" style={{ fontFamily: fontStacks[brand.font], background: emailColors.white, color: emailColors.ink }} inert={disabled || undefined}>
     {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><Picture tenantId={tenantId} url={doc.cover.imageUrl} fileId={doc.cover.fileId} alt={doc.cover.alt} empty={t("addCover")} onTap={() => onPicture(COVER)} /></div>
       : !disabled && <button type="button" onClick={() => onPicture(COVER)} data-add-cover="" className="flex min-h-11 w-full items-center justify-center gap-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" style={{ background: tint(emailColors.ink, 0.96), color: emailColors.muted }}>
         <ImagePlus aria-hidden="true" className="size-4" />{t("addCover")}</button>}
     <DndContext id="email-parts" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}><SortableContext items={ids} strategy={verticalListSortingStrategy}>
     <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col gap-1 p-3 sm:p-4">
       {doc.blocks.map((block) => { const chosen = selected === block.id;
-        return <Part key={block.id} id={block.id} hold={!grip && !disabled} gripLabel={t("drag", { label: types(block.type) })} data-block-type={block.type} data-chosen={chosen || undefined} aria-label={types(block.type)}
+        return <Part key={block.id} id={block.id} hold={!grip && !disabled} chosen={chosen} gripLabel={t("drag", { label: types(block.type) })} data-block-type={block.type} data-chosen={chosen || undefined} aria-label={types(block.type)}
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative rounded-xl border-2 border-transparent px-2 py-1.5", chosen && "border-[var(--hv-blue)]")}>
-          {(handle) => <>{chosen && !disabled && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""
-            className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg lg:absolute lg:-top-12 lg:bottom-auto lg:z-10">
+          {(handle, below) => <>{chosen && !disabled && !toolsHidden && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""
+            className={cn("absolute left-1/2 z-30 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg", below ? "top-full mt-1" : "bottom-full mb-1")}>
             {block.type === "text" && <TextTools editor={editor} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />}
             <Tool label={t("options", { label: types(block.type) })} onClick={() => onOpenPart(block.id)}><Type aria-hidden="true" /></Tool>
             {grip && handle}
@@ -132,7 +146,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
     </SortableContext></DndContext>
     <div className="border-t px-6 py-4 text-center text-xs" style={{ color: emailColors.muted, borderColor: tint(emailColors.ink, 0.88) }}>
       <p className="whitespace-pre-line">{brand.address.trim() || t("noAddress")}</p><p className="underline">{t("unsubscribe")}</p></div>
-  </div></Merge>;
+  </div></Merge></Tags>;
 }
 
 function Tool({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
