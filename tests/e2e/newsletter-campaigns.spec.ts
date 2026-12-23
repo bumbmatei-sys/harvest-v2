@@ -168,7 +168,7 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
   await expect(page.getByRole("link", { name: "Weekly update" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Search campaigns" }).fill("zzz");
-  await expect(page.getByText("No campaigns match your search.")).toBeVisible();
+  await expect(page.getByText("No campaigns match your search")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search campaigns" }).fill("weekly");
   await page.getByLabel("Sort").selectOption("status");
   await page.goto(editorUrl);

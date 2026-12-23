@@ -20,7 +20,7 @@ import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import type { DocContent } from "@/lib/docs";
 import type { RichDoc } from "@/lib/rich-text";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
-import { fileSize, maxLessonAttachments, maxScripture, newLesson, validOutline, type CatalogFile, type CatalogForm, type CourseStructure, type LabelsForm, type LessonForm } from "@/lib/catalog";
+import { fileSizeFormat, maxLessonAttachments, maxScripture, newLesson, validOutline, type CatalogFile, type CatalogForm, type CourseStructure, type LabelsForm, type LessonForm } from "@/lib/catalog";
 import { phoneFormDialog } from "@/lib/phone-form";
 import {
   addLesson, addLevel, addSection, canMoveLesson, canMoveSection, canRemoveSection, labelKinds, labelLimit, maxCourseLessons, maxLevels, maxSections,
@@ -69,7 +69,7 @@ function LessonFiles({ lesson, number, word, context, patch, disabled }: { lesso
   const t = useTranslations("Catalog.attachments"), format = useFormatter(), [open, setOpen] = useState(false);
   const byId = new Map(context.files.map((file) => [file.id, file]));
   const chosen = lesson.attachmentFileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file));
-  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return format.number(value, { style: "unit", unit, unitDisplay: "short" }); };
+  const size = (file: CatalogFile) => format.number(...fileSizeFormat(file.size));
   const set = (next: string[]) => patch(lesson.key, { attachmentFileIds: next });
   return <div className="space-y-2" data-lesson-files="">
     <div className="flex flex-wrap items-center justify-between gap-2">

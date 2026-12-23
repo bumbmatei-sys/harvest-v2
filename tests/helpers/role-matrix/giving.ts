@@ -149,6 +149,8 @@ export const givingCases = areaCases<Records>("", [
     },
   },
   { path: "/giving/ledger/export", method: "GET", ...finance, prepare: own, verify: showsLocal },
+  { path: "/giving/gifts/export", method: "GET", ...finance, prepare: own, verify: showsLocal },
+  { path: "/giving/donor-year-export", method: "GET", ...finance, prepare: (fixture, records) => ({ ...own(fixture, records), query: new URLSearchParams({ year: "2026" }) }), verify: showsLocal },
   {
     path: "/giving/ledger/expenses", method: "POST", ...finance, tables: [ministryExpenses],
     prepare: () => ({ body: expense }),

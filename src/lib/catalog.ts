@@ -145,6 +145,11 @@ export const stepOfCheck = (id: CheckId): EditorStepId => (id === "title" || id 
 
 /** A short file size: "45 B", "3 KB", "1.2 MB". The symbols are the same in every language; the number is formatted by the caller. */
 export const sizeSymbol = { byte: "B", kilobyte: "KB", megabyte: "MB" } as const;
+/** `format.number(...fileSizeFormat(size))`: short units, and bytes in full so they read "650 bytes". */
+export function fileSizeFormat(size: number): [number, { style: "unit"; unit: string; unitDisplay: "long" | "short" }] {
+  const { value, unit } = fileSize(size);
+  return [value, { style: "unit", unit, unitDisplay: unit === "byte" ? "long" : "short" }];
+}
 /** A file size as a number and an Intl unit, for `format.number(value, { style: "unit", unit })`. */
 export function fileSize(size: number): { value: number; unit: "byte" | "kilobyte" | "megabyte" } {
   if (size < 1024) return { value: size, unit: "byte" };

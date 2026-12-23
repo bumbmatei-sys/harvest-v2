@@ -2160,6 +2160,8 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 
 No new kit item. A lesson's text uses the Docs writing surface (`components/catalog/lesson-text-editor.tsx` around `DocEditorSurface`), its video preview the learner's
 `LessonVideoPlayer`; "Add video lesson" and "Add text lesson" are the shared `Button`. The server checks the text with the Docs rules (`sanitizeDocContent`).
+**Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.
+
 ## Picture upload in the image picker (U05, 23 December 2026)
 
 No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.

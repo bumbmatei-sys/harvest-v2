@@ -13,7 +13,7 @@ import { emitCrmEvent } from "./crm-events";
  * Contact-related actions stay in the contact.* namespace and target the contact,
  * so the erasure definer unlinks them together with the rest of that person's history.
  */
-export const crmActions = ["contact.create", "contact.update", "contact.consent_record", "contact.company_link", "contact.company_link_update", "contact.company_unlink", "company.create", "company.update", "contact.merge"] as const;
+export const crmActions = ["contact.create", "contact.update", "contact.consent_record", "contact.company_link", "contact.company_link_update", "contact.company_unlink", "company.create", "company.update", "contact.merge", "contact.kinds_update"] as const;
 /** Ledger actions the unified timeline also shows (CRM-04 deals, CRM-05 tasks). Note text comes from the notes table. */
 export const timelineActions = [...crmActions, "opportunity.create", "opportunity.update", "opportunity.move", "opportunity.archive", "opportunity.restore",
   "task.create", "task.update", "task.complete", "task.reopen", "task.reassign", "task.archive", "task.restore",
@@ -22,7 +22,7 @@ export const timelineActions = [...crmActions, "opportunity.create", "opportunit
   // CRM-07: an association event (Zernio, form or touchpoint); its content comes from crm_associations.
   "association.record"] as const;
 export type CrmAction = typeof crmActions[number];
-export type ActivityMetadata = { companyId?: string; fields?: string };
+export type ActivityMetadata = { companyId?: string; fields?: string; added?: string; removed?: string };
 
 /**
  * Writes the ledger row and, in the same transaction, the matching CRM-08 lifecycle event. The
@@ -50,7 +50,7 @@ export async function recordActivity(tx: Transaction, event: { tenantId: string;
 
 export type ActivityItem = {
   id: string; action: CrmAction; createdAt: Date; actor: { id: string | null; name: string | null; isMember: boolean };
-  fields: string[]; channel?: string; status?: string;
+  fields: string[]; channel?: string; status?: string; added?: string[]; removed?: string[];
   company?: { id: string; name: string } | null; contact?: { id: string; name: string } | null;
 };
 const ACTIVITY_LIMIT = 50;
@@ -72,6 +72,7 @@ async function shape(tx: Transaction, tenantId: string, rows: (typeof auditLogs.
       actor: { id: row.actorId, name: actor?.name ?? null, isMember: !!actor },
       fields: row.metadata.fields ? row.metadata.fields.split(",").filter(Boolean) : [],
       channel: row.metadata.channel, status: row.metadata.status,
+      ...(row.action === "contact.kinds_update" ? { added: row.metadata.added?.split(",").filter(Boolean) ?? [], removed: row.metadata.removed?.split(",").filter(Boolean) ?? [] } : {}),
       company: companyId ? companyRows.find((item) => item.id === companyId) ?? null : undefined,
       contact: row.action.startsWith("contact.") && row.targetId ? contactRows.find((item) => item.id === row.targetId) ?? null : undefined,
     };

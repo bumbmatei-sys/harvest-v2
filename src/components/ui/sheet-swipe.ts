@@ -115,6 +115,8 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
       const covered = Math.round(window.innerHeight - viewport.height - viewport.offsetTop);
       node.style.bottom = covered > 80 ? `${covered}px` : "";
       node.style.maxHeight = covered > 80 ? `${Math.round(viewport.height - 8)}px` : "";
+      // The height the sheet keeps while open gives way too: a minimum would beat the cap and push its top off the screen.
+      if (covered > 80) node.style.setProperty("--sheet-room", node.style.maxHeight); else node.style.removeProperty("--sheet-room");
     };
     viewport?.addEventListener("resize", keyboard);
     viewport?.addEventListener("scroll", keyboard);

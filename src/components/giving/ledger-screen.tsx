@@ -1,12 +1,13 @@
 /** Derived from Shadcn UI Kit item tables16 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the transaction table's layout (entry with a muted reference line, category badge, date, signed amount on the right, an edit action) on Harvest's DataTable, without TanStack Table. Local changes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
-import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -51,7 +52,7 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
   const api = `/api/workspaces/${tenantId}/giving/ledger`;
   const [filters, setFilters] = useState<LedgerFilters>({});
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
-  const [query, setQuery] = useState(""), [currency, setCurrency] = useState<string | null>(null);
+  const [query, setQuery] = useRemembered<string>("search", ""), [currency, setCurrency] = useState<string | null>(null);
   const [open, setOpen] = useState<LedgerEntry | null>(null), [editing, setEditing] = useState<LedgerEntry | null>(null), [voiding, setVoiding] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [unfolded, setUnfolded] = useState(true);
   const seq = useRef(0), search = useRef("");
@@ -149,7 +150,7 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
 
   const empty = filtered
     ? <EmptyState icon={Search} title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={() => { setQuery(""); apply({}); }}>{t("resetFilters")}</Button>} />
-    : <EmptyState icon={Wallet} title={t("empty")} size="compact" action={addButton} />;
+    : <EmptyState illustration="emptyGiving" title={t("empty")} action={addButton} />;
   const failed = <Alert variant="destructive" role="alert"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-2">{t("loadFailed")}
     <Button type="button" variant="outline" size="sm" onClick={() => void load(filters)}>{t("retry")}</Button></AlertDescription></Alert>;
   const loadMore = page.entries.length < page.count

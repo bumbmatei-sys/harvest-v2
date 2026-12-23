@@ -1,3 +1,4 @@
+import { PersonalAccount } from "@/components/account/personal-account";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { FreeMemberShell } from "@/components/shell/free-member-shell";
 import type { FreeRailId } from "@/lib/navigation";
@@ -32,5 +33,5 @@ export function DiscoverFrame({ signedIn, tab, brand, phoneHeader, pageHeader, h
   // Serving is in the sidebar only for a person with a shift now or ahead. The page does not wait for that answer: the sidebar takes it when it comes.
   const listsServing = !signedIn || !freeCatalogEnabled() ? Promise.resolve(false)
     : serves ?? optionalSession().then((session) => session ? hasServing(session.user.id) : false).catch(() => false);
-  return signedIn ? <FreeMemberShell tab={tab} gates={personalAppGates()} serves={listsServing}>{frame}</FreeMemberShell> : frame;
+  return signedIn ? <PersonalAccount><FreeMemberShell tab={tab} gates={personalAppGates()} serves={listsServing}>{frame}</FreeMemberShell></PersonalAccount> : frame;
 }

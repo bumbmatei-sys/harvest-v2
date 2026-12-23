@@ -1,8 +1,9 @@
 "use client";
-import { createContext, useContext, useRef, useTransition } from "react";
+import { createContext, useContext, useEffect, useRef, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { stateToParams, type ViewState } from "@/lib/crm-fields";
+import { rememberQuery } from "@/lib/remembered-view";
 
 type ListContextValue = {
   state: ViewState; viewId: string | null; pending: boolean;
@@ -18,6 +19,7 @@ export function ListState({ state, viewId, children }: { state: ViewState; viewI
   // While a navigation is in flight, build on the state it is heading to (CRM-02 fix):
   // a quick second change must not resurrect filters from the state still on screen.
   const inFlight = useRef<{ state: ViewState; view: string | null } | null>(null);
+  useEffect(() => { try { rememberQuery(window.sessionStorage, pathname, window.location.search); } catch { /* storage is a convenience only */ } });
   function navigate(next: Partial<ViewState>, options: { view?: string | null; page?: number } = {}) {
     const base = pending && inFlight.current ? inFlight.current : { state, view: viewId };
     const merged = { ...base.state, ...next }, view = options.view === undefined ? base.view : options.view;

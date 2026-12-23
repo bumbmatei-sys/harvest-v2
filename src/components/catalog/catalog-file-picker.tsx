@@ -2,7 +2,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, FileText, Paperclip, Plus, Trash2, Upload } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ArrowDown, ArrowUp, Ellipsis, FileText, Paperclip, Plus, Trash2, Upload } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -13,7 +14,7 @@ import { useRequest } from "@/hooks/use-request";
 import { FILE_MIME_TYPES, MAX_FILE_SIZE, uploadInput } from "@/lib/files";
 import { PutError, putFile } from "@/lib/put-file";
 import { withoutHiddenData } from "@/lib/public-picture";
-import { fileSize, maxFiles, move, type CatalogFile } from "@/lib/catalog";
+import { fileSizeFormat, maxFiles, move, type CatalogFile } from "@/lib/catalog";
 import type { StatusTone } from "@/lib/status-tone";
 
 const statusTone: Record<CatalogFile["status"], StatusTone> = { ready: "success", pending: "pending", uploaded: "pending", quarantined: "danger" };
@@ -67,7 +68,7 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
   const base = `/api/workspaces/${tenantId}/files`, byId = new Map(files.map((file) => [file.id, file]));
   const chosen = value.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file));
   const available = files.filter((file) => file.visibility === "private" && (FILE_MIME_TYPES as readonly string[]).includes(file.mime) && !value.includes(file.id));
-  const size = (file: CatalogFile) => { const { value: amount, unit } = fileSize(file.size); return format.number(amount, { style: "unit", unit, unitDisplay: "short" }); };
+  const size = (file: CatalogFile) => format.number(...fileSizeFormat(file.size));
   const heading = chosenLabel ?? t("chosen");
 
   async function refresh() {
@@ -94,11 +95,19 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
       {chosen.length === 0
         ? <EmptyState icon={Paperclip} title={t("noneChosen")} size="compact" solid />
         : <ol aria-label={heading} className="divide-y rounded-lg border bg-card">
-          {chosen.map((file, index) => <li key={file.id} className="flex flex-wrap items-center gap-3 p-3">
+          {chosen.map((file, index) => <li key={file.id} className="flex items-center gap-3 p-3 sm:flex-wrap">
             <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{file.name}</span><span className="block text-xs text-muted-foreground">{size(file)}</span></span>
-            <StatusBadge tone={statusTone[file.status]} label={t(`status.${file.status}`)} dot />
-            <span className="flex items-center gap-1">
+            {/* The name has its own line with the size and state under it; on phones the actions are in one menu. */}
+            <span className="min-w-0 flex-1"><span className="block font-medium break-words sm:truncate">{file.name}</span><span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="whitespace-nowrap">{size(file)}</span><StatusBadge tone={statusTone[file.status]} label={t(`status.${file.status}`)} dot /></span></span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="size-11 shrink-0 sm:hidden" disabled={disabled} aria-label={t("actions", { name: file.name })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem className="min-h-11" disabled={index === 0} onSelect={() => onChange(move(value, index, index - 1))}><ArrowUp aria-hidden="true" />{t("moveUpShort")}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" disabled={index === chosen.length - 1} onSelect={() => onChange(move(value, index, index + 1))}><ArrowDown aria-hidden="true" />{t("moveDownShort")}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onChange(value.filter((id) => id !== file.id))}><Trash2 aria-hidden="true" />{t("removeShort")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <span className="flex items-center gap-1 max-sm:hidden">
               <Button type="button" variant="outline" size="icon" className="size-11" disabled={disabled || index === 0} aria-label={t("moveUp", { name: file.name })} onClick={() => onChange(move(value, index, index - 1))}><ArrowUp aria-hidden="true" /></Button>
               <Button type="button" variant="outline" size="icon" className="size-11" disabled={disabled || index === chosen.length - 1} aria-label={t("moveDown", { name: file.name })} onClick={() => onChange(move(value, index, index + 1))}><ArrowDown aria-hidden="true" /></Button>
               <Button type="button" variant="outline" size="icon" className="size-11" disabled={disabled} aria-label={t("remove", { name: file.name })} onClick={() => onChange(value.filter((id) => id !== file.id))}><Trash2 aria-hidden="true" /></Button>
@@ -120,7 +129,7 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
         : <ul aria-label={t("library")} className="divide-y rounded-lg border bg-card">
           {available.map((file) => <li key={file.id} className="flex flex-wrap items-center gap-3 p-3">
             <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{file.name}</span><span className="block text-xs text-muted-foreground">{size(file)}</span></span>
+            <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]"><span className="block font-medium break-words sm:truncate">{file.name}</span><span className="block text-xs whitespace-nowrap text-muted-foreground">{size(file)}</span></span>
             <StatusBadge tone={statusTone[file.status]} label={t(`status.${file.status}`)} dot />
             <Button type="button" variant="outline" className="min-h-11" disabled={value.length >= limit || file.status === "quarantined"} aria-label={t("add", { name: file.name })} onClick={() => onChange([...value, file.id])}><Plus aria-hidden="true" />{t("addShort")}</Button>
           </li>)}

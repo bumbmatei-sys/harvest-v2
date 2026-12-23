@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import { Toolbar as ToolbarPrimitive } from "radix-ui";
-import { IndentDecrease, IndentIncrease, Plus, X, AlignCenter, Ellipsis, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Code2, Columns2, Highlighter, Italic, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered, Minus, Palette, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2, Unlink } from "lucide-react";
+import { IndentDecrease, IndentIncrease, Plus, X, AlignCenter, Ellipsis, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Code2, Columns2, Highlighter, Image as ImageIcon, Italic, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered, Minus, Palette, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,8 @@ function Tool({ label, shortcut, children }: { label: string; shortcut?: string;
   return <Tooltip><TooltipTrigger asChild><ToolbarPrimitive.Button asChild>{children as React.ReactElement}</ToolbarPrimitive.Button></TooltipTrigger>
     <TooltipContent>{label}{shortcut ? <span className="ms-2 text-muted-foreground">{shortcut}</span> : null}</TooltipContent></Tooltip>;
 }
+/** Pressed in the toolbar: the selection fill and ring of the page pills, clear on the card in light and dark. */
+const pressedLook = "aria-pressed:bg-control-selected aria-pressed:text-control-foreground aria-pressed:shadow-[inset_0_0_0_1px_var(--control-ring)]";
 const Sep = () => <ToolbarPrimitive.Separator className="mx-1 h-6 w-px shrink-0 bg-border" />;
 
 /**
@@ -40,7 +42,8 @@ export type ToolbarExtra = { label: string; icon: typeof Bold; onSelect: () => v
  * `keyboard`: the phone row docked above the on-screen keyboard (founder's reference): Insert (+), text style, bold, italic, indent and outdent, undo, redo and
  * Close (hides the keyboard). The same commands, Toggle and DropdownMenu as the full bar; 44px targets; one row that scrolls sideways if it must.
  */
-export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose, basic = false, short = false, linkHref = safeDocHref }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void;
+export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose, onPicture, basic = false, short = false, linkHref = safeDocHref }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void;
+  /** The keyboard row's picture button, where the host can take one. */ onPicture?: () => void;
   /** Which addresses a link may have. */ linkHref?: (value: unknown) => string | null;
   /** The keyboard row without scrolling: indent, outdent, undo and redo sit in the list menu, and Close reads Done. */ short?: boolean;
   /** Only the formatting plain Markdown keeps (personal notes): no colours, alignment, toggle lists, tables or columns. */ basic?: boolean }) {
@@ -55,16 +58,25 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
   }) });
   const [href, setHref] = useState(""), [linkOpen, setLinkOpen] = useState(false), [refused, setRefused] = useState(false);
   const run = () => editor.chain().focus();
+  /** A list or quote on an empty line keeps the marks chosen for what is typed next (Bold, then a list, stays bold). */
+  const block = (command: (chain: ReturnType<typeof run>) => ReturnType<typeof run>) => {
+    const { empty, $from } = editor.state.selection, marks = editor.state.storedMarks ?? (empty ? $from.marks() : null);
+    command(run()).run();
+    // Set afterwards: transactions appended to the command's own would drop them again.
+    if (empty && marks) editor.view.dispatch(editor.state.tr.setStoredMarks(marks));
+  };
   const AlignIcon = aligns.find((a) => a.id === s.align)?.icon ?? AlignLeft;
   function applyLink() {
     // An address with its own scheme is taken as typed; a bare one gets https.
     const typed = href.trim(), safe = linkHref(typed) ?? (/^[a-z][a-z0-9+.-]*:/i.test(typed) ? null : linkHref(`https://${typed}`));
     if (!safe) { setRefused(true); return; }
-    run().extendMarkRange("link").setLink({ href: safe }).run();
+    // With nothing selected and no link under the cursor, the address itself becomes the linked text.
+    if (editor.state.selection.empty && !editor.isActive("link")) run().insertContent({ type: "text", text: typed, marks: [{ type: "link", attrs: { href: safe } }] }).run();
+    else run().extendMarkRange("link").setLink({ href: safe }).run();
     setLinkOpen(false); setHref("");
   }
   const toggle = (label: string, pressed: boolean, Icon: typeof Bold, action: () => void, shortcut?: string) =>
-    <Tool label={label} shortcut={shortcut}><Toggle size="sm" pressed={pressed} onPressedChange={action} aria-label={label}><Icon aria-hidden="true" /></Toggle></Tool>;
+    <Tool label={label} shortcut={shortcut}><Toggle size="sm" className={pressedLook} pressed={pressed} onPressedChange={action} aria-label={label}><Icon aria-hidden="true" /></Toggle></Tool>;
   const button = (label: string, Icon: typeof Bold, action: () => void, disabled = false, shortcut?: string) =>
     <Tool label={label} shortcut={shortcut}><Button type="button" variant="ghost" size="icon" className={target} aria-label={label} disabled={disabled} onClick={action}><Icon aria-hidden="true" /></Button></Tool>;
   const check = (label: string, checked: boolean, Icon: typeof Bold, action: () => void) =>
@@ -84,6 +96,14 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
           <DropdownMenuItem className="min-h-11" aria-current={s.level === 0 || undefined} onSelect={() => run().setParagraph().run()}>{t("normal")}</DropdownMenuItem>
           {[1, 2, 3, 4].map((l) => <DropdownMenuItem key={l} className="min-h-11" aria-current={s.level === l || undefined} onSelect={() => run().setHeading({ level: l as 1 }).run()}>{t(`h${l}` as "h1")}</DropdownMenuItem>)}
         </DropdownMenuContent></DropdownMenu>;
+  /** Link or unlink, the same control in both rows. */
+  const link = s.link
+    ? <Tool label={t("unlink")}><Toggle size="sm" className={cn(target, pressedLook)} pressed aria-label={t("unlink")} onPressedChange={() => run().unsetLink().run()}><Unlink aria-hidden="true" /></Toggle></Tool>
+    : <Popover open={linkOpen} onOpenChange={setLinkOpen}><Tool label={t("link")} shortcut="Ctrl+K"><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("link")}><LinkIcon aria-hidden="true" /></Button></PopoverTrigger></Tool>
+      <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] space-y-2" collisionPadding={16} data-docs-link="" onCloseAutoFocus={(e) => { e.preventDefault(); editor.commands.focus(); }}>
+        <Input className="min-h-11" value={href} placeholder={t("linkPlaceholder")} aria-label={t("linkAddress")} onChange={(e) => { setRefused(false); setHref(e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyLink(); } }} />
+        {refused && <p role="alert" className="text-xs text-destructive">{t("linkRefused")}</p>}
+        <Button type="button" className="min-h-11 w-full" disabled={!href.trim()} onClick={applyLink}>{t("addLink")}</Button></PopoverContent></Popover>;
   const keep = (e: React.MouseEvent<HTMLElement>) => { if (e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).closest("input")) e.preventDefault(); };
   if (variant === "keyboard") {
     const item = s.task ? "taskItem" : "listItem";
@@ -97,7 +117,7 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
             {[1, 2, 3].map((l) => <DropdownMenuItem key={l} className="min-h-11" onSelect={() => run().setHeading({ level: l as 1 }).run()}>{t(`h${l}` as "h1")}</DropdownMenuItem>)}
           </DropdownMenuContent></DropdownMenu> : textStyle}
         {([["bold", s.bold, Bold, () => run().toggleBold().run()], ["italic", s.italic, Italic, () => run().toggleItalic().run()]] as const).map(([mark, pressed, Icon, action]) =>
-          <Tool key={mark} label={t(mark)}><Toggle size="sm" className={target} pressed={pressed} onPressedChange={action} aria-label={t(mark)}><Icon aria-hidden="true" /></Toggle></Tool>)}
+          <Tool key={mark} label={t(mark)}><Toggle size="sm" className={cn(target, pressedLook)} pressed={pressed} onPressedChange={action} aria-label={t(mark)}><Icon aria-hidden="true" /></Toggle></Tool>)}
         {short ? <>
           <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("lists")}><List aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
@@ -111,6 +131,11 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
           <span className="ms-auto" />
           <Button type="button" variant="ghost" className="h-11 px-2 font-semibold text-primary" onClick={() => { editor.commands.blur(); onClose?.(); }}>{t("done")}</Button>
         </> : <>
+        {link}
+        {([["bulletList", s.bullet, List, () => block((chain) => chain.toggleBulletList())], ["numberedList", s.ordered, ListOrdered, () => block((chain) => chain.toggleOrderedList())],
+          ["checklist", s.task, ListChecks, () => block((chain) => chain.toggleTaskList())], ["quote", s.quote, Quote, () => block((chain) => chain.toggleBlockquote())]] as const).map(([block, pressed, Icon, action]) =>
+          <Tool key={block} label={t(block)}><Toggle size="sm" className={cn(target, pressedLook)} pressed={pressed} onPressedChange={action} aria-label={t(block)}><Icon aria-hidden="true" /></Toggle></Tool>)}
+        {onPicture && button(t("picture"), ImageIcon, onPicture)}
         {button(t("indent"), IndentIncrease, () => run().sinkListItem(item).run(), !s.list)}
         {button(t("outdent"), IndentDecrease, () => run().liftListItem(item).run(), !s.list)}
         <Sep />
@@ -147,22 +172,16 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
       </>}
       </div>
       <Sep />
-      {toggle(t("bulletList"), s.bullet, List, () => run().toggleBulletList().run())}
+      {toggle(t("bulletList"), s.bullet, List, () => block((chain) => chain.toggleBulletList()))}
       <div className="hidden lg:contents">
-      {toggle(t("numberedList"), s.ordered, ListOrdered, () => run().toggleOrderedList().run())}
-      {toggle(t("checklist"), s.task, ListChecks, () => run().toggleTaskList().run())}
+      {toggle(t("numberedList"), s.ordered, ListOrdered, () => block((chain) => chain.toggleOrderedList()))}
+      {toggle(t("checklist"), s.task, ListChecks, () => block((chain) => chain.toggleTaskList()))}
       {!basic && toggle(t("toggleList"), s.details, ListCollapse, () => { if (s.details) run().unsetDetails().run(); else run().setDetails().run(); })}
       </div>
       <Sep />
-      {s.link
-        ? <Tool label={t("unlink")}><Toggle size="sm" pressed aria-label={t("unlink")} onPressedChange={() => run().unsetLink().run()}><Unlink aria-hidden="true" /></Toggle></Tool>
-        : <Popover open={linkOpen} onOpenChange={setLinkOpen}><Tool label={t("link")} shortcut="Ctrl+K"><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("link")}><LinkIcon aria-hidden="true" /></Button></PopoverTrigger></Tool>
-          <PopoverContent className="w-80 space-y-2" onCloseAutoFocus={(e) => { e.preventDefault(); editor.commands.focus(); }}>
-            <Input className="min-h-11" value={href} placeholder={t("linkPlaceholder")} aria-label={t("linkAddress")} onChange={(e) => { setRefused(false); setHref(e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyLink(); } }} />
-            {refused && <p role="alert" className="text-xs text-destructive">{t("linkRefused")}</p>}
-            <Button type="button" className="min-h-11 w-full" disabled={!href.trim()} onClick={applyLink}>{t("addLink")}</Button></PopoverContent></Popover>}
+      {link}
       <div className="hidden lg:contents">
-      {toggle(t("quote"), s.quote, Quote, () => run().toggleBlockquote().run())}
+      {toggle(t("quote"), s.quote, Quote, () => block((chain) => chain.toggleBlockquote()))}
       {toggle(t("codeBlock"), s.codeBlock, Code2, () => run().toggleCodeBlock().run())}
       {button(t("divider"), Minus, () => run().setHorizontalRule().run())}
       {!basic && <>
@@ -191,10 +210,10 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
           <DropdownMenuSub><DropdownMenuSubTrigger className="min-h-11 gap-2"><Highlighter aria-hidden="true" />{t("highlight")}</DropdownMenuSubTrigger><DropdownMenuSubContent className="w-48">{swatchItems("highlight")}</DropdownMenuSubContent></DropdownMenuSub>
           <DropdownMenuSub><DropdownMenuSubTrigger className="min-h-11 gap-2"><AlignIcon aria-hidden="true" />{t("alignment")}</DropdownMenuSubTrigger><DropdownMenuSubContent>{aligns.map((a) => <DropdownMenuItem key={a.id} className="min-h-11 gap-2" aria-current={s.align === a.id || undefined} onSelect={() => run().setTextAlign(a.id).run()}><a.icon aria-hidden="true" />{t(`align-${a.id}` as "align-left")}</DropdownMenuItem>)}</DropdownMenuSubContent></DropdownMenuSub>
           <DropdownMenuSeparator />
-          {check(t("numberedList"), s.ordered, ListOrdered, () => run().toggleOrderedList().run())}
-          {check(t("checklist"), s.task, ListChecks, () => run().toggleTaskList().run())}
+          {check(t("numberedList"), s.ordered, ListOrdered, () => block((chain) => chain.toggleOrderedList()))}
+          {check(t("checklist"), s.task, ListChecks, () => block((chain) => chain.toggleTaskList()))}
           {check(t("toggleList"), s.details, ListCollapse, () => { if (s.details) run().unsetDetails().run(); else run().setDetails().run(); })}
-          {check(t("quote"), s.quote, Quote, () => run().toggleBlockquote().run())}
+          {check(t("quote"), s.quote, Quote, () => block((chain) => chain.toggleBlockquote()))}
           {check(t("codeBlock"), s.codeBlock, Code2, () => run().toggleCodeBlock().run())}
           <DropdownMenuSeparator />
           <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().setHorizontalRule().run()}><Minus aria-hidden="true" />{t("divider")}</DropdownMenuItem>

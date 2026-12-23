@@ -264,7 +264,9 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
     else await page.getByRole("button", { name: /^(Step \d+ )?Access/ }).first().click();
   };
   await openAccess();
-  await expect(page.locator("[data-access-stats]")).toContainText("Communities chosen");
+  // No community is chosen yet, so there are no figures to show.
+  await expect(page.locator("[data-access-summary]")).toBeVisible();
+  await expect(page.locator("[data-access-stats]")).toHaveCount(0);
   await page.getByRole("button", { name: "Change" }).click();
   const dialog = page.getByRole("dialog", { name: "Who can open this" });
   await dialog.getByRole("combobox", { name: "Who can open it" }).click();
@@ -274,6 +276,7 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   await expect.poll(async () => ((await (await page.request.get(`${api}/catalog/${withCover.id}`)).json()).communityIds as string[])).toEqual([community.id]);
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(page.locator("[data-access-summary]")).toContainText("Community members");
+  await expect(page.locator("[data-access-stats]")).toContainText("Communities chosen");
   await expect(page.locator("[data-access-stats]")).toContainText("Memberships with access");
   await expect.poll(async () => (await (await page.request.get(`${api}/catalog/${withCover.id}`)).json()).publicationVisibility).toBe("community");
   // Another admin changes access while this editor is open: this editor's own change must conflict, never overwrite theirs.

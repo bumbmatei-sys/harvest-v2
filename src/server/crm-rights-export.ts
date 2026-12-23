@@ -54,7 +54,7 @@ function customValues(definitions: FieldDefinition[], values: Record<string, Fie
 
 async function collect(tx: Transaction, user: string, tenant: string, contact: string, truncated: string[]) {
   const limit = CONTACT_EXPORT_LIMIT + 1;
-  const [person] = await tx.select({ name: contacts.name, notes: contacts.notes, formLabels: contacts.formLabels, createdAt: contacts.createdAt,
+  const [person] = await tx.select({ name: contacts.name, notes: contacts.notes, kinds: contacts.kinds, formLabels: contacts.formLabels, createdAt: contacts.createdAt,
     updatedAt: contacts.updatedAt }).from(contacts).where(and(eq(contacts.tenantId, tenant), eq(contacts.id, contact), isNull(contacts.erasedAt)));
   if (!person) throw notReady("contact_unavailable");
   // Contact details are sealed (HC-DEC5): they are opened only through the audited opener, which writes one counts-only

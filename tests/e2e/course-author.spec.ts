@@ -19,7 +19,8 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   const slug = `author-${randomUUID().slice(0, 8)}`;
   const made = await (await page.request.post(`/api/workspaces/${tenant}/catalog`, { headers: { origin }, data: { kind: "course", slug, title: "Foundations of faith", summary: "Four short lessons for anyone new to church.", visibility: "listed",
     lessons: [{ title: "Why we gather", body: { type: "doc", content: [{ type: "paragraph" }] }, published: true }] } })).json() as { id: string; version: number };
-  const cover = await sharp({ create: { width: 1200, height: 600, channels: 3, background: "#6c8a7b" } }).jpeg().toBuffer();
+  // A picture that reads like a photo in the pictures, not one flat colour.
+  const cover = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><defs><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#31507a"/><stop offset="1" stop-color="#e0a070"/></linearGradient></defs><rect width="1200" height="600" fill="url(#s)"/><circle cx="820" cy="300" r="90" fill="#ffe2a8"/><path d="M0 420 L260 250 L470 400 L700 270 L1200 470 V600 H0Z" fill="#33454f"/><path d="M0 500 Q300 420 640 500 T1200 480 V600 H0Z" fill="#1f2f2c"/></svg>')).jpeg().toBuffer();
   const shot = async (name: string) => {
     for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const scheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height });
