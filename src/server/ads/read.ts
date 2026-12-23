@@ -9,12 +9,11 @@ import type { AdsDeps } from "./registry";
 export async function readTree(db: Database, user: string, workspace: string, adAccountId: string | null, deps: AdsDeps) {
   return withAds(db, user, workspace, deps, async (tx, tenant) => {
     const acct = adAccountId ? recordId(adAccountId) : null;
-    const [campaigns, adSets, ads] = await Promise.all([
-      tx.select().from(adsCampaigns).where(and(eq(adsCampaigns.tenantId, tenant), acct ? eq(adsCampaigns.adAccountId, acct) : undefined)).orderBy(asc(adsCampaigns.name), asc(adsCampaigns.id)).limit(500),
-      tx.select().from(adsAdSets).where(and(eq(adsAdSets.tenantId, tenant), acct ? eq(adsAdSets.adAccountId, acct) : undefined)).orderBy(asc(adsAdSets.name), asc(adsAdSets.id)).limit(2000),
-      tx.select({ id: adsAds.id, adSetId: adsAds.adSetId, campaignId: adsAds.campaignId, name: adsAds.name, status: adsAds.status, format: adsAds.format, reviewStatus: adsAds.reviewStatus, reviewReason: adsAds.reviewReason,
-        deliveryIssue: adsAds.deliveryIssue, sourcePostRef: adsAds.sourcePostRef, version: adsAds.version }).from(adsAds).where(and(eq(adsAds.tenantId, tenant), acct ? eq(adsAds.adAccountId, acct) : undefined)).orderBy(asc(adsAds.name), asc(adsAds.id)).limit(5000),
-    ]);
+    // One transaction is one connection: its queries run one after another.
+    const campaigns = await tx.select().from(adsCampaigns).where(and(eq(adsCampaigns.tenantId, tenant), acct ? eq(adsCampaigns.adAccountId, acct) : undefined)).orderBy(asc(adsCampaigns.name), asc(adsCampaigns.id)).limit(500);
+    const adSets = await tx.select().from(adsAdSets).where(and(eq(adsAdSets.tenantId, tenant), acct ? eq(adsAdSets.adAccountId, acct) : undefined)).orderBy(asc(adsAdSets.name), asc(adsAdSets.id)).limit(2000);
+    const ads = await tx.select({ id: adsAds.id, adSetId: adsAds.adSetId, campaignId: adsAds.campaignId, name: adsAds.name, status: adsAds.status, format: adsAds.format, reviewStatus: adsAds.reviewStatus, reviewReason: adsAds.reviewReason,
+        deliveryIssue: adsAds.deliveryIssue, sourcePostRef: adsAds.sourcePostRef, version: adsAds.version }).from(adsAds).where(and(eq(adsAds.tenantId, tenant), acct ? eq(adsAds.adAccountId, acct) : undefined)).orderBy(asc(adsAds.name), asc(adsAds.id)).limit(5000);
     return { campaigns: campaigns.map(c => ({ id: c.id, adAccountId: c.adAccountId, name: c.name, goal: c.goal, status: c.status, budgetAmount: c.budgetAmount, budgetType: c.budgetType, budgetLevel: c.budgetLevel, sharedBudgetRef: c.sharedBudgetRef,
       startDate: c.startDate, endDate: c.endDate, bidding: c.bidding, specialAdCategories: c.specialAdCategories, attributionModel: c.attributionModel, version: c.version,
       adSets: adSets.filter(s => s.campaignId === c.id).map(s => ({ id: s.id, name: s.name, status: s.status, budgetAmount: s.budgetAmount, budgetType: s.budgetType, startDate: s.startDate, endDate: s.endDate, bidding: s.bidding, targeting: s.targeting,

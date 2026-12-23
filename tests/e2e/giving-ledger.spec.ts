@@ -155,8 +155,13 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   const csv = await page.request.get(href!);
   expect(csv.status()).toBe(200);
   const text = await csv.text();
-  expect(text).toContain("id,type,kind,date,category");
+  const [header, row] = text.replace(/^\uFEFF/, "").trim().split("\n").map((line) => line.trim());
+  expect(header).toBe("Date,Type,Entry,Category,Project,Fundraiser,Amount,Currency,Note,Voided");
   expect(text.trim().split("\n")).toHaveLength(2);
+  // The amount is a plain decimal with its currency beside it, and the entry is not voided (the last column is empty).
+  expect(row).toContain(",Expense,");
+  expect(row).toContain(",Rent,");
+  expect(row).toMatch(/,800\.00,USD,[^,]*,$/);
   await page.getByRole("button", { name: "Remove filter Rent" }).click();
   await page.getByRole("tab", { name: "All" }).click();
   await expect(table.getByRole("row")).toHaveCount(7);

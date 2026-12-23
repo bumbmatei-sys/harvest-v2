@@ -18,6 +18,14 @@ const picture = async (page: Page, width: number, height: number) => Buffer.from
   return canvas.toDataURL("image/png");
 }, [width, height])).split(",")[1], "base64");
 
+/** On a phone the Settings pop-up closes a level at a time: Back goes from the section to the list, then to the page. */
+async function leaveSettings(page: Page) {
+  await page.goBack();
+  await expect(page.locator("[data-settings-dialog][data-settings-view=list]")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toHaveCount(0);
+}
+
 async function shot(page: Page, name: string) {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -380,8 +388,7 @@ test("closing the Settings pop-up leaves focus in the drawer under it, and Escap
   await expect(page).toHaveURL(/settings=ministry/);
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
-  await page.goBack();
-  await expect(settings).toHaveCount(0);
+  await leaveSettings(page);
   const panel = page.locator('[data-builder-panel="details"]');
   await expect(panel).toBeVisible();
   await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
@@ -461,8 +468,7 @@ test("no Back press is wasted after a reload with a drawer open, or after Settin
   await expect(page).toHaveURL(/settings=ministry/);
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
-  await page.goBack();
-  await expect(settings).toHaveCount(0);
+  await leaveSettings(page);
   const panel = page.locator('[data-builder-panel="details"]');
   await expect(panel).toBeVisible();
   await page.goBack();
@@ -494,8 +500,7 @@ test("closing Settings never draws the editor anew: typed words stay, and a save
       const version = (await (await page.request.get(`/api/workspaces/${tenant}/profile?details=1`)).json()).version as number;
       expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version, details: { description: "Synthetic Fellowship of Words" } } })).ok()).toBe(true);
     }
-    await page.goBack();
-    await expect(settings).toHaveCount(0);
+    await leaveSettings(page);
     await page.keyboard.press("Escape");
     await builder.locator('[data-builder-section="profile"]').click();
     await page.waitForTimeout(4000);

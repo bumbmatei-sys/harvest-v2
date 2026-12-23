@@ -31,9 +31,24 @@ export type HomeGroupId = typeof homeGroupIds[number];
 /** The most apps a person can pin to Home. */
 export const maxFavorites = ministryAppIds.length;
 
+/**
+ * The person's order of the Home groups. A group missing from the saved order (one added later, or never saved) goes back to its default place,
+ * after the group that precedes it by default; an id this app no longer knows is left out.
+ */
+export function homeGroupOrder(saved: readonly string[] | null): HomeGroupId[] {
+  const order = [...new Set(saved ?? [])].filter((id): id is HomeGroupId => (homeGroupIds as readonly string[]).includes(id));
+  homeGroupIds.forEach((id, index) => {
+    if (order.includes(id)) return;
+    const before = homeGroupIds.slice(0, index).reverse().find((earlier) => order.includes(earlier));
+    order.splice(before ? order.indexOf(before) + 1 : 0, 0, id);
+  });
+  return order;
+}
+
 /** The saved layout: `null` fields keep the default (prototype order, nothing hidden, the default tiles, the ministry type's favorites, nothing collapsed). */
-export type HomeLayout = { order: HomeBlockId[] | null; hidden: HomeBlockId[]; quick: QuickActionId[] | null; favorites: MinistryAppId[] | null; collapsedGroups: HomeGroupId[] };
-export const defaultHomeLayout: HomeLayout = { order: null, hidden: [], quick: null, favorites: null, collapsedGroups: [] };
+export type HomeLayout = { order: HomeBlockId[] | null; hidden: HomeBlockId[]; quick: QuickActionId[] | null; favorites: MinistryAppId[] | null; collapsedGroups: HomeGroupId[];
+  /** The Home groups in the person's order (null = default) and the ones they hid (0318). */ groupOrder: HomeGroupId[] | null; hiddenGroups: HomeGroupId[] };
+export const defaultHomeLayout: HomeLayout = { order: null, hidden: [], quick: null, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [] };
 
 const unique = <T,>(values: readonly T[]) => new Set(values).size === values.length;
 export const homeLayoutInput = z.object({
@@ -50,7 +65,9 @@ export const favoritesInput = z.object({
   favorites: z.array(z.enum(ministryAppIds)).max(maxFavorites).refine(unique).optional(),
   // The Home saves which groups the person folded through the same route; each save keeps what it leaves out.
   collapsedGroups: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
-}).strict().refine((input) => input.favorites !== undefined || input.collapsedGroups !== undefined);
+  groupOrder: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
+  hiddenGroups: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
+}).strict().refine((input) => Object.values(input).some((value) => value !== undefined));
 
 /** Block order for this person: their saved order, with any block missing from it in its default place after the saved ones. */
 export function homeBlockOrder(layout: HomeLayout, fallback: readonly HomeBlockId[] = defaultBlockOrder): HomeBlockId[] {

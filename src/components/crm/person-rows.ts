@@ -20,19 +20,21 @@ export function personRows({ t, format, tenantId, list, sourceAccess }: {
   return list.rows.map((person) => {
     const email = person.identifiers.find((item) => item.kind === "email")?.value, phone = person.identifiers.find((item) => item.kind === "phone")?.value;
     const [primary, ...others] = person.companies;
+    const kinds = person.kinds.map((kind) => t(`kinds.${kind}`)).join(", ");
     const cells: GridRow["cells"] = {
       company: primary ? { text: primary.name, href: `${companies}/${primary.companyId}`, more: others.length, title: [primary, ...others].map((item) => item.name).join(", ") } : { text: t("noCompany"), muted: true },
       email: { text: email ?? t("notProvided"), muted: true, edit: { kind: "email", value: email ?? "", target: "builtin", field: "email", maxLength: 254 } },
       phone: { text: phone ?? t("notProvided"), muted: true, edit: { kind: "tel", value: phone ?? "", target: "builtin", field: "phone", maxLength: 40 } },
       // Tags (People list, 17 Dec 2026): the first tag, with +N for the rest; the full list is the cell's tooltip.
       tags: tagCell(t, personTags(list.definitions, person.custom)),
+      kind: { text: kinds || t("empty"), muted: !kinds },
       marketing: { text: t(`marketing.${person.marketingEmail}`), badge: person.marketingEmail },
       ...(sourceAccess ? {source: {text: person.sourceKinds?.length ? person.sourceKinds.map(kind => t(`sourceHistory.${kind}`)).join(", ") : t("sourceHistory.unknown"), muted: true}} : {}),
       created: { text: format.dateTime(person.createdAt, "date"), muted: true },
       updated: { text: format.dateTime(person.updatedAt, "date"), muted: true },
     };
     for (const field of list.definitions) cells[customFieldKey(field.key)] = customCell(t, format, tenantId, field, person.custom[field.key], list.related);
-    return { id: person.id, version: person.version, name: person.name, href: `${people}/${person.id}`, secondary: email ?? primary?.name ?? t("notProvided"), cells,
+    return { id: person.id, version: person.version, name: person.name, href: `${people}/${person.id}`, secondary: email ?? primary?.name ?? kinds, cells, kinds: person.kinds,
       // Phone row caption (founder, 4 Dec 2026): the person's first tag and primary organization ("Partner · Hope Church"); consent stays on the
       // person page. With neither, the row falls back to `secondary`.
       caption: personCaption(firstTag(list.definitions, person.custom), primary?.name) ?? undefined, starred: person.starred,

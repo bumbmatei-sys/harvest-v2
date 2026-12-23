@@ -2994,7 +2994,7 @@ export const settingsChrome = {
   },
   themed: {
     "--st-bg": "var(--surface)", "--st-card": "var(--surface-card)", "--st-hover": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",
-    "--st-line": "var(--border-default)", "--st-text": "var(--text-strong)", "--st-muted": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
+    "--st-line": "var(--border-default)", "--st-text": "var(--text-strong)", "--st-muted": "color-mix(in srgb, var(--text-strong) 74%, var(--surface-card))",
     "--st-sub": "color-mix(in srgb, var(--text-strong) 52%, var(--surface-card))", "--st-accent": "var(--brand-color)",
     "--st-tile": "color-mix(in srgb, var(--text-strong) 8%, var(--surface-card))", "--st-green": "var(--success)", "--st-red": "var(--destructive)",
     "--st-switch": "color-mix(in srgb, var(--text-strong) 30%, var(--surface-card))", "--st-thumb": "var(--primary-foreground)",

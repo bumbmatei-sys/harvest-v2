@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  crmNotifications, homeLayouts, ministryLocations, ministryProfileFields, ministryProfiles, notificationAreaPreferences,
+  crmNotifications, homeLayouts, homePins, ministryLocations, ministryProfileFields, ministryProfiles, notificationAreaPreferences,
   users, workspaceInvitations, workspaceMemberAccess, workspaceMembers, workspaceOwnershipOffers, workspaces,
 } from "@/db/schema";
+import { createContact } from "@/server/contacts";
 import { inviteMember } from "@/server/access";
 import { ownershipTransfer } from "@/server/ownership-transfer";
 import { saveMinistryProfile } from "@/server/ministry-profile";
@@ -101,6 +102,12 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     verify: (text, records, actor) => expect(JSON.parse(text)).toEqual({ published: true, version: records.profileVersion + (actor.label === "owner" ? 1 : actor.label === "admin" ? 2 : 3) }),
   },
   { path: "/search", method: "GET", ...membership, prepare: () => ({ query: new URLSearchParams({ q: "matrix" }) }) },
+  // Pin to Home: pinning reads the record (a person needs the right to read people); unpinning your own needs only membership.
+  {
+    path: "/home-pins", method: "PUT", staff: writers, grants: ["crm", "view", "manage"], denied: 403, tables: [homePins],
+    prepare: async ({ db, people }) => ({ body: { kind: "person", id: (await createContact(db, people.owner, people.tenant, { name: "Synthetic pinned" })).id } }),
+  },
+  { path: "/home-pins", method: "DELETE", ...membership, tables: [homePins], prepare: () => ({ body: { kind: "person", id: randomUUID() } }) },
   { path: "/home-layout", method: "GET", ...membership },
   {
     path: "/home-layout", method: "PUT", ...membership, tables: [homeLayouts],

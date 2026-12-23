@@ -380,11 +380,11 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 })}
               </ItemGroup>
             ) : (
-              <EmptyState icon={CalendarClock} title={t("recurring.empty")} size="compact" action={list.schedules.length ? undefined : add} />
+              <EmptyState illustration="emptyGiving" title={t("recurring.empty")} action={list.schedules.length ? undefined : add} />
             )
           ) : (
             <div className="lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card"><DataTable label={t("recurring.listLabel")} columns={columns} rows={tableRows} bordered={false}
-              empty={<EmptyState icon={CalendarClock} title={t("recurring.empty")} size="compact" action={list.schedules.length ? undefined : add} />} /></div>
+              empty={<EmptyState illustration="emptyGiving" title={t("recurring.empty")} action={list.schedules.length ? undefined : add} />} /></div>
           )}
         </CardContent>
       </Card>

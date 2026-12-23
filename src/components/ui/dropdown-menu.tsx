@@ -1,18 +1,24 @@
 "use client"
 
-import { useLayeredOpen } from "@/hooks/use-back-layer";
 import * as React from "react"
+import { useBackLayer } from "@/hooks/use-back-layer"
 import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon, CircleIcon, MinusIcon } from "lucide-react"
 import { X } from "lucide-react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
+/** On the unified phone a menu is a bottom sheet, so Back closes it like one; a desktop dropdown is left to Escape and outside clicks. */
+const isMenuSheet = () => window.matchMedia("(max-width: 1023.98px)").matches && document.querySelector("[data-unified-phone]") !== null
+
 function DropdownMenu({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  const layered = useLayeredOpen(props)
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} {...layered} />
+  const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses: isMenuSheet })
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} {...layer} />
 }
 
 function DropdownMenuPortal({
@@ -176,7 +182,8 @@ function DropdownMenuCheckboxItem({
     >
       <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
+          {/* Mixed (some of what is chosen): a dash, not a tick. */}
+          {checked === "indeterminate" ? <MinusIcon className="size-4" /> : <CheckIcon className="size-4" />}
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

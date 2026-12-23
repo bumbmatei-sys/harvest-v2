@@ -1,7 +1,6 @@
 /** Harvest-owned composition, no kit code of its own: the shared Button and StatusBadge. Notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Pencil } from "lucide-react";
@@ -9,8 +8,10 @@ import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { useCrmRequest } from "@/components/crm/request";
 import { cn } from "@/lib/utils";
+import { stepParam } from "@/lib/step-param";
 
 type Contact = { value: string; showOnPublicPage: boolean };
 type Read = { details: { denomination?: string; description?: string; website?: string; serviceTimes?: string[]; email?: Contact; phone?: Contact;
@@ -20,7 +21,7 @@ type Read = { details: { denomination?: string; description?: string; website?: 
  * The page editor's facts, read only (founder, 22 Dec 2026): Settings holds the one form for them, and Edit opens it over this step. What is marked
  * Hidden is not on the public page.
  */
-export function MinistryDetailsStep({ tenantId, canEdit }: { tenantId: string; canEdit: boolean }) {
+export function MinistryDetailsStep({ tenantId, canEdit, stepped = false }: { tenantId: string; canEdit: boolean; /** Shown as a step of the wide editor, which the address names. */ stepped?: boolean }) {
   const t = useTranslations("LinkInBio.details"), request = useCrmRequest();
   const pathname = usePathname(), params = useSearchParams(), editing = params.has("settings");
   const [read, setRead] = useState<Read | null>(null), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
@@ -52,10 +53,12 @@ export function MinistryDetailsStep({ tenantId, canEdit }: { tenantId: string; c
   ];
   // Only an owner is sent email, phone and hidden facts. Anyone else sees what is filled in and public, and is never told something is "Not added".
   const shown = owner ? rows : rows.filter((row) => row.id !== "email" && row.id !== "phone" && row.value !== "");
-  const next = new URLSearchParams(params.toString()); next.set("settings", "ministry");
+  // The wide editor's step is named here: the router's copy of the address can lag behind its `?step=`, and a link without it counts as leaving the
+  // editor. The phone builder has no steps, so it adds none: an added one would be a history entry of its own, under Settings.
+  const next = new URLSearchParams(params.toString()); if (stepped) next.set(stepParam, "details"); next.set("settings", "ministry");
   return <div data-ministry-details="">
     {/* Top right of the card from 1024px, first in the step on phones: in view without scrolling. */}
-    {canEdit && <div className="flex justify-end lg:absolute lg:end-6 lg:top-4"><Button asChild variant="outline" className="min-h-11"><Link href={`${pathname}?${next}`} scroll={false}><Pencil aria-hidden="true" />{t("edit")}</Link></Button></div>}
+    {canEdit && <div className="flex justify-end lg:absolute lg:end-6 lg:top-4"><Button asChild variant="outline" className="min-h-11"><SettingsLink section="ministry" over href={`${pathname}?${next}`} scroll={false}><Pencil aria-hidden="true" />{t("edit")}</SettingsLink></Button></div>}
     <dl className="divide-y">{shown.map((row) => <div key={row.id} className="grid gap-x-4 gap-y-0.5 py-2.5 lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-baseline" data-detail={row.id}>
       <dt className="text-xs text-muted-foreground lg:text-sm">{row.label}</dt>
       <dd className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm">

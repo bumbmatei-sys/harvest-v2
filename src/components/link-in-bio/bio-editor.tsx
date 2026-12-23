@@ -11,7 +11,6 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { ChartColumn, Check, Circle, Copy, Ellipsis, EyeOff, ExternalLink, Inbox, Link2, Palette, Plus, Landmark, Share2, Sparkles, UserRound } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { BackLayers } from "@/hooks/use-back-layer";
 import { BuilderChoices, builderMainButton, BuilderPhone, type BuilderAddOption, type BuilderProblem } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { BioPictureHeader } from "@/components/link-in-bio/builder/bio-picture-header";
@@ -523,7 +522,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       <div className="w-full [&_[data-bio-share]]:h-12 [&_[data-bio-share]]:rounded-full"><BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} /></div>
     </div>;
     // Everything that opens on this screen (preview, pictures, share, confirmations) closes on Back, one at a time.
-    return <BackLayers>
+    return <>
       <BuilderPhone title={title} status={status} savedNote={autosave.saving ? t("saving") : contentDirty ? t("builder.notSaved") : blocked ? t("builder.savedRest") : t("builder.saved")} onRetry={autosave.failed && !stale ? autosave.retry : undefined}
         backHref={`/workspaces/${tenantId}/home`} onPreview={() => setPreviewOpen(true)}
         menu={<DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
@@ -588,7 +587,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       </PhoneDrawer>
       <ConfirmDialog tone="destructive" open={confirmUnpublish} onOpenChange={setConfirmUnpublish} title={t("unpublishTitle")} description={t("unpublishBody")} cancelLabel={t("keepPublished")} confirmLabel={t("unpublish")} onConfirm={() => run("unpublish")} />
       <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
-    </BackLayers>;
+    </>;
   }
 
   return <EditorShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
@@ -599,7 +598,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       {step === "profile" && <BioProfileStep definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues} settings={settings}
         cover={{ fileId: data.coverFileId, url: banner.url, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, url: photo.url, failed: photo.failed, onChange: photoChanged }} />}
 
-      {step === "details" && <MinistryDetailsStep tenantId={tenantId} canEdit={canEditDetails} />}
+      {step === "details" && <MinistryDetailsStep tenantId={tenantId} canEdit={canEditDetails} stepped />}
 
       {step === "content" && <div className="space-y-6">
         <FormSection title={<span className="text-base font-semibold">{t("tabsEditor.heading")}</span>}>

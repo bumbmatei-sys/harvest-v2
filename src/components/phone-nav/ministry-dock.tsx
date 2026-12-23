@@ -8,6 +8,7 @@ import type { Audience } from "@/lib/audience";
 import { resolveCompactPhone, suggestedCreateKinds } from "@/lib/compact-phone-navigation";
 import { appsFromGroups, defaultFavorites, ministryAppIds, type MinistryAppId } from "@/lib/phone-apps";
 import { writeLastTool } from "@/lib/phone-memory";
+import { GlassRim } from "@/components/ui/glass-rim";
 import { PhoneCreateMenu } from "./create-menu";
 import { PhoneAppDock, dockPlusClass } from "./app-dock";
 
@@ -50,5 +51,5 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinned, openable, tenantId]);
   return <PhoneAppDock mode="ministry" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
-    create={create.length ? <PhoneCreateMenu ministryName={ministryName} groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
+    create={create.length ? <PhoneCreateMenu ministryName={ministryName} groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /><GlassRim /></button>} /> : null} />;
 }

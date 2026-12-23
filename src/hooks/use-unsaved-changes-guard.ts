@@ -43,7 +43,7 @@ export function useUnsavedChangesGuard(guarded: boolean) {
     const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
     function navigate(event: Event) {
       const e = event as Event & { navigationType?: string; destination?: { url: string }; canIntercept?: boolean };
-      // Back to the very same address (a drawer closing) leaves nothing behind.
+      // A traversal to this same address only closes a sheet or dialog (lib/back-layers), and one that only moves the Settings pop-up leaves nothing.
       if (guardedRef.current && e.navigationType === "traverse" && e.cancelable && e.destination && e.destination.url !== location.href && !onlySettingsDiffers(location.href, e.destination.url)) { e.preventDefault(); setDestination(e.destination.url); }
     }
     const editorUrl = location.href, editorState = history.state;

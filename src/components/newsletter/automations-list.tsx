@@ -1,4 +1,5 @@
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,7 +40,7 @@ const tones: Record<string, StatusTone> = { draft: "neutral", active: "success",
  */
 export function AutomationsList({ tenantId, automations, options, names }: { tenantId: string; automations: AutomationRow[]; options: Options; names: { lists: Record<string, string>; forms: Record<string, string> } }) {
   const t = useTranslations("NewsletterAutomations"), c = useTranslations("NewsletterAutomations.create"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList();
-  const [rows, setRows] = useState(automations), [query, setQuery] = useState(""), [error, setError] = useState(""), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState(automations), [query, setQuery] = useRemembered<string>("search", ""), [error, setError] = useState(""), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("automation", () => setOpen(true));
   const [name, setName] = useState(c("nameDefault")), [kind, setKind] = useState<"form" | "list">(options.forms.length ? "form" : "list"), [formId, setFormId] = useState(options.forms[0]?.id ?? ""), [listId, setListId] = useState(options.lists[0]?.id ?? "");
   const base = `/workspaces/${tenantId}/newsletter/automations`;

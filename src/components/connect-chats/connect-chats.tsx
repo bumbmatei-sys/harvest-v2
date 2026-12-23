@@ -88,7 +88,7 @@ export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[
     </HomeGroup>
 
     <PhoneSheet open={picking} onOpenChange={setPicking}>
-      <PhoneSheetContent title={t("pickCommunity")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-connect-picker>
+      <PhoneSheetContent title={t("pickCommunity")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-connect-picker data-sheet-tall="">
         <div className="flex flex-col pb-2">{communities.map((community) => <button key={community.slug} type="button" className={phoneSheetOption} onClick={() => { setPicking(false); setSlug(community.slug); }}>{community.name}</button>)}</div>
       </PhoneSheetContent>
     </PhoneSheet>
