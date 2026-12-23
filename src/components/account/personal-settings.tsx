@@ -2,6 +2,7 @@
 "use client";
 import { createContext, useContext, useState } from "react";
 import { SettingsProvider } from "@/components/settings/settings-host";
+import type { NavFeature } from "@/lib/navigation";
 import type { ShellSettings } from "@/lib/settings-sections";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 
@@ -11,7 +12,7 @@ const Viewer = createContext<PersonalViewer | null>(null);
 export const usePersonalViewer = () => useContext(Viewer);
 
 /** The same Settings pop-up as the ministry app, with no ministry open: only the person's own sections. */
-export function PersonalSettings({ email, name, settings, children }: { email: string; name: string; settings: ShellSettings; children: React.ReactNode }) {
+export function PersonalSettings({ email, name, features, settings, children }: { email: string; name: string; /** The switched-on modules, so a row that works never reads "Coming soon". */ features: readonly NavFeature[]; settings: ShellSettings; children: React.ReactNode }) {
   // A frame inside another one (a page and its parts) keeps the outer pop-up: one address parameter, one dialog.
   const outer = useContext(Viewer);
   const [busy, setBusy] = useState(false);
@@ -22,6 +23,6 @@ export function PersonalSettings({ email, name, settings, children }: { email: s
   }
   if (outer) return children;
   return <Viewer value={{ email, name, busy, signOut: () => void signOut() }}>
-    <SettingsProvider shell={{ email, name, onSignOut: () => void signOut(), signingOut: busy, features: [], settings }}>{children}</SettingsProvider>
+    <SettingsProvider shell={{ email, name, onSignOut: () => void signOut(), signingOut: busy, features, settings }}>{children}</SettingsProvider>
   </Viewer>;
 }

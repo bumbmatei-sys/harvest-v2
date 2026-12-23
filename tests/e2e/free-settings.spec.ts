@@ -43,6 +43,9 @@ test("free app Settings on a phone and the desktop account menu", async ({ page 
   for (const id of ["profile", "account", "appearance", "notifications", "privacy", "security", "personal-data", "ministries", "purchases", "help", "sign-out", "delete-account"])
     await expect(settings(page).locator(`[data-settings-row="${id}"]`), id).toBeVisible();
   await expect(settings(page).locator('[data-settings-group="ministry"]')).toHaveCount(0);
+  // A row whose page works is a link to it, never "Coming soon".
+  await expect(settings(page).locator('[data-settings-row="purchases"]')).not.toContainText("Coming soon");
+  await expect(settings(page).locator('a[href="/account/purchases"]')).toBeVisible();
   await audit(page, "free-settings", 390);
 
   // Desktop: the rail's profile button is the account menu.
@@ -53,6 +56,7 @@ test("free app Settings on a phone and the desktop account menu", async ({ page 
   await rail.getByRole("button", { name: "Account menu" }).click();
   const menu = page.locator("[data-account-menu]");
   await expect(menu.getByRole("menuitem", { name: /Personal app/ })).toBeVisible();
+  await expect(menu).toContainText("Personal account");
   await audit(page, "free-account-menu", 1440);
   await menu.getByRole("menuitem", { name: /^Help and support/ }).click();
   await expect(page).toHaveURL(/[?&]settings=help/);

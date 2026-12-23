@@ -16723,7 +16723,7 @@
     "tooLongToSave": "A note on this device is too long to save to your account. It stays on this device."
   },
   "AccountMenu": {
-    "harvestAccount": "Harvest account",
+    "harvestAccount": "Personal account",
     "personalApp": "Personal app",
     "plan": "{plan} plan",
     "contacts": "{used} of {limit} contacts",
