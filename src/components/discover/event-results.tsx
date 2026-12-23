@@ -7,7 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { EventCard } from "@/components/events/event-card";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
-import { formatTime } from "@/lib/event-view";
+import { formatDay, formatTime } from "@/lib/event-view";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { discoverEventTime, type DiscoverEvent } from "@/lib/discover-events";
 import type { EventItem } from "@/lib/event-view";
@@ -25,7 +25,7 @@ export function DiscoverEventCards({ events, now, clocks }: { events: readonly D
   const t = useTranslations("DiscoverScreens.events"), locale = useLocale(), zone = useReaderZone();
   return <ul className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3" data-discover-events="">{events.map((event) => <li key={event.id} className="min-w-0">
     <EventCard event={asItem(event)} now={now} clocks={clocks} href={discoverEventHref(event)} tile="calendar" className="h-full rounded-2xl shadow-soft"
-      time={discoverEventTime(event, locale, clocks ?? locale, zone)}
+      time={discoverEventTime(event, locale, clocks ?? locale, zone, now)}
       line={[event.host, event.online ? t("online") : event.place].filter(Boolean).join(" · ")} />
   </li>)}</ul>;
 }
@@ -39,7 +39,10 @@ export function DiscoverEventRows({ events, now, clocks }: { events: readonly Di
   const when = (event: DiscoverEvent) => {
     const zone = { timeZone: event.timeZone }, day = (value: number | string) => new Intl.DateTimeFormat("en-CA", { ...zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
     const ahead = (Date.parse(day(event.startsAt)) - Date.parse(day(now))) / 86_400_000;
-    const date = new Intl.DateTimeFormat(locale, ahead >= 0 && ahead <= 6 ? { ...zone, weekday: "long" } : { ...zone, day: "numeric", month: "short" }).format(new Date(event.startsAt));
+    const at = new Date(event.startsAt), year = (value: number | string) => day(value).slice(0, 4);
+    const date = ahead >= 0 && ahead <= 6 ? new Intl.DateTimeFormat(locale, { ...zone, weekday: "long" }).format(at)
+      : year(event.startsAt) !== year(now) ? formatDay(event.startsAt, event.timeZone, locale, now)
+      : new Intl.DateTimeFormat(locale, { ...zone, day: "numeric", month: "short" }).format(at);
     return t("phone.when", { day: date, time: formatTime(event.startsAt, event.timeZone, clocks ?? locale) });
   };
   return <div data-discover-events=""><PhoneItemList flat label={t("events.shelf")} className={discoverRows} items={events.map((event): PhoneItem => ({ id: event.id, bareIcon: true,

@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { activeFilterCount, clearFilters, filtersToParams, languageName, listingPrice, publicHref, saveKey, type DiscoverFilters } from "@/lib/discover-ui";
-import type { DiscoverType } from "@/lib/discover-taxonomy";
+import { discoverOrder, type DiscoverType } from "@/lib/discover-taxonomy";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { ChipRow, type Chip } from "./discover-chips";
 import { DiscoverEventList, discoverEventsLink } from "./discover-events";
@@ -30,8 +30,6 @@ import { FilterPopover } from "./filter-popover";
 const listingApp: Record<DiscoverType, string> = { community: "communities", course: "learning", product: "resources" };
 const onAll = 2;
 const eventsHref = "/discover?type=event";
-/** One chip and group order everywhere: Communities, Courses, Products, Events. Coaching has no listing type yet; with real listings it goes after Courses. */
-const order = ["community", "course", "product", "events"] as const;
 /** A bookmark is a 44px target around an 18px mark: pull it out so the mark ends where the other rows' arrows end. */
 const saveEdge = "[&_[data-slot=item-actions]]:-me-[13px]";
 const viewAll = "my-2 h-12 w-full rounded-[13px] border border-border bg-muted text-sm font-semibold";
@@ -52,7 +50,7 @@ export function DiscoverPhone({ filters, pages, events, eventSearch, eventsOffer
   const search = (q: string | undefined) => (eventSearch ? start(() => router.replace(discoverEventsLink({ q, when: eventSearch.when }), { scroll: false })) : go({ ...filters, q }));
   const chips = [
     { id: "all", label: t("types.all"), active: !filters.type && !eventsView, href: hrefFor({ ...filters, type: undefined }) },
-    ...order.flatMap((id): Chip[] => {
+    ...discoverOrder.flatMap((id): Chip[] => {
       if (id === "events") return eventsOffered ? [{ id, label: t("types.event"), active: eventsView, href: eventsHref }] : [];
       return [{ id, label: t(`types.${id}`), active: filters.type === id, href: hrefFor({ ...filters, type: id }) }];
     }),
@@ -64,7 +62,7 @@ export function DiscoverPhone({ filters, pages, events, eventSearch, eventsOffer
     signedIn ? { id: "saved", label: filters.saved ? t("phone.showAll") : t("phone.showSaved"), icon: filters.saved ? BookmarkCheck : Bookmark, onSelect: () => go({ ...filters, saved: filters.saved ? undefined : true }), checked: !!filters.saved }
       : { id: "saved", label: t("phone.signInSaved"), icon: Bookmark, href: `/sign-in?next=${encodeURIComponent(hrefFor({ ...filters, saved: true }))}` },
   ];
-  const groups = order.filter((id) => (filters.type ? id === filters.type : true));
+  const groups = discoverOrder.filter((id) => (filters.type ? id === filters.type : true));
   const failedGroup = (id: DiscoverType, title: string) => <HomeGroup key={id} id={`discover-${id}`} title={title} open={!folded.has(id)} onOpenChange={(open) => fold(id, open)}>
     <Alert variant="destructive" role="alert" data-discover-group-failed={id}><AlertDescription className="flex flex-wrap items-center gap-3">{t("phone.groupFailed")}
       <Button type="button" variant="outline" size="responsive" onClick={() => start(() => router.refresh())}>{t("retry")}</Button></AlertDescription></Alert>

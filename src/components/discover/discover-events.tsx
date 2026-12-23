@@ -9,6 +9,7 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { DiscoverEventCards, DiscoverEventRows } from "@/components/discover/event-results";
 import { EmptyState } from "@/components/empty-state";
 import { PillRow } from "@/components/phone-nav/page-pills";
+import { discoverOrder } from "@/lib/discover-taxonomy";
 import { eventWindows, type DiscoverEventPage } from "@/lib/discover-events";
 import type { EventSearch } from "@/server/discover/events";
 
@@ -37,8 +38,8 @@ export function DiscoverEventList({ search, results, now, clocks, rows = false }
 /** Discover's Events view on a wide screen: the same search box as the rest of Discover, the type pills and the list. The address is the state, so it works without scripts. */
 export function DiscoverEvents({ search, results, now, clocks }: { search: EventSearch; results: DiscoverEventPage; now: number; clocks?: string }) {
   const t = useTranslations("DiscoverScreens"), e = useTranslations("DiscoverScreens.events");
-  const types = [["all", "/discover", LayoutGrid], ["community", "/discover?type=community", UsersRound], ["course", "/discover?type=course", BookOpen], ["product", "/discover?type=product", Package],
-    ["event", "/discover?type=event", CalendarCheck]] as const;
+  const pill = { course: ["course", BookOpen], community: ["community", UsersRound], product: ["product", Package], events: ["event", CalendarCheck] } as const;
+  const types = [["all", "/discover", LayoutGrid] as const, ...discoverOrder.map((id) => [pill[id][0], `/discover?type=${pill[id][0]}`, pill[id][1]] as const)];
   return <div className="space-y-3.5" data-discover-events-view="">
     <form action="/discover" method="get" role="search" className="min-w-0">
       <input type="hidden" name="type" value="event" />

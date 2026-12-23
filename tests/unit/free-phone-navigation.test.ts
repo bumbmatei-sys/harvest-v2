@@ -12,14 +12,14 @@ describe("free app phone menu (M2)", () => {
     expect(freeTabs.map((tab) => label(tab.label))).toEqual(["Home", "Discover", "Library", "Bible", "Events"]);
     expect(freeTabs.map((tab) => tab.sections.map((section) => label(section.label)))).toEqual([["Overview", "Communities"], ["Discover"], ["Your library"], ["Scripture"], ["Gatherings"]]);
     for (const tab of freeTabs) for (const section of tab.sections) for (const page of section.pages) expect(label(page.label), page.id).toBeTruthy();
-    expect(freeTabs[1].sections[0].pages.map((page) => label(page.label))).toEqual(["All", "Communities", "Courses", "Products"]);
+    expect(freeTabs[1].sections[0].pages.map((page) => label(page.label))).toEqual(["All", "Courses", "Communities", "Products"]);
   });
 
   it("opens Discover with its type pills, keeping the open search in each link", () => {
     const { nav } = resolveFreePhoneNavigation({ tab: "discover", signedIn: true, discover: { hrefs, active: "course" } });
     expect(nav.tab?.id).toBe("discover");
     expect(nav.tabs.map((tab) => [tab.id, tab.active])).toEqual([["home", false], ["discover", true], ["library", false], ["bible", false], ["events", false]]);
-    expect(nav.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["all", hrefs.all, false], ["community", hrefs.community, false], ["course", hrefs.course, true], ["product", hrefs.product, false]]);
+    expect(nav.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["all", hrefs.all, false], ["course", hrefs.course, true], ["community", hrefs.community, false], ["product", hrefs.product, false]]);
     expect(nav.create.map((group) => group.id)).toEqual(["personal"]);
     expect(nav.dock).toBe(true);
   });
@@ -63,7 +63,7 @@ describe("dock pill row (founder, 11 Dec 2026)", () => {
     expect(events.section?.items).toHaveLength(3);
     const discover = resolveFreePhoneNavigation({ tab: "discover", signedIn: true, discover: { hrefs, active: "all" } }).nav;
     expect(phoneDockRow(discover).pills).toBeNull();
-    expect(freeTabRow(discover.tab!).sections.map((section) => section.id)).toEqual(["all", "community", "course", "product"]);
+    expect(freeTabRow(discover.tab!).sections.map((section) => section.id)).toEqual(["all", "course", "community", "product"]);
   });
   it("keeps the + on a Home section page even without pills", () => {
     const nav = { section: { id: "s", label: "overview" as NavLabelKey, items: [], href: "/", active: true }, create: [{ id: "g", label: "office" as NavLabelKey, items: [] }],

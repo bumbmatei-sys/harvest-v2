@@ -99,7 +99,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await page.goto("/discover");
     const discover = page.locator("[data-discover-phone]:visible"), chips = discover.getByRole("navigation", { name: "Type" });
     await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Discover");
-    await expect(chips.getByRole("link")).toHaveText(["All", "Communities", "Courses", "Products", "Events"]);
+    await expect(chips.getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products", "Events"]);
     const eventCards = discover.locator('[data-discover-row="events"]').filter({ hasText: "Sunday gathering" });
     for (const id of ["course", "community"]) await expect(discover.locator(`[data-discover-row="${id}"]`).first()).toBeVisible();
     // Events of every ministry share the two places on All, so this one is found by searching for it below.
@@ -201,7 +201,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     const anon = await context.newPage();
     await anon.goto("/discover");
     const open = anon.locator("[data-discover-phone]:visible");
-    await expect(open.getByRole("navigation", { name: "Type" }).getByRole("link")).toHaveText(["All", "Communities", "Courses", "Products", "Events"]);
+    await expect(open.getByRole("navigation", { name: "Type" }).getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products", "Events"]);
     await audit(anon, "discover-visitor");
   } finally { await context.close(); await admin.end(); }
 });

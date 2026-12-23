@@ -58,8 +58,11 @@ export function mayAskForJoinLink(event: Pick<EventItem, "status" | "startsAt" |
 }
 
 const tag = (locale: string) => locale || "en";
-export function formatDay(iso: string, timeZone: string, locale = "en") {
-  return new Intl.DateTimeFormat(tag(locale), { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
+export function formatDay(iso: string, timeZone: string, locale = "en", now?: number) {
+  // A list given `now` names the year of anything outside this one, so next January does not read like this January.
+  const year = (at: Date) => new Intl.DateTimeFormat("en", { timeZone, year: "numeric" }).format(at);
+  return new Intl.DateTimeFormat(tag(locale), { timeZone, weekday: "short", month: "short", day: "numeric",
+    ...(now !== undefined && year(new Date(iso)) !== year(new Date(now)) ? { year: "numeric" as const } : {}) }).format(new Date(iso));
 }
 export function formatLongDay(iso: string, timeZone: string, locale = "en") {
   return new Intl.DateTimeFormat(tag(locale), { timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(new Date(iso));

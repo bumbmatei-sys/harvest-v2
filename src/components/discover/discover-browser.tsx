@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Bookmark, BookmarkCheck, BookOpen, Compass, Gift, LayoutGrid, MessagesSquare, Package, Search, Tag, TriangleAlert, CalendarCheck } from "lucide-react";
 import type { DiscoverCard } from "@/server/discover/public";
-import { discoverTypes, type DiscoverType } from "@/lib/discover-taxonomy";
+import { discoverOrder, discoverTypes, type DiscoverType } from "@/lib/discover-taxonomy";
 import { clearFilters, filtersToParams, hasAnyFilter, languageName, listingPrice, saveKey, type DiscoverFilters } from "@/lib/discover-ui";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -88,9 +88,8 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
           { id: "all", href: hrefFor({ ...filters, free: undefined }), label: t("types.all"), icon: LayoutGrid, active: filters.free === undefined },
           { id: "free", href: hrefFor({ ...filters, free: true }), label: t("free"), icon: Gift, active: filters.free === true },
           { id: "paid", href: hrefFor({ ...filters, free: false }), label: t("paid"), icon: Tag, active: filters.free === false }]} />
-        : <PillRow id="discover-types" label={t("typesLabel")} className="w-fit max-w-full max-lg:hidden" items={[...([undefined, ...discoverTypes] as const).map((type) => ({ id: type ?? "all", href: hrefFor({ ...filters, type }),
-          label: t(`types.${type ?? "all"}`), icon: typeIcons[type ?? "all"], active: filters.type === type })),
-          ...(eventsHref ? [{ id: "event", href: eventsHref, label: t("types.event"), icon: CalendarCheck, active: false }] : [])]} />}
+        : <PillRow id="discover-types" label={t("typesLabel")} className="w-fit max-w-full max-lg:hidden" items={([undefined, ...discoverOrder] as const).flatMap((type) => (type === "events" ? (eventsHref ? [{ id: "event", href: eventsHref, label: t("types.event"), icon: CalendarCheck, active: false }] : [])
+          : [{ id: type ?? "all", href: hrefFor({ ...filters, type }), label: t(`types.${type ?? "all"}`), icon: typeIcons[type ?? "all"], active: filters.type === type }]))} />}
       {saveError && <Alert variant="destructive" role="alert"><AlertDescription>{t("phone.saveFailed")}</AlertDescription></Alert>}
     </div>
 

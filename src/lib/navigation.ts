@@ -552,8 +552,9 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
   ] },
   // The prototype's section is "Browse"; Harvest labels it Discover (founder, 4 Dec 2026).
   { id: "discover", label: "discover", icon: Compass, sections: [{ id: "browse", label: "discover", pages: [
-    { id: "all", label: "phoneAll", icon: LayoutDashboard, href: "/discover" }, { id: "community", label: "communities", icon: MessagesSquare, href: "/discover?type=community" },
-    { id: "course", label: "courses", icon: BookOpen, href: "/discover?type=course" }, { id: "product", label: "products", icon: Package, href: "/discover?type=product" },
+    // The order is Discover's own (`discoverOrder`), after All.
+    { id: "all", label: "phoneAll", icon: LayoutDashboard, href: "/discover" }, { id: "course", label: "courses", icon: BookOpen, href: "/discover?type=course" },
+    { id: "community", label: "communities", icon: MessagesSquare, href: "/discover?type=community" }, { id: "product", label: "products", icon: Package, href: "/discover?type=product" },
   ] }] },
   { id: "library", label: "phoneLibrary", icon: Library, sections: [{ id: "myLibrary", label: "phoneYourLibrary", pages: [
     { id: "learning", label: "phoneLearning", icon: GraduationCap, href: "/account/learning" }, { id: "notes", label: "phoneNotes", icon: FileText, href: "/account/notes" },
