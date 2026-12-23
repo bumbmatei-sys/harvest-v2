@@ -117,9 +117,9 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
         <Month className="text-[17px] font-semibold" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</Month>
         <div className="flex items-center gap-1.5">
           <Button type="button" variant="ghost" className={round} aria-label={t("previous")} onClick={() => move(-7)}><ChevronLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <Button type="button" variant="outline" className="relative h-[34px] rounded-full bg-transparent px-3.5 text-xs shadow-none after:absolute after:inset-x-0 after:-inset-y-[5px] lg:h-11" onClick={() => move(0)}>{t("today")}</Button>
+          <Button type="button" variant="outline" className="relative h-[34px] rounded-full bg-transparent px-3.5 text-xs shadow-none after:absolute after:inset-x-0 after:-inset-y-[5px] lg:h-9" onClick={() => move(0)}>{t("today")}</Button>
           <Button type="button" variant="ghost" className={round} aria-label={t("next")} onClick={() => move(7)}><ChevronRight aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+          <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden lg:before:inset-1" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
           {/* Desktop: Day and Week sit in the month's row. */}
           <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 ms-3 flex-nowrap px-0 max-lg:hidden" />
         </div>
