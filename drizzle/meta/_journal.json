@@ -2010,6 +2010,13 @@
       "when": 1797992107000,
       "tag": "0310_u06_church_facts",
       "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1798020534951,
+      "tag": "0299_campaign_reports",
+      "breakpoints": true
     }
   ]
 }

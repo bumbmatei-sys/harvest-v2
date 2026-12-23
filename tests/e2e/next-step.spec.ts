@@ -74,6 +74,18 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await pictures(page, "next-step-project-event", [390, 1440]);
   await page.keyboard.press("Escape");
 
+  // The project's report: drafted, sent to review and finished, with that day's figures.
+  await page.goto(`${root}/campaigns/${project}?tab=report`);
+  const report = page.locator("[data-project-report]");
+  await report.getByRole("button", { name: "Start the report" }).click();
+  await report.getByLabel("What happened").fill("We met on the quay and many stayed to talk.");
+  await pictures(page, "project-report-draft", [390, 1440]);
+  await report.getByRole("button", { name: "Send to review" }).click();
+  await report.getByRole("button", { name: "Finish report" }).click();
+  await expect(report.locator('[data-report-finished="1"]')).toContainText("We met on the quay");
+  await pictures(page, "project-report-finished", [390, 1440]);
+  await expect(report.getByRole("button", { name: "Start a new version" })).toBeVisible();
+
   // Form: a task named after it.
   await page.goto(`${root}/crm/forms/${form}`);
   await menu.click();

@@ -6152,6 +6152,30 @@ export const campaignLinks = pgTable("campaign_links", {
   check("campaign_link_one_target", sql`num_nonnulls(${t.courseId}, ${t.fileId}, ${t.docId}, ${t.articleId}, ${t.formId}, ${t.contactId}) = 1`),
 ]);
 
+/**
+ * A project report (workflows PRD, WF-10): drafted, sent to review and finished. A finished one keeps the figures of that day and never changes; the
+ * next is a new version. Money raised lives in its own table, which only owners and admins may read (migration 0299).
+ */
+export const campaignReports = pgTable("campaign_reports", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), campaignId: uuid("campaign_id").notNull(),
+  version: integer("version").notNull(), status: text("status").$type<"draft" | "review" | "finished">().notNull().default("draft"),
+  summary: text("summary").notNull().default(""), figures: jsonb("figures"), revision: integer("revision").notNull().default(1),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }), finishedBy: text("finished_by").references(() => users.id, { onDelete: "set null" }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
+  unique("campaign_reports_version").on(t.tenantId, t.campaignId, t.version),
+  uniqueIndex("campaign_reports_open").on(t.tenantId, t.campaignId).where(sql`${t.status} <> 'finished'`),
+  check("campaign_report_state", sql`${t.status} in ('draft', 'review', 'finished') and char_length(${t.summary}) <= 5000 and (${t.status} = 'finished') = (${t.figures} is not null)`),
+]);
+
+export const campaignReportMoney = pgTable("campaign_report_money", {
+  tenantId: uuid("tenant_id").notNull(), reportId: uuid("report_id").notNull(), currency: text("currency").notNull(), raisedCents: bigint("raised_cents", { mode: "bigint" }).notNull(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.reportId] }),
+  foreignKey({ columns: [t.tenantId, t.reportId], foreignColumns: [campaignReports.tenantId, campaignReports.id] }).onDelete("cascade"),
+]);
+
 /** A person's saved verses: bookmarks, highlights and reflections. References only, never the Scripture text. Owner-only (0290). */
 export const personalBibleSaved = pgTable("personal_bible_saved", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

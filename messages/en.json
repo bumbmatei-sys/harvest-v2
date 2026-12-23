@@ -13076,7 +13076,8 @@
       "overview": "Overview",
       "tasks": "Tasks",
       "team": "Team",
-      "budget": "Budget"
+      "budget": "Budget",
+      "report": "Report"
     },
     "tasksProgress": "{done} of {total} tasks completed",
     "tasksCompleted": "Tasks completed",
@@ -18567,5 +18568,34 @@
     "accessible_toilet": "Accessible toilet",
     "hearing_support": "Hearing support",
     "parking": "Parking"
+  },
+  "ProjectReport": {
+    "version": "Report {version}",
+    "statuses": {
+      "draft": "Draft",
+      "review": "In review",
+      "finished": "Finished"
+    },
+    "summary": "What happened",
+    "save": "Save draft",
+    "submit": "Send to review",
+    "reopen": "Back to draft",
+    "finish": "Finish report",
+    "start": "Start the report",
+    "newVersion": "Start a new version",
+    "none": "No report yet",
+    "finishedOn": "Finished {date} by {name}",
+    "someone": "someone",
+    "tasks": "Tasks done",
+    "milestones": "Milestones reached",
+    "events": "Events",
+    "team": "Team",
+    "askedFollowUp": "Asked for follow-up",
+    "connected": "Connected",
+    "planned": "Planned budget",
+    "spent": "Spent",
+    "raised": "Raised",
+    "of": "{done} of {total}",
+    "fewerThanFive": "Fewer than 5"
   }
 }

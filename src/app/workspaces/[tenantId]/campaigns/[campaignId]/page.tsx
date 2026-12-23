@@ -8,6 +8,8 @@ import { getCampaign } from "@/server/campaigns";
 import { pageSession } from "@/server/page-session";
 import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
+import { getCampaignReport } from "@/server/campaign-report";
+import { CampaignReport } from "@/components/campaigns/campaign-report";
 import { NextStep } from "@/components/next-step/next-step";
 import { eventsEnabled } from "@/server/events-mode";
 import { AccessError, can } from "@/server/permissions";
@@ -51,7 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("Campaigns"))("pageTitle") };
 }
 
-const projectTabIds = ["overview", "tasks", "team", "budget"] as const;
+const projectTabIds = ["overview", "tasks", "team", "budget", "report"] as const;
 
 /**
  * A project (campaign) as one record screen: the summary card, then in-screen tabs. Overview shows the four figures and the upcoming milestones (with the
@@ -91,6 +93,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     getCampaignBoards(getDb(), session.user.id, tenantId, campaignId).catch(denied), listCampaignTeam(getDb(), session.user.id, tenantId, campaignId).catch(denied),
     getCampaignBudget(getDb(), session.user.id, tenantId, campaignId).catch(denied),
   ]);
+  const reportView = await getCampaignReport(getDb(), session.user.id, tenantId, campaignId).catch(denied);
   const allTasks = boardsView?.boards.flatMap((entry) => entry.tasks) ?? [], tasksDone = allTasks.filter((task) => task.status === "done").length;
   const upcomingEvents = campaignEvents ? campaignEvents.events.filter((event) => eventPhase(event, serverNow()) === "upcoming").length : null;
   const raised = fundraising?.fundraising?.totals ? fundraising.fundraising : null;
@@ -113,7 +116,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     [t("owner"), campaign.ownerUserId === session.user.id ? t("you") : campaign.ownerName.trim() || t("workspaceMember")],
   ];
   const money = (cents: string, currency: string) => formatCents(cents, currency, locale);
-  const available = (tab: string) => tab === "tasks" ? boardsView !== null : tab === "team" ? team !== null : budgetView !== null;
+  const available = (tab: string) => tab === "tasks" ? boardsView !== null : tab === "team" ? team !== null : tab === "budget" ? budgetView !== null : reportView !== null;
   const overview = <>
     <CampaignCover tenantId={tenantId} campaignId={campaignId} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
     {canActivate && <div className="max-lg:hidden"><CampaignStatusAction tenantId={tenantId} campaignId={campaignId} status={campaign.status} /></div>}
@@ -151,6 +154,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     overview,
     ...(boardsView ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
     ...(team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:manage") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} ministersHref={ministerDirectoryEnabled() && workspace && can(workspace.role, "contacts:read") ? `/workspaces/${tenantId}/ministers` : null} /> } : {}),
+    ...(reportView ? { report: <CampaignReport tenantId={tenantId} campaignId={campaignId} initial={reportView} /> } : {}),
     ...(budgetView ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={archived ? { ...budgetView, manage: false } : budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
   };
   const tabs = projectTabIds.filter((id) => panels[id]).map((id) => ({ id, label: project(`tabs.${id}`) }));

@@ -11,6 +11,8 @@ const exported = {
     blog_posts: "created_by",
     // The project links the account made (0295).
     campaign_links: "created_by",
+    // Project reports the account started or finished (0299).
+    campaign_reports: "created_by finished_by",
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
     personal_notes: "user_id",
@@ -331,6 +333,7 @@ const tablesWithoutClassifiedUserColumns = [
   "verifications",
   // People, consent and ministry records.
   "ads_leads",
+  "campaign_report_money",
   "bio_messages",
   // The plan of a ministry: no person is named (the owner who last changed it is in ministry_plan_changes).
   "ministry_plans",
