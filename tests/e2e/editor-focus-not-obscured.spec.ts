@@ -7,12 +7,15 @@ const expect = playwrightExpect.configure({ timeout: 15_000 });
 const off = process.env.HARVEST_SHELL_MODES === "disabled";
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 
-// The event editor keeps the shared step bar on phones (the community and course editors show their own phone steps since Harvest Mobile M8).
-async function eventEditor(page: Page) {
+// The project wizard keeps the shared step bar on phones (other editors show their own phone steps).
+async function projectEditor(page: Page) {
   await signIn(page);
   const ministry = await page.request.post("/api/workspaces", { headers: { origin }, data: { audience: "church", name: "Grace Church" } });
   expect(ministry.status()).toBe(201);
-  return `/workspaces/${(await ministry.json()).tenantId as string}/events/new`;
+  const tenant = (await ministry.json()).tenantId as string;
+  const draft = await page.request.post(`/api/workspaces/${tenant}/campaigns/drafts`, { headers: { origin, "Idempotency-Key": crypto.randomUUID() }, data: { type: "conference" } });
+  expect(draft.ok()).toBe(true);
+  return `/workspaces/${tenant}/campaigns/drafts/${(await draft.json()).id as string}?step=basics`;
 }
 
 /** Where the focused element sits against the sticky step bar, for a focused element inside the editor's form (null otherwise). */
@@ -31,7 +34,7 @@ test("phone: Tab and Shift+Tab through the editor never leave the focused field 
   test.setTimeout(180_000);
   // 390px wide and short, so the form scrolls under the bar.
   await page.setViewportSize({ width: 390, height: 560 });
-  const url = await eventEditor(page);
+  const url = await projectEditor(page);
   await page.goto(url);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await expect(page.locator("[data-editor-hosted]")).toBeVisible();

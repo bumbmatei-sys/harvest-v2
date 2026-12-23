@@ -40,7 +40,9 @@ for (const width of [390, 1440]) {
     expect((await page.request.put(url, { headers: { origin }, data: { version: 0, ...event } })).ok()).toBe(true);
 
     await page.goto(`/workspaces/${tenant}/events/${id}`);
-    const card = page.locator("main [data-source-drafts]");
+    // A draft event opens its editor; its drafts are behind the "Posts and emails" row.
+    const card = page.locator("[data-event-drawer] [data-source-drafts]"), posts = page.locator("[data-event-row=posts]");
+    await posts.click();
     await card.getByRole("button", { name: "Make a draft" }).click();
     await page.getByRole("menuitem", { name: "Newsletter" }).click();
     await page.waitForURL(/\/newsletter\/campaigns\//);
@@ -74,6 +76,7 @@ for (const width of [390, 1440]) {
     if (width > 1024) await expect(page.frameLocator('iframe[title="Email preview"]').first().locator("body")).toContainText("Bring two friends.");
     expect((await page.request.put(url, { headers: { origin }, data: { version: 2, ...event, description: "Bring three friends." } })).ok()).toBe(true);
     await page.goto(`/workspaces/${tenant}/events/${id}`);
+    await posts.click();
     await expect(card.locator("[data-draft-row='newsletter']").getByRole("button", { name: "Source changed" })).toBeVisible();
     await card.scrollIntoViewIfNeeded();
     await shots(page, "u07-draft-source", width);

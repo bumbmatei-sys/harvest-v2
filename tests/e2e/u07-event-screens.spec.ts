@@ -25,6 +25,7 @@ async function pickDay(page: Page, button: string, day: Date) {
   await page.locator(button).click();
   const calendar = page.locator("[data-slot=popover-content]");
   const label = day.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  await expect(calendar.locator("[data-day]").first()).toBeAttached();
   for (let n = 0; n < 24 && !(await calendar.getByText(label).first().isVisible()); n++) await calendar.getByRole("button", { name: /next month/i }).click();
   await calendar.locator(`[data-day="${day.toISOString().slice(0, 10)}"] button, button[data-day="${day.toISOString().slice(0, 10)}"]`).first().click();
 }

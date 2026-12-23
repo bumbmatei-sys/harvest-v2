@@ -88,7 +88,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn }: { tenan
         <ul className={eventCard}>{shown.map((date) => { const limit = limits[date.id]; return <li key={date.id} className="border-b border-[var(--hv-row-line)] last:border-b-0" data-event-date-row="">
           <Link href={date.id === event.id ? `${base}/roster` : `${listHref}/${date.id}`} prefetch={false} aria-current={date.id === event.id ? "true" : undefined}
             className="flex min-h-17 items-center gap-3 px-3 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
-            <DayTile at={date.startsAt} timeZone={event.timeZone} className={date.cancelled ? "opacity-50" : undefined} />
+            <DayTile at={date.startsAt} timeZone={event.timeZone} cancelled={date.cancelled} />
             <span className="min-w-0 flex-1 space-y-1.5">
               <span className={cn("block text-sm", date.cancelled && "text-muted-foreground")}>{date.cancelled ? events("phases.cancelled") : limit ? t("goingOf", { going: date.going, capacity: limit }) : t("going", { count: date.going })}</span>
               {!date.cancelled && !!limit && <Progress value={Math.min(100, (date.going / limit) * 100)} aria-label={t("goingOf", { going: date.going, capacity: limit })} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-[var(--hv-tile-green)]" />}

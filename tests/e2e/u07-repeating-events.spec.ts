@@ -31,6 +31,15 @@ async function shots(page: Page, name: string, width: number) {
   }
 }
 
+async function pickDay(page: Page, button: string, day: Date) {
+  await page.locator(button).click();
+  const calendar = page.locator("[data-slot=popover-content]");
+  const label = day.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  await expect(calendar.locator("[data-day]").first()).toBeAttached();
+  for (let n = 0; n < 24 && !(await calendar.getByText(label).first().isVisible()); n++) await calendar.getByRole("button", { name: /next month/i }).click();
+  await calendar.locator(`[data-day="${day.toISOString().slice(0, 10)}"] button, button[data-day="${day.toISOString().slice(0, 10)}"]`).first().click();
+}
+
 for (const width of [390, 1440]) {
   test(`a weekly event at ${width}px: repeat, change and cancel which dates`, async ({ page }) => {
     test.setTimeout(300_000);
@@ -42,24 +51,32 @@ for (const width of [390, 1440]) {
     expect((await page.request.put(url, { headers: { origin }, data: { version: 0, title: "Sunday gathering", description: "", timeZone: "Europe/Bucharest",
       capacity: null, reminderMinutes: null, joinUrl: null, startsAt: new Date(start).toISOString(), endsAt: new Date(start + 5_400_000).toISOString() } })).ok()).toBe(true);
 
-    await page.goto(`/workspaces/${tenant}/events/${id}?step=schedule`);
-    const main = page.locator("main");
-    await expect(main.locator("#event-repeat")).toBeVisible();
-    await main.locator("#event-repeat").selectOption("weekly");
-    await main.locator("#event-until").fill(new Date(start + 29 * 86_400_000).toISOString().slice(0, 10));
-    const save = page.getByRole("button", { name: "Save", exact: true });
-    await save.click();
-    const dates = main.locator("[data-series-dates] li");
+    await page.goto(`/workspaces/${tenant}/events/${id}`);
+    const main = page.locator("main"), drawer = page.locator("[data-event-drawer]");
+    // A draft takes its repeat in the drawer; the dates are made when it is left or published.
+    await page.locator("[data-event-row=repeat]").click();
+    await drawer.getByText("Every week", { exact: true }).click();
+    await pickDay(page, "#event-until", new Date(start + 29 * 86_400_000));
+    await expect(drawer.locator("[data-planned-dates] li")).toHaveCount(5);
+    await drawer.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Back" }).filter({ visible: true }).click();
+    await page.waitForURL(/\/events$/);
+    await page.goto(`/workspaces/${tenant}/events/${id}`);
+    await page.locator("[data-event-row=repeat]").click();
+    const dates = page.locator("[data-series-dates] li");
     // The next few dates; the rest on request.
     await expect(dates).toHaveCount(4);
-    await main.getByRole("button", { name: "Show all dates" }).click();
+    await drawer.getByRole("button", { name: "Show all dates" }).click();
     await expect(dates).toHaveCount(5);
-    await expect(main.locator("#event-repeat")).toBeDisabled();
+    await expect(drawer.getByRole("radio", { name: "Every week" })).toBeDisabled();
     await shots(page, "u07-repeat-schedule", width);
+    await drawer.getByRole("button", { name: "Done" }).click();
 
     // A change to one date of a series asks which dates it is for.
-    await main.locator("#event-start").fill(await main.locator("#event-start").inputValue().then((value) => `${value.slice(0, 11)}11:00`));
-    await save.click();
+    await page.locator("[data-event-row=when]").click();
+    await page.locator("#event-start-time").fill("11:00");
+    await drawer.getByRole("button", { name: "Done" }).click();
+    await page.locator("[data-event-primary]").filter({ visible: true }).click();
     const sheet = page.locator("[data-series-scope]");
     await expect(sheet.getByRole("radio")).toHaveCount(3);
     expect(await smallTouchTargets(page, { scope: "[data-series-scope]", heightOnly: true })).toEqual([]);
@@ -67,19 +84,19 @@ for (const width of [390, 1440]) {
     await sheet.getByRole("radio", { name: "All dates" }).click();
     await sheet.getByRole("button", { name: "Save changes" }).click();
     await expect(sheet).toHaveCount(0);
-    await expect(dates.filter({ hasText: /11:00/ })).toHaveCount(5);
 
     // "End series" is about the dates to come: one date is not offered, and nothing is cancelled by looking.
-    if (width === 390) {
-      await page.locator("[data-event-phone-actions] button").click();
-      await page.getByRole("menuitem", { name: "Change how it repeats" }).click();
-    } else await page.getByRole("button", { name: "Change how it repeats" }).click();
+    await page.goto(`/workspaces/${tenant}/events/${id}`);
+    await page.locator("[data-event-menu]").filter({ visible: true }).click();
+    await page.getByRole("menuitem", { name: "Change how it repeats" }).click();
     await page.getByRole("button", { name: "End series" }).click();
     await expect(sheet.getByRole("radio")).toHaveCount(2);
     await expect(sheet.getByRole("radio", { name: "This and following dates" })).toBeChecked();
     await shots(page, "u07-repeat-end", width);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
+    await page.locator("[data-event-row=repeat]").click();
+    await expect(dates.filter({ hasText: /11:00/ }).first()).toBeVisible();
 
     await page.goto(`/workspaces/${tenant}/events`);
     // The plain list has one row for the series, with how many dates are to come.
@@ -136,7 +153,7 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   let reads = 0;
   await person.route("**/rsvp", (route) => route.request().method() === "GET" && !reads++ ? route.fulfill({ status: 500, json: {} }) : route.fallback());
   await person.goto(`/@${handle}/events/${slug}`);
-  await expect(person.getByText("Every week")).toBeVisible();
+  await expect(person.getByText("Every week", { exact: true })).toBeVisible();
   await expect(person.getByRole("navigation", { name: "Other dates" }).getByRole("link")).toHaveCount(3);
   const all = person.getByRole("checkbox", { name: "Answer for all dates" });
   await all.click();
@@ -156,11 +173,10 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   await expect(person.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
   await context.close();
 
-  await page.goto(`${url.replace("/api", "")}?step=schedule`);
-  const dates = page.locator("main [data-series-dates] li");
-  await expect(dates).toHaveCount(4);
-  await page.getByRole("button", { name: "Show all dates" }).click();
-  await expect(dates.filter({ hasText: "1 going" })).toHaveCount(4);
+  await page.goto(url.replace("/api", ""));
+  const dates = page.locator("[data-event-team] [data-event-date-row]");
+  await expect(dates).toHaveCount(5);
+  await expect(dates.filter({ hasText: "1 of 40 going" })).toHaveCount(4);
   await expect(dates.filter({ hasText: "Cancelled" })).toHaveCount(1);
   await shots(page, "u07-journey-staff", 1440);
 });

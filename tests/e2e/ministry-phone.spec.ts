@@ -115,13 +115,13 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await phone.getByRole(unifiedNavOn ? "link" : "menuitem", { name: "Month" }).click();
     await expect(phone).toHaveURL(/view=calendar/);
 
-    // Event detail: the top bar's More (Attendees, Cancel event), the Eden 22 date tile and title, Publish at the bottom; no breadcrumb.
+    // Event detail: the top bar's More (Attendees, Cancel event), the title and rows, Publish at the bottom; no breadcrumb.
     await phone.goto(`${root}/events?filter=drafts`);
     // The unified phone swaps in its rows once hydrated; a click before that would land on the list being replaced.
     if (unifiedNavOn) await expect(phone.locator("[data-events-phone-rows]")).toBeVisible();
     await phone.locator("main").getByRole("link", { name: /Youth night/ }).click();
     await expect(phone).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
-    await expect(phone.locator("[data-event-phone-publish]")).toBeVisible();
+    await expect(phone.locator("[data-event-primary]").filter({ visible: true })).toHaveText("Publish");
     await expect(phone.locator("main [data-slot=breadcrumb]")).toBeHidden();
     await phone.getByRole("button", { name: "Event actions" }).click();
     await expect(phone.getByRole("menuitem", { name: "Attendees" })).toBeVisible();
@@ -129,9 +129,8 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await phone.screenshot({ path: `${dir}/event-390-menu.png` });
     await phone.keyboard.press("Escape");
     await audit(phone, "event-390-detail", true);
-    await phone.locator("[data-event-phone-publish]").click();
-    await expect(phone.getByText("Published.")).toBeVisible();
-    await expect(phone.locator("[data-event-phone-publish]")).toHaveCount(0);
+    await phone.locator("[data-event-primary]").filter({ visible: true }).click();
+    await expect(phone.locator("[data-event-team]").getByText("Published")).toBeVisible();
 
     // Campaigns: cards with status and end date; More holds Drafts; each card shows its checklist progress bar from the list read.
     const campaignsApi = `/api${root}/campaigns`;

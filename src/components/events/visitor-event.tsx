@@ -12,16 +12,16 @@ export const eventCard = "overflow-hidden rounded-[18px] border border-border bg
 /** A small month and day tile. */
 export function DayTile({ at, timeZone, current, cancelled, className }: { at: string; timeZone: string; current?: boolean; cancelled?: boolean; className?: string }) {
   const format = useFormatter();
-  return <span className={cn("flex w-14 shrink-0 flex-col items-center rounded-[14px] border border-border bg-card py-2 leading-none", current && "border-primary bg-primary text-primary-foreground", cancelled && "text-muted-foreground line-through opacity-60", className)}>
+  return <span className={cn("flex w-14 shrink-0 flex-col items-center rounded-[14px] border border-border bg-card py-2 leading-none", current && "border-primary bg-primary text-primary-foreground", cancelled && "text-muted-foreground line-through", className)}>
     <span className={cn("text-xs font-semibold uppercase", !current && "text-muted-foreground")}>{format.dateTime(new Date(at), { month: "short", timeZone })}</span>
     <span className="mt-1 text-xl font-bold">{format.dateTime(new Date(at), { day: "numeric", timeZone })}</span>
   </span>;
 }
 
 /** The soft picture shown where an event has no cover of its own. */
-export function CoverArt({ url, onError, className }: { url: string | null; onError?: () => void; className?: string }) {
+export function CoverArt({ url, onError, className, testId }: { url: string | null; onError?: () => void; className?: string; testId?: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed address from the server; not optimisable
-  return url ? <img src={url} alt="" onError={onError} className={cn("w-full object-cover", className)} data-testid="cover-preview" />
+  return url ? <img src={url} alt="" onError={onError} className={cn("w-full object-cover", className)} data-testid={testId} />
     : <div aria-hidden="true" className={cn("w-full bg-[linear-gradient(160deg,color-mix(in_srgb,var(--hv-tile-gold)_35%,var(--card)),color-mix(in_srgb,var(--hv-tile-green)_45%,var(--card)))]", className)} />;
 }
 

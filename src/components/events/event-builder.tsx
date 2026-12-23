@@ -304,7 +304,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="relative max-lg:-mx-4 max-lg:-mt-4 lg:overflow-hidden lg:rounded-t-[18px]">
-          <CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-52 lg:h-44" />
+          <CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-52 lg:h-44" testId="cover-preview" />
           <div className="absolute inset-x-3 top-3 flex items-center justify-between lg:hidden">{backButton}
             <span className="flex gap-1"><PhoneRoundButton label={events("preview")} onClick={() => setPanel("preview")}><Eye aria-hidden="true" className="size-5" /></PhoneRoundButton>{menu}</span></div>
           <button type="button" onClick={() => setPanel("cover")} disabled={cancelled} data-event-cover="" className="absolute end-3 bottom-8 flex min-h-11 items-center gap-2 rounded-xl bg-card/90 px-3 text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:bottom-3"><Camera aria-hidden="true" className="size-4" />{data?.coverFileId ? t("change") : t("addCover")}</button>
