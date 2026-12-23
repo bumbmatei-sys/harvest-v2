@@ -216,7 +216,8 @@ test("Back returns to the place where the person was reading", async ({ page }) 
   await page.goto("/bible?ref=JHN.1");
   await expect(verse("JHN.1", 1)).toBeVisible();
   await still(page);
-  for (let fling = 0; fling < 3; fling++) await drag(cdp, -420);
+  // Fling until the page has really moved well down (a fling can carry less far on a busy machine), rather than counting flings.
+  await expect.poll(async () => { await drag(cdp, -420); await still(page); return top(); }, { timeout: 30_000 }).toBeGreaterThan(2500);
   await drag(cdp, 200);
   await expect(html).not.toHaveAttribute("data-chrome-hidden");
   await still(page);

@@ -114,7 +114,7 @@
     "body": "It may have moved, or you may not have access."
   },
   "AppWorkspacesFilesPage": {
-    "pageTitle": "Storage"
+    "pageTitle": "Files"
   },
   "ComponentsAccessState": {
     "contactNotFound": "Person not found",
@@ -125,8 +125,8 @@
     "companyNotFound": "Organization not found",
     "thisCompanyIsNotAvailableInThisWorkspace": "This organization is not available in this ministry. Return to Organizations to continue.",
     "backToCompanies": "Back to organizations",
-    "dealNotFound": "Deal not found",
-    "thisDealIsNotAvailableInThisWorkspace": "This deal is not available in this ministry. Return to Pipelines to continue.",
+    "dealNotFound": "Journey card not found",
+    "thisDealIsNotAvailableInThisWorkspace": "This journey card is not available in this ministry. Return to Pipelines to continue.",
     "backToPipelines": "Back to pipelines",
     "importNotFound": "Import not found",
     "thisImportIsNotAvailableInThisWorkspace": "This import is not available in this ministry. Return to Imports to continue.",
@@ -154,7 +154,7 @@
       "guest": "Guest"
     },
     "contacts": "Contacts",
-    "files": "Storage",
+    "files": "Files",
     "appearance": "Appearance",
     "workspaces": "Ministries",
     "couldNotSignOutTryAgain": "Could not sign out. Try again.",
@@ -177,7 +177,7 @@
     "tasks": "Tasks",
     "reports": "Reports",
     "imports": "Imports",
-    "campaigns": "Campaigns",
+    "campaigns": "Projects",
     "ministrySettings": "Ministry settings",
     "communities": "Communities",
     "followUp": "Follow-up",
@@ -497,7 +497,9 @@
     "createQr": "QR code",
     "applicationSettings": "Application settings",
     "allMinistries": "All ministries",
-    "readingPlans": "Reading plans"
+    "readingPlans": "Reading plans",
+    "createPersonalEvent": "Personal event",
+    "noMatch": "No match"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -649,8 +651,8 @@
       "list": "List view",
       "grid": "Grid view"
     },
-    "title": "Storage",
-    "pageTitle": "Storage",
+    "title": "Files",
+    "pageTitle": "Files",
     "folders": "Folders",
     "sourceFilter": "Show files from",
     "allSources": "All",
@@ -1147,22 +1149,22 @@
     "mailingAddressRequired": "Add a mailing address under Sender before this email can be reviewed or sent.",
     "systemViewsCannotBeChanged": "Built-in views cannot be changed. Save a copy instead.",
     "theRelatedRecordIsNotAvailable": "The related record is not available in this ministry.",
-    "thisDealIsNotAvailable": "This deal is not available in this ministry.",
+    "thisDealIsNotAvailable": "This journey card is not available in this ministry.",
     "thisPipelineIsNotAvailable": "This pipeline is not available.",
     "thisStageIsNotAvailable": "This stage is not available.",
-    "checkTheDealDetails": "Check the deal details.",
-    "moveTheDealsOutOfThisStageFirst": "Move the deals out of this stage before archiving it.",
-    "thisPipelineStillHasDeals": "This pipeline still has deals. Archive or move them first.",
+    "checkTheDealDetails": "Check the journey card details.",
+    "moveTheDealsOutOfThisStageFirst": "Move the journey cards out of this stage before archiving it.",
+    "thisPipelineStillHasDeals": "This pipeline still has journey cards. Archive or move them first.",
     "theOwnerMustBeAWorkspaceMember": "The owner must be a member of this ministry.",
     "chooseAnotherDefaultPipelineFirst": "Make another pipeline the default before archiving this one.",
     "aPipelineCanHaveAtMostTwentyStages": "A pipeline can have at most 20 stages.",
     "aPipelineNeedsAnOpenStage": "A pipeline needs at least one open stage.",
     "theStagesChangedReloadAndTryAgain": "The stages changed. Reload and try again.",
-    "linkADealToAPersonOrCompany": "Link the deal to a person or an organization.",
-    "aReasonCanOnlyBeRecordedOnClosedDeals": "A reason can only be recorded on won or lost deals.",
-    "aDealCanOnlyMoveWithinItsPipeline": "A deal can only move between stages of its own pipeline.",
-    "restoreTheDealsStageFirst": "This deal's stage is archived. Restore the stage in pipeline settings first.",
-    "restoreTheDealsPipelineFirst": "This deal's pipeline is archived. Restore the pipeline first.",
+    "linkADealToAPersonOrCompany": "Link the journey card to a person or an organization.",
+    "aReasonCanOnlyBeRecordedOnClosedDeals": "A reason can only be recorded on completed or stopped journey cards.",
+    "aDealCanOnlyMoveWithinItsPipeline": "A journey card can only move between stages of its own pipeline.",
+    "restoreTheDealsStageFirst": "This journey card's stage is archived. Restore the stage in pipeline settings first.",
+    "restoreTheDealsPipelineFirst": "This journey card's pipeline is archived. Restore the pipeline first.",
     "thisTaskIsNotAvailable": "This task is not available in this ministry.",
     "thisNoteIsNotAvailable": "This note is not available.",
     "theAssigneeMustBeAWorkspaceMember": "The assignee must be a member of this ministry.",
@@ -1176,7 +1178,7 @@
     "tooManySubtasks": "A task can have up to 50 subtasks.",
     "checkTheCalendarRange": "Choose a range of up to 62 days.",
     "checkTheNote": "Write a note of up to 10,000 characters.",
-    "restoreTheDealToAddTasksOrNotes": "This deal is archived. Restore it to add or change its tasks and notes.",
+    "restoreTheDealToAddTasksOrNotes": "This journey card is archived. Restore it to add or change its tasks and notes.",
     "onlyTheAuthorCanChangeThisNote": "Only the author, an owner or an admin can change this note.",
     "thisImportIsNotAvailable": "This import is not available in this ministry.",
     "thisImportCanNoLongerBeChanged": "This import has already started, so its mapping can no longer change.",
@@ -1223,7 +1225,7 @@
     "newsletterImageUnavailable": "An image in this email is not available. Choose it again.",
     "newsletterImageSuggestionUnavailable": "A thumbnail suggestion is not available.",
     "waysToGiveLimit": "This ministry already has the most ways to give allowed.",
-    "campaignNotFound": "Campaign not found",
+    "campaignNotFound": "Project not found",
     "dataExportLimited": "You can download your data 3 times an hour. Try again later.",
     "deleteAccountConfirm": "Type DELETE to confirm.",
     "deleteAccountSoleOwner": "You are the only owner of a ministry. Offer ownership to a ministry admin and wait for them to accept before deleting your account.",
@@ -1333,6 +1335,7 @@
     "church-referral-v1": "Church referral notice version 1"
   },
   "Calendar": {
+    "pickDate": "Pick a date",
     "previousMonth": "Go to previous month",
     "nextMonth": "Go to next month",
     "chooseMonth": "Choose the month",
@@ -1358,6 +1361,7 @@
     "retry": "Try again"
   },
   "Crm": {
+    "createNamed": "{label}: {name}",
     "crm": "CRM",
     "people": "People",
     "companies": "Organizations",
@@ -1679,8 +1683,8 @@
       "contacted": "Contacted",
       "qualified": "Qualified",
       "proposal": "Proposal",
-      "won": "Won",
-      "lost": "Lost"
+      "won": "Completed",
+      "lost": "Stopped"
     },
     "sourceHistory": {
       "column": "How they found us",
@@ -1712,7 +1716,7 @@
       "none": "No decision"
     },
     "sourceLockedNotice": "This view uses source filters, which only owners and admins can use, so no people are shown.",
-    "sourceInvalidNotice": "A source filter in this view refers to a campaign, link or form that is no longer available, so no people are shown.",
+    "sourceInvalidNotice": "A source filter in this view refers to a project, link or form that is no longer available, so no people are shown.",
     "sourceFilters": {
       "group": "Source",
       "rule": "Source rule",
@@ -1725,7 +1729,7 @@
       "first": "First source",
       "latest": "Latest source",
       "kinds": "Source type",
-      "campaigns": "Campaigns",
+      "campaigns": "Projects",
       "links": "Links",
       "forms": "Forms",
       "route": "Entry route",
@@ -1770,6 +1774,7 @@
     "importSpreadsheet": "Import spreadsheet",
     "noTags": "No tags",
     "savedLists": "Saved lists",
+    "add": "Add",
     "kindOfPerson": "Kind of person",
     "selectPerson": "Select {name}",
     "selectAllPeople": "Select everyone on this page",
@@ -1796,48 +1801,45 @@
     "crm": "CRM",
     "pipelines": "Pipelines",
     "pageTitle": "{page} · Harvest",
-    "deal": "Deal",
+    "deal": "Journey card",
     "pipelineSettings": "Pipeline settings",
-    "pipelinesDescription": "Deals, gifts and partnerships moving through your stages.",
-    "pipelineSettingsDescription": "Name your pipelines and order their stages. Won and Lost close a deal; probabilities weight the open value.",
-    "pipelineSettingsHelp": "Archiving keeps history. A stage that still has deals cannot be archived: move its deals first. A pipeline needs at least one open stage, and the default pipeline cannot be archived.",
+    "pipelinesDescription": "Journey cards, gifts and partnerships moving through your stages.",
+    "pipelineSettingsDescription": "Name your pipelines and order their stages. Completed and Stopped close a journey card.",
+    "pipelineSettingsHelp": "Archiving keeps history. A stage that still has journey cards cannot be archived: move its journey cards first. A pipeline needs at least one open stage, and the default pipeline cannot be archived.",
     "viewOnlyPipelineSettings": "Only ministry owners and admins can change pipelines and stages.",
-    "viewOnlyDeals": "You have view-only access. Ask a ministry owner, admin or member to add or move deals.",
-    "viewOnlyDeal": "You have view-only access to this deal.",
+    "viewOnlyDeals": "You have view-only access. Ask a ministry owner, admin or member to add or move journey cards.",
+    "viewOnlyDeal": "You have view-only access to this journey card.",
     "noPipelineYet": "No pipeline yet",
     "noPipelineYetHelp": "The default pipeline is set up the first time an owner, admin or member opens Pipelines.",
-    "noDealsYet": "No deals yet",
-    "noDealsYetHelp": "Add your first deal to start tracking it through the stages.",
-    "noDealsYetViewer": "Deals added by your team will appear here.",
-    "noMatchingDeals": "No matching deals",
+    "noDealsYet": "No journey cards yet",
+    "noDealsYetHelp": "Add your first journey card to start tracking it through the stages.",
+    "noDealsYetViewer": "Journey cards added by your team will appear here.",
+    "noMatchingDeals": "No matching journey cards",
     "noMatchingDealsHelp": "Try another search or remove a filter.",
     "resetFilters": "Reset filters",
     "invalidViewNotice": "Some board settings in the address were not valid, so the default view is shown.",
-    "openValue": "Open {value}",
-    "weightedValue": "Weighted {value}",
-    "staleCount": "{count, plural, one {# stale deal} other {# stale deals}}",
     "switchPipeline": "Switch pipeline",
     "default": "Default",
     "archived": "Archived",
     "viewMode": "View",
     "boardMode": "Board",
     "listMode": "List",
-    "searchDeals": "Search deals",
-    "searchDealsPlaceholder": "Search by deal, organization or person",
+    "searchDeals": "Search journey cards",
+    "searchDealsPlaceholder": "Search by journey card, organization or person",
     "clearSearch": "Clear search",
     "filterStage": "Filter by stage",
     "allStages": "All stages",
     "filterOwner": "Filter by owner",
     "anyOwner": "Any owner",
     "noOwner": "No owner",
-    "staleOnly": "Stale only",
+    "staleOnly": "Needs attention",
     "amountRange": "Amount",
     "amountRangeActive": "Amount {min}–{max}",
     "minimum": "Minimum",
     "maximum": "Maximum",
     "clear": "Clear",
     "apply": "Apply",
-    "sortBy": "Sort deals",
+    "sortBy": "Sort journey cards",
     "clearFilters": "Clear filters",
     "sorts": {
       "name": {
@@ -1861,15 +1863,14 @@
         "desc": "Recently updated"
       }
     },
-    "board": "Deals board",
-    "stageColumn": "{stage}, {count, plural, one {# deal} other {# deals}}",
-    "probabilityValue": "{value}%",
-    "noDealsInStage": "No deals",
+    "board": "Journey cards board",
+    "stageColumn": "{stage}, {count, plural, one {# journey card} other {# journey cards}}",
+    "noDealsInStage": "No journey cards",
     "dealCardLabel": "{deal}, in {stage}",
-    "stale": "Stale",
+    "stale": "Needs attention",
     "noRelation": "No organization or person",
-    "boardKeyboardHint": "Press Enter to open the deal. Arrow keys move between deals. Shift with left or right arrow moves the deal to the previous or next stage.",
-    "boardKeyboardHintReadOnly": "Press Enter to open the deal. Arrow keys move between deals.",
+    "boardKeyboardHint": "Press Enter to open the journey card. Arrow keys move between journey cards. Shift with left or right arrow moves the journey card to the previous or next stage.",
+    "boardKeyboardHintReadOnly": "Press Enter to open the journey card. Arrow keys move between journey cards.",
     "movedTo": "{deal} moved to {stage}.",
     "pickedUp": "Picked up {deal}.",
     "overStage": "Over {stage}.",
@@ -1877,28 +1878,28 @@
     "dragCancelled": "Move cancelled.",
     "reload": "Reload",
     "closeDealTitle": "Move to {stage}",
-    "closeDealDescription": "Optionally record why the deal closed. It appears on the deal and can be edited later.",
+    "closeDealDescription": "Optionally record why the journey card closed. It appears on the journey card and can be edited later.",
     "closedReason": "Reason",
     "optional": "optional",
     "cancel": "Cancel",
-    "moveDeal": "Move deal",
+    "moveDeal": "Move journey card",
     "noReason": "No reason recorded",
-    "dealsList": "Deals",
+    "dealsList": "Journey cards",
     "stage": "Stage",
     "amount": "Amount",
     "linkedTo": "Linked to",
     "owner": "Owner",
-    "expectedClose": "Expected close",
+    "expectedClose": "Expected date",
     "noAmount": "No amount",
     "noDate": "No date",
-    "dealPages": "Deal pages",
-    "newDeal": "New deal",
-    "newDealDescription": "Track a gift, partnership or sale through your pipeline. Link it to an organization, a person or both.",
-    "dealName": "Deal name",
+    "dealPages": "Journey card pages",
+    "newDeal": "Add journey card",
+    "newDealDescription": "Track a gift or partnership through your pipeline. Link it to an organization, a person or both.",
+    "dealName": "Journey card name",
     "amountUsd": "Amount (USD)",
     "amountPlaceholder": "0.00",
     "enterAnAmount": "Enter an amount such as 1500 or 1500.50.",
-    "linkACompanyOrPerson": "Link the deal to an organization or a person.",
+    "linkACompanyOrPerson": "Link the journey card to an organization or a person.",
     "linkedToHelp": "At least one is required.",
     "noCompany": "No organization",
     "noPerson": "No person",
@@ -1912,7 +1913,7 @@
     "clearCompany": "Remove organization",
     "clearPerson": "Remove person",
     "saving": "Saving…",
-    "createDeal": "Create deal",
+    "createDeal": "Add journey card",
     "save": "Save",
     "company": "Organization",
     "person": "Person",
@@ -1922,39 +1923,38 @@
     "backToPipeline": "{pipeline}",
     "createdOn": "Created {date}",
     "dealDetails": "Details",
-    "probabilityNote": "This stage counts {value}% of the amount toward the weighted value.",
-    "archivedDealNotice": "This deal is archived. It is hidden from boards and lists.",
-    "staleDealNotice": "The expected close date has passed. Update it or move the deal to keep the pipeline accurate.",
+    "archivedDealNotice": "This journey card is archived. It is hidden from boards and lists.",
+    "staleDealNotice": "The expected date has passed.",
     "noRelationHelp": "The linked person was erased or removed. Link an organization or person to keep context.",
     "activityTitle": "Activity",
     "noActivityYet": "No activity yet",
-    "noActivityYetHelp": "Changes to this deal will appear here.",
+    "noActivityYetHelp": "Changes to this journey card will appear here.",
     "aWorkspaceMember": "A ministry member",
     "aFormerMember": "A former member",
     "aStage": "a stage",
     "activity": {
-      "created": "{actor} created this deal in {stage}",
+      "created": "{actor} created this journey card in {stage}",
       "moved": "{actor} moved it from {from} to {to}",
-      "archived": "{actor} archived this deal",
-      "restored": "{actor} restored this deal",
+      "archived": "{actor} archived this journey card",
+      "restored": "{actor} restored this journey card",
       "updated": "{actor} updated {fields}"
     },
     "fieldNames": {
       "name": "the name",
       "amount": "the amount",
-      "expectedCloseDate": "the expected close date",
+      "expectedCloseDate": "the expected date",
       "ownerUserId": "the owner",
       "companyId": "the organization",
       "contactId": "the person",
       "closedReason": "the reason",
       "currency": "the currency"
     },
-    "archiveDeal": "Archive deal",
-    "archiveDealTitle": "Archive this deal?",
-    "archiveDealHelp": "It disappears from boards, lists and related deals. You can restore it from its page.",
-    "restoreDeal": "Restore deal",
-    "relatedDeals": "Deals",
-    "noRelatedDeals": "No deals linked yet.",
+    "archiveDeal": "Archive journey card",
+    "archiveDealTitle": "Archive this journey card?",
+    "archiveDealHelp": "It disappears from boards, lists and related journey cards. You can restore it from its page.",
+    "restoreDeal": "Restore journey card",
+    "relatedDeals": "Journey cards",
+    "noRelatedDeals": "No journey cards linked yet.",
     "newPipeline": "New pipeline",
     "renamePipeline": "Rename pipeline",
     "makeDefault": "Make default",
@@ -1970,14 +1970,11 @@
     "moveStageUp": "Move {stage} up",
     "moveStageDown": "Move {stage} down",
     "stagesOf": "Stages of {pipeline}",
-    "stageKey": "Key",
     "stageKind": "Type",
-    "probability": "Probability",
-    "noProbability": "Not set",
     "stageKinds": {
       "open": "Open",
-      "won": "Won",
-      "lost": "Lost"
+      "won": "Completed",
+      "lost": "Stopped"
     },
     "stageColors": {
       "neutral": "Neutral",
@@ -1986,32 +1983,29 @@
       "warning": "Warning",
       "destructive": "Alert"
     },
-    "stageDialogHelp": "Open stages count toward the pipeline value. Won and Lost close a deal.",
+    "stageDialogHelp": "Completed and Stopped close a journey card.",
     "pipelineDialogHelp": "New pipelines start with the standard stages, which you can rename and reorder.",
     "stageName": "Stage name",
     "pipelineName": "Pipeline name",
-    "probabilityPercent": "Probability (%)",
-    "enterAProbability": "Enter a whole number from 0 to 100, or leave it empty.",
     "stageKindFixed": "The type cannot change after a stage is created.",
     "stageColor": "Colour",
     "actions": "Actions",
     "loadingPipelines": "Loading pipelines",
-    "loadingDeal": "Loading deal",
+    "loadingDeal": "Loading journey card",
     "changeCompany": "Change organization",
     "changePerson": "Change person",
     "you": "You",
     "stageProgress": "Stage progress",
-    "phoneDealCount": "{count, plural, one {# deal} other {# deals}}",
-    "phoneOpenValue": "Open value",
-    "phoneOpenNote": "Across open stages",
-    "phoneWeightedValue": "Weighted value",
-    "phoneWeightedNote": "By stage probability",
+    "phoneDealCount": "{count, plural, one {# journey card} other {# journey cards}}",
     "phoneAllStages": "All",
-    "phoneFilters": "Filter deals",
-    "phoneShowDeals": "Show deals",
+    "phoneFilters": "Filter journey cards",
+    "phoneShowDeals": "Show journey cards",
     "overviewTab": "Overview",
     "activityTab": "Activity",
-    "recordSections": "Deal sections"
+    "recordSections": "Journey card sections",
+    "changeDate": "Change date",
+    "companyActions": "Organization options",
+    "personActions": "Person options"
   },
   "Tasks": {
     "subtasks": "Subtasks",
@@ -2062,7 +2056,7 @@
     "linkedToHelp": "Optional. A task without links is a personal task.",
     "person": "Person",
     "company": "Organization",
-    "deal": "Deal",
+    "deal": "Journey card",
     "noPerson": "No person",
     "noCompany": "No organization",
     "chooseRecord": "Choose {kind}",
@@ -2136,7 +2130,7 @@
       "any": "Any link",
       "person": "Linked to a person",
       "company": "Linked to an organization",
-      "deal": "Linked to a deal",
+      "deal": "Linked to a journey card",
       "none": "Not linked"
     },
     "sortTasks": "Sort tasks",
@@ -2170,7 +2164,7 @@
     "noTasksYet": "No tasks yet",
     "noTasksYetHelp": "Add a follow-up for your team.",
     "noTasksYetViewer": "Tasks your team adds will appear here",
-        "noMatchingTasks": "No matching tasks",
+    "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
     "nothingAssignedToYou": "Nothing assigned to you",
     "nothingAssignedToYouHelp": "Open tasks assigned to you will appear here.",
@@ -2225,30 +2219,30 @@
     },
     "hidden": "Fewer than 5",
     "cards": {
-      "dealsCreated": "Deals created",
-      "dealsCreatedHelp": "Created in this period",
-      "conversion": "Pipeline conversion",
-      "conversionHelp": "Won of deals created",
-      "conversionOf": "{won} of {created} won",
+      "dealsCreated": "Journey cards added",
+      "dealsCreatedHelp": "Added in this period",
+      "conversion": "Completed journeys",
+      "conversionHelp": "Of the journey cards added",
+      "conversionOf": "{won} of {created} completed",
       "tasksCompleted": "Tasks completed",
       "tasksCompletedHelp": "Completions in this period",
       "overdue": "Overdue tasks",
       "overdueHelp": "Right now",
       "overdueOf": "of {open} open",
-      "contactsAdded": "Contacts added",
+      "contactsAdded": "New people",
       "contactsAddedHelp": "First seen in this period",
-      "contactsWithDeal": "Contacts with a deal",
-      "contactsWithDealHelp": "Open or won deal",
+      "contactsWithDeal": "People with a journey card",
+      "contactsWithDealHelp": "Open or completed journey card",
       "withDealOf": "of {count} added"
     },
     "deals": {
-      "title": "Deals by outcome",
-      "description": "Deals created in this period, by where they are now",
-      "won": "Won",
+      "title": "Journey cards by outcome",
+      "description": "Journey cards added in this period, by where they are now",
+      "won": "Completed",
       "open": "Open",
-      "lost": "Lost",
+      "lost": "Stopped",
       "outcome": "Outcome",
-      "count": "Deals"
+      "count": "Journey cards"
     },
     "tasks": {
       "title": "Open tasks now",
@@ -2259,11 +2253,11 @@
       "count": "Tasks"
     },
     "sources": {
-      "title": "Contacts by first source",
-      "description": "Each contact is credited to its first source",
+      "title": "People by first source",
+      "description": "Each person is credited to their first source",
       "source": "Source",
       "added": "Added",
-      "withDeal": "With a deal",
+      "withDeal": "With a journey card",
       "manual": "Added by hand",
       "csv_import": "CSV import",
       "connect": "Connect",
@@ -2273,7 +2267,7 @@
     },
     "empty": {
       "title": "Nothing to report in this period",
-      "description": "Figures appear here as {pipelines, select, off {tasks and contacts} other {deals, tasks and contacts}} are added."
+      "description": "Figures appear here as {pipelines, select, off {tasks and people} other {journey cards, tasks and people}} are added."
     },
     "error": {
       "message": "The report could not be loaded.",
@@ -2282,14 +2276,14 @@
     "footer": {
       "small": "Counts below 5 are hidden to protect people; some other figures may be hidden with them.",
       "cases": "Task figures cover CRM tasks, not Connect follow-up cases.",
-      "sources": "Contacts whose source evidence expired before sources were kept may read Unknown.",
+      "sources": "People whose source evidence expired before sources were kept may read Unknown.",
       "line": "{start} to {end} · Times are in {zone} · Updated {time}"
     },
     "chart": {
-      "deals": "Bar chart of deals by outcome",
+      "deals": "Bar chart of journey cards by outcome",
       "tasks": "Bar chart of open tasks",
-      "sources": "Bar chart of contacts by first source",
-      "stages": "Table of deal moves between neighbouring stages"
+      "sources": "Bar chart of people by first source",
+      "stages": "Table of journey card moves between neighbouring stages"
     },
     "stages": {
       "title": "Stage to stage",
@@ -2312,7 +2306,9 @@
       "periodEnd": "Period end",
       "timeZone": "Time zone",
       "medianDays": "Median days in stage"
-    }
+    },
+    "clearSearch": "Clear search",
+    "about": "About these figures"
   },
   "Timeline": {
     "timeline": "Timeline",
@@ -2332,12 +2328,12 @@
     "deleteNote": "Delete",
     "loading": "Loading…",
     "showOlder": "Show older activity",
-    "dealCreated": "created this deal in {stage}",
+    "dealCreated": "created this journey card in {stage}",
     "dealMoved": "moved it from {from} to {to}",
     "dealUpdated": "updated {fields}",
-    "dealUpdatedGeneric": "updated the deal",
-    "dealArchived": "archived this deal",
-    "dealRestored": "restored this deal",
+    "dealUpdatedGeneric": "updated the journey card",
+    "dealArchived": "archived this journey card",
+    "dealRestored": "restored this journey card",
     "taskCreated": "added task <task></task>",
     "taskCompleted": "completed <task></task>",
     "taskReopened": "reopened <task></task>",
@@ -2352,7 +2348,7 @@
     "dealFields": {
       "name": "the name",
       "amount": "the amount",
-      "expectedCloseDate": "the expected close date",
+      "expectedCloseDate": "the expected date",
       "ownerUserId": "the owner",
       "companyId": "the organization",
       "contactId": "the person",
@@ -2366,7 +2362,7 @@
       "dueAt": "the due date",
       "contactId": "the person",
       "companyId": "the organization",
-      "opportunityId": "the deal"
+      "opportunityId": "the journey card"
     },
     "associationRecorded": "recorded {activity} from {source}",
     "associationFor": "for <person></person>",
@@ -2674,7 +2670,7 @@
     "consents": "{count, plural, one {# consent record (unsubscribes still apply)} other {# consent records (unsubscribes still apply)}}",
     "tasks": "{count, plural, one {# task} other {# tasks}}",
     "notes": "{count, plural, one {# note} other {# notes}}",
-    "deals": "{count, plural, one {# deal} other {# deals}}",
+    "deals": "{count, plural, one {# journey card} other {# journey cards}}",
     "values": "{count, plural, one {# custom field value} other {# custom field values}}",
     "activities": "{count, plural, one {# logged activity} other {# logged activities}}",
     "notesCopied": "The other person's notes text is copied (this person has none).",
@@ -2706,7 +2702,7 @@
     "connectionBody": "An optional way to ask for a conversation. This option will be available later.",
     "accountTitle": "Make yourself at home",
     "accountBody": "An optional free account to continue your journey. This option will be available later.",
-    "comingSoon": "Coming soon",
+    "offUntilLaunch": "Off until launch",
     "resourceEyebrow": "A small beginning",
     "resourcesTitle": "Start where you are.",
     "resourcesBody": "There’s no need to have everything figured out. Choose a guide below and take one small step.",
@@ -2780,11 +2776,11 @@
         }
       }
     },
-    "linkNotFound": "That link wasn't found in this campaign.",
+    "linkNotFound": "That link wasn't found in this project.",
     "formVersionNotFound": "Choose a published form version from this ministry.",
     "outcomeStale": "This link changed while you were looking at it. Reload and try again.",
     "outcomeArchived": "This link is archived. Archived links can't be changed or downloaded.",
-    "outcomeCampaignArchived": "This campaign is archived, so its links can't be published.",
+    "outcomeCampaignArchived": "This project is archived, so its links can't be published.",
     "outcomeFormNotPublished": "The attached form version isn't published, so this link can't be published.",
     "outcomeExpiryInPast": "Choose an expiry time in the future.",
     "outcomeInvalidTransition": "That change isn't available for this link right now.",
@@ -2940,26 +2936,22 @@
   "ConnectLinks": {
     "pageTitle": "QR codes and short links",
     "title": "QR codes and short links",
-    "description": "Each link opens this campaign's free welcome page and starter resources. Scanning collects nothing about the visitor.",
+    "description": "Each link opens this project's free welcome page and starter resources. Scanning collects nothing about the visitor.",
     "openLinks": "QR codes and short links",
     "openLinksDescription": "Create, preview, download and publish the codes people scan at your event.",
-    "backToCampaign": "Back to campaign",
+    "backToCampaign": "Back to project",
     "responsesNotice": "Response forms aren't available yet. Published links show the welcome page and free resources only.",
     "create": "New link",
     "createTitle": "New QR link",
-    "createDescription": "Starts as a draft. Nothing is public until an owner or admin publishes it.",
-    "label": "Internal name",
-    "labelHelp": "For your team only, for example the night, venue or screen. Never shown publicly.",
+    "label": "Name",
     "publicTitle": "Public title",
-    "publicTitleHelp": "Optional. Shown above the welcome on the public page once published. Don't include personal details.",
+    "publicTitleHelp": "Shown on the public page. Don't include personal details.",
     "locale": "Language",
-    "localeHelp": "More languages appear here once their reviewed translations exist.",
     "locales": {
       "en": "English"
     },
     "form": "Response form",
-    "formHelp": "Optional. Responses stay off until response forms are available.",
-    "resourcesOnly": "None: welcome and resources only",
+    "resourcesOnly": "No form",
     "formOption": "{name} (version {version})",
     "cancel": "Cancel",
     "createSubmit": "Create draft",
@@ -2977,7 +2969,7 @@
     },
     "statusHelp": {
       "draft": "Not public yet. Scanning shows the general resources page.",
-      "published": "Public. Scanning opens this campaign's welcome page.",
+      "published": "Public. Scanning opens this project's welcome page.",
       "disabled": "Paused. Scanning shows the general resources page.",
       "archived": "Retired for good. Its codes never work again.",
       "expired": "Past its expiry time. Scanning shows the general resources page."
@@ -3012,7 +3004,7 @@
     "archive": "Archive",
     "publishTitle": "Before you publish",
     "publishDescription": "Publishing makes this link public. Anyone who scans the code or types the short URL will see the welcome page.",
-    "checkCampaign": "The campaign is not archived",
+    "checkCampaign": "The project is not archived",
     "checkForm": "The attached form version is published",
     "checkNoForm": "No form attached: the page shows the welcome and resources",
     "checkTitle": "A public title is set",
@@ -3042,7 +3034,7 @@
     "reasons": {
       "stale": "This link changed while you were looking at it. Reload and try again.",
       "link_archived": "This link is archived and can't be changed.",
-      "campaign_archived": "This campaign is archived, so its links can't be published.",
+      "campaign_archived": "This project is archived, so its links can't be published.",
       "form_not_published": "The attached form version isn't published.",
       "expiry_in_past": "Choose an expiry time in the future.",
       "invalid_transition": "That change isn't available for this link right now."
@@ -3059,7 +3051,16 @@
     "presentNotLive": "Not live: scanning this code shows the general resources page until the link is published.",
     "previewHeading": "Preview: {name}",
     "publicTitleLine": "Public title: {title}",
-    "copyNamed": "Copy link {url}"
+    "copyNamed": "Copy link {url}",
+    "newForm": "New form",
+    "formName": "Form name",
+    "createForm": "Create form",
+    "searchForms": "Find a form",
+    "noFormMatch": "No forms match.",
+    "formDraftOption": "{name} (draft)",
+    "checkFormDraft": "Add the privacy notice and publish the form",
+    "checkFormOff": "Forms are not switched on yet",
+    "formDraftNote": "Add its privacy notice before the link goes live."
   },
   "Intake": {
     "unavailable": "This response form is unavailable. Free resources are still available.",
@@ -3123,7 +3124,8 @@
     "adminNotice": "Test forms accept synthetic details only. Real visitor response collection remains disabled.",
     "retryHelp": "Your submitted details are kept for a safe retry. Keep this recovery code if the outcome is uncertain. If the form changed or expired, reload to start a new request.",
     "connectionBody": "Choose an optional next step with the choices in the test form, or continue with free resources. Each choice is separate.",
-    "rightsInvalid": "Check the private recovery code and selected action."
+    "rightsInvalid": "Check the private recovery code and selected action.",
+    "draftVersion": "{name} (draft)"
   },
   "Invitations": {
     "choice": "Send me an invitation to a personal Harvest account",
@@ -3213,7 +3215,7 @@
     "invalid": "Check your page details before saving. Each website link needs a title, an address starting with https://, and a free or paid choice. Community links must be free.",
     "conflict": "Someone changed this page or its QR code. Reload the latest version before saving or publishing.",
     "reload": "Reload latest version",
-    "readOnly": "This link or campaign is archived. Editing and publishing are unavailable.",
+    "readOnly": "This link or project is archived. Editing and publishing are unavailable.",
     "ownerOnly": "Only an owner or admin can publish.",
     "saveFirst": "Save your draft before publishing.",
     "offersNotice": "Harvest resources are free and need no account. Organizer suggestions below are optional external offers; some may be paid.",
@@ -3245,7 +3247,14 @@
     "privateDraft": "Your draft is private. Visitors will see it after it is published.",
     "unpublishedChanges": "Your saved changes are ready to publish. Visitors still see the previous version.",
     "publishedCurrent": "Your published page is up to date.",
-    "unsavedDraft": "Your changes aren’t saved yet. Save a draft to keep them, then publish when you’re ready."
+    "unsavedDraft": "Your changes aren’t saved yet. Save a draft to keep them, then publish when you’re ready.",
+    "newCommunity": "New community",
+    "communityName": "Community name",
+    "createCommunity": "Create community",
+    "searchCommunities": "Find a community",
+    "noCommunityMatch": "No communities match.",
+    "communityNotPublic": "Not public yet. Visitors see it once it's published and listed.",
+    "publishedWithoutCommunity": "Published without {name}. It shows once that community is published and listed."
   },
   "UiShowcase": {
     "title": "Component showcase",
@@ -3872,7 +3881,12 @@
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This community changed since you opened it. Reload, then try again."
       }
-    }
+    },
+    "newCategory": "New category",
+    "categoryName": "Category name",
+    "createCategory": "Create category",
+    "searchCategories": "Find a category",
+    "noCategoryMatch": "No categories match."
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -3925,7 +3939,9 @@
     "hosted": "Hosted",
     "hostedEmpty": "You don't host a community",
     "open": "Open",
+    "openNamed": "Open {name}",
     "manage": "Manage",
+    "manageNamed": "Manage {name}",
     "expires": "Expires {date, date, medium}",
     "status": {
       "draft": "Draft",
@@ -4450,17 +4466,21 @@
     "apps": "Apps",
     "views": {
       "library": "Library views",
-      "calendar": "Calendar views"
+      "calendar": "Calendar views",
+      "connect": "Connect views"
     },
     "pageTitle": {
       "library": "Library",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "connect": "Connect"
     },
     "view": {
       "courses": "Courses",
       "resources": "Resources",
       "all": "All",
-      "events": "Events"
+      "events": "Events",
+      "chats": "Chats",
+      "communities": "Communities"
     }
   },
   "CommunityShelf": {
@@ -5140,8 +5160,8 @@
       "consent_not_in_effect": "Follow-up consent isn't in effect for this person.",
       "assignee_not_eligible": "Choose an owner, admin or member of this ministry."
     },
-    "campaignFilter": "Showing one campaign",
-    "allCampaigns": "All campaigns"
+    "campaignFilter": "Showing one project",
+    "allCampaigns": "All projects"
   },
   "CommunityScreens": {
     "basicsTitle": "Community details",
@@ -5175,6 +5195,7 @@
   "Events": {
     "duplicate": "Duplicate",
     "loadOlder": "Load older",
+    "addNote": "Add a note",
     "title": "Events",
     "upcoming": "Upcoming events",
     "calendar": "Calendar",
@@ -5188,7 +5209,7 @@
     "selectDay": "Select a day",
     "emptyDay": "No events on this day.",
     "emptyUpcoming": "No upcoming events",
-    "emptyManage": "No events in the next 14 weeks",
+    "emptyManage": "No upcoming events",
     "emptyListHint": "Use Month to see events further ahead.",
     "newEvent": "New event",
     "untitled": "Untitled event",
@@ -5362,7 +5383,46 @@
     "calendarSync": "Calendar sync",
     "publicListed": "Show on public page",
     "publicOnline": "Online event",
-    "publicLocation": "Show location publicly"
+    "publicLocation": "Show location publicly",
+    "clearSearch": "Clear search",
+    "repeat": {
+      "field": "Repeats",
+      "until": "Repeats until",
+      "none": "Does not repeat",
+      "weekly": "Every week",
+      "biweekly": "Every two weeks",
+      "monthly_date": "Monthly on day {day}{short, select, yes { or the last day} other {}}",
+      "monthly_weekday": "Monthly on the {ordinal, select, 1 {first} 2 {second} 3 {third} 4 {fourth} other {last}} {weekday}",
+      "short": "{frequency, select, weekly {Weekly} biweekly {Every two weeks} other {Monthly}}",
+      "invalidUntil": "Choose an end date after the start.",
+      "changed": "Changed",
+      "going": "{count} going",
+      "newDates": "New dates",
+      "showAll": "Show all dates",
+      "impactPeople": "{count, plural, one {# person answered.} other {# people answered.}}",
+      "count": "{count, plural, one {# date} other {# dates}}",
+      "change": "Change how it repeats",
+      "changeHow": "End this series, then duplicate this event with the new repeat.",
+      "endSeries": "End series",
+      "close": "Close",
+      "moved": "{from} → {to}",
+      "impactChanges": "{count, plural, one {# other date changes.} other {# other dates change.}}",
+      "impactCancels": "{count, plural, one {# date is cancelled.} other {# dates are cancelled.}}",
+      "impactKeeps": "{count, plural, one {# date changed on its own stays as it is.} other {# dates changed on their own stay as they are.}}",
+      "impactAnswered": "{count, plural, one {# of these dates has answers.} other {# of these dates have answers.}}",
+      "impactServing": "{count, plural, one {# of these dates has people serving.} other {# of these dates have people serving.}}",
+      "dates": "Dates",
+      "saveTitle": "Change which dates?",
+      "cancelTitle": "Cancel which dates?",
+      "thisDate": "This date",
+      "following": "This and following dates",
+      "all": "All dates",
+      "save": "Save changes",
+      "cancel": "Cancel dates",
+      "publish": "Publish all dates",
+      "madeNotice": "{count, plural, one {# more date added.} other {# more dates added.}}",
+      "cancelled": "{count, plural, one {# date cancelled.} other {# dates cancelled.}}"
+    }
   },
   "SocialPublish": {
     "nav": {
@@ -5452,7 +5512,13 @@
       "scheduleMore": "More ways to schedule",
       "blockedAutoDm": "Auto-DM needs a keyword, a reply and the confirmation.",
       "autoDmCreated": "Auto-DM rule created. It is off.",
-      "autoDmFailed": "The post is in, but the Auto-DM rule could not be created: {reason}"
+      "autoDmFailed": "The post is in, but the Auto-DM rule could not be created: {reason}",
+      "back": {
+        "rule": "Writing for your Auto-DM rule.",
+        "ruleLink": "Back to the rule",
+        "ad": "Writing a post to boost.",
+        "adLink": "Back to the ad"
+      }
     },
     "destination": {
       "unavailableOn": "Not available on {platform}",
@@ -5576,7 +5642,8 @@
       "cancel": "Cancel",
       "inThePast": "Choose a time in the future.",
       "chooseTime": "Choose a date and time.",
-      "failed": "Could not schedule. Try again."
+      "failed": "Could not schedule. Try again.",
+      "newSchedule": "New schedule"
     },
     "schedules": {
       "title": "Posting schedules",
@@ -5609,7 +5676,8 @@
       "noAccounts": "No accounts",
       "open": "Open",
       "schedule": "Schedule",
-      "duplicate": "Duplicate"
+      "duplicate": "Duplicate",
+      "write": "Write a post"
     },
     "planner": {
       "queueTitle": "Queue",
@@ -5684,7 +5752,8 @@
       "nothingDrafts": "Nothing in drafts.",
       "nothingScheduled": "Nothing scheduled.",
       "nothingSent": "Nothing sent yet.",
-      "draftScheduled": "Draft scheduled"
+      "draftScheduled": "Draft scheduled",
+      "writePost": "Write a post"
     },
     "accounts": {
       "title": "Social accounts",
@@ -6061,7 +6130,10 @@
       "referenceLabel": "Provider post reference",
       "liveNote": "The rule can be turned on once the post is live.",
       "entryKey": "Entry key",
-      "accountOption": "{name} ({platform})"
+      "accountOption": "{name} ({platform})",
+      "newPost": "New post",
+      "postsFailed": "Your posts couldn’t be loaded.",
+      "tryAgain": "Try again"
     },
     "match": {
       "keywords": "Keywords",
@@ -6336,7 +6408,10 @@
       "change": "Change project",
       "remove": "Remove link",
       "search": "Search projects",
-      "none": "No projects found"
+      "none": "No projects found",
+      "new": "New project",
+      "newName": "Project name",
+      "create": "Create project"
     },
     "person": {
       "title": "Link a person",
@@ -6344,7 +6419,10 @@
       "open": "Open person",
       "choose": "Choose person",
       "change": "Choose someone else",
-      "remove": "Remove link"
+      "remove": "Remove link",
+      "new": "New person",
+      "newName": "Name",
+      "create": "Add person"
     },
     "task": {
       "title": "New task",
@@ -6676,12 +6754,16 @@
     "newEventTitle": "Personal event",
     "eventName": "Event name",
     "addToCalendar": "Add to calendar",
-    "timeOptional": "Time (optional)",
     "remove": "Remove from calendar",
     "removeTitle": "Remove from calendar?",
     "removeDescription": "It is removed from your calendar.",
     "private": "Only you can see this.",
-    "locationOptional": "Location (optional)"
+    "location": "Location",
+    "locationOptional": "Location (optional)",
+    "rsvp": {
+      "maybe": "Maybe",
+      "waitlisted": "Waitlisted"
+    }
   },
   "SettingsScreens": {
     "personal": {
@@ -6704,6 +6786,7 @@
       "country": "Country"
     },
     "help": {
+      "resources": "Free resources",
       "getHelp": "Get help",
       "accounts": "Harvest accounts",
       "explore": "Explore Harvest",
@@ -7208,7 +7291,7 @@
       "cancel": "Cancel",
       "loadFailed": "Could not load your profile.",
       "retry": "Try again",
-      "noCommunities": "Join a community to add your profile there."
+      "noCommunities": "Join a community to add your profile there"
     },
     "account": {
       "loadFailed": "Could not load your account.",
@@ -7650,7 +7733,7 @@
     "areas": {
       "crm": "People and CRM",
       "giving": "Giving",
-      "campaigns": "Campaigns",
+      "campaigns": "Projects",
       "communities": "Communities",
       "catalog": "Courses and products",
       "social": "Social",
@@ -7721,20 +7804,20 @@
       "outgoing": "Sent requests"
     },
     "roles": {
-      "incoming": "Wants to see your active outreach campaign count",
+      "incoming": "Wants to see your outreach project count",
       "outgoing": "Waiting for their owner",
-      "parent": "Shares its outreach campaign count with you",
-      "child": "Sees your outreach campaign count"
+      "parent": "Shares its outreach project count with you",
+      "child": "Sees your outreach project count"
     },
     "outreach": {
-      "description": "Active outreach campaigns",
-      "active": "{count, plural, one {campaign} other {campaigns}}",
+      "description": "Active outreach projects",
+      "active": "{count, plural, one {outreach project} other {outreach projects}}",
       "failed": "Not available right now"
     },
     "confirm": {
       "keep": "Keep",
       "acceptTitle": "Link with {name}?",
-      "acceptBody": "{name} will see how many active outreach campaigns your ministry has. No contacts or other details are shared.",
+      "acceptBody": "{name} will see how many active outreach projects your ministry has. No contacts or other details are shared.",
       "declineTitle": "Decline this request?",
       "declineBody": "{name} won't be linked. They can ask again later.",
       "decline": "Decline",
@@ -7742,7 +7825,7 @@
       "cancelBody": "Your request to {name} will be withdrawn.",
       "cancel": "Cancel request",
       "unlinkTitle": "Unlink {name}?",
-      "unlinkBody": "The outreach campaign count stops being shared straight away.",
+      "unlinkBody": "The outreach project count stops being shared straight away.",
       "unlink": "Unlink"
     },
     "done": {
@@ -7753,7 +7836,7 @@
     },
     "link": {
       "title": "Link a church",
-      "description": "Their owner sees your ministry's public name and decides. Once linked, you see their active outreach campaign count.",
+      "description": "Their owner sees your ministry's public name and decides. Once linked, you see their active outreach project count.",
       "search": "Search churches",
       "noMatch": "No church matches.",
       "unavailable": "The church directory isn't open yet.",
@@ -8326,7 +8409,12 @@
         "labels": "Labels",
         "labelPlaceholder": "Add a label",
         "addLabel": "Add",
-        "removeLabel": "Remove label {label}"
+        "removeLabel": "Remove label {label}",
+        "searchOwner": "Search staff",
+        "noOwnerMatch": "No staff match.",
+        "invite": "Invite member",
+        "inviteHint": "Invited people appear here once they accept.",
+        "staffOnly": "Only staff can own a response."
       },
       "submission": {
         "title": "Submission settings",
@@ -8336,7 +8424,7 @@
         "button": "Button label",
         "resubmit": "Show resubmit button",
         "spam": "Spam check",
-        "hiddenCampaign": "Attach campaign",
+        "hiddenCampaign": "Attach project",
         "hiddenSource": "Attach QR source"
       },
       "layout": {
@@ -8815,7 +8903,9 @@
     "blockedTitle": "This site can't be shown here",
     "blockedBody": "Some sites refuse to open inside Harvest. You can still open it in a new tab.",
     "notice": "Some sites refuse to open inside Harvest and open in a new tab instead.",
-    "dismissNotice": "Dismiss"
+    "dismissNotice": "Dismiss",
+    "fullScreen": "Full screen",
+    "exitFullScreen": "Exit full screen"
   },
   "Docs": {
     "driveImport": {
@@ -9153,6 +9243,7 @@
       "unlink": "Remove link",
       "linkAddress": "Link address",
       "picture": "Picture",
+      "linkRefused": "This link can't be used",
       "linkPlaceholder": "https://",
       "addLink": "Add link",
       "quote": "Block quote",
@@ -9215,7 +9306,7 @@
     "exportPage": "Export page",
     "exportPdf": "PDF",
     "exportTitle": "Export",
-    "fromStorage": "From Harvest Storage",
+    "fromStorage": "From Harvest Files",
     "historyEmpty": "No earlier versions yet",
     "historyHint": "Versions are kept as the page changes.",
     "import": "Import",
@@ -9433,7 +9524,9 @@
       "mine": "Created by me",
       "shared": "Shared with me",
       "private": "Private"
-    }
+    },
+    "newTemplate": "New template",
+    "templatesNeedEditor": "Only people who can edit this document can add a template."
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -9995,7 +10088,11 @@
     "renameGroup": "Rename group",
     "groupInUse": "This group is used by an email that is ready or sending.",
     "deleteGroupBody": "The group disappears from emails. The saved filter stays in People.",
-    "groupStale": "This group's filter changed in People, so it can't be changed here. Create it again."
+    "groupStale": "This group's filter changed in People, so it can't be changed here. Create it again.",
+    "newPerson": "New person",
+    "personName": "Name",
+    "createPerson": "Add person",
+    "savedNotAdded": "{name} is saved in People but not on this list."
   },
   "NewsletterSender": {
     "pageTitle": "Sender",
@@ -10261,7 +10358,7 @@
       "confirm": "Archive"
     },
     "share": {
-      "notPublished": "Publish the form to get its link, embed code and QR code.",
+      "notPublished": "Publish the form to get its link, embed code and QR code",
       "pending": "Published version differs from the draft. Publish changes to update the public page.",
       "link": "Public link",
       "copyLink": "Copy public link",
@@ -10489,7 +10586,7 @@
       "working": "Activating…",
       "back": "Return to draft",
       "backTitle": "Return to draft?",
-      "backBody": "The project goes back to draft. Nothing is published or sent.",
+      "backBody": "The project goes back to Planning. Nothing is published or sent.",
       "backConfirm": "Return to draft",
       "cancel": "Cancel",
       "notReady": "Add the place, dates and time zone before activating.",
@@ -11163,6 +11260,8 @@
     "triggerGone": "Removed item",
     "people": "{running} running, {completed} done, {stopped} stopped",
     "create": {
+      "newForm": "New sign-up form",
+      "newList": "New list",
       "title": "New automation",
       "name": "Name",
       "nameDefault": "Welcome series",
@@ -11175,7 +11274,11 @@
       "noLists": "No lists yet.",
       "submit": "Create",
       "cancel": "Cancel",
-      "choose": "Choose"
+      "choose": "Choose",
+      "chooseForm": "Choose a sign-up form",
+      "searchForms": "Search sign-up forms",
+      "chooseList": "Choose a list",
+      "searchLists": "Search lists"
     },
     "editor": {
       "breadcrumb": "Automations",
@@ -12257,7 +12360,9 @@
       },
       "moveCardUp": "Move card {n} up",
       "moveCardDown": "Move card {n} down",
-      "cardThumb": "Card {n} image"
+      "cardThumb": "Card {n} image",
+      "newPost": "New post",
+      "boostAfterPublish": "Only a published post can be boosted."
     },
     "leads": {
       "title": "Lead forms and leads",
@@ -12547,11 +12652,25 @@
     "search": "Search",
     "clearSearch": "Clear search",
     "typesLabel": "Type",
+    "events": {
+      "shelf": "Upcoming events",
+      "seeAll": "See all",
+      "online": "Online",
+      "search": "Search events",
+      "when": "When",
+      "upcoming": "Upcoming",
+      "week": "This week",
+      "month": "This month",
+      "more": "More events",
+      "empty": "No events yet",
+      "noMatch": "No events match"
+    },
     "types": {
       "all": "All",
       "community": "Communities",
       "course": "Courses",
-      "product": "Products"
+      "product": "Products",
+      "event": "Events"
     },
     "typeNames": {
       "community": "Community",
@@ -12985,13 +13104,13 @@
     }
   },
   "CampaignInvitation": {
-    "pageTitle": "Campaign invitation",
-    "title": "You are invited to help organize a campaign",
-    "body": "Accept to join the campaign team.",
+    "pageTitle": "Project invitation",
+    "title": "You are invited to help organize a project",
+    "body": "Accept to join the project team.",
     "accept": "Accept invitation",
     "accepting": "Accepting",
     "accepted": "Invitation accepted.",
-    "joined": "You now have access to this campaign only.",
+    "joined": "You now have access to this project only.",
     "expired": "This invitation has expired. Ask for a new one.",
     "closed": "This invitation is no longer open.",
     "notFound": "This invitation is not for this account or was not found.",
@@ -13000,7 +13119,7 @@
     "retry": "Try again",
     "signedInAs": "Signed in as {email}",
     "placed": "You are the {role} of {department}.",
-    "open": "Open the campaign draft"
+    "open": "Open the project draft"
   },
   "MinistryInvitation": {
     "metaTitle": "Ministry invitation",
@@ -13040,7 +13159,7 @@
     "open": "Open boards",
     "openDescription": "Department task boards and milestones.",
     "backToCampaign": "Back to project",
-    "general": "Whole campaign",
+    "general": "Whole project",
     "board": "Board",
     "boardOption": "{name} ({count})",
     "boardRegion": "{name} board",
@@ -13330,7 +13449,7 @@
     "save": "Save",
     "saving": "Saving…",
     "preview": "What visitors see",
-    "previewEmpty": "Nothing is shown yet.",
+    "previewEmpty": "Nothing is shown yet",
     "searchKinds": "Search types",
     "noKinds": "No matching type.",
     "kinds": {
@@ -13540,7 +13659,7 @@
     "title": "Fundraising campaigns",
     "metaTitle": "Fundraising",
     "notFound": "Fundraising campaign not found",
-    "campaignNotFound": "Campaign not found",
+    "campaignNotFound": "Project not found",
     "contactNotFound": "Contact not found",
     "pledgeNotFound": "Pledge not found",
     "goalRequired": "Enter a goal and currency.",
@@ -13690,7 +13809,7 @@
       "other": "Other"
     },
     "back": "Fundraising campaigns",
-    "linkedCampaign": "Outreach campaign: {name}",
+    "linkedCampaign": "Project: {name}",
     "campaignCard": {
       "title": "Fundraising",
       "setUp": "Set up fundraising",
@@ -14408,7 +14527,7 @@
     "period": "Period",
     "periodRange": "{from} to {to}",
     "allCategories": "All categories",
-    "allCampaigns": "All campaigns",
+    "allCampaigns": "All projects",
     "activeFilters": "Active filters",
     "removeFilter": "Remove filter {name}",
     "empty": "No entries yet",
@@ -15284,6 +15403,51 @@
     "untitled": "{platform} post",
     "calendarName": "{ministry} social posts"
   },
+  "Notifications": {
+    "title": "Notifications",
+    "close": "Close",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "failed": "Could not load notifications. Try again.",
+    "unreadCount": "{count, plural, =0 {All read} one {# unread} other {# unread}}",
+    "markAll": "Mark all as read",
+    "unread": "Unread",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "justNow": "Just now",
+    "empty": "You're all caught up",
+    "someone": "Someone",
+    "settings": "Notification settings",
+    "reminders": "Reminders",
+    "allSettings": "All settings",
+    "titles": { "giving": "Recurring gift expected", "ownership": "Ministry ownership", "social": "Social post", "referral": "Church referral", "roster": "Serving" },
+    "kinds": {
+      "task_assigned": "Assigned by {actor}",
+      "task_due": "Task due",
+      "task_overdue": "Task overdue",
+      "giving_reminder": "Expected {date}, not recorded yet",
+      "volunteer_assigned": "You were added to this shift",
+      "volunteer_changed": "This shift changed",
+      "volunteer_reminder": "Shift reminder",
+      "volunteer_swap_requested": "Swap requested",
+      "serving_accepted": "{actor} accepted the invitation",
+      "serving_declined": "An invitation was not accepted",
+      "serving_unavailable": "{actor} can't serve",
+      "event_changed": "Time or place changed",
+      "ownership_transfer": "Ownership transfer update",
+      "mention": "{actor} mentioned you",
+      "reply": "{actor} replied",
+      "assigned": "{actor} assigned you",
+      "shared": "{actor} shared this with you",
+      "requested": "Approval requested",
+      "approved": "Approved",
+      "rejected": "Not approved",
+      "sent": "Referral received",
+      "accepted": "Referral accepted",
+      "declined": "Referral declined",
+      "withdrawn": "Referral withdrawn"
+    }
+  },
   "MinistryHome": {
     "pageTitle": "Home",
     "justNow": "Just now",
@@ -15350,7 +15514,7 @@
     "recentKind": {
       "doc": "Document",
       "contact": "Person",
-      "campaign": "Campaign",
+      "campaign": "Project",
       "community": "Community",
       "article": "Article",
       "form": "Form",
@@ -15400,7 +15564,7 @@
       "event": "Event",
       "taskKinds": {
         "crm": "Task",
-        "campaign": "Campaign task"
+        "campaign": "Project task"
       },
       "noDueDate": "No due date",
       "dueToday": "Due today",
@@ -15485,7 +15649,11 @@
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
       "document": "Document",
-      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
+      "pinKinds": {
+        "person": "Person",
+        "project": "Project",
+        "form": "Form"
+      }
     },
     "savedDraft": "Saved draft",
     "listing": {
@@ -15624,6 +15792,11 @@
       "findChurch": "Find a church",
       "yourServing": "Your serving",
       "yourServingNext": "Your serving: {line}",
+      "welcomeTitle": "Welcome to Harvest",
+      "welcomeLine": "Where would you like to start?",
+      "readBible": "Read the Bible",
+      "welcomeDiscover": "Discover",
+      "closeWelcome": "Close welcome",
       "servingLine": "{team} · {day} · {time}",
       "servingNow": "{team} · Now",
       "progressShort": "{done} of {total}"
@@ -15685,7 +15858,8 @@
       "feedCourse": "Course · {from} · {date}",
       "feedReply": "Reply in {from} · {date}",
       "followedNamed": "Followed {name}",
-      "followedGone": "Followed ministry · No longer available"
+      "followedGone": "Followed ministry · No longer available",
+      "eventReminder": "Reminder · starts {when}"
     },
     "discoverCourses": "Discover courses",
     "findCommunity": "Find a community",
@@ -16308,7 +16482,9 @@
         "failed": "Documents could not be loaded.",
         "untitled": "Untitled document",
         "pick": "Pick one document.",
-        "use": "Use as notes"
+        "use": "Use as notes",
+        "newDocument": "New document",
+        "noCreate": "Only people who can edit documents can create one."
       }
     }
   },
@@ -16332,7 +16508,7 @@
     "columns": {
       "name": "Name",
       "status": "Status",
-      "campaign": "Campaign",
+      "campaign": "Project",
       "address": "Address",
       "created": "Created",
       "form": "Form",
@@ -16341,9 +16517,9 @@
     },
     "untitled": "Untitled link",
     "linkCaption": "{address} · {campaign}",
-    "campaign": "Campaign",
-    "chooseCampaign": "Choose a campaign",
-    "noCampaigns": "Create a campaign first",
+    "campaign": "Project",
+    "chooseCampaign": "Choose a project",
+    "noCampaigns": "No projects match.",
     "detailTitle": "Connection link",
     "details": "Details",
     "linkSettings": "Link settings",
@@ -16353,7 +16529,7 @@
     "expires": "Expires",
     "never": "Never",
     "landingPage": "Landing page",
-    "openCampaign": "Open campaign",
+    "openCampaign": "Open project",
     "responsesPageTitle": "Responses",
     "responsesTitle": "Responses",
     "responsesLabel": "Responses",
@@ -16388,7 +16564,11 @@
     "keepsUntil": "Kept until",
     "privateNote": "Names, contact details and answers stay private.",
     "followUpCount": "{count, plural, one {# case} other {# cases}}",
-    "followUpCountMore": "{count}+ cases"
+    "followUpCountMore": "{count}+ cases",
+    "searchCampaigns": "Search projects",
+    "newCampaign": "New project",
+    "campaignName": "Project name",
+    "createCampaign": "Create project"
   },
   "ChurchReferrals": {
     "title": "Referrals",
@@ -16688,6 +16868,7 @@
     }
   },
   "AccountScreens": {
+    "yourMinistries": "Your ministries",
     "profileShortcuts": "Your pages",
     "back": "Back",
     "preferences": {
@@ -16717,7 +16898,8 @@
       "markAllRead": "Mark all read",
       "markFailed": "Some notifications could not be marked as read. Try again.",
       "empty": "You are all caught up",
-      "noUnread": "Nothing unread"
+      "noUnread": "Nothing unread",
+      "planReminder": "Time for today's reading"
     },
     "saved": {
       "title": "Saved items",
@@ -17280,6 +17462,15 @@
     "manageCommunity": "Manage community"
   },
   "PublicMinistry": {
+    "repeats": "{frequency, select, weekly {Every week} biweekly {Every two weeks} other {Every month}}",
+    "allDates": "Answer for all dates",
+    "showAllDates": "Show all dates",
+    "dateCancelled": "{date}, cancelled",
+    "rsvpSomeFull": "{count, plural, one {# is full.} other {# are full.}}",
+    "rsvpGoingDates": "Going to {count, plural, one {# date} other {# dates}}.",
+    "rsvpNotGoingDates": "Not going to {count, plural, one {# date} other {# dates}}.",
+    "rsvpReplaces": "Also changes your answer for {count, plural, one {# date} other {# dates}}. Press again to confirm.",
+    "otherDates": "Other dates",
     "harvest": "Harvest",
     "share": "Share",
     "give": "Give",
@@ -17975,7 +18166,7 @@
       "all": "All",
       "direct": "Direct",
       "unread": "Unread",
-      "community": "Community"
+      "community": "Groups"
     },
     "direct": "Message",
     "community": "Community",
@@ -18164,7 +18355,7 @@
     "fundraiserTitle": "New fundraiser",
     "goal": "Goal",
     "taskTitle": "New task",
-    "saveTask": "Save task",
+    "saveTask": "Create task",
     "due": "Due date",
     "priority": "Priority",
     "priorities": {
@@ -18273,7 +18464,7 @@
     "loading": "Loading…",
     "noImages": "No uploaded images yet.",
     "noFiles": "No uploaded files yet.",
-    "openStorage": "Open Harvest Storage",
+    "openStorage": "Open Harvest Files",
     "unreadable": "This picture could not be opened. Use a JPEG, PNG or WebP picture.",
     "upload": "Upload a picture",
     "uploading": "Uploading…"
@@ -18460,7 +18651,108 @@
     "signIn": "Sign in to follow this plan",
     "unavailable": "This plan is no longer available",
     "failed": "Could not save. Try again.",
-    "more": "More plans"
+    "more": "more",
+    "search": "Search plans",
+    "noMatches": "No matching plans",
+    "myPlans": "My plans",
+    "find": "Find plans",
+    "saved": "Saved",
+    "completedTab": "Completed",
+    "views": "Plan lists",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "save": "Save",
+    "savedState": "Saved",
+    "savePlan": "Save {title}",
+    "unsavePlan": "Remove {title} from saved",
+    "featured": "Featured plans",
+    "seeAll": "See all",
+    "seeAllNamed": "See all: {name}",
+    "newest": "New",
+    "newTestament": "New Testament",
+    "oldTestament": "Old Testament",
+    "topics": "Topics",
+    "collections": "Collections",
+    "start": "Start",
+    "dayOf": "Day {day} of {total}",
+    "noPlansTitle": "No plans yet",
+    "noPlansLine": "Choose a plan and read a little each day.",
+    "findPlan": "Find a plan",
+    "noSaved": "No saved plans",
+    "noCompleted": "No completed plans",
+    "finishedOn": "Finished {date}",
+    "stars": "{count} of 5 stars",
+    "noneYet": "No reading plans yet",
+    "sample": "Sample",
+    "share": "Share",
+    "linkCopied": "Link copied",
+    "less": "less",
+    "related": "Related plans",
+    "readers": "Read by {count} people",
+    "continue": "Continue",
+    "ministryPage": "{ministry}'s page",
+    "topic": {
+      "love": "Love",
+      "healing": "Healing",
+      "hope": "Hope",
+      "anxiety": "Anxiety",
+      "anger": "Anger",
+      "depression": "Depression",
+      "faith": "Faith",
+      "prayer": "Prayer",
+      "peace": "Peace",
+      "forgiveness": "Forgiveness",
+      "grief": "Grief",
+      "family": "Family",
+      "marriage": "Marriage",
+      "relationships": "Relationships",
+      "purpose": "Purpose",
+      "salvation": "Salvation"
+    },
+    "whenStart": "When do you want to start?",
+    "startDate": "Start date",
+    "today": "Today",
+    "startPlan": "Start plan",
+    "overview": "Overview",
+    "close": "Close",
+    "dayTile": "Day {day}, {date}",
+    "onTrack": "On track",
+    "catchUp": "Catch up",
+    "devotional": "Devotional",
+    "startReading": "Start reading",
+    "readChapter": "Read full chapter",
+    "markRead": "Mark {name} read",
+    "markUnread": "Mark {name} unread",
+    "dayNumber": "Day {day}",
+    "partOf": "{part} of {total}",
+    "partStatus": "Part {part} of {total}",
+    "nextPart": "Next part",
+    "previousPart": "Previous part",
+    "parts": "Parts of the day",
+    "goToPart": "Go to part {part}",
+    "dayComplete": "Day {day} complete",
+    "planComplete": "Plan complete",
+    "nextDayButton": "Continue to day {day}",
+    "markDay": "Mark day read",
+    "rate": "Your stars",
+    "rateStar": "{count, plural, one {# star} other {# stars}}",
+    "textSettings": "Text settings",
+    "planSettings": "Plan settings",
+    "about": "About this plan",
+    "stopPlan": "Stop this plan",
+    "stopTitle": "Stop this plan?",
+    "stopText": "Your progress will be removed.",
+    "cancel": "Cancel",
+    "private": "Private",
+    "reminder": "Reminder",
+    "reminderTime": "Reminder time",
+    "startedOn": "Start date",
+    "endsOn": "End date",
+    "sampleTitle": "Sample",
+    "loadingText": "Loading",
+    "noText": "This passage is not in your Bible version",
+    "clipped": "{text}… ",
+    "loadFailed": "Couldn’t load this passage",
+    "retry": "Try again"
   },
   "ReadingPlanEditor": {
     "title": "Reading plans",
@@ -18479,7 +18771,6 @@
     "removePassage": "Remove {reference}",
     "fromVerse": "From verse",
     "toVerse": "To verse",
-    "dayNote": "Note",
     "done": "Done",
     "close": "Close",
     "send": "Send for review",
@@ -18511,7 +18802,53 @@
     "statusSubmitted": "Waiting for review",
     "statusApproved": "Published",
     "statusRejected": "Changes needed",
-    "statusSuspended": "Suspended"
+    "statusSuspended": "Suspended",
+    "cover": {
+      "label": "Cover",
+      "alt": "Plan cover",
+      "drop": "Drop a cover image here",
+      "limits": "JPG, PNG or WebP, up to {mb} MB",
+      "select": "Select cover",
+      "replace": "Replace",
+      "remove": "Remove",
+      "saveFirst": "Save the plan to add a cover.",
+      "saved": "Cover updated.",
+      "removed": "Cover removed.",
+      "removeTitle": "Remove the cover?",
+      "removeBody": "Harvest will draw a cover from the title.",
+      "keep": "Keep cover",
+      "progressLabel": "Upload progress",
+      "cancel": "Cancel",
+      "scanning": "Waiting for the safety check.",
+      "checkAgain": "Check again",
+      "dismiss": "Dismiss",
+      "tryAgain": "Try again",
+      "chooseAnother": "Choose another",
+      "reload": "Reload",
+      "phases": {
+        "preparing": "Preparing",
+        "uploading": "Uploading",
+        "uploadingPercent": "Uploading {percent}%",
+        "verifying": "Checking the image"
+      },
+      "problems": {
+        "type": "Use a JPG, PNG or WebP image.",
+        "size": "The image must be larger than 0 and at most {mb} MB.",
+        "rejected": "This image was not accepted. Choose another.",
+        "interrupted": "The upload was interrupted. Try again.",
+        "failed": "The image could not be uploaded. Try again.",
+        "scan": "The image failed the safety check. Choose another.",
+        "stale": "This plan changed since you opened it. Reload, then try again."
+      }
+    },
+    "topics": "Topics",
+    "topicsLimit": "Up to three",
+    "devotionalTitle": "Devotional title",
+    "devotionalText": "Devotional",
+    "devotionalIncomplete": "A devotional with a title needs its text.",
+    "fewFollowers": "A few followers",
+    "deleteFewFollowers": "A few people follow this plan and will lose their progress.",
+    "stillTyping": "Not sent: your latest changes weren’t saved yet. Try again."
   },
   "ReadingPlanStaff": {
     "title": "Reading plan review",
@@ -18565,7 +18902,9 @@
     "failed": "That didn't work. Try again.",
     "reauthTitle": "Sign in again",
     "reauthBody": "Staff review needs a sign-in from the last 15 minutes.",
-    "reauthAction": "Sign in again"
+    "reauthAction": "Sign in again",
+    "coverAlt": "Cover of the plan",
+    "topicsLine": "Topics: {list}"
   },
   "LinkedRecords": {
     "title": "Linked",

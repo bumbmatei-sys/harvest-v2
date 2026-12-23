@@ -32,6 +32,8 @@ const listInput = z.object({
   limit: z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().min(1).max(200)).default(50),
   // Search over the whole ledger (entries and their count only; totals and charts keep the filters' figures).
   q: z.string().trim().max(100).optional(),
+  // "recorded": the latest written first, whatever day each entry is dated (the list's Recent). Otherwise by ledger day.
+  sort: z.enum(["recorded"]).optional(),
 }).strict().refine(({ from, to }) => !from || !to || from <= to);
 
 const expenseInput = z.object({
@@ -211,7 +213,8 @@ function chartMonths(filters: Filters) {
 
 export function listMinistryLedger(db: Database, userId: string, workspace: string, raw: unknown) {
   return withTenant(db, userId, uuidInput.parse(workspace), "giving:record", async (tx, tenantId, _role, access) => {
-    const { limit, offset, q, ...filters } = listInput.parse(raw);
+    const { limit, offset, q, sort, ...filters } = listInput.parse(raw);
+    const order = sort === "recorded" ? sql`sort_at desc, id` : ledgerOrder;
     const campaignFilter = filters.campaignId ? sql`and c.id = ${filters.campaignId}::uuid` : sql.empty();
     const budgetCategoryFilter = filters.category ? sql`and l.category = ${filters.category}` : sql.empty();
     const supportedCurrencies = sql.join(fundraisingCurrencies.map(currency => sql`${currency}`), sql`, `);
@@ -222,7 +225,7 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
     const { rows: [page] } = await tx.execute<LedgerPage>(sql`
       with filtered as (${filteredLedger(tenantId, filters)}),
       matched as (select * from filtered ${q ? sql`where ${matches(tenantId, q, mayRead(tenantId, access, "campaigns:read"), donor)}` : sql.empty()}),
-      page as (select ${rowColumns}, entry_date, entry_type from matched order by ${ledgerOrder} limit ${limit} offset ${offset}),
+      page as (select ${rowColumns}, entry_date, entry_type, recorded_at as sort_at from matched order by ${order} limit ${limit} offset ${offset}),
       currency_totals as (
         select currency,
           coalesce(sum(amount_cents) filter (where entry_type = 'income'), 0) as income,
@@ -268,7 +271,7 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
         where c.currency in (${supportedCurrencies})
       )
       select
-        (select coalesce(jsonb_agg(to_jsonb(page) - 'entry_date' - 'entry_type' order by ${ledgerOrder}), '[]') from page) as entries,
+        (select coalesce(jsonb_agg(to_jsonb(page) - 'entry_date' - 'entry_type' - 'sort_at' order by ${order}), '[]') from page) as entries,
         (select count(*)::int from matched) as count,
         (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'incomeCents', income::text,
           'expenseCents', expenses::text, 'netCents', (income - expenses)::text) order by currency), '[]') from currency_totals) as totals,

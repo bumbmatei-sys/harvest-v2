@@ -4,11 +4,13 @@ import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Download, Eye, FileText, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
@@ -50,7 +52,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const [recent, setRecent] = useState(false), unified = useUnifiedPhone();
   const [query, setQuery] = useRemembered<string>("search", ""), [open, setOpen] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [correcting, setCorrecting] = useState<LedgerEntry | null>(null), [refunding, setRefunding] = useState<LedgerEntry | null>(null);
-  const seq = useRef(0), search = useRef("");
+  const seq = useRef(0), search = useRef(""), byRecorded = useRef(false);
   useCreateIntent("gift", () => setCreating(true));
 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
@@ -73,7 +75,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const load = useCallback(async (offset = 0) => {
     const mine = ++seq.current;
     if (offset) setMore(true); else setState("loading");
-    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income" }, { offset }, search.current)}`, { method: "GET" });
+    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income" }, { offset }, search.current, byRecorded.current ? "recorded" : undefined)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
     if (!result.ok) { setState("error"); return; }
@@ -89,7 +91,14 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     const timer = window.setTimeout(() => { search.current = needle; void load(); }, 300);
     return () => window.clearTimeout(timer);
   }, [needle, load]);
-  const shown = useMemo(() => unified && recent ? [...page.entries].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")) : page.entries, [page.entries, unified, recent]);
+  // Recent is the server's order over every gift (latest recorded first), not a reshuffle of the rows already here.
+  useEffect(() => {
+    if (recent === byRecorded.current) return;
+    byRecorded.current = recent;
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [recent, load]);
+  const shown = page.entries;
   const count = page.count;
   const stateBadge = (entry: LedgerEntry) => {
     if (entry.kind !== "gift") return { tone: "neutral" as const, label: l("kinds.reversal") };
@@ -137,11 +146,11 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
         </div>,
         destination: <span className="text-muted-foreground">{destination(entry)}</span>,
         status: <StatusBadge tone={badge.tone} label={badge.label} dot />,
-        date: <span className="text-muted-foreground tabular-nums">{format.dateTime(dayDate(entry.date), { dateStyle: "medium" })}</span>,
+        date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}</span>,
         amount: <div className="text-right font-medium">{amount(entry)}</div>,
         actions: <div className="flex justify-end">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("actionsFor", { name: `${title(entry)} ${format.dateTime(dayDate(entry.date), { dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("actionsFor", { name: `${title(entry)} ${format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setOpen(entry)}><Eye aria-hidden="true" />{t("view")}</DropdownMenuItem>
               {menuItems(entry)}
@@ -205,7 +214,8 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
         : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={destination} label={t("listLabel")} onOpen={setOpen} />{loadMore}</div> : phoneList && empty}
     </div>
 
-    <div className="phone-list:hidden">
+    <div className="space-y-3 phone-list:hidden">
+      <ToolViewChips view={recent ? "recent" : "all"} onView={(next) => setRecent(next === "recent")} label={t("showList")} />
       <DataTable label={t("listLabel")} columns={columns} rows={tableRows} state={state} error={failed} loadingLabel={t("loading")}
         toolbar={{ search: <InputGroup className="w-full max-lg:min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="max-lg:min-h-11" /></InputGroup> }}

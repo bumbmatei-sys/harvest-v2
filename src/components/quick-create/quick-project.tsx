@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
 import { campaignInput } from "@/lib/campaigns";
 import { notify } from "@/lib/toast";
+import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "./quick-form";
 
 /**
@@ -34,8 +35,8 @@ export function QuickProject({ tenantId, onClose }: { tenantId: string; onClose:
     <QuickField id="qj-name" label={t("title")}><Input id="qj-name" name="name" required maxLength={200} autoComplete="off" /></QuickField>
     <QuickField id="qj-details" label={t("details")} optional={t("optional")}><Textarea id="qj-details" name="description" maxLength={5000} /></QuickField>
     <div className="grid grid-cols-2 gap-[10px]">
-      <QuickField id="qj-start" label={t("starts")} optional={t("optional")}><Input id="qj-start" name="startDate" type="date" /></QuickField>
-      <QuickField id="qj-end" label={t("ends")} optional={t("optional")}><Input id="qj-end" name="endDate" type="date" /></QuickField>
+      <QuickField id="qj-start" label={t("starts")} optional={t("optional")}><DatePicker id="qj-start" name="startDate" /></QuickField>
+      <QuickField id="qj-end" label={t("ends")} optional={t("optional")}><DatePicker id="qj-end" name="endDate" /></QuickField>
     </div>
   </QuickSheet>;
 }

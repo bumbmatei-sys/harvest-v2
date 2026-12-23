@@ -13,16 +13,17 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
  * The same sheet at every width: from 1024px it is a centred dialog (PhoneSheetContent), title in the middle with a round close button, never a side panel.
  */
 /** A quick form's layout. Its fields, choices and button take the shared form look of every drawer and dialog (globals.css, `data-form-look`). */
-export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12";
+export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input[type=time]]:appearance-none [&_input[type=time]]:text-start";
 
-export function QuickSheet({ context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
-    /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
+export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
+  /** The drawer stays as tall as its form, also while a picker is open over it. */ fit?: boolean;
+  /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
   /** Keeps the button off while the form still lacks something it needs (a Reminder waits for the signed-in person, so it is never saved unassigned). */ submitDisabled?: boolean;
   title: string; submitLabel: string; busyLabel: string; busy: boolean; error: string; onClose: () => void; onSubmit: (form: FormData) => void; children: React.ReactNode; formId: string;
 }) {
   const t = useTranslations("ComponentsAppShell");
   const change = (open: boolean) => { if (!open && !busy) onClose(); };
-  const body = <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
+  const body = <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -30,7 +31,7 @@ export function QuickSheet({ context, secondary, title, submitLabel, busyLabel, 
         {secondary}
       </form>;
   return <PhoneSheet open onOpenChange={change}>
-    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
+    <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
       {body}
     </PhoneSheetContent>
   </PhoneSheet>;

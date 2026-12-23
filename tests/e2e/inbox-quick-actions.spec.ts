@@ -93,6 +93,17 @@ test("link a person and a project, add a task and undo mark all read", async ({ 
   // Desktop: the same two actions sit in the conversation's action bar, and the task carries the linked person.
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole("button", { name: "Linked person" })).toBeVisible();
+  // A person who is not in People yet is made from the picker and linked (founder: a picker never ends in "none yet").
+  await page.getByRole("button", { name: "Linked person" }).click();
+  const person = page.getByTestId("link-person");
+  await person.getByRole("button", { name: "Choose someone else" }).click();
+  await page.locator("[data-create-new]").click();
+  const made = page.getByRole("dialog", { name: "New person" });
+  await made.getByLabel("Name").fill("Lydia Newcomer");
+  await made.getByRole("button", { name: "Add person" }).click();
+  await page.getByRole("button", { name: "Linked person" }).click();
+  await expect(person.getByRole("link", { name: "Lydia Newcomer" })).toBeVisible();
+  await page.keyboard.press("Escape");
   // The project link is removed on desktop.
   await page.getByRole("button", { name: "Linked project" }).click();
   await page.screenshot({ path: `${dir}/inbox-project-1440.png` });
@@ -105,5 +116,5 @@ test("link a person and a project, add a task and undo mark all read", async ({ 
   await task.getByRole("button", { name: "Create task" }).click();
   await expect(task).toHaveCount(0);
   const saved = (await (await page.request.get(`${api}/crm/tasks?assignee=any`)).json()) as { tasks: { title: string; contactName: string | null }[] };
-  expect(saved.tasks.map((item) => [item.title, item.contactName]).sort()).toEqual([["Call about Sunday", "Maria Santos Person"], ["Send the welcome note", "Maria Santos Person"]]);
+  expect(saved.tasks.map((item) => [item.title, item.contactName]).sort()).toEqual([["Call about Sunday", "Maria Santos Person"], ["Send the welcome note", "Lydia Newcomer"]]);
 });

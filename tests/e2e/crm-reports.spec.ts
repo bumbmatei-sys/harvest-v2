@@ -105,7 +105,10 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   await expect(stat(page, "contacts").getByTestId("report-value")).toHaveText("6");
   await expect(page.getByTestId("report-table-sources")).toContainText("Added by hand");
   await expect(page.getByTestId("report-footer")).toContainText("UTC");
-  await expect(page.getByTestId("report-footer")).toContainText("Connect follow-up cases");
+  // The long small print is behind the "i" by the title.
+  await page.getByRole("button", { name: "About these figures" }).click();
+  await expect(page.getByTestId("report-about")).toContainText("Connect follow-up cases");
+  await page.keyboard.press("Escape");
   // Unknown, CSV, Connect and Forms sources have no contacts: zero is shown as zero.
   await expect(page.getByTestId("report-table-sources").getByRole("row", { name: /Forms/ })).toContainText("0");
 

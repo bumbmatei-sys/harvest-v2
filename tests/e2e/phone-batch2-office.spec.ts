@@ -107,7 +107,7 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
       if (full) {
         await page.locator("[data-report-detail]").getByRole("button", { name: "More actions" }).click();
         const dialog = page.getByRole("menu");
-        await expect(dialog.getByRole("menuitem")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
+        await expect(dialog.getByRole("menuitem")).toHaveText(["Journey cards by outcome", "Open tasks now", "People by first source", "Stage to stage"]);
         await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
         await page.keyboard.press("Escape");
         await chips.getByRole("button", { name: "7 days" }).click();
@@ -125,7 +125,7 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
       await checkScreen(page, "reports");
       if (full) {
         await bar.getByRole("button", { name: "More actions" }).click();
-        await expect(page.getByRole("menuitem")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
+        await expect(page.getByRole("menuitem")).toHaveText(["Journey cards by outcome", "Open tasks now", "People by first source", "Stage to stage"]);
         await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
         await page.keyboard.press("Escape");
         await bar.getByRole("button", { name: "Reporting period: 30 days" }).click();

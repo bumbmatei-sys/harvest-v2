@@ -2,6 +2,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { CalendarCheck, CalendarDays, Eye, MoreHorizontal, Pencil, Search, UserPlus, UserX, Undo2 } from "lucide-react";
 import { wallClock, type CalendarEvent } from "@/lib/event-view";
 import { dayDate, memberActions, myShift, type RosterSlot } from "@/lib/volunteer-roster-ui";
@@ -34,7 +35,7 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
   const byId = (id: string | null) => roster.slots.find((slot) => slot.id === id) ?? null;
   const role = (slot: RosterSlot) => roster.roles.find((item) => item.id === slot.roleId)?.name ?? t("noRole");
   const time = (slot: RosterSlot) => t("timeRange", { start: format.dateTime(new Date(slot.startsAt), { hour: "numeric", minute: "2-digit", timeZone }), end: format.dateTime(new Date(slot.endsAt), { hour: "numeric", minute: "2-digit", timeZone }) });
-  const dayLabel = (day: string) => format.dateTime(dayDate(day), { weekday: "long", day: "numeric", month: "long" });
+  const dayLabel = (day: string) => format.dateTime(printableDay(dayDate(day)), { weekday: "long", day: "numeric", month: "long" });
 
   const run = (command: ShiftCommand, slot: RosterSlot) => {
     const mine = myShift(roster, slot.id, me);

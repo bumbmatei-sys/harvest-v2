@@ -256,7 +256,7 @@ describe("stage movement", () => {
     const report = await getCrmReport(f.db, "owner", tenant, "last7", now), pairs = report.stages!.pairs;
     expect(pairs).toHaveLength(stage.length - 2); // Won to Lost (two closed stages) is not listed
     expect(pairs.map((pair) => `${pair.from}>${pair.to}`)).not.toContain("Won>Lost");
-    expect(pairs.at(-1)).toMatchObject({ to: "Won" });
+    expect(pairs.at(-1)).toMatchObject({ to: "Completed" });
     expect(pairs[0]).toMatchObject({ moved: 5, medianDays: 4 });
     expect(pairs[1]).toMatchObject({ moved: null, medianDays: null });
     expect(pairs[2]).toMatchObject({ moved: 0, medianDays: null });

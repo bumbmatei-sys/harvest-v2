@@ -2,11 +2,11 @@
 // Two promises: a block the person did not change keeps its original text exactly, and nothing typed is lost to Markdown.
 import { marked, Marked } from "marked";
 import { docText, type DocContent, type DocNode } from "./docs";
-import { docToHtml, docToMarkdown, htmlToBlocks } from "./docs-convert";
+import { docToHtml, docToMarkdown, htmlToBlocks, keepBareEmails } from "./docs-convert";
 
 export const noteBodyLimit = 100_000;
 
-const options = { async: false, gfm: true, breaks: true } as const;
+const options = { async: false, gfm: true, breaks: true, walkTokens: keepBareEmails } as const;
 const empty: DocNode = { type: "paragraph" };
 /** Typed text as it stands: every line kept, no Markdown read into it. */
 const literal = (source: string): DocNode => ({ type: "paragraph", content: source.split("\n").flatMap((line, i) => [

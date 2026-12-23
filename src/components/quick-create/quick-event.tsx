@@ -6,6 +6,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
 import { fromLocalInput } from "@/lib/event-view";
+import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickMore, QuickSheet } from "./quick-form";
 import { OpenEditorButton, useDraftSave } from "./use-draft-save";
 
@@ -55,7 +56,7 @@ export function QuickEvent({ tenantId, canLinkProject, onClose }: { tenantId: st
     secondary={state.draft ? null : <OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>
     <fieldset disabled={state.draft !== null} className="contents">
       <QuickField id="qe-title" label={t("name")}><Input id="qe-title" name="title" required maxLength={120} autoComplete="off" /></QuickField>
-      <QuickField id="qe-date" label={t("date")}><Input id="qe-date" name="date" type="date" required defaultValue={slot.date} /></QuickField>
+      <QuickField id="qe-date" label={t("date")}><DatePicker id="qe-date" name="date" required defaultValue={slot.date} /></QuickField>
       <div className="grid grid-cols-2 gap-[10px]">
         <QuickField id="qe-start" label={t("starts")}><Input id="qe-start" name="start" type="time" required defaultValue={slot.start} /></QuickField>
         <QuickField id="qe-end" label={t("ends")}><Input id="qe-end" name="end" type="time" required defaultValue={slot.end} /></QuickField>

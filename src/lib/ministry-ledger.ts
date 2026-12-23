@@ -51,10 +51,11 @@ export function signedCents(entry: Pick<LedgerEntry, "type" | "amountCents">): s
 }
 
 /** The query string for the list and the export (only the set filters; paging only for the list). */
-export function ledgerQuery(filters: LedgerFilters, paging?: { offset: number; limit?: number }, q?: string): string {
+export function ledgerQuery(filters: LedgerFilters, paging?: { offset: number; limit?: number }, q?: string, sort?: "recorded"): string {
   const params = new URLSearchParams();
   for (const key of ["type", "from", "to", "category", "campaignId"] as const) { const value = filters[key]; if (value) params.set(key, value); }
   if (q?.trim()) params.set("q", q.trim().slice(0, 100));
+  if (sort) params.set("sort", sort);
   if (paging) { params.set("offset", String(paging.offset)); params.set("limit", String(paging.limit ?? LEDGER_PAGE_SIZE)); }
   const text = params.toString();
   return text ? `?${text}` : "";

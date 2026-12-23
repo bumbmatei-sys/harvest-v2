@@ -13,6 +13,7 @@ import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
 import { fundraisingCurrencies, looksLikeAccountNumber, parseCents } from "@/lib/fundraising";
 import { notify } from "@/lib/toast";
+import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "./quick-form";
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -96,7 +97,7 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
         </NativeSelect></QuickField>
       : <QuickField id="qg-fund" label={t("fund")}><Input id="qg-fund" name="fundName" value={fund} onChange={(event) => { setTypedFund(true); setFund(event.target.value); }} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
     <div className="grid grid-cols-2 gap-[10px]">
-      <QuickField id="qg-date" label={t("received")}><Input id="qg-date" name="giftDate" type="date" required defaultValue={date} /></QuickField>
+      <QuickField id="qg-date" label={t("received")}><DatePicker id="qg-date" name="giftDate" required defaultValue={date} /></QuickField>
       <QuickField id="qg-method" label={t("method")}>
         <NativeSelect id="qg-method" value={method} className="w-full" onChange={(event) => setMethod(event.target.value as Method)}>
           {[...methods, "other" as const].map((key) => <NativeSelectOption key={key} value={key}>{t(`methods.${key}`)}</NativeSelectOption>)}

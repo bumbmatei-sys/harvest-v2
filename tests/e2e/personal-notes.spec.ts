@@ -79,6 +79,11 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   const bullet = (await body.locator("ul li p").first().boundingBox())!, todo = (await body.locator('[data-type="taskList"] p').first().boundingBox())!;
   expect(Math.abs(todo.x - bullet.x), "to-do text lines up with bullet text").toBeLessThanOrEqual(3);
   const box = (await body.locator('[data-type="taskList"] input').boundingBox())!;
+  // The box starts where the text does, and on the desktop two to-do rows never touch (measured again below at 390).
+  const paragraph = (await body.getByText("Done.", { exact: true }).boundingBox())!;
+  expect(Math.abs(box.x - paragraph.x), "tick box starts with the text").toBeLessThanOrEqual(2);
+  // The same tick box as in Docs.
+  expect([Math.round(box.width), Math.round(box.height)], "tick box size").toEqual([24, 24]);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 18);
   await expect(body.locator('[data-type="taskList"] input')).toBeChecked();
   // The box itself sits under the label's larger tap area.

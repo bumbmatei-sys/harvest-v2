@@ -8,7 +8,7 @@ import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { EventForm } from "@/components/events/event-form";
-import { emptyFields, fieldsOf } from "@/lib/event-form";
+import { duplicateFields, emptyFields } from "@/lib/event-form";
 import type { EventItem } from "@/lib/event-view";
 
 // C14: a new event. The id is made here so that a retried save is the same event, not a second one.
@@ -25,8 +25,7 @@ export default async function NewEventPage({ params, searchParams }: { params: P
   if (uuidInput.safeParse(query.from).success) {
     const source = await orNotFound(getEvent(getDb(), session.user.id, tenantId, query.from!)) as EventItem;
     const link = await eventJoinLink(getDb(), session.user.id, tenantId, source.id, true).catch((error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
-    const blank = emptyFields(source.timeZone, new Date(now));
-    fields = { ...fieldsOf(source, link?.url ?? ""), startsAt: blank.startsAt, endsAt: blank.endsAt };
+    fields = duplicateFields(source, link?.url ?? "", new Date(now));
     copiedJoinLink = link?.url;
   }
   return <EventForm tenantId={tenantId} eventId={randomUUID()} initial={null} initialFields={fields} listHref={`/workspaces/${tenantId}/events`} rosterHref={null} now={now} copiedJoinLink={copiedJoinLink} />;

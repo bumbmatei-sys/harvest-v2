@@ -8,6 +8,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useRequest } from "@/hooks/use-request";
 import { fundraisingCurrencies, looksLikeAccountNumber, parseCents } from "@/lib/fundraising";
 import { notify } from "@/lib/toast";
+import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "./quick-form";
 
 /** Create > Expense in place: Finance's "Add expense" fields and service (`POST .../giving/ledger/expenses`), with one idempotency key per sheet. */
@@ -50,7 +51,7 @@ export function QuickExpense({ tenantId, onClose, onSaved }: { tenantId: string;
       </QuickField>
     </div>
     <QuickField id="qe-category" label={fields("category")}><Input id="qe-category" name="category" required maxLength={80} placeholder={fields("categoryPlaceholder")} autoComplete="off" /></QuickField>
-    <QuickField id="qe-date" label={fields("date")}><Input id="qe-date" name="date" type="date" required defaultValue={date} /></QuickField>
+    <QuickField id="qe-date" label={fields("date")}><DatePicker id="qe-date" name="date" required defaultValue={date} /></QuickField>
     {campaigns.length > 0 && <QuickField id="qe-project" label={f("fields.campaign")} optional={t("optional")}>
       <NativeSelect id="qe-project" name="campaignId" defaultValue="" className="w-full">
         <NativeSelectOption value="">{f("fields.noCampaign")}</NativeSelectOption>{campaigns.map((campaign) => <NativeSelectOption key={campaign.id} value={campaign.id}>{campaign.name}</NativeSelectOption>)}

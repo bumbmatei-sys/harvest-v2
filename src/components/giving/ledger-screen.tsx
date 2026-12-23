@@ -6,6 +6,7 @@ import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -123,7 +124,7 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
       </div>,
       type: <span className="flex flex-wrap gap-1"><Badge variant="outline">{t(`types.${entry.type}`)}</Badge>{entry.voidedAt && <StatusBadge tone="neutral" label={t("voided")} />}</span>,
       campaign: <span className="text-muted-foreground">{campaignName(entry) ?? t("none")}</span>,
-      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(dayDate(entry.date), { dateStyle: "medium" })}</span>,
+      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}</span>,
       amount: <div className="text-right font-medium">{amount(entry)}</div>,
       actions: <div className="flex justify-end">
         <DropdownMenu>

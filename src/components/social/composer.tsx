@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { backHref, parseBack, readWork } from "@/lib/social/compose-return";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarClock, ChevronDown, Laugh, Save, Send, ShieldAlert } from "lucide-react";
@@ -46,14 +47,22 @@ const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊
 export function Composer({ tenantId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
   const t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]), phone = useIsMobile();
-  const [state, setState] = useState<ComposerState>(() => ({ ...emptyComposer(), content: initialText })), [draft, setDraft] = useState<{ id: string; version: number } | null>(null);
+  const [state, setState] = useState<ComposerState>(() => { // opened for an Auto-DM rule: its account is already picked
+    const from = parseBack(params.get("back")), account = from?.kind === "rule" && !initialDraftId ? readWork<{ connectionId?: string }>(tenantId, from)?.connectionId : null;
+    return { ...emptyComposer(), content: initialText, ...(account ? { connectionIds: [account] } : {}) };
+  }), [draft, setDraft] = useState<{ id: string; version: number } | null>(null);
   const [previews, setPreviews] = useState<DestinationPreview[]>([]), [previewing, setPreviewing] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState<"" | "save" | "schedule" | "publish">("");
   const [error, setError] = useState(""), [notice, setNotice] = useState<{ kind: "saved" | "scheduled"; id?: string } | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false), [manageOpen, setManageOpen] = useState(false), [draftsOpen, setDraftsOpen] = useState(false);
+  const [manageNew, setManageNew] = useState(false);
+  const newSchedule = () => { setManageNew(true); setManageOpen(true); };
   const [review, setReview] = useState<{ token: string; expiresAt: string; destinations: DestinationPreview[]; version: number } | null>(null);
   const [result, setResult] = useState<{ id: string; version: number; deliveries: Delivery[] } | null>(null), [retrying, setRetrying] = useState<string | null>(null);
   const [schedule, setSchedule] = useState(params.get("schedule") ?? ""), [autoDm, setAutoDm] = useState<ComposerAutoDm>(emptyComposerAutoDm);
+  // Opened to fill a gap (an Auto-DM rule or a boost with no post): say so, start on the rule's account, and go back once the post is in.
+  const back = parseBack(params.get("back"));
+  const backAccount = () => back?.kind === "rule" ? readWork<{ connectionId?: string }>(tenantId, back)?.connectionId ?? null : null;
   const autoDmRef = useRef(autoDm);
   useEffect(() => { autoDmRef.current = autoDm; });
   const controllers = useRef(new Map<string, AbortController>());
@@ -130,6 +139,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const toggle = (id: string) => setState((current) => ({ ...current, connectionIds: current.connectionIds.includes(id) ? current.connectionIds.filter((entry) => entry !== id) : [...current.connectionIds, id] }));
   const insertEmoji = (value: string) => setState((current) => ({ ...current, content: current.content + value }));
 
+  const postFor = (deliveries: readonly Delivery[]) => (deliveries.find((delivery) => delivery.connectionId === backAccount()) ?? deliveries[0])?.id ?? null;
+
   const shownPreviews = document.connectionIds.length === 0 ? [] : previews;
   const issues = shownPreviews.flatMap((preview) => preview.errors.map((code) => ({ id: preview.account.id, platform: preview.account.platform, code })));
   const autoDmBlocked = !autoDmReady(autoDm) && selected.some((connection) => supportsAutoDm(connection.platform));
@@ -163,7 +174,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const reset = () => { setState(emptyComposer(state.type)); setDraft(null); setPreviews([]); data.reload(); if (initialDraftId) router.replace(`/workspaces/${tenantId}/social/compose`); };
   async function doSchedule(target: Target) {
     await run("schedule", async () => { const saved = await persist(); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
-      notify.success(t("scheduledToast")); });
+      notify.success(t("scheduledToast")); if (back) router.push(backHref(tenantId, back, postFor(done.draft.destinations))); });
   }
   const startPublish = () => void run("publish", async () => {
     const saved = await persist(); const reviewed = await api.change(saved.id, { action: "review", version: saved.version });
@@ -219,13 +230,26 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   // Shared by both layouts: the review step, the schedule manager and the drafts list.
   const overlays = <>
     <ReviewDialog open={review !== null} onOpenChange={(next) => { if (!next) setReview(null); }} destinations={review?.destinations ?? []} expiresAt={review?.expiresAt} onConfirm={confirmPublish} />
-    <ScheduleManager tenantId={tenantId} open={manageOpen} onOpenChange={setManageOpen} schedules={data.schedules} onChanged={data.reload} />
+    <ScheduleManager key={manageNew ? "new" : "list"} tenantId={tenantId} open={manageOpen} onOpenChange={(open) => { setManageOpen(open); if (!open) setManageNew(false); }} schedules={data.schedules} onChanged={data.reload} startNew={manageNew} closeOnSave={manageNew} onCreated={setSchedule} />
     <Sheet open={draftsOpen} onOpenChange={setDraftsOpen}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
       <SheetHeader><SheetTitle>{t("draftsTitle")}</SheetTitle></SheetHeader>
       <div className="p-4 pt-0"><DraftsPanel tenantId={tenantId} drafts={data.drafts} connections={data.connections} onDuplicate={(item) => void duplicateDraft(item)} /></div>
     </SheetContent></Sheet>
   </>;
-  const noticeView = notice && <Alert role="status" data-testid="composer-notice" className="mb-3 lg:mb-0"><AlertDescription>{notice.kind === "saved" ? t("savedNotice") : <>{t("scheduledNotice")} <Link href={`/workspaces/${tenantId}/social/planner?view=queue`} prefetch={false} className="underline">{t("viewQueue")}</Link></>}</AlertDescription></Alert>;
+  // Going back never drops a half-written post: it is kept as a draft first, and if that fails the person stays here.
+  async function goBack() {
+    if (!back) return;
+    if (uploading(stateRef.current)) { setError(t("blockedUploading")); return; }
+    if (!result && (stateRef.current.content.trim() !== "" || stateRef.current.attachments.length > 0)) {
+      try { await run("save", async () => { await persist(); }); } catch { return; }
+      notify.success(t("savedNotice"));
+    }
+    router.push(backHref(tenantId, back, result ? postFor(result.deliveries) : null));
+  }
+  const backView = back && <Alert role="status" data-testid="composer-back" className="mb-3 lg:mb-0"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{t(`back.${back.kind}`)}
+    <Button type="button" variant="outline" size="responsive" aria-disabled={busy !== "" || undefined} onClick={() => { if (!busy) void goBack(); }}>{t(`back.${back.kind}Link`)}</Button></AlertDescription></Alert>;
+  const savedView = notice && <Alert role="status" data-testid="composer-notice" className="mb-3 lg:mb-0"><AlertDescription>{notice.kind === "saved" ? t("savedNotice") : <>{t("scheduledNotice")} <Link href={`/workspaces/${tenantId}/social/planner?view=queue`} prefetch={false} className="underline">{t("viewQueue")}</Link></>}</AlertDescription></Alert>;
+  const noticeView = (backView || savedView) ? <>{backView}{savedView}</> : null;
   const resultsView = result && <section className="mb-3 space-y-2 rounded-xl border bg-card p-4 lg:mb-0"><h2 className="text-sm font-semibold">{t("results")}</h2><DeliveryResults deliveries={result.deliveries} connections={data.connections} retrying={retrying} onRetry={(delivery) => void retry(delivery)} /></section>;
   const reasonFor = (connection: (typeof data.connections)[number]) => connection.availability === "unavailable" ? t("accountNeedsAttention") : connection.capabilities.postTypes[state.type] === "unavailable" ? t("typeUnsupported", { platform: platformLabels[connection.platform] }) : undefined;
   // Below 1024px the composer is the full-screen phone layout (Harvest Mobile M7); same state, checks and server calls.
@@ -233,7 +257,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     <PhoneComposer tenantId={tenantId} ministryName={ministryName} editing={draft !== null} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
       state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews} autoDm={autoDm} onAutoDm={setAutoDm}
       blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView}
-      schedule={schedule} onSchedule={setSchedule} onManage={() => setManageOpen(true)} onDrafts={() => setDraftsOpen(true)}
+      schedule={schedule} onSchedule={setSchedule} onManage={() => setManageOpen(true)} onDrafts={() => setDraftsOpen(true)} onNewSchedule={newSchedule}
       onFiles={addFiles} onMove={moveAttachment} onRemove={removeAttachment} onAlt={(key, altText) => patchAttachment(key, { altText })}
       onToggle={toggle} onSaveDraft={saveDraft} onPublishNow={startPublish} onConfirmSchedule={doSchedule} typeSupported={typeSupported} reasonFor={reasonFor} onDestination={setDestination} />
     {overlays}
@@ -283,7 +307,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
         </section>
       </aside>
     </div>
-    <ScheduleDialog key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} title={t("scheduleTitle")} confirmLabel={t("scheduleConfirm")} schedules={data.schedules} scheduleId={schedule || undefined} onConfirm={doSchedule} />
+    <ScheduleDialog key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} title={t("scheduleTitle")} confirmLabel={t("scheduleConfirm")} onNew={newSchedule} schedules={data.schedules} scheduleId={schedule || undefined} onConfirm={doSchedule} />
     {overlays}
   </div>;
 }

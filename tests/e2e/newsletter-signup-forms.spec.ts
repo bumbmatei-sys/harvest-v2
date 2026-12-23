@@ -117,7 +117,7 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   await page.getByRole("tab", { name: "Preview", exact: true }).click();
   await expect(page.locator("[data-preview-tab]").getByLabel(/I agree to receive the Grace Community Church newsletter/)).not.toBeChecked();
   await page.getByRole("tab", { name: "Share", exact: true }).click();
-  await expect(page.getByText("Publish the form to get its link, embed code and QR code.")).toBeVisible();
+  await expect(page.getByText("Publish the form to get its link, embed code and QR code")).toBeVisible();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   const publish = page.getByRole("alertdialog", { name: "Publish this form?" });
   await expect(publish).toContainText("/subscribe/");

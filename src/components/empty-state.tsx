@@ -2,6 +2,7 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import type { AppIcon } from "@/lib/phone-icons";
 import { Illustration } from "@/components/illustration/illustration";
 import type { IllustrationName } from "@/components/illustration/illustrations";
 
@@ -15,7 +16,7 @@ import type { IllustrationName } from "@/components/illustration/illustrations";
  * 56px icon tile and a title, with no card. A tool without a drawing uses the tile. Both forms keep the same distances.
  */
 export function EmptyState({ icon: Icon, illustration, title, description, action, secondary, size = "standard", headingLevel, solid = false, className }: {
-  icon?: LucideIcon; title: string; description?: string;
+  icon?: LucideIcon | AppIcon; title: string; description?: string;
   /** A picture from the shared illustration system, shown instead of the icon. */
   illustration?: IllustrationName;
   /** The one primary action (a button or link). Omit it when the viewer cannot act. */
@@ -36,6 +37,6 @@ export function EmptyState({ icon: Icon, illustration, title, description, actio
       <EmptyTitle className={compact ? "text-sm font-semibold" : "text-base font-semibold"} {...(headingLevel ? { role: "heading", "aria-level": headingLevel } : {})}>{title}</EmptyTitle>
       {description && <EmptyDescription>{description}</EmptyDescription>}
     </EmptyHeader>
-    {(action || secondary) && <EmptyContent className="flex-row flex-wrap justify-center gap-2">{action}{secondary}</EmptyContent>}
+    {(action || secondary) && <EmptyContent data-density="comfortable" className="flex-row flex-wrap justify-center gap-2 [&_[data-button]]:text-sm max-lg:[&_[data-button]]:h-11">{action}{secondary}</EmptyContent>}
   </Empty>;
 }

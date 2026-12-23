@@ -27,6 +27,21 @@ async function myRows(db: Database, userId: string) {
   return withUser(db, userId, async (tx) => (await tx.execute<{ events: Row[] }>(sql`select public.my_events() as events`)).rows[0].events);
 }
 
+/** The person's registrations with the page each one opens (their community's event page, else the public one), for Events, Calendar and Activity. Empty while Events are off. */
+export async function listMyRegistrations(db: Database, userId: string) {
+  if (!eventsEnabled()) return [];
+  return (await myRows(db, userId)).map((row) => ({ ...row, href: row.status === "published" && row.communitySlug ? `/communities/${encodeURIComponent(row.communitySlug)}/events/${row.eventId}` : row.publicPath }));
+}
+
+/** The reminders that are due: the person is going, the event's reminder time has passed and the event is not over. Shown in the app; nothing is sent. */
+export async function dueEventReminders(db: Database, userId: string, now = Date.now()) {
+  return (await listMyRegistrations(db, userId)).flatMap((row) => {
+    if (row.status !== "published" || row.rsvp !== "going" || !row.reminderMinutes) return [];
+    const at = Date.parse(row.startsAt) - row.reminderMinutes * 60_000;
+    return at <= now && Date.parse(row.endsAt) > now ? [{ key: `${row.tenantId}-${row.eventId}`, title: row.title, href: row.href ?? "/account/events", at: new Date(at).toISOString(), startsAt: new Date(row.startsAt).toISOString(), timeZone: row.timeZone }] : [];
+  });
+}
+
 /** A person's own event registrations in every ministry: the ones they still have access to. `undefined` when Events are off. */
 export async function listMyEvents(db: Database, userId: string, now = Date.now()): Promise<MyEvent[] | undefined> {
   if (!eventsEnabled()) return undefined;

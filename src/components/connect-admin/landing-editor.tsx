@@ -1,4 +1,5 @@
 "use client";
+import { discoverTypeOrder } from "@/lib/discover-taxonomy";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -20,6 +21,9 @@ import { campaignLanding, starterResources } from "@/lib/connect-public";
 import { sameLandingDefinition, landingDefinition, type LandingCard, type LandingDefinition } from "@/lib/connect-landing";
 import type { IntakeManifest } from "@/lib/connect-intake";
 import type { EditableLanding } from "@/server/connect-landing";
+import { SearchableSelect } from "@/components/searchable-select";
+import { NameSheet } from "@/components/quick-create/name-sheet";
+import { communitySlugPattern, suggestSlug } from "@/lib/community-editor";
 
 export function LandingEditor({ initial, endpoint, backHref, manifest, communityPicker = false }: { initial: EditableLanding; endpoint: string; backHref: string; manifest: IntakeManifest | null;
   /** C20: offer the "Recommended community" choice (communities are switched on). */
@@ -33,6 +37,19 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
   const recommended = data.communities.find((c) => c.id === communityId);
   const dirty = !sameLandingDefinition(definition, data.definition);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy !== null);
+  // "New community": a draft made here and chosen; guests see it only once it is published and listed.
+  const [newCommunity, setNewCommunity] = useState<string | null>(null);
+  const tenantBase = endpoint.split("/campaigns/")[0];
+  async function createCommunity(name: string) {
+    const address = suggestSlug(name), slug = communitySlugPattern.test(address) ? address.slice(0, 42) : "community";
+    const make = (at: string) => request<{ id: string }>(`${tenantBase}/communities`, { method: "POST", body: { name, slug: at } });
+    let made = await make(slug);
+    if (!made.ok && made.status === 409) made = await make(`${slug}-${crypto.randomUUID().slice(0, 5)}`);
+    if (!made.ok) return made.error;
+    const id = made.data.id;
+    setData((current) => ({ ...current, communities: [...current.communities, { id, slug, name, tagline: null, live: false }] }));
+    setNotice(""); setCommunityId(id);
+  }
   async function persist(publish: boolean) {
     setError(""); setNotice("");
     if (!publish && !landingDefinition.safeParse(definition).success) { setError(t("invalid")); return; }
@@ -42,7 +59,8 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
     } });
     setBusy(null);
     if (!result.ok) { setConflict(result.status === 409); setError(result.status === 409 ? t("conflict") : result.status === 400 ? t("invalid") : result.error); return; }
-    setData(result.data); setNotice(t(publish ? "published" : "saved"));
+    setData(result.data);
+    setNotice(publish && recommended && !recommended.live ? t("publishedWithoutCommunity", { name: recommended.name }) : t(publish ? "published" : "saved"));
   }
   function update(index: number, card: LandingCard) { setNotice(""); setCards(previous => previous.map((item, i) => i === index ? { ...item, card } : item)); }
   function add(card: LandingCard) { setCards(previous => [...previous, { id: crypto.randomUUID(), card }]); setNotice(t("added", { number: cards.length + 1 })); }
@@ -78,7 +96,7 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
                 {starterResources.map(({ id }) => <NativeSelectOption key={id} value={id}>{resources(`resources.${id}.title`)}</NativeSelectOption>)}
               </NativeSelect></Field> : <FieldGroup>
                 <Field><FieldLabel htmlFor={`${cardId}-category`}>{t("category")}</FieldLabel><NativeSelect id={`${cardId}-category`} value={card.category} onChange={e => update(index, { ...card, category: e.target.value as typeof card.category, price: e.target.value === "community" ? "free" : card.price })} className="min-h-11">
-                  {(["community", "course", "product"] as const).map(type => <NativeSelectOption key={type} value={type}>{t(type)}</NativeSelectOption>)}
+                  {discoverTypeOrder.map(type => <NativeSelectOption key={type} value={type}>{t(type)}</NativeSelectOption>)}
                 </NativeSelect></Field>
                 <Field><FieldLabel htmlFor={`${cardId}-title`}>{t("cardTitle")}</FieldLabel><Input id={`${cardId}-title`} placeholder={t("cardTitlePlaceholder")} value={card.title} onChange={e => update(index, { ...card, title: e.target.value })} required maxLength={120} className="min-h-11" /></Field>
                 <Field><FieldLabel htmlFor={`${cardId}-description`}>{t("cardDescription")}</FieldLabel><Textarea id={`${cardId}-description`} placeholder={t("cardDescriptionPlaceholder")} value={card.description} onChange={e => update(index, { ...card, description: e.target.value })} maxLength={300} /></Field>
@@ -95,11 +113,13 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
           <div className="flex flex-wrap gap-2"><Button id={`${id}-add-resource`} type="button" variant="outline" disabled={cards.length >= 8} className="min-h-11 whitespace-normal" onClick={() => add({ kind: "resource", resourceId: "first-reading" })}><Plus aria-hidden="true" />{t("addResource")}</Button>
             <Button type="button" variant="outline" disabled={cards.length >= 8} className="min-h-11 whitespace-normal" onClick={() => add({ kind: "external", category: "community", price: "free", title: "", description: "", url: "" })}><Plus aria-hidden="true" />{t("addExternal")}</Button></div>
           {communityPicker && <Field><FieldLabel htmlFor={`${id}-community`}>{t("recommendedCommunity")}</FieldLabel>
-            <NativeSelect id={`${id}-community`} value={communityId} onChange={e => { setNotice(""); setCommunityId(e.target.value); }} className="min-h-11 max-w-full">
-              <NativeSelectOption value="">{t("noCommunity")}</NativeSelectOption>
-              {communityId && !recommended && <NativeSelectOption value={communityId} disabled>{t("communityUnavailable")}</NativeSelectOption>}
-              {data.communities.map((c) => <NativeSelectOption key={c.id} value={c.id}>{c.name}</NativeSelectOption>)}
-            </NativeSelect></Field>}
+            <SearchableSelect id={`${id}-community`} ariaLabel={t("recommendedCommunity")} className="w-full lg:min-h-11" value={communityId || undefined}
+              onChange={(value) => { setNotice(""); setCommunityId(value ?? ""); }} allLabel={t("noCommunity")} placeholder={communityId && !recommended ? t("communityUnavailable") : t("noCommunity")}
+              searchLabel={t("searchCommunities")} emptyLabel={t("noCommunityMatch")} options={data.communities.map((c) => ({ value: c.id, label: c.name }))}
+              createNew={data.permissions.newCommunity ? { label: t("newCommunity"), onSelect: (name) => setNewCommunity(name) } : undefined} />
+            {recommended && !recommended.live && <FieldDescription>{t("communityNotPublic")}</FieldDescription>}
+            <NameSheet open={newCommunity !== null} onOpenChange={(open) => !open && setNewCommunity(null)} title={t("newCommunity")} label={t("communityName")}
+              initial={newCommunity ?? ""} submitLabel={t("createCommunity")} onSubmit={createCommunity} /></Field>}
           <p className="text-sm text-muted-foreground">{t("publicationHelp")}</p>
           <div className="flex flex-wrap gap-3"><Button type="submit" disabled={!dirty} className="min-h-11">{t(busy === "save" ? "saving" : "save")}</Button>
             {data.permissions.publish && <Button type="button" variant="outline" className="min-h-11" disabled={dirty || data.revision === 0 || data.published?.revision === data.revision} onClick={() => void persist(true)}>{t(busy === "publish" ? "publishing" : "publish")}</Button>}
@@ -109,7 +129,7 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
       <section className="min-w-0 space-y-4" aria-label={t("preview")}>
         <div className="space-y-2"><h2 className="text-lg font-semibold">{t("preview")}</h2><p className="text-sm text-muted-foreground">{t("previewHelp")}</p></div>
         <div className="min-w-0 rounded-xl border bg-background p-4 sm:p-6">
-          <LandingContent landing={campaignLanding("en", data.title, definition, communityPicker && recommended ? { slug: recommended.slug, name: recommended.name, tagline: recommended.tagline } : undefined)} responseHref={manifest ? "#response-form" : undefined} invitationAvailable={Boolean(manifest?.purposes.includes("account_communications"))} preview />
+          <LandingContent landing={campaignLanding("en", data.title, definition, communityPicker && recommended?.live ? { slug: recommended.slug, name: recommended.name, tagline: recommended.tagline } : undefined)} responseHref={manifest ? "#response-form" : undefined} invitationAvailable={Boolean(manifest?.purposes.includes("account_communications"))} preview />
           {manifest && <ResponseForm manifest={manifest} endpoint="" preview />}
         </div>
       </section>

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { ArrowLeftRight, CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Plus, Search, UsersRound } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
@@ -73,8 +74,8 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const move = (direction: -1 | 1) => step === "week" ? addDays(range.from, 7 * direction) : addDays(direction === 1 ? range.to : range.from, direction);
   const period = step === "week"
     // Not dateTimeRange: Node and the browser format ranges with different spaces, which breaks hydration.
-    ? t("week.range", { from: format.dateTime(dayDate(range.from), { day: "numeric", month: "short" }), to: format.dateTime(dayDate(range.to), { day: "numeric", month: "short" }) })
-    : format.dateTime(dayDate(range.from), { month: "long", year: "numeric" });
+    ? t("week.range", { from: format.dateTime(printableDay(dayDate(range.from)), { day: "numeric", month: "short" }), to: format.dateTime(printableDay(dayDate(range.to)), { day: "numeric", month: "short" }) })
+    : format.dateTime(printableDay(dayDate(range.from)), { month: "long", year: "numeric" });
   // A compact row: round arrows (44px on a phone) and This week as a filter chip (product-list5 ChipRow style).
   const stepper = (tab === "rota" || tab === "availability") && <div className="flex items-center gap-1" data-volunteers-period="">
     <Button asChild variant="ghost" size="icon" className="rounded-full max-lg:size-11"><Link href={href({ day: move(-1) })} prefetch={false} aria-label={step === "week" ? t("week.previous") : t("availability.previousMonth")}><ChevronLeft aria-hidden="true" /></Link></Button>

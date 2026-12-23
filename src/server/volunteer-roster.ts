@@ -17,7 +17,7 @@ const day = z.iso.date();
 const time = z.iso.datetime({ offset: true });
 const userId = z.string().min(1).max(128);
 const label = z.string().trim().min(1).max(120);
-const noticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_swap_requested"] as const;
+const noticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_swap_requested", "serving_unavailable"] as const;
 const notFound = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const staff = (role: string) => role === "owner" || role === "admin";
 const conflict = (code: string) => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { code });
