@@ -5,6 +5,8 @@ import { communitiesEnabled } from "@/server/communities-mode";
 import { pageSession } from "@/server/page-session";
 import { eventFeed } from "@/server/event-notices";
 import { listPersonalNotices } from "@/server/personal-notices";
+import { bibleScreensEnabled } from "@/server/bible-mode";
+import { duePlanReminders } from "@/server/reading-plans";
 import { AccountScreen } from "@/components/account/account-screen";
 import { NotificationsScreen } from "@/components/account/notifications-screen";
 
@@ -18,8 +20,9 @@ const shownNotices = 60;
 export default async function Notifications() {
   if (!communitiesEnabled()) notFound();
   const session = await pageSession("personal"), t = await getTranslations("AccountScreens");
-  const [items, events] = await Promise.all([listPersonalNotices(getDb(), session.user.id, shownNotices), eventFeed(getDb(), session.user.id)]);
+  const [items, events, reminders] = await Promise.all([listPersonalNotices(getDb(), session.user.id, shownNotices), eventFeed(getDb(), session.user.id),
+    bibleScreensEnabled() ? duePlanReminders(getDb(), session.user.id) : []]);
   return <AccountScreen slot="notifications" title={t("notifications.title")} backHref="/account/welcome">
-    <NotificationsScreen initial={items} initialEvents={events} />
+    <NotificationsScreen initial={items} initialEvents={events} reminders={reminders} />
   </AccountScreen>;
 }
