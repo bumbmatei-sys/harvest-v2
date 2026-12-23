@@ -35,3 +35,9 @@ export function shortDate(date: Date, now = new Date()): ShortDate {
   if (dayOf(date, now) === "today") return { hour: "2-digit", minute: "2-digit" };
   return { day: "numeric", month: "short", ...(date.getFullYear() !== now.getFullYear() && { year: "numeric" }) };
 }
+
+/** One of six colours, from the person's name; an address alone gives the same words ("ruth.okafor@…" and "Ruth Okafor"). */
+export function mailTone(label: string) {
+  const key = label.toLowerCase().replace(/@.*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return 1 + ([...key].reduce((sum, char) => sum + char.codePointAt(0)!, 0) % 6);
+}

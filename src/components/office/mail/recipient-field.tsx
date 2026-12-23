@@ -55,7 +55,7 @@ export function RecipientField({ tenantId, label, values, onChange, text, onText
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-1">
         {values.map((value) => { const name = known.find((person) => person.address.toLowerCase() === value.toLowerCase())?.name ?? names[value]; return <span key={value} title={value}
           className={cn("inline-flex max-w-[calc(100%-3rem)] items-center gap-1.5 rounded-full bg-muted ps-1 text-[14.5px] font-medium", !validEmail(value) && "border border-destructive text-destructive")} data-testid="recipient" data-address={value}>
-          <MailAvatar label={name || value} id={value} className="size-[26px] text-xs" /><span className="truncate">{name || value}</span>
+          <MailAvatar label={name || value} className="size-[26px] text-xs" /><span className="truncate">{name || value}</span>
           <Button type="button" variant="ghost" size="icon-responsive" className="rounded-full" aria-label={t("removeRecipient", { person: value })} onClick={() => onChange(values.filter((item) => item !== value))}><X aria-hidden="true" /></Button>
         </span>; })}
         <Input ref={inputRef} id={id} type="text" inputMode="email" autoComplete="off" value={text}

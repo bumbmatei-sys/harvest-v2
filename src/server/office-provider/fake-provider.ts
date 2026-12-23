@@ -163,7 +163,7 @@ export class FakeOfficeProvider implements OfficeProvider {
         return available({ ref: input.threadRef });
       case "folders": return available({
         account: { name: "Grace Community Church", address: demoAddress },
-        items: [{ ref: "inbox", name: "Inbox", count: mailbox!.unreadCount(testCredential, account.ref, "inbox") }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }, { ref: "spam", name: "Spam" }, { ref: "trash", name: "Trash" }],
+        items: [{ ref: "inbox", name: "Inbox", count: mailbox!.unreadCount(testCredential, account.ref, "inbox") }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive", count: mailbox!.unreadCount(testCredential, account.ref, "archive") }, { ref: "spam", name: "Spam", count: mailbox!.unreadCount(testCredential, account.ref, "spam") }, { ref: "trash", name: "Trash", count: mailbox!.unreadCount(testCredential, account.ref, "trash") }],
         draftCount: stored.drafts.size,
       });
       case "labels": return available({ items: [{ ref: "important", name: "Important" }] });

@@ -324,6 +324,10 @@ it("delivers into the demo mailbox with reply, forward, files and undo, only whe
   };
   type Thread = { messages: { ref: string; from: string; to: string[]; cc?: string[]; body: string; html?: string; attachments?: { ref: string; name: string }[] }[] };
   const thread = async (threadRef: string) => (await call("thread", { threadRef })).data as Thread;
+  // The row's time is the newest message of the conversation that opens.
+  const listed = (await call("threads", { limit: 100 })).data as unknown as { items: { ref: string; latestMessageReceivedAt: string }[] };
+  for (const row of listed.items) expect((await call("thread", { threadRef: row.ref })).data).toMatchObject({ messages: expect.arrayContaining([expect.objectContaining({ date: row.latestMessageReceivedAt })]) });
+  for (const row of listed.items) expect(((await thread(row.ref)).messages.at(-1) as { date?: string }).date).toBe(row.latestMessageReceivedAt);
   const source = (await thread("youth-retreat")).messages.at(-1)!;
 
   // A reply stays in its conversation, is formatted from the allow-listed document and carries the earlier message quoted.

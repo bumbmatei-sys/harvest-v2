@@ -3,7 +3,7 @@
 import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Archive, ArrowLeft, FileText, Forward, MailCheck, MailOpen, MoreHorizontal, Reply, ReplyAll, ShieldAlert, Star, Trash2, UserRound } from "lucide-react";
+import { Archive, ArrowLeft, FileText, Forward, MailCheck, MailOpen, MoreHorizontal, Reply, ReplyAll, ShieldAlert, Trash2, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -14,7 +14,7 @@ import { PersonLink } from "@/components/office/mail/person-link";
 import { MailMessage } from "@/components/office/mail/mail-message";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
-import { MailAvatar } from "@/components/office/mail/mail-avatar";
+import { MailAvatar, MailStar } from "@/components/office/mail/mail-avatar";
 import { displayName, firstName, isSelf, parseSender } from "@/lib/office/mail-people";
 import { cn } from "@/lib/utils";
 import { OfficeApiError, replyRecipients, type ComposeMode, type Draft, type Flags, type Folder, type MailApi, type Marker, type Message, type ThreadDetail } from "@/lib/office/mail";
@@ -127,12 +127,12 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
     </Button></li>)}</ul>;
   const heading = <h2 ref={title} tabIndex={-1} className="flex items-start gap-2 break-words text-[22px] leading-tight font-bold tracking-tight outline-none lg:text-[25px]" data-testid="thread-subject">
     <span className="min-w-0 flex-1">{data.subject || t("list.noSubject")}</span>
-    {starred && <Star className="mt-1 size-5 shrink-0 fill-current text-warning" role="img" aria-label={t("list.starred")} data-testid="starred-marker" />}</h2>;
+    {starred && <MailStar className="mt-1 size-5 shrink-0" role="img" aria-label={t("list.starred")} data-testid="starred-marker" />}</h2>;
   const moreMenu = (trigger: React.ReactElement) => <DropdownMenu modal={false}>
     <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56" sheetTitle={th("actions")}>
       <DropdownMenuItem className="min-h-11" onSelect={() => void flag({ starred: !starred })} data-testid="star-toggle" data-pressed={starred}>
-        <Star className={starred ? "fill-current text-warning" : undefined} aria-hidden="true" />{starred ? th("unstar") : th("star")}</DropdownMenuItem>
+        <MailStar on={starred} aria-hidden="true" />{starred ? th("unstar") : th("star")}</DropdownMenuItem>
       <DropdownMenuItem className="min-h-11" onSelect={() => void flag({ unread: !unread })} data-testid="read-toggle">
         {unread ? <MailCheck aria-hidden="true" /> : <MailOpen aria-hidden="true" />}{unread ? th("markRead") : th("markUnread")}</DropdownMenuItem>
     </DropdownMenuContent>
@@ -152,10 +152,10 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
       {messages}
       {unsent}
     </div>
-    <div className="flex shrink-0 items-center gap-2.5 px-3.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div data-density="comfortable" className="flex shrink-0 items-center gap-2.5 px-3.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <Button type="button" className="h-12 flex-1 rounded-full text-base" disabled={disabled} onClick={act("reply")} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
-      {more && <Button type="button" variant="outline" size="icon" className="size-12 rounded-full shadow-soft" aria-label={th("replyAll")} disabled={disabled} onClick={act("replyAll")} data-testid="reply-all"><ReplyAll aria-hidden="true" /></Button>}
-      <Button type="button" variant="outline" size="icon" className="size-12 rounded-full shadow-soft" aria-label={th("forward")} disabled={disabled} onClick={act("forward")} data-testid="forward"><Forward aria-hidden="true" /></Button>
+      {more && <Button type="button" variant="outline" size="icon" className="size-11 rounded-full shadow-soft" aria-label={th("replyAll")} disabled={disabled} onClick={act("replyAll")} data-testid="reply-all"><ReplyAll aria-hidden="true" /></Button>}
+      <Button type="button" variant="outline" size="icon" className="size-11 rounded-full shadow-soft" aria-label={th("forward")} disabled={disabled} onClick={act("forward")} data-testid="forward"><Forward aria-hidden="true" /></Button>
     </div>
   </div>;
   const round = "size-11 rounded-full shadow-soft";
@@ -174,12 +174,12 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
       {unsent}
       <div className="space-y-3 rounded-[20px] border bg-card px-5 py-4 shadow-soft" data-testid="reply-box">
         <Button type="button" variant="ghost" className="h-11 w-full justify-start gap-3 px-0 font-normal text-muted-foreground hover:bg-transparent" disabled={disabled} onClick={act("reply")}>
-          <MailAvatar label={th("you").slice(0, 1)} id={data.self} className="size-9 text-xs" />{th("replyTo", { name: other ? firstName(other) || displayName(other) : "" })}</Button>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" className="rounded-full px-5" disabled={disabled} onClick={act("reply")} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
+          <MailAvatar label={th("you")} self className="size-9 text-xs" />{th("replyTo", { name: other ? firstName(other) || displayName(other) : "" })}</Button>
+        <div data-density="comfortable" className="flex flex-wrap items-center gap-2">
+          <Button type="button" className="h-12 rounded-full px-6 text-base" disabled={disabled} onClick={act("reply")} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
           <span className="flex-1" />
-          {more && <Button type="button" variant="secondary" disabled={disabled} onClick={act("replyAll")} data-testid="reply-all"><ReplyAll aria-hidden="true" />{th("replyAll")}</Button>}
-          <Button type="button" variant="secondary" disabled={disabled} onClick={act("forward")} data-testid="forward"><Forward aria-hidden="true" />{th("forward")}</Button>
+          {more && <Button type="button" variant="outline" size="icon" className={round} aria-label={th("replyAll")} disabled={disabled} onClick={act("replyAll")} data-testid="reply-all"><ReplyAll aria-hidden="true" /></Button>}
+          <Button type="button" variant="outline" size="icon" className={round} aria-label={th("forward")} disabled={disabled} onClick={act("forward")} data-testid="forward"><Forward aria-hidden="true" /></Button>
         </div>
       </div>
     </div>

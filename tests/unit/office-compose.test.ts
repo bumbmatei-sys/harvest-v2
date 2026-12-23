@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { composed } from "../../src/server/office-provider/mail-compose";
 import { replyRecipients } from "../../src/lib/office/mail";
 import { previewText } from "../../src/lib/office/mail-text";
+import { mailTone } from "../../src/lib/office/mail-people";
 
 const message = { ref: "m", subject: "S", body: "", from: "Pat <pat@example.test>", to: ["me@example.test", "sam@example.test"], cc: ["Kim <kim@example.test>", "ME@example.test"] };
 
@@ -28,5 +29,11 @@ describe("preview text", () => {
   it("shows what was written, not the quoted history", () => {
     expect(previewText("Yes.\n\n> Is the hall free?")).toBe("Yes.");
     expect(previewText("", '<p>Confirmed for <b>June</b>.</p><details class="quote"><summary>•••</summary><blockquote><p>Old</p></blockquote></details>')).toBe("Confirmed for June.");
+  });
+});
+
+describe("person colour", () => {
+  it("is the same from a name and from the address that spells it", () => {
+    expect(mailTone("ruth.okafor@example.test")).toBe(mailTone("Ruth Okafor"));
   });
 });

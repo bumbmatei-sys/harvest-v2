@@ -8486,7 +8486,7 @@
     "person": {
       "inPeople": "{name} in People",
       "link": "Link to a person",
-      "linked": "Linked to {name}",
+      "linked": "{name} in People",
       "open": "Open {name}",
       "unlink": "Remove link",
       "search": "Search people",

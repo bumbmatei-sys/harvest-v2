@@ -50,7 +50,7 @@ export function InboxFrame({ testId = "inbox", hosted, slot, filterPane, labels,
   const button = onToggleList && toggleLabels && <Button ref={toggleRef} type="button" variant="ghost" size="icon-responsive" className="shrink-0 max-md:hidden" aria-expanded={listOpen} aria-controls="inbox-list-pane"
     aria-label={listOpen ? toggleLabels.hide : toggleLabels.show} onClick={() => onToggleList(!listOpen)} data-testid={listOpen ? "list-collapse" : "list-expand"}>{listOpen ? <PanelLeftClose aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}</Button>;
   return <ToggleContext.Provider value={button}>
-    <div className="flex flex-col overflow-hidden rounded-xl border bg-card md:h-[calc(100dvh-11.5rem)] lg:-mt-4 lg:h-[calc(100dvh-6.5rem)] md:min-h-[32rem] md:flex-row" data-testid={testId}>
+    <div className={`flex flex-col overflow-hidden md:h-[calc(100dvh-11.5rem)] lg:-mt-4 lg:h-[calc(100dvh-6.5rem)] md:min-h-[32rem] md:flex-row ${mail ? "" : "rounded-xl border bg-card"}`} data-testid={testId}>
       {titleAlways && <h1 className="sr-only">{title}</h1>}
       {hosted ? slot && createPortal(filterPane, slot)
         : <aside className="hidden overflow-y-auto border-r xl:block xl:w-64 xl:shrink-0" aria-label={labels.filters}>{filterPane}</aside>}

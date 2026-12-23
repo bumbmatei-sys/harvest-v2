@@ -6,7 +6,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MailAvatar } from "@/components/office/mail/mail-avatar";
 import { ProviderLogo } from "@/components/office/provider-logo";
 import { mailboxLabel, type NamedRef, type OfficeConnection } from "@/lib/office/mail";
 import { cn } from "@/lib/utils";
@@ -39,14 +38,14 @@ export function MailFolders({ view, place, onPlace, onRetry, onRefresh, onCompos
       <Icon className="size-5 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{label}</span>{count(total)}</Button></li>;
   const drafts = draftsAvailable && row("drafts", place.kind === "drafts", () => onPlace({ kind: "drafts" }), FileText, t("folder.drafts"), view.draftCount, "folder-drafts");
   const account = platform && <div className="flex min-h-12 items-center gap-3 px-2" data-testid="account-chip" data-health={connection.health}>
-    {phone && <MailAvatar label={name} id={view.account?.address ?? name} className="size-10 text-sm" />}
+    <span className={cn("grid shrink-0 place-items-center rounded-full border bg-card", phone ? "size-10" : "size-8")}><ProviderLogo platform={platform} className={phone ? "size-6" : "size-5"} label={mailboxLabel[platform]} /></span>
     <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span>
       {view.account?.address && <span className="block truncate text-[13px] text-muted-foreground" data-testid="account-address">{view.account.address}</span>}</span>
     <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("refresh")} onClick={onRefresh} data-testid="refresh"><RotateCw aria-hidden="true" /></Button>
     <Popover>
       <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("account.more")} data-testid="account-more"><Ellipsis aria-hidden="true" /></Button></PopoverTrigger>
       <PopoverContent align="end" className="w-60 space-y-2">
-        <p className="flex items-center gap-2 text-sm font-medium"><ProviderLogo platform={platform} className="size-5 shrink-0" />{mailboxLabel[platform]}</p>
+        <p className="text-sm font-medium">{mailboxLabel[platform]}</p>
         {disconnect}
       </PopoverContent>
     </Popover>

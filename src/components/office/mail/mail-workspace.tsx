@@ -239,7 +239,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
         onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }} onCompose={() => openComposer({})} onFolderPane={() => setPaneOpen(true)} filter={filter} onFilter={chooseFilter} />
     </div>
     <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
-      <SheetContent side="bottom" showCloseButton={false} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[26px] bg-background p-0 pt-2 pb-[env(safe-area-inset-bottom)]">
+      <SheetContent side="bottom" fit showCloseButton={false} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[26px] bg-background p-0 pt-2 pb-[env(safe-area-inset-bottom)]">
         <SheetHeader className="sr-only"><SheetTitle>{t("folders")}</SheetTitle><SheetDescription>{t("foldersDescription")}</SheetDescription></SheetHeader>
         {filterPane}
       </SheetContent>

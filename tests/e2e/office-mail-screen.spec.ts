@@ -208,7 +208,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await page.getByPlaceholder("Search people").fill("Okafor");
   await page.getByRole("option", { name: /Synthetic Grace Okafor/ }).click();
   const chip = page.getByTestId("person-chip");
-  await expect(chip).toContainText("Linked to Synthetic Grace Okafor");
+  await expect(chip).toContainText("Synthetic Grace Okafor in People");
   await expect(rows.first().getByTestId("linked-marker")).toBeVisible();
   await expect(chip.getByRole("link")).toHaveAttribute("href", `/workspaces/${tenant}/crm/people/${person.id}`);
   await page.reload();
@@ -233,7 +233,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
     await expect(page.getByTestId("send")).toBeDisabled();
     await expect(page.getByTestId("send")).toHaveAccessibleDescription(/Sending is not switched on yet/);
   }
-  await page.getByTestId("save-draft").click();
+  await page.locator("#mail-subject").press("Control+s");
   await expect(page.getByTestId("delete-draft")).toBeVisible();
   await audit(page, "composer", async () => { await expect(composer).toBeVisible(); }, async () => {
     // The page was just reloaded: the compose button is hidden behind the floating button on the unified phone (a script click, no actionability wait), so wait for hydration
@@ -250,7 +250,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   // The layout keeps the phone composer while it has unsaved text, so wait for the desktop composer before typing into it.
   await expect(page.getByTestId("composer-close")).toBeVisible();
   await composer.getByLabel("To", { exact: true }).fill("not-an-address");
-  await page.getByTestId("save-draft").click();
+  await page.locator("#mail-subject").press("Control+s");
   await expect(page.getByTestId("composer-error")).toContainText("not-an-address is not a valid email address");
   await composer.getByRole("button", { name: "Remove not-an-address" }).click();
   await page.getByTestId("composer-close").click();
@@ -269,8 +269,8 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   const draftBody = page.getByTestId("composer").getByRole("textbox", { name: "Message" });
   await expect(draftBody).toHaveText("Yes, the agenda works for me.");
   await draftBody.fill("Yes, the agenda works. See you tomorrow.");
-  await page.getByTestId("save-draft").click();
-  await expect(page.getByTestId("save-draft")).toBeEnabled();
+  await page.locator("#mail-subject").press("Control+s");
+  await expect(page.getByTestId("draft-saved")).toBeVisible();
   await expect(draftRows).toHaveCount(1);
   await page.getByTestId("delete-draft").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
@@ -421,7 +421,7 @@ test("office mail: paging, partial page, failures, drafts conflict, reconnect an
   await expect(stubBody).toHaveText("Hello");
   state.draftConflict = true;
   await stubBody.fill("Hello again");
-  await page.getByTestId("save-draft").click();
+  await page.locator("#mail-subject").press("Control+s");
   await expect(page.getByTestId("save-conflict")).toBeVisible();
 
   // Reconnect needed: the connect state names the provider and offers one button; no mailbox is shown.

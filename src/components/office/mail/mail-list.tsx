@@ -37,7 +37,7 @@ export function DraftRow({ item, selected = false, onSelect }: { item: Draft; se
   const t = useTranslations("OfficeMail"), who = item.to.join(", ");
   return <Button type="button" variant="ghost" onClick={onSelect} aria-current={selected ? "true" : undefined} data-testid="draft-row"
     className={cn("h-auto w-full items-start justify-start gap-3 rounded-none px-4 pt-3 pb-0 text-start font-normal whitespace-normal", selected && "bg-primary/10 hover:bg-primary/10")}>
-    <MailAvatar label={who || item.subject} id={item.to[0]} />
+    <MailAvatar label={item.to[0] || item.subject} />
     <span className="block min-w-0 flex-1 border-b pb-3 [li:last-child_&]:border-0">
       <span className="block truncate text-[15.5px] font-medium">{who || t("list.draftNoRecipient")}</span>
       <span className="block truncate text-[15px]">{item.subject || t("list.noSubject")}</span>

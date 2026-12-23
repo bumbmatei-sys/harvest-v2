@@ -1,7 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-display.tsx (reply composer under the thread); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Paperclip, Save, Send, Trash2, X } from "lucide-react";
+import { ChevronDown, Paperclip, Send, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -191,7 +191,6 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   // Files go straight to the mailbox with the message, so they can only be added where it can send.
   const tools = <>
     {canSend && <Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("attach")} onClick={() => picker.current?.click()}><Paperclip aria-hidden="true" /></Button>}
-    <Button type="submit" variant="ghost" size="icon" className={tool} aria-label={status === "saving" ? c("saving") : c("save")} disabled={status === "saving" || status === "sending" || empty} data-testid="save-draft">{status === "saving" ? <Spinner /> : <Save aria-hidden="true" />}</Button>
     {ref ? <ConfirmDialog tone="destructive" title={c("deleteTitle")} description={c("deleteBody")} confirmLabel={c("deleteConfirm")} cancelLabel={t("account.cancel")} failedLabel={c("deleteFailed")} onConfirm={remove}
       trigger={<Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("delete")} data-testid="delete-draft"><Trash2 aria-hidden="true" /></Button>} />
       : <Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("discard")} onClick={discardNow} data-testid="discard"><Trash2 aria-hidden="true" /></Button>}
@@ -207,7 +206,8 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   const sendOff = !canSend && <p id="send-off" className="text-xs text-muted-foreground" data-testid="send-off">{c("sendOff")}</p>;
   const discardDialog = <ConfirmDialog open={discard} onOpenChange={setDiscard} tone="destructive" title={c("discardTitle")} description={c("discardBody")} confirmLabel={c("discard")} cancelLabel={t("account.cancel")} onConfirm={() => { setDiscard(false); onClose(); }} />;
 
-  return <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }} data-testid="composer" aria-label={heading}>
+  return <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }}
+    onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); if (!empty && status !== "saving" && !locked) void save(); } }} data-testid="composer" aria-label={heading}>
     {top}
     <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 lg:px-6" inert={locked}>
       <div className="min-h-full rounded-[22px] border bg-card px-4 pb-4 shadow-soft">

@@ -3219,3 +3219,9 @@ export const READING_THEMES = {
   black: { scheme: "dark", background: "#000000", foreground: "#e8e8e8", muted: "#a3a3a3", surface: "#1a1a1a", border: "#2e2e2e" },
 } as const;
 export type ReadingTheme = keyof typeof READING_THEMES;
+
+/** Email initials circles: six clear colours, each passing AA with white letters in both themes; the same person always gets the same one. */
+export const mailAvatarColors = ["#be123c", "#1d4ed8", "#047857", "#6d28d9", "#c2410c", "#0e7490"] as const;
+export const mailAvatarInk = "#ffffff";
+/** The amber of a starred conversation. */
+export const mailStarColor = "#f59e0b";

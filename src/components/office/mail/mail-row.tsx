@@ -1,9 +1,9 @@
 /** Harvest-owned, to the founder-approved email drawing (23 Dec 2026): one conversation row for the phone and desktop lists, and the day headings. */
 "use client";
-import { Link2, Star } from "lucide-react";
+import { Link2 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { FileKind, MailAvatar } from "@/components/office/mail/mail-avatar";
+import { FileKind, MailAvatar, MailStar } from "@/components/office/mail/mail-avatar";
 import { threadTime, type ThreadSummary } from "@/lib/office/mail";
 import { dayOf, displayName, firstName, isSelf, parseSender, shortDate, type Day, type Person } from "@/lib/office/mail-people";
 import { cn } from "@/lib/utils";
@@ -40,8 +40,8 @@ export function MailRow({ item, self, selected = false, onSelect }: { item: Thre
   const { label, lead } = participants(item, self, t("you"));
   const count = item.messageCount ?? 1;
   return <Button type="button" variant="ghost" onClick={onSelect} aria-current={selected ? "true" : undefined} data-testid="row" data-unread={unread} data-selected={selected}
-    className={cn("h-auto w-full items-start justify-start gap-3 rounded-none px-4 pt-3 pb-0 text-start font-normal whitespace-normal", selected && "bg-primary/10 hover:bg-primary/10")}>
-    <MailAvatar label={displayName(lead) || label} id={lead.address || lead.name} />
+    className={cn("h-auto w-full items-start justify-start gap-3 rounded-none px-4 pt-3 pb-0 text-start font-normal whitespace-normal", selected && "bg-primary/10 hover:bg-primary/10 dark:bg-primary/25 dark:hover:bg-primary/25")}>
+    <MailAvatar label={isSelf(lead, self) || lead.name === t("you") ? t("you") : displayName(lead) || label} self={isSelf(lead, self) || lead.name === t("you")} />
     <span className="block min-w-0 flex-1 border-b pb-3 [li:last-child_&]:border-0">
       <span className="flex items-baseline gap-2">
         <span className={cn("min-w-0 flex-1 truncate text-[15.5px]", unread ? "font-bold" : "font-medium")} data-testid="row-from">{unread && <span className="sr-only">{t("unread")} </span>}{label || t("unknownSender")}
@@ -52,7 +52,7 @@ export function MailRow({ item, self, selected = false, onSelect }: { item: Thre
       <span className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{item.snippet ?? ""}</span>
         {item.marker.contactId && <Link2 className="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label={t("linked")} data-testid="linked-marker" />}
-        {item.starred && <Star className="size-4 shrink-0 fill-current text-warning" role="img" aria-label={t("starred")} data-testid="starred-marker" />}
+        {item.starred && <MailStar className="size-4 shrink-0" role="img" aria-label={t("starred")} data-testid="starred-marker" />}
         {unread && <span className="size-2.5 shrink-0 rounded-full bg-primary" aria-hidden="true" data-testid="unread-dot" />}
       </span>
       {item.file && <span className="mt-1.5 flex min-w-0 items-center gap-2" data-testid="row-file">

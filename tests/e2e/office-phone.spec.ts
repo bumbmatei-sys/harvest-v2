@@ -102,11 +102,11 @@ async function stubOffice(page: Page) {
     const { action, input } = request.postDataJSON() as { action: string; input: Record<string, unknown> };
     const ok = (data: unknown) => json({ state: "available", data });
     switch (action) {
-      case "folders": return ok({ items: [{ ref: "inbox", name: "Inbox" }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }] });
+      case "folders": return ok({ account: { name: "Grace Community Church", address: "office@example.invalid" }, items: [{ ref: "inbox", name: "Inbox", count: 2 }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }] });
       case "threads": return ok({ items: input.folderRef === "inbox" || !input.folderRef ? threads.filter((item) => !input.search || item.subject.toLowerCase().includes(String(input.search).toLowerCase())) : [], nextCursor: null });
-      case "thread": return ok({ ref: input.threadRef, subject: threads.find((item) => item.ref === input.threadRef)?.subject ?? "Thread", marker: threads.find((item) => item.ref === input.threadRef)?.marker ?? marker(String(input.threadRef)), unread: false, starred: Boolean(threads.find((item) => item.ref === input.threadRef)?.starred), messages: [
+      case "thread": return ok({ ref: input.threadRef, self: "office@example.invalid", subject: threads.find((item) => item.ref === input.threadRef)?.subject ?? "Thread", marker: threads.find((item) => item.ref === input.threadRef)?.marker ?? marker(String(input.threadRef)), unread: false, starred: Boolean(threads.find((item) => item.ref === input.threadRef)?.starred), messages: [
         { ref: "m1", subject: "", from: "Daniel Pop <daniel@example.invalid>", to: ["office@example.invalid"], date: at(-1, 16, 15), body: "Hi,\n\nThe team is preparing for Sunday. Please let me know if you would like to make any changes.\n\nThanks,\nDaniel" },
-        { ref: "m2", subject: "", from: "office@example.invalid", to: ["daniel@example.invalid"], date: at(-1, 18, 12), body: "Thanks, Daniel. This is looking good. I will confirm the opening prayer tomorrow." },
+        { ref: "m2", subject: "", from: "office@example.invalid", to: ["daniel@example.invalid"], date: threads.find((item) => item.ref === input.threadRef)?.latestMessageReceivedAt ?? at(0, 10, 42), body: "Thanks, Daniel. This is looking good. I will confirm the opening prayer tomorrow." },
       ] });
       case "updateThread": return ok({ ref: input.threadRef });
       case "marker": return ok(marker(String(input.threadRef), input));

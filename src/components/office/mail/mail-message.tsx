@@ -24,7 +24,7 @@ export function MailMessage({ message, self, names, open, onToggle }: { message:
   return <article className="rounded-[20px] border bg-card px-4 py-3 shadow-soft" data-testid="message" data-open={open}>
     <div className="flex items-center gap-3">
       <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={panel} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <MailAvatar label={isSelf(sender, self) ? you.slice(0, 1) : displayName(sender)} id={sender.address} className={open ? "size-[42px] text-sm" : "size-9 text-xs"} />
+        <MailAvatar label={isSelf(sender, self) ? you : displayName(sender)} self={isSelf(sender, self)} className={open ? "size-[42px] text-sm" : "size-9 text-xs"} />
         <span className={open ? "min-w-0 flex-1 self-start pt-0.5" : "min-w-0 flex-1"}>
           <span className="block truncate text-[15px] font-semibold" data-testid="message-from">{name}</span>
           {!open && <span className="block truncate text-[13px] text-muted-foreground">{previewText(message.body, message.html)}</span>}
