@@ -1,6 +1,6 @@
 {
-  "id": "2beadfa8-aadd-4763-a409-661c76721a96",
-  "prevId": "de4d8ceb-e0d4-499a-adf9-5cc9c6f28e48",
+  "id": "e699409d-c1a9-47c8-add5-1d1804b3eaf9",
+  "prevId": "57ddb8b3-5f46-4e0b-ba4f-5dd7a8e9a80b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -39075,6 +39075,20 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "travel": {
+          "name": "travel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "pay": {
+          "name": "pay",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         }
       },
       "indexes": {
@@ -39248,7 +39262,11 @@
         },
         "inquiry_shape": {
           "name": "inquiry_shape",
-          "value": "\"inquiries\".\"status\" in ('sent','accepted','declined','withdrawn') and (\"inquiries\".\"status\" = 'withdrawn' or char_length(\"inquiries\".\"message\") >= 1) and char_length(\"inquiries\".\"message\") <= 1000 and char_length(\"inquiries\".\"reply\") <= 1000 and char_length(\"inquiries\".\"role\") <= 80 and char_length(\"inquiries\".\"place\") <= 120 and (\"inquiries\".\"ends_on\" is null or \"inquiries\".\"starts_on\" <= \"inquiries\".\"ends_on\")"
+          "value": "\"inquiries\".\"status\" in ('sent','accepted','declined','withdrawn','expired') and (\"inquiries\".\"status\" = 'withdrawn' or char_length(\"inquiries\".\"message\") >= 1) and char_length(\"inquiries\".\"message\") <= 1000 and char_length(\"inquiries\".\"reply\") <= 1000 and char_length(\"inquiries\".\"role\") <= 80 and char_length(\"inquiries\".\"place\") <= 120 and (\"inquiries\".\"ends_on\" is null or \"inquiries\".\"starts_on\" <= \"inquiries\".\"ends_on\")"
+        },
+        "inquiry_terms": {
+          "name": "inquiry_terms",
+          "value": "\"inquiries\".\"travel\" in ('','covered','not_covered','discuss') and \"inquiries\".\"pay\" in ('','volunteer','honorarium','paid','discuss')"
         }
       },
       "isRLSEnabled": false
@@ -41666,7 +41684,7 @@
       "checkConstraints": {
         "ministry_profile_field_name": {
           "name": "ministry_profile_field_name",
-          "value": "\"ministry_profile_fields\".\"field\" in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes','pastor')"
+          "value": "\"ministry_profile_fields\".\"field\" in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes','pastor','languages','accessibility')"
         },
         "ministry_profile_field_visibility": {
           "name": "ministry_profile_field_visibility",

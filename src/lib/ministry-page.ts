@@ -30,6 +30,9 @@ export type MinistryPageDraft = {
   images: Record<ImageField, { value: string | null; visibility: Visibility }>;
   socialLinks: { items: { key: string; label: string; url: string }[]; visibility: Visibility };
   serviceTimes: { items: { key: string; value: string }[]; visibility: Visibility };
+  /** Ticked facts (0310): what is ticked is shown; there is no separate switch. */
+  languages: string[];
+  accessibility: string[];
   locations: LocationDraft[];
 };
 
@@ -42,6 +45,8 @@ const text = (value: unknown) => typeof value === "string" ? value : "";
 // The page name defaults to Public: publishing needs a public name. Everything else starts as Staff, as on the server.
 const defaultVisibility = (field: string): Visibility => field === "name" ? "public" : "staff";
 
+const ticked = (value: unknown) => Array.isArray(value) ? value as string[] : [];
+
 export function toDraft(read: MinistryPageRead): MinistryPageDraft {
   const vis = (field: string) => setting(read, field)?.visibility ?? defaultVisibility(field);
   const links = setting(read, "socialLinks")?.value, times = setting(read, "serviceTimes")?.value;
@@ -51,6 +56,8 @@ export function toDraft(read: MinistryPageRead): MinistryPageDraft {
     images: Object.fromEntries(imageFields.map((field) => [field, { value: text(setting(read, field)?.value) || null, visibility: vis(field) }])) as MinistryPageDraft["images"],
     socialLinks: { visibility: vis("socialLinks"), items: (Array.isArray(links) ? links as { label: string; url: string }[] : []).map((link) => ({ key: draftKey(), label: link.label, url: link.url })) },
     serviceTimes: { visibility: vis("serviceTimes"), items: (Array.isArray(times) ? times as string[] : []).map((value) => ({ key: draftKey(), value })) },
+    languages: ticked(setting(read, "languages")?.value),
+    accessibility: ticked(setting(read, "accessibility")?.value),
     locations: read.locations.map(fromLocation),
   };
 }
@@ -91,6 +98,8 @@ export function saveBody(draft: MinistryPageDraft, version: number, unchanged?: 
   fields.socialLinks = links.length ? { value: links, visibility: draft.socialLinks.visibility } : null;
   const times = draft.serviceTimes.items.map((time) => time.value.trim()).filter(Boolean);
   fields.serviceTimes = times.length ? { value: times, visibility: draft.serviceTimes.visibility } : null;
+  fields.languages = draft.languages.length ? { value: draft.languages, visibility: "public" } : null;
+  fields.accessibility = draft.accessibility.length ? { value: draft.accessibility, visibility: "public" } : null;
   return { version, published: draft.published, fields, locations: draft.locations.map((location) => locationBody(location, !unchanged)) };
 }
 

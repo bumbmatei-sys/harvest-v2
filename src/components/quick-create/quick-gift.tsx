@@ -73,7 +73,7 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
   const currencyField = <QuickField id="qg-currency" label={f("fields.currency")}><NativeSelect id="qg-currency" value={currency} className="w-full" onChange={(event) => { chosen.current = true; setCurrency(event.target.value); }}>
     {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
   </NativeSelect></QuickField>;
-  return <QuickSheet formId="gift" title={t("giftSheetTitle")} context={ministryName && t("giftContext", { name: ministryName })} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+  return <QuickSheet long formId="gift" title={t("giftSheetTitle")} context={ministryName && t("giftContext", { name: ministryName })} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     <QuickField id="qg-amount" label={t("amountIn", { currency })}><Input id="qg-amount" name="amount" inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="!h-[70px] text-[29px] font-semibold" /></QuickField>
     {!fromLast && currencyField}
     <QuickField id="qg-donor" label={t("donor")}>

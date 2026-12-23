@@ -15,17 +15,17 @@ import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
 
 /** The conversation's forms open in the shared bottom sheet on phones and in a dialog on wider screens. */
-function Panel({ phone, title, help, testId, onClose, children }: { phone: boolean; title: string; help: string; testId: string; onClose: () => void; children: React.ReactNode }) {
+function Panel({ phone, title, help, testId, onClose, children }: { phone: boolean; title: string; help?: string; testId: string; onClose: () => void; children: React.ReactNode }) {
   const shell = useTranslations("ComponentsAppShell");
   const change = (open: boolean) => { if (!open) onClose(); };
   if (phone) return <PhoneSheet open onOpenChange={change}>
     <PhoneSheetContent title={title} closeLabel={shell("phoneBack")} className="overflow-y-auto" data-testid={testId}>
-      <p className="mb-3 text-sm text-muted-foreground">{help}</p>{children}
+      {help && <p className="mb-3 text-sm text-muted-foreground">{help}</p>}{children}
     </PhoneSheetContent>
   </PhoneSheet>;
   return <Dialog open onOpenChange={change}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[420px]" data-testid={testId}>
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{help}</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className={help ? undefined : "sr-only"}>{help ?? title}</DialogDescription></DialogHeader>
       {children}
     </DialogContent>
   </Dialog>;
@@ -64,7 +64,7 @@ export function LinkProjectDialog({ phone, tenantId, campaignId, busy, onLink, o
     return () => { live = false; };
   }, [request, tenantId, campaignId]);
   const name = campaignId && known?.id === campaignId ? known.name : null;
-  return <Panel phone={phone} title={t("project.title")} help={t("project.help")} testId="link-project" onClose={onClose}>
+  return <Panel phone={phone} title={t("project.title")} testId="link-project" onClose={onClose}>
     {campaignId && <Link href={`/workspaces/${tenantId}/campaigns/${campaignId}`} prefetch={false} className="flex min-h-11 items-center text-sm font-medium underline underline-offset-4"><span className="truncate">{name ?? t("project.open")}</span></Link>}
     <DialogFooter className="gap-2">
       {campaignId && <Button type="button" variant="ghost" className="min-h-11 text-destructive hover:text-destructive sm:me-auto" disabled={busy} onClick={() => onLink(null)}>{t("project.remove")}</Button>}

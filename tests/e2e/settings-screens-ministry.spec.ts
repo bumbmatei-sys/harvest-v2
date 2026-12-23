@@ -373,6 +373,55 @@ test("church profile: what is switched on is on the church page, what is off is 
   await expect(page.locator("[data-church-page]").getByText("Daniel Brooks")).toHaveCount(0);
 });
 
+test("church profile: languages and access are on the church page only when ticked", async ({ page }) => {
+  test.setTimeout(90_000);
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).published).toBe(true);
+  await page.goto(`/account/churches/${tenant}`);
+  await expect(page.locator("[data-church-page]")).toBeVisible();
+  await expect(page.locator("[data-church-page]").getByText("Good to know")).toHaveCount(0);
+  await open(page, tenant, "ministry/church");
+  await content(page).getByLabel("Add a language").selectOption("ro");
+  await content(page).getByLabel("Add a language").selectOption("en");
+  await content(page).getByRole("switch", { name: "Step-free entrance" }).click();
+  await content(page).getByRole("switch", { name: "Parking" }).click();
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.settings?.languages, p.settings?.accessibility]; })
+    .toEqual([{ value: ["ro", "en"], visibility: "public" }, { value: ["step_free", "parking"], visibility: "public" }]);
+  for (const scheme of ["light", "dark"]) { await page.emulateMedia({ colorScheme: scheme as "light" | "dark" }); await audit(page, "church-facts-form", scheme); }
+  await page.goto(`/account/churches/${tenant}`);
+  const church = page.locator("[data-church-page]");
+  for (const text of ["Good to know", "Romanian, English", "Step-free entrance", "Parking"]) await expect(church.getByText(text)).toBeVisible();
+  await expect(church.getByText("Hearing support")).toHaveCount(0);
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme as "light" | "dark" });
+    // The personal pages take the system's scheme when they load.
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    await expect(church.getByText("Good to know")).toBeVisible();
+    await settleForAxe(page);
+    await church.getByText("Good to know").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${shots}/church-facts-page-390-${scheme}.png`, animations: "disabled" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: `${shots}/church-facts-page-1440-${scheme}.png`, animations: "disabled" });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  // Ten is the most: the list to add from gives way to a line saying so.
+  await open(page, tenant, "ministry/church");
+  await expect(content(page).getByText("Up to 10 languages")).toHaveCount(0);
+  for (const code of ["de", "es", "fr", "hu", "it", "nl", "pl", "pt"]) await content(page).getByLabel("Add a language").selectOption(code);
+  await expect(content(page).getByText("Up to 10 languages")).toBeVisible();
+  await expect(content(page).getByLabel("Add a language")).toHaveCount(0);
+  await expect.poll(async () => (await profile(page, tenant)).settings?.languages?.value?.length).toBe(10);
+  for (const name of ["German", "Spanish", "French", "Hungarian", "Italian", "Dutch", "Polish", "Portuguese"]) await content(page).getByRole("button", { name: `Remove ${name}` }).click();
+  // Taking the last one away removes the fact, not "no".
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("button", { name: "Remove Romanian" }).click();
+  await content(page).getByRole("button", { name: "Remove English" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.languages ?? null).toBeNull();
+});
+
 test("church profile: a picture is added from storage, shown as a thumbnail and changed", async ({ page }) => {
   // Its own poll allows 60 s, more than the default limit of the whole test.
   test.setTimeout(120_000);

@@ -81,7 +81,11 @@ BEGIN
   WHEN 'community_member_removed' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.community_id::text, NEW.user_id);
   WHEN 'community_member_banned' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.community_id::text, NEW.user_id);
   WHEN 'invite_blocked' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NULL, NEW.account_id);
-  WHEN 'serving_ended' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NULL, NEW.id::text);
+  WHEN 'serving_ended' THEN
+    -- "Past" by the ministry's own date (0294): the trigger's clause only lets through dates that can be past somewhere.
+    IF NEW.end_date < NEW.start_date OR NEW.end_date <= public.serving_today(NEW.tenant_id) THEN
+      PERFORM public.restore_journal_add(kind, NEW.tenant_id, NULL, NEW.id::text);
+    END IF;
   WHEN 'own_message_deleted' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.community_id::text, NEW.id::text);
   ELSE
     -- A row registered with restore_journal_own(): the person's column and the row's own key column.
@@ -94,10 +98,10 @@ REVOKE ALL ON FUNCTION public.restore_journal_trigger() FROM PUBLIC, harvest_app
 CREATE TRIGGER restore_journal AFTER UPDATE OF erased_at ON public.contacts FOR EACH ROW
   WHEN (OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL) EXECUTE FUNCTION public.restore_journal_trigger('contact_erased');--> statement-breakpoint
 CREATE TRIGGER restore_journal AFTER INSERT ON public.volunteer_invite_blocks FOR EACH ROW EXECUTE FUNCTION public.restore_journal_trigger('invite_blocked');--> statement-breakpoint
--- A stop: an end date that is past (today counts, a ministry may be a day ahead) or before the start. A planned later end is not a removal yet.
+-- A stop: an end date that is past (the ministry's today counts) or before the start. A planned later end is not a removal yet.
 CREATE TRIGGER restore_journal AFTER UPDATE OF end_date ON public.volunteers FOR EACH ROW
   WHEN (NEW.end_date IS DISTINCT FROM OLD.end_date AND NEW.end_date IS NOT NULL
-    AND (NEW.end_date <= (now() AT TIME ZONE 'UTC')::date OR NEW.end_date < NEW.start_date))
+    AND (NEW.end_date <= (now() AT TIME ZONE 'UTC')::date + 1 OR NEW.end_date < NEW.start_date))
   EXECUTE FUNCTION public.restore_journal_trigger('serving_ended');--> statement-breakpoint
 CREATE TRIGGER restore_journal AFTER INSERT ON public.account_deletions FOR EACH ROW EXECUTE FUNCTION public.restore_journal_trigger('account_deleted');--> statement-breakpoint
 CREATE TRIGGER restore_journal AFTER INSERT ON public.contact_consents FOR EACH ROW

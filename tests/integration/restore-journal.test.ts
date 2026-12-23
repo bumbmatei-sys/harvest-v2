@@ -122,6 +122,26 @@ it("records a stop from serving and a block on invitations, not a planned later 
   expect(await written()).toEqual([row("serving_ended", { tenant_id: tenant, subject_id: id }), row("invite_blocked", { tenant_id: tenant, subject_id: visitor })]);
 });
 
+it("counts a stop by the ministry's own date, ahead of or behind UTC", async () => {
+  const contact = await person("Synthetic far away");
+  const team = (await changeVolunteerRoster(f.db, owner, tenant, { action: "role", name: "Synthetic far team" })).id!;
+  const record = { action: "volunteer" as const, roleId: team, contactId: contact.id, startDate: "2026-01-01" };
+  const id = (await changeVolunteerRoster(f.db, owner, tenant, record)).id!;
+  const dayIn = async (zone: string, days: number) => (await f.admin.query("select ((now() at time zone $1)::date + $2::int)::text as day", [zone, days])).rows[0].day as string;
+  const stops = async (zone: string, days: number) => {
+    await f.admin.query("update workspaces set time_zone = $2 where tenant_id = $1", [tenant, zone]);
+    await f.admin.query("update volunteers set end_date = null where id = $1", [id]);
+    await written();
+    await changeVolunteerRoster(f.db, owner, tenant, { ...record, id, endDate: await dayIn(zone, days) });
+    return (await written()).map((found) => found.kind);
+  };
+  for (const zone of ["Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
+    expect(await stops(zone, 0), zone).toEqual(["serving_ended"]);
+    expect(await stops(zone, 1), zone).toEqual([]);
+  }
+  await f.admin.query("update workspaces set time_zone = 'UTC' where tenant_id = $1", [tenant]);
+});
+
 it("holds no name, address or text, and the application cannot read or write it", async () => {
   const all = JSON.stringify((await f.admin.query("select * from restore_journal")).rows);
   expect(all).not.toContain("Synthetic");

@@ -794,6 +794,18 @@ export const iconProvenance = {
   attribution: 'Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.',
 } as const;
 
+/**
+ * The desktop frame (sidebar straight on the frame colour, the page as one rounded sheet). Layout reference only: Harvest-written CSS in globals.css
+ * (`data-app-frame`), no kit code copied, so no file carries a kit header for it.
+ */
+export const desktopFrameReference = {
+  item: "dashboard-page-layout1",
+  registry: "@shadcnuikit",
+  approvedBy: "founder",
+  approvedOn: "2026-12-22",
+  files: ["src/app/globals.css"],
+} as const;
+
 /** Personal tool screens matched to the founder's navigation reference (22 Dec 2026): existing shadcn primitives and shared pieces only, no new kit item. */
 export const personalToolScreenShadcnSources = {
   files: ["src/components/personal/tool-screen.tsx", "src/components/account/saved-phone.tsx", "src/components/prayer/prayer-screen.tsx", "src/components/churches/churches-screen.tsx", "src/components/calendar/personal-calendar.tsx", "src/components/notes/note-editor.tsx", "src/components/notes/notes-list.tsx"],

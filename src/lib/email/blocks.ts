@@ -36,6 +36,8 @@ export const defaultBrand: BrandKit = {
   logoUrl: "", primary: emailColors.defaultPrimary, accent: emailColors.defaultAccent, canvas: emailColors.defaultCanvas, font: "georgia",
   buttonStyle: "solid", buttonRadius: "soft", address: "",
 };
+/** A stored email whose brand details are missing or partial, completed with the plain defaults. */
+export const withBrand = <T extends { brand?: Partial<BrandKit> }>(doc: T) => ({ ...doc, brand: { ...defaultBrand, ...doc.brand } });
 
 /** Text blocks keep Tiptap JSON; formats the email cannot carry (strike, underline, unsafe links) are dropped, never rejected. */
 function cleanInline(nodes: RichInline[] | undefined): RichInline[] {
