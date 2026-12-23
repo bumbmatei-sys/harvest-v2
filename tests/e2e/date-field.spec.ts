@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { pickDay } from "./helpers/date-field";
 
 // The one date field in a quick-create drawer: the calendar opens inside it, works by keyboard, and the chosen day is what is saved.
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -149,5 +150,41 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) {
       await page.goto(`/workspaces/${tenant}/giving/gifts`);
       await expect(page.locator("main")).toContainText("Nov 21, 2026");
     });
+  });
+}
+
+// Just before and just after midnight, on the night the clocks move: the day chosen is the day saved and the day read back.
+for (const [zone, dst, instants] of [
+  ["Europe/Bucharest", "2027-03-28", ["2027-03-27T21:50:00Z", "2027-03-27T22:10:00Z"]],
+  ["America/Los_Angeles", "2027-03-14", ["2027-03-14T07:50:00Z", "2027-03-14T08:10:00Z"]],
+] as const) {
+  test.describe(`around midnight in ${zone}`, () => {
+    test.use({ timezoneId: zone, viewport: { width: 1440, height: 900 } });
+    for (const instant of instants) {
+      test(`a clock-change day survives saving and reopening, at ${instant}`, async ({ page }) => {
+        await page.clock.setFixedTime(new Date(instant));
+        await signIn(page, `midnight-${randomUUID()}@example.invalid`);
+        const created = await page.request.post("/api/workspaces", { headers: { origin, "idempotency-key": randomUUID() }, data: { name: "Synthetic Night Church", audience: "church" } });
+        const tenant = (await created.json()).tenantId as string;
+        await page.goto(`/workspaces/${tenant}/home`);
+        const plus = page.locator("[data-sidebar-create]");
+        await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+        await plus.click();
+        await page.locator('[data-create-kind="event"]').click();
+        const form = page.locator('[data-quick-create="event"]');
+        await pickDay(form.getByRole("button", { name: "Date", exact: true }), dst);
+        await expect(form.getByRole("button", { name: "Date", exact: true })).toHaveAttribute("data-date-field", dst);
+        await form.getByLabel("Name").fill("Synthetic night watch");
+        const saved = page.waitForResponse((response) => response.request().method() === "PUT" && /\/events\/[0-9a-f-]{36}$/.test(response.url()));
+        await form.getByRole("button", { name: "Save draft", exact: true }).click();
+        const response = await saved, body = response.request().postDataJSON() as { startsAt: string };
+        expect(response.ok()).toBe(true);
+        expect(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(body.startsAt))).toBe(dst);
+        await page.goto(`/workspaces/${tenant}/events/${response.url().split("/").pop()}`);
+        await expect(page.locator("main")).toContainText("Synthetic night watch");
+        const words = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${dst}T12:00:00Z`));
+        await expect(page.locator("main")).toContainText(words);
+      });
+    }
   });
 }
