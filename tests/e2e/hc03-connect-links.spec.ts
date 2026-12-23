@@ -121,7 +121,7 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   // Publish through the checklist dialog.
   await card.getByRole("button", { name: "Publish", exact: true }).click();
   const publish = page.getByRole("dialog", { name: "Before you publish" });
-  await expect(publish.getByText("The campaign is not archived")).toBeVisible();
+  await expect(publish.getByText("The project is not archived")).toBeVisible();
   await expect(publish.getByText("Response collection is not enabled for real visitors")).toBeVisible();
   await axe(page, "admin-publish-dialog");
   await page.screenshot({ path: `${evidence}/admin-publish-dialog.png` });

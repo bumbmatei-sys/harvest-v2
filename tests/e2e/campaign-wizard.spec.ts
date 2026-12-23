@@ -83,7 +83,7 @@ test("create a draft, fill steps 1 to 3 with autosave, resume it, and activate a
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}/campaigns`;
 
-  // Start: New campaign on the list; picking a type begins a draft at step 2.
+  // Start: New project on the list; picking a type begins a draft at step 2.
   await page.goto(root);
   await expect(page.getByRole("link", { name: "Drafts", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "New project", exact: true }).click();
@@ -486,17 +486,17 @@ test("teams and tools: invitations by member and by email are pending until acce
     await expect(guest.getByRole("alert").filter({ hasText: "not for this account" })).toBeVisible();
     // The invited member accepts; the guest (not a member) accepts theirs and joins with no other access.
     await member.page.goto(path(memberLink.url));
-    await expect(member.page.getByRole("heading", { name: "You are invited to help organize a campaign" })).toBeVisible();
+    await expect(member.page.getByRole("heading", { name: "You are invited to help organize a project" })).toBeVisible();
     await member.page.getByRole("button", { name: "Accept invitation" }).click();
     await expect(member.page.getByText("You are the leader of Volunteers.")).toBeVisible();
-    await expect(member.page.getByRole("link", { name: "Open the campaign draft" })).toBeVisible();
+    await expect(member.page.getByRole("link", { name: "Open the project draft" })).toBeVisible();
     await guest.goto(path(guestLink.url));
     await expectAccessible(guest);
     await shoot(guest, "invitation-accept");
     await guest.getByRole("button", { name: "Accept invitation" }).click();
     await expect(guest.getByText("You are the team member of Volunteers.")).toBeVisible();
-    await expect(guest.getByText("You now have access to this campaign only.")).toBeVisible();
-    await expect(guest.getByRole("link", { name: "Open the campaign draft" })).toHaveCount(0);
+    await expect(guest.getByText("You now have access to this project only.")).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Open the project draft" })).toHaveCount(0);
     expect((await guest.request.get(`${api}/${draft.id}`)).status()).toBe(403);
     await shoot(guest, "invitation-accepted");
 
@@ -511,7 +511,7 @@ test("teams and tools: invitations by member and by email are pending until acce
     await after.screenshot({ path: `${evidence}/step-4-teams-accepted.png` });
     await expectAccessible(page);
 
-    // Step 5: the tools. Recommended ones are selected for the type, and the AI Campaign Copilot is not available yet.
+    // Step 5: the tools. Recommended ones are selected for the type, and the AI Project Copilot is not available yet.
     await hydrated(page);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(heading(page, "Project Features")).toBeVisible();

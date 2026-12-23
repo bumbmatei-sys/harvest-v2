@@ -77,7 +77,7 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       // The round + opens the new-link form full screen, with the campaign to choose.
       if (unifiedNavOn) await page.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await page.getByRole("button", { name: "New link" }).filter({ visible: true }).click(); // unified: the header add is hidden, the blue button runs it
       const form = page.getByRole("dialog");
-      await expect(form.getByLabel("Campaign")).toBeVisible();
+      await expect(form.getByLabel("Project")).toBeVisible();
       const box = (await form.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(width - 1);
       await checkScreen(page, "link-new");
