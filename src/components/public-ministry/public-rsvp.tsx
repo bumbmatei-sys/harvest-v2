@@ -17,21 +17,33 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [answered, setAnswered] = useState<Answer | null>(null);
   // One date by default; "all dates" is a choice.
   const [all, setAll] = useState(false);
+  // What the person already answered on other dates, and the answer waiting for a second press because it would replace one.
+  const [earlier, setEarlier] = useState<{ slug: string; state: string }[]>([]), [confirming, setConfirming] = useState<Answer | null>(null);
+  const address = `/@${encodeURIComponent(handle)}/events/${encodeURIComponent(slug)}/rsvp`;
+  async function chooseAll(next: boolean) {
+    setAll(next); setConfirming(null); setMessage("");
+    if (!next) return;
+    const result = await request<{ slug: string; state: string }[]>(address, { method: "GET" });
+    if (result.ok) setEarlier(result.data);
+  }
   if (!signedIn) return <Button asChild variant="outline" className="min-h-11 w-full"><a href={signInHref}>{t("signInRsvp")}</a></Button>;
   async function answer(state: Answer) {
-    setBusy(true); setMessage("");
-    const result = await request<{ outcome: "ok" | "full"; rsvp?: Answer; full?: number }>(`/@${encodeURIComponent(handle)}/events/${encodeURIComponent(slug)}/rsvp`, { method: "POST", body: { state, ...(all ? { all: true } : {}) } });
+    const replaced = all && confirming !== state ? earlier.filter((answer) => answer.slug !== slug && answer.state !== state).length : 0;
+    if (replaced) { setConfirming(state); setMessage(t("rsvpReplaces", { count: replaced })); return; }
+    setBusy(true); setMessage(""); setConfirming(null);
+    const result = await request<{ outcome: "ok" | "full"; rsvp?: Answer; answered?: number; full?: number; here?: "ok" | "full" }>(address, { method: "POST", body: { state, ...(all ? { all: true } : {}) } });
     if (!result.ok) setMessage(result.status === 404 ? t("rsvpMembers") : t("rsvpFailed"));
-    else if (result.data.outcome === "full") setMessage(t("rsvpFull"));
-    else {
-      setAnswered(state);
-      const saved = t("rsvpSaved", { answer: t(state === "going" ? "rsvpGoing" : "rsvpNotGoing") });
-      setMessage(result.data.full ? `${saved} ${t("rsvpSomeFull", { count: result.data.full })}` : saved);
-    }
+    else if (result.data.answered !== undefined) {
+      if (result.data.here === "ok") setAnswered(state); else setAnswered(null);
+      setEarlier([]); setAll(false);
+      const dates = result.data.answered ? t(state === "going" ? "rsvpGoingDates" : "rsvpNotGoingDates", { count: result.data.answered }) : "";
+      setMessage([dates, result.data.full ? t("rsvpSomeFull", { count: result.data.full }) : ""].filter(Boolean).join(" "));
+    } else if (result.data.outcome === "full") setMessage(t("rsvpFull"));
+    else { setAnswered(state); setMessage(t("rsvpSaved", { answer: t(state === "going" ? "rsvpGoing" : "rsvpNotGoing") })); }
     setBusy(false);
   }
   return <div className="grid gap-2" data-public-rsvp>
-    {repeats && <Label className="flex min-h-11 items-center gap-3"><Checkbox className={tapArea.box} checked={all} disabled={busy} onCheckedChange={(value) => setAll(value === true)} />{t("allDates")}</Label>}
+    {repeats && <Label className="flex min-h-11 items-center gap-3"><Checkbox className={tapArea.box} checked={all} disabled={busy} onCheckedChange={(value) => void chooseAll(value === true)} />{t("allDates")}</Label>}
     <div className="grid grid-cols-2 gap-2">
       {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} className="min-h-11" disabled={busy} aria-pressed={answered === state}
         onClick={() => void answer(state)}>{t(state === "going" ? "rsvpGoing" : "rsvpNotGoing")}</Button>)}

@@ -2987,7 +2987,7 @@ export const communityDmReportEvidence = pgTable("community_dm_report_evidence",
   check("community_dm_evidence_bound", sql`jsonb_array_length(${t.snapshot}) between 1 and 6`),
 ]);
 
-// 0302: the rule of a repeating event. Its dates are ordinary `events` rows; reached only through the events definers.
+// 0328: the rule of a repeating event. Its dates are ordinary `events` rows; reached only through the events definers.
 export const eventSeries = pgTable("event_series", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
@@ -3020,7 +3020,7 @@ export const events = pgTable("events", {
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  // 0302: one date of a repeating event. `seriesDate` is the day the rule gave it, which stays when the date itself is moved.
+  // 0328: one date of a repeating event. `seriesDate` is the day the rule gave it, which stays when the date itself is moved.
   seriesId: uuid("series_id"),
   seriesDate: date("series_date"),
   // The first series of a repeating event: a split keeps it, so both halves count and list once.

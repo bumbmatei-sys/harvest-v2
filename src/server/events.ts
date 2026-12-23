@@ -124,7 +124,9 @@ type SeriesAction = "info" | "create" | "extend" | "extend_all" | "update" | "ca
 export type SeriesInfo = { id: string; frequency: SeriesFrequency; until: string | null;
   dates: { id: string; startsAt: string; timeZone: string; status: "draft" | "published" | "cancelled"; changed: boolean; going: number }[] };
 /** What a change to several dates would do, before it is made: ids that change, ids that are cancelled, how many are left alone and how many have answers or people serving. */
-export type SeriesImpact = { changes: string[]; cancels: string[]; keeps: number; answered: number; serving: number };
+export type SeriesImpact = { changes: string[]; cancels: string[]; keeps: number; answered: number; serving: number;
+  /** The dates that move to another day, shown before they are saved. */
+  moves: { id: string; from: string; to: string; timeZone: string }[] };
 type SeriesChange = { event: EventRecord; created: string[]; changed?: number };
 
 async function operateSeries<T>(db: Database, user: string, tenantId: string, id: string | null, action: SeriesAction, body: object = {}): Promise<EventResponse<T>> {

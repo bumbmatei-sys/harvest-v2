@@ -62,7 +62,7 @@ export function SeriesScopeSheet({ open, title, confirm, destructive = false, on
 
 function ScopeChoice({ confirm, destructive, one, onPreview, onConfirm }: { confirm: string; destructive: boolean; one: boolean;
   onPreview: (scope: SeriesScope) => Promise<SeriesImpact | null>; onConfirm: (scope: SeriesScope) => void }) {
-  const t = useTranslations("Events.repeat"), id = useId();
+  const t = useTranslations("Events.repeat"), locale = useLocale(), id = useId();
   const [scope, setScope] = useState<SeriesScope>(one ? "one" : "following");
   const [impact, setImpact] = useState<SeriesImpact | null>(null), [busy, setBusy] = useState(false);
   const choices = [...(one ? [{ value: "one", label: t("thisDate") }] : []), { value: "following", label: t("following") }, { value: "all", label: t("all") }] as const;
@@ -72,7 +72,7 @@ function ScopeChoice({ confirm, destructive, one, onPreview, onConfirm }: { conf
     const found = await onPreview(scope);
     setBusy(false);
     if (!found) return;
-    if (found.cancels.length || found.keeps || found.answered || found.serving) setImpact(found);
+    if (found.cancels.length || found.keeps || found.answered || found.serving || found.moves.length) setImpact(found);
     else onConfirm(scope);
   }
   const lines = impact ? [
@@ -86,6 +86,9 @@ function ScopeChoice({ confirm, destructive, one, onPreview, onConfirm }: { conf
         <RadioGroupItem id={`${id}-${choice.value}`} value={choice.value} className={tapArea.box} />{choice.label}</Label>)}
     </RadioGroup>
     {impact && <ul role="status" className="grid gap-1 text-sm" data-series-impact="">{lines.map((line) => <li key={line}>{line}</li>)}</ul>}
+    {impact && impact.moves.length > 0 && <ul aria-label={t("newDates")} className="grid max-h-40 gap-1 overflow-y-auto text-sm text-muted-foreground" tabIndex={0} data-series-moves="">
+      {impact.moves.map((move) => <li key={move.id}>{t("moved", { from: formatDay(move.from, move.timeZone, locale), to: formatDay(move.to, move.timeZone, locale) })}</li>)}
+    </ul>}
     <Button type="button" variant={destructive ? "destructive" : "default"} className="min-h-11 w-full" disabled={busy} onClick={() => void go()}>{confirm}</Button>
   </div>;
 }
@@ -105,8 +108,8 @@ export function SeriesDates({ endpoint, eventId, listHref, revision }: { endpoin
   if (!info) return null;
   return <section aria-labelledby="series-dates" className="grid gap-2" data-series-dates="">
     <h2 id="series-dates" className="text-sm font-medium">{t("repeat.dates")}</h2>
-    <ul className="grid gap-2">{info.dates.map((date) => {
-      return <li key={date.id}><Item size="sm" variant="outline" asChild className="min-h-11">
+    <ul className="divide-y">{info.dates.map((date) => {
+      return <li key={date.id}><Item size="sm" asChild className="min-h-11 rounded-none border-0 px-0 aria-[current=page]:font-semibold">
         <Link href={`${listHref}/${date.id}`} prefetch={false} aria-current={date.id === eventId ? "page" : undefined}>
           <ItemContent><ItemTitle className={date.status === "cancelled" ? "line-through" : undefined}>
             {joinParts([formatDay(date.startsAt, date.timeZone, locale), formatTime(date.startsAt, date.timeZone, locale)])}</ItemTitle></ItemContent>

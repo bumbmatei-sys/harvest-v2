@@ -16,6 +16,20 @@ export const fieldsOf = (event: EventItem, joinUrl: string): EventFields => ({ t
   capacity: event.capacity === null ? "" : String(event.capacity), reminder: event.reminderMinutes === null ? "" : String(event.reminderMinutes), joinUrl,
   repeat: event.series?.frequency ?? "", until: event.series?.until ?? "" });
 
+/**
+ * After a change to several dates is saved: what counts as saved is what was sent, and the form takes over only how the event now repeats, so text typed
+ * while it was saving stays.
+ */
+export function followSeries(sent: EventFields, event: EventItem) {
+  const repeat = { repeat: event.series?.frequency ?? "", until: event.series?.until ?? "" } as const;
+  return { saved: { ...sent, ...repeat } as EventFields, fields: (current: EventFields): EventFields => ({ ...current, ...repeat }) };
+}
+/** Duplicate: the other event's details with a new date and time, and no repeat. */
+export function duplicateFields(source: EventItem, joinUrl: string, now: Date): EventFields {
+  const blank = emptyFields(source.timeZone, now);
+  return { ...fieldsOf(source, joinUrl), startsAt: blank.startsAt, endsAt: blank.endsAt, repeat: "", until: "" };
+}
+
 export type FieldProblem = "title" | "start" | "end" | "order" | "capacity" | "join" | "until";
 const httpsLink = (value: string) => { try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password && !/[\s\\]/.test(value); } catch { return false; } };
 export function fieldProblems(fields: EventFields): FieldProblem[] {

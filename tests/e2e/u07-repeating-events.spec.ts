@@ -11,6 +11,13 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
 const dir = process.env.U07_SHOTS ?? "audit-shots";
+/** The next Sunday, 10:00 to 11:30 in Bucharest winter time, at least two days out. */
+function sunday() {
+  const day = new Date(Date.now() + 2 * 86_400_000);
+  day.setUTCDate(day.getUTCDate() + ((7 - day.getUTCDay()) % 7));
+  day.setUTCHours(8, 0, 0, 0);
+  return day.getTime();
+}
 
 async function shots(page: Page, name: string, width: number) {
   for (const mode of ["light", "dark"] as const) {
@@ -31,7 +38,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await signIn(page);
     const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-    const id = randomUUID(), url = `/api/workspaces/${tenant}/events/${id}`, start = Date.now() + 3 * 86_400_000;
+    const id = randomUUID(), url = `/api/workspaces/${tenant}/events/${id}`, start = sunday();
     expect((await page.request.put(url, { headers: { origin }, data: { version: 0, title: "Sunday gathering", description: "", timeZone: "Europe/Bucharest",
       capacity: null, reminderMinutes: null, joinUrl: null, startsAt: new Date(start).toISOString(), endsAt: new Date(start + 5_400_000).toISOString() } })).ok()).toBe(true);
 
@@ -48,7 +55,7 @@ for (const width of [390, 1440]) {
     await shots(page, "u07-repeat-schedule", width);
 
     // A change to one date of a series asks which dates it is for.
-    await main.locator("#event-start").fill(await main.locator("#event-start").inputValue().then((value) => `${value.slice(0, 11)}09:00`));
+    await main.locator("#event-start").fill(await main.locator("#event-start").inputValue().then((value) => `${value.slice(0, 11)}11:00`));
     await save.click();
     const sheet = page.locator("[data-series-scope]");
     await expect(sheet.getByRole("radio")).toHaveCount(3);
@@ -57,10 +64,12 @@ for (const width of [390, 1440]) {
     await sheet.getByRole("radio", { name: "All dates" }).click();
     await sheet.getByRole("button", { name: "Save changes" }).click();
     await expect(sheet).toHaveCount(0);
-    await expect(dates.filter({ hasText: /9:00/ })).toHaveCount(5);
+    await expect(dates.filter({ hasText: /11:00/ })).toHaveCount(5);
 
     await page.goto(`/workspaces/${tenant}/events`);
-    await expect(main.getByText("Sunday gathering").first()).toBeVisible();
+    // The plain list has one row for the series, with how many dates are to come.
+    await expect(main.getByText("Sunday gathering").filter({ visible: true })).toHaveCount(1);
+    await expect(main.getByText(/Weekly/).filter({ visible: true }).first()).toContainText("5 dates");
     await shots(page, "u07-repeat-list", width);
   });
 }
@@ -92,7 +101,7 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   await page.getByRole("button", { name: "Publish", exact: true }).first().click();
   await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
 
-  const id = randomUUID(), url = `/api/workspaces/${tenant}/events/${id}`, start = Date.now() + 3 * 86_400_000;
+  const id = randomUUID(), url = `/api/workspaces/${tenant}/events/${id}`, start = sunday();
   const send = async (method: "put" | "patch" | "post", path: string, data: object) => expect((await page.request[method](path, { headers: { origin }, data })).status(), path).toBe(200);
   await send("put", url, { version: 0, title: "Sunday gathering", description: "Worship and a shared meal.", timeZone: "Europe/Bucharest", capacity: 40, reminderMinutes: null,
     joinUrl: null, location: "12 Main Street", startsAt: new Date(start).toISOString(), endsAt: new Date(start + 5_400_000).toISOString() });

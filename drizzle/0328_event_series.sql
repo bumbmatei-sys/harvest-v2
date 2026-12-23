@@ -31,10 +31,23 @@ CREATE POLICY event_owner_scope ON public.event_series TO CURRENT_USER
   USING (tenant_id = nullif(current_setting('app.events_tenant', true), '')::uuid)
   WITH CHECK (tenant_id = nullif(current_setting('app.events_tenant', true), '')::uuid);
 --> statement-breakpoint
+-- The day a monthly rule gives in one month: the anchor's day (or the month's last day), or its weekday of the month (a fifth one means the last).
+CREATE FUNCTION public.events_series_day(p_frequency text, p_anchor date, p_month date) RETURNS date
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT CASE
+    WHEN p_frequency = 'monthly_date' THEN least(m.first + (extract(day FROM p_anchor)::integer - 1), m.last)
+    WHEN (extract(day FROM p_anchor)::integer - 1) / 7 < 4 THEN
+      m.first + ((extract(dow FROM p_anchor)::integer - extract(dow FROM m.first)::integer + 7) % 7) + 7 * ((extract(day FROM p_anchor)::integer - 1) / 7)
+    ELSE m.last - ((extract(dow FROM m.last)::integer - extract(dow FROM p_anchor)::integer + 7) % 7)
+  END
+  FROM (SELECT date_trunc('month', p_month::timestamp)::date AS first, (date_trunc('month', p_month::timestamp) + interval '1 month')::date - 1 AS last) m
+$$;
+REVOKE ALL ON FUNCTION public.events_series_day(text, date, date) FROM PUBLIC;
+--> statement-breakpoint
 -- The dates after the first one, in calendar days of the event's own time zone. A shorter month uses its last day; a fifth weekday means the last one.
 CREATE FUNCTION public.events_series_dates(p_frequency text, p_first date, p_until date) RETURNS SETOF date
 LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-DECLARE n integer := 0; d date; month date; ordinal integer := (extract(day FROM p_first)::integer - 1) / 7 + 1;
+DECLARE n integer := 0; d date; month date;
 BEGIN
   LOOP
     n := n + 1;
@@ -44,14 +57,7 @@ BEGIN
     ELSE
       month := (date_trunc('month', p_first::timestamp) + make_interval(months => n))::date;
       EXIT WHEN month > p_until;
-      IF p_frequency = 'monthly_date' THEN
-        d := least(month + (extract(day FROM p_first)::integer - 1), (month + interval '1 month')::date - 1);
-      ELSIF ordinal < 5 THEN
-        d := month + ((extract(dow FROM p_first)::integer - extract(dow FROM month)::integer + 7) % 7) + 7 * (ordinal - 1);
-      ELSE
-        d := (month + interval '1 month')::date - 1;
-        d := d - ((extract(dow FROM d)::integer - extract(dow FROM p_first)::integer + 7) % 7);
-      END IF;
+      d := public.events_series_day(p_frequency, p_first, month);
     END IF;
     EXIT WHEN d > p_until;
     RETURN NEXT d;
@@ -61,7 +67,10 @@ REVOKE ALL ON FUNCTION public.events_series_dates(text, date, date) FROM PUBLIC;
 --> statement-breakpoint
 CREATE FUNCTION public.events_series_of(p_event public.events) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT jsonb_build_object('id', s.id, 'frequency', s.frequency, 'until', s.until_date, 'changed', p_event.series_changed)
+  SELECT jsonb_build_object('id', s.id, 'frequency', s.frequency, 'until', s.until_date, 'changed', p_event.series_changed, 'root', p_event.series_root,
+    -- How many dates are still to come, for the one row a list shows.
+    'dates', (SELECT count(*) FROM public.events e WHERE e.tenant_id = p_event.tenant_id AND e.series_root = p_event.series_root AND e.ends_at > clock_timestamp()
+      AND e.status <> 'cancelled' AND (e.status = 'published' OR e.status = p_event.status)))
   FROM public.event_series s WHERE s.tenant_id = p_event.tenant_id AND s.id = p_event.series_id
 $$;
 REVOKE ALL ON FUNCTION public.events_series_of(public.events) FROM PUBLIC;
@@ -101,7 +110,9 @@ BEGIN
   start_at := (p_date + local_start::time) AT TIME ZONE p_source.time_zone;
   end_at := (p_date + local_start::time + local_length) AT TIME ZONE p_source.time_zone;
   IF end_at <= start_at THEN end_at := start_at + (p_source.ends_at - p_source.starts_at); END IF;
-  published := p_source.status = 'published' AND end_at > clock_timestamp();
+  -- A date that is already over is not made.
+  IF end_at <= clock_timestamp() THEN RETURN NULL; END IF;
+  published := p_source.status = 'published';
   INSERT INTO public.events(tenant_id, id, title, description, location, time_zone, starts_at, ends_at, capacity, waitlist_enabled, reminder_minutes,
       status, published_at, created_by, series_id, series_date, series_root)
     VALUES (p_source.tenant_id, gen_random_uuid(), p_source.title, p_source.description, p_source.location, p_source.time_zone, start_at, end_at,
@@ -132,7 +143,10 @@ BEGIN
   horizon := ((clock_timestamp() AT TIME ZONE template.time_zone)::date + interval '12 months')::date;
   IF series.until_date IS NOT NULL THEN horizon := least(horizon, series.until_date); END IF;
   SELECT 60 - count(*) INTO room FROM public.events e WHERE e.tenant_id = p_tenant AND e.series_id = p_series AND e.status <> 'cancelled' AND e.ends_at > clock_timestamp();
-  FOR next_day IN SELECT d FROM public.events_series_dates(series.frequency, series.anchor_date, horizon) d WHERE d > series.made_through ORDER BY d LOOP
+  -- A monthly rule makes one date a month, so it goes on from the month after the last one.
+  FOR next_day IN SELECT d FROM public.events_series_dates(series.frequency, series.anchor_date, horizon) d
+      WHERE CASE WHEN series.frequency LIKE 'monthly%' THEN date_trunc('month', d::timestamp) > date_trunc('month', series.made_through::timestamp) ELSE d > series.made_through END
+      ORDER BY d LOOP
     EXIT WHEN room <= 0;
     made := public.events_series_copy(template, p_series, template.series_root, next_day, p_actor);
     IF made IS NOT NULL THEN made_list := made_list || to_jsonb(made); room := room - 1; END IF;
@@ -169,6 +183,7 @@ DECLARE actor text := nullif(current_setting('app.user_id', true), '');
   zone_changed boolean; time_changed boolean; length_changed boolean; join_changed boolean; new_url text; new_window integer; old_link record;
   item_local timestamp; item_start timestamptz; item_end timestamptz; item_zone text; item_length interval; other record; answer jsonb;
   targets uuid[]; cancelled uuid[] := '{}'; skipped integer := 0; full_count integer := 0; differs boolean;
+  by_rule boolean; month_shift integer := 0; slot date; plan jsonb := '[]'; step jsonb; moves jsonb := '[]';
 BEGIN
   IF actor IS NULL OR p_tenant IS NULL OR p_action IS NULL
      OR p_action NOT IN ('info', 'create', 'extend', 'extend_all', 'update', 'cancel', 'publish', 'share', 'rsvp_all') THEN RETURN missing; END IF;
@@ -286,7 +301,7 @@ BEGIN
     SELECT coalesce(array_agg(e.id ORDER BY e.series_date, e.id), '{}') INTO cancelled FROM public.events e WHERE e.tenant_id = p_tenant
       AND e.series_id = series.id AND e.status <> 'cancelled' AND e.ends_at > moment AND (scope = 'all' OR e.series_date >= pivot.series_date);
     IF preview THEN
-      RETURN jsonb_build_object('outcome', 'ok', 'data', jsonb_build_object('changes', '[]'::jsonb, 'cancels', to_jsonb(cancelled), 'keeps', 0,
+      RETURN jsonb_build_object('outcome', 'ok', 'data', jsonb_build_object('changes', '[]'::jsonb, 'cancels', to_jsonb(cancelled), 'keeps', 0, 'moves', '[]'::jsonb,
         'answered', (SELECT count(DISTINCT r.event_id) FROM public.event_rsvps r WHERE r.tenant_id = p_tenant AND r.event_id = ANY (cancelled) AND r.state <> 'not_going')));
     END IF;
     FOR item IN SELECT * FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = ANY (cancelled) ORDER BY e.series_date, e.id LOOP
@@ -349,8 +364,42 @@ BEGIN
       OR new_capacity IS DISTINCT FROM pivot.capacity OR new_reminder IS DISTINCT FROM pivot.reminder_minutes OR new_queue <> pivot.waitlist_enabled) THEN
     targets := '{}'; skipped := 0;
   END IF;
+  -- A monthly event moved to another day follows the new rule: each date is worked out again in its own month, so no month gets two.
+  by_rule := series.frequency LIKE 'monthly%' AND day_shift <> 0;
+  IF by_rule THEN
+    month_shift := (extract(year FROM new_local)::integer - extract(year FROM pivot.series_date)::integer) * 12
+      + extract(month FROM new_local)::integer - extract(month FROM pivot.series_date)::integer;
+  END IF;
+  -- Where every date goes, worked out once, shown in a preview and then written.
+  FOR item IN SELECT * FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = ANY (targets || p_event)
+      ORDER BY CASE WHEN month_shift > 0 THEN -(e.series_date - date '2000-01-01') ELSE e.series_date - date '2000-01-01' END, e.id LOOP
+    slot := item.series_date;
+    IF by_rule THEN
+      slot := CASE WHEN item.id = p_event THEN new_local::date ELSE public.events_series_day(series.frequency, new_local::date,
+        (date_trunc('month', item.series_date::timestamp) + make_interval(months => month_shift))::date) END;
+    END IF;
+    IF item.id = p_event THEN
+      item_zone := new_zone; item_start := new_start; item_end := new_end;
+    ELSIF time_changed THEN
+      item_local := item.starts_at AT TIME ZONE item.time_zone;
+      item_length := CASE WHEN length_changed THEN new_length ELSE (item.ends_at AT TIME ZONE item.time_zone) - item_local END;
+      item_zone := CASE WHEN zone_changed THEN new_zone ELSE item.time_zone END;
+      item_local := CASE WHEN by_rule THEN slot ELSE item_local::date + day_shift END
+        + CASE WHEN new_local::time <> old_local::time THEN new_local::time ELSE item_local::time END;
+      item_start := item_local AT TIME ZONE item_zone;
+      item_end := (item_local + item_length) AT TIME ZONE item_zone;
+      IF item_end <= item_start THEN item_end := item_start + (item.ends_at - item.starts_at); END IF;
+    ELSE
+      item_zone := item.time_zone; item_start := item.starts_at; item_end := item.ends_at;
+    END IF;
+    plan := plan || jsonb_build_object('id', item.id, 'zone', item_zone, 'start', item_start, 'end', item_end, 'slot', slot);
+    IF day_shift <> 0 AND item.id <> p_event THEN
+      moves := moves || jsonb_build_object('id', item.id, 'from', item.starts_at, 'to', item_start, 'timeZone', item_zone);
+    END IF;
+  END LOOP;
   IF preview THEN
     RETURN jsonb_build_object('outcome', 'ok', 'data', jsonb_build_object('changes', to_jsonb(targets), 'cancels', to_jsonb(cancelled), 'keeps', skipped,
+      'moves', (SELECT coalesce(jsonb_agg(m ORDER BY (m->>'to')::timestamptz), '[]'::jsonb) FROM jsonb_array_elements(moves) m),
       'answered', (SELECT count(DISTINCT r.event_id) FROM public.event_rsvps r WHERE r.tenant_id = p_tenant AND r.event_id = ANY (targets || cancelled) AND r.state <> 'not_going')));
   END IF;
 
@@ -370,20 +419,9 @@ BEGIN
     pivot.series_id := series.id;
   END IF;
 
-  FOR item IN SELECT * FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = ANY (targets || p_event) ORDER BY e.series_date, e.id LOOP
-    IF item.id = p_event THEN
-      item_zone := new_zone; item_start := new_start; item_end := new_end;
-    ELSIF time_changed THEN
-      item_local := item.starts_at AT TIME ZONE item.time_zone;
-      item_length := CASE WHEN length_changed THEN new_length ELSE (item.ends_at AT TIME ZONE item.time_zone) - item_local END;
-      item_zone := CASE WHEN zone_changed THEN new_zone ELSE item.time_zone END;
-      item_local := (item_local::date + day_shift) + CASE WHEN new_local::time <> old_local::time THEN new_local::time ELSE item_local::time END;
-      item_start := item_local AT TIME ZONE item_zone;
-      item_end := (item_local + item_length) AT TIME ZONE item_zone;
-      IF item_end <= item_start THEN item_end := item_start + (item.ends_at - item.starts_at); END IF;
-    ELSE
-      item_zone := item.time_zone; item_start := item.starts_at; item_end := item.ends_at;
-    END IF;
+  FOR step IN SELECT value FROM jsonb_array_elements(plan) LOOP
+    SELECT * INTO item FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = (step->>'id')::uuid;
+    item_zone := step->>'zone'; item_start := (step->>'start')::timestamptz; item_end := (step->>'end')::timestamptz; slot := (step->>'slot')::date;
     UPDATE public.events e SET
         title = CASE WHEN e.id = p_event OR new_title <> pivot.title THEN new_title ELSE e.title END,
         description = CASE WHEN e.id = p_event OR new_description <> pivot.description THEN new_description ELSE e.description END,
@@ -391,7 +429,9 @@ BEGIN
         capacity = CASE WHEN e.id = p_event OR new_capacity IS DISTINCT FROM pivot.capacity THEN new_capacity ELSE e.capacity END,
         reminder_minutes = CASE WHEN e.id = p_event OR new_reminder IS DISTINCT FROM pivot.reminder_minutes THEN new_reminder ELSE e.reminder_minutes END,
         waitlist_enabled = CASE WHEN e.id = p_event OR new_queue <> pivot.waitlist_enabled THEN new_queue ELSE e.waitlist_enabled END,
-        time_zone = item_zone, starts_at = item_start, ends_at = item_end, version = e.version + 1, updated_at = moment
+        time_zone = item_zone, starts_at = item_start, ends_at = item_end, version = e.version + 1, updated_at = moment,
+        series_date = CASE WHEN EXISTS (SELECT FROM public.events o WHERE o.tenant_id = e.tenant_id AND o.series_id = e.series_id AND o.series_date = slot AND o.id <> e.id)
+          THEN e.series_date ELSE slot END
       WHERE e.tenant_id = p_tenant AND e.id = item.id RETURNING * INTO item;
     IF join_changed THEN
       IF new_url IS NULL THEN
@@ -411,7 +451,10 @@ BEGIN
     PERFORM public.events_record(item, actor, 'cancel');
   END LOOP;
   -- The rule moves with the dates, so the next ones are made on the new day.
-  UPDATE public.event_series SET until_date = until_day, anchor_date = anchor_date + day_shift, made_through = made_through + day_shift
+  UPDATE public.event_series SET until_date = until_day,
+      anchor_date = CASE WHEN by_rule THEN new_local::date ELSE anchor_date + day_shift END,
+      made_through = CASE WHEN by_rule THEN public.events_series_day(series.frequency, new_local::date, (date_trunc('month', made_through::timestamp) + make_interval(months => month_shift))::date)
+        ELSE made_through + day_shift END
     WHERE tenant_id = p_tenant AND id = series.id;
   made_list := public.events_series_extend(p_tenant, series.id, actor);
   SELECT * INTO pivot FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = p_event;
@@ -463,6 +506,31 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
   FROM public.event_series s WHERE s.tenant_id = p_event.tenant_id AND s.id = p_event.series_id
 $$;
 REVOKE ALL ON FUNCTION public.events_public_series(public.events) FROM PUBLIC;
+--> statement-breakpoint
+-- A signed-in visitor's own answers to the listed dates still to come of the event behind a public address, so they are told before answering all of them.
+CREATE FUNCTION public.event_public_answers(p_handle text, p_slug text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); prior jsonb; prior_events text := coalesce(current_setting('app.events_tenant', true), '');
+  page public.bio_pages; root uuid; result jsonb := '[]';
+BEGIN
+  IF actor IS NULL OR p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' OR public.valid_bio_handle(p_handle) IS NOT TRUE THEN RETURN result; END IF;
+  prior := public.bio_scope_clear(true);
+  PERFORM set_config('app.bio_handle', p_handle, true);
+  SELECT * INTO page FROM public.bio_pages WHERE handle = p_handle AND status = 'published';
+  IF FOUND THEN
+    PERFORM set_config('app.events_tenant', page.tenant_id::text, true);
+    SELECT e.series_root INTO root FROM public.event_public_pages p JOIN public.events e ON e.tenant_id = p.tenant_id AND e.id = p.event_id
+      WHERE p.tenant_id = page.tenant_id AND p.slug = p_slug AND p.listed;
+    SELECT coalesce(jsonb_agg(jsonb_build_object('slug', p.slug, 'state', r.state) ORDER BY e.starts_at, p.slug), '[]'::jsonb) INTO result
+      FROM public.events e JOIN public.event_public_pages p ON p.tenant_id = e.tenant_id AND p.event_id = e.id AND p.listed
+      JOIN public.event_rsvps r ON r.tenant_id = e.tenant_id AND r.event_id = e.id AND r.user_id = actor
+      WHERE e.tenant_id = page.tenant_id AND e.series_root = root AND e.status = 'published' AND e.ends_at > clock_timestamp();
+  END IF;
+  PERFORM public.bio_scope_restore(prior); PERFORM set_config('app.events_tenant', prior_events, true);
+  RETURN result;
+END $$;
+REVOKE ALL ON FUNCTION public.event_public_answers(text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.event_public_answers(text, text) TO harvest_app;
 --> statement-breakpoint
 -- Changes to existing definers. Each anchor must occur exactly once, so a changed definition stops the migration instead of being patched wrongly.
 DO $patch$

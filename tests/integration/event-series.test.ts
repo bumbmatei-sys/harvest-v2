@@ -4,7 +4,7 @@ import {
   eventSeries, extendAllSeries, getEvent, repeatEvent, rsvpEvent, saveEvent, saveEventSeries, setEventPlacement, transitionEvent, transitionEventSeries,
 } from "../../src/server/events";
 import { changeVolunteerRoster } from "../../src/server/volunteer-roster";
-import { publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
+import { publicAnswers, publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
 import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { sql } from "drizzle-orm";
@@ -248,6 +248,56 @@ describe("changing and cancelling", () => {
     expect(topped.days).toBe(topped.rows);
     await extendAllSeries(db(), people.owner, people.tenant);
     expect((await count()).rows).toBe(made.rows);
+  });
+
+
+  it("says both how many dates were answered and how many are full when the date on screen is full", async () => {
+    const id = await series("Small room", march(1), "weekly", march(15), true);
+    const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    const list = await dates(id);
+    await fixture.admin.query("update events set capacity=1 where id=$1", [list[0].id]);
+    await rsvpPublicEvent(db(), people.viewer, handle, page.slug!, { state: "going" });
+    expect(await rsvpPublicEvent(db(), people.outsider, handle, page.slug!, { state: "going", all: true }))
+      .toMatchObject({ outcome: "ok", answered: 2, full: 1, here: "full" });
+  });
+
+  it("tells a person which of their own answers are there before they answer all dates", async () => {
+    const id = await series("Earlier answer", march(1), "weekly", march(15), true);
+    const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    const second = (await publicMinistryEvent(db(), handle, page.slug!))!.dates![1].slug;
+    await rsvpPublicEvent(db(), people.admin, handle, second, { state: "not_going" });
+    expect(await publicAnswers(db(), people.admin, handle, page.slug!)).toEqual([{ slug: second, state: "not_going" }]);
+    expect(await publicAnswers(db(), people.outsider, handle, page.slug!)).toEqual([]);
+  });
+
+  it("recalculates monthly dates by the new weekday, shows them first, and never makes two in a month", async () => {
+    const id = await series("Second Sunday moved", march(springForward()), "monthly_weekday", `${year}-06-30`);
+    const pivot = await getEvent(db(), people.owner, people.tenant, id);
+    const monday = springForward() + 1;
+    const change = { version: pivot.version, scope: "all", ...body("Second Sunday moved", march(monday),
+      { startsAt: `${march(monday)}T10:00:00-04:00`, endsAt: `${march(monday)}T11:30:00-04:00` }) };
+    const asked = await saveEventSeries(db(), people.owner, people.tenant, id, { ...change, preview: true });
+    // The new dates are shown before anything is written: the same Monday of each month as the date that was moved.
+    const shown = asked.outcome === "preview" ? asked.impact.moves : [];
+    expect(shown).toHaveLength(3);
+    await saveEventSeries(db(), people.owner, people.tenant, id, change);
+    const nth = Math.floor((monday - 1) / 7);
+    const newRule = (at: string) => { const day = new Date(at); return day.getUTCDay() === 1 && Math.floor((day.getUTCDate() - 1) / 7) === nth; };
+    expect((await dates(id)).every((date) => newRule(date.startsAt))).toBe(true);
+    const after = await getEvent(db(), people.owner, people.tenant, id);
+    await saveEventSeries(db(), people.owner, people.tenant, id, { ...change, version: after.version, until: `${year}-09-30` });
+    const all = await dates(id);
+    expect(all.map((date) => local(date.startsAt).slice(0, 7))).toEqual(["03", "04", "05", "06", "07", "08", "09"].map((month) => `${year}-${month}`));
+    expect(all.every((date) => newRule(date.startsAt))).toBe(true);
+  });
+
+  it("makes no dates that are already over", async () => {
+    const day = (add: number) => new Date(Date.now() + add * 86_400_000).toISOString().slice(0, 10);
+    const id = await single("Started long ago", day(-30));
+    await repeatEvent(db(), people.owner, people.tenant, id, { version: await version(id), frequency: "weekly", until: day(30) });
+    const { rows } = await fixture.admin.query("select count(*)::int as n from events where series_id=(select series_id from events where id=$1) and id<>$1 and ends_at <= now()", [id]);
+    expect(rows[0].n).toBe(0);
+    expect((await dates(id)).length).toBeGreaterThan(3);
   });
 
 });

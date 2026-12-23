@@ -2012,10 +2012,10 @@
       "breakpoints": true
     },
     {
-      "idx": 302,
+      "idx": 328,
       "version": "7",
-      "when": 1798020702236,
-      "tag": "0302_event_series",
+      "when": 1798027808691,
+      "tag": "0328_event_series",
       "breakpoints": true
     }
   ]

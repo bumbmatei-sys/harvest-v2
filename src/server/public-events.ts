@@ -87,10 +87,18 @@ export async function rsvpPublicEvent(db: Database, user: string, handle: string
     for (const date of slugs) answers.push((await tx.execute<{ result: (typeof answers)[number] }>(sql`select public.event_public_rsvp(${handle}, ${date}, ${state}) as result`)).rows[0].result);
     return answers;
   });
-  const result = results[slugs.indexOf(slug)];
-  if (result.outcome === "not_found") throw missing();
-  // The page's own date answers for the request; a full later date is counted so the person is told.
-  return results.length > 1 ? { ...result, full: results.filter((answer) => answer.outcome === "full").length } : result;
+  const here = results[slugs.indexOf(slug)];
+  if (here.outcome === "not_found") throw missing();
+  if (results.length === 1) return here;
+  // All dates: how many took the answer and how many were full, whatever the date on screen did.
+  const answered = results.filter((answer) => answer.outcome === "ok").length, full = results.filter((answer) => answer.outcome === "full").length;
+  return { outcome: answered ? "ok" as const : "full" as const, rsvp: state, answered, full, here: here.outcome };
+}
+
+/** A signed-in visitor's own answers to the listed dates of a repeating event, so they are told before an answer for all dates replaces one. */
+export async function publicAnswers(db: Database, user: string, handle: string, slug: string): Promise<{ slug: string; state: string }[]> {
+  if (!eventsEnabled() || handleProblem(handle) !== null) throw missing();
+  return withUser(db, user, async (tx) => (await tx.execute<{ answers: { slug: string; state: string }[] }>(sql`select public.event_public_answers(${handle}, ${slug}) as answers`)).rows[0].answers);
 }
 
 // Listed event slugs take precedence. Older links used the visible bio block ID.

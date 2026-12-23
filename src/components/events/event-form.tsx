@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { Ban, Copy, Ellipsis, Users } from "lucide-react";
+import { Ban, Copy, Ellipsis, Repeat, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WizardLayout } from "@/components/wizard-layout";
 import { useCrmRequest } from "@/components/crm/request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
-import { eventSteps, fieldProblems, reminderPresets, saveBody, timeZoneOptions, type EventFields, type EventStep, type FieldProblem } from "@/lib/event-form";
+import { eventSteps, fieldProblems, followSeries, reminderPresets, saveBody, timeZoneOptions, type EventFields, type EventStep, type FieldProblem } from "@/lib/event-form";
 import { fromLocalInput, type EventItem } from "@/lib/event-view";
 
 type SaveResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
@@ -66,7 +66,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
 
   function fail(result: { status: number; error: string }) { setStale(result.status === 409); setError(result.error); }
   /** A series keeps what the server now holds: the form follows it. */
-  function follow(event: EventItem) { setData(event); const next: EventFields = { ...fields, repeat: event.series?.frequency ?? "", until: event.series?.until ?? "" }; setFields(next); setSaved(next); setRevision((value) => value + 1); }
+  function follow(event: EventItem) { const next = followSeries(fields, event); setData(event); setFields(next.fields); setSaved(next.saved); setRevision((value) => value + 1); }
   /** The end date goes with a change to several dates only when it was edited; empty means no end. */
   const endChange = () => (series && fields.until !== (series.until ?? "") ? { until: fields.until || null } : {});
   /** What a change to more than one date would do, before it is made. */
@@ -141,6 +141,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     setConfirmCancel(false); setBusy(false);
   }
   const askCancel = () => { if (series) setAsk("cancel"); else setConfirmCancel(true); };
+  const [repeatHelp, setRepeatHelp] = useState(false);
 
   const valid = { details: !!fields.title.trim(), schedule: !problems.includes("start") && !problems.includes("end") && !problems.includes("order") && !problems.includes("until"), access: !problems.includes("capacity") && !problems.includes("join") };
   // A new event starts with filled-in times and an empty access step, so those are ticked only once something on them was changed (or it is saved).
@@ -153,6 +154,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   const publishable = !cancelled && data?.status !== "published";
   // Desktop keeps its header buttons; a phone gets More in the top bar (Attendees, Cancel event) and Publish as the bottom button (Harvest Mobile M6).
   const actions = <div className="contents max-lg:hidden">
+    {series && !cancelled && <Button type="button" variant="outline" className="min-h-11" onClick={() => setRepeatHelp(true)}>{t("repeat.change")}</Button>}
     {rosterHref && <Button asChild variant="outline" className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("roster")}</Link></Button>}
     {data && !cancelled && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={askCancel}>{t("cancelEvent")}</Button>}
     {data && <Button asChild variant="outline" className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></Button>}
@@ -163,6 +165,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
       <DropdownMenuContent align="end" className="w-52" sheetTitle={t("eventActions")}>
         {rosterHref && <DropdownMenuItem asChild className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("attendees")}</Link></DropdownMenuItem>}
         {data && <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></DropdownMenuItem>}
+        {series && !cancelled && <DropdownMenuItem className="min-h-11" onSelect={() => setRepeatHelp(true)}><Repeat aria-hidden="true" />{t("repeat.change")}</DropdownMenuItem>}
         {data && !cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={askCancel}><Ban aria-hidden="true" />{t("cancelEvent")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
   </div></ShellHeaderPortal>;
@@ -242,6 +245,8 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     {publishable && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={busy} onClick={() => start("publish")} data-event-phone-publish="">{series ? t("repeat.publish") : t("publish")}</Button>}
     {!cancelled && <StickySaveBar guard={false} dirty={dirty || (!data && touched)} busy={busy && dirty} onSave={() => start("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />}
     <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={t("cancelTitle")} description={t("cancelBody")} cancelLabel={t("keepEvent")} confirmLabel={t("cancelEvent")} onConfirm={() => cancel()} />
+    <ConfirmDialog tone="neutral" open={repeatHelp} onOpenChange={setRepeatHelp} title={t("repeat.change")} description={t("repeat.changeHow")} cancelLabel={t("repeat.close")}
+      confirmLabel={t("repeat.endSeries")} onConfirm={() => { setRepeatHelp(false); setAsk("cancel"); }} />
     <SeriesScopeSheet open={ask !== null} title={ask === "cancel" ? t("repeat.cancelTitle") : t("repeat.saveTitle")} confirm={ask === "cancel" ? t("repeat.cancel") : t("repeat.save")}
       destructive={ask === "cancel"} one={ask === "cancel" || !series || fields.until === (series.until ?? "")} onClose={() => setAsk(null)}
       onPreview={(scope) => impactOf(ask ?? "save", scope)}

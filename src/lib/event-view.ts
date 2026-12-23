@@ -11,8 +11,8 @@ export type EventItem = {
   coverFileId?: string | null;
   /** Where it happens (a place or an online note); returned by the same read, so it follows the same visibility as the event. */
   location?: string | null;
-  /** Set when this event is one date of a repeating one (0302). */
-  series?: { id: string; frequency: SeriesFrequency; until: string | null; changed: boolean } | null;
+  /** Set when this event is one date of a repeating one (0328). */
+  series?: { id: string; frequency: SeriesFrequency; until: string | null; changed: boolean; /** The same for both halves of a split series. */ root: string; /** Dates still to come. */ dates: number } | null;
 };
 export type EventPhase = "draft" | "cancelled" | "ended" | "live" | "upcoming";
 
@@ -164,4 +164,15 @@ export function weekTitle(first: Date, last: Date, locale: string, hydrated: boo
   if (hydrated) return format.formatRange(first, last);
   const short = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
   return `${first.getFullYear() === last.getFullYear() ? short.format(first) : format.format(first)} – ${format.format(last)}`;
+}
+
+/** One row for a repeating event, its first date in the order given: a weekly gathering does not fill a list. Calendar views show every date. */
+export function onePerSeries<T extends Pick<EventItem, "series">>(events: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return events.filter((event) => {
+    if (!event.series) return true;
+    if (seen.has(event.series.root)) return false;
+    seen.add(event.series.root);
+    return true;
+  });
 }
