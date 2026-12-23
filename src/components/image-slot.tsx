@@ -24,11 +24,11 @@ type Problem = { message: string; retry?: () => void };
  * Upload, Choose from Files, Adjust and Remove (with Undo). A new file is moved and zoomed in its real shape first, and only the chosen part is
  * uploaded. Progress and failures show inside the picture; a desktop also takes a dropped file. Each action returns an error message or null.
  */
-export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFile, onLibrary, onRemove, onUndo, onUrlFailed, children, className }: {
+export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFile, onLibrary, onRemove, removeLabel, onUndo, onUrlFailed, children, className }: {
   shape: ImageShape; url: string | null; /** What the picture is, lower case: "cover", "photo", "logo". */ label: string; tenantId: string; disabled?: boolean;
   onFile: (file: File, onProgress: (percent: number) => void) => Promise<string | null>;
   onLibrary?: (fileId: string) => Promise<string | null>;
-  onRemove?: () => Promise<string | null>; onUndo?: () => Promise<string | null>;
+  onRemove?: () => Promise<string | null>; /** When taking it off means going back to another picture. */ removeLabel?: string; onUndo?: () => Promise<string | null>;
   onUrlFailed?: () => void;
   /** What an empty shape shows behind its button (initials, a gradient). */
   children?: ReactNode; className?: string;
@@ -73,7 +73,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
     <button type="button" className={phoneSheetOption} onClick={() => input.current?.click()}><Upload aria-hidden="true" />{t("upload")}</button>
     {onLibrary && <button type="button" className={phoneSheetOption} onClick={() => { setMenu(false); setLibrary(true); }}><FolderOpen aria-hidden="true" />{t("files")}</button>}
     {filled && <button type="button" className={phoneSheetOption} onClick={() => void adjustStored()}><CropIcon aria-hidden="true" />{t("adjust")}</button>}
-    {filled && onRemove && <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => void remove()}><Trash2 aria-hidden="true" />{t("remove")}</button>}
+    {filled && onRemove && <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => void remove()}><Trash2 aria-hidden="true" />{removeLabel ?? t("remove")}</button>}
   </div>;
   const title = t(filled ? "change" : "add", { label });
   const round = shape === "circle";
@@ -118,34 +118,46 @@ function AdjustPicture({ picture, shape, phone, onCancel, onUse }: { picture: { 
   const t = useTranslations("ImageSlot");
   const [crop, setCrop] = useState<Crop>(startCrop), [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null);
+  const fingers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef<{ distance: number; zoom: number } | null>(null);
   const rect = size ? cropRect(size.w, size.h, aspects[shape], crop) : null;
   const clamp = (value: number) => Math.min(1, Math.max(-1, value));
+  const apart = () => { const [a, b] = [...fingers.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  function down(event: React.PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (fingers.current.size === 2) { drag.current = null; pinch.current = { distance: apart(), zoom: crop.zoom }; }
+    else drag.current = { x: event.clientX, y: event.clientY, crop };
+  }
+  function up(event: React.PointerEvent<HTMLDivElement>) { fingers.current.delete(event.pointerId); pinch.current = null; drag.current = null; }
   function move(event: React.PointerEvent<HTMLDivElement>) {
+    if (fingers.current.has(event.pointerId)) fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const start = pinch.current;
+    if (start && fingers.current.size === 2 && start.distance > 0) { const zoom = Math.min(maxZoom, Math.max(1, start.zoom * apart() / start.distance)); setCrop((value) => ({ ...value, zoom })); return; }
     if (!drag.current || !size || !rect) return;
     const box = event.currentTarget.getBoundingClientRect(), scale = rect.w / box.width;
     const dx = (event.clientX - drag.current.x) * scale, dy = (event.clientY - drag.current.y) * scale;
     const spareX = size.w - rect.w, spareY = size.h - rect.h;
     setCrop({ ...drag.current.crop, x: spareX > 0 ? clamp(drag.current.crop.x - dx / (spareX / 2)) : 0, y: spareY > 0 ? clamp(drag.current.crop.y - dy / (spareY / 2)) : 0 });
   }
-  const slider = (name: "zoom" | "x" | "y", min: number, max: number) => <label className="flex min-h-11 items-center gap-3 text-sm">
+  const slider = (name: "zoom" | "x" | "y", min: number, max: number) => <label className={cn("flex min-h-11 items-center gap-3 text-sm", name !== "zoom" && "sr-only focus-within:not-sr-only")}>
     <span className="w-24 shrink-0">{t(name === "zoom" ? "zoom" : name === "x" ? "horizontal" : "vertical")}</span>
     <input type="range" className="h-11 min-w-0 flex-1 accent-primary" min={min} max={max} step={0.01} value={crop[name]} onChange={(event) => setCrop((value) => ({ ...value, [name]: Number(event.target.value) }))} />
   </label>;
   const body = <div className="flex flex-col gap-3" data-image-adjust="">
     <div className={cn("relative w-full touch-none overflow-hidden bg-muted select-none", shape === "cover" ? "aspect-[3/1] rounded-xl" : cn("mx-auto aspect-square max-w-64", shape === "circle" ? "rounded-full" : "rounded-xl"))}
-      onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); drag.current = { x: event.clientX, y: event.clientY, crop }; }}
-      onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+      onPointerDown={down}
+      onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the chosen file, still on the device */}
       <img src={picture.src} alt="" draggable={false} onLoad={(event) => setSize({ w: event.currentTarget.naturalWidth, h: event.currentTarget.naturalHeight })}
         className="pointer-events-none absolute max-w-none" style={rect && size ? { width: `${size.w / rect.w * 100}%`, height: `${size.h / rect.h * 100}%`, left: `${-rect.x / rect.w * 100}%`, top: `${-rect.y / rect.h * 100}%` } : { opacity: 0 }} />
     </div>
     {slider("zoom", 1, maxZoom)}{slider("x", -1, 1)}{slider("y", -1, 1)}
     <div className="flex gap-2">
-      <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={onCancel}>{t("cancel")}</Button>
-      <Button type="button" className="min-h-11 flex-1" disabled={!size} onClick={() => onUse(crop)}>{t("use")}</Button>
+      <Button type="button" variant="outline" className="h-12 flex-1 rounded-full" onClick={onCancel}>{t("cancel")}</Button>
+      <Button type="button" className="h-12 flex-1 rounded-full" disabled={!size} onClick={() => onUse(crop)}>{t("use")}</Button>
     </div>
   </div>;
   return phone
-    ? <PhoneSheet open onOpenChange={(open) => { if (!open) onCancel(); }}><PhoneSheetContent title={t("adjustTitle")} closeLabel={t("close")} className="overflow-y-auto">{body}</PhoneSheetContent></PhoneSheet>
+    ? <PhoneSheet open onOpenChange={(open) => { if (!open) onCancel(); }}><PhoneSheetContent fit title={t("adjustTitle")} closeLabel={t("close")} className="overflow-y-auto" tabIndex={-1} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}>{body}</PhoneSheetContent></PhoneSheet>
     : <Dialog open onOpenChange={(open) => { if (!open) onCancel(); }}><DialogContent className="sm:max-w-lg" aria-describedby={undefined}><DialogHeader><DialogTitle>{t("adjustTitle")}</DialogTitle></DialogHeader>{body}</DialogContent></Dialog>;
 }

@@ -98,8 +98,17 @@ test("a phone builds the page on one screen", async ({ page }) => {
   await page.locator("[data-builder-publish]").click();
   const publish = page.locator("[data-builder-publish-drawer]");
   await expect(publish.locator("[data-builder-ready]")).toBeVisible();
-  await expect(publish.locator("[data-builder-address]")).toContainText("/@synthetic-hill-church");
+  await expect(publish.locator("[data-builder-address]")).toContainText("/@");
+  await expect(publish.getByLabel("Address name")).toHaveValue("synthetic-hill-church");
   await shot(page, "7-publish");
+  await page.keyboard.press("Escape");
+  await builder.locator('[data-builder-section="design"]').click();
+  await expect(page.locator('[data-builder-panel="design"]')).toBeVisible();
+  await shot(page, "11-design");
+  await page.keyboard.press("Escape");
+  await page.locator("[data-bio-preview-open]").click();
+  await expect(page.locator("[data-bio-preview-page]")).toBeVisible();
+  await shot(page, "12-preview");
 });
 
 test("one bad link does not stop the rest, survives a reload, and nothing typed during a save is lost", async ({ page }) => {
@@ -182,7 +191,7 @@ test("from an empty ministry a form is added without leaving the builder, publis
   await expect(builder.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
 
   await page.locator("[data-builder-publish]").click();
-  await expect(page.locator("[data-builder-also]")).toHaveText("Also publishes: Contact, Newsletter sign-up");
+  await expect(page.locator("[data-builder-also] li")).toHaveText([/Contact.*Published with the page/, /Newsletter sign-up.*Published with the page/]);
   await shot(page, "9-publish-with-form");
   await page.locator("[data-builder-confirm]").click();
   const endpoint = `/api/workspaces/${tenant}/link-in-bio`;

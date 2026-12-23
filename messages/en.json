@@ -11114,9 +11114,9 @@
       "cannotCreate": "Someone with Forms rights can create one.",
       "edit": "Edit questions",
       "notPublished": "Not published yet",
-      "alsoPublishes": "Also publishes: {names}",
-      "staysOff": "{names} stays off until forms are switched on.",
-      "needsRights": "{names} stays off until someone with Forms rights publishes."
+      "alsoPublishes": "Published with the page",
+      "staysOff": "Stays off until forms are switched on",
+      "needsRights": "Stays off until someone with Forms rights publishes"
     },
     "builder": {
       "content": "Content",
@@ -11138,8 +11138,7 @@
       "profileSection": "Name and icons",
       "numbers": "Views and clicks",
       "fix": "Fix {label}",
-      "address": "Page address",
-      "copied": "Address copied"
+      "address": "Page address"
     }
   },
   "NewsletterAutomations": {
