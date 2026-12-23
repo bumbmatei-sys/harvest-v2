@@ -1523,7 +1523,10 @@
       "recordedConsentGeneric": "recorded a consent decision",
       "madePrimaryForPerson": "made this the primary organization for <target></target>",
       "updatedRoleForPerson": "updated the role of <target></target>",
-      "mergedPerson": "merged another record into this person"
+      "mergedPerson": "merged another record into this person",
+      "kindsAdded": "marked as {kinds}",
+      "kindsRemoved": "removed {kinds}",
+      "kindsChanged": "marked as {added} and removed {removed}"
     },
     "loadingPeople": "Loading people",
     "loadingCompanies": "Loading organizations",
@@ -1760,7 +1763,28 @@
     "tagsColumn": "Tags",
     "importSpreadsheet": "Import spreadsheet",
     "noTags": "No tags",
-    "savedLists": "Saved lists"
+    "savedLists": "Saved lists",
+    "kindOfPerson": "Kind of person",
+    "selectPerson": "Select {name}",
+    "selectAllPeople": "Select everyone on this page",
+    "setKind": "Set kind",
+    "kindsUpdated": "{count, plural, one {# person updated} other {# people updated}}",
+    "kindChips": {
+      "member": "Members",
+      "visitor": "Visitors",
+      "donor": "Donors"
+    },
+    "kinds": {
+      "member": "Member",
+      "visitor": "Visitor",
+      "donor": "Donor"
+    }
+  },
+  "ListSelection": {
+    "select": "Select",
+    "selectedCount": "{count} selected",
+    "end": "Stop selecting",
+    "undo": "Undo"
   },
   "Deals": {
     "crm": "CRM",
@@ -2407,7 +2431,8 @@
       "duplicate_in_file": "An earlier row in this file has the same email, phone, handle or domain.",
       "matches_several_records": "Its email, phone or handle belong to different people. Nothing was merged.",
       "identifier_taken": "Its email, phone, handle or domain was taken by another record during the import.",
-      "changed_since_preview": "The record changed after the preview, so this row was not applied."
+      "changed_since_preview": "The record changed after the preview, so this row was not applied.",
+      "invalid_kind": "Kind of person must be Member, Visitor or Donor."
     },
     "rowWarnings": {
       "possible_duplicate_name": "A record with the same name exists. A new one will be created; merge them later if they are the same.",
@@ -2474,6 +2499,7 @@
       "notes": "Notes",
       "company": "Organization (name or domain)",
       "title": "Job title",
+      "kinds": "Kind of person",
       "domain": "Domain",
       "description": "Description"
     },
@@ -2580,7 +2606,8 @@
       "domain": "Domain",
       "description": "Description",
       "people": "People",
-      "sources": "Sources"
+      "sources": "Sources",
+      "kinds": "Kind of person"
     },
     "export": "Export",
     "exportTitle": "Export {list}",
