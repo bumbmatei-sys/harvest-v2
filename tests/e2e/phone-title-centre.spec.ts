@@ -25,9 +25,13 @@ const right = (header: Locator, kind: "none" | "one" | "two" | "text") => header
 }, kind);
 const rename = (title: Locator, text: string) => title.evaluate((node, text) => { node.textContent = text; }, text);
 
+/** React must have taken the header over before the page is edited, or it draws the title again. */
+const taken = (header: Locator) => expect.poll(() => header.locator("button, a").first().evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps"))), { timeout: 90_000 }).toBe(true);
+
 async function check(page: Page, header: () => Locator, title: () => Locator, name: string) {
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 });
+    await taken(header());
     for (const kind of ["none", "one", "two", "text"] as const) {
       await right(header(), kind);
       await rename(title(), "Services");
