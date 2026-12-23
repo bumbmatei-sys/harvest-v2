@@ -1,4 +1,6 @@
 /** Harvest-owned: the About and Service times blocks, drawn like the page's other cards. No kit code. */
+import { Clock } from "lucide-react";
+import { CardRow, CardRows, RowIcon } from "@/components/cards/rows";
 export function BioAbout({ title, text, denomination }: { title: string; text: string; denomination: string }) {
   return <section aria-label={title || denomination} className="space-y-2 rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-about>
     {title && <h2 className="text-base font-semibold">{title}</h2>}
@@ -14,11 +16,8 @@ export function BioText({ title, body }: { title: string; body: string }) {
   </section>;
 }
 export function BioServices({ title, groups }: { title: string; groups: { place: string; times: string[] }[] }) {
-  return <section aria-label={title || undefined} className="space-y-3 rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-services>
-    {title && <h2 className="text-base font-semibold">{title}</h2>}
-    {groups.map((group, index) => <div key={`${group.place}-${index}`} className="space-y-1">
-      {group.place && <p className="break-words text-sm font-medium">{group.place}</p>}
-      <ul className="space-y-0.5 text-sm">{group.times.map((time, at) => <li key={at} className="break-words">{time}</li>)}</ul>
-    </div>)}
+  return <section aria-label={title || undefined} className="space-y-2.5" data-bio-services>
+    {title && <h2 className="px-1 text-[15px] font-bold">{title}</h2>}
+    <CardRows>{groups.flatMap((group, index) => group.times.map((time, at) => <CardRow key={`${index}-${at}`} level={3} lead={<RowIcon icon={Clock} tone="orange" />} title={time} line={group.place || undefined} />))}</CardRows>
   </section>;
 }

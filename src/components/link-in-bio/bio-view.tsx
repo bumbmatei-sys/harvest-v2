@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarDays, ClipboardList, ExternalLink, Heart, Link2, Play, Users } from "lucide-react";
 import { CardRow, CardRows, RowIcon } from "@/components/cards/rows";
@@ -29,6 +29,7 @@ function beacon(handle: string, block: string) {
   try { void fetch(`/@${encodeURIComponent(handle)}/click`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block }) }).catch(() => undefined); } catch { /* A click is never blocked by counting. */ }
 }
 const linkTypes = new Set<BioViewBlock["type"]>(["link", "event", "community", "form"]);
+const besideTypes = new Set<BioViewBlock["type"]>(["services", "locations", "location", "contacts", "contact"]);
 /** Blocks in the owner's order, with neighbouring link rows grouped into one bordered list. */
 function runs(blocks: BioViewBlock[]) {
   const out: (BioViewBlock | BioViewBlock[])[] = [];
@@ -105,12 +106,25 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   }
   const panel = (blocks: BioViewBlock[]) => {
     return <div className="space-y-4">
-      {runs(blocks).map((item) => Array.isArray(item) ? <CardRows key={item[0].id}>{item.map(row)}</CardRows>
+      {runs(blocks.filter((item) => !moved.has(item.id))).map((item) => Array.isArray(item) ? <CardRows key={item[0].id}>{item.map(row)}</CardRows>
         : <div key={item.id} data-bio-block={item.id}>{block(item)}</div>)}
     </div>;
   };
 
   const tabbed = view.layout === "tabs" && view.tabs.length > 1;
+  // On a wide page the home tab's times, places and ways to reach the ministry stand in its card (the drawings). Each block is drawn once, in one of the
+  // two places, by the page's own width (the editor's phone preview stays narrow in a wide window).
+  const root = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const node = root.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 768));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const beside = wide ? (view.tabs[0]?.blocks ?? []).filter((item) => besideTypes.has(item.type)) : [];
+  const moved = new Set(beside.map((item) => item.id));
 
   // Give leads to the ministry's own giving page, where the page offers ways to give; the server adds what needs a visitor (Follow).
   const gives = view.tabs.some((x) => x.blocks.some((item) => item.type === "giving"));
@@ -119,13 +133,16 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
     {follow}
   </>;
 
-  return <div className="@container w-full text-foreground" data-bio-page data-bio-layout={view.layout}>
+  return <div ref={root} className="@container w-full text-foreground" data-bio-page data-bio-layout={view.layout}>
     <div className="mx-auto w-full max-w-5xl">
       {view.showCover && <PageCover cover={cover} seed={handle} name={view.name} shareUrl={preview ? undefined : shareUrl} />}
       {/* One column on a phone, a round sheet over the cover; on a wide screen the ministry stands beside what it shares. */}
       <div className={cn("relative px-4 pb-10 @3xl:grid @3xl:grid-cols-[20rem_minmax(0,1fr)] @3xl:items-start @3xl:gap-8 @3xl:px-8", view.showCover && "-mt-6 rounded-t-[22px] bg-background @3xl:mt-0 @3xl:bg-transparent")}>
         <div className={cn("@3xl:rounded-3xl @3xl:bg-card @3xl:p-6 @3xl:shadow-soft", view.showCover && "@3xl:relative @3xl:z-10 @3xl:-mt-20")}>
           <PageHeader view={view} photo={photo} preview={preview} Title={Title}>{buttons || undefined}</PageHeader>
+          {beside.length > 0 && <div className="mt-5 space-y-4 border-t pt-4 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]>ul]:px-0 [&_section]:rounded-none [&_section]:p-0 [&_section]:shadow-none" data-bio-beside="">
+            {beside.map((item) => <div key={item.id} data-bio-block={item.id}>{block(item)}</div>)}
+          </div>}
         </div>
         <Body {...(preview ? {} : { id: "main-content" })} className="mt-4 min-w-0 space-y-4 @3xl:mt-6">
           {tabbed
