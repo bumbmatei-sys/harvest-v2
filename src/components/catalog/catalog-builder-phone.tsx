@@ -31,12 +31,6 @@ function looks(mime: string): { icon: LucideIcon; tone: PhoneTone } {
   return { icon: FileText, tone: "blue" };
 }
 
-/** A lesson row opens its own full screen; this stands in the row's drawer for the instant before that. */
-function Open({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
-  useEffect(() => { onOpen(id); }, [id, onOpen]);
-  return null;
-}
-
 /** Reading time from the words, at 200 a minute. */
 export function readingMinutes(body: unknown) {
   let text = "";
@@ -112,7 +106,8 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
   };
   const summary = (lesson: LessonForm) => {
     const minutes = readingMinutes(lesson.body);
-    const type = lesson.videoUrl.trim() ? b("video") : minutes ? b("textMinutes", { minutes }) : b("text");
+    const length = lesson.durationMinutes ?? (lesson.videoUrl.trim() ? 0 : minutes);
+    const type = lesson.videoUrl.trim() ? (length ? b("videoMinutes", { minutes: length }) : b("video")) : length ? b("textMinutes", { minutes: length }) : b("text");
     return [where(lesson), type, lesson.published ? null : l("draft")].filter(Boolean).join(" · ");
   };
   const rows = course ? form.lessons.map((lesson, at) => ({
@@ -126,6 +121,8 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     const lesson = newLesson();
     props.setStructure?.(addLesson(structureOf(), lesson));
     if (video) props.onVideoLesson?.(lesson.key);
+    // A new lesson opens at once.
+    props.onOpenLesson?.(lesson.key);
     return lesson.key;
   }
   /** One step at a time, so a lesson crosses into the neighbouring section as the up and down moves do. */
@@ -175,7 +172,8 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         </button>
       </section>}
       rows={{ title: course ? b("lessons") : b("files"), items: rows, onClosed: () => undefined,
-        fields: (id) => course ? <Open id={id} onOpen={(key) => props.onOpenLesson?.(key)} /> : <>
+        onOpen: course ? props.onOpenLesson : undefined,
+        fields: (id) => <>
           <p className="text-sm break-all">{byId.get(id)?.name}</p>
           {editable && <Button type="button" variant="outline" className="min-h-11" onClick={() => pick(id)}><Upload aria-hidden="true" />{b("replace")}</Button>}
         </>,

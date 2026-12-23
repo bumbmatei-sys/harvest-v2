@@ -45,7 +45,14 @@ test("phone: course, video lesson and text lesson", async ({ page }) => {
   // The first save compiles the route on the dev server (several seconds there; about 0.1 s after).
   await expect(lesson.getByRole("status")).toHaveText("Saved", { timeout: 60_000 });
   await shot("video");
-  await lesson.locator("[data-lesson-back]").click();
+  // The length is optional and shown only once filled.
+  await lesson.getByRole("button", { name: "Lesson actions" }).click();
+  await page.getByRole("menuitem", { name: "Length" }).click();
+  await page.getByLabel("Minutes").fill("8");
+  await page.keyboard.press("Escape");
+  await expect(lesson.locator("[data-lesson-length]")).toHaveText("8 min");
+  await expect(lesson.getByRole("status")).toHaveText("Saved", { timeout: 60_000 });
+  await lesson.getByRole("button", { name: "Back" }).click();
 
   await addLesson("text");
   await lesson.getByLabel("Lesson title").fill("Reading together");
@@ -54,13 +61,14 @@ test("phone: course, video lesson and text lesson", async ({ page }) => {
   await shot("text");
   // The first save compiles the route on the dev server (several seconds there; about 0.1 s after).
   await expect(lesson.getByRole("status")).toHaveText("Saved", { timeout: 60_000 });
-  await lesson.locator("[data-lesson-back]").click();
+  await lesson.getByRole("button", { name: "Back" }).click();
   await expect(screen.locator("[data-builder-block]")).toHaveCount(2);
   await expect.poll(() => screen.locator('[data-image-slot="cover"] img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await shot("course");
 
   await page.reload();
   await expect(screen.locator("[data-builder-block]")).toHaveCount(2);
+  await expect(screen.locator("[data-builder-block]").first()).toContainText("8 min");
   await screen.locator("[data-builder-open]").nth(1).click();
   await expect(lesson.getByRole("textbox", { name: "Write the lesson" })).toContainText("Open the passage and read it aloud.");
 });

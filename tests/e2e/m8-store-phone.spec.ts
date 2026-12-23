@@ -155,7 +155,7 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await audit(phone, "editor-390-lesson");
     await lessonScreen.getByLabel("Lesson title").fill("Welcome home");
     await phone.screenshot({ path: `${dir}/editor-390-lesson-screen.png` });
-    await lessonScreen.locator("[data-lesson-back]").click();
+    await lessonScreen.getByRole("button", { name: "Back" }).click();
     await expect(phone.locator("[data-builder-block]").first()).toContainText("Welcome home");
     await phone.locator('[data-builder-section="structure"]').click();
     await phone.locator("[data-course-names-row]").click();

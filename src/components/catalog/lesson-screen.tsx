@@ -4,10 +4,10 @@ import "@/components/docs/docs-prose.css";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, ChevronRight, Copy, Ellipsis, Eye, FileText, Link2, ListOrdered, Paperclip, Play, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, ChevronRight, Clock, Copy, Ellipsis, Eye, FileText, Link2, ListOrdered, Paperclip, Play, Plus, Trash2, X } from "lucide-react";
+import { BuilderHeader } from "@/components/builder/builder-phone";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
@@ -45,8 +45,8 @@ function Setting({ icon: Icon, tone, title, meta, onClick, children }: { icon: t
 }
 
 export function LessonScreen({ tenantId, lesson, number, word, video: videoLesson, disabled, savedNote, files, onFiles, alerts, patch, onBack, onMove, canUp, canDown, onDuplicate, onRemove }: LessonScreenProps) {
-  const nav = useTranslations("Builder"), t = useTranslations("Catalog.lessonScreen"), l = useTranslations("Catalog.lessons"), a = useTranslations("Catalog.attachments"), b = useTranslations("Catalog.builder"), format = useFormatter();
-  const [sheet, setSheet] = useState<"files" | "scripture" | "outline" | "preview" | null>(null), [linking, setLinking] = useState(false);
+  const t = useTranslations("Catalog.lessonScreen"), l = useTranslations("Catalog.lessons"), a = useTranslations("Catalog.attachments"), b = useTranslations("Catalog.builder"), format = useFormatter();
+  const [sheet, setSheet] = useState<"files" | "scripture" | "outline" | "preview" | "length" | null>(null), [linking, setLinking] = useState(false);
   const video = parseVideoLink(lesson.videoUrl), badVideo = lesson.videoUrl.trim() !== "" && !video, badOutline = !validOutline(lesson.outline);
   const showVideo = videoLesson || lesson.videoUrl !== "" || linking;
   const byId = new Map(files.map((file) => [file.id, file]));
@@ -59,30 +59,22 @@ export function LessonScreen({ tenantId, lesson, number, word, video: videoLesso
   const askingLink = linking || !video;
 
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-lesson-screen="">
-    <header className="phone-header-curve sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2.5 bg-background px-3.5 pt-3 pb-3">
-      <PhoneRoundButton label={nav("back")} onClick={onBack} data-lesson-back=""><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>
-      <div className="min-w-0 flex-1 text-center">
-        <h1 className="sr-only">{header}</h1>
-        <div aria-hidden="true" className="truncate text-base leading-tight font-semibold">{header}</div>
-        <p role="status" className="truncate text-xs text-muted-foreground">{untitled ? l("draft") : savedNote}</p>
-      </div>
-      <PhoneHeaderActions>
-        <PhoneRoundButton label={t("preview")} onClick={() => setSheet("preview")}><Eye aria-hidden="true" className="size-5" /></PhoneRoundButton>
-        {!disabled ? <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+    <BuilderHeader title={header} savedNote={untitled ? l("draft") : savedNote} onBack={onBack} onPreview={() => setSheet("preview")}
+      menu={!disabled ? <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52" sheetTitle={t("more")}>
             {video && <DropdownMenuItem className="min-h-11" onSelect={() => setLinking(true)}><Link2 aria-hidden="true" />{t("changeLink")}</DropdownMenuItem>}
             {!showVideo && <DropdownMenuItem className="min-h-11" onSelect={() => setLinking(true)}><Play aria-hidden="true" />{l("addVideo")}</DropdownMenuItem>}
+            <DropdownMenuItem className="min-h-11" onSelect={() => setSheet("length")}><Clock aria-hidden="true" />{t("length")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" disabled={!canUp} onSelect={() => onMove(-1)}><ArrowUp aria-hidden="true" />{t("moveUp")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" disabled={!canDown} onSelect={() => onMove(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={onDuplicate}><Copy aria-hidden="true" />{t("duplicate")}</DropdownMenuItem>
             <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => { const undo = onRemove(); notify.success(t("removed"), { action: { label: t("undo"), onClick: undo } }); }}><Trash2 aria-hidden="true" />{t("remove")}</DropdownMenuItem>
-          </DropdownMenuContent></DropdownMenu> : <span />}
-      </PhoneHeaderActions>
-    </header>
+          </DropdownMenuContent></DropdownMenu> : undefined} />
     {alerts}
 
     {showVideo && <div data-lesson-video="">
-      {video && !linking ? <div className="[&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened /></div>
+      {video && !linking ? <div className="relative [&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened />
+          {lesson.durationMinutes ? <span className="pointer-events-none absolute end-2.5 bottom-2.5 rounded-lg bg-background/80 px-2 py-0.5 text-xs font-semibold" data-lesson-length="">{t("minutes", { minutes: lesson.durationMinutes })}</span> : null}</div>
         : <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--hv-tile-rose)_18%,var(--card))] p-4">
           <AppTile app={{ icon: Play, tone: "rose" }} className="size-14 rounded-full" />
           <span className="text-sm font-semibold">{t("addVideo")}</span>
@@ -138,6 +130,15 @@ export function LessonScreen({ tenantId, lesson, number, word, video: videoLesso
           <Textarea id="lesson-outline" rows={6} value={lesson.outline} disabled={disabled} placeholder={l("outlinePlaceholder")} aria-invalid={badOutline || undefined}
             aria-describedby={badOutline ? "lesson-outline-error" : undefined} onChange={(event) => patch({ outline: event.target.value })} />
           {badOutline && <FieldError id="lesson-outline-error">{l("outlineInvalid")}</FieldError>}
+        </Field>
+      </PhoneSheetContent>
+    </PhoneSheet>
+    <PhoneSheet open={sheet === "length"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
+      <PhoneSheetContent title={t("length")} closeLabel={b("close")} fit>
+        <Field>
+          <FieldLabel htmlFor="lesson-length">{t("lengthMinutes")}</FieldLabel>
+          <Input id="lesson-length" type="number" inputMode="numeric" min={1} max={1440} className="min-h-11" disabled={disabled} value={lesson.durationMinutes ?? ""}
+            onChange={(event) => { const minutes = Math.floor(Number(event.target.value)); patch({ durationMinutes: minutes >= 1 ? Math.min(1440, minutes) : null }); }} />
         </Field>
       </PhoneSheetContent>
     </PhoneSheet>

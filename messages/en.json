@@ -11733,7 +11733,8 @@
       "progress": "Learner progress",
       "publishCourse": "Publish course",
       "saved": "Saved",
-      "addSection": "Add {label}"
+      "addSection": "Add {label}",
+      "videoMinutes": "Video · {minutes} min"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -11755,7 +11756,10 @@
       "preview": "Preview",
       "previewNote": "How learners see it",
       "copy": "{title} (copy)",
-      "new": "New {label}"
+      "new": "New {label}",
+      "length": "Length",
+      "lengthMinutes": "Minutes",
+      "minutes": "{minutes} min"
     }
   },
   "Ads": {
