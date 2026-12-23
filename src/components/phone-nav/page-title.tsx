@@ -15,6 +15,11 @@ export function PhoneBackButton({ fallback }: { fallback: string }) {
   </PhoneRoundButton>;
 }
 
+/** A heading's words without the count or status badge beside them: the phone bar shows the title only. */
+const headingWords = (heading: Element | null) => heading && [...heading.childNodes]
+  .filter((node) => !(node instanceof Element && node.matches('[data-slot="badge"]')))
+  .map((node) => node.textContent).join("").trim();
+
 /**
  * The page's own title, small plain text in the middle of the phone header (founder, 22 Dec 2026: no grey pill; no big page titles on the phone). It mirrors the
  * page's h1, which stays in the page for screen readers (visually hidden below lg by globals.css), so every screen gets it without its own change. A page that shows its own title (or none) marks its h1 `data-phone-untitled` and the bar keeps only the back button and the page's actions.
@@ -30,7 +35,9 @@ export function PhonePageTitle({ pathname }: { pathname: string }) {
       const all = bar.getBoundingClientRect(), box = own.getBoundingClientRect();
       if (!box.width) return;
       const before = box.left - all.left, after = all.right - box.right;
-      setInset({ left: Math.max(0, after - before), right: Math.max(0, before - after) });
+      // Centring never takes the room the words need: the title moves off centre first, and is cut only when it cannot fit at all.
+      const words = own.querySelector<HTMLElement>("[data-title-words]")?.scrollWidth ?? 0, spare = Math.max(0, box.width - words);
+      setInset({ left: Math.min(spare, Math.max(0, after - before)), right: Math.min(spare, Math.max(0, before - after)) });
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -41,7 +48,7 @@ export function PhonePageTitle({ pathname }: { pathname: string }) {
     const content = document.querySelector("[data-shell-content]");
     if (!content) return;
     // A record page names its kind in the pill ("Person", prototype "Contact") and shows its own name large in the page (`data-phone-heading`).
-    const read = () => setTitle(content.querySelector("[data-phone-untitled]") ? "" : content.querySelector("[data-phone-heading]")?.getAttribute("data-phone-heading") ?? content.querySelector("h1")?.textContent?.trim() ?? "");
+    const read = () => setTitle(content.querySelector("[data-phone-untitled]") ? "" : content.querySelector("[data-phone-heading]")?.getAttribute("data-phone-heading") ?? headingWords(content.querySelector("h1")) ?? "");
     read();
     const observer = new MutationObserver(read);
     observer.observe(content, { childList: true, subtree: true, characterData: true });
@@ -49,7 +56,7 @@ export function PhonePageTitle({ pathname }: { pathname: string }) {
   }, [pathname]);
   return <div ref={slot} data-phone-title aria-hidden="true" className="flex min-w-0 flex-1 lg:hidden">
     <div className="flex min-w-0 flex-1 justify-center" style={{ paddingLeft: inset.left, paddingRight: inset.right }}>
-      {title && <span className="inline-flex h-8 min-w-0 max-w-full items-center text-[15px] font-medium"><span className="truncate">{title}</span></span>}
+      {title && <span className="inline-flex h-8 min-w-0 max-w-full items-center text-[15px] font-medium"><span data-title-words="" className="truncate">{title}</span></span>}
     </div>
   </div>;
 }

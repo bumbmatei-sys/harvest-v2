@@ -1,6 +1,7 @@
 "use client";
 import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useFormLayout } from "@/hooks/use-form-layout";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -12,8 +13,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,14 +50,15 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
   const [saved, setSaved] = useState<EditableTask | null>(null);
   const task = listed && saved && saved.id === listed.id && saved.version > listed.version ? saved : listed;
   const timeZone = useMinistryTimeZone();
-  // Below 1024px the form is the shared drawer (title and close stay, swipe closes, Save at the bottom), like every other form.
-  const phone = useIsMobile();
+  const narrow = useIsMobile();
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const { remove } = useTaskUndo(tenantId);
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
   const organizations = useOrganizationsOn();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
+  // Below 1024px the form is the shared drawer (title and close stay, swipe closes, Save at the bottom), like every other form; it keeps that shape while open.
+  const phone = useFormLayout(open, narrow);
   const [stale, setStale] = useState(false), [peek, setPeek] = useState(false);
   // The checklist and the repeat are read when the sheet or the form opens. `edited` is null until the person changes them, so an untouched
   // form never writes them back.
@@ -132,7 +134,6 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
         <div className="mt-5 flex flex-col gap-3">
           {!readOnly && <PhoneSheetClose asChild><Button type="button" size="lg" disabled={sheet.busy} onClick={sheet.onToggle} className={`${sheetButton} bg-foreground text-background hover:bg-foreground/90`}>{sheet.done ? t("markIncomplete") : t("completeAction")}</Button></PhoneSheetClose>}
           {!readOnly && <Button type="button" size="lg" variant="secondary" className={`${sheetButton} border`} onClick={() => { setPeek(false); change(true); }}>{t("editTask")}</Button>}
-          <PhoneSheetClose asChild><Button type="button" size="lg" variant="secondary" className={`${sheetButton} border`}>{t("close")}</Button></PhoneSheetClose>
           {!readOnly && <Button type="button" size="lg" variant="ghost" disabled={busy} onClick={() => void destroy()} className={`${sheetButton} text-destructive hover:text-destructive`}>{t("deleteTask")}</Button>}
         </div>
       </PhoneSheetContent>
@@ -143,8 +144,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
         {error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">{error}{stale && <Button type="button" size="sm" variant="outline" onClick={() => { setOpen(false); router.refresh(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="task-title">{t("title")}</FieldLabel><Input id="task-title" name="title" required maxLength={200} defaultValue={task?.title ?? ""} autoFocus /></Field>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
-          <Field className="gap-2"><FieldLabel htmlFor="task-due">{t("due")}</FieldLabel><Input id="task-due" name="due" type="datetime-local" defaultValue={due} required={!!repeat && repeat !== "none"} aria-describedby="task-due-help" />
-            <FieldDescription id="task-due-help" className="text-xs">{t("dueHelp")}</FieldDescription></Field>
+          <Field className="gap-2"><FieldLabel htmlFor="task-due">{t("due")}{timeZone === "UTC" && <span className="text-xs font-normal text-muted-foreground">{t("utc")}</span>}</FieldLabel><Input id="task-due" name="due" type="datetime-local" defaultValue={due} required={!!repeat && repeat !== "none"} /></Field>
           <Field className="gap-2"><FieldLabel htmlFor="task-priority">{t("priority")}</FieldLabel>
             <NativeSelect id="task-priority" name="priority" defaultValue={task?.priority ?? "none"} className="w-full">
               {taskPriorities.map((value) => <NativeSelectOption key={value} value={value}>{t(`priorities.${value}`)}</NativeSelectOption>)}
@@ -185,11 +185,10 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     {phone ? <PhoneSheet open={open} onOpenChange={change}>
       <PhoneSheetContent title={title} closeLabel={t("close")} data-task-form="" className="max-h-[80dvh] overflow-y-auto">
-        <p className="pb-3 text-center text-xs text-muted-foreground">{t("taskDialogDescription", { zone: timeZone })}</p>
         {form}
       </PhoneSheetContent>
-    </PhoneSheet> : <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-xl sm:max-w-[520px]">
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription", { zone: timeZone })}</DialogDescription></DialogHeader>
+    </PhoneSheet> : <DialogContent aria-describedby={undefined} className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-xl sm:max-w-[520px]">
+      <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
       {form}
     </DialogContent>}
   </Dialog>;

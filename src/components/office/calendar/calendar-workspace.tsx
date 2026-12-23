@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -183,8 +184,8 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
     {events_ && overlayOn && posts.partial && <Alert role="status" data-testid="social-partial"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("socialPartial")}</AlertDescription></Alert>}
   </>;
   const sourceChips = sources.length > 1 && events_ && <div role="group" aria-label={t("sourceFilter")} className="flex flex-wrap items-center gap-2" data-testid="source-filter">
-    <Button type="button" size="responsive" variant={selection.size === 0 ? "default" : "outline"} aria-pressed={selection.size === 0} onClick={() => setSelection(new Set())} data-testid="source-all">{t("allSources")}</Button>
-    {sources.map((source) => <Button key={source.id} type="button" size="responsive" variant={selection.has(source.id) ? "default" : "outline"} aria-pressed={selection.has(source.id)} onClick={() => setSelection(toggleSource(selection, source.id, sources.map((item) => item.id)))} data-testid={`source-${source.id}`}>
+    <Button type="button" size="responsive" variant="outline" className={cn(chipLook, selection.size === 0 && chipLookOn)} aria-pressed={selection.size === 0} onClick={() => setSelection(new Set())} data-testid="source-all">{t("allSources")}</Button>
+    {sources.map((source) => <Button key={source.id} type="button" size="responsive" variant="outline" className={cn(chipLook, selection.has(source.id) && chipLookOn)} aria-pressed={selection.has(source.id)} onClick={() => setSelection(toggleSource(selection, source.id, sources.map((item) => item.id)))} data-testid={`source-${source.id}`}>
       <CalendarLogo source={source.kind} />{source.name}</Button>)}
   </div>;
   const socialSwitch = socialOverlay && events_ && <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><Switch checked={overlayOn} onCheckedChange={(value) => go({ social: value ? "1" : null })} data-testid="social-toggle" />{t("showSocial")}</label>;

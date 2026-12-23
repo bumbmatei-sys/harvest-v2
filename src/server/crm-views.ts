@@ -1,4 +1,5 @@
 import { message } from "../i18n/messages";
+import { requireAccount } from "./account-lock";
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, crmSavedViews, workspaces } from "../db/schema";
@@ -75,6 +76,7 @@ export function createView(db: Database, userId: string, workspace: string, data
   return withTenant(db, userId, uuidInput.parse(workspace), writePermission(input.objectType), async (tx, tenantId, _role, role) => {
     resolveState(input.objectType, input.state, await loadDefinitions(tx, tenantId, input.objectType));
     await checkSources(tx, tenantId, role, input.state);
+    await requireAccount(tx, userId);
     const [row] = await tx.insert(crmSavedViews).values({ tenantId, objectType: input.objectType, name: input.name, ownerUserId: input.shared ? null : userId, state: input.state, createdBy: userId }).returning();
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.view_create", targetId: row.id, metadata: { objectType: row.objectType, shared: String(input.shared) } });
     return toView(row, true);

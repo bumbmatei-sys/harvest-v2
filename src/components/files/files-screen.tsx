@@ -206,7 +206,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={300} aria-label={t("search")} placeholder={unifiedPhone ? t("phoneSearch") : t("searchPlaceholder")} className="h-11 ps-10 lg:h-9 lg:ps-9" data-testid="files-search" />
       </div>
-      <div {...phoneListSlot("chips")} className="hidden phone-list:block"><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={flatPhone ? [...tool.chips, ...(nav ? [{ id: "folder", label: nav.path.at(-1)?.name ?? nav.source.name, icon: X, active: true, testId: "tool-filter",
+      <div {...phoneListSlot("chips")} className="hidden phone-list:block"><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={flatPhone ? [...tool.chips, ...(nav ? [{ id: "folder", label: nav.path.at(-1)?.name ?? nav.source.name, icon: X, active: true, removable: true, testId: "tool-filter",
         // One level up from a nested folder, else back to the list.
         onSelect: () => nav.path.length > 1 ? setNav({ source: nav.source, path: nav.path.slice(0, -1) }) : home() }] : [])] : [
         { id: "home", label: t("recent"), active: !explorer, onSelect: home },

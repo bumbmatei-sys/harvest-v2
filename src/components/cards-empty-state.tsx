@@ -27,7 +27,7 @@ export function CardsEmptyState({ cards, illustration, title, description, actio
   { cards: readonly [EmptyCard, EmptyCard, EmptyCard]; illustration?: undefined } | { cards?: undefined; illustration: IllustrationName }
 ) & { title: string; description?: string; action?: ReactNode } & Omit<ComponentProps<"section">, "title">) {
   return (
-    <section className={cn("relative w-full overflow-hidden rounded-lg border px-4 py-12", className)} {...props}>
+    <section className={cn("relative w-full overflow-hidden rounded-lg border px-4 py-12 max-lg:border-0", className)} {...props}>
       <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] mask-radial-from-10% mask-radial-to-70% bg-size-[40px_40px]" />
       <Empty className="relative p-0">
         {illustration ? <EmptyMedia className="mb-4"><Illustration name={illustration} /></EmptyMedia> : <EmptyMedia aria-hidden="true" className="mb-6 -space-x-3">

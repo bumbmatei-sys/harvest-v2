@@ -234,7 +234,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
           <PhoneRoundButton label={t("recurring.add")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
         {(!unifiedPhone || statusFilter.length > 0) && <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
           { id: "all", label: t("recurring.all"), active: !statusFilter.length, onSelect: () => setStatusFilter([]) },
-          ...statusFilter.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), active: true, onSelect: () => toggleStatus(status) })),
+          ...statusFilter.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), active: true, removable: true, onSelect: () => toggleStatus(status) })),
         ] : phoneChips} /></div>}
         <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("recurring.phoneCount", { count: rows.length })}</span></p>
       </div>

@@ -115,6 +115,14 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await main.locator("[data-phone-rows] a", { hasText: "Maria Ionescu" }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/people/${maria}$`));
   await expect(page.locator("[data-phone-title]")).toHaveText("Person");
+  // A title that fits is shown whole beside the page's buttons.
+  const cut = () => page.locator("[data-title-words]").evaluate((words) => words.scrollWidth - words.clientWidth);
+  const size = page.viewportSize()!;
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: size.height });
+    await expect.poll(cut, { message: `title at ${width}` }).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize(size);
   await expect(page.locator("[data-phone-back]")).toBeVisible();
   await expect(main.getByRole("heading", { level: 1, name: "Maria Ionescu" })).toBeVisible();
   const actions = main.getByRole("group", { name: "Contact actions" });

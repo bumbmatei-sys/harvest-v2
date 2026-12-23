@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { saveOnboarding, skipOnboarding } from "@/server/account-profile";
+import { readPersonalJson } from "@/server/request-json";
 
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("skip") }).strict(),
@@ -12,7 +13,7 @@ const body = z.discriminatedUnion("action", [
 export async function POST(request: Request) {
   try {
     verifyOrigin(request);
-    const userId = await verifiedUser(request), input = body.parse(await request.json());
+    const userId = await verifiedUser(request), input = body.parse(await readPersonalJson(request));
     const profile = input.action === "skip"
       ? await skipOnboarding(getDb(), userId)
       : await saveOnboarding(getDb(), userId, { name: input.name, locale: input.locale, cityRegion: input.cityRegion });
