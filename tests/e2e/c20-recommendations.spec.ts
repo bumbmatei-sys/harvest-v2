@@ -78,8 +78,10 @@ test("Discover recommendations, the QR page's recommended community, a normal jo
   await send("post", `${api}/links/${link.id}/actions`, { action: "publish" });
   await page.goto(`${root}/${link.id}/landing`);
   const picker = page.getByLabel("Recommended community", { exact: true });
-  await expect(picker.locator("option")).toHaveText(["None", "Bible Study", "Morning Prayer", "Prayer Circle", ...Array.from({ length: 8 }, (_, n) => `Serve Team ${n + 1}`), "Worship Night"]);
-  await picker.selectOption({ label: "Prayer Circle" });
+  await picker.click();
+  const offered = await page.getByRole("option").allInnerTexts();
+  expect(offered.map((name) => name.trim()).filter((name) => name !== "New community")).toEqual(["None", "Bible Study", "Morning Prayer", "Prayer Circle", ...Array.from({ length: 8 }, (_, n) => `Serve Team ${n + 1}`), "Worship Night"]);
+  await page.getByRole("option", { name: "Prayer Circle" }).click();
   const preview = page.getByRole("region", { name: "Preview your page", exact: true });
   await expect(preview.getByRole("heading", { name: "Prayer Circle", exact: true })).toBeVisible();
   await expect(preview.getByRole("button", { name: "View community" })).toBeDisabled();

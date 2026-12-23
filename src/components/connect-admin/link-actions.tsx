@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Archive, CalendarClock, CircleCheck, CircleDashed, CircleX, Info, Pause, RefreshCw, Rocket } from "lucide-react";
+import { Archive, CalendarClock, ChevronRight, CircleCheck, CircleDashed, CircleX, Info, Pause, RefreshCw, Rocket } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { useRequest } from "@/hooks/use-request";
 import type { EffectiveLinkStatus, LinkAction, LinkOutcome } from "@/lib/connect-links";
 
-type Check = { key: "checkCampaign" | "checkForm" | "checkNoForm" | "checkTitle" | "checkNoTitle" | "checkResponses"; state: "pass" | "fail" | "info" };
+type Check = { key: "checkCampaign" | "checkForm" | "checkFormDraft" | "checkFormOff" | "checkNoForm" | "checkTitle" | "checkNoTitle" | "checkResponses"; state: "pass" | "fail" | "info"; href?: string };
 const reasons = ["stale", "link_archived", "campaign_archived", "form_not_published", "expiry_in_past", "invalid_transition"] as const;
 type Reason = typeof reasons[number];
 
@@ -68,7 +69,8 @@ export function LinkActions({ endpoint, status, publicCode, expiresAt, checks }:
               const Icon = check.state === "pass" ? CircleCheck : check.state === "fail" ? CircleX : check.key === "checkResponses" ? Info : CircleDashed;
               return <li key={check.key} className="flex items-start gap-3 p-3 text-sm">
                 <Icon className={check.state === "fail" ? "mt-0.5 size-4 shrink-0 text-destructive" : "mt-0.5 size-4 shrink-0 text-muted-foreground"} aria-hidden="true" />
-                <span className={check.state === "fail" ? "font-medium" : undefined}>{t(check.key)}</span>
+                {check.href ? <Link href={check.href} className="flex min-h-11 flex-1 items-center justify-between gap-2 font-medium">{t(check.key)}<ChevronRight className="size-4 shrink-0" aria-hidden="true" /></Link>
+                  : <span className={check.state === "fail" ? "font-medium" : undefined}>{t(check.key)}</span>}
               </li>;
             })}
           </ul>

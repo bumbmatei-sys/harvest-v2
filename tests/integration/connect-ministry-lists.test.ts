@@ -124,10 +124,10 @@ describe("ministry-wide QR codes and links", () => {
     await expect(listMinistryConnectLinks(ctx.f.db, "d-owner", ctx.tenantA, { status: "bogus" as never })).rejects.toThrow();
   });
 
-  it("offers live campaigns and published form versions to organizers only, for the new-link form", async () => {
+  it("offers live campaigns and published or draft form versions to organizers only, for the new-link form", async () => {
     const owner = await listMinistryConnectLinks(ctx.f.db, "d-owner", ctx.tenantA);
     expect(owner.campaigns.map((campaign) => campaign.id).sort()).toEqual([ctx.campaign, ctx.emptyCampaign, secondCampaign].sort());
-    expect(owner.formVersions).toEqual([{ id: ctx.version, version: 1, formName: "Dec2 form" }]);
+    expect(owner.formVersions).toEqual([{ id: ctx.version, version: 1, formName: "Dec2 form", draft: false }]);
     const viewer = await listMinistryConnectLinks(ctx.f.db, "d-viewer", ctx.tenantA);
     expect(viewer).toMatchObject({ campaigns: [], formVersions: [] });
   });

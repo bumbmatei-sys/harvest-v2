@@ -3059,7 +3059,15 @@
     "presentNotLive": "Not live: scanning this code shows the general resources page until the link is published.",
     "previewHeading": "Preview: {name}",
     "publicTitleLine": "Public title: {title}",
-    "copyNamed": "Copy link {url}"
+    "copyNamed": "Copy link {url}",
+    "newForm": "New form",
+    "formName": "Form name",
+    "createForm": "Create form",
+    "searchForms": "Find a form",
+    "noFormMatch": "No forms match.",
+    "formDraftOption": "{name} (draft)",
+    "checkFormDraft": "Add the privacy notice and publish the form",
+    "checkFormOff": "Forms are not switched on yet"
   },
   "Intake": {
     "unavailable": "This response form is unavailable. Free resources are still available.",
@@ -3123,7 +3131,8 @@
     "adminNotice": "Test forms accept synthetic details only. Real visitor response collection remains disabled.",
     "retryHelp": "Your submitted details are kept for a safe retry. Keep this recovery code if the outcome is uncertain. If the form changed or expired, reload to start a new request.",
     "connectionBody": "Choose an optional next step with the choices in the test form, or continue with free resources. Each choice is separate.",
-    "rightsInvalid": "Check the private recovery code and selected action."
+    "rightsInvalid": "Check the private recovery code and selected action.",
+    "draftVersion": "{name} (draft)"
   },
   "Invitations": {
     "choice": "Send me an invitation to a personal Harvest account",
@@ -3245,7 +3254,14 @@
     "privateDraft": "Your draft is private. Visitors will see it after it is published.",
     "unpublishedChanges": "Your saved changes are ready to publish. Visitors still see the previous version.",
     "publishedCurrent": "Your published page is up to date.",
-    "unsavedDraft": "Your changes aren’t saved yet. Save a draft to keep them, then publish when you’re ready."
+    "unsavedDraft": "Your changes aren’t saved yet. Save a draft to keep them, then publish when you’re ready.",
+    "newCommunity": "New community",
+    "communityName": "Community name",
+    "createCommunity": "Create community",
+    "searchCommunities": "Find a community",
+    "noCommunityMatch": "No communities match.",
+    "communityNotPublic": "Not public yet. Visitors see it once it's published and listed.",
+    "publishedWithoutCommunity": "Published without {name}. It shows once that community is published and listed."
   },
   "UiShowcase": {
     "title": "Component showcase",
