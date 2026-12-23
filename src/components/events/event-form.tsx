@@ -137,12 +137,13 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     <WizardLayout steps={steps} current={step} onStepChange={(id) => setStep(id as EventStep)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
       {step === "details" && <FormSection title={<span className="sr-only">{t("steps.details")}</span>}>
-        <EventCoverPicker endpoint={endpoint} saved={!!data} coverFileId={data?.coverFileId ?? null} version={data?.version ?? 0} url={cover.url} onUrlFailed={cover.failed}
-          onChange={coverChanged} onBusyChange={setCoverBusy} disabled={cancelled} />
         <Field data-invalid={invalid("title")}><FieldLabel htmlFor="event-title">{t("fieldTitle")}</FieldLabel>
           <Input id="event-title" className="min-h-11" value={fields.title} maxLength={120} required disabled={cancelled} aria-invalid={invalid("title")} onChange={(e) => set("title", e.target.value)} />{message("title", "titleRequired")}</Field>
         <Field><FieldLabel htmlFor="event-description">{t("fieldDescription")}</FieldLabel>
           <Textarea id="event-description" rows={5} value={fields.description} maxLength={4000} disabled={cancelled} onChange={(e) => set("description", e.target.value)} /></Field>
+        {/* After the words: a new event has nothing to hang a cover on until it is saved, so the first thing on the screen is never a locked box. */}
+        <EventCoverPicker endpoint={endpoint} saved={!!data} coverFileId={data?.coverFileId ?? null} version={data?.version ?? 0} url={cover.url} onUrlFailed={cover.failed}
+          onChange={coverChanged} onBusyChange={setCoverBusy} disabled={cancelled} />
       </FormSection>}
       {step === "schedule" && <FormSection title={<span className="sr-only">{t("steps.schedule")}</span>}>
         <Field><FieldLabel htmlFor="event-zone">{t("fieldTimeZone")}</FieldLabel>

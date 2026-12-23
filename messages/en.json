@@ -11273,7 +11273,7 @@
         "title": "Who can open this",
         "choiceLabel": "Who can open it",
         "choices": {
-          "public": "Public: shown in the catalogue",
+          "public": "Public: shown in the catalog",
           "unlisted": "Link only: anyone with the link",
           "community": "Community members: the communities you choose",
           "draft": "Back to draft: nobody"
@@ -12541,7 +12541,7 @@
     "card": {
       "title": "List in Discover",
       "switch": "List in Discover",
-      "material": "Changing the name, summary, category, language, price, host or audience sends an approved listing back to review.",
+      "material": "Changing its public details sends it back to review.",
       "optOut": "Turning it off removes it from Discover at once.",
       "category": "Category",
       "language": "Language",

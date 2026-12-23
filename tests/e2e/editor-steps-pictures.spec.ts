@@ -60,6 +60,7 @@ test("editor steps and member pages: what the design review asked for, on a phon
   await picture(page, "download-publish", 390);
   await page.goto(`${root}/events/new`);
   await expect(rail).toBeVisible();
+  await expect(page.locator("[data-phone-title] [data-title-words]")).toHaveText("New event");
   await picture(page, "event-new", 390);
 
   await page.setViewportSize({ width: 1440, height: 900 });
