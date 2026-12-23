@@ -10621,7 +10621,8 @@
     "shownDone": "Shown",
     "undo": "Undo",
     "noMatch": "Nothing matches",
-    "ready": "Ready to publish"
+    "ready": "Ready to publish",
+    "retry": "Try again"
   },
   "LinkInBio": {
     "title": "Your page",
@@ -11108,6 +11109,7 @@
       "listName": "Newsletter",
       "goesTo": "People join the list “{list}” after confirming by email.",
       "cannotCreateSignup": "Someone with Newsletter rights can create one.",
+      "gone": "This form was archived and visitors don’t see it. Remove the block or add another.",
       "draft": "Draft",
       "starter": "Start with",
       "addToPage": "Add to page",

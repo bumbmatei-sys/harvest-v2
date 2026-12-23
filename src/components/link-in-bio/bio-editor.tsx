@@ -121,7 +121,7 @@ function useGalleryUrls(endpoint: string, ids: string[]) {
   return urls;
 }
 
-export function BioEditor({ origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts, settings, settingsLive, audience }: { origin: string;
+export function BioEditor({ viewer, origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts, settings, settingsLive, audience }: { /** The person editing: what the device keeps for them is theirs. */ viewer: string; origin: string;
   tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean; facts: BioFacts | null; settings: BioSettingsIdentity; settingsLive: boolean; audience: Audience | null;
 }) {
   const t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
@@ -178,6 +178,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   function fail(result: { status: number; error: string }) { setStale(result.status === 409); setError(result.error); }
   // The phone builder saves by itself. One save at a time: a manual one waits for it and continues from the version it left.
   const latest = useRef(data), typed = useRef(fields);
+  // What the server holds, as last stored by either kind of save. Publishing compares with this, never with a value from an earlier drawing of the screen.
+  const stored = useRef(initialFields);
   useEffect(() => { latest.current = data; }, [data]);
   useEffect(() => { typed.current = fields; }, [fields]);
   // Everything that is right is saved; a block that is not stays on screen (and on this device) until it is.
@@ -188,18 +190,18 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   useEffect(() => {
     if (!phone || restored) return;
     const wait = setTimeout(() => {
-      const kept = withUnsaved(tenantId, typed.current.definition);
-      if (kept) { setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: kept.blocks } })); setVisited(new Set(kept.ids)); }
+      const kept = withUnsaved(tenantId, viewer, typed.current.definition);
+      if (kept) { setFields((previous) => ({ ...previous, definition: kept.definition })); setVisited(new Set(kept.ids)); }
       setRestored(true);
     }, 0);
     return () => clearTimeout(wait);
-  }, [phone, restored, tenantId]);
-  useEffect(() => { if (restored) keepUnsaved(tenantId, fields.definition, savable); }, [restored, tenantId, fields.definition, savable]);
+  }, [phone, restored, tenantId, viewer]);
+  useEffect(() => { if (restored) keepUnsaved(tenantId, viewer, fields.definition, saved.definition); }, [restored, tenantId, viewer, fields.definition, saved.definition]);
   const autosave = useAutosave({ value: savable, dirty: contentDirty, enabled: phone && !busy && !coverBusy && !stale, save: async (sent) => {
     // The address is saved when the person publishes, not while they are typing it. Only what was saved is taken over: what has been typed since stays.
     const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: latest.current.version, handle: saved.handle, definition: sent } });
     if (!result.ok) { fail(result); return false; }
-    latest.current = result.data; setData(result.data); setSaved({ handle: result.data.handle, definition: sent }); setError("");
+    latest.current = result.data; stored.current = { handle: result.data.handle, definition: sent }; setData(result.data); setSaved(stored.current); setError("");
     return true;
   } });
   const sentFields = useRef(fields);
@@ -210,10 +212,10 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     if (Object.keys(fieldIssues(sent.definition)).length || handleProblemNow) { setError(t("publishing.checkFields")); return null; }
     sentFields.current = sent;
     // A stored copy of a Settings value is saved empty even when nothing else changed, so that it follows.
-    if (same(sent, saved) && JSON.stringify(followSettings(latest.current.draft, settings)) === JSON.stringify(latest.current.draft)) return latest.current;
+    if (same(sent, stored.current) && JSON.stringify(followSettings(latest.current.draft, settings)) === JSON.stringify(latest.current.draft)) return latest.current;
     const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: latest.current.version, handle: sent.handle, definition: sent.definition } });
     if (!result.ok) { fail(result); return null; }
-    latest.current = result.data; setData(result.data); const next = { handle: result.data.handle, definition: followSettings(result.data.draft, settings) }; setSaved(next);
+    latest.current = result.data; setData(result.data); const next = { handle: result.data.handle, definition: followSettings(result.data.draft, settings) }; stored.current = { handle: result.data.handle, definition: sent.definition }; setSaved(next);
     setFields((previous) => same(previous, sent) ? next : previous);
     return result.data;
   }
@@ -264,6 +266,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const draftSignups = [...madeForms.filter((form) => form.signup), ...(choices.draftSignups ?? [])].filter((form, at, all) => !liveForms.has(form.formId) && all.findIndex((other) => other.formId === form.formId) === at);
   const waitingForms = definition.blocks.flatMap((block) => (block.type === "form" && block.formId && draftForms.some((form) => form.formId === block.formId))
     || (block.type === "newsletter" && block.formId && draftSignups.some((form) => form.formId === block.formId)) ? [block as BioBlock & { formId?: string }] : []);
+  const goneForms = new Set(choices.goneForms ?? []);
+  const gone = (block: BioBlock) => (block.type === "form" || block.type === "newsletter") && Boolean(block.formId) && goneForms.has(block.formId!);
   const catalog = choices.catalog ?? [], downloads = catalog.filter((x) => x.kind === "download"), forms = choices.forms ?? [];
   // Rework PR 2 blocks: each starts on the first tab with empty fields the owner fills in (the publish check marks what is missing).
   const newBlocks: { type: BioBlock["type"]; disabled?: string; make: (id: string) => BioBlock }[] = [
@@ -424,8 +428,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
 
   // The phone builder: the page's own header, its blocks, then the parts that open in a drawer (founder, 23 Dec; docs/design/page-builder.md).
   if (phone) {
-    const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(invalid(block.id)),
-      summary: waitingForms.some((item) => item.id === block.id) ? t("formChooser.notPublished") : blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
+    const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(invalid(block.id)) || gone(block),
+      summary: gone(block) ? "" : waitingForms.some((item) => item.id === block.id) ? t("formChooser.notPublished") : blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
     const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, ...builderLooks[type], group: t(`builder.groups.${builderLooks[type].group}`),
       add: () => { const id = newBlockId(ids()); addBlock(make(id)); return id; } });
     const addOptions: BuilderAddOption[] = [
@@ -460,6 +464,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     const fieldsFor = (id: string) => {
       const block = definition.blocks.find((item) => item.id === id);
       if (!block) return null;
+      if (gone(block)) return <p className="text-sm">{t("formChooser.gone")}</p>;
       return blockFields(block, invalid(block.id), (inner) => <div className="contents" onBlur={(event) => { if ((event.target as unknown as HTMLInputElement).value?.trim()) visit(block.id); }}>{inner}
         {tabOptions && <Field><FieldLabel htmlFor={`tab-${block.id}`}>{t("blocks.tab")}</FieldLabel>
           <NativeSelect id={`tab-${block.id}`} className="min-h-11 w-full" value={block.tab} onChange={(e) => patchBlock(block.id, { tab: e.target.value as BioTabId })}>
@@ -481,7 +486,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       ...(Object.keys(issues).some((key) => key.startsWith("tab:")) ? [{ key: "tabs", text: t("builder.fix", { label: t("tabsEditor.heading") }), section: "design" }] : []),
     ];
     return <>
-      <BuilderPhone title={title} status={status} savedNote={autosave.saving ? t("saving") : contentDirty ? t("builder.notSaved") : blocked ? t("builder.savedRest") : t("builder.saved")}
+      <BuilderPhone title={title} status={status} savedNote={autosave.saving ? t("saving") : contentDirty ? t("builder.notSaved") : blocked ? t("builder.savedRest") : t("builder.saved")} onRetry={autosave.failed && !stale ? autosave.retry : undefined}
         backHref={`/workspaces/${tenantId}/home`} onPreview={() => setPreviewOpen(true)}
         menu={<DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>

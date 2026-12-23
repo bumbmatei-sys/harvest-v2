@@ -24,11 +24,11 @@ type Problem = { message: string; retry?: () => void };
  * Upload, Choose from Files, Adjust and Remove (with Undo). A new file is moved and zoomed in its real shape first, and only the chosen part is
  * uploaded. Progress and failures show inside the picture; a desktop also takes a dropped file. Each action returns an error message or null.
  */
-export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFile, onLibrary, onRemove, removeLabel, onUndo, onUrlFailed, children, className }: {
+export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFile, onLibrary, onRemove, removeLabel, bytes, onUndo, onUrlFailed, children, className }: {
   shape: ImageShape; url: string | null; /** What the picture is, lower case: "cover", "photo", "logo". */ label: string; tenantId: string; disabled?: boolean;
   onFile: (file: File, onProgress: (percent: number) => void) => Promise<string | null>;
   onLibrary?: (fileId: string) => Promise<string | null>;
-  onRemove?: () => Promise<string | null>; /** When taking it off means going back to another picture. */ removeLabel?: string; onUndo?: () => Promise<string | null>;
+  onRemove?: () => Promise<string | null>; /** When taking it off means going back to another picture. */ removeLabel?: string; /** Our own address for the stored picture's bytes; without it there is no Adjust (the storage cannot be read by a page). */ bytes?: string; onUndo?: () => Promise<string | null>;
   onUrlFailed?: () => void;
   /** What an empty shape shows behind its button (initials, a gradient). */
   children?: ReactNode; className?: string;
@@ -56,7 +56,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
   async function adjustStored() {
     setMenu(false); setProblem(null);
     try {
-      const response = await fetch(url!);
+      const response = await fetch(bytes!, { cache: "no-store" });
       if (!response.ok) throw new Error();
       const blob = await response.blob();
       setAdjust({ blob, name: label, src: URL.createObjectURL(blob) });
@@ -72,7 +72,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
   const options = <div className="flex flex-col">
     <button type="button" className={phoneSheetOption} onClick={() => input.current?.click()}><Upload aria-hidden="true" />{t("upload")}</button>
     {onLibrary && <button type="button" className={phoneSheetOption} onClick={() => { setMenu(false); setLibrary(true); }}><FolderOpen aria-hidden="true" />{t("files")}</button>}
-    {filled && <button type="button" className={phoneSheetOption} onClick={() => void adjustStored()}><CropIcon aria-hidden="true" />{t("adjust")}</button>}
+    {filled && bytes && <button type="button" className={phoneSheetOption} onClick={() => void adjustStored()}><CropIcon aria-hidden="true" />{t("adjust")}</button>}
     {filled && onRemove && <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => void remove()}><Trash2 aria-hidden="true" />{removeLabel ?? t("remove")}</button>}
   </div>;
   const title = t(filled ? "change" : "add", { label });

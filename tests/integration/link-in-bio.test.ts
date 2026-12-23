@@ -299,7 +299,7 @@ describe("photo, choices and cross-ministry safety", () => {
     await expect(fixture.admin.query("update bio_pages set photo_file_id=$1 where tenant_id=$2", [randomUUID(), people.tenant])).rejects.toThrow();
   });
   it("offers only this ministry's communities and published sign-up forms", async () => {
-    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ communities: [], signups: [], giving: [], catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true });
+    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ communities: [], signups: [], giving: [], catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
     expect(await status(bioChoices(db(), people.member, people.tenant))).toBe(403);
   });
   it("keeps the anonymous functions out of PUBLIC and pinned to a fixed search path", async () => {
@@ -740,4 +740,27 @@ describe("a form added in the builder goes live with the page, or not at all", (
     expect((await getCrmForm(db(), people.owner, people.tenant, formId)).publication).toBeNull();
     expect(await getPublicBio(db(), (await getBioPage(db(), people.owner, people.tenant)).handle)).toEqual(before);
   });
+  it("keeps saving and publishing when a form on the page is given its own address or archived, or its block is hidden", async () => {
+    formsOn();
+    const { transitionCrmForm } = await import("../../src/server/crm-form-publication");
+    const { getCrmForm } = await import("../../src/server/crm-forms");
+    const current = () => getBioPage(db(), people.owner, people.tenant);
+    const { formId, block } = await addForm({ type: "people" }, "form0003");
+    const form = await getCrmForm(db(), people.owner, people.tenant, formId);
+    await transitionCrmForm(db(), people.owner, people.tenant, formId, { action: "publish", slug: "its-own-address", revision: form.definition.revision });
+    const saved = await saveBioDraft(db(), people.owner, people.tenant, { version: (await current()).version, definition: def([link("aaaaaaaa"), block]) });
+    expect(saved.draft.blocks[1]).toMatchObject({ slug: "its-own-address" });
+    await publish();
+    expect((await shownForms()).map((item) => "slug" in item && item.slug)).toEqual(["its-own-address"]);
+    await fixture.admin.query("update forms set archived_at = now() where id = $1", [formId]);
+    await saveBioDraft(db(), people.owner, people.tenant, { version: (await current()).version, definition: def([link("aaaaaaaa"), block]) });
+    await publish();
+    expect(await shownForms()).toEqual([]);
+    expect((await bioChoices(db(), people.owner, people.tenant)).goneForms).toContain(formId);
+    const hidden = await addForm({ type: "people" }, "form0004");
+    await saveBioDraft(db(), people.owner, people.tenant, { version: (await current()).version, definition: def([link("aaaaaaaa"), { ...hidden.block, hidden: true }]) });
+    expect((await publish()).unpublishedChanges).toBe(false);
+    expect((await getCrmForm(db(), people.owner, people.tenant, hidden.formId)).publication).toBeNull();
+  });
 });
+

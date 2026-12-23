@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as check, test, type Page } from "./helpers/test";
@@ -209,4 +210,70 @@ test("from an empty ministry a form is added without leaving the builder, publis
   await open.goto(`/@${handle}`);
   await expect(open.locator('[data-bio-block] input[type="email"]')).toBeVisible();
   await visitor.close();
+});
+
+test("publishing sends what is on screen, a failed save can be tried again, and stored pictures can be chosen and adjusted", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Stale Church", audience: "church" } })).json()).tenantId as string;
+  await page.context().setExtraHTTPHeaders({});
+  const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
+  const read = async () => (await (await page.request.get(endpoint)).json()) as { status: string; handle: string; photoFileId: string | null; draft: { blocks: { type: string; body?: string }[] } };
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), drawer = page.locator("[data-builder-drawer]"), photo = builder.locator('[data-image-slot="circle"]');
+
+  // A picture from Files, then adjusted: both read it from our own address (the storage mock refuses a page's read, like the real storage).
+  const bytes = await picture(page, 600, 600), headers = { origin };
+  const created = await (await page.request.post(`/api/workspaces/${tenant}/files`, { headers, data: { name: "team.png", mime: "image/png", size: bytes.length, checksum: createHash("sha256").update(bytes).digest("hex"), visibility: "private" } })).json();
+  expect((await page.request.put(created.upload.url, { headers: created.upload.headers, data: bytes })).ok()).toBe(true);
+  expect((await page.request.post(`/api/workspaces/${tenant}/files/${created.file.id}/confirm`, { headers })).status()).toBe(200);
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await photo.getByRole("button", { name: "Add photo" }).click();
+  await page.getByRole("button", { name: "Choose from Files" }).click();
+  await page.getByRole("button", { name: "team.png" }).click();
+  await expect(photo).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
+  const first = (await read()).photoFileId;
+  await photo.locator("[data-image-change]").click();
+  await page.getByRole("button", { name: "Adjust", exact: true }).click();
+  await expect(page.locator("[data-image-adjust] img")).toBeVisible();
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect.poll(async () => (await read()).photoFileId, { timeout: 90_000 }).not.toBe(first);
+
+  // Words typed back while a slow save of other words runs: Publish shows the words on screen.
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="text"]').click();
+  const body = drawer.getByRole("textbox", { name: "Text", exact: true });
+  await body.fill("Old words.");
+  await expect.poll(async () => (await read()).draft.blocks.find((block) => block.type === "text")?.body).toBe("Old words.");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let waiting = false;
+  await page.route(`**${endpoint}`, async (route) => { if (route.request().method() === "PUT" && !waiting) { waiting = true; await held; } await route.continue(); });
+  await body.fill("Mistyped words.");
+  await expect.poll(() => waiting).toBe(true);
+  await body.fill("Old words.");
+  await page.keyboard.press("Escape");
+  await page.locator("[data-builder-publish]").click();
+  await page.locator("[data-builder-confirm]").click();
+  release();
+  await expect.poll(async () => (await read()).status, { timeout: 60_000 }).toBe("published");
+  await page.unroute(`**${endpoint}`);
+  const handle = (await read()).handle;
+  const shown = async () => (await page.request.get(`/@${handle}`)).text();
+  await expect.poll(shown).toContain("Old words.");
+  expect(await shown()).not.toContain("Mistyped words.");
+  await page.keyboard.press("Escape");
+
+  // No connection: the header says it is not saved and offers to try again; the words survive a reload of the device's copy.
+  await page.route(`**${endpoint}`, async (route) => { if (route.request().method() === "PUT") await route.abort(); else await route.continue(); });
+  await builder.locator("[data-builder-open]").last().click();
+  await body.fill("Written without a connection.");
+  await page.keyboard.press("Escape");
+  await expect(builder.locator("[data-builder-retry]")).toBeVisible();
+  await page.reload();
+  await builder.locator("[data-builder-open]").last().click();
+  await expect(body).toHaveValue("Written without a connection.");
+  await page.keyboard.press("Escape");
+  await page.unroute(`**${endpoint}`);
+  await expect.poll(async () => (await read()).draft.blocks.find((block) => block.type === "text")?.body, { timeout: 60_000 }).toBe("Written without a connection.");
 });
