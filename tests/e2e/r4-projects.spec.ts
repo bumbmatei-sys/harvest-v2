@@ -9,7 +9,7 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
 // UI rework R4, Projects (the founder's navigation reference, the Projects page; the Projects app opens Campaigns): a card per campaign with the app tile, the name,
-// its type and task count, and the checklist progress bar with "NN% complete"; chips All, Active, Completed (archived or ended campaigns, left out of All); Planning and Drafts behind •••. Synthetic campaigns only. Screenshots go to R4_SHOTS (default audit-shots/), never committed.
+// its type and task count, and the checklist progress bar with "NN% complete"; chips All, Active, Completed (ended, left out of All) and Archived; Planning and Drafts behind •••. Synthetic campaigns only. Screenshots go to R4_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
 test.skip(!unifiedNavOn, "the navigation reference pattern ships with the unified menu");
@@ -50,7 +50,7 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   const chips = main.getByRole("navigation", { name: "Show campaigns" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Active"]);
   await expect(chips.getByRole("link", { name: "Completed" })).toBeVisible();
-  await expect(main.locator("[data-phone-count]")).toHaveText("2 campaigns");
+  await expect(main.locator("[data-phone-count]")).toHaveText("2 projects");
   await audit(page, "projects");
   await cards.first().getByRole("link").click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]+$/);
@@ -66,17 +66,19 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await page.getByRole("dialog").getByRole("link", { name: "Planning" }).click();
   await expect(page).toHaveURL(/status=planning/);
   await expect(cards).toHaveCount(2);
-  // Completed: an archived campaign leaves the main list and appears under the Completed chip (the page's own URL state).
+  // Archived: an archived project leaves the main list and appears under its own chip (the page's own URL state), marked "Archived".
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
   try { await admin.query("update campaigns set archived_at = now() where tenant_id = $1 and name = 'City outreach'", [tenant]); } finally { await admin.end(); }
   await page.goto(`/workspaces/${tenant}/campaigns`);
   await expect(cards).toHaveCount(1);
-  await chips.getByRole("link", { name: "Completed" }).click();
-  await expect(page).toHaveURL(/status=completed/);
-  await expect(chips.getByRole("link", { name: "Completed" })).toHaveAttribute("aria-current", "page");
+  await chips.getByRole("link", { name: "Archived" }).click();
+  await expect(page).toHaveURL(/status=archived/);
+  await expect(chips.getByRole("link", { name: "Archived" })).toHaveAttribute("aria-current", "page");
   await expect(cards).toHaveCount(1);
-  await expect(main.locator('[data-campaign-card="City outreach"]')).toBeVisible();
+  await expect(main.locator('[data-campaign-card="City outreach"]')).toContainText("Archived");
+  await chips.getByRole("link", { name: "Completed" }).click();
+  await expect(cards).toHaveCount(0);
   await audit(page, "projects-completed");
   // An ended campaign (its last day before today in the ministry's time zone) leaves All and joins the archived one under Completed.
   const again = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
@@ -85,10 +87,13 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await page.goto(`/workspaces/${tenant}/campaigns`);
   await expect(cards).toHaveCount(0);
   await chips.getByRole("link", { name: "Completed" }).click();
-  await expect(cards).toHaveCount(2);
+  await expect(cards).toHaveCount(1);
+  await chips.getByRole("link", { name: "Archived" }).click();
   // An archived project opens read only: its options offer no status change.
   await main.locator('[data-campaign-card="City outreach"] a').click();
   await expect(main.getByText("Project details")).toBeVisible();
+  await expect(main.locator("[data-project-archived-note]")).toHaveText("Archived. Restore it to see tasks and team.");
+  await expect(main.locator("[data-project-restore]")).toBeVisible();
   await page.locator("[data-project-options]").click();
   await expect(page.locator("[data-project-sheet]")).toContainText("Back to projects");
   await expect(page.locator("[data-project-sheet]")).not.toContainText("Change status");
@@ -131,14 +136,14 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(cards).toHaveCount(2);
 });
 
-test("Projects from 1024px: archive and restore from •••, found again under the Archived chip", async ({ page }) => {
+test("Projects from 1024px: archive and restore from •••, found again under the Archived chip", async ({ page, browser }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, `desktop-archive-${randomUUID()}@example.test`);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Desktop Archive Church", audience: "church" } })).json()).tenantId as string;
   expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: "Harbour outreach", type: "local_outreach" } })).status()).toBe(201);
-  const main = page.locator("main"), list = main.getByRole("list", { name: "Campaigns" }), chips = main.getByRole("navigation", { name: "Show campaigns" }).filter({ visible: true });
+  const main = page.locator("main"), list = main.getByRole("list", { name: "Projects" }), chips = main.getByRole("navigation", { name: "Show campaigns" }).filter({ visible: true });
   const pictures = async (name: string) => {
     for (const width of [1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -153,9 +158,12 @@ test("Projects from 1024px: archive and restore from •••, found again unde
   await page.goto(`/workspaces/${tenant}/campaigns`);
   await list.getByRole("link", { name: /Harbour outreach/ }).click();
   await page.locator("[data-project-options]").click();
-  await page.locator("[data-project-sheet]").getByRole("button", { name: /Archive project/ }).click();
+  // A small menu, then a dialog: nothing slides up from the bottom edge.
+  await page.locator("[data-project-menu]").getByRole("menuitem", { name: /Archive project/ }).click();
+  await expect(page.locator("[data-project-sheet]")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toContainText("QR links stop working until you restore it");
   await pictures("project-archive-desktop");
-  await page.locator("[data-project-sheet]").getByRole("button", { name: "Archive project" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Archive project" }).click();
   await expect(main.locator("[data-project-status]")).toHaveText("Archived");
 
   await page.goto(`/workspaces/${tenant}/campaigns`);
@@ -167,9 +175,23 @@ test("Projects from 1024px: archive and restore from •••, found again unde
   await pictures("projects-archived-desktop");
 
   await list.getByRole("link", { name: /Harbour outreach/ }).click();
-  await page.locator("[data-project-options]").click();
-  await page.locator("[data-project-sheet]").getByRole("button", { name: /Restore project/ }).click();
+  await expect(main.locator("[data-project-archived-note]")).toBeVisible();
+  await pictures("project-archived-page-desktop");
+  await main.locator("[data-project-restore]").click();
   await expect(main.locator("[data-project-status]")).not.toHaveText("Archived");
   await page.goto(`/workspaces/${tenant}/campaigns`);
   await expect(list.getByRole("link", { name: /Harbour outreach/ })).toBeVisible();
+
+  // A member reads the project but neither archives nor restores it (the server refuses too: role matrix).
+  await list.getByRole("link", { name: /Harbour outreach/ }).click();
+  const projectUrl = page.url();
+  const context = await browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" }), member = await context.newPage();
+  const email = await signIn(member, `desktop-member-${randomUUID()}@example.test`);
+  expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role: "member" } })).status()).toBe(200);
+  await member.goto(projectUrl);
+  await member.locator("[data-project-options]").click();
+  await expect(member.locator("[data-project-menu]")).toContainText("Back to projects");
+  await expect(member.locator("[data-project-menu]")).not.toContainText("Archive project");
+  await expect(member.locator("[data-project-restore]")).toHaveCount(0);
+  await context.close();
 });

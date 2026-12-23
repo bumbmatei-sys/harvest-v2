@@ -86,8 +86,8 @@ test("create a draft, fill steps 1 to 3 with autosave, resume it, and activate a
   // Start: New campaign on the list; picking a type begins a draft at step 2.
   await page.goto(root);
   await expect(page.getByRole("link", { name: "Drafts", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "New campaign", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "New campaign", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "New project", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "New project", level: 1 })).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(5);
   await expect(page.getByText("A blank project with customizable features.")).toBeVisible();
   await shoot(page, "start-type");
@@ -227,14 +227,14 @@ test("roles: anyone who can write edits any open draft, owners and admins and th
     expect((await member2.page.request.get(`${api}/${draftId}`)).status()).toBe(200);
     await viewer.page.goto(`${root}/drafts`);
     await expect(viewer.page.getByRole("heading", { name: "No drafts", level: 2 })).toBeVisible();
-    await expect(viewer.page.getByRole("link", { name: "New campaign" })).toHaveCount(0);
+    await expect(viewer.page.getByRole("link", { name: "New project" })).toHaveCount(0);
     expect((await viewer.page.request.get(`${api}/${draftId}`)).status()).toBe(404);
     expect((await viewer.page.request.post(api, { headers: { origin, "Idempotency-Key": "viewer-1" }, data: { type: "conference" } })).status()).toBe(403);
     expect((await viewer.page.request.patch(`${api}/${draftId}`, { headers: { origin }, data: { version: 2, step: "basics", data: { name: "Viewer" } } })).status()).toBe(403);
     await viewer.page.goto(`${root}/new`);
     await expect(viewer.page.getByRole("radio")).toHaveCount(0);
     await viewer.page.goto(root);
-    await expect(viewer.page.getByRole("link", { name: "New campaign" })).toHaveCount(0);
+    await expect(viewer.page.getByRole("link", { name: "New project" })).toHaveCount(0);
 
     // A colleague opens it and edits it: the wizard is not read-only, and the change is saved under the same draft.
     await member2.page.getByRole("link", { name: /Member mission trip/ }).click();
@@ -337,7 +337,7 @@ test("axe: the wizard and the drafts list at 360, 768 and 1280 in light and dark
       await expectAccessible(page);
       await shoot(page, `drafts-${label}-${scheme}`);
       // 44px targets on the controls a thumb meets.
-      if (width < 768) for (const target of [page.getByRole("link", { name: "New campaign" }), page.getByRole("button", { name: /^Discard/ })]) {
+      if (width < 768) for (const target of [page.getByRole("link", { name: "New project" }), page.getByRole("button", { name: /^Discard/ })]) {
         const box = await target.first().boundingBox();
         expect(box!.height).toBeGreaterThanOrEqual(44);
       }

@@ -71,7 +71,7 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <PhoneRoundButton asChild label={wizard("newCampaign")} data-list-add className="lg:hidden"><Link href={`${root}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       </div>
     </div>
-    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed || archived} planning={planning} />
+    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed} archived={archived} planning={planning} />
     <div className="space-y-4 phone-list:hidden">
     {/* Where an archived project is found again from 1024px; a phone has it under Completed. */}
     <ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0 max-lg:hidden" chips={[{ id: "all", label: t("all"), active: !archived, href: root }, { id: "archived", label: project("archived"), active: archived, href: `${root}?status=archived` }]} />

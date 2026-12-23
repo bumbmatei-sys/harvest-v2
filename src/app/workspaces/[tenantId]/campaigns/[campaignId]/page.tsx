@@ -32,6 +32,7 @@ import { ProjectSummaryCard } from "@/components/campaigns/project-summary-card"
 import { ProjectTabs } from "@/components/campaigns/project-tabs";
 import { ProjectTeam, type TeamMember } from "@/components/campaigns/project-team";
 import { ProjectOverview } from "@/components/campaigns/project-overview";
+import { RestoreProject } from "@/components/campaigns/restore-project";
 import { ProjectOptions } from "@/components/campaigns/project-options";
 import { getCampaignBoards } from "@/server/campaign-boards";
 import { getCampaignBudget } from "@/server/campaign-budget";
@@ -116,7 +117,9 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     <CampaignCover tenantId={tenantId} campaignId={campaignId} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
     {canActivate && <div className="max-lg:hidden"><CampaignStatusAction tenantId={tenantId} campaignId={campaignId} status={campaign.status} /></div>}
     <ProjectOverview
-      tiles={[
+      tiles={archived ? [
+        { id: "raised", value: raised && raisedCents !== null ? money(raisedCents, raised.currency) : "—", percent: null },
+      ] : [
         { id: "tasks", value: boardsView ? format.number(tasksDone, "integer") : "—", of: boardsView ? project("of", { total: format.number(allTasks.length, "integer") }) : undefined, percent: boardsView ? (allTasks.length ? (tasksDone / allTasks.length) * 100 : 0) : null },
         { id: "team", value: team ? format.number(teamPeople.length, "integer") : "—" },
         { id: "raised", value: raised && raisedCents !== null ? money(raisedCents, raised.currency) : "—", of: raised && raisedCents !== null ? project("of", { total: money(raised.goalCents, raised.currency) }) : undefined,
@@ -158,7 +161,10 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} canArchive={canArchive} archived={archived} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
     <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={archived ? project("archived") : t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
       progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))}
-      moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null} />
+      moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null}
+      progress={!archived} action={archived && canArchive ? <RestoreProject tenantId={tenantId} campaignId={campaignId} /> : undefined} />
+    {/* The server keeps an archived project's tasks and team closed until it is restored; nothing is lost. */}
+    {archived && <p className="text-sm text-muted-foreground" data-project-archived-note="">{project("archivedNote")}</p>}
     <ProjectTabs label={project("tabsLabel")} tabs={tabs} panels={panels} />
   </div>;
 }

@@ -3,7 +3,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, Ellipsis, UsersRound } from "lucide-react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { notify } from "@/lib/toast";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,25 +26,45 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
 }) {
   const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), request = useRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [step, setStep] = useState<"menu" | "status" | "archive">("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  async function choose(next: "draft" | "active") {
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  async function choose(next: "draft" | "active", fail: (message: string) => void = setError) {
     if (next === status) { setOpen(false); return; }
     setBusy(true); setError("");
     const result = await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/status`, { method: "POST", body: { status: next } });
     setBusy(false);
     if (result.ok) { setOpen(false); router.refresh(); return; }
-    setError(result.status === 409 && result.details?.issues ? a("notReady") : result.error);
+    fail(result.status === 409 && result.details?.issues ? a("notReady") : result.error);
   }
-  async function setArchived(next: boolean) {
+  async function setArchived(next: boolean, fail: (message: string) => void = setError) {
     setBusy(true); setError("");
     const result = await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/archive`, { method: "POST", body: { archived: next } });
     setBusy(false);
     if (result.ok) { setOpen(false); router.refresh(); return; }
-    setError(result.error);
+    fail(result.error);
+  }
+  const [confirming, setConfirming] = useState(false);
+  if (desktop) {
+    const fail = (message: string) => notify.error(message);
+    return <>
+      <ShellHeaderPortal><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="ms-auto size-9 rounded-full" aria-label={t("options")} data-project-options=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56" data-project-menu="">
+          {canChangeStatus && <><DropdownMenuLabel>{t("changeStatus")}</DropdownMenuLabel>
+            {(["draft", "active"] as const).map((value) => <DropdownMenuItem key={value} disabled={busy} onSelect={() => void choose(value, fail)}><Check aria-hidden="true" className={value === status ? undefined : "invisible"} />{c(`statuses.${value}`)}</DropdownMenuItem>)}
+            <DropdownMenuSeparator /></>}
+          {teamEnabled && <DropdownMenuItem onSelect={() => openProjectTab("team")}><UsersRound aria-hidden="true" />{t("viewTeam")}</DropdownMenuItem>}
+          {canArchive && (archived
+            ? <DropdownMenuItem disabled={busy} onSelect={() => void setArchived(false, fail)}><ArchiveRestore aria-hidden="true" />{t("restore")}</DropdownMenuItem>
+            : <DropdownMenuItem onSelect={() => setConfirming(true)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>)}
+          <DropdownMenuItem asChild><Link href={backHref}><ArrowLeft aria-hidden="true" />{t("backToProjects")}</Link></DropdownMenuItem>
+        </DropdownMenuContent></DropdownMenu></ShellHeaderPortal>
+      <ConfirmDialog tone="neutral" open={confirming} onOpenChange={setConfirming} title={t("archive")} description={t("archiveConsequence")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
+        onConfirm={async () => { let failure = ""; await setArchived(true, (message) => { failure = message; }); return failure || undefined; }} />
+    </>;
   }
   return <>
-    <ShellHeaderPortal><Button type="button" variant="ghost" size="icon" className="ms-auto size-11 rounded-full lg:size-9" aria-label={t("options")} data-project-options="" onClick={() => { setStep("menu"); setError(""); setOpen(true); }}><Ellipsis aria-hidden="true" /></Button></ShellHeaderPortal>
+    <ShellHeaderPortal><Button type="button" variant="ghost" size="icon" className="ms-auto size-11 rounded-full" aria-label={t("options")} data-project-options="" onClick={() => { setStep("menu"); setError(""); setOpen(true); }}><Ellipsis aria-hidden="true" /></Button></ShellHeaderPortal>
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6 lg:mx-auto lg:max-w-md" data-project-sheet="">
+      <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
         <SheetHeader><SheetTitle>{step === "menu" ? t("options") : step === "status" ? t("statusSheet") : t("archive")}</SheetTitle><SheetDescription className="sr-only">{t("options")}</SheetDescription></SheetHeader>
         {step === "menu" ? <ItemGroup className="px-2">
           {error && <Alert variant="destructive" role="alert" className="mx-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}

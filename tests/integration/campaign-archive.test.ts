@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { recordGeneralGift } from "../../src/server/fundraising";
+import { listMinistryLedger } from "../../src/server/ministry-ledger";
 import { users } from "../../src/db/schema";
 import { getCampaign, createCampaign, listCampaigns } from "../../src/server/campaigns";
 import { setCampaignArchived } from "../../src/server/campaign-wizard";
@@ -33,17 +36,30 @@ beforeAll(async () => {
 afterAll(async () => { await fixture?.close(); });
 
 describe("archive and restore a project", () => {
-  it("lets an admin archive it, keeps it under Completed with its progress, and restores it", async () => {
+  it("lets an admin archive it, keeps it under Archived (not Completed) with its progress, and restores it", async () => {
     await setCampaignArchived(fixture.db, "admin-a", tenantA, campaignA, { archived: true });
     expect((await row(campaignA)).archived_at).not.toBeNull();
     expect((await listCampaigns(fixture.db, "owner-a", tenantA)).campaigns).toEqual([]);
-    expect((await listCampaigns(fixture.db, "owner-a", tenantA, 1, { completed: true })).campaigns)
+    expect((await listCampaigns(fixture.db, "owner-a", tenantA, 1, { completed: true })).campaigns).toEqual([]);
+    expect((await listCampaigns(fixture.db, "owner-a", tenantA, 1, { archived: true })).campaigns)
       .toMatchObject([{ id: campaignA, progress: { done: 1 } }]);
     expect((await getCampaign(fixture.db, "viewer-a", tenantA, campaignA)).archivedAt).not.toBeNull();
     await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: false });
     expect((await listCampaigns(fixture.db, "owner-a", tenantA)).campaigns.map((item) => item.id)).toEqual([campaignA]);
     expect((await fixture.admin.query("select action from audit_logs where target_id=$1 and action in ('campaign.archive','campaign.restore') order by created_at", [campaignA])).rows)
       .toEqual([{ action: "campaign.archive" }, { action: "campaign.restore" }]);
+  });
+  it("keeps a project's tasks and gifts: the money stays in Finance while it is archived and after restore", async () => {
+    await createCampaignTask(fixture.db, "owner-a", tenantA, campaignA, { title: "Kept task" });
+    await recordGeneralGift(fixture.db, "owner-a", tenantA, { campaignId: campaignA, amountCents: "2500", currency: "USD", giftDate: "2027-03-02", supporterName: "Synthetic friend", methodLabel: "Cash", confirmed: true }, randomUUID());
+    const tasks = async () => (await fixture.admin.query("select title, archived_at from crm_tasks where campaign_id=$1 and title='Kept task'", [campaignA])).rows;
+    const gifts = async () => (await listMinistryLedger(fixture.db, "owner-a", tenantA, { campaignId: campaignA })).entries.filter((entry) => entry.kind === "gift").map((entry) => entry.amountCents);
+    await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: true });
+    expect(await gifts()).toEqual(["2500"]);
+    expect(await tasks()).toEqual([{ title: "Kept task", archived_at: null }]);
+    await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: false });
+    expect(await gifts()).toEqual(["2500"]);
+    expect(await tasks()).toEqual([{ title: "Kept task", archived_at: null }]);
   });
   it("refuses members, viewers and other ministries, in the service and in the database", async () => {
     for (const user of ["member-a", "viewer-a"]) {
