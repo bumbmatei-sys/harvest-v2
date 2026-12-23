@@ -32,7 +32,15 @@ test("a new person's Home has a welcome card that closes for good", async ({ pag
 
   await page.goto("/account/welcome");
   await expect(card(page)).toBeVisible();
+  await expect(card(page).getByText("Welcome to Harvest", { exact: true })).toBeVisible();
   for (const name of ["Find a church", "Read the Bible", "Discover"]) await expect(card(page).getByRole("link", { name, exact: true }), name).toBeVisible();
+  // Three equal tiles side by side, at least 100px high, and the empty church row waits while the card offers the same.
+  const boxes = () => card(page).locator("[data-welcome-tile]").evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect()).map((box) => ({ top: Math.round(box.top), width: Math.round(box.width), height: box.height })));
+  const phone = await boxes();
+  expect(new Set(phone.map((box) => box.top)).size, "one row").toBe(1);
+  expect(Math.max(...phone.map((box) => box.width)) - Math.min(...phone.map((box) => box.width)), "equal widths").toBeLessThanOrEqual(1);
+  expect(Math.min(...phone.map((box) => box.height))).toBeGreaterThanOrEqual(100);
+  await expect(page.locator("[data-home-church]")).toHaveCount(0);
   await audit(page, 390);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
@@ -43,6 +51,8 @@ test("a new person's Home has a welcome card that closes for good", async ({ pag
   await card(page).getByRole("button", { name: "Close welcome" }).click();
   expect((await saved).ok()).toBe(true);
   await expect(page.locator("[data-home-welcome]")).toHaveCount(0);
+  // The church row comes back at once.
+  await expect(page.locator("[data-home-church]")).toBeVisible();
   await page.reload();
   await expect(page.locator("[data-personal-home]")).toBeVisible();
   await expect(page.locator("[data-home-welcome]")).toHaveCount(0);

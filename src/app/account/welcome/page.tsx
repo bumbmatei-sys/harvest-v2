@@ -44,7 +44,6 @@ import { verseOfTheDay } from "@/server/verse-of-the-day";
 import { bibleScreensEnabled } from "@/server/bible-mode";
 import { ContinueLearningCard } from "@/components/home/continue-learning-card";
 import { HomeGreeting } from "@/components/home/home-greeting";
-import { WelcomeCard } from "@/components/home/welcome-card";
 import { PersonalNotifications } from "@/components/home/personal-notifications";
 import { EventCard } from "@/components/events/event-card";
 import { PersonalQuickActions } from "@/components/home/personal-quick-actions";
@@ -187,16 +186,16 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
   // The one-time welcome card (U03): until the person closes it. Profiles that existed before it count as closed (0319).
-  const welcome=prefs.welcomeClosed?null:<WelcomeCard church={Boolean(phone.apps?.churches)} bible={bibleScreensEnabled()} discover={communitiesEnabled()}/>;
-  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving}/>;
-  if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:<>{welcome}{body}</>},...blocks.filter((block)=>block.id==="extras")]}/></div>;
+  const welcome=prefs.welcomeClosed?undefined:{church:Boolean(phone.apps?.churches),bible:bibleScreensEnabled(),discover:communitiesEnabled()};
+  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving} welcome={welcome}/>;
+  if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:body},...blocks.filter((block)=>block.id==="extras")]}/></div>;
   // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
   const hello=await getTranslations("PersonalHome");
   return <div data-personal-home="" data-unified-phone="" className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
    <h1 className="sr-only">{title}</h1>
    <DesktopHomeHeader title={first?hello("greeting",{name:first}):hello("greetingNoName")} description={hello("greetingLine")}
     bellLabel={notices.unread?hello("bellUnread",{count:notices.unread}):hello("bell")} unread={notices.unread}/>
-   <section data-home-block="home-body" className="min-w-0">{welcome}{body}</section>
+   <section data-home-block="home-body" className="min-w-0">{body}</section>
    {hasExtras&&<section data-home-block="extras" className="lg:hidden">{extras}</section>}
    {desktop.applies&&<div data-home-applies="" className="hidden flex-wrap gap-2 lg:flex">{desktop.applies}</div>}
   </div>;
