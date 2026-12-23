@@ -7,7 +7,8 @@ import { origin, signIn } from "./helpers/session";
 // tests/unit/u03-reachability.test.ts and listed in docs/acceptance/u03.md.
 const expect = check.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 180_000, reducedMotion: "reduce" });
-const features = [...new Set(navEntries.flatMap((entry) => entry.feature ?? []))].filter((feature) => !feature.endsWith("Off")) as NavFeature[];
+// `churchRequests` follows the church directory listing switch, which the test server leaves closed: the real menu does not offer Requests there either.
+const features = [...new Set(navEntries.flatMap((entry) => entry.feature ?? []))].filter((feature) => !feature.endsWith("Off") && feature !== "churchRequests") as NavFeature[];
 
 for (const [screen, width, height] of [["desktop", 1440, 900], ["phone", 390, 844]] as const) {
   test(`every ${screen} menu page opens for an owner`, async ({ page }) => {
@@ -23,8 +24,10 @@ for (const [screen, width, height] of [["desktop", 1440, 900], ["phone", 390, 84
       const answer = await page.goto(href, { waitUntil: "domcontentloaded" });
       const heading = page.locator("h1").first();
       const titled = await heading.waitFor({ state: "attached", timeout: 60_000 }).then(() => true, () => false);
-      const missing = titled ? /404|could not be found|not found/i.test(await heading.innerText().catch(() => "")) : true;
-      if ((answer?.status() ?? 500) >= 400 || missing) broken.push(`${href.replace(`/workspaces/${tenant}`, "")} ${answer?.status()}${titled ? "" : " no heading"}`);
+      // Not the not-found page and not the no-access screen: both have a heading of their own.
+      const words = titled ? await heading.innerText().catch(() => "") : "";
+      const missing = titled ? /404|could not be found|not found|access denied/i.test(words) : true;
+      if ((answer?.status() ?? 500) >= 400 || missing) broken.push(`${href.replace(`/workspaces/${tenant}`, "")} ${answer?.status()} ${titled ? words : "no heading"}`);
     }
     expect(broken).toEqual([]);
   });
