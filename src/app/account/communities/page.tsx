@@ -61,6 +61,8 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   const phoneHidden = (id: Exclude<Show, "all">) => (sizes[id] === 0 || (show !== "all" && show !== id)) && "max-lg:hidden";
   const href = (value: Show) => { const search = new URLSearchParams(); if (q) search.set("q", q); if (value !== "all") search.set("show", value); return `/account/communities${search.size ? `?${search}` : ""}`; };
   const p = await getTranslations("MyCommunities.phone");
+  // Nothing at all yet: one first-time screen instead of a card of "none" for every section.
+  const nothing = !q && Object.values(sizes).every((size) => size === 0);
   const section = (title: string, empty: string, items: React.ReactNode[], className?: string | false) => <Card className={cn(className)}>
     <CardHeader><CardTitle><h2 className="text-lg font-semibold">{title}</h2></CardTitle></CardHeader>
     <CardContent>{items.length ? <ul className="divide-y">{items}</ul> : <EmptyState size="compact" title={empty} />}</CardContent>
@@ -89,6 +91,8 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
         chips={shows.filter((value) => value !== "removed" || bans.length > 0).map((value) => ({ id: value, label: p(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
       <p data-phone-count className="pb-3 text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>
       {count === 0 && <MyCommunitiesPhoneEmpty searched={!!q} />}
+      {nothing && <EmptyState illustration="emptyCommunity" title={p("empty")} headingLevel={2} className="max-lg:hidden"
+        action={<Button asChild className="min-h-11"><Link href="/discover?type=community" prefetch={false}>{p("explore")}</Link></Button>} />}
       {/* Phones: the reference's plain rows. A member count shows from 5 members, as in Discover; below that a community that is not listed says it is private. */}
       {(show === "all" || show === "joined") && joined.length > 0 && <MyCommunitiesRows label={t("joined")} rows={await Promise.all(joined.map(async (c) => {
         const members = (await communityPhoneCached(getDb(), session.user.id, c.slug).catch(() => null))?.memberCount ?? 0;
@@ -98,7 +102,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
       {(show === "all" || show === "hosted") && hostedRows.length > 0 && <MyCommunitiesRows label={t("hosted")} rows={hostedRows.map((c) => ({ slug: c.slug, name: c.name, line: t(`status.${c.status}`),
         // Only a member has a page inside the community; for anyone else the row opens its setup.
         href: c.status === "published" && joined.some((item) => item.slug === c.slug) ? undefined : `/workspaces/${c.tenantId}/communities/${c.id}/edit` }))} />}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {!nothing && <div className="grid gap-6 lg:grid-cols-2">
         {section(t("joined"), t("joinedEmpty"), joined.map((c) => row(c.slug, c.name, null,
           <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false}>{t("open")}</Link></Button>)), "max-lg:hidden")}
         {section(t("invited"), t("invitedEmpty"), invited.map((invite) => row(invite.inviteId, invite.name,
@@ -123,7 +127,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
         </li>), phoneHidden("removed"))}
         {section(t("hosted"), t("hostedEmpty"), hosted.map((c) => row(c.id, c.name, <StatusBadge tone={hostedTone(c.status)} label={t(`status.${c.status}`)} />,
           <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/workspaces/${c.tenantId}/communities/${c.id}/edit`} prefetch={false}>{t("manage")}</Link></Button>)), "max-lg:hidden")}
-      </div>
+      </div>}
     </PhoneListHead></div>
   </DiscoverFrame>;
 }

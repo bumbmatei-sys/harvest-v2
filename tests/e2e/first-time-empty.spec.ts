@@ -22,3 +22,18 @@ test("Projects (phone and desktop), Fundraising (desktop) and Tasks show a drawi
   await page.goto(`/workspaces/${tenant}/crm/tasks`);
   await expect(empty.getByRole("button", { name: "Add task" })).toHaveAttribute("data-variant", "default");
 });
+
+test("both Connect tabs show the same first-time screen: a drawing, a title and one button", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const empty = page.locator('[data-slot="empty"]').filter({ visible: true });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [path, drawing] of [["/account/connect", "emptyMessages"], ["/account/communities", "emptyCommunity"]]) {
+      await page.goto(path);
+      await expect(empty, `${path} ${width}`).toHaveCount(1);
+      await expect(empty.locator(`svg[data-illustration="${drawing}"]`), `${path} ${width}`).toBeVisible();
+      await expect(empty.getByRole("link", { name: "Explore communities" }).or(empty.getByRole("link", { name: "Explore" })), `${path} ${width}`).toBeVisible();
+    }
+  }
+});

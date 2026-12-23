@@ -198,7 +198,8 @@ test("rules and questions, open join with answers, applications reviewed by the 
       waitForCommunityResponse(withdrawing.page, "PATCH", ownApplicationPath),
       withdrawing.page.getByRole("button", { name: "Withdraw", exact: true }).click(),
     ]);
-    await expect(withdrawing.page.getByText("No applications.", { exact: true })).toBeVisible();
+    // That was their only one: the page is back to its first-time screen.
+    await expect(withdrawing.page.locator('svg[data-illustration="emptyCommunity"]').filter({ visible: true })).toBeVisible();
     await page.goto(editUrl);
     await steps.getByRole("button", { name: /People/ }).click();
     await expect(page.getByText("No applications waiting.", { exact: true })).toBeVisible();

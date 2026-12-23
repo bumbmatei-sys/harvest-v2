@@ -17892,7 +17892,8 @@
     "pickCommunity": "Choose a community",
     "empty": "No chats yet",
     "emptyDescription": "Your private messages and community chats appear here.",
-    "emptyFiltered": "Nothing here"
+    "emptyFiltered": "Nothing here",
+    "explore": "Explore communities"
   },
   "QuickCreate": {
     "personalMessage": "Personal · Direct message",
@@ -18449,6 +18450,8 @@
     "reauthAction": "Sign in again"
   },
   "LinkedRecords": {
+    "newPerson": "New person",
+    "newProject": "New project",
     "title": "Linked",
     "add": "Add",
     "choose": "What to link",

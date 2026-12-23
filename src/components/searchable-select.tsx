@@ -2,7 +2,7 @@
 "use client";
 import { useState } from "react";
 import type { ComponentType } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -15,9 +15,11 @@ export type SearchableSelectOption = { value: string; label: string; icon?: Comp
  * One-line select with type-to-search, an optional icon per option and an optional "all" row that clears the value. Shared: any screen with a long, fixed list
  * (categories, types) can use it instead of a tile grid or a long native select.
  */
-export function SearchableSelect({ id, value, onChange, options, allLabel, placeholder, searchLabel, emptyLabel, ariaLabel, className }: {
+export function SearchableSelect({ id, value, onChange, options, allLabel, placeholder, searchLabel, emptyLabel, ariaLabel, className, createNew }: {
   id?: string; value: string | undefined; onChange: (value: string | undefined) => void; options: readonly SearchableSelectOption[];
   allLabel?: string; placeholder: string; searchLabel: string; emptyLabel: string; ariaLabel?: string; className?: string;
+  /** "New …", always there, also when there is nothing to pick (founder: a picker never ends in "none yet"). */
+  createNew?: { label: string; onSelect: () => void };
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value);
@@ -48,6 +50,9 @@ export function SearchableSelect({ id, value, onChange, options, allLabel, place
               {option.value === value && <Check className="size-4" aria-hidden="true" />}
             </CommandItem>)}
           </CommandGroup>
+          {createNew && <CommandGroup forceMount>
+            <CommandItem value="create-new" forceMount data-create-new="" className="min-h-11 lg:min-h-8" onSelect={() => { setOpen(false); createNew.onSelect(); }}><Plus className="size-4" aria-hidden="true" />{createNew.label}</CommandItem>
+          </CommandGroup>}
         </CommandList>
       </Command>
     </PopoverContent>

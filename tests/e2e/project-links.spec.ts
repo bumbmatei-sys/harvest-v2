@@ -52,6 +52,13 @@ test("link records to a project and a project to a person, then remove and undo"
     await page.getByRole("option", { name: label }).click();
     await expect(section.getByRole("link", { name: label })).toBeVisible();
   }
+  // With nobody left to pick, the picker still offers "New person" (founder: a picker never ends in "none yet").
+  await section.getByRole("button", { name: "Add link", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("What to link").selectOption({ label: "Person" });
+  await expect(page.getByRole("option", { name: "New person" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Synthetic speaker" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await section.getByRole("button", { name: "Actions for Run sheet" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await expect(section.getByRole("link", { name: "Run sheet" })).toHaveCount(0);

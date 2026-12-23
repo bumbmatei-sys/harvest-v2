@@ -2,6 +2,7 @@
 "use client";
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { BookOpen, Ellipsis, FileText, FolderKanban, Link2, Newspaper, Paperclip, Plus, TextCursorInput, Unlink, UserRound } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -30,7 +31,7 @@ const paths: Record<Kind, (id: string) => string> = {
  * server lets this person see, offers Add only to who may link, and Remove can be undone. Removing never touches the record itself.
  */
 export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: string } & ({ campaignId: string; record?: undefined } | { record: { kind: CampaignLinkKind | "event"; id: string }; campaignId?: undefined })) {
-  const t = useTranslations("LinkedRecords"), request = useRequest(), base = `/api/workspaces/${tenantId}`;
+  const t = useTranslations("LinkedRecords"), request = useRequest(), router = useRouter(), base = `/api/workspaces/${tenantId}`;
   const phone = useMediaQuery("(max-width: 1023.98px)"), kindId = useId();
   const [adding, setAdding] = useState(false);
   const [rows, setRows] = useState<Row[] | null>(null), [kinds, setKinds] = useState<Kind[]>([]), [kind, setKind] = useState<Kind | null>(null), [failed, setFailed] = useState(false), [version, setVersion] = useState(0);
@@ -74,7 +75,8 @@ export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: stri
         {kinds.map((value) => <NativeSelectOption key={value} value={value}>{t(`kinds.${value}`)}</NativeSelectOption>)}
       </NativeSelect>
     </div>}
-    <RecordPicker key={chosen} inline onDone={() => setAdding(false)} title={t("searchTitle")} placeholder={t("search")} emptyLabel={t("noMatches")} noneLabel={rows.some((row) => row.kind === chosen) ? t("noneLeft") : t(`none.${chosen}`)}
+    <RecordPicker key={chosen} inline onDone={() => setAdding(false)}
+      createNew={chosen === "person" ? { label: t("newPerson"), onSelect: () => router.push(`/workspaces/${tenantId}/crm/people?create=person`) } : chosen === "project" ? { label: t("newProject"), onSelect: () => router.push(`/workspaces/${tenantId}/campaigns/new`) } : undefined} title={t("searchTitle")} placeholder={t("search")} emptyLabel={t("noMatches")} noneLabel={rows.some((row) => row.kind === chosen) ? t("noneLeft") : t(`none.${chosen}`)}
       endpoint={campaignId ? `${read}?kind=${chosen}` : `${read}?candidates=1`} toItem={(row) => ({ id: String(row.id), label: String(row.label) })}
       exclude={rows.filter((row) => row.kind === chosen).map((row) => row.id)} onSelect={(item) => change({ kind: chosen, id: item.id, label: item.label }, true)} />
   </div>;
