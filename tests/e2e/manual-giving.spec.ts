@@ -215,6 +215,9 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await phone.goto(`${receiptUrl}`);
   await expect(phone.locator("[data-receipt-pdf]")).toBeVisible();
   await audit(phone, "receipt-390", true);
+  // No card runs off the side of the receipt on a phone.
+  const right = await phone.locator("[data-print-document] [data-slot=card]").evaluateAll((cards) => Math.max(...cards.map((card) => card.getBoundingClientRect().right)));
+  expect(right).toBeLessThanOrEqual(390);
   await phone.goto(`/workspaces/${tenant}/crm/people/${ana}`);
   await phone.getByRole("navigation", { name: "Record sections" }).getByRole("button", { name: "Giving" }).click();
   await expect(phone.locator("[data-donor-giving]")).toBeVisible();
