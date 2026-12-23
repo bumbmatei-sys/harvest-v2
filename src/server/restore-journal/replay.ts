@@ -208,7 +208,9 @@ export async function replayJournal(client: PoolClient, database: string, batche
         // Invitations to serve (0289). Until its tables exist, refuse rather than pass over them.
         case "serving_ended":
           if (!await exists("volunteer_invitations")) return { blocked: "unknown_kind" };
-          return done(await changed(sql`update volunteers set end_date = ${day}::date where tenant_id = ${tenant}::uuid and id = ${subject}::uuid and (end_date is null or end_date > ${day}::date)`));
+          // As the app stops someone: the day before, or before the start for a record that had not begun.
+          return done(await changed(sql`update volunteers set end_date = greatest(${day}::date - 1, start_date - 1), leader = false
+            where tenant_id = ${tenant}::uuid and id = ${subject}::uuid and (end_date is null or end_date > greatest(${day}::date - 1, start_date - 1))`));
         case "invite_blocked":
           if (!await exists("volunteer_invite_blocks")) return { blocked: "unknown_kind" };
           return done(await changed(sql`insert into volunteer_invite_blocks (tenant_id, account_id) values (${tenant}::uuid, ${subject}) on conflict (tenant_id, account_id) do nothing`));

@@ -1921,23 +1921,93 @@
       "breakpoints": true
     },
     {
+      "idx": 289,
+      "version": "7",
+      "when": 1797991600000,
+      "tag": "0286_public_addresses",
+      "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1797991700000,
+      "tag": "0289_follow_and_saved_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1797991800000,
+      "tag": "0290_personal_bible",
+      "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1797991900000,
+      "tag": "0291_my_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1797992000000,
+      "tag": "0296_reading_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1797992100000,
+      "tag": "0297_personal_reminder_location",
+      "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1797992101000,
+      "tag": "0292_volunteer_stop_before_start",
+      "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1797992102000,
+      "tag": "0293_contact_links_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1797992103000,
+      "tag": "0294_invite_to_serve",
+      "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1797992104000,
+      "tag": "0295_campaign_links",
+      "breakpoints": true
+    },
+    {
       "idx": 305,
       "version": "7",
-      "when": 1797987164278,
+      "when": 1798000000000,
       "tag": "0305_restore_journal",
       "breakpoints": true
     },
     {
       "idx": 306,
       "version": "7",
-      "when": 1797987164279,
+      "when": 1798000000001,
       "tag": "0306_restore_journal_export",
       "breakpoints": true
     },
     {
       "idx": 307,
       "version": "7",
-      "when": 1797987164280,
+      "when": 1798000000002,
       "tag": "0307_restore_marker",
       "breakpoints": true
     }

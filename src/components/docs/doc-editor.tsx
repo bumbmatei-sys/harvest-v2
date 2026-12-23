@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import UserAvatar from "@/components/user-avatar";
+import { DocProjectsSheet, useHasLinkedProjects } from "@/components/campaigns/linked-projects-sheet";
 import { DocMenu, type MenuAction } from "@/components/docs/doc-menu";
 import { CommentsSheet } from "@/components/docs/phone/comments-sheet";
 import { PagesDrawer } from "@/components/docs/phone/pages-drawer";
@@ -93,7 +94,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   // Phone (below 1024px): Share opens the chooser and then the full-height share sheet; Comments opens full screen.
   const [share, setShare] = useState<{ scope: ShareScope; tab: ShareTab } | null>(null), [commentsOpen, setCommentsOpen] = useState(false);
   const editable = rights.write && !locked, resolved = resolvePageStyle(style);
-  const pendingStyle = useRef<PageStyle | null>(null);
+  const pendingStyle = useRef<PageStyle | null>(null), pendingIcon = useRef<{ value: string | null } | null>(null);
   const version = useRef(page.version), savedTitle = useRef(page.title), savedSubtitle = useRef(page.subtitle), edits = useRef(0), savedEdits = useRef(0), titleRef = useRef(page.title), subtitleRef = useRef(page.subtitle);
   const conflict = useRef(false), titleInput = useRef<HTMLTextAreaElement>(null), filePicker = useRef<HTMLInputElement>(null);
   const growTitle = useAutoGrow(title);
@@ -116,7 +117,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
 
   const fieldsToSave = useCallback((fallbackContent?: DocContent) => pendingPageFields({
     edits: edits.current, savedEdits: savedEdits.current, title: titleRef.current, savedTitle: savedTitle.current,
-    subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: pendingStyle.current,
+    subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: pendingStyle.current, icon: pendingIcon.current,
     getContent: () => surface.current?.getContent() ?? fallbackContent,
   }), []);
 
@@ -124,7 +125,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     if (!rights.write || locked || conflict.current) return !conflict.current;
     const fields = fieldsToSave();
     if (!fields) { setSave("saved"); setError(""); return true; }
-    const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
+    const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
     setSave("saving");
     const result = await patch(fields);
     if (!result.ok) {
@@ -135,6 +136,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     }
     savedEdits.current = sentEdits;
     if (pendingStyle.current === sentStyle) pendingStyle.current = null;
+    if (pendingIcon.current === sentIcon) pendingIcon.current = null;
     savedSubtitle.current = sentSubtitle;
     if (savedTitle.current !== sentTitle) { savedTitle.current = sentTitle; router.refresh(); }
     setSave(fieldsToSave() ? "unsaved" : "saved");
@@ -153,7 +155,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       const write = async (overtakes: 0 | 1) => {
         const fields = fieldsToSave(content);
         if (!fields || conflict.current) return;
-        const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
+        const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
         const body = JSON.stringify({ version: version.current, ...(overtakes ? { overtakes } : {}), ...fields }), release = reserveKeepalive(body);
         try {
           const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body, ...(release ? { keepalive: true } : {}) });
@@ -163,6 +165,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
             savedTitle.current = sentTitle;
             savedSubtitle.current = sentSubtitle;
             if (pendingStyle.current === sentStyle) pendingStyle.current = null;
+            if (pendingIcon.current === sentIcon) pendingIcon.current = null;
           }
         } catch { /* The page may have closed before the request could finish. */ }
         finally { release?.(); }
@@ -187,6 +190,12 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   async function changeStyle(next: PageStyle) {
     setStyle(next); pendingStyle.current = next;
     await flush();
+  }
+  /** Held like a style change, so one picked just before leaving goes with the exit save. */
+  async function changeIcon(next: string | null) {
+    setIcon(next); pendingIcon.current = { value: next };
+    await flush();
+    router.refresh();
   }
   async function setProtection(on: boolean) {
     await flush();
@@ -239,6 +248,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       case "delete": setDeleteTarget(target); return;
     }
   }
+  // The "Projects" item of the menu appears only when a linked project can be read; asked again after the card closes.
+  const [projectsOpen, setProjectsOpen] = useState(false), hasProjects = useHasLinkedProjects(tenantId, doc.id, projectsOpen);
   const [renameTarget, setRenameTarget] = useState<(typeof pages)[number] | null>(null), [deleteTarget, setDeleteTarget] = useState<(typeof pages)[number] | null>(null);
   const deleting = deleteTarget ?? pages.find((p) => p.id === page.id)!;
   const deleteCount = subtreeIds(pages, deleting.id).length;
@@ -251,6 +262,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     const current = pages.find((p) => p.id === page.id)!;
     switch (action) {
       case "renameDoc": setDialog("renameDoc"); return;
+      case "projects": setProjectsOpen(true); return;
       case "copyDocLink": case "copyPageLink": { const ok = await copyText(`${origin}${action === "copyDocLink" ? docHref(tenantId, doc.id) : pageHref(page.id)}`); if (ok) notify.success(t("linkCopied")); else notify.error(t("linkNotCopied")); return; }
       case "favorite": { const next = !favorite; setFavorite(next); setFavoritePlacement(next ? "top" : null); const r = await call(next ? "PUT" : "DELETE", "/favorite", next ? { placement: "top" } : undefined); if (!r.ok) { setFavorite(!next); setFavoritePlacement(doc.favoritePlacement); } else router.refresh(); return; }
       case "favoriteTop": case "favoriteSidebar": { const to = action === "favoriteTop" ? "top" : "sidebar"; setFavorite(true); setFavoritePlacement(to); const r = await call("PUT", "/favorite", { placement: to }); if (!r.ok) { setFavorite(doc.favorite); setFavoritePlacement(doc.favoritePlacement); } else router.refresh(); return; }
@@ -341,7 +353,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     {wiki && <Badge variant="secondary" className="gap-1"><BadgeCheck className="size-3" aria-hidden="true" />{t("wiki")}</Badge>}
     {doc.archivedAt && <Badge variant="secondary">{t("statusArchived")}</Badge>}
   </>;
-  const menu = (variant: "popover" | "drawer") => <DocMenu variant={variant} tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={rights.write && !pageOnly} canManage={rights.manage} favorite={favorite} favoritePlacement={favoritePlacement} archived={Boolean(doc.archivedAt)} wiki={wiki} docProtected={allProtected} pageProtected={locked} publicOffered={false} blogOffered={blogOffered && !pageOnly} onAction={(a) => void menuAction(a)} onShare={(a, sc) => void shareAction(a, sc)} />;
+  const menu = (variant: "popover" | "drawer") => <DocMenu variant={variant} tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={rights.write && !pageOnly} canManage={rights.manage} favorite={favorite} favoritePlacement={favoritePlacement} archived={Boolean(doc.archivedAt)} wiki={wiki} docProtected={allProtected} pageProtected={locked} publicOffered={false} blogOffered={blogOffered && !pageOnly} hasProjects={hasProjects} onAction={(a) => void menuAction(a)} onShare={(a, sc) => void shareAction(a, sc)} />;
   const trailing = <div className="ml-auto flex shrink-0 items-center gap-1">
     {rights.write && <span role="status" aria-live="polite" data-save-state={save} className={cn("px-2 text-sm", save === "error" || save === "conflict" ? "text-destructive" : "text-muted-foreground")}>{saveLabel}</span>}
     {!pageOnly && <Button type="button" variant="ghost" className="min-h-11 gap-1 px-2 lg:min-h-9" onClick={() => setDialog("share")}><UserRound aria-hidden="true" />{t("share")}</Button>}
@@ -379,8 +391,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
           <div className="flex items-start gap-3">
             {resolved.header.icon && (editable
               ? <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" className="size-12 shrink-0 text-3xl max-lg:hidden" aria-label={t("pageIcon")}>{icon ?? <FileText className="size-7 text-muted-foreground" aria-hidden="true" />}</Button></PopoverTrigger>
-                <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={async () => { setIcon(e); await serialize(() => patch({ icon: e })); router.refresh(); }}>{e}</button>)}</div>
-                  {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={async () => { setIcon(null); await serialize(() => patch({ icon: null })); router.refresh(); }}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
+                <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={() => void changeIcon(e)}>{e}</button>)}</div>
+                  {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={() => void changeIcon(null)}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
               : icon ? <span className="text-3xl max-lg:hidden" aria-hidden="true">{icon}</span> : null)}
             <textarea ref={titleField} rows={1} aria-label={t("pageTitleField")} placeholder={t("untitled")} value={title} maxLength={200} readOnly={!editable} data-docs-title
               className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-3xl font-bold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0 sm:text-4xl"
@@ -427,6 +439,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     <ShareDialog origin={origin} open={dialog === "share"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} docTitle={doc.title} protectedDoc={allProtected} onProtect={() => void menuAction("protectDoc")} onChanged={() => router.refresh()} />
     <FilePicker open={dialog === "attach"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("attachFile")} onPick={async (f) => { const r = await call("POST", "/attachments", { fileId: f.id }); if (!r.ok) return r.error; void loadAttachments(); }} />
     <FilePicker open={dialog === "cover"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("chooseCover")} imagesOnly onPick={async (f) => { await changeStyle({ ...style, coverFileId: f.id, header: { ...style.header, cover: true } }); }} />
+    <DocProjectsSheet tenantId={tenantId} docId={doc.id} open={projectsOpen} onOpenChange={setProjectsOpen} />
     <PageShareDialog open={dialog === "sharePage"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} />
     <InsertDialog mode={insertMode} onClose={() => setInsertMode(null)} onInsert={(mode, v) => {
       if (mode === "markdown") surface.current?.insertContent(v.blocks);

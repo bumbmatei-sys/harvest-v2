@@ -93,18 +93,44 @@ export function readMinistryDetails(db: Database, user: string, tenant: string) 
     // The JSONB mapper can parse numeric phone strings a second time. Keep the driver's decoded value.
     const rows = await tx.select({ field: ministryProfileFields.field, visibility: ministryProfileFields.visibility,
       value: sql<unknown>`${ministryProfileFields.value}` }).from(ministryProfileFields).where(eq(ministryProfileFields.tenantId, id));
+    // Which of the facts returned here are not on the public page, so the page editor can say so.
+    const hidden: string[] = [], publicContacts: { email?: unknown; phone?: unknown } = {};
     for (const { field, value, visibility } of rows) {
       if (role !== "owner" && visibility !== "public") continue;
+      // Anyone but the owner may not edit the contacts, but the public ones are on the page, so the preview shows them.
+      if (role !== "owner" && (field === "email" || field === "phone")) publicContacts[field] = value;
+      if (visibility !== "public" && field !== "email" && field !== "phone") hidden.push(field);
       if (field === "email" || field === "phone") {
         if (role === "owner") details[field] = { value, showOnPublicPage: visibility === "public" };
       } else if (field === "tradition") details.denomination = denominations.find(item => item === value) ?? "Other";
       else if (["description", "website", "serviceTimes"].includes(field)) details[field] = value;
     }
-    details.locations = (await profileLocations(tx, id)).filter(row => role === "owner" || row.visibility === "public")
-      .map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary, latitude, longitude }) =>
-        ({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary, latitude, longitude }));
-    return { version: profile?.version ?? 0, published: profile?.published ?? false, details, canEditContacts: role === "owner" };
+    const places = (await profileLocations(tx, id)).filter(row => role === "owner" || row.visibility === "public");
+    hidden.push(...places.filter(row => row.visibility !== "public").map(row => `location:${row.id}`));
+    details.locations = places
+      .map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, services, primary, latitude, longitude }) =>
+        ({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, services, primary, latitude, longitude }));
+    return { version: profile?.version ?? 0, published: profile?.published ?? false, details, hidden, publicContacts, canEditContacts: role === "owner" };
   });
+}
+
+const publicContact = (contact: unknown) => { const item = contact as { value?: string; showOnPublicPage?: boolean } | undefined; return item?.showOnPublicPage ? item.value : undefined; };
+/** What the editor's preview may show: the public facts, except that a published page whose ministry profile is unpublished shows none. */
+export function previewFacts(read: { details: Record<string, unknown>; hidden: string[]; published: boolean; publicContacts?: { email?: unknown; phone?: unknown } }, pageStatus: "draft" | "published") {
+  return pageStatus === "published" && !read.published ? null : publicFacts(read);
+}
+/** The part of a details read that is on the public page. */
+export function publicFacts({ details, hidden, publicContacts }: { details: Record<string, unknown>; hidden: string[]; publicContacts?: { email?: unknown; phone?: unknown } }) {
+  const shown = (field: string, value: unknown) => hidden.includes(field) ? undefined : value;
+  const places = (details.locations ?? []) as { id: string; name: string; serviceTimes: string[] }[];
+  return { description: shown("description", details.description), denomination: shown("tradition", details.denomination), serviceTimes: shown("serviceTimes", details.serviceTimes),
+    locations: places.filter((place) => !hidden.includes(`location:${place.id}`)).map((place) => {
+      const shownPlace: Record<string, unknown> = { ...place };
+      // The public page carries no id and no map pin, so the preview has none either.
+      for (const key of ["id", "latitude", "longitude"]) delete shownPlace[key];
+      return shownPlace;
+    }),
+    website: shown("website", details.website), email: publicContact(details.email) ?? publicContacts?.email, phone: publicContact(details.phone) ?? publicContacts?.phone };
 }
 
 /** Only the ministry's logo address (for the phone header's mark), read as this member; null when there is none or they may not read the profile. */

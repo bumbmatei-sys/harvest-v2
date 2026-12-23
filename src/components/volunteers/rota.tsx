@@ -2,7 +2,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowLeftRight, CalendarCheck, CalendarDays, Eye, MoreHorizontal, Pencil, Search, UserPlus, UserX, Undo2 } from "lucide-react";
+import { CalendarCheck, CalendarDays, Eye, MoreHorizontal, Pencil, Search, UserPlus, UserX, Undo2 } from "lucide-react";
 import { wallClock, type CalendarEvent } from "@/lib/event-view";
 import { dayDate, memberActions, myShift, type RosterSlot } from "@/lib/volunteer-roster-ui";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -15,13 +15,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { PersonAvatars, shiftPeople } from "./people";
 import { ShiftSheet } from "./shift-sheet";
 import { AssignDialog } from "./assign-dialog";
-import { SwapDialog } from "./swap-dialog";
 import type { RosterContext } from "./volunteers-screen";
 
-export type ShiftCommand = "view" | "edit" | "assign" | "signup" | "decline" | "swap" | "withdraw" | "accept" | "refuse";
+export type ShiftCommand = "view" | "edit" | "assign" | "decline" | "withdraw";
 
 /**
- * The rota: the viewer's own shifts first (with Can't serve, Ask for a swap, and a swap waiting for their answer), then every shift of the week under a
+ * The rota: the viewer's own shifts first (with Can't serve), then every shift of the week under a
  * heading per day. From 1024px a Week toggle shows the same shifts on the week grid. A shift opens its detail (full screen on a phone).
  */
 export function RotaView({ context, days, view, from, filtered, onClearSearch, onCreate, onEdit }: {
@@ -30,7 +29,7 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
 }) {
   const t = useTranslations("Volunteers"), format = useFormatter();
   const { roster, me, manage, timeZone, act } = context;
-  const [open, setOpen] = useState<string | null>(null), [assigning, setAssigning] = useState<string | null>(null), [swapping, setSwapping] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null), [assigning, setAssigning] = useState<string | null>(null);
   const slots = days.flatMap((group) => group.slots);
   const byId = (id: string | null) => roster.slots.find((slot) => slot.id === id) ?? null;
   const role = (slot: RosterSlot) => roster.roles.find((item) => item.id === slot.roleId)?.name ?? t("noRole");
@@ -42,21 +41,17 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
     if (command === "view") setOpen(slot.id);
     else if (command === "edit") onEdit(slot);
     else if (command === "assign") setAssigning(slot.id);
-    else if (command === "swap") setSwapping(slot.id);
-    else if (command === "signup" || command === "decline") void act({ action: command, slotId: slot.id });
+    else if (command === "decline") void act({ action: command, slotId: slot.id });
     else if (command === "withdraw" && mine.request) void act({ action: "withdraw", requestId: mine.request.id });
-    else if (command === "accept" && mine.toAnswer) void act({ action: "accept_swap", requestId: mine.toAnswer.id });
-    else if (command === "refuse" && mine.toAnswer) void act({ action: "decline_swap", requestId: mine.toAnswer.id });
   };
   const commands = (slot: RosterSlot): ShiftCommand[] => {
     const can = memberActions(roster, slot, me);
     return [
       ...(manage ? ["edit", "assign"] as const : []),
-      ...(can.signup ? ["signup"] as const : []), ...(can.decline ? ["decline"] as const : []), ...(can.swap ? ["swap"] as const : []),
-      ...(can.withdraw ? ["withdraw"] as const : []), ...(can.answer ? ["accept", "refuse"] as const : []),
+      ...(can.decline ? ["decline"] as const : []), ...(can.withdraw ? ["withdraw"] as const : []),
     ];
   };
-  const icon = { view: Eye, edit: Pencil, assign: UserPlus, signup: CalendarCheck, decline: UserX, swap: ArrowLeftRight, withdraw: Undo2, accept: CalendarCheck, refuse: UserX } as const;
+  const icon = { view: Eye, edit: Pencil, assign: UserPlus, decline: UserX, withdraw: Undo2 } as const;
   const label = (command: ShiftCommand) => command === "view" ? t("shift.view") : t(`shift.${command}`);
 
   const columns: DataTableColumn[] = [
@@ -73,9 +68,8 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
         shift: <div className="flex min-w-0 flex-col" data-shift-row={slot.title}>
           <button type="button" className="truncate text-start font-medium underline-offset-4 outline-none hover:underline focus-visible:underline max-md:min-h-11" onClick={() => setOpen(slot.id)}>{slot.title}</button>
           <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground"><span className="truncate">{role(slot)}</span>
-            {slot.open && <Badge variant="outline" className="h-5 px-1.5 text-xs">{t("open")}</Badge>}
             {mine.assignment && <Badge variant="secondary" className="h-5 px-1.5 text-xs">{t("you")}</Badge>}
-            {mine.request && <Badge variant="outline" className="h-5 px-1.5 text-xs">{t(mine.request.kind === "swap" ? "shift.pendingSwap" : "shift.pendingDecline")}</Badge>}</span>
+            {mine.request && <Badge variant="outline" className="h-5 px-1.5 text-xs">{t("shift.pendingDecline")}</Badge>}</span>
         </div>,
         time: <span className="whitespace-nowrap text-muted-foreground tabular-nums">{time(slot)}</span>,
         people: <div className="flex items-center justify-end gap-2.5 max-md:justify-start">
@@ -97,8 +91,8 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
   });
   const groups = days.map((group) => ({ id: group.day, label: dayLabel(group.day), count: group.slots.length }));
 
-  // My shifts (dashboard-dropdown2 rows, approved 2026-12-03): the viewer's places this week and swaps they were asked to take.
-  const mineRows = roster.slots.filter((slot) => { const mine = myShift(roster, slot.id, me); return mine.assignment || mine.toAnswer; })
+  // My shifts (dashboard-dropdown2 rows, approved 2026-12-03): the viewer's places this week.
+  const mineRows = roster.slots.filter((slot) => myShift(roster, slot.id, me).assignment)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const events: CalendarEvent[] = useMemo(() => slots.map((slot) => ({ id: slot.id, title: slot.title, start: wallClock(slot.startsAt, timeZone), end: wallClock(slot.endsAt, timeZone), status: "published", ended: false })), [slots, timeZone]);
 
@@ -112,24 +106,16 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
       <Card className="gap-0 overflow-hidden py-0"><ul className="divide-y">
         {mineRows.map((slot) => {
           const mine = myShift(roster, slot.id, me), can = memberActions(roster, slot, me);
-          const asker = mine.toAnswer ? context.names.users[mine.toAnswer.userId] ?? t("volunteer") : null;
           return <li key={slot.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3" data-my-shift={slot.title}>
             <CalendarCheck aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
             <button type="button" className="min-w-0 flex-1 space-y-1 text-start outline-none focus-visible:underline" onClick={() => setOpen(slot.id)}>
               <p className="truncate text-sm font-medium leading-snug">{slot.title}</p>
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="truncate">{dayLabel(slot.serviceDate)}</span><span aria-hidden className="size-1 shrink-0 rounded-full bg-border" /><span className="shrink-0 tabular-nums">{time(slot)}</span></p>
-              {asker && <p className="truncate text-xs text-muted-foreground">{t("mine.askedYou", { name: asker })}</p>}
-              {mine.request && <p className="truncate text-xs text-muted-foreground">{t(mine.request.kind === "swap" ? "shift.pendingSwap" : "shift.pendingDecline")}</p>}
+              {mine.request && <p className="truncate text-xs text-muted-foreground">{t("shift.pendingDecline")}</p>}
             </button>
             <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:justify-end">
-              {can.answer ? <>
-                <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => run("refuse", slot)}>{t("shift.refuse")}</Button>
-                <Button size="sm" className="max-lg:min-h-11" onClick={() => run("accept", slot)}>{t("shift.accept")}</Button>
-              </> : can.withdraw ? <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => run("withdraw", slot)}>{t("shift.withdraw")}</Button>
-                : <>
-                  <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => run("decline", slot)}>{t("shift.decline")}</Button>
-                  <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => run("swap", slot)}>{t("shift.swap")}</Button>
-                </>}
+              {can.withdraw ? <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => run("withdraw", slot)}>{t("shift.withdraw")}</Button>
+                : <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => run("decline", slot)}>{t("shift.decline")}</Button>}
             </div>
           </li>;
         })}
@@ -145,12 +131,12 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
       </div>
     </div>}
     <div className={view === "week" && slots.length > 0 ? "lg:hidden" : undefined} data-rota-list="">
-      <DataTable label={t("listLabel")} columns={columns} rows={rows} groups={groups} empty={empty} />
+      {/* An empty week is the empty card alone, not one inside the table's. */}
+      <DataTable label={t("listLabel")} columns={columns} rows={rows} groups={groups} empty={empty} bordered={rows.length > 0} />
     </div>
 
     <ShiftSheet context={context} slot={byId(open)} role={byId(open) ? role(byId(open)!) : ""} when={byId(open) ? `${dayLabel(byId(open)!.serviceDate)}, ${time(byId(open)!)}` : ""}
       commands={byId(open) ? commands(byId(open)!) : []} label={label} onCommand={(command) => { const slot = byId(open); if (slot) run(command, slot); }} onClose={() => setOpen(null)} />
     {manage && <AssignDialog context={context} slot={byId(assigning)} onClose={() => setAssigning(null)} />}
-    <SwapDialog context={context} slot={byId(swapping)} onClose={() => setSwapping(null)} />
   </div>;
 }

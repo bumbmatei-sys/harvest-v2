@@ -182,8 +182,12 @@ describe("new block types (rework PR 2)", () => {
   });
   it("keeps the database's click list and catalog rule in step", () => {
     const sql = readFileSync("drizzle/0140_bio_blocks.sql", "utf8");
-    const listed = sql.match(/b->>'type' IN \(([^)]*)\)\n\s*AND \(b->>'type' <> 'live'/)![1].match(/'([^']+)'/g)!.map((w) => w.slice(1, -1));
-    expect(listed.sort()).toEqual([...bioClickTypes].sort());
+    const made = sql.match(/b->>'type' IN \(([^)]*)\)\n\s*AND \(b->>'type' <> 'live'/)![1];
+    // 0286 rewrites that list in place; its new text is the one in force.
+    const rewritten = readFileSync("drizzle/0286_public_addresses.sql", "utf8").match(/EXECUTE replace\(definition, listed, \$c\$(.*)\$c\$\);/)![1];
+    expect(rewritten.startsWith("'contact','location','live'")).toBe(true);
+    const listed = `${made},${rewritten}`.match(/'([^']+)'/g)!.map((w) => w.slice(1, -1));
+    expect([...new Set(listed)].sort()).toEqual([...bioClickTypes].sort());
     expect(sql).toMatch(/c\.state = 'published' AND c\.visibility <> 'hidden'/);
     expect(sql).toMatch(/'app\.catalog_slug','app\.catalog_tenant'\]/);
   });

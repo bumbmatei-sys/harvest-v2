@@ -91,10 +91,6 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-org { display: grid; place-items: center; flex-shrink: 0; overflow: hidden; border-radius: 14px; background: var(--st-org-tile); color: var(--st-org-fg); }
 .st-org img { width: 100%; height: 100%; object-fit: cover; }
 .st-org svg { width: 52%; height: 52%; }
-.st-item [data-slot="switch"] { width: 42px; height: 25px; padding: 0; border: 0; border-radius: 30px; background: var(--st-switch); }
-.st-item [data-slot="switch"][data-state="checked"] { background: var(--st-accent); }
-.st-item [data-slot="switch-thumb"] { width: 19px; height: 19px; border-radius: 50%; background: var(--st-thumb); transform: none; translate: 3px 0; transition: translate 0.2s; }
-.st-item [data-slot="switch"][data-state="checked"] [data-slot="switch-thumb"] { translate: 20px 0; }
 .st-linkbox { display: flex; align-items: center; gap: 8px; margin: 4px 13px 13px; padding: 12px; border: 1px solid var(--st-line); border-radius: 10px; background: var(--st-bg); }
 .st-linkbox span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .st-banner { height: 138px; margin-bottom: 10px; overflow: hidden; border-radius: 14px; background: linear-gradient(125deg, var(--st-tile), var(--st-card) 55%, var(--st-hover)); }
@@ -107,5 +103,15 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-card > .st-pad::before { left: 15px; }
 .st-footer { padding: 4px 15px 15px; }
 .st-footer .st-linkbox { margin: 0; }
-/* The role chips on the Members list: the reference's filled active chip (text colour on, inverse text). */
-.st-root [data-chip][aria-pressed="true"], .st-root [data-chip][aria-pressed="true"]:hover { border-color: var(--st-text); background: var(--st-text); color: var(--st-bg); }
+.st-item.st-tight { gap: 8px; padding-right: 9px; }
+.st-item.st-tight .st-grow { flex: 1 0 auto; }
+.st-field [data-slot="native-select-wrapper"] { width: 100%; }
+/* The church profile's cards hold mostly fields and switches: every divider starts where the text does. */
+.st-flush .st-card > * { position: relative; }
+.st-flush .st-card > * + *::before { left: 15px; }
+/* The phone's header band (globals.css, `phone-header-curve`): it lies over the screen's top corners, reaches up through the safe area, and the screen starts just under it. */
+.st-header.phone-header-curve { position: relative; z-index: 10; }
+@media (width < 1024px) {
+  :root[data-phone-curve] .st-header.phone-header-curve::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: env(safe-area-inset-top); background: var(--hv-header); }
+  :root[data-phone-curve] .st-header.phone-header-curve + * { padding-top: 12px; }
+}

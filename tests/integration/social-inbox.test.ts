@@ -86,6 +86,22 @@ beforeAll(async () => {
 afterEach(() => expect(network).not.toHaveBeenCalled());
 afterAll(async () => { network?.mockRestore(); useKeyProvider(null); await f?.close(); });
 
+it("a caller that stops waiting ends the provider read, and nothing is written", async () => {
+  const rows = async () => Number((await f.db.execute(sql`select count(*) as n from social_inbox_scan_items`)).rows[0].n);
+  const before = await rows(), signals: AbortSignal[] = [];
+  const slow = vi.spyOn(provider, "listInbox").mockImplementation((_credential, request: InboxListQuery) => {
+    if (request.signal) signals.push(request.signal);
+    return new Promise(() => {});
+  });
+  const started = Date.now();
+  await expect(listInbox(f.db, people.owner, people.tenant, {}, deps, AbortSignal.timeout(100))).rejects.toThrow();
+  expect(Date.now() - started).toBeLessThan(2_000);
+  expect(signals.length).toBeGreaterThan(0);
+  expect(signals.every((signal) => signal.aborted)).toBe(true);
+  expect(await rows()).toBe(before);
+  slow.mockRestore();
+});
+
 it("reports the Publish inventory, isolates account and kind identity, and keeps unverified connections explicit", async () => {
   const first = await list({ account: accounts("facebook") });
   expect(first.items.map(item => item.kind).sort()).toEqual(["comment", "dm"]);

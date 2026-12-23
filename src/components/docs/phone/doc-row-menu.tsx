@@ -17,7 +17,7 @@ export function DocRowMenu({ label, title, actions }: { label: string; title: st
   const phone = useIsMobile(), [open, setOpen] = useState(false);
   const trigger = <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-8" aria-label={label} onClick={phone ? () => setOpen(true) : undefined}><MoreHorizontal aria-hidden="true" /></Button>;
   if (phone) return <>{trigger}
-    <PhoneDrawer open={open} onOpenChange={setOpen} title={title} data-doc-row-menu="">
+    <PhoneDrawer fit open={open} onOpenChange={setOpen} title={title} data-doc-row-menu="">
       <div className="flex flex-col p-3 pt-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {actions.map(({ id, icon: Icon, label: text, onSelect, danger, separated }) => <div key={id} className={cn(separated && "mt-1 border-t pt-1")}>
           <button type="button" className={cn(itemClass, danger && "text-destructive")} onClick={() => { setOpen(false); onSelect(); }}><Icon className={cn("size-4", !danger && "text-muted-foreground")} aria-hidden="true" />{text}</button>

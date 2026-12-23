@@ -84,7 +84,7 @@ afterAll(async () => { await f?.close(); vi.unstubAllEnvs(); });
 
 it("exports every section of the caller's own data", async () => {
   await f.admin.query("insert into user_profiles (user_id, bio, time_zone) values ($1, 'My private bio', 'Europe/Paris')", [me]);
-  const pinnedReminder = await writeReminder(f.db, me, { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24", dueTime: "09:30" });
+  const pinnedReminder = await writeReminder(f.db, me, { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24", dueTime: "09:30", location: "Synthetic hall" });
   await addPersonalPin(f.db, me, { itemType: "reminder", itemId: pinnedReminder.id });
   const folder = await writeNote(f.db, me, { action: "folder", name: "Synthetic journal" });
   await writePrayer(f.db, me, { action: "create", title: "Synthetic prayer" });
@@ -111,7 +111,7 @@ it("exports every section of the caller's own data", async () => {
   expect(rows(data, "courseNotes")).toEqual([expect.objectContaining({ lesson: "Lesson one", note: "My private synthetic note" })]);
   expect(rows(data, "personalNotes")).toMatchObject([{ body: "Synthetic draft" }]);
   expect(rows(data, "personalPins")).toEqual([{ id: expect.any(String), item_type: "reminder", item_id: pinnedReminder.id, created_at: expect.any(String) }]);
-  expect(rows(data, "personalReminders")).toMatchObject([{ title: "Synthetic reminder", due_on: "2026-12-24", due_time: "09:30" }]);
+  expect(rows(data, "personalReminders")).toMatchObject([{ title: "Synthetic reminder", due_on: "2026-12-24", due_time: "09:30", location: "Synthetic hall" }]);
   expect(rows(data, "noteFolders")).toMatchObject([{ name: "Synthetic journal" }]);
   expect(rows(data, "personalPrayers")).toMatchObject([{ title: "Synthetic prayer" }]);
   await writeNote(f.db, me, { action: "deleteFolder", id: folder.id });

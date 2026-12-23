@@ -7,7 +7,6 @@ CREATE TABLE public.restore_journal (
   kind text NOT NULL CONSTRAINT restore_journal_kind CHECK (kind IN ('contact_erased','contact_merged','account_deleted','consent_withdrawn',
     'connect_response_erased','connect_response_withdrawn','referral_withdrawn','referral_erased','contact_restricted','newsletter_list_unsubscribed',
     'newsletter_blocked','community_email_blocked','community_email_off','ministry_member_removed','community_member_removed','community_member_banned',
-    -- Written by the invitations-to-serve migration (0289) once its tables exist.
     'serving_ended','invite_blocked')
     -- A person deleting their own item: registered one line at a time with restore_journal_own().
     OR kind ~ '^own_[a-z_]+_deleted$'),
@@ -81,6 +80,8 @@ BEGIN
   WHEN 'ministry_member_removed' THEN PERFORM public.restore_journal_add(kind, OLD.tenant_id, NULL, OLD.user_id);
   WHEN 'community_member_removed' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.community_id::text, NEW.user_id);
   WHEN 'community_member_banned' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.community_id::text, NEW.user_id);
+  WHEN 'invite_blocked' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NULL, NEW.account_id);
+  WHEN 'serving_ended' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NULL, NEW.id::text);
   WHEN 'own_message_deleted' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.community_id::text, NEW.id::text);
   ELSE
     -- A row registered with restore_journal_own(): the person's column and the row's own key column.
@@ -92,6 +93,12 @@ END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.restore_journal_trigger() FROM PUBLIC, harvest_app;--> statement-breakpoint
 CREATE TRIGGER restore_journal AFTER UPDATE OF erased_at ON public.contacts FOR EACH ROW
   WHEN (OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL) EXECUTE FUNCTION public.restore_journal_trigger('contact_erased');--> statement-breakpoint
+CREATE TRIGGER restore_journal AFTER INSERT ON public.volunteer_invite_blocks FOR EACH ROW EXECUTE FUNCTION public.restore_journal_trigger('invite_blocked');--> statement-breakpoint
+-- A stop: an end date that is past (today counts, a ministry may be a day ahead) or before the start. A planned later end is not a removal yet.
+CREATE TRIGGER restore_journal AFTER UPDATE OF end_date ON public.volunteers FOR EACH ROW
+  WHEN (NEW.end_date IS DISTINCT FROM OLD.end_date AND NEW.end_date IS NOT NULL
+    AND (NEW.end_date <= (now() AT TIME ZONE 'UTC')::date OR NEW.end_date < NEW.start_date))
+  EXECUTE FUNCTION public.restore_journal_trigger('serving_ended');--> statement-breakpoint
 CREATE TRIGGER restore_journal AFTER INSERT ON public.account_deletions FOR EACH ROW EXECUTE FUNCTION public.restore_journal_trigger('account_deleted');--> statement-breakpoint
 CREATE TRIGGER restore_journal AFTER INSERT ON public.contact_consents FOR EACH ROW
   WHEN (NEW.status = 'withdrawn' AND NEW.redacted_at IS NULL) EXECUTE FUNCTION public.restore_journal_trigger('consent_withdrawn');--> statement-breakpoint

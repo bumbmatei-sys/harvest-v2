@@ -72,3 +72,7 @@ Prayer-request data is a new sensitive category in scope of HC-DEC3 (erasure/tom
 ## HC-18 church-to-church referrals (10 December 2026)
 
 The founder's workflow decisions are recorded in [the 5 December decision record](2026-12-05-founder-decisions.md#hc-18-referrals-between-churches). The server uses a synthetic-only flag for a disposable local database. Final copy, privacy review, managed key custody, restoration controls and production activation remain pending. The [HC-18 privacy register](hc-18-referrals-privacy.md) describes the processing and the activation decisions.
+
+## Invite to serve (22 December 2026)
+
+A leader's invitation holds the invited address while it is pending. Nothing is sent: invitation delivery is off and only a test mailbox receives the link. **BLOCKING before live delivery:** (1) the daily clean-up of expired invitations (`serving_invitations` retention rule) must be running (`RETENTION_JOBS_ENABLED`), and (2) the mail path must honour the existing suppression list as well as "don't invite me again". This approves no sending.

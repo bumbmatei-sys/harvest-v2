@@ -47,7 +47,7 @@ All approved by the founder on 22 December 2026 ([pack §4a](../../decisions/hc-
 **Automatic-DM opt-outs: nothing to record yet, and a gap.** A STOP reply is matched and that one job skipped; nothing lasting is stored. It must be stored before automatic DMs are switched on (a blocking item in the activation register), and then adds a kind here.
 
 Invitations to serve (0289, agreed with its builder; its migration calls `restore_journal_add`):
-- `serving_ended` (the serving record in `subject_id`): an end date set in the past. Replay sets it again if the record is back and still open.
+- `serving_ended` (the serving record in `subject_id`): a stop (an end date of today or earlier, or before the start); a planned later end is not recorded. Replay ends it the day before, if the record is back and still open.
 - `invite_blocked` (account in `subject_id`): "don't invite me again". Replay writes the block again.
 - Pending invitations need no record: replay expires every pending one, always.
 

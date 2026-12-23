@@ -312,8 +312,22 @@ it("reports an act it cannot do as blocked, keeps the mark, and still does the r
   const act = (seq: number, kind: string, subject_id: string, tenant_id: string | null) =>
     ({ seq, kind, tenant_id, scope_id: null, subject_id, into_id: null, purpose: null, channel: null, day: "2026-12-22" });
   batches = [{ epoch: "00000000-0000-0000-0000-000000000001", exportedAt: new Date().toISOString(),
-    rows: [act(900_001, "serving_ended", sourceId, tenant), act(900_002, "account_deleted", owner, null)] }];
+    rows: [act(900_001, "own_later_thing_deleted", sourceId, tenant), act(900_002, "account_deleted", owner, null)] }];
   await mark();
-  expect((await replay()).blocked).toEqual({ "serving_ended:unknown_kind": 1, "account_deleted:sole_owner": 1 });
+  expect((await replay()).blocked).toEqual({ "own_later_thing_deleted:unknown_kind": 1, "account_deleted:sole_owner": 1 });
   expect((await inCopy("select restored_to is not null as marked from restore_epoch"))).toEqual([{ marked: true }]);
+});
+
+it("stops someone from serving again and writes their block on invitations again", async () => {
+  const team = randomUUID(), laterTeam = randomUUID(), record = randomUUID(), planned = randomUUID();
+  await inCopy("insert into volunteer_roles (tenant_id, id, name) values ($1, $2, 'Synthetic team'), ($1, $3, 'Synthetic later team')", [tenant, team, laterTeam]);
+  await inCopy("insert into volunteers (tenant_id, id, role_id, account_id, start_date) values ($1, $2, $3, $4, '2026-01-01')", [tenant, record, team, visitor]);
+  await inCopy("insert into volunteers (tenant_id, id, role_id, account_id, start_date, end_date) values ($1, $2, $3, $4, '2027-06-01', '2027-07-01')", [tenant, planned, laterTeam, visitor]);
+  const act = (seq: number, kind: string, subject_id: string) => ({ seq, kind, tenant_id: tenant, scope_id: null, subject_id, into_id: null, purpose: null, channel: null, day: "2026-12-22" });
+  batches = [{ epoch: "00000000-0000-0000-0000-000000000002", exportedAt: new Date().toISOString(),
+    rows: [act(900_011, "serving_ended", record), act(900_012, "serving_ended", planned), act(900_013, "invite_blocked", visitor)] }];
+  await mark();
+  expect((await replay()).blocked).toEqual({});
+  expect(await inCopy("select end_date::text as end from volunteers where id = any($1) order by start_date", [[record, planned]])).toEqual([{ end: "2026-12-21" }, { end: "2027-05-31" }]);
+  expect(await inCopy("select 1 from volunteer_invite_blocks where tenant_id = $1 and account_id = $2", [tenant, visitor])).toHaveLength(1);
 });

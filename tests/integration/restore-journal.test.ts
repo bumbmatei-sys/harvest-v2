@@ -10,6 +10,7 @@ import { mergeContacts } from "@/server/crm-merge";
 import { setContactRestriction } from "@/server/crm-restrictions";
 import { writeNote } from "@/server/personal-notes";
 import { writePrayer } from "@/server/personal-prayers";
+import { changeVolunteerRoster } from "@/server/volunteer-roster";
 import { createWorkspace, putMember } from "@/server/workspaces";
 import { testDatabase } from "../database";
 
@@ -105,6 +106,20 @@ it("takes a new kind of own item with one line, which replay reads back from the
   for (const kind of ["own_reminder_deleted", "own_note_deleted", "own_message_deleted"]) {
     await expect(f.admin.query(`select public.restore_journal_own('public.personal_pins', '${kind}', 'user_id', 'item_id')`), kind).rejects.toThrow("is already recorded");
   }
+});
+
+it("records a stop from serving and a block on invitations, not a planned later end", async () => {
+  const contact = await person("Synthetic volunteer");
+  const team = (await changeVolunteerRoster(f.db, owner, tenant, { action: "role", name: "Synthetic team" })).id!;
+  const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
+  const record = { action: "volunteer" as const, roleId: team, contactId: contact.id, startDate: "2026-01-01" };
+  const id = (await changeVolunteerRoster(f.db, owner, tenant, record)).id!;
+  await written();
+  await changeVolunteerRoster(f.db, owner, tenant, { ...record, id, endDate: later });
+  expect(await written()).toEqual([]);
+  await changeVolunteerRoster(f.db, owner, tenant, { ...record, id, endDate: today });
+  await f.admin.query("insert into volunteer_invite_blocks (tenant_id, account_id) values ($1, $2)", [tenant, visitor]);
+  expect(await written()).toEqual([row("serving_ended", { tenant_id: tenant, subject_id: id }), row("invite_blocked", { tenant_id: tenant, subject_id: visitor })]);
 });
 
 it("holds no name, address or text, and the application cannot read or write it", async () => {
