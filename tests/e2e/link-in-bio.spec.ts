@@ -97,7 +97,7 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.locator("[data-bio-preview] [data-bio-photo]")).toBeVisible();
   await page.getByRole("radio", { name: "Left" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "left");
-  await page.getByRole("radio", { name: "Centre" }).click();
+  await page.getByRole("radio", { name: "Center" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "center");
   await expect(page.locator("[data-bio-preview]")).toContainText("Sundays at 10:00");
   // Social and website icons: one style for the page.

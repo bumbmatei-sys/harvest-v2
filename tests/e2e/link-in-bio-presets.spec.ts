@@ -42,7 +42,8 @@ test("a pasted address gets https://, a name and an icon by itself", async ({ pa
   await url.fill("instagram.com/openfields");
   await url.blur();
   await expect(url).toHaveValue("https://instagram.com/openfields");
-  await expect(row.getByLabel("Label", { exact: true })).toHaveValue("Instagram");
+  await expect(row.getByLabel("Label", { exact: true })).toHaveValue("");
+  await expect(row.getByLabel("Label", { exact: true })).toHaveAttribute("placeholder", "Instagram");
 });
 
 test("a label the person has tapped is never filled, and every link field adds https://", async ({ page }) => {
@@ -57,10 +58,11 @@ test("a label the person has tapped is never filled, and every link field adds h
   await page.locator("[data-builder-add]").click();
   await page.locator('[data-builder-tile="link"]').click();
   const drawer = page.locator("[data-builder-drawer]"), label = drawer.getByLabel("Label", { exact: true }), url = drawer.getByLabel("Link (https)");
-  await url.fill("example.org");
+  await url.pressSequentially("example.org");
   await label.click();
+  await label.pressSequentially("Watch");
   await expect(url).toHaveValue("https://example.org/");
-  await expect(label).toHaveValue("");
+  await expect(label).toHaveValue("Watch");
   await page.keyboard.press("Escape");
   await page.locator("[data-builder-add]").click();
   await page.locator('[data-builder-tile="event"]').click();
