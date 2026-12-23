@@ -253,7 +253,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
       {(canManage || menu) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
         <PhoneMoreSheet title={t("title")} actions={fundraisingStatuses.map((status) => ({ id: status, label: label(status), icon: statusIcon[status], checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
         {canManage && <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}</div>}
-      <div {...phoneListSlot("chips")}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={menu ? [
+      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={menu ? [
         { id: "all", label: t("chipAll"), active: !statusFilter.length && !recent, onSelect: () => { setStatusFilter([]); setRecent(false); } },
         { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
         // The statuses picked from •••, so they are visible; tapping one clears it.
