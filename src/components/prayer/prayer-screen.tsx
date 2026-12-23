@@ -1,4 +1,5 @@
 "use client";
+import { EarlyTap } from "@/components/early-tap";
 import { QuickField, quickFormClass } from "@/components/quick-create/quick-form";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -72,14 +73,14 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
     <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")} add={{ label: t("newPrayer"), onClick: openNew }}>
       <div className="flex items-center justify-between gap-3 max-lg:sr-only">
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-        <PhoneRoundButton label={t("newPrayer")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+        <EarlyTap><PhoneRoundButton label={t("newPrayer")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></EarlyTap>
       </div>
       {/* Desktop: the search the phone header offers. */}
       <InputGroup className="h-11 max-lg:hidden" data-desktop-search="">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
       </InputGroup>
-      {rows.length === 0 ? <EmptyState illustration="coverPrayerRequest" title={t("empty")} action={<Button type="button" size="responsive" onClick={openNew}>{t("addPrayer")}</Button>} /> : <>
+      {rows.length === 0 ? <EmptyState illustration="coverPrayerRequest" title={t("empty")} action={<EarlyTap><Button type="button" size="responsive" onClick={openNew}>{t("addPrayer")}</Button></EarlyTap>} /> : <>
         <section aria-label={t("todayTitle")} className="rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px] shadow-soft" data-prayer-today>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[17px] font-semibold">{t("todayTitle")}</h2>
@@ -87,7 +88,7 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
           </div>
           <Progress className="mt-3 h-[5px] bg-[var(--hv-line)] [&>*]:bg-[var(--primary)]" value={active.length ? Math.round(100 * done / active.length) : 0} aria-label={t("todayTitle")} />
           <p className="text-muted-foreground mt-3 text-xs">{t("private")}</p>
-          {active.length > 0 && (next ? <Button type="button" className={`mt-3 ${sheetPrimary}`} onClick={() => setOpenId(next.id)}>{t("prayNext")}</Button>
+          {active.length > 0 && (next ? <EarlyTap><Button type="button" className={`mt-3 ${sheetPrimary}`} onClick={() => setOpenId(next.id)}>{t("prayNext")}</Button></EarlyTap>
             : <p className="mt-3 text-sm font-medium" role="status">{t("caughtUp")}</p>)}
         </section>
         <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />

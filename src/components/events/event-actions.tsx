@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { CalendarPlus, Check, Video } from "lucide-react";
+import { EarlyTap } from "@/components/early-tap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -20,7 +21,6 @@ type RsvpResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
  */
 export function EventActions({ tenantId, initial, now, calendarHref, passes = false }: { tenantId: string; initial: EventItem; now: number; calendarHref: string; passes?: boolean }) {
   const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter();
-  // The server draws the answers before anything listens for them: they take no tap until they work (and look no different meanwhile).
   const ready = useHydrated();
   const [event, setEvent] = useState(initial), [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState(""), [stale, setStale] = useState(false), [notice, setNotice] = useState("");
@@ -45,9 +45,14 @@ export function EventActions({ tenantId, initial, now, calendarHref, passes = fa
   }
 
   // Quiet until answered; the chosen answer is filled and ticked. Only claiming a held seat calls for attention before that.
-  const choice = (state: EventState, label: string, primary = false) => <Button type="button" variant={event.rsvp === state || primary ? "default" : "outline"} className="min-h-11 flex-1 disabled:opacity-100 sm:flex-none" disabled={!ready}
-    aria-pressed={event.rsvp === state} aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null && event.rsvp !== state) void respond(state); }}>
-    {busy === state ? <Spinner decorative size="sm" /> : event.rsvp === state && <Check aria-hidden="true" />}{label}</Button>;
+  // An answer can safely happen once, so an early tap is kept. Leaving the waitlist cannot be undone, so it waits visibly instead.
+  const choice = (state: EventState, label: string, primary = false) => {
+    const leaving = event.rsvp === "waitlisted" && state === "not_going";
+    const button = <Button type="button" variant={event.rsvp === state || primary ? "default" : "outline"} className="min-h-11 flex-1 sm:flex-none" disabled={leaving && !ready} aria-busy={(leaving && !ready) || undefined}
+      aria-pressed={event.rsvp === state} aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null && event.rsvp !== state) void respond(state); }}>
+      {busy === state || (leaving && !ready) ? <Spinner decorative size="sm" /> : event.rsvp === state && <Check aria-hidden="true" />}{label}</Button>;
+    return leaving ? button : <EarlyTap key={state}>{button}</EarlyTap>;
+  };
 
   return <div className="space-y-4">
     {phase === "cancelled" && <Alert role="status"><AlertDescription>{t("cancelledNotice")}</AlertDescription></Alert>}

@@ -99,7 +99,8 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
 
   // Activity rows open the prayer or the reminder itself.
   await page.goto("/account/activity");
-  await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Personal");
+  // Activity is a screen of its own on a phone: its name and Back.
+  await expect(page.getByTestId("account-phone-header")).toContainText("Activity");
   await page.locator('[data-activity-row="prayer"] a').click();
   await expect(page.locator("[data-prayer-detail]")).toContainText("Synthetic outreach");
   // Closing it drops it from the address: adding another prayer (which remounts the list) does not reopen it.

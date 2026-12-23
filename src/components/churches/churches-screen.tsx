@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, Church, List, LocateFixed, Search } from "lucide-react";
+import { EarlyTap } from "@/components/early-tap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -261,8 +262,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
     <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11" />
   </InputGroup>;
-  const locateButton = <button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={() => void locate()}>
-    {locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useLocation")}</button>;
+  const locateButton = <EarlyTap><button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={() => void locate()}>
+    {locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useLocation")}</button></EarlyTap>;
   const choices = view === "all" && inArea && <Button type="button" variant="outline" className="min-h-11" onClick={() => void narrow(chosen.current, radius)}>{t("showAll")}</Button>;
   const searchHere = looked && <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} disabled={searching} onClick={() => void searchArea()}>
     {searching ? <Spinner /> : <Search aria-hidden="true" />}{t("searchArea")}</Button>;
@@ -324,8 +325,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
               {onList > 0 && <Badge aria-hidden="true" data-church-filter-count="" className="min-w-5 justify-center rounded-full px-1.5">{onList}</Badge>}</Button>
-            <Button type="button" variant="ghost" size="icon" className={cn("size-11 rounded-full", onMap)} aria-label={t("useLocation")} disabled={locating} onClick={() => void locate()}>
-              {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button>
+            <EarlyTap><Button type="button" variant="ghost" size="icon" className={cn("size-11 rounded-full", onMap)} aria-label={t("useLocation")} disabled={locating} onClick={() => void locate()}>
+              {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button></EarlyTap>
           </div>
           {searchHere && <div className="absolute inset-x-3 top-16 z-10 flex justify-center lg:top-3">{searchHere}</div>}
           {/* A search that matches nothing empties the map: say so, since the list is closed on a phone. */}
