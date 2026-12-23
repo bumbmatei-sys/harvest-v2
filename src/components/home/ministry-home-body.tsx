@@ -21,6 +21,14 @@ export type WorkRow = { id: string; title: string; subtitle: string; end: string
 export type ProjectRow = { id: string; name: string; subtitle: string; percent: number; href: string };
 export type LinkRow = { id: string; title: string; subtitle: string; href: string; kind?: string };
 
+// From 1024px (founder, 22 Dec 2026: desktop gets everything the phone has) the same sections stand in two columns as cards, above the dashboard's
+// charts: counts across, Favorites across, then My work, Active projects, Recent and Pinned, the last one across when it would leave a hole.
+const columns = cn(
+  "lg:grid lg:grid-cols-2 lg:gap-4",
+  "lg:[&>*]:col-span-2 lg:[&>section]:col-span-1 lg:[&>section]:mx-0 lg:[&>section]:rounded-[17px] lg:[&>section]:border lg:[&>section]:bg-card lg:[&>section]:px-4 lg:[&>section]:shadow-soft",
+  "lg:[&>section[data-home-group=favorites]]:col-span-2 lg:[&>section:not([data-home-group=favorites]):last-of-type:nth-of-type(even)]:col-span-2 lg:[&_[data-home-group=favorites]_ul]:flex-wrap",
+);
+
 const quickIcons = { tasks: TaskAddIcon, followUps: PeopleIcon, messages: ConnectIcon, events: CalendarIcon } as const;
 const quickTone: Record<QuickCard["id"], PhoneTone> = { tasks: "violet", followUps: "blue", messages: "green", events: "orange" };
 
@@ -58,8 +66,8 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   const shown = favorites.flatMap((id) => apps.filter((app) => app.id === id));
   const empty = (text: string) => <p className="text-muted-foreground flex min-h-12 items-center text-sm">{text}</p>;
   return (
-    <div data-ministry-home-body className="flex flex-col gap-1.5">
-      <PhoneQuickCards data-home-quick="" className="mb-3" hero attribute="data-home-quick-card"
+    <div data-ministry-home-body className={cn("flex flex-col gap-1.5", columns)}>
+      <PhoneQuickCards data-home-quick="" className="mb-3 lg:mb-0 lg:gap-4" hero attribute="data-home-quick-card"
         cards={quick.map((card) => ({ id: card.id, label: t(`quick.${card.id}`), sub: card.sub, count: card.count, href: card.href, icon: quickIcons[card.id], tone: quickTone[card.id] }))} />
       {draft}
       {attention && <div data-home-attention="" className="mb-2"><HomeLine href={attention.href} title={attention.title} subtitle={attention.subtitle} /></div>}
@@ -103,7 +111,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
       </HomeGroup>}
 
       <PhoneSheet open={customizing} onOpenChange={(value) => { setCustomizing(value); if (!value) setAskClosed(true); }}>
-        <PhoneSheetTrigger asChild><button type="button" data-home-customize className="bg-muted text-foreground mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <PhoneSheetTrigger asChild><button type="button" data-home-customize className="bg-muted text-foreground lg:bg-card mt-3 flex min-h-12 w-full items-center justify-center lg:order-first lg:mt-0 lg:min-h-11 lg:w-auto lg:justify-self-end lg:rounded-full lg:border lg:px-4 lg:text-sm gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <SlidersHorizontal aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
         <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")}>
           <p className="text-muted-foreground mb-3 text-sm">{t("chooseFavorites")}</p>

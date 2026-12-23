@@ -231,6 +231,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
       <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", ...(unified ? { year: "numeric" } : {}), timeZone: home.timeZone })}</p>
     </div>
   </div> });
-  if (homeBody) placed.unshift({ id: "home-body", on: "phone", label: t("pageTitle"), node: homeBody });
+  // Desktop shows the same body above its charts; Recent and the saved draft are in it, so their desktop blocks step aside.
+  if (homeBody) placed = [{ id: "home-body", on: "both", label: t("pageTitle"), node: homeBody }, ...placed.filter((block) => block.id !== "recent" && block.id !== "saved-draft")];
   return <HomeDashboard title={t("pageTitle")} blocks={placed} />;
 }

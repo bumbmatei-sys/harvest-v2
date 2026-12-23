@@ -8,7 +8,7 @@ export type HomeBlock = { id: string; label?: string; labelledBy?: string; on: "
 
 /** Desktop order of each block (the kit's KPI row, then wide charts beside narrow lists); phone order is the order given. */
 const desktopOrder: Record<string, string> = {
-  communities: "lg:order-1", kpis: "lg:order-2", people: "lg:order-3", tasks: "lg:order-4", giving: "lg:order-5", events: "lg:order-6",
+  "home-body": "lg:order-1", communities: "lg:order-1", kpis: "lg:order-2", people: "lg:order-3", tasks: "lg:order-4", giving: "lg:order-5", events: "lg:order-6",
   community: "lg:order-7", notifications: "lg:order-8", recent: "lg:order-9", empty: "lg:order-10",
 };
 const spans = { 1: "lg:col-span-1", 2: "lg:col-span-2", 3: "lg:col-span-3" } as const;
