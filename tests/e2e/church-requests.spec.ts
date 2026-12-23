@@ -87,7 +87,7 @@ for (const scheme of ["light", "dark"] as const) {
       // On a phone the list is in the drawer over the map.
       const openList = person.getByRole("button", { name: "List", exact: true });
       if (await openList.isVisible()) await openList.click();
-      await person.getByRole("button", { name: "Requests", exact: true }).filter({ visible: true }).click();
+      await person.getByRole("link", { name: "Requests", exact: true }).filter({ visible: true }).click();
       const mine = person.locator("[data-my-requests]").filter({ visible: true });
       await expect(mine).toContainText("Yes, at ten.");
       await expect(mine).toContainText(church);

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, Church, List, LocateFixed, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,12 +15,13 @@ import { ResponsivePanel } from "@/components/responsive-panel";
 import { request } from "@/hooks/use-request";
 import type { FollowedMinistry } from "@/server/follows";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ChipRow, chipClass } from "@/components/discover/discover-chips";
 import { useMyRequests } from "@/components/inquiries/my-requests";
 import { RequestCard } from "@/components/inquiries/request-card";
 import { EmptyState } from "@/components/empty-state";
-import { useMapStyle } from "@/components/map/use-map-style";
+import { streetsConfigured, useMapStyle } from "@/components/map/use-map-style";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -111,7 +112,9 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
 export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
   const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
   const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
-  const [filter, setFilter] = useState<"all" | "following" | "requests">("all"), [text, setText] = useState("");
+  // The chosen chip is the address (`?show=`), so the chips are links that work before the page's scripts have loaded.
+  const shownAs = useSearchParams().get("show"), filter = shownAs === "following" || shownAs === "requests" ? shownAs : "all";
+  const [text, setText] = useState("");
   const [listOpen, setListOpen] = useState(false), [failed, setFailed] = useState(false);
   const [position, setPosition] = useState<Position | null>(null), [close, setClose] = useState<Nearby[]>([]);
   const [locating, setLocating] = useState(false), [problem, setProblem] = useState(false);
@@ -125,7 +128,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const good = useRef<{ next: Narrowed; within: number | null; matched: Found | null; area: Found | null }>({ next: {}, within: null, matched: null, area: null });
   const [placed, setPlaced] = useState<{ name: string; points: Spot[] } | null>(null);
   const style = useMapStyle();
-  const map = !!style && hasStreets(style) && !failed;
+  // The map's frame is drawn from the server on: a list that turned into a map once the scripts loaded moved the chips under a tap.
+  const map = streetsConfigured && !failed && (!style || hasStreets(style));
 
   const wanted = text.trim().toLocaleLowerCase();
   // Typing waits a moment; then the map moves to what was found. Searching an area takes that back, so the map stays where it was put.
@@ -201,7 +205,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     setSearching(false);
     if (!found) { notify.error(t("areaFailed")); return; }
     good.current = { ...good.current, within: null, area: found };
-    setInArea(found); setLooked(null); setFilter("all");
+    setInArea(found); setLooked(null);
+    if (filter !== "all") router.replace("/account/churches", { scroll: false });
     // The list is a drawer on a phone; beside the map it is already in view.
     setListOpen(window.matchMedia("(max-width: 1023px)").matches);
   }
@@ -245,7 +250,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     else if (fromList.current) setListOpen(true);
     setFiltering(open);
   }
-  const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, onSelect: () => setFilter(id) }));
+  const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, href: id === "all" ? "/account/churches" : `/account/churches?show=${id}` }));
   const filterChip = { id: "filters", label: narrowedBy ? t("filtersActive", { count: narrowedBy }) : t("filters"), active: narrowedBy > 0, opener: true, onSelect: () => filtersOpen(true) };
   const search = (className: string) => <InputGroup className={cn("h-11 rounded-[12px]", className)}>
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
@@ -309,7 +314,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
           {further}
         </div>
         {map && <div className={cn("relative min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]", switcher ? "h-[calc(100dvh-18.5rem)]" : "h-[calc(100dvh-15rem)]")} data-church-map-all="">
-          <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} />
+          {!style ? <Skeleton className="absolute inset-0" /> : <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} />}
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
               {onList > 0 && <Badge aria-hidden="true" data-church-filter-count="" className="min-w-5 justify-center rounded-full px-1.5">{onList}</Badge>}</Button>
