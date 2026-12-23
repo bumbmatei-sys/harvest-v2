@@ -109,15 +109,17 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       navigator.geolocation.getCurrentPosition = (_ok, refused) => refused!({ code: 1 } as GeolocationPositionError);
     });
     await distanceChip.click();
-    await expect(menu.getByRole("menuitemradio")).toHaveCount(4);
-    await expect(menu.getByRole("menuitemradio", { name: "Any distance" })).toHaveAttribute("aria-checked", "true");
+    await expect(menu.getByRole("menuitemcheckbox")).toHaveCount(4);
+    await expect(menu.getByRole("menuitemcheckbox", { name: "Any distance" })).toHaveAttribute("aria-checked", "true");
+    // A small list at the chip, not a second drawer over the list's own.
+    await expect(page.locator("[data-sheet-menu]")).toHaveCount(0);
     await audit(page, "churches-distance-open", "[role=menu]");
-    await menu.getByRole("menuitemradio").nth(2).click();
+    await menu.getByRole("menuitemcheckbox").nth(2).click();
     await expect(drawer.getByRole("alert")).toBeVisible();
     await expect(distanceChip).toHaveText("Distance");
     await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (window as unknown as { real: Geolocation["getCurrentPosition"] }).real; });
     await distanceChip.click();
-    await menu.getByRole("menuitemradio").nth(2).click();
+    await menu.getByRole("menuitemcheckbox").nth(2).click();
     await expect(distanceChip).toHaveText(/^15 (km|mi)$/);
     expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1);
     // It is not one of the Filters, and the row stays on one line.
@@ -137,11 +139,11 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(drawer.getByRole("button", { name: "Use my location" })).toHaveCount(0);
     const filters = page.locator("[data-church-filters]"), grace = rows.filter({ hasText: names.grace }), hope = rows.filter({ hasText: names.hope }), farRow = rows.filter({ hasText: names.far });
     await distanceChip.click();
-    await menu.getByRole("menuitemradio").nth(1).click();
+    await menu.getByRole("menuitemcheckbox").nth(1).click();
     await expect(farRow).toHaveCount(0);
     await expect(grace).toHaveCount(1);
     await distanceChip.click();
-    await menu.getByRole("menuitemradio", { name: "Any distance" }).click();
+    await menu.getByRole("menuitemcheckbox", { name: "Any distance" }).click();
     await expect(distanceChip).toHaveText("Distance");
     await expect(farRow).toHaveCount(1);
     await chips.getByRole("button", { name: "Filters", exact: true }).click();
@@ -159,6 +161,15 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(map.getByRole("button", { name: "List · 2 filters on" })).toContainText("2");
     await audit(page, "churches-map-filtered", "[data-church-map-all]");
     await map.getByRole("button", { name: "List · 2 filters on" }).click();
+    await chips.getByRole("button", { name: "Filters 2" }).click();
+    await page.route("**/api/public/churches/nearby", (route) => route.fulfill({ status: 500, json: {} }));
+    await filters.getByLabel("Service day").selectOption("");
+    await expect(page.getByText("Could not filter the churches")).toBeVisible();
+    await expect(filters.getByLabel("Service day")).toHaveValue("3");
+    await page.unroute("**/api/public/churches/nearby");
+    await filters.getByRole("button", { name: "Done" }).click();
+    await expect(grace).toHaveCount(1);
+    await expect(hope).toHaveCount(0);
     await chips.getByRole("button", { name: "Filters 2" }).click();
     await filters.getByRole("button", { name: "Reset" }).click();
     // Language and access narrow the same way; every chosen thing must be offered.
@@ -317,7 +328,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       await settleForAxe(page);
       await page.screenshot({ path: `${dir}/churches-distance-open-1440-${mode}.png` });
     }
-    await page.getByRole("menuitemradio").nth(2).click();
+    await page.getByRole("menuitemcheckbox").nth(2).click();
     await expect(panelChip).toHaveText(/^15 (km|mi)$/);
     await page.locator("[data-church-list]").getByRole("button", { name: "Filters", exact: true }).click();
     for (const mode of ["light", "dark"] as const) {

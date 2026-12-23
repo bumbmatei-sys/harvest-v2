@@ -20,7 +20,7 @@ const ours = { automatic: true };
 const wrap = (longitude: number) => ((((longitude + 180) % 360) + 360) % 360) - 180;
 
 /** The churches' pins for what is in view, from the public map search. The area goes in the request body and is not kept. */
-function Marks({ only, position, onOpen, onLook, found, narrowed }: { only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; /** The venues a typed search found: the map moves to show them. */ found: [number, number][] | null; /** The chosen filters, asked of the database with the area. */ narrowed: Narrowed; /** The person moved or zoomed the map: what is in view now. */ onLook: (area: Box) => void }) {
+function Marks({ only, position, onOpen, onLook, found, narrowed, radiusKm }: { /** The chosen distance: the map shows that far around the person. */ radiusKm: number | null; only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; /** The venues a typed search found: the map moves to show them. */ found: [number, number][] | null; /** The chosen filters, asked of the database with the area. */ narrowed: Narrowed; /** The person moved or zoomed the map: what is in view now. */ onLook: (area: Box) => void }) {
   const t = useTranslations("MyChurches");
   const { map } = useMap();
   const [marks, setMarks] = useState<ChurchMarks>(none);
@@ -76,6 +76,13 @@ function Marks({ only, position, onOpen, onLook, found, narrowed }: { only: Set<
     if (map && position) map.easeTo({ center: [position.longitude, position.latitude], zoom: 12, duration: 300 }, ours);
   }, [map, position]);
 
+  // A chosen distance brings all of it into view, so a church the list shows is on the map too.
+  useEffect(() => {
+    if (!map || !position || radiusKm === null) return;
+    const north = radiusKm / 111.32, east = north / Math.max(Math.cos((position.latitude * Math.PI) / 180), 0.05);
+    map.fitBounds([[position.longitude - east, Math.max(position.latitude - north, -85)], [position.longitude + east, Math.min(position.latitude + north, 85)]], { padding: 24, duration: 300 }, ours);
+  }, [map, position, radiusKm]);
+
   // Changing a filter asks again for what is in view.
   const chosen = JSON.stringify(narrowed), lastChosen = useRef(chosen);
   useEffect(() => {
@@ -119,7 +126,7 @@ function Marks({ only, position, onOpen, onLook, found, narrowed }: { only: Set<
 }
 
 /** Every listed church with a pin, on the street map. */
-export default function ChurchesMap({ style, position, onError, ...marks }: { style: NonNullable<ReturnType<typeof useMapStyle>>; only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; onLook: (area: Box) => void; found: [number, number][] | null; narrowed: Narrowed; onError: () => void }) {
+export default function ChurchesMap({ style, position, onError, ...marks }: { style: NonNullable<ReturnType<typeof useMapStyle>>; only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; onLook: (area: Box) => void; found: [number, number][] | null; narrowed: Narrowed; radiusKm: number | null; onError: () => void }) {
   const t = useTranslations("MyChurches");
   return <Map style={style} creditFolded onError={onError} center={position ? [position.longitude, position.latitude] : [0, 20]} zoom={position ? 12 : 1}>
     <Marks {...marks} position={position} />

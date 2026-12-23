@@ -9,14 +9,14 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { ResponsivePanel } from "@/components/responsive-panel";
 import { request } from "@/hooks/use-request";
 import type { FollowedMinistry } from "@/server/follows";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { ChipRow } from "@/components/discover/discover-chips";
+import { ChipRow, chipClass } from "@/components/discover/discover-chips";
 import { useMyRequests } from "@/components/inquiries/my-requests";
 import { RequestCard } from "@/components/inquiries/request-card";
 import { EmptyState } from "@/components/empty-state";
@@ -121,6 +121,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   // The filters are asked of the database: the list then holds what it answers, and the map's marks the same.
   const [narrowed, setNarrowed] = useState<Narrowed>({}), [matched, setMatched] = useState<Found | null>(null), [more, setMore] = useState(false);
   const [filtering, setFiltering] = useState(false), fromList = useRef(false), asking = useRef(0), chosen = useRef<Narrowed>({});
+  // What the list last showed successfully: a question that fails leaves it standing.
+  const good = useRef<{ next: Narrowed; within: number | null; matched: Found | null; area: Found | null }>({ next: {}, within: null, matched: null, area: null });
   const [placed, setPlaced] = useState<{ name: string; points: Spot[] } | null>(null);
   const style = useMapStyle();
   const map = !!style && hasStreets(style) && !failed;
@@ -198,6 +200,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     const found = await nearby({ area: looked, ...narrowed, ...(position ? { point: position } : {}) });
     setSearching(false);
     if (!found) { notify.error(t("areaFailed")); return; }
+    good.current = { ...good.current, within: null, area: found };
     setInArea(found); setLooked(null); setFilter("all");
     // The list is a drawer on a phone; beside the map it is already in view.
     setListOpen(window.matchMedia("(max-width: 1023px)").matches);
@@ -205,10 +208,16 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   async function narrow(next: Narrowed, within: number | null, from: Position | null = position) {
     const turn = ++asking.current;
     chosen.current = next; setNarrowed(next); setRadius(within); setInArea(null); setMatched(null);
-    if (!Object.keys(next).length && within === null) return;
+    if (!Object.keys(next).length && within === null) { good.current = { next, within, matched: null, area: null }; return; }
     const answer = await nearby(within !== null && from ? { point: from, radiusKm: within, ...next } : { area: world, ...next, ...(from ? { point: from } : {}) });
     if (turn !== asking.current) return;
-    if (!answer) { notify.error(t("filterFailed")); chosen.current = {}; setNarrowed({}); setRadius(null); return; }
+    if (!answer) {
+      notify.error(t("filterFailed"));
+      const last = good.current;
+      chosen.current = last.next; setNarrowed(last.next); setRadius(last.within); setMatched(last.matched); setInArea(last.area);
+      return;
+    }
+    good.current = { next, within, matched: answer, area: null };
     setMatched(answer);
   }
   const pick = (next: Narrowed, within: number | null = radius) => void narrow(Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined)), within);
@@ -237,14 +246,14 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     setFiltering(open);
   }
   const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, onSelect: () => setFilter(id) }));
-  const filterChip = { id: "filters", label: narrowedBy ? t("filtersActive", { count: narrowedBy }) : t("filters"), active: narrowedBy > 0, onSelect: () => filtersOpen(true) };
+  const filterChip = { id: "filters", label: narrowedBy ? t("filtersActive", { count: narrowedBy }) : t("filters"), active: narrowedBy > 0, opener: true, onSelect: () => filtersOpen(true) };
   const search = (className: string) => <InputGroup className={cn("h-11 rounded-[12px]", className)}>
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
     <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11" />
   </InputGroup>;
   const locateButton = <button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={() => void locate()}>
     {locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useLocation")}</button>;
-  const choices = view === "all" && inArea && <Button type="button" variant="outline" className="min-h-11" onClick={() => setInArea(null)}>{t("showAll")}</Button>;
+  const choices = view === "all" && inArea && <Button type="button" variant="outline" className="min-h-11" onClick={() => void narrow(chosen.current, radius)}>{t("showAll")}</Button>;
   const searchHere = looked && <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} disabled={searching} onClick={() => void searchArea()}>
     {searching ? <Spinner /> : <Search aria-hidden="true" />}{t("searchArea")}</Button>;
   const problemNote = problem && <Alert variant="destructive" role="alert"><AlertDescription>{t("locationFailed")}</AlertDescription></Alert>;
@@ -268,13 +277,12 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const further = view !== "requests" && !!held?.next && <Button type="button" variant="outline" className="min-h-11" disabled={more} onClick={() => void showMore()}>{more && <Spinner />}{t("showMore")}</Button>;
   const distanceChip = <DropdownMenu>
     <DropdownMenuTrigger asChild><Button type="button" variant={radius === null ? "outline" : "secondary"} size="responsive" data-chip="" data-church-distance-chip="" aria-label={radius === null ? undefined : t("distanceChosen", { distance: distance(radius, locale) })}
-      className={cn("shrink-0 rounded-full", radius !== null && "border border-border bg-foreground/10 text-foreground hover:bg-foreground/15")}>
+      className={chipClass(radius !== null)}>
       {radius === null ? t("radiusLabel") : distance(radius, locale)}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
-    <DropdownMenuContent align="start">
-      <DropdownMenuRadioGroup value={radius === null ? "" : String(radius)} onValueChange={(value) => void pickDistance(Number(value) || null)}>
-        <DropdownMenuRadioItem value="" className="min-h-11">{t("anyDistance")}</DropdownMenuRadioItem>
-        {radii().map((km) => <DropdownMenuRadioItem key={km} value={String(km)} className="min-h-11" suppressHydrationWarning>{distance(km, locale)}</DropdownMenuRadioItem>)}
-      </DropdownMenuRadioGroup>
+    {/* A short list hanging from the chip, also on a phone: the chip may already be in a drawer, and a second drawer over it is one too many. */}
+    <DropdownMenuContent align="start" sheet={false}>
+      {[null, ...radii()].map((km) => <DropdownMenuCheckboxItem key={km ?? "any"} checked={radius === km} onCheckedChange={() => void pickDistance(km)} className="min-h-11" suppressHydrationWarning>
+        {km === null ? t("anyDistance") : distance(km, locale)}</DropdownMenuCheckboxItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
   const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={distanceChip} className="mx-0 px-0.5 py-1 -my-1 lg:flex-nowrap lg:gap-1" />;
@@ -300,7 +308,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
           {further}
         </div>
         {map && <div className={cn("relative min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]", switcher ? "h-[calc(100dvh-18.5rem)]" : "h-[calc(100dvh-15rem)]")} data-church-map-all="">
-          <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} onError={() => setFailed(true)} />
+          <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} />
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
               {onList > 0 && <Badge aria-hidden="true" data-church-filter-count="" className="min-w-5 justify-center rounded-full px-1.5">{onList}</Badge>}</Button>
