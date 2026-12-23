@@ -1,7 +1,7 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
-import { auditLogs, socialConnections, socialInboxHours, socialInboxItemLabels, socialInboxItems, socialInboxLabels, socialInboxNotes,
+import { auditLogs, campaigns, socialConnections, socialInboxHours, socialInboxItemLabels, socialInboxItems, socialInboxLabels, socialInboxNotes,
   socialInboxReads, socialInboxSavedReplies, workspaceMembers } from "../../db/schema";
 import { taskInputIn } from "../../lib/crm-tasks";
 import { ministryTimeZone } from "../ministry-time-zone";
@@ -20,7 +20,8 @@ const bulkAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("star"), value: z.boolean() }).strict(),
 ]);
 const itemAction = z.union([bulkAction, z.object({ action: z.literal("snooze"), until: z.iso.datetime({ offset: true }).nullable() }).strict(),
-  z.object({ action: z.literal("linkContact"), contactId: z.uuid().nullable() }).strict()]);
+  z.object({ action: z.literal("linkContact"), contactId: z.uuid().nullable() }).strict(),
+  z.object({ action: z.literal("linkProject"), campaignId: z.uuid().nullable() }).strict()]);
 type ItemAction = z.infer<typeof itemAction>;
 const itemVersion = z.object({ id: z.uuid(), version: versionInput }).strict();
 
@@ -66,6 +67,16 @@ async function changeItem(tx: Transaction, tenant: string, user: string, role: s
       requirePermission(role, "contacts:read");
       if (action.contactId) await loadLiveContact(tx, tenant, action.contactId, "share");
       values.contactId = action.contactId;
+      break;
+    case "linkProject":
+      requirePermission(role, "campaigns:read");
+      if (action.campaignId) {
+        // A project of this ministry that is not archived.
+        const [project] = await tx.select({ id: campaigns.id }).from(campaigns)
+          .where(and(eq(campaigns.tenantId, tenant), eq(campaigns.id, action.campaignId), isNull(campaigns.archivedAt)));
+        if (!project) throw unavailable();
+      }
+      values.campaignId = action.campaignId;
       break;
     case "label": {
       const [label] = await tx.select({ id: socialInboxLabels.id }).from(socialInboxLabels).where(and(

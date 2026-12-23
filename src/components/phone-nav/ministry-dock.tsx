@@ -15,7 +15,8 @@ import { PhoneAppDock, dockPlusClass } from "./app-dock";
  * map) over the viewer's already filtered phone navigation, so the grid only opens what this person can open. The grid's Edit mode saves the Home favorites in the
  * person's own Home layout; the last tool opened is remembered on this device.
  */
-export function MinistryPhoneDock({ tenantId, user, audience, nav, pathname, favorites, create }: {
+export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav, pathname, favorites, create }: {
+  ministryName?: string;
   tenantId: string; user: string; audience?: Audience | null; nav: PhoneNavigation; pathname: string;
   /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[];
 }) {
@@ -41,5 +42,5 @@ export function MinistryPhoneDock({ tenantId, user, audience, nav, pathname, fav
     void fetch(`/api/workspaces/${tenantId}/home-layout/favorites`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids as MinistryAppId[] }) }).catch(() => undefined);
   };
   return <PhoneAppDock mode="ministry" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
-    create={create.length ? <PhoneCreateMenu groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
+    create={create.length ? <PhoneCreateMenu ministryName={ministryName} groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
 }

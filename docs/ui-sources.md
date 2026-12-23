@@ -1988,7 +1988,7 @@ No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.
 
 Kit item `map-view1` (premium, `@shadcnuikit`, preview https://shadcnuikit.com/blocks/application-ui/map-view#map-view-1): its `components/ui/map.tsx` became `src/components/ui/map.tsx`, trimmed; no block code, sample data or basemap URL is used. Approved by the founder, 22 Dec 2026 (together with `map-view7` for the church map's layout). `src/components/map/pin-picker.tsx` composes that map with the existing `ui/dialog` (full screen on a phone through `phoneFormDialog`), the Settings screen parts (`st-header` back button and title, `FieldCard`/`CardField`, `st-button`) and `ui/spinner`; the Settings row uses the shared `SettingsList`. `src/components/ui/map.css` colours the attribution from theme tokens.
 
-Map data: no outside map service or key. The outline comes from the `world-atlas` package (ISC; Natural Earth data, public domain) converted with `topojson-client` (ISC); the library is `maplibre-gl` (BSD-3-Clause). All three load only when a map opens.
+Map data: no outside map service or key (founder, 22 Dec 2026, replacing the first world outline: "you have to use a real map"). OpenStreetMap vector tiles in one PMTiles file on our own address (`docs/plans/street-map-tiles.md`), layer definitions from `@protomaps/basemaps` recoloured from theme tokens (`src/components/ui/map.css`, `src/lib/map-style.ts`), our own font files, no sprite, shops or clutter. The libraries (`maplibre-gl`, `pmtiles`) load only when a map opens. Local changes to the kit's `map.tsx` also include: the `pmtiles://` reader and the credit folding into its (i) button after five seconds.
 
 ### U06 minister profile (22 Dec 2026)
 
@@ -2040,3 +2040,7 @@ No new kit item. Layout source: the personal `create()` sheet in `docs/design/re
 ### Area 4: organization People rows on phones (22 Dec 2026)
 
 No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.
+
+### Area 4: Follow-up and Imports headers on phones (22 Dec 2026)
+
+No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up it makes "Open cases" reachable with the unified menu, where the round button is hidden.

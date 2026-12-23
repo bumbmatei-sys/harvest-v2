@@ -2,6 +2,7 @@
 "use client";
 
 import MapLibreGL, { type MarkerOptions } from "maplibre-gl";
+import { Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import {
@@ -31,9 +32,20 @@ type MapProps = {
   className?: string;
   /** The style of the map, from our own data. A new object replaces the current style. No outside map service is ever a default. */
   style: MapLibreGL.StyleSpecification;
-  /** Called if the map cannot start (no WebGL, worker refused): the screen keeps working without it. */
+  /** Called if the map cannot be shown (no WebGL, worker refused, or the tile file fails before anything was read): the screen keeps working without it. */
   onError?: () => void;
 } & Omit<MapLibreGL.MapOptions, "container" | "style">;
+
+/** Tiles are read by range from one PMTiles file; the library asks this handler for `pmtiles://` addresses. Registered once. */
+let tilesReady = false;
+function readTiles() {
+  if (tilesReady) return;
+  tilesReady = true;
+  MapLibreGL.addProtocol("pmtiles", new Protocol().tile);
+}
+
+/** The credit is shown open, then folds into its (i) button after five seconds (the library already folds it on the first drag). */
+const creditSeconds = 5;
 
 function Map({ children, className, style, onError, ...props }: MapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -44,7 +56,9 @@ function Map({ children, className, style, onError, ...props }: MapProps) {
   useEffect(() => {
     if (!containerRef.current) return;
     let map: MapLibreGL.Map;
+    let fold: number | undefined;
     try {
+      readTiles();
       map = new MapLibreGL.Map({
         container: containerRef.current,
         style: currentStyle.current,
@@ -59,9 +73,21 @@ function Map({ children, className, style, onError, ...props }: MapProps) {
       return;
     }
     map.touchZoomRotate.disableRotation();
-    map.on("load", () => setIsLoaded(true));
+    // A tile file that cannot be read at all would leave an empty ground to place pins on. One failed tile after others were read takes nothing away.
+    let read = false;
+    map.on("sourcedata", (event) => { if (event.tile) read = true; });
+    map.on("error", (event) => { if (!read && "sourceId" in event) onError?.(); });
+    map.on("load", () => {
+      setIsLoaded(true);
+      fold = window.setTimeout(() => {
+        const credit = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+        credit?.classList.remove("maplibregl-compact-show");
+        credit?.removeAttribute("open");
+      }, creditSeconds * 1000);
+    });
     setMapInstance(map);
     return () => {
+      window.clearTimeout(fold);
       map.remove();
       setIsLoaded(false);
       setMapInstance(null);

@@ -2,21 +2,32 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { requireEvents, serverNow } from "@/server/event-page";
+import { orNotFound, requireEvents, serverNow } from "@/server/event-page";
+import { eventJoinLink, getEvent } from "@/server/events";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { EventForm } from "@/components/events/event-form";
-import { emptyFields } from "@/lib/event-form";
+import { emptyFields, fieldsOf } from "@/lib/event-form";
+import type { EventItem } from "@/lib/event-view";
 
 // C14: a new event. The id is made here so that a retried save is the same event, not a second one.
-export default async function NewEventPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ title?: string }> }) {
+export default async function NewEventPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ title?: string; from?: string }> }) {
   requireEvents();
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "communities:manage")) return <AccessState />;
   // ?title= is the name first-run onboarding carries here; it fills the title field and nothing else.
-  const now = serverNow(), title = ((await searchParams).title ?? "").trim().slice(0, 200), fields = { ...emptyFields("UTC", new Date(now)), title };
-  return <EventForm tenantId={tenantId} eventId={randomUUID()} initial={null} initialFields={fields} listHref={`/workspaces/${tenantId}/events`} rosterHref={null} now={now} />;
+  const now = serverNow(), query = await searchParams, title = (query.title ?? "").trim().slice(0, 200);
+  let fields = { ...emptyFields("UTC", new Date(now)), title }, copiedJoinLink: string | undefined;
+  // ?from= is Duplicate: the other event's details with a new date and time (the cover and replies are not copied).
+  if (uuidInput.safeParse(query.from).success) {
+    const source = await orNotFound(getEvent(getDb(), session.user.id, tenantId, query.from!)) as EventItem;
+    const link = await eventJoinLink(getDb(), session.user.id, tenantId, source.id, true).catch((error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
+    const blank = emptyFields(source.timeZone, new Date(now));
+    fields = { ...fieldsOf(source, link?.url ?? ""), startsAt: blank.startsAt, endsAt: blank.endsAt };
+    copiedJoinLink = link?.url;
+  }
+  return <EventForm tenantId={tenantId} eventId={randomUUID()} initial={null} initialFields={fields} listHref={`/workspaces/${tenantId}/events`} rosterHref={null} now={now} copiedJoinLink={copiedJoinLink} />;
 }

@@ -6,7 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, Kanban, Pencil, Plus, UserRound, X } from "lucide-react";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { instantToZoned, taskPriorities, type TaskPriority } from "@/lib/crm-tasks";
+import { instantToZoned, taskPriorities, taskRepeats, type TaskPriority, type TaskRepeat } from "@/lib/crm-tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -17,7 +17,10 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { RecordPicker } from "../record-picker";
+import { useTaskUndo } from "@/components/crm/tasks/use-task-undo";
 import { useCrmRequest } from "../request";
+import { SubtaskFields, SubtaskTicks, useTaskDetail, type Subtask } from "@/components/crm/tasks/task-subtasks";
+import { useOrganizationsOn } from "@/components/crm/people-features";
 
 export type Relation = { id: string; label: string } | null;
 export type EditableTask = { id: string; version: number; title: string; body: string; priority: TaskPriority; dueAt: Date | string | null; assigneeUserId: string | null;
@@ -43,12 +46,19 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   const timeZone = useMinistryTimeZone();
   const router = useRouter();
   const crmRequest = useCrmRequest();
+  const { remove } = useTaskUndo(tenantId);
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
+  const organizations = useOrganizationsOn();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
   const [stale, setStale] = useState(false), [peek, setPeek] = useState(false);
+  // The checklist and the repeat are read when the sheet or the form opens. `edited` is null until the person changes them, so an untouched
+  // form never writes them back.
+  const { detail, failed, reload, setDetail } = useTaskDetail(tenantId, task?.id ?? null, open || peek);
+  const [edited, setEdited] = useState<Subtask[] | null>(null), [picked, setPicked] = useState<TaskRepeat | null>(null);
+  const subtasks = edited ?? (task ? detail?.subtasks ?? null : []), repeat = picked ?? (task ? detail?.repeat ?? null : "none");
   // Only the plain "Add task" of the Tasks page answers the phone create menu (`?create=task`), never an edit or a record's own tasks panel.
   useCreateIntent("task", () => change(true), !task && !contact && !company && !deal);
-  function change(value: boolean) { if (busy) return; setOpen(value); if (value) { setError(""); setStale(false); setLinks(initial()); } }
+  function change(value: boolean) { if (busy) return; setOpen(value); if (value) { setError(""); setStale(false); setLinks(initial()); setEdited(null); setPicked(null); } }
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const form = new FormData(event.currentTarget);
@@ -56,17 +66,32 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
       title: String(form.get("title") ?? "").trim(), body: String(form.get("body") ?? ""), priority: String(form.get("priority") ?? "none"),
       dueAt: String(form.get("due") ?? ""), assigneeUserId: String(form.get("assignee") ?? ""),
       contactId: links.contact?.id ?? null, companyId: links.company?.id ?? null, opportunityId: links.deal?.id ?? null,
+      ...(picked ? { repeat: picked } : {}),
+      // The checklist and repeat came from their own read: save under the older of the two versions, so a change in between is refused, not overwritten.
+      // A new task takes the titles; an edit sends the whole list, only when it was changed.
+      ...(edited && (!task || detail) ? { subtasks: task ? edited.filter((item) => item.title.trim()).map((item) => ({ ...(item.id ? { id: item.id } : {}), title: item.title.trim(), done: item.done }))
+        : edited.map((item) => item.title.trim()).filter(Boolean) } : {}),
     };
     setBusy(true);
     const result = task
-      ? await crmRequest(`/api/workspaces/${tenantId}/crm/tasks/${task.id}`, { method: "PATCH", body: { ...body, version: task.version } })
+      ? await crmRequest(`/api/workspaces/${tenantId}/crm/tasks/${task.id}`, { method: "PATCH", body: { ...body, version: (picked || edited) && detail ? Math.min(task.version, detail.version) : task.version } })
       : await crmRequest(`/api/workspaces/${tenantId}/crm/tasks`, { method: "POST", body });
     setBusy(false);
     if (!result.ok) { setError(result.error); setStale(result.details?.reason === "stale"); return; }
     setOpen(false); router.refresh();
   }
+  async function destroy() {
+    if (!task) return;
+    setBusy(true); setError("");
+    const refused = await remove(task);
+    setBusy(false);
+    if (!refused) { setOpen(false); setPeek(false); return; }
+    setError(refused.error); setStale(refused.details?.reason === "stale"); setPeek(false); setOpen(true);
+  }
   const picker = (kind: "contact" | "company", value: Relation) => {
     const label = kind === "contact" ? t("person") : t("company");
+    // With Organizations off the form offers none: a link already there is shown, read-only, and saved as it is.
+    if (kind === "company" && !organizations) return value && <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{value.label}</span></div>;
     return <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
       {kind === "contact" ? <UserRound className="size-4 text-muted-foreground" aria-hidden="true" /> : <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />}
       <span className={value ? "min-w-0 flex-1 truncate text-sm" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>{value?.label ?? (kind === "contact" ? t("noPerson") : t("noCompany"))}</span>
@@ -79,12 +104,16 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   };
   const due = task?.dueAt ? instantToZoned(new Date(task.dueAt), timeZone) : "";
   const title = task ? t("editTask") : t("newTask");
-  const peekSheet = rowCover && task && sheet ?     <PhoneSheet open={peek} onOpenChange={setPeek}>
+  const peekSheet = rowCover && task && sheet ?     <PhoneSheet open={peek} onOpenChange={(value) => { setPeek(value); if (value) setError(""); }}>
       <PhoneSheetTrigger asChild><button type="button" data-task-row-open aria-label={t("openTaskNamed", { task: task.title })} className="absolute inset-0 hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring phone-list:block" /></PhoneSheetTrigger>
       <PhoneSheetContent title={t("task")} closeLabel={t("close")} data-task-sheet="" className="overflow-y-auto">
         <p className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{task.title}</p>
         {sheet.line && <p data-task-sheet-line="" className="mt-2 text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{sheet.line}</p>}
         {task.body && <p className="mt-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{task.body}</p>}
+        {(failed || error) && <Alert variant="destructive" role="alert" className="mt-3"><AlertDescription>{error || failed}</AlertDescription></Alert>}
+        {detail && detail.subtasks.length > 0 && <SubtaskTicks tenantId={tenantId} taskId={task.id} detail={detail} writable={!readOnly}
+          onSaved={(version, list) => { setError(""); setDetail((current) => current && { ...current, version, subtasks: list }); }}
+          onRefused={(message) => { setError(message); void reload(); router.refresh(); }} />}
         {sheet.links.length > 0 && <div role="list" className="mt-3 divide-y">{sheet.links.map((link) => { const Icon = sheetLink[link.kind]; return <div role="listitem" key={link.href}>
           <Link href={link.href} className="flex min-h-14 items-center gap-3 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <Icon className="size-5 shrink-0" aria-hidden="true" />
@@ -95,6 +124,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
           {!readOnly && <PhoneSheetClose asChild><Button type="button" size="lg" disabled={sheet.busy} onClick={sheet.onToggle} className={`${sheetButton} bg-foreground text-background hover:bg-foreground/90`}>{sheet.done ? t("markIncomplete") : t("completeAction")}</Button></PhoneSheetClose>}
           {!readOnly && <Button type="button" size="lg" variant="secondary" className={`${sheetButton} border`} onClick={() => { setPeek(false); change(true); }}>{t("editTask")}</Button>}
           <PhoneSheetClose asChild><Button type="button" size="lg" variant="secondary" className={`${sheetButton} border`}>{t("close")}</Button></PhoneSheetClose>
+          {!readOnly && <Button type="button" size="lg" variant="ghost" disabled={busy} onClick={() => void destroy()} className={`${sheetButton} text-destructive hover:text-destructive`}>{t("deleteTask")}</Button>}
         </div>
       </PhoneSheetContent>
     </PhoneSheet> : null;
@@ -105,19 +135,24 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
       : <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
     {peekSheet}
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
-    <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
+    <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-xl sm:max-w-[520px]">
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription", { zone: timeZone })}</DialogDescription></DialogHeader>
       {/* Phones: every field and button is a 44px target (the dialog sits outside the compact content region). */}
       <form onSubmit={submit} className="space-y-4 max-lg:[&_input]:h-11 max-lg:[&_select]:h-11 max-lg:[&_button]:min-h-11">
         {error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">{error}{stale && <Button type="button" size="sm" variant="outline" onClick={() => { setOpen(false); router.refresh(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="task-title">{t("title")}</FieldLabel><Input id="task-title" name="title" required maxLength={200} defaultValue={task?.title ?? ""} autoFocus /></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field className="gap-2"><FieldLabel htmlFor="task-due">{t("due")}</FieldLabel><Input id="task-due" name="due" type="datetime-local" defaultValue={due} aria-describedby="task-due-help" />
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+          <Field className="gap-2"><FieldLabel htmlFor="task-due">{t("due")}</FieldLabel><Input id="task-due" name="due" type="datetime-local" defaultValue={due} required={!!repeat && repeat !== "none"} aria-describedby="task-due-help" />
             <FieldDescription id="task-due-help" className="text-xs">{t("dueHelp")}</FieldDescription></Field>
           <Field className="gap-2"><FieldLabel htmlFor="task-priority">{t("priority")}</FieldLabel>
             <NativeSelect id="task-priority" name="priority" defaultValue={task?.priority ?? "none"} className="w-full">
               {taskPriorities.map((value) => <NativeSelectOption key={value} value={value}>{t(`priorities.${value}`)}</NativeSelectOption>)}
             </NativeSelect></Field>
+          {/* A finished task has no next time. */}
+          {detail?.status !== "done" && <Field className="gap-2 sm:col-span-2"><FieldLabel htmlFor="task-repeat">{t("repeat")}</FieldLabel>
+            <NativeSelect id="task-repeat" value={repeat ?? "none"} disabled={repeat === null} onChange={(event) => setPicked(event.target.value as TaskRepeat)} className="w-full">
+              {taskRepeats.map((value) => <NativeSelectOption key={value} value={value}>{t(`repeats.${value}`)}</NativeSelectOption>)}
+            </NativeSelect></Field>}
           <Field className="gap-2 sm:col-span-2"><FieldLabel htmlFor="task-assignee">{t("assignee")}</FieldLabel>
             <NativeSelect id="task-assignee" name="assignee" defaultValue={task ? task.assigneeUserId ?? "" : currentUserId} className="w-full">
               <NativeSelectOption value="">{t("unassigned")}</NativeSelectOption>
@@ -126,13 +161,15 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
         </div>
         <Field className="gap-2"><FieldLabel htmlFor="task-body">{t("details")} <span className="text-xs text-muted-foreground">{t("optional")}</span></FieldLabel>
           <Textarea id="task-body" name="body" maxLength={5000} defaultValue={task?.body ?? ""} className="min-h-20" /></Field>
+        {subtasks && <SubtaskFields value={subtasks} onChange={setEdited} />}
+        {failed && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{failed}<Button type="button" variant="outline" className="min-h-11" onClick={() => void reload()}>{t("reload")}</Button></AlertDescription></Alert>}
         <fieldset className="space-y-2"><legend className="mb-2 text-sm font-medium">{t("linkedTo")}</legend>
           {links.deal && <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 text-sm"><Kanban className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{links.deal.label}</span>
             <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("removeRecord", { kind: t("deal") })} onClick={() => setLinks((current) => ({ ...current, deal: null }))}><X aria-hidden="true" /></Button></div>}
           {picker("contact", links.contact)}{picker("company", links.company)}
           <p className="text-xs text-muted-foreground">{t("linkedToHelp")}</p>
         </fieldset>
-        <DialogFooter><DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : task ? t("saveTask") : t("createTask")}</Button></DialogFooter>
+        <DialogFooter>{task && <Button type="button" variant="ghost" disabled={busy} onClick={() => void destroy()} className="text-destructive hover:text-destructive sm:me-auto">{t("deleteTask")}</Button>}<DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : task ? t("saveTask") : t("createTask")}</Button></DialogFooter>
       </form>
     </DialogContent>
   </Dialog>;

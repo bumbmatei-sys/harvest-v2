@@ -14,7 +14,7 @@ const budget = Number(process.env.CF_STARTUP_BUDGET_MS ?? 400);
 const gzipBudget = Number(process.env.CF_GZIP_BUDGET_KIB ?? 8300);
 // The whole server module (server.mjs) is what a fresh Worker copy loads on its first request; startup below only profiles the small main module, so it
 // cannot see this file grow. 30.1 MB on 19 Dec 2026 (docs/performance/2026-12-19-u01.md); the budget leaves room for ordinary growth.
-const serverBudgetMiB = Number(process.env.CF_SERVER_BUDGET_MIB ?? 31.5);
+const serverBudgetMiB = Number(process.env.CF_SERVER_BUDGET_MIB ?? 27.7);
 const runs = 3;
 const wrangler = "cloudflare/tooling/node_modules/.bin/wrangler";
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
@@ -30,14 +30,15 @@ try {
     process.exitCode = 1;
   }
   const source = await readFile(bundle, "latin1");
-  // Size of the server.mjs part of the upload (the multipart body Wrangler wrote), and how much of it is the same per-page client-module list repeated.
+  // Size of the server.mjs part of the upload (the multipart body Wrangler wrote), and how much of it is client-module entries stored once per page
+  // (scripts/cf-share-manifests.mjs stores each once, so this should stay near zero).
   const boundary = /^--[^\r\n]+/.exec(source)?.[0];
   const partStart = source.indexOf("\r\n\r\n", source.indexOf('name="server.mjs"')) + 4;
   const partEnd = boundary ? source.indexOf(`\r\n${boundary}`, partStart) : -1;
   if (partStart < 4 || partEnd < 0) throw new Error("Could not find the server.mjs part in the Worker bundle");
   const serverMiB = (partEnd - partStart) / 1048576;
   const repeated = (source.slice(partStart, partEnd).match(/"\/[^"\n]+":\{id:\d+,name:"[^"]*",chunks:(?:\[\]|[A-Za-z_$][\w$]*),async:!?[01]\}/g) ?? []).reduce((sum, entry) => sum + entry.length, 0) / 1048576;
-  console.log(`Worker server module (server.mjs): ${serverMiB.toFixed(1)} MiB; budget ${serverBudgetMiB} MiB; client-module map entries in it: ${repeated.toFixed(1)} MiB (the same list is repeated for every page)`);
+  console.log(`Worker server module (server.mjs): ${serverMiB.toFixed(1)} MiB; budget ${serverBudgetMiB} MiB; client-module map entries in it: ${repeated.toFixed(1)} MiB (stored per page, not shared)`);
   if (!(serverMiB <= serverBudgetMiB)) {
     console.error("The server module is over budget. A fresh Worker copy loads all of it on its first request; look at what was added (docs/performance/2026-12-19-u01.md).");
     process.exitCode = 1;
@@ -45,7 +46,7 @@ try {
   // The server handler must be its own module; if it is back in the main module, startup parses ~40 MB again.
   if (!/form-data; name="server\.mjs"/.test(source)) throw new Error("The Worker bundle has no separate server.mjs module (scripts/cf-split-server.mjs)");
   // Browser-only libraries (aliased away for server builds in next.config.ts) must not reach the Worker.
-  for (const [name, signature] of [["pdfjs-dist", "Setting up fake worker"]]) {
+  for (const [name, signature] of [["pdfjs-dist", "Setting up fake worker"], ["maplibre-gl", "maplibregl-canvas-container"]]) {
     if (source.includes(signature)) { console.error(`${name} is in the Worker bundle; keep it browser-only (next.config.ts).`); process.exitCode = 1; }
   }
   const active = [];
