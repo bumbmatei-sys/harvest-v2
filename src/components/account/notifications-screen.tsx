@@ -1,10 +1,12 @@
-/** Reuse only: the filter chips are ChipRow (product-list5, approved 2026-11-27), the rows PersonalNotifications through NoticeRow (dashboard-dropdown2, approved 2026-12-03) and the empty state the shared EmptyState (empty-state15). FA-4, founder approval 11–12 Dec 2026; no kit code in this file. Notes: docs/ui-sources.md. */
+/** Reuse only: the filter chips are ChipRow (product-list5, approved 2026-11-27), the day-grouped rows the shared NotificationDays and the empty state the shared EmptyState (empty-state15). FA-4, founder approval 11–12 Dec 2026; no kit code in this file. Notes: docs/ui-sources.md. */
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Bell, CheckCheck } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
-import { PersonalNotifications, type PersonalNotice } from "@/components/home/personal-notifications";
+import type { PersonalNotice } from "@/components/home/personal-notifications";
+import { NotificationDays } from "@/components/notifications/notification-sheet";
+import { markCommunityNotices, usePersonalRows } from "@/components/notifications/use-personal-notices";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 
@@ -19,6 +21,13 @@ export function NotificationsScreen({ initial }: { initial: readonly PersonalNot
   const [busy, setBusy] = useState(false), [error, setError] = useState(false);
   const unread = items.filter((item) => !item.read).length;
   const shown = filter === "unread" ? items.filter((item) => !item.read) : items;
+
+  const rowsOf = usePersonalRows();
+  function markOne(item: PersonalNotice) {
+    if (item.read) return;
+    setItems((current) => current.map((other) => other.id === item.id && other.slug === item.slug ? { ...other, read: true } : other));
+    void markCommunityNotices(item.slug, [item.id]);
+  }
 
   async function markAllRead() {
     setBusy(true); setError(false);
@@ -47,7 +56,7 @@ export function NotificationsScreen({ initial }: { initial: readonly PersonalNot
     </div>
     {error && <p role="alert" className="text-xs text-destructive">{t("markFailed")}</p>}
     {shown.length > 0
-      ? <PersonalNotifications items={shown} />
+      ? <div data-personal-notifications=""><NotificationDays rows={rowsOf(shown, markOne)} /></div>
       : <EmptyState icon={Bell} illustration="emptyList" size="compact" headingLevel={2} title={filter === "unread" ? t("noUnread") : t("empty")} />}
   </div>;
 }
