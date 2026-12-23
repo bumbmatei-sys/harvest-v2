@@ -75,6 +75,7 @@ test("reading plan review: neutral 404, reject, approve and take down", async ({
   await sheet.getByLabel("Reason (shown to the ministry)").fill("Reported by readers.");
   await sheet.getByRole("button", { name: "Take down" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Take down" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "The plan was taken down." })).toBeVisible();
   await expect(page.getByRole("button", { name: `Review ${approveTitle}` })).toHaveCount(0);
   expect(await state(approved)).toBe("suspended");
   expect((await page.goto(`/bible/plans/${approved}`))?.status()).toBe(404);

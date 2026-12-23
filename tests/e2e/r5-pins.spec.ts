@@ -128,6 +128,11 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await audit(page, "saved-desktop-dialog", "[data-saved-detail]");
   await sheet.getByRole("button", { name: "Remove from Saved" }).click();
   await expect(rows).toHaveCount(1);
+  // Each pin kind (note above, prayer, reminder) is removed from here; nothing else can be pinned.
+  await screen.locator('[data-saved-row="reminder"]').click();
+  await sheet.getByRole("button", { name: "Remove from Saved" }).click();
+  await expect(rows).toHaveCount(0);
+  expect(((await (await page.request.get("/api/account/pins")).json()) as { pins?: unknown[] }).pins ?? []).toEqual([]);
 
   // A verse saved in the Bible is on Saved too: the same record, under its own chip.
   const verse = await page.request.post("/api/account/bible/saved", { headers: { origin }, data: { kind: "highlight", version: "KJV", range: { book: "JHN", chapter: 3, verse: 16 }, color: "sage" } });

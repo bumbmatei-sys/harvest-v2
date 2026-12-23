@@ -142,8 +142,8 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(actions.getByRole("button", { name: "Green highlight" })).toHaveAttribute("aria-pressed", "true");
   await actions.getByRole("button", { name: "Save bookmark" }).click();
   await expect(actions.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
-  await actions.getByRole("button", { name: "Write a reflection" }).click();
-  await actions.getByRole("textbox", { name: "Reflection on John 1:2" }).fill("He was there from the start.");
+  await actions.getByRole("button", { name: "Write a note" }).click();
+  await actions.getByRole("textbox", { name: "Note on John 1:2" }).fill("He was there from the start.");
   await shot(page, "verse-reflection-390-light");
   await actions.getByRole("button", { name: "Save", exact: true }).click();
   await expect(actions.locator("[data-reflection-text]")).toHaveText("He was there from the start.");
@@ -157,7 +157,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   // The verse shows its highlight, bookmark and reflection in the text.
   await expect(verse(page, 2)).toHaveClass(/bg-accent-sage/);
   await expect(verse(page, 2)).toContainText("Bookmarked");
-  await expect(verse(page, 2)).toContainText("Has a reflection");
+  await expect(verse(page, 2)).toContainText("Has a note");
   await verse(page, 5).focus();
   await page.keyboard.press("Enter");
   await expect(actions.getByRole("heading", { name: "John 1:5" })).toBeVisible();
@@ -347,7 +347,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await scheme(page, "light");
   await page.getByRole("button", { name: "Highlights" }).click();
   await expect(rows).toHaveCount(2);
-  await page.getByRole("button", { name: "Reflections" }).click();
+  await page.getByRole("button", { name: "Notes" }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("He was there from the start.");
   await page.getByRole("button", { name: "All", exact: true }).click();
