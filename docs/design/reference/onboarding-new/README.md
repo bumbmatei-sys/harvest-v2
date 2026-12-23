@@ -1,24 +1,65 @@
-# Onboarding in the new design (roadmap U09)
+# Onboarding and the first five minutes (roadmap U09)
 
-Asked for by the founder on 23 December 2026: every onboarding screen in the rich style of the welcome cards, because the first computer screens felt empty. Steps, order and content come from `../onboarding/onboarding-reference.html`; the look comes from here. Synthetic data only. Every file has a light and a dark version.
+Approved by the founder on 23 December 2026. Synthetic data only. Every file has a light and a dark version. Order and content of the steps come from `../onboarding/onboarding-reference.html`; the look and everything below come from here.
 
-- `welcome.html`: phone Welcome, two cards.
-- `tour-personal-*`: 5 pages that present the personal app. `tour-ministry-*`: 6 pages that present the ministry app. The tour can be skipped on every page.
-- `steps-*`: phone code, profile, ministry type, goal, and Home with first steps.
-- `pictures.html`: the ten pictures for the six ministry types and the four goals, large.
-- `desktop-{welcome,tour,profile,ministry,goal,home}-*`: 1440 x 900.
+## Screens
+1. **Welcome:** `welcome.html` (phone) and `desktop-welcome-*`. The founder chose this version over later ones: keep it exactly, pictures included.
+2. **Tour:** `tour-personal-*` (5 pages) or `tour-ministry-*` (6 pages), `desktop-tour-*`. Skip on every page.
+3. **Email code**, then **profile** (`code-profile-name-home-*`). Name is needed, city is optional.
+4. **Ministry type** (`ministry-type-*`, `desktop-type-*`), can be skipped.
+5. **First goal** (`goal-*`, `desktop-goal-*`), can be skipped.
+6. **Name your ministry** (`code-profile-name-home-*`): name, logo, city, address with the check for a free name.
+7. **Choose your plan** (`plan-first-event-*`, `desktop-plan-*`): the last step before the app, only for the person who created the ministry.
+8. **Home on the first day** with the next step and "First steps", the first event, and Home right after publishing.
+
+Personal accounts go from profile to their Home. Invited people never see steps 4 to 7.
+
+## Pictures are the real app
+- After Welcome there are **no drawn pictures**. Every picture is a real Harvest screen in a thin phone frame (4 px at 300 px width, dark; dark grey in dark theme), large enough to read. The founder found drawings childish and a thick frame wrong.
+- Make them from the real app: one script opens a demo ministry with this synthetic content, takes each screen at 390 x 844 at double size in light and dark, and saves small image files in the repo. The script is run again whenever a screen changes. These HTML files show the content each screen needs.
+- 14 screens: home, person, project, giving, service, inbox, newsletter, course, event, community, Bible, churches map, serving, and the personal home. A screen that is not finished yet uses the nearest finished one; never show something that does not work.
+- Images are decorative for screen readers when the title says the same; otherwise a short alt text. Loaded only when needed, next page preloaded, fixed size so nothing jumps.
+- Ministry type and goal: the picture above (phone) or on the left (computer) follows the choice with a soft fade; no movement when the person asked for less motion.
+- Computer: the whole phone is always visible, never cut, at 1024, 1280, 1440 and 1920 wide and 700 high: it gets smaller.
+
+| Choice | Screen |
+|---|---|
+| Church | Sunday service |
+| Evangelist | Project |
+| Missionary | Newsletter to partners |
+| Ministry or nonprofit | Giving |
+| Christian creator | Course |
+| Something else | Home |
+| Connect with my congregation | Person |
+| Organize church events | Event |
+| Manage giving | Giving |
+| Build a community | Community |
+
+## Plan step
+- Free is chosen from the start and is the only plan that can be used. Starter, Professional and Organization say "Coming soon"; a tap opens what they contain, with "I want Starter". That keeps the wish only (the ministry stays on Free, nothing is charged) and Harvest tells the person in the app when the plan opens. It can be changed or taken back in Settings > Plan and usage.
+- **No prices** until the founder approves them for the public (`docs/prd/freemium-pricing-business-model.md` calls them a hypothesis). No payment form, no card, no trial countdown.
+- The lines come from `src/lib/plan-catalog.ts`, never typed in twice; a test compares them. Leave out a line when the feature is not there.
+- `changeMinistryPlan` is not called from here.
+
+## First five minutes
+- Home shows one next step, large, with one button, and "First steps". The list depends on type and goal:
+
+| Goal | Next step | Then |
+|---|---|---|
+| Connect | Add the first people | Welcome form, first follow-up, invite the team |
+| Events | Plan your first event | Add people, share the event, invite the team |
+| Giving | Set up ways to give | First gift, receipt details, invite the team |
+| Community | Start your community | Welcome post, invite people, first event |
+| Skipped | Finish your public page | Add people, plan an event, invite the team |
+
+Creators start with "Create your first course" and missionaries with "Write to your partners" when they skip the goal.
+- Personal: choose a reading plan, find your church, join a community.
+- "Start" opens the real editor with what is known already filled in (ministry, city), never a blank form that asks again. Starting points in the editor (Service, Youth, Prayer) use existing templates only.
+- A step ticks itself from what was really done, also when it was done elsewhere. After publishing: one quiet confirmation with Share and Open, no confetti, no points.
+- ••• hides the card; Settings brings it back. It disappears by itself when all is done. It never blocks anything.
+- Empty lists in the first days have the same button as the step.
 
 ## Rules
-- One set of 11 pictures (Bible, church, community, course, serving, workspace, people, projects, giving, teaching, messages), one component each, used at three sizes: full page, left side on the computer, small on the choice cards. Do not draw a picture twice.
-- Ministry type and goal have their OWN pictures (`pictures.html`), never a shrunk app screen: the founder said the shrunk ones did not fit the role. Church = stained glass windows, Evangelist = microphone, city and crowd, Missionary = globe, route and airmail letter, Ministry or nonprofit = food box with a heart, Christian creator = phone, ring light, sound and book, Something else = tiles to put together. Goals: people joined to the church, calendar and ticket, gift envelope, Bible on a round table. One idea per picture, words large enough to read on the small card, nothing important in the outer 10%. The four goal pictures have a wider background so they never crop.
-- Computer: the left side shows the picture of the chosen card with three small facts under it, and follows the choice.
-- **The whole picture is always visible, never cropped** (founder, 23 December): all ten are shown on the left side in `desktop-left-side.html`. The background is drawn past the edges so the subject keeps air around it. Check every picture at 1024, 1280, 1440 and 1920 wide and at 700 high: the picture gets smaller, it does not get cut.
-- The founder approved these drawings for now; changes may still follow.
-- Pictures are drawn in code, hidden from screen readers, without movement, with their own light and dark colors. No faces, no house on a hill. The verse is from the King James text.
-- A picture never shows a feature that does not work. If something in a picture is switched off for real people, change the picture.
-- Choices are cards with a picture, a colored icon and one check mark; the whole card is the control (radio group). One blue button.
-- Profile: the card above the form is a live preview of the name, city and photo.
-- "Skip" is always there for ministry type and goal; the app works without them.
-- Home: the next step is large with one button, "First steps" (3 to 5 steps for the ministry type and goal) beside or below it. A step ticks itself from what was really done. ••• hides the card; Settings brings it back. It never blocks anything.
-- "Ready to use" on Home shows only templates that exist.
-- 320 px: pictures get smaller, words and button never get cut off. With the keyboard open the code and the profile form stay visible.
+- One blue button per screen. Whole card is the control (radio group), chosen = blue outline. 44 px targets, 320 px wide works, large text works, the button stays above the keyboard.
+- Going back keeps everything typed; leaving halfway and coming back continues at the same step, also on another device.
+- Clear answers for: wrong or old code, address taken, no connection, two taps on Continue.
