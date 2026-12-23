@@ -60,7 +60,7 @@ export function InvitePerson({ tenantId, person, email, link, pickProject, onClo
       </NativeSelect></QuickField>}
       {starting ? <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`} prefetch={false}>{n("newProject")}</Link></Button> : <>
         {offered.length > 0 && <QuickField id="serve-team" label={n("team")}><NativeSelect id="serve-team" className="w-full" value={chosenTeam} onChange={(event) => setTeam(event.target.value)}>
-          {offered.map((row) => <NativeSelectOption key={row.roleId} value={row.roleId}>{!pickProject && row.project ? `${row.project} · ${row.name}` : row.name}</NativeSelectOption>)}
+          {offered.map((row) => <NativeSelectOption key={row.roleId} value={row.roleId}>{!pickProject && row.project ? n("projectTeam", { project: row.project, team: row.name }) : row.name}</NativeSelectOption>)}
         </NativeSelect></QuickField>}
         {teams && !offered.length && <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/volunteers?tab=teams`} prefetch={false}>{n("noTeams")}</Link></Button>}
         <QuickField id="serve-email" label={t("email")}><Input id="serve-email" name="email" type="email" inputMode="email" autoComplete="off" maxLength={254} required value={address} onChange={(event) => setAddress(event.target.value)} /></QuickField>

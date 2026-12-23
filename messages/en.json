@@ -18543,7 +18543,8 @@
       "team": "Team",
       "project": "Project",
       "newProject": "New project",
-      "noTeams": "Add a team first"
+      "noTeams": "Add a team first",
+      "projectTeam": "{project} · {team}"
     }
   },
   "CampaignStarters": {
