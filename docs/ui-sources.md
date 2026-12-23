@@ -2156,3 +2156,7 @@ No new kit item. The text block reuses the About card in `bio-facts.tsx` and the
 ## Published landing pages in Publish > Pages (U05-06, 23 December 2026)
 
 No new visual piece: more rows of the same `ToolRows` list (giving pages, upcoming event pages, QR landing pages), each opening its own editors.
+
+## Image slot (page builder, 23 December 2026)
+
+No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `Button`, `Dialog` and `Spinner` with `PhoneSheetContent`, `FilePicker` and a canvas crop (`src/lib/image-crop.ts`).
