@@ -105,3 +105,26 @@ test("inside a shrunken ancestor, as a dialog zooming in, and on the public Disc
   await page.addStyleTag({ content: "body { transform: none; }" });
   await page.screenshot({ path: `${dir}/glass-discover-1440.png` });
 });
+
+// The selection moves on the tap, not when the page arrives (founder, 22 Dec 2026). The tap is kept from navigating, as a page that takes long or
+// never comes: the glass moves at once, aria-current stays on the page on screen, and the selection comes back when nothing arrives.
+test.describe("while a page does not arrive", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("the glass lies on the tapped item at once and goes back", async ({ page }) => {
+    test.skip(!unifiedNavOn, "the bottom bar ships with the unified menu");
+    test.setTimeout(300_000);
+    const tenant = await workspace(page);
+    await page.goto(`/workspaces/${tenant}/home`);
+    const bar = "[data-phone-tabs]";
+    await expect.poll(() => offset(page, bar, "[data-dock-chosen]"), { timeout: 60_000 }).toBeLessThan(1.5);
+    await page.evaluate(() => window.addEventListener("click", (event) => event.preventDefault(), { capture: true }));
+    const tab = page.locator("[data-phone-tabs] a").nth(2), id = await tab.getAttribute("data-phone-tab");
+    await tab.tap();
+    await expect.poll(() => offset(page, bar, `[data-phone-tab="${id}"]`), { timeout: 400, intervals: [50] }).toBeLessThan(1.5);
+    await expect(tab).not.toHaveAttribute("aria-current", "page");
+    await expect(tab).toHaveAttribute("data-glass-pending", "");
+    await expect(page).toHaveURL(/home/);
+    await expect(page.locator("[data-glass-pending]")).toHaveCount(0, { timeout: 15_000 });
+    await expect.poll(() => offset(page, bar, "[data-dock-chosen]")).toBeLessThan(1.5);
+  });
+});

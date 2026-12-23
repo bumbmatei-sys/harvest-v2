@@ -409,6 +409,13 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-glass-on] [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: transparent !important; }
 [data-glass-on] > [data-dock-chosen] { background-image: none !important; box-shadow: none !important; }
 [data-glass-on][data-glass-on] :is([aria-current]:not([aria-current="false"]), [data-state="on"]) [data-glass-target] { background: transparent !important; box-shadow: none !important; }
+/* While a tapped link's page loads, its item reads as chosen and the one being left reads as not. */
+[data-glass-moving][data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) { color: var(--hv-dock-icon) !important; }
+[data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) svg { filter: none !important; }
+[data-glass-moving][data-glass-moving] > [data-phone-tab][data-glass-pending] { color: var(--hv-dock-active-fg) !important; }
+[data-glass-moving] > [data-phone-tab][data-glass-pending] svg:first-child { filter: var(--hv-dock-icon-glow) !important; }
+[data-glass-moving][data-glass-moving] [data-community-tab]:not([data-glass-pending]) { color: var(--control-muted) !important; }
+[data-glass-moving][data-glass-moving] [data-community-tab][data-glass-pending] { color: var(--control-fg) !important; }
 
 /* Buttons as light glass (founder, 22 Dec 2026): each keeps its own colour and size; a lit top edge, and on the see-through ones a soft frost of what is
    behind. Text links, ghost buttons and list rows stay plain. The real Glisse material is kept for the bars, switchers and round + (it costs more). */
