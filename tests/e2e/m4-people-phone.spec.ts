@@ -115,13 +115,36 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await main.locator("[data-phone-rows] a", { hasText: "Maria Ionescu" }).click();
   await expect(page).toHaveURL(new RegExp(`/crm/people/${maria}$`));
   await expect(page.locator("[data-phone-title]")).toHaveText("Person");
-  // A title that fits is shown whole beside the page's buttons.
-  const cut = () => page.locator("[data-title-words]").evaluate((words) => words.scrollWidth - words.clientWidth);
-  const size = page.viewportSize()!;
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: size.height });
-    await expect.poll(cut, { message: `title at ${width}` }).toBeLessThanOrEqual(0);
+  // A title that fits is whole and in the middle of the screen, beside one or two buttons; a very long one is cut.
+  // The text's own width is read (a range), since a third of a pixel too little already shows "…" while scrollWidth says it fits.
+  const measured = () => page.locator("[data-title-words]").evaluate((words) => {
+    const range = document.createRange(); range.selectNodeContents(words);
+    const text = range.getBoundingClientRect(), box = words.getBoundingClientRect();
+    return { short: text.width - box.width, off: Math.abs(box.x + box.width / 2 - window.innerWidth / 2) };
+  });
+  const name = (title: string) => page.evaluate((words) => {
+    document.querySelector("[data-shell-content] [data-phone-heading]")!.setAttribute("data-phone-heading", words);
+    const mark = document.createElement("i");
+    document.querySelector("[data-shell-content]")!.append(mark); mark.remove();
+  }, title);
+  const size = page.viewportSize()!, buttons = page.locator("[data-shell-header-page] button");
+  await expect(buttons).toHaveCount(1);
+  for (const count of [1, 2]) {
+    if (count === 2) await buttons.first().evaluate((button) => button.after(button.cloneNode(true)));
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: size.height });
+      for (const title of ["Person", "Evening prayer"]) {
+        await name(title);
+        await expect(page.locator("[data-phone-title]")).toHaveText(title);
+        await expect.poll(async () => (await measured()).short, { message: `${title} at ${width}, ${count} buttons: cut` }).toBeLessThanOrEqual(0.01);
+        await expect.poll(async () => (await measured()).off, { message: `${title} at ${width}, ${count} buttons: off centre` }).toBeLessThanOrEqual(1);
+      }
+      await name("Evening prayer for the whole Grace Community Church family");
+      await expect.poll(async () => (await measured()).short, { message: `long at ${width}, ${count} buttons` }).toBeGreaterThan(20);
+    }
   }
+  await buttons.nth(1).evaluate((button) => button.remove());
+  await name("Person");
   await page.setViewportSize(size);
   await expect(page.locator("[data-phone-back]")).toBeVisible();
   await expect(main.getByRole("heading", { level: 1, name: "Maria Ionescu" })).toBeVisible();

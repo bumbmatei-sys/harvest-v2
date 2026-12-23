@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronRight, UsersRound } from "lucide-react";
+import { ChevronRight, UserRoundSearch, UsersRound } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { initials } from "@/lib/volunteer-roster-ui";
+import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
@@ -16,7 +17,8 @@ export type TeamMember = { userId: string; name: string; roles: { department: st
  * The project's Team tab: one row per person on the campaign team (each person once, with every department they serve), and a sheet with their roles and the
  * tasks assigned to them. Read only; the team is managed in Volunteers, which the heading links to for people who may open it.
  */
-export function ProjectTeam({ members, volunteersHref }: { members: TeamMember[]; volunteersHref: string | null }) {
+export function ProjectTeam({ members, volunteersHref, ministersHref = null }: { members: TeamMember[]; volunteersHref: string | null; /** The ministers directory, when this viewer may open it. */ ministersHref?: string | null }) {
+  const directories = useTranslations("Directories");
   const t = useTranslations("CampaignProject"), [open, setOpen] = useState<TeamMember | null>(null);
   const role = (member: TeamMember) => member.roles.map((entry) => entry.leader ? t("leaderRole", { department: entry.department }) : t("memberRole", { department: entry.department })).join(", ");
   return <>
@@ -32,6 +34,7 @@ export function ProjectTeam({ members, volunteersHref }: { members: TeamMember[]
           <ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions>
         </button></Item></div>)}
     </ItemGroup></Card> : <EmptyState icon={UsersRound} title={t("noTeam")} size="compact" />}
+    {ministersHref && <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={ministersHref} prefetch={false}><UserRoundSearch aria-hidden="true" />{directories("findMinisters")}</Link></Button>}
     <Sheet open={open !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
       <SheetContent fit side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
         {open && <>
