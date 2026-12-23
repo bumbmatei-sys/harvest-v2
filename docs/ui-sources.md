@@ -2178,5 +2178,5 @@ No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `
 
 ## Page builder, phone (Harvest-owned, 23 Dec 2026)
 
-No new kit item. `src/components/link-in-bio/builder/` composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
+No new kit item. `src/components/builder/` (the phone builder every editor shares) composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
 (brief: `docs/design/page-builder.md`). Phones only; wider screens keep the step editor until the desktop layout is built.

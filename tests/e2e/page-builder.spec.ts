@@ -39,7 +39,7 @@ test("a phone builds the page on one screen", async ({ page }) => {
   // A signed storage upload from the browser must not carry the sign-in helper's forwarded-for header.
   await page.context().setExtraHTTPHeaders({});
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  const builder = page.locator("[data-page-builder]");
+  const builder = page.locator("[data-builder-screen]");
   await expect(builder).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-builder-title]")).toBeVisible();
@@ -87,8 +87,18 @@ test("a phone builds the page on one screen", async ({ page }) => {
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(builder.locator("[data-builder-block]")).toHaveCount(1);
 
+  // Hide and Move are undone from the message too.
+  await builder.getByRole("button", { name: "Actions for YouTube" }).click();
+  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(builder.locator("[data-builder-block][data-hidden]")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo" }).last().click();
+  await expect(builder.locator("[data-builder-block][data-hidden]")).toHaveCount(0);
+  await expect(builder.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+
   await page.locator("[data-builder-publish]").click();
-  await expect(page.locator("[data-builder-publish-drawer]")).toBeVisible();
+  const publish = page.locator("[data-builder-publish-drawer]");
+  await expect(publish.locator("[data-builder-ready]")).toBeVisible();
+  await expect(publish.locator("[data-builder-address]")).toContainText("/@synthetic-hill-church");
   await shot(page, "7-publish");
 });
 
@@ -99,7 +109,7 @@ test("one bad link does not stop the rest, survives a reload, and nothing typed 
   const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
   const stored = async () => (await (await page.request.get(endpoint)).json()).draft.blocks as { type: string; body?: string }[];
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  const builder = page.locator("[data-page-builder]"), drawer = page.locator("[data-builder-drawer]");
+  const builder = page.locator("[data-builder-screen]"), drawer = page.locator("[data-builder-drawer]");
   const add = async (type: string) => { await page.locator("[data-builder-add]").click(); await page.locator(`[data-builder-tile="${type}"]`).click(); };
 
   await add("link");
@@ -117,6 +127,11 @@ test("one bad link does not stop the rest, survives a reload, and nothing typed 
   await page.reload();
   await expect(builder.locator("[data-builder-block]")).toHaveCount(2);
   await expect(builder.locator("[data-builder-block]").first()).toContainText("Needs attention");
+  // Publish lists only what stops it, and a line opens the place that fixes it.
+  await page.locator("[data-builder-publish]").click();
+  await page.locator("[data-builder-problems]").getByRole("button", { name: "Fix Our news" }).click();
+  await expect(drawer.getByLabel("Link (https)")).toHaveValue("not a link");
+  await page.keyboard.press("Escape");
 
   // A slow save: what is typed while it runs stays on screen and is saved next.
   let release = () => {};

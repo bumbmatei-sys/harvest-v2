@@ -8,9 +8,10 @@ import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { ChartColumn, Check, Circle, Ellipsis, EyeOff, ExternalLink, Inbox, Palette, Plus, Landmark, Sparkles, UserRound } from "lucide-react";
+import { ChartColumn, Check, Circle, Ellipsis, EyeOff, ExternalLink, Inbox, Link2, Palette, Plus, Landmark, Share2, Sparkles, UserRound } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { PageBuilderPhone, type BuilderAddOption } from "@/components/link-in-bio/builder/page-builder-phone";
+import { BuilderPhone, type BuilderAddOption, type BuilderProblem } from "@/components/builder/builder-phone";
+import { useAutosave } from "@/components/builder/use-autosave";
 import { BioPictureHeader } from "@/components/link-in-bio/builder/bio-picture-header";
 import { builderLooks, blockSummary } from "@/components/link-in-bio/builder/block-looks";
 import { PhoneDrawer } from "@/components/phone-drawer";
@@ -131,7 +132,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
   // Phones get the one-screen builder (docs/design/page-builder.md); wider screens keep the step editor.
-  const phone = useIsMobile(), [publishOpen, setPublishOpen] = useState(false), [autosaving, setAutosaving] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
+  const phone = useIsMobile(), [publishOpen, setPublishOpen] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
   const [handleState, setHandleState] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean; failed?: boolean }>({ value: initial.handle, problem: null, checking: false });
   const dirty = !same(fields, saved), published = data.status === "published";
   // The address is permanent after the first publication, also while the page is unpublished: the server (handleLocked, migration 0256) says so, the field follows it.
@@ -175,7 +176,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
 
   function fail(result: { status: number; error: string }) { setStale(result.status === 409); setError(result.error); }
   // The phone builder saves by itself. One save at a time: a manual one waits for it and continues from the version it left.
-  const latest = useRef(data), inflight = useRef<Promise<void> | null>(null), typed = useRef(fields), failedSave = useRef("");
+  const latest = useRef(data), typed = useRef(fields);
   useEffect(() => { latest.current = data; }, [data]);
   useEffect(() => { typed.current = fields; }, [fields]);
   // Everything that is right is saved; a block that is not stays on screen (and on this device) until it is.
@@ -193,25 +194,17 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     return () => clearTimeout(wait);
   }, [phone, restored, tenantId]);
   useEffect(() => { if (restored) keepUnsaved(tenantId, fields.definition, savable); }, [restored, tenantId, fields.definition, savable]);
-  useEffect(() => {
-    if (!phone || !contentDirty || busy || coverBusy || stale || autosaving || JSON.stringify(savable) === failedSave.current) return;
-    const wait = setTimeout(() => {
-      const sent = savable;
-      setAutosaving(true);
-      inflight.current = (async () => {
-        // The address is saved when the person publishes, not while they are typing it.
-        const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: latest.current.version, handle: saved.handle, definition: sent } });
-        // Only what was saved is taken over: what has been typed since stays on screen and is saved next.
-        if (result.ok) { latest.current = result.data; setData(result.data); setSaved({ handle: result.data.handle, definition: sent }); setError(""); } else { failedSave.current = JSON.stringify(sent); fail(result); }
-        setAutosaving(false);
-      })();
-    }, 1200);
-    return () => clearTimeout(wait);
-  });
+  const autosave = useAutosave({ value: savable, dirty: contentDirty, enabled: phone && !busy && !coverBusy && !stale, save: async (sent) => {
+    // The address is saved when the person publishes, not while they are typing it. Only what was saved is taken over: what has been typed since stays.
+    const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: latest.current.version, handle: saved.handle, definition: sent } });
+    if (!result.ok) { fail(result); return false; }
+    latest.current = result.data; setData(result.data); setSaved({ handle: result.data.handle, definition: sent }); setError("");
+    return true;
+  } });
   const sentFields = useRef(fields);
   async function save(): Promise<BioOwnerView | null> {
     setTouched(true);
-    await inflight.current;
+    await autosave.settle();
     const sent = typed.current;
     if (Object.keys(fieldIssues(sent.definition)).length || handleProblemNow) { setError(t("publishing.checkFields")); return null; }
     sentFields.current = sent;
@@ -380,8 +373,12 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
             {bioSchemes.map((s) => <option key={s} value={s}>{t(`design.schemes.${s}`)}</option>)}</NativeSelect></Field>
         <p className="text-sm text-muted-foreground">{t("design.brandNote")}</p>
   </>;
-  const publishFields = <>
-        <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
+  async function share() {
+    const url = `${origin}${bioPath(data.handle)}`;
+    if (navigator.share) await navigator.share({ url }).catch(() => undefined);
+    else await navigator.clipboard.writeText(url).then(() => notify.success(t("builder.copied")), () => undefined);
+  }
+  const handleField = <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
           <div className="flex min-h-11 items-stretch rounded-md border border-input has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50">
             <span className="flex items-center whitespace-nowrap rounded-l-md bg-muted px-3 text-sm text-muted-foreground" data-testid="bio-prefix">{base}{bioPath("")}</span>
             <input id="bio-handle" className="min-h-11 min-w-0 flex-1 rounded-r-md bg-transparent px-3 text-base outline-none disabled:opacity-60" value={fields.handle} maxLength={30} disabled={locked}
@@ -391,12 +388,15 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           <p id="bio-handle-status" className="text-sm" role="status">{locked ? <span className="text-muted-foreground">{t("publishing.handleLocked")}</span>
             : handleProblemNow ? <span className="text-destructive">{t(`publishing.problems.${handleProblemNow}`)}</span>
             : fields.handle !== saved.handle && handleState.failed && handleState.value === fields.handle ? <span className="flex flex-wrap items-center gap-2 text-destructive">{t("publishing.handleUnchecked")}<Button type="button" variant="outline" className="min-h-11 text-foreground" onClick={() => setHandleTry((value) => value + 1)}>{t("publishing.handleRetry")}</Button></span>
-            : fields.handle !== saved.handle ? <span className="text-muted-foreground">{handleState.checking || handleState.value !== fields.handle ? t("publishing.handleChecking") : t("publishing.handleAvailable")}</span> : null}</p></Field>
-        <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.visibility")}</p>
+            : fields.handle !== saved.handle ? <span className="text-muted-foreground">{handleState.checking || handleState.value !== fields.handle ? t("publishing.handleChecking") : t("publishing.handleAvailable")}</span> : null}</p></Field>;
+  const visibilityField = <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.visibility")}</p>
           <RadioGroup value={data.visibility} disabled={busy} onValueChange={(value) => void setVisibility(value as BioOwnerView["visibility"])} className="grid gap-2 sm:grid-cols-2" aria-label={t("publishing.visibility")} data-bio-visibility>
             {(["public", "unlisted"] as const).map((value) => <Label key={value} htmlFor={`bio-visibility-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-2 font-normal">
               <RadioGroupItem id={`bio-visibility-${value}`} value={value} className={tapArea.box} />{t(`publishing.visibilities.${value}`)}</Label>)}
-          </RadioGroup></div>
+          </RadioGroup></div>;
+  const publishFields = <>
+        {handleField}
+        {visibilityField}
         {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
           <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />
           {/* The share sheet visitors see: the link, the device share and a QR code to download (13 Dec fix 5). */}
@@ -414,7 +414,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   if (phone) {
     const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(invalid(block.id)),
       summary: blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
-    const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, ...builderLooks[type],
+    const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, ...builderLooks[type], group: t(`builder.groups.${builderLooks[type].group}`),
       add: () => { const id = newBlockId(ids()); addBlock(make(id)); return id; } });
     const addOptions: BuilderAddOption[] = [
       option("link", t("blocks.link"), (id) => ({ type: "link", id, hidden: false, tab: firstTab, label: "", url: "", icon: null })),
@@ -425,14 +425,13 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       option("newsletter", t("blocks.newsletter"), (id) => suggestedBlock("newsletter", id), choices.signups.length ? undefined : t("blocks.noSignups")),
       ...newBlocks.map((item) => option(item.type, t(`blocks.${item.type}`), item.make, item.disabled ? t(`blocks.${item.disabled}`) : undefined)),
     ];
-    const waiting = suggested.map((type) => ({ key: type, group: builderLooks[type].group, name: t(`blocks.${type}`), icon: builderLooks[type].icon, tone: builderLooks[type].tone,
+    const waiting = suggested.map((type) => ({ key: type, group: t(`builder.groups.${builderLooks[type].group}`), name: t(`blocks.${type}`), icon: builderLooks[type].icon, tone: builderLooks[type].tone,
       add: () => { const id = newBlockId(ids()); addBlock(suggestedBlock(type, id)); return id; } }));
     function removeBlock(id: string) {
       const index = definition.blocks.findIndex((block) => block.id === id), block = definition.blocks[index];
-      if (!block) return;
       setBlocks((list) => list.filter((item) => item.id !== id));
-      notify.success(t("builder.removed"), { action: { label: t("builder.undo"), onClick: () => setFields((previous) => previous.definition.blocks.some((item) => item.id === id) ? previous
-        : { ...previous, definition: { ...previous.definition, blocks: [...previous.definition.blocks.slice(0, index), block, ...previous.definition.blocks.slice(index)] } }) } });
+      return () => setFields((previous) => previous.definition.blocks.some((item) => item.id === id) ? previous
+        : { ...previous, definition: { ...previous.definition, blocks: [...previous.definition.blocks.slice(0, index), block, ...previous.definition.blocks.slice(index)] } });
     }
     const fieldsFor = (id: string) => {
       const block = definition.blocks.find((item) => item.id === id);
@@ -448,12 +447,24 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     const viewPoints = days.map((day) => { const value = viewed.has(day) ? viewed.get(day)! : 0; return { day, value, availability: value === null ? "unavailable" as const : "available" as const }; });
     const withheld = viewPoints.some((point) => point.value === null), views = viewPoints.reduce((sum, point) => sum + (point.value ?? 0), 0);
     const clicks = Object.values(data.clicks).reduce((sum, value) => sum + value, 0);
+    // Only what still stops publishing, each with the place that fixes it.
+    const problems: BuilderProblem[] = [
+      ...(checklist.includes("name") ? [{ key: "name", text: t("publishing.checkName"), section: "profile" }] : []),
+      ...(checklist.includes("photo") ? [{ key: "photo", text: t("publishing.checkPhoto") }] : []),
+      ...(checklist.includes("empty") ? [{ key: "empty", text: t("publishing.checkBlock"), add: true }] : []),
+      ...definition.blocks.filter((block) => issues[block.id]).map((block) => ({ key: block.id, text: t("builder.fix", { label: label(block) }), row: block.id })),
+      ...(Object.keys(issues).some((key) => key.startsWith("social:")) ? [{ key: "socials", text: t("builder.fix", { label: t("links.socials") }), section: "profile" }] : []),
+      ...(Object.keys(issues).some((key) => key.startsWith("tab:")) ? [{ key: "tabs", text: t("builder.fix", { label: t("tabsEditor.heading") }), section: "design" }] : []),
+    ];
+    const address = `${new URL(origin).host}${bioPath(fields.handle)}`;
     return <>
-      <PageBuilderPhone title={title} status={status} savedNote={autosaving ? t("saving") : contentDirty ? t("builder.notSaved") : blocked ? t("builder.savedRest") : t("builder.saved")} onClosed={visit}
+      <BuilderPhone title={title} status={status} savedNote={autosave.saving ? t("saving") : contentDirty ? t("builder.notSaved") : blocked ? t("builder.savedRest") : t("builder.saved")}
         backHref={`/workspaces/${tenantId}/home`} onPreview={() => setPreviewOpen(true)}
         menu={<DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>
             <DropdownMenuItem asChild className="min-h-11"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onSelect={() => setPublishOpen(true)}><Link2 aria-hidden="true" />{t("builder.address")}</DropdownMenuItem>
+            {published && <DropdownMenuItem className="min-h-11" onSelect={() => void share()}><Share2 aria-hidden="true" />{t("share")}</DropdownMenuItem>}
             {published && <DropdownMenuItem asChild className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></DropdownMenuItem>}
             {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}><EyeOff aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
           </DropdownMenuContent></DropdownMenu>}
@@ -464,10 +475,11 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
         header={(open) => <BioPictureHeader tenantId={tenantId} endpoint={endpoint} version={data.version} showCover={definition.cover} name={shown.name} bio={shown.bio}
           cover={{ fileId: data.coverFileId, src: coverSrc, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, src: photoSrc, failed: photo.failed, onChange: photoChanged }}
           onEdit={() => open("profile")} onShowCover={() => setDefinition({ cover: true })} onBusyChange={setCoverBusy} />}
-        blocks={builderBlocks} sensors={sensors} onDragEnd={onDragEnd} fields={fieldsFor}
-        onMove={(id, by) => setBlocks((list) => { const index = list.findIndex((block) => block.id === id); return moveItem(list, index, index + by); })}
-        onToggle={(id) => setBlocks((list) => list.map((block) => block.id === id ? { ...block, hidden: !block.hidden } : block))}
-        onRemove={removeBlock} addOptions={addOptions} full={full} suggested={full ? [] : waiting}
+        rows={{ title: t("builder.content"), items: builderBlocks, fields: fieldsFor, onClosed: visit,
+          onMove: (id, by) => setFields((previous) => { const list = previous.definition.blocks, index = list.findIndex((block) => block.id === id); return { ...previous, definition: { ...previous.definition, blocks: moveItem(list, index, index + by) } }; }),
+          onToggle: (id) => setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: previous.definition.blocks.map((block) => block.id === id ? { ...block, hidden: !block.hidden } : block) } })),
+          onRemove: removeBlock }}
+        add={{ label: t("blocks.addBlock"), searchLabel: t("builder.searchBlocks"), options: addOptions, suggested: full ? [] : waiting, full: full ? t("links.maxBlocks", { max: bioLimits.blocks }) : undefined }}
         sections={[
           { id: "profile", title: t("builder.profileSection"), icon: UserRound, tone: "blue", body: <BioProfileStep pictures={false} definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched || Object.keys(issues).some((key) => key.startsWith("social:"))} issues={issues} settings={settings}
             cover={{ fileId: data.coverFileId, url: banner.url, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, url: photo.url, failed: photo.failed, onChange: photoChanged }} /> },
@@ -478,12 +490,14 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
             { key: "clicks", label: t("phone.clicks"), reading: { value: clicks, availability: "available" }, delta: null, points: [], color: "var(--chart-2)", note: t("phone.last30") },
           ]} /> },
         ]}
-        publish={{ label: published ? t("publishChanges") : t("publish"), disabled: busy || (published && !dirty && !data.unpublishedChanges), open: publishOpen, onOpenChange: (next) => { setTouched(next || touched); setPublishOpen(next); },
+        publish={{ label: published ? t("publishChanges") : t("publish"), title: t("builder.publishTitle"), disabled: busy || (published && !dirty && !data.unpublishedChanges), open: publishOpen, onOpenChange: (next) => { setTouched(next || touched); setPublishOpen(next); },
+          problems, onConfirm: () => void run("publish"),
           body: <>
             {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
             {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
-            {publishFields}
-            <Button type="button" className="min-h-11" disabled={busy || (published && !dirty && !data.unpublishedChanges)} onClick={() => void run("publish")} data-builder-confirm="">{published ? t("publishChanges") : t("publish")}</Button>
+            {handleField}
+            <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="min-w-0 break-all text-sm font-medium" dir="ltr" data-builder-address="">{address}</span>{published && <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />}</div>
+            {visibilityField}
           </> }} />
       {/* Truly full screen on phones (founder, 11 Dec 2026): the public page edge to edge under the drawer's 44px back arrow, no phone frame. */}
       <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">

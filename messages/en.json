@@ -10592,6 +10592,28 @@
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
     }
   },
+  "Builder": {
+    "back": "Back",
+    "preview": "Preview",
+    "drag": "Drag {label} to reorder",
+    "add": "Add",
+    "addNamed": "Add {name}",
+    "more": "Actions for {label}",
+    "needsAttention": "Needs attention",
+    "hidden": "Hidden",
+    "show": "Show",
+    "hide": "Hide",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove",
+    "removed": "Removed",
+    "moved": "Moved",
+    "hiddenDone": "Hidden",
+    "shownDone": "Shown",
+    "undo": "Undo",
+    "noMatch": "Nothing matches",
+    "ready": "Ready to publish"
+  },
   "LinkInBio": {
     "title": "Your page",
     "pageTitle": "Your page",
@@ -11072,21 +11094,8 @@
       "period": "the previous period"
     },
     "builder": {
-      "back": "Back",
       "content": "Content",
-      "add": "Add",
-      "addNamed": "Add {name}",
-      "more": "Actions for {label}",
-      "needsAttention": "Needs attention",
-      "show": "Show",
-      "hide": "Hide",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "remove": "Remove",
-      "removed": "Block removed",
-      "undo": "Undo",
       "searchBlocks": "Search blocks",
-      "noMatch": "No block matches",
       "publishTitle": "What visitors will see",
       "groups": {
         "links": "Links",
@@ -11101,8 +11110,11 @@
       "photo": "photo",
       "addName": "Add your name",
       "addBio": "Add a short description",
-      "profileSection": "Name, description and social icons",
-      "numbers": "Views and clicks"
+      "profileSection": "Name and icons",
+      "numbers": "Views and clicks",
+      "fix": "Fix {label}",
+      "address": "Page address",
+      "copied": "Address copied"
     }
   },
   "NewsletterAutomations": {
