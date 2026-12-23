@@ -22,7 +22,7 @@ async function scheme(page: Page, value: "light" | "dark") {
 }
 // Screenshots keep the caret as it is: hiding it injects a style into inputs that have not hydrated yet, which React then reports as a mismatch.
 /** axe, no sideways scroll, every visible control 44px tall, at 390 and 360 in light and dark, with a viewport screenshot each. */
-async function audit(page: Page, name: string) {
+async function audit(page: Page, name: string, /** Cards that are the tap area of a visually hidden radio (the Appearance picker). */ cards?: string) {
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });
     for (const value of ["light", "dark"] as const) {
@@ -30,7 +30,13 @@ async function audit(page: Page, name: string) {
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${value}`).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);
-      expect(await smallTouchTargets(page, { heightOnly: true }), `${name} ${width} ${value} small targets`).toEqual([]);
+      const small = await smallTouchTargets(page, { heightOnly: true });
+      expect(cards ? small.filter((line) => !/^BUTTON\s+2x2$/.test(line)) : small, `${name} ${width} ${value} small targets`).toEqual([]);
+      if (cards) {
+        const heights = await page.locator(cards).evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+        expect(heights.length, `${name} ${width} ${value} cards`).toBeGreaterThan(0);
+        expect(Math.min(...heights), `${name} ${width} ${value} smallest card`).toBeGreaterThanOrEqual(44);
+      }
       await page.screenshot({ caret: "initial", path: `${shots}/${name}-${width}-${value}.png` });
     }
   }
@@ -128,7 +134,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // Appearance opens inside the pop-up and Back returns to the list.
   await settings.locator('[data-settings-row="appearance"]').click();
   await expect(member).toHaveURL(/[?&]settings=appearance/);
-  await audit(member, "appearance");
+  await audit(member, "appearance", ".st-mode, .st-theme");
   await settings.getByTestId("settings-back-bar").getByRole("button").first().click();
   await expect(member).toHaveURL(/[?&]settings=home/);
   await settings.getByTestId("settings-top-bar").getByRole("button", { name: "Close", exact: true }).click();
