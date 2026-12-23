@@ -268,6 +268,14 @@ describe("staging Wrangler config", () => {
     expect(switched.send_email).toEqual([{ name: "SEND_EMAIL", allowed_sender_addresses: ["noreply@harvest-fixture.org"] }]);
     expect(prepare({ CF07_STAGING_EMAIL_PROVIDER: "cloudflare", CF07_STAGING_EMAIL_FROM: "" }).error).toMatch(/CF07_STAGING_EMAIL_FROM/);
   }, 30_000);
+  it("binds the street map's bucket only once a map file is named", () => {
+    const bucket = { CF07_STAGING_MAP_BUCKET: "harvest-staging-map-fixture" };
+    const names = (extra: Record<string, string>) => prepare(extra).config.r2_buckets.map((entry: { binding: string }) => entry.binding);
+    expect(names({ ...bucket, CF07_STAGING_MAP_FILE: "" })).toEqual(["FILES"]);
+    expect(names({ ...bucket, CF07_STAGING_MAP_FILE: "streets-2026-12.pmtiles" })).toEqual(["FILES", "MAP_TILES"]);
+    expect(prepare({ CF07_STAGING_MAP_BUCKET: "", CF07_STAGING_MAP_FILE: "streets-2026-12.pmtiles" }).error).toMatch(/CF07_STAGING_MAP_BUCKET/);
+    expect(prepare({ ...bucket, CF07_STAGING_MAP_FILE: "city.pmtiles" }).error).toMatch(/CF07_STAGING_MAP_FILE/);
+  }, 30_000);
   it("declares the binding for the real sign-in sender, and the committed sender is on the onboarded domain", () => {
     const real = prepare({ CF07_STAGING_EMAIL_PROVIDER: "resend", CF07_STAGING_EMAIL_FROM: "", CF07_STAGING_REAL_EMAIL_FROM: "Harvest Staging <noreply@harvest-fixture.org>" }).config;
     expect(real.vars).toMatchObject({ EMAIL_PROVIDER: "resend", EMAIL_FROM: "fixture@example.invalid", STAGING_REAL_EMAIL_FROM: "Harvest Staging <noreply@harvest-fixture.org>" });

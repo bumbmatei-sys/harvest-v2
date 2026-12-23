@@ -2,6 +2,7 @@ import { readWorkerSiteAddresses, type SiteAddressEnvironment } from "../lib/sit
 import { sharedScope } from "../lib/shared-scope";
 import { runtimeConnectionString } from "../db/request";
 import type { FileBucket } from "./storage/r2";
+import type { MapTileBucket } from "../worker/map-tiles";
 import { hasQaSignInBindings, type QaSignInBindings } from "./qa-sign-in-gate";
 import { qaPreviewTokenBinding } from "./qa-preview-gate";
 import { crmKeyNames, type CrmKeyEnvironment } from "../lib/crm-key-names";
@@ -30,6 +31,8 @@ export interface WorkerBindings extends QaSignInBindings, SiteAddressEnvironment
   APP_DATABASE_NAME?: string;
   APP_HYPERDRIVE?: { connectionString: string };
   FILES?: FileBucket;
+  /** The street map's tile file (src/worker/map-tiles.ts). Optional: without it the address answers 404. */
+  MAP_TILES?: MapTileBucket;
   HARVEST_COMMUNITIES?: string;
   HARVEST_EVENT_CHECKINS?: string;
   FILES_REQUIRE_SCAN_PRIVATE?: string;
