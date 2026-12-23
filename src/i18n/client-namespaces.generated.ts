@@ -6,7 +6,7 @@ export const rootNamespaces = ["AccountMenu","AccountScreens.help","AppWorkspace
 
 export const scopeNamespaces = {
   "account": ["AccountProfile","AccountScreens.notifications","AccountScreens.preferences","AccountScreens.saved","Appeal","Bible","CommunityEditor.roles","CommunityNotifications","CommunityPhone.events","ComponentsAppearanceForm","ComponentsAppearancePanel","DiscoverScreens","Docs","Errors.communityQuestionsChanged","Errors.communityRulesChanged","Events","FileViewer","FreeApp","FreeShell","Invitations","JoinDialog","Library","MinisterProfile","Ministers","MyCalendar","MyCommunities","MyConnect","MyLearning","MyNotes","MyPrayers","MyServing","Onboarding","PersonalHome.activity","PersonalHome.body","Questions"],
-  "bible": ["Bible","FreeApp","FreeShell","ReadingPlans"],
+  "bible": ["Bible","Carousel","FreeApp","FreeShell","ReadingPlans"],
   "blog": [],
   "c": ["Intake","Invitations","LandingEditor"],
   "campaign-invitations": ["CampaignInvitation","CampaignWizard"],
