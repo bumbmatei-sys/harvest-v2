@@ -1891,6 +1891,27 @@
       "when": 1797952800000,
       "tag": "0283_home_church",
       "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1797987164278,
+      "tag": "0305_restore_journal",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1797987164279,
+      "tag": "0306_restore_journal_export",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1797987164280,
+      "tag": "0307_restore_marker",
+      "breakpoints": true
     }
   ]
 }

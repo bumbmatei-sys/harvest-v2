@@ -1,6 +1,6 @@
 # Restore deletion record: design (U01-11)
 
-Status: **design for review, nothing built.** Revised after the first review. Policy: [pack §4a](../../decisions/hc-02-policy-pack.md). Migration 0283 (provisional).
+Status: **design for review, nothing built.** Revised after the first review. Policy: [pack §4a](../../decisions/hc-02-policy-pack.md). Migration 0305.
 
 ## Problem
 
@@ -101,3 +101,11 @@ Replay writes each row into the journal again with its **original day**, so it i
 - Replay twice.
 - Deletion on day 1, restore on day 28 from an older copy, first object expired on day 31, second restore on day 35 to a point before the replay: the person stays gone.
 - No message is sent during any of it.
+
+## As built (first version)
+
+Differences from the text above, in `src/server/restore-journal/`:
+- Replay needs no database functions of its own: the operator script runs as the table owner and lifts row security (and the consent provenance trigger) inside its one transaction, putting both back before it commits.
+- Each export carries its own export time, and that time (not the store's upload time) is compared with the restore point.
+- A replayed withdrawal uses notice version `notice-v1` with source "Restore replay"; no new notice version and no change to the guard.
+- Address blocks: the subscriber flag, subscription state or community email setting is restored; the hashed address block itself comes back only with the provider's list.

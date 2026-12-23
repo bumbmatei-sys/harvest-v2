@@ -21,6 +21,20 @@ Every backup copy is deleted within 30 days, counted from **the moment its data 
 
 This replaces "stays until the launch is accepted" for `pre-launch-…`: accept the launch within 30 days or take a new restore point. **Nothing enforces this yet.** The founder, or whoever runs a restore, deletes the branches by hand and notes it in the drill log.
 
+## The deletion record (restore_journal)
+
+What a restore would undo is recorded as internal ids in the database (migrations 0305, 0306, 0307). **Nothing below is switched on.**
+
+- **Removal after 30 days** happens in the daily retention job, exported or not. Real data only when that job runs daily.
+- **Export** (`npm run restore-journal:export`, every 5 minutes once set up): stores new records encrypted in a bucket of their own, then deletes them from the database. To set up, the founder creates: a bucket that only this job writes to, with a credential that can add objects but not read, change or delete them; a rule deleting each object 30 days after upload; a 32-byte key (64 hex characters) kept outside the database and the bucket. Settings: `RESTORE_JOURNAL_EXPORT_ENABLED=1`, `RESTORE_JOURNAL_KEY`, `RESTORE_JOURNAL_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `WORKER_DATABASE_URL`.
+- A failed export leaves the records in the database and exits with an error (`restore_journal_export_failed`); nothing else watches it yet, so the job's scheduler must report failures.
+- **Replay**, on an isolated restored copy with the app, workers, schedules, mail and automatic messages off, with `DATABASE_URL_UNPOOLED` pointing at **the copy** (owner login), `RESTORE_JOURNAL_KEY` and the CRM keys:
+  1. Mark it: `npx tsx --import ./scripts/server-only-node.mjs scripts/restore-journal-replay.ts --mark --database <its name> --host <its host> --restore-point <ISO time>`. Without the mark the replay refuses; both steps refuse a wrong name, a host other than the one in `DATABASE_URL_UNPOOLED`, or a database the app or worker is connected to. A restored branch keeps the live database's name, so copy the host from the restored branch itself, never from the variable. Never mark the live database.
+  2. Download the exported objects into a folder, then `... scripts/restore-journal-replay.ts --database <its name> --host <its host> --from <folder> --files <list to write>`. It does everything in one transaction, ends every session and prints counts by kind. **The app stays closed until `blocked` is empty**; fix and run again.
+     A member removed and added again on the same day is removed again (the safe side): add them back.
+  3. Delete the stored files named in the list, import the mail provider's bounce and complaint list (sending stays off without it), and check before opening. If a run is aborted, start again from the same restore point.
+- Not yet replayed: records not exported before the old database was lost (up to one export interval), and the invitations-to-serve kinds until 0289 is in.
+
 ## Who restores
 
 The founder, or an engineer the founder names. Use a Neon API key scoped to the project, never the account. Every restore goes into a **new branch** first. `prod` is only ever overwritten through Neon's "Restore", which keeps `prod`'s previous state as a backup branch.
