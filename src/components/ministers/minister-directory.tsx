@@ -144,7 +144,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
         <div {...slot("lead")} className="min-w-0 flex-1">
           <InputGroup className="h-11">
             <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-            <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+            <InputGroupInput type="search" className="h-11" aria-label={t("search")} placeholder={t("search")} maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
           </InputGroup>
         </div>
         <div {...slot("chips-end")}>{filterButton}</div>

@@ -43,7 +43,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width: 1440, height: 900 });
       const answered = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/inquiries"));
       await page.goto(`/workspaces/${tenant}/home`);
-      expect((await answered).status()).toBe(404);
+      expect(await (await answered).json()).toEqual({ open: null });
       await page.getByRole("button", { name: "Show Inbox sections" }).click();
       await expect(page.getByRole("link", { name: /^Requests/ })).toHaveCount(0);
       await page.setViewportSize({ width: 390, height: 844 });

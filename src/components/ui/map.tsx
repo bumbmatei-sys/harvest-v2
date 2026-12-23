@@ -2,7 +2,7 @@
 "use client";
 
 import MapLibreGL, { type MarkerOptions } from "maplibre-gl";
-import { Protocol } from "pmtiles";
+import { PMTiles, Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import {
@@ -17,6 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { Minus, Plus } from "lucide-react";
 
+import { TileFile } from "@/lib/map-tile-file";
 import { cn } from "@/lib/utils";
 
 type MapContextValue = { map: MapLibreGL.Map | null; isLoaded: boolean };
@@ -43,7 +44,13 @@ let tilesReady = false;
 function readTiles() {
   if (tilesReady) return;
   tilesReady = true;
-  MapLibreGL.addProtocol("pmtiles", new Protocol().tile);
+  const protocol = new Protocol();
+  MapLibreGL.addProtocol("pmtiles", (request, controller) => {
+    // `pmtiles://<file>` for the file's description, then `pmtiles://<file>/z/x/y` for each tile.
+    const url = request.url.slice("pmtiles://".length).replace(/\/\d+\/\d+\/\d+$/, "");
+    if (!protocol.get(url)) protocol.add(new PMTiles(new TileFile(url)));
+    return protocol.tile(request, controller);
+  });
 }
 
 /** The credit is shown open, then folds into its (i) button after five seconds (the library already folds it on the first drag). */

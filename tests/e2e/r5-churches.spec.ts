@@ -219,3 +219,17 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(page).toHaveURL(new RegExp(`/account/churches/${ids[names.grace]}$`));
   } finally { await admin.end(); }
 });
+
+test("a street map file that cannot be read leaves the list and a page that goes quiet", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `r5c-${randomUUID()}@example.invalid`);
+  let open = 0;
+  page.on("request", (request) => { if (request.url().endsWith(".pmtiles")) open += 1; });
+  page.on("requestfinished", (request) => { if (request.url().endsWith(".pmtiles")) open -= 1; });
+  page.on("requestfailed", (request) => { if (request.url().endsWith(".pmtiles")) open -= 1; });
+  await page.goto("/account/churches");
+  await page.waitForLoadState("networkidle", { timeout: 30_000 });
+  await expect(page.locator("[data-church-list]")).toBeVisible();
+  await expect(page.locator("[data-church-map-all]")).toHaveCount(0);
+  expect(open).toBe(0);
+});
