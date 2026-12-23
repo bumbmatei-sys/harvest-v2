@@ -9,7 +9,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, 
 import type { Accent } from "@/lib/theme-registry";
 
 /** A row opens a page (`href`), a download (`download`), or does something (`onSelect`); with none of them it only shows its value. */
-export type LinkRow = { id: string; title: string; value?: string; icon: LucideIcon; accent: Accent; href?: string; download?: string; onSelect?: () => void };
+export type LinkRow = { id: string; title: string; value?: string; icon: LucideIcon; accent: Accent; href?: string; download?: string; onSelect?: () => void; /** An action done at once (Copy link): no arrow. */ done?: boolean };
 
 export function LinkRows({ label, rows, heading = false }: { label: string; rows: LinkRow[]; /** Show the label as the card's heading. */ heading?: boolean }) {
   const id = useId();
@@ -23,7 +23,7 @@ export function LinkRows({ label, rows, heading = false }: { label: string; rows
             <ItemMedia><AccentIcon icon={item.icon} accent={item.accent} size="sm" /></ItemMedia>
             <ItemContent className="min-w-0 gap-0.5"><ItemTitle className="max-w-full">{item.title}</ItemTitle>
               {item.value && <ItemDescription className="line-clamp-2 break-words text-xs">{item.value}</ItemDescription>}</ItemContent>
-            {(item.href || item.onSelect) && <ItemActions><ChevronRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" /></ItemActions>}
+            {(item.href || item.onSelect) && !item.done && <ItemActions><ChevronRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" /></ItemActions>}
           </>;
           return <div key={item.id} role="listitem" data-link-action={item.id}>
             {item.download ? <Item size="sm" className={`${row} hover:bg-muted/60`} asChild><a href={item.download} download>{inner}</a></Item>

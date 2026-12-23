@@ -15,6 +15,9 @@ import { locales } from "@/i18n/locale";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { cn } from "@/lib/utils";
 
+/** A phone's close button is round, as on the other drawers. */
+const roundClose = "max-lg:[&>[data-slot=dialog-close]]:top-3 max-lg:[&>[data-slot=dialog-close]]:right-3 max-lg:[&>[data-slot=dialog-close]]:rounded-full max-lg:[&>[data-slot=dialog-close]]:bg-muted max-lg:[&>[data-slot=dialog-close]]:opacity-100";
+
 /**
  * New QR code and link. Inside a campaign it posts to that campaign (`endpoint`). On the ministry-wide list (M4b) it instead offers the live
  * `campaigns` to choose from, opens from the page's round + button on a phone (`phoneTrigger`), and fills the phone screen like the other create
@@ -40,7 +43,7 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, phoneTrigg
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(""); } }}>
     <DialogTrigger asChild><Button type="button" className={cn("min-h-11", phoneTrigger && "max-lg:hidden")}><Plus aria-hidden="true" />{t("create")}</Button></DialogTrigger>
     {phoneTrigger && <DialogTrigger asChild><PhoneRoundButton label={t("create")} className="lg:hidden" data-list-add><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
-    <DialogContent data-phone-form={phoneTrigger ? "" : undefined} className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]", phoneTrigger && phoneFormDialog)}>
+    <DialogContent data-phone-form={phoneTrigger ? "" : undefined} className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]", phoneTrigger && phoneFormDialog, roundClose)}>
       <DialogHeader><DialogTitle>{t("createTitle")}</DialogTitle><DialogDescription>{t("createDescription")}</DialogDescription></DialogHeader>
       <form id={id} action={(form) => void submit(form)}>
         <FieldGroup>
@@ -52,7 +55,7 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, phoneTrigg
             </NativeSelect></Field>}
           <Field><FieldLabel htmlFor={`${id}-label`}>{t("label")}</FieldLabel>
             <Input id={`${id}-label`} name="label" maxLength={80} className="min-h-11" aria-describedby={`${id}-label-help`} />
-            <FieldDescription id={`${id}-label-help`}>{t("labelHelp")}</FieldDescription></Field>
+            <FieldDescription id={`${id}-label-help`} className="max-lg:hidden">{t("labelHelp")}</FieldDescription></Field>
           <Field><FieldLabel htmlFor={`${id}-title`}>{t("publicTitle")}</FieldLabel>
             <Input id={`${id}-title`} name="publicTitle" maxLength={120} className="min-h-11" aria-describedby={`${id}-title-help`} />
             <FieldDescription id={`${id}-title-help`}>{t("publicTitleHelp")}</FieldDescription></Field>
@@ -60,13 +63,13 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, phoneTrigg
             <NativeSelect id={`${id}-locale`} name="locale" defaultValue="en" className="min-h-11" aria-describedby={`${id}-locale-help`}>
               {locales.map((locale) => <NativeSelectOption key={locale} value={locale}>{t(`locales.${locale}`)}</NativeSelectOption>)}
             </NativeSelect>
-            <FieldDescription id={`${id}-locale-help`}>{t("localeHelp")}</FieldDescription></Field>
+            <FieldDescription id={`${id}-locale-help`} className="max-lg:hidden">{t("localeHelp")}</FieldDescription></Field>
           <Field><FieldLabel htmlFor={`${id}-form`}>{t("form")}</FieldLabel>
             <NativeSelect id={`${id}-form`} name="formVersionId" defaultValue="" className="min-h-11" aria-describedby={`${id}-form-help`}>
               <NativeSelectOption value="">{t("resourcesOnly")}</NativeSelectOption>
               {formVersions.map((version) => <NativeSelectOption key={version.id} value={version.id}>{t("formOption", { name: version.formName, version: version.version })}</NativeSelectOption>)}
             </NativeSelect>
-            <FieldDescription id={`${id}-form-help`}>{t("formHelp")}</FieldDescription></Field>
+            <FieldDescription id={`${id}-form-help`} className="max-lg:hidden">{t("formHelp")}</FieldDescription></Field>
         </FieldGroup>
       </form>
       <DialogFooter>

@@ -1,6 +1,6 @@
 /** Harvest-owned composition of approved parts, no new kit code: ui/button, ui/dropdown-menu (the shared sheet on a phone), the phone sheet (PhoneSheet, a centred dialog from 1024px), LinkRows, ui/toggle-group, ConfirmDialog and the publish sheet of link-actions. */
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Archive, CalendarClock, Check, ClipboardList, Copy, Ellipsis, Eye, FileImage, FileText, Flag, MonitorPlay, PanelsTopLeft, Pause, PenTool, RefreshCw, Rocket, Share2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,6 +15,7 @@ import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { LinkRows, type LinkRow } from "./link-rows";
 import { PublishDialog, useLinkAction, type LinkCheck } from "./link-actions";
 import type { EffectiveLinkStatus } from "@/lib/connect-links";
+import { expiryDay } from "@/lib/link-expiry";
 
 type Props = {
   /** The top of the card: the code, the name and its status. */ children: React.ReactNode;
@@ -28,6 +29,7 @@ function Address({ display }: { display: string }) {
   return <span className="flex w-full min-w-0 justify-center"><span className="truncate">{display.slice(0, -10)}</span><span className="shrink-0">{display.slice(-10)}</span></span>;
 }
 const pill = "h-12 rounded-full text-[15px] font-semibold";
+const never = () => () => {};
 
 /**
  * One link's screen (docs/plans/connect-qr-links.md): the code with one main button by state and Copy link, then the page it opens and its details as rows.
@@ -39,6 +41,8 @@ export function LinkDetail({ children, endpoint, download, presentHref, editHref
   const [sharing, setSharing] = useState(false), [palette, setPalette] = useState<"standard" | "brand">("standard"), [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const [publishing, setPublishing] = useState<"publish" | "end" | null>(null), [asking, setAsking] = useState<"disable" | "rotate" | "archive" | null>(null);
   const live = status !== "archived", published = status === "published";
+  // The day on the person's own clock, so only the browser can say it; the server draws the row without it.
+  const endDay = useSyncExternalStore(never, () => expiresAt ? format.dateTime(expiryDay(expiresAt), { dateStyle: "medium" }) : "", () => "");
   const main = canPublish && !published ? "publish" : "share";
   async function copyLink() {
     try { await navigator.clipboard.writeText(url); setCopy("copied"); } catch { setCopy("failed"); }
@@ -54,21 +58,21 @@ export function LinkDetail({ children, endpoint, download, presentHref, editHref
   const details: LinkRow[] = [
     { id: "campaign", title: m("campaign"), value: campaign.name, icon: Flag, accent: "primary", href: campaign.href },
     { id: "form", title: m("form"), value: form.text, icon: ClipboardList, accent: "support-2", href: form.href ?? undefined },
-    { id: "expires", title: m("expires"), value: expiresAt ? format.dateTime(new Date(expiresAt), { dateStyle: "medium", timeStyle: "short" }) : m("never"), icon: CalendarClock, accent: "support-3",
+    { id: "expires", title: m("expires"), value: expiresAt ? endDay : m("never"), icon: CalendarClock, accent: "support-3",
       onSelect: canPublish && published ? () => setPublishing("end") : undefined },
     ...(joins ? [{ id: "joins", title: t("joins"), value: joins, icon: Check, accent: "support-1" as const }] : []),
   ];
   const share: LinkRow[] = [
-    { id: "copy", title: copy === "copied" ? t("copied") : t("copyShare"), icon: Copy, accent: "primary", onSelect: () => void copyLink() },
+    { id: "copy", title: copy === "copied" ? t("copied") : t("copyShare"), icon: Copy, accent: "primary", onSelect: () => void copyLink(), done: true },
     { id: "present", title: t("present"), icon: MonitorPlay, accent: "support-1", href: presentHref },
     ...files.map(([id, title, icon, accent]) => ({ id, title: t(title), icon, accent, download: `${download}?format=${id}&palette=${palette}` })),
   ];
   return <div className="mx-auto w-full max-w-2xl space-y-5 max-lg:pt-2 lg:grid lg:max-w-5xl lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0" data-connect-link-detail="">
     <Card className="items-center rounded-2xl py-5 text-center">
-      <CardContent className="flex w-full flex-col items-center gap-3 px-4">
+      <CardContent className="flex w-full flex-col items-center gap-3 px-4" data-link-card="">
         {children}
         {live ? <button type="button" onClick={() => void copyLink()} aria-label={t("copyNamed", { url: display })} data-link-address=""
-          className="flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg text-sm text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Address display={display} /></button>
+          className="-mt-4 flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg text-sm text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Address display={display} /></button>
           : <span className="w-full text-sm text-muted-foreground line-through"><Address display={display} /></span>}
         {live && <div className="w-full space-y-2" data-link-actions="">
           {hasMore && <ShellHeaderPortal><div className="ms-auto flex shrink-0 items-center lg:hidden">
@@ -103,9 +107,10 @@ export function LinkDetail({ children, endpoint, download, presentHref, editHref
         <div className="space-y-3" data-link-share="">
           <p className="min-w-0 text-center text-sm text-muted-foreground"><Address display={display} /></p>
           <LinkRows label={t("share")} rows={share} />
+          {copy === "failed" && <Alert variant="destructive" data-share-copy-failed=""><AlertDescription>{t("copyFailed")}</AlertDescription></Alert>}
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium" aria-hidden="true">{t("color")}</span>
-            <ToggleGroup type="single" variant="filled" value={palette} onValueChange={(value) => { if (value) setPalette(value as "standard" | "brand"); }} aria-label={t("color")}>
+            <ToggleGroup type="single" value={palette} onValueChange={(value) => { if (value) setPalette(value as "standard" | "brand"); }} aria-label={t("color")}>
               <ToggleGroupItem value="standard">{t("colorBlack")}</ToggleGroupItem><ToggleGroupItem value="brand">{t("colourBrand")}</ToggleGroupItem>
             </ToggleGroup>
           </div>

@@ -10,19 +10,13 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DateField } from "@/components/date-field";
 import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
 import { localDayKey } from "@/lib/calendar-day";
+import { expiryOf } from "@/lib/link-expiry";
 import { useRequest } from "@/hooks/use-request";
 import type { EffectiveLinkStatus, LinkAction, LinkOutcome } from "@/lib/connect-links";
 
 type Check = { key: "checkCampaign" | "checkForm" | "checkNoForm" | "checkTitle" | "checkNoTitle" | "checkResponses"; state: "pass" | "fail" | "info" };
 const reasons = ["stale", "link_archived", "campaign_archived", "form_not_published", "expiry_in_past", "invalid_transition"] as const;
 type Reason = typeof reasons[number];
-
-/** The chosen last day ends at the end of that day on the organizer's clock; an unchanged day keeps the stored time. */
-function expiryOf(day: string, stored: string | null) {
-  if (stored && localDayKey(new Date(stored)) === day) return stored;
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(year!, month! - 1, date!, 23, 59).toISOString();
-}
 
 export type LinkCheck = Check;
 
@@ -66,7 +60,7 @@ export function PublishDialog({ open, onOpenChange, title, expiresAt, checks, ac
         {blockers.map((check) => <Alert key={check.key} variant="destructive"><CircleX aria-hidden="true" /><AlertDescription>{t(`blockers.${check.key as "checkForm"}`)}</AlertDescription></Alert>)}
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-medium" aria-hidden="true">{t("expiresLabel")}</span>
-          <ToggleGroup type="single" variant="filled" value={mode} onValueChange={(value) => { if (value) setMode(value as "never" | "on"); }} aria-label={t("expiresLabel")}>
+          <ToggleGroup type="single" value={mode} onValueChange={(value) => { if (value) setMode(value as "never" | "on"); }} aria-label={t("expiresLabel")}>
             <ToggleGroupItem value="never">{t("expiresNever")}</ToggleGroupItem><ToggleGroupItem value="on">{t("expiresOn")}</ToggleGroupItem>
           </ToggleGroup>
         </div>

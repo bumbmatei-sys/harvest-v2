@@ -123,7 +123,7 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   const publish = page.getByRole("dialog", { name: "Publish this link?" });
   // Only what stands in the way is listed: nothing does here, so the dialog is the end date and the button.
   await expect(publish.getByRole("alert")).toHaveCount(0);
-  await expect(publish.getByText("The campaign is not archived")).toHaveCount(0);
+  await expect(publish.getByText("The project is not archived")).toHaveCount(0);
   await axe(page, "admin-publish-dialog");
   await page.screenshot({ path: `${evidence}/admin-publish-dialog.png` });
   await publish.getByRole("button", { name: "Publish link" }).click();

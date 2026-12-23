@@ -2947,10 +2947,10 @@
   "ConnectLinks": {
     "pageTitle": "QR codes and short links",
     "title": "QR codes and short links",
-    "description": "Each link opens this campaign's free welcome page and starter resources. Scanning collects nothing about the visitor.",
+    "description": "Each link opens this project's free welcome page and starter resources. Scanning collects nothing about the visitor.",
     "openLinks": "QR codes and short links",
     "openLinksDescription": "Create, preview, download and publish the codes people scan at your event.",
-    "backToCampaign": "Back to campaign",
+    "backToCampaign": "Back to project",
     "responsesNotice": "Response forms aren't available yet. Published links show the welcome page and free resources only.",
     "create": "New link",
     "createTitle": "New QR link",
@@ -2984,7 +2984,7 @@
     },
     "statusHelp": {
       "draft": "Not public yet. Scanning shows the general resources page.",
-      "published": "Public. Scanning opens this campaign's welcome page.",
+      "published": "Public. Scanning opens this project's welcome page.",
       "disabled": "Paused. Scanning shows the general resources page.",
       "archived": "Retired for good. Its codes never work again.",
       "expired": "Past its expiry time. Scanning shows the general resources page."
@@ -3019,7 +3019,7 @@
     "archive": "Retire link",
     "publishTitle": "Publish this link?",
     "publishDescription": "Anyone who scans it sees the guest page.",
-    "checkCampaign": "The campaign is not archived",
+    "checkCampaign": "The project is not archived",
     "checkForm": "The attached form version is published",
     "checkNoForm": "No form attached: the page shows the welcome and resources",
     "checkTitle": "A public title is set",
@@ -3049,7 +3049,7 @@
     "reasons": {
       "stale": "This link changed while you were looking at it. Reload and try again.",
       "link_archived": "This link is archived and can't be changed.",
-      "campaign_archived": "This campaign is archived, so its links can't be published.",
+      "campaign_archived": "This project is archived, so its links can't be published.",
       "form_not_published": "The attached form version isn't published.",
       "expiry_in_past": "Choose an expiry time in the future.",
       "invalid_transition": "That change isn't available for this link right now."
@@ -16379,7 +16379,7 @@
     "columns": {
       "name": "Name",
       "status": "Status",
-      "campaign": "Campaign",
+      "campaign": "Project",
       "address": "Address",
       "created": "Created",
       "form": "Form",
@@ -16387,7 +16387,7 @@
       "actions": "Actions"
     },
     "untitled": "Untitled link",
-    "campaign": "Campaign",
+    "campaign": "Project",
     "chooseCampaign": "Choose a campaign",
     "noCampaigns": "Create a campaign first",
     "detailTitle": "Connection link",
@@ -16399,7 +16399,7 @@
     "expires": "Expires",
     "never": "Never",
     "landingPage": "Landing page",
-    "openCampaign": "Open campaign",
+    "openCampaign": "Open project",
     "responsesPageTitle": "Responses",
     "responsesTitle": "Responses",
     "responsesLabel": "Responses",

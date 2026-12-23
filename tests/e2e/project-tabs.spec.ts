@@ -133,6 +133,8 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         await expect(panel).toBeVisible();
         await expect(page.locator("[data-project-panel=overview]")).toBeHidden();
         if (label === "Tasks") await expect(panel).toContainText("Plan the prayer walk");
+        // On a phone the board picker has its own row, so the board's name is not cut.
+        if (label === "Tasks" && size.width < 640) expect((await panel.locator("#campaign-board").boundingBox())!.width).toBeGreaterThan(size.width - 80);
         if (label === "Team") await expect(panel.locator("[data-team-member]")).toContainText("Prayer & Intercession · Leader");
         if (label === "Budget") { await expect(panel).toContainText("Planned"); await expect(panel).toContainText("$5,000"); await expect(panel).toContainText("$1,250"); await expect(panel.getByRole("button", { name: "Add expense" })).toBeVisible(); await expect(panel.locator("[data-budget-lines]")).toContainText("Budget remaining"); await expect(panel.getByRole("link", { name: "Record gift" })).toHaveAttribute("href", `${root}/giving/ledger?tab=budget&campaign=${campaign.id}&record=gift`); await expect(panel.getByRole("link", { name: "Record expense" })).toHaveAttribute("href", `${root}/giving/ledger?tab=budget&campaign=${campaign.id}&record=expense`); }
         await clean(page);

@@ -77,9 +77,13 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       // The round + opens the new-link form full screen, with the campaign to choose.
       if (unifiedNavOn) await page.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await page.getByRole("button", { name: "New link" }).filter({ visible: true }).click(); // unified: the header add is hidden, the blue button runs it
       const form = page.getByRole("dialog");
-      await expect(form.getByLabel("Campaign")).toBeVisible();
+      await expect(form.getByLabel("Project")).toBeVisible();
       const box = (await form.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(width - 1);
+      // Only the field where a mistake shows to visitors explains itself; the close button is round.
+      await expect(form.getByText("Shown above the welcome", { exact: false })).toBeVisible();
+      await expect(form.getByText("For your team only", { exact: false })).toBeHidden();
+      expect(await form.locator(":scope > [data-slot=dialog-close]").evaluate((button) => parseFloat(getComputedStyle(button).borderTopLeftRadius))).toBeGreaterThan(20);
       await checkScreen(page, "link-new");
       await form.getByRole("button", { name: "Cancel" }).click();
     });
@@ -94,6 +98,7 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       const actions = page.locator("[data-link-actions]");
       await expect(actions.getByRole("button", { name: "Share" })).toBeVisible();
       // The page it opens and its details are rows; each opens what it names.
+      await expect(page.locator("[data-link-action=campaign]")).toContainText("Project");
       await expect(page.locator("[data-link-action=campaign] a")).toHaveAttribute("href", /\/campaigns\/[^/]+\/connect$/);
       await expect(page.locator("[data-link-action=form] a")).toHaveAttribute("href", /\/crm\/forms\/[^/]+$/);
       await page.locator("[data-link-action=expires] button").click();
@@ -104,9 +109,15 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       await actions.getByRole("button", { name: "Share" }).click();
       const share = page.getByRole("dialog", { name: "Share" });
       await expect(share.getByRole("button", { name: "Copy link" })).toBeVisible();
+      // Copy link acts at once: no arrow.
+      await expect(share.locator("[data-link-action=copy] svg")).toHaveCount(1);
       // Rows in one card, in this order.
       await expect(share.locator("[data-link-action]")).toHaveText(["Copy link", "Present", "Print (PDF)", "Image", "For designers"]);
       await expect(share.getByRole("link", { name: "Print (PDF)" })).toHaveAttribute("href", /format=pdf&palette=standard/);
+      // A failed copy says so inside the sheet, not on the page behind it.
+      await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("blocked")) } }); });
+      await share.getByRole("button", { name: "Copy link" }).click();
+      await expect(share.locator("[data-share-copy-failed]")).toBeVisible();
       await share.getByRole("radio", { name: "Ministry colors" }).click();
       await expect(share.getByRole("link", { name: "Image" })).toHaveAttribute("href", /format=png&palette=brand/);
       await checkScreen(page, "link-share", { targets: false });
