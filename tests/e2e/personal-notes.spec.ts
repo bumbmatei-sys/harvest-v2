@@ -79,6 +79,8 @@ test("Notes: write with Markdown shortcuts, autosave, folder, pin and delete", a
   const bullet = (await body.locator("ul li p").first().boundingBox())!, todo = (await body.locator('[data-type="taskList"] p').first().boundingBox())!;
   expect(Math.abs(todo.x - bullet.x), "to-do text lines up with bullet text").toBeLessThanOrEqual(3);
   const box = (await body.locator('[data-type="taskList"] input').boundingBox())!;
+  // The same tick box as in Docs.
+  expect([Math.round(box.width), Math.round(box.height)], "tick box size").toEqual([24, 24]);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 18);
   await expect(body.locator('[data-type="taskList"] input')).toBeChecked();
   // The box itself sits under the label's larger tap area.

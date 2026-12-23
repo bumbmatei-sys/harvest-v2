@@ -50,6 +50,10 @@ test("the phone keyboard row: a pressed button looks pressed, the link box keeps
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await page.locator(".ProseMirror p").first().click();
+    // Close keyboard is always at the right end of the row, without scrolling to it.
+    const close = (await keys.getByRole("button", { name: "Close keyboard" }).boundingBox())!;
+    expect(close.x + close.width, `close at ${width}`).toBeLessThanOrEqual(width);
+    expect(close.x + close.width, `close at the right end at ${width}`).toBeGreaterThanOrEqual(width - 12);
     await keys.getByRole("button", { name: "Link", exact: true }).scrollIntoViewIfNeeded();
     await keys.getByRole("button", { name: "Link", exact: true }).click();
     await page.getByRole("textbox", { name: "Link address" }).fill("example.org");
@@ -69,6 +73,23 @@ test("the phone keyboard row: a pressed button looks pressed, the link box keeps
   await page.getByRole("textbox", { name: "Link address" }).fill("example.org");
   await page.getByRole("textbox", { name: "Link address" }).press("Enter");
   await expect(page.locator('.ProseMirror a[href*="example.org"]')).toHaveText("example.org");
+  // A refused address stays in the open box with the reason; http becomes https and a plain email address a mail link.
+  const address = page.getByRole("textbox", { name: "Link address" }), box = page.locator("[data-docs-link]");
+  const add = async (typed: string) => {
+    await page.keyboard.press("Enter");
+    await keys.getByRole("button", { name: "Link", exact: true }).click();
+    await address.fill(typed);
+    await address.press("Enter");
+  };
+  await add("javascript:alert(1)");
+  await expect(box.getByRole("alert")).toHaveText("This link can't be used");
+  await expect(address).toHaveValue("javascript:alert(1)");
+  await address.fill("http://example.net/a");
+  await expect(box.getByRole("alert")).toHaveCount(0);
+  await address.press("Enter");
+  await expect(page.locator('.ProseMirror a[href="https://example.net/a"]')).toHaveText("http://example.net/a");
+  await add("hello@example.org");
+  await expect(page.locator('.ProseMirror a[href="mailto:hello@example.org"]')).toHaveText("hello@example.org");
   await page.keyboard.press("Enter");
   await bold.click();
   await keys.getByRole("button", { name: "Bulleted list", exact: true }).click();
