@@ -1,13 +1,11 @@
-# Drawings (founder, 23 Dec 2026)
+# Drawings (founder, 23 Dec 2026: "option A")
 
-Approved style for every drawing in the app; it replaces the thin-line pictures with the gold accent. Open `drawings-reference.html` (light and dark; its shapes can be copied as they are).
+Approved style for every drawing in the app: **little pieces of the app itself** (message cards, a contact card, a calendar, a receipt). It replaces the thin-line pictures with the gold accent, and an earlier version with smiling faces that felt childish.
 
-- Filled, rounded shapes in full colour. No outlines, no brown or gold dot; the accent is red (`#ef4444`).
-- A soft round background in the tool's own colour (as in the app grid), about 15% strong in light and 20% in dark.
-- White paper with one soft shadow; at most three main colours in a drawing, plus red and white.
-- People smile and have different skin and hair.
-- The same shapes in light and dark; only the background and the paper tone change.
-- Still drawn in code (no image files), hidden from screen readers, still without movement.
+`drawings-reference.html` holds the nine empty screens, `more-drawings-reference.html` the other 24 (order of `illustrationGroups`), each in light and dark. The shapes can be copied as they are.
 
-Shown here: inbox, people, events, files, giving, courses, communities, tasks and lists, nothing found.
-`more-drawings-reference.html` holds the other 24: success, error, no access, offline, page not found, and the covers for documents, forms, newsletters and ads (names in the order of `illustrationGroups`).
+- White cards with one soft shadow on a softly coloured tile with rounded corners, in the tool's own colour (about 13% strong in light, 26% in dark).
+- One fainter card behind gives depth. Text is shown as bars, never as words (only exception: 404).
+- Red (`#ef4444`) is the accent, once or twice per drawing.
+- People are neutral round marks. No faces, no smiles, no stars or confetti.
+- Drawn in code (no image files), hidden from screen readers, without movement. Ids of gradients, shadows and clips must be unique per use.
