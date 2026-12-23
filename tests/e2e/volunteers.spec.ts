@@ -297,6 +297,7 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await expect(teamSheet.locator("[data-team-add]")).toHaveText("Add person");
   expect(await teamSheet.locator("[data-team-add], [data-team-contact], [data-team-invite]").evaluateAll((buttons) => buttons.filter((button) => button.scrollWidth > button.clientWidth + 1 || button.getBoundingClientRect().right > window.innerWidth).length)).toBe(0);
   await page.screenshot({ path: "audit-shots/serving-team-buttons-390.png" });
+  await scheme(page, "dark"); await page.screenshot({ path: "audit-shots/serving-team-buttons-390-dark.png" }); await scheme(page, "light");
   await page.setViewportSize({ width: 1280, height: 900 });
   await teamSheet.locator("[data-team-invite]").click();
   const invite = page.getByRole("dialog", { name: "Invite" });

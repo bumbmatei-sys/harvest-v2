@@ -93,6 +93,15 @@ test("link records to a project and a project to a person, then remove and undo"
   await expect(section.getByRole("link", { name: "Winter outreach" })).toBeVisible();
   await page.keyboard.press("Escape");
   await pictures(page, "event");
+  // Scrolled on a phone: the step bar sits against the header, with no text showing between them.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const mode of ["light", "dark"] as const) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+    await section.scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 400);
+    await settleForAxe(page);
+    await page.screenshot({ path: `audit-shots/links-event-scrolled-390-${mode}.png` });
+  }
 
   for (const [width, mode] of [[1280, "light"], [390, "dark"]] as const) {
     await page.setViewportSize({ width, height: 844 });

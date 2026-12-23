@@ -89,7 +89,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
     </Card>}
 
     <Sheet open={role !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
-      <SheetContent side="right" showCloseButton={!phone} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} className="w-full gap-0 overflow-y-auto outline-none sm:max-w-md max-lg:pt-0" data-team-sheet="">
+      <SheetContent side="right" showCloseButton={!phone} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} className="w-full gap-0 overflow-y-auto outline-none sm:max-w-md max-lg:bg-background max-lg:pt-0" data-team-sheet="">
         {/* One curved band with the team's name in the middle, as on the other full-screen details. */}
         {phone && <div className="phone-header-curve phone-header-pin mb-5"><PhoneDetailHeader title={role?.name ?? ""} backLabel={t("back")} onBack={() => setOpen(null)} action={menu} /></div>}
         {role && <>
