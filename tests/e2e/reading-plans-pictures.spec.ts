@@ -5,7 +5,8 @@ import { database, seedPlans, signInHere } from "./helpers/reading-plans";
 import { settleForAxe } from "./helpers/settle";
 
 // The reading plan screens with twelve made-up plans. It walks the screens on every run and writes their pictures only with HARVEST_E2E_SHOTS set
-// (to audit-shots/, never committed): 390 light and dark, and Find, the plan page and the reading also at 1440.
+// (to audit-shots/, never committed): 390 light and dark, and Find, the plan page, the overview, the reading and day done also at 1440. The ministry editor and staff
+// review pictures are taken by reading-plan-editor-phone and reading-plan-staff.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const shots = Boolean(process.env.HARVEST_E2E_SHOTS), dir = process.env.PLAN_SHOTS ?? "audit-shots";
@@ -33,7 +34,9 @@ test("reading plans: the screens, with made-up plans", async ({ page }) => {
   const ids = await seedPlans(""), planId = ids["Peace in the storm"];
   if (shots) await database((admin) => admin.query("update reading_plans set published = null, status = 'draft' where published is not null and id <> all($1::uuid[])", [Object.values(ids)]));
 
-  await page.goto("/bible/plans");
+  // Signed in from the start, so the desktop pictures show the sidebar a person sees.
+  await page.goto(`/sign-in?next=${encodeURIComponent("/bible/plans")}`);
+  await signInHere(page, `plans-${randomUUID()}@example.test`);
   await expect(page.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
   await expect(page.locator("[data-plan-featured]")).toBeVisible();
   await picture(page, "find", true);
@@ -41,13 +44,12 @@ test("reading plans: the screens, with made-up plans", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Peace in the storm");
   await picture(page, "plan-page", true);
 
-  await page.goto(`/sign-in?next=${encodeURIComponent(`/bible/plans/${planId}/start`)}`);
-  await signInHere(page, `plans-${randomUUID()}@example.test`);
+  await page.goto(`/bible/plans/${planId}/start`);
   await expect(page.getByRole("button", { name: "Start plan" })).toBeVisible();
   await picture(page, "start");
   await page.getByRole("button", { name: "Start plan" }).click();
   await expect(page.getByText("Day 1 of 3")).toBeVisible();
-  await picture(page, "overview");
+  await picture(page, "overview", true);
 
   await page.getByRole("link", { name: "Start reading" }).click();
   await expect(page.locator("[data-plan-part]").nth(2)).toHaveAttribute("data-ready", "true");
@@ -64,7 +66,7 @@ test("reading plans: the screens, with made-up plans", async ({ page }) => {
   await expect(mark_.or(page.getByRole("link", { name: "Continue to day 2" }))).toBeVisible();
   if (await mark_.isVisible()) await mark_.click();
   await expect(page.getByRole("link", { name: "Continue to day 2" })).toBeVisible();
-  await picture(page, "day-done");
+  await picture(page, "day-done", true);
 
   await page.goto(`/bible/plans/${planId}/settings`);
   await expect(page.getByRole("switch", { name: "Reminder" })).toBeVisible();
