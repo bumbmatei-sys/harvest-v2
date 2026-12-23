@@ -6,6 +6,17 @@ import { origin, signIn } from "./helpers/session";
 const expect = baseExpect.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
 
+/** The reviewers' phone pictures, light and dark (CI uploads audit-shots/). */
+async function shots(page: Page, name: string) {
+  const paint = (theme: string) => page.evaluate((mode) => { const root = document.documentElement; root.dataset.theme = mode; root.classList.toggle("dark", mode === "dark"); }, theme);
+  for (const theme of ["light", "dark"]) {
+    await paint(theme);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `audit-shots/${name}-390-${theme}.png` });
+  }
+  await paint("light");
+}
+
 async function ministry(page: Page) {
   await signIn(page);
   return (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
@@ -74,10 +85,11 @@ test("phone: an empty Automations page starts one in the bottom drawer, and an e
   await page.locator("[data-slot=empty]").getByRole("button", { name: "New automation" }).click();
   const drawer = page.locator('[data-slot=phone-sheet][data-quick-create="automation"]');
   await expect(drawer).toBeVisible();
+  await shots(page, "new-automation");
   await drawer.locator("#auto-list").click();
   await expect(page.locator("[data-create-new]")).toBeVisible();
   await expect(page.getByText("No lists yet.")).toHaveCount(0);
   await expect(page.getByText("No match")).toHaveCount(0);
-  await page.getByRole("combobox", { name: "List" }).and(page.locator("input")).fill("zzz");
+  await page.getByPlaceholder("Search lists").fill("zzz");
   await expect(page.getByText("No match")).toBeVisible();
 });

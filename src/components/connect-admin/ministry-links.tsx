@@ -34,6 +34,9 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
   const t = useTranslations("ConnectMinistry"), links = useTranslations("ConnectLinks"), format = useFormatter(), request = useRequest();
   const [rows, setRows] = useState(initial), [cursor, setCursor] = useState(nextCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [query, setQuery] = useRemembered<string>("search", "");
+  // A link made from this page arrives with the page read again: show the new list, not the one it opened with.
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) { setSeen(initial); setRows(initial); setCursor(nextCursor); }
   const base = `/workspaces/${tenantId}/connect/links`;
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();

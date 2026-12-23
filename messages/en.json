@@ -2942,19 +2942,15 @@
     "responsesNotice": "Response forms aren't available yet. Published links show the welcome page and free resources only.",
     "create": "New link",
     "createTitle": "New QR link",
-    "createDescription": "Starts as a draft. Nothing is public until an owner or admin publishes it.",
-    "label": "Internal name",
-    "labelHelp": "For your team only, for example the night, venue or screen. Never shown publicly.",
+    "label": "Name",
     "publicTitle": "Public title",
-    "publicTitleHelp": "Optional. Shown above the welcome on the public page once published. Don't include personal details.",
+    "publicTitleHelp": "Shown on the public page. Don't include personal details.",
     "locale": "Language",
-    "localeHelp": "More languages appear here once their reviewed translations exist.",
     "locales": {
       "en": "English"
     },
     "form": "Response form",
-    "formHelp": "Optional. Responses stay off until response forms are available.",
-    "resourcesOnly": "None: welcome and resources only",
+    "resourcesOnly": "No form",
     "formOption": "{name} (version {version})",
     "cancel": "Cancel",
     "createSubmit": "Create draft",
@@ -3062,7 +3058,8 @@
     "noFormMatch": "No forms match.",
     "formDraftOption": "{name} (draft)",
     "checkFormDraft": "Add the privacy notice and publish the form",
-    "checkFormOff": "Forms are not switched on yet"
+    "checkFormOff": "Forms are not switched on yet",
+    "formDraftNote": "Add its privacy notice before the link goes live."
   },
   "Intake": {
     "unavailable": "This response form is unavailable. Free resources are still available.",
@@ -6398,7 +6395,10 @@
       "change": "Change project",
       "remove": "Remove link",
       "search": "Search projects",
-      "none": "No projects found"
+      "none": "No projects found",
+      "new": "New project",
+      "newName": "Project name",
+      "create": "Create project"
     },
     "person": {
       "title": "Link a person",
@@ -6406,7 +6406,10 @@
       "open": "Open person",
       "choose": "Choose person",
       "change": "Choose someone else",
-      "remove": "Remove link"
+      "remove": "Remove link",
+      "new": "New person",
+      "newName": "Name",
+      "create": "Add person"
     },
     "task": {
       "title": "New task",
@@ -8393,7 +8396,12 @@
         "labels": "Labels",
         "labelPlaceholder": "Add a label",
         "addLabel": "Add",
-        "removeLabel": "Remove label {label}"
+        "removeLabel": "Remove label {label}",
+        "searchOwner": "Search staff",
+        "noOwnerMatch": "No staff match.",
+        "invite": "Invite member",
+        "inviteHint": "Invited people appear here once they accept.",
+        "staffOnly": "Only staff can own a response."
       },
       "submission": {
         "title": "Submission settings",
@@ -10067,7 +10075,11 @@
     "renameGroup": "Rename group",
     "groupInUse": "This group is used by an email that is ready or sending.",
     "deleteGroupBody": "The group disappears from emails. The saved filter stays in People.",
-    "groupStale": "This group's filter changed in People, so it can't be changed here. Create it again."
+    "groupStale": "This group's filter changed in People, so it can't be changed here. Create it again.",
+    "newPerson": "New person",
+    "personName": "Name",
+    "createPerson": "Add person",
+    "savedNotAdded": "{name} is saved in People but not on this list."
   },
   "NewsletterSender": {
     "pageTitle": "Sender",
@@ -11249,7 +11261,11 @@
       "noLists": "No lists yet.",
       "submit": "Create",
       "cancel": "Cancel",
-      "choose": "Choose"
+      "choose": "Choose",
+      "chooseForm": "Choose a sign-up form",
+      "searchForms": "Search sign-up forms",
+      "chooseList": "Choose a list",
+      "searchLists": "Search lists"
     },
     "editor": {
       "breadcrumb": "Automations",
@@ -16485,7 +16501,7 @@
     "linkCaption": "{address} · {campaign}",
     "campaign": "Project",
     "chooseCampaign": "Choose a project",
-    "noCampaigns": "Create a project first",
+    "noCampaigns": "No projects match.",
     "detailTitle": "Connection link",
     "details": "Details",
     "linkSettings": "Link settings",
@@ -16530,7 +16546,11 @@
     "keepsUntil": "Kept until",
     "privateNote": "Names, contact details and answers stay private.",
     "followUpCount": "{count, plural, one {# case} other {# cases}}",
-    "followUpCountMore": "{count}+ cases"
+    "followUpCountMore": "{count}+ cases",
+    "searchCampaigns": "Search projects",
+    "newCampaign": "New project",
+    "campaignName": "Project name",
+    "createCampaign": "Create project"
   },
   "ChurchReferrals": {
     "title": "Referrals",

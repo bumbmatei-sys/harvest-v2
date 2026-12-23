@@ -93,7 +93,8 @@ for (const viewport of [{ name: "mobile", width: 390, height: 844 }, { name: "ta
       await openDialog(trigger, "dialog"); await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0); await expect(trigger).toBeFocused();
       const create = await openDialog(trigger, "dialog");
-      await create.getByLabel("Internal name").fill("Synthetic main screen");
+      await create.getByLabel("Name", { exact: true }).fill("Synthetic main screen");
+      await create.getByRole("button", { name: "More details" }).click();
       await create.getByLabel("Public title").fill("Synthetic local resources");
       await dialogEvidence(create, "create", "Create draft");
       await page.keyboard.press("Enter"); await expect(create).toBeHidden();
