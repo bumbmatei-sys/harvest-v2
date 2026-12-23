@@ -120,7 +120,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative rounded-xl border-2 border-transparent px-2 py-1.5", chosen && "border-[var(--hv-blue)]")}>
           {(handle) => <>{chosen && !disabled && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""
-            className="absolute -bottom-12 left-1/2 z-10 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg lg:-top-12 lg:bottom-auto">
+            className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg lg:absolute lg:-top-12 lg:bottom-auto lg:z-10">
             {block.type === "text" && <TextTools editor={editor} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />}
             <Tool label={t("options", { label: types(block.type) })} onClick={() => onOpenPart(block.id)}><Type aria-hidden="true" /></Tool>
             {grip && handle}
