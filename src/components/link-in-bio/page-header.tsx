@@ -15,7 +15,7 @@ export function PageCover({ cover, seed, shareUrl, name }: { cover: string | nul
   const t = useTranslations("LinkInBio.public");
   const [open, setOpen] = useState(false);
   return <div className="relative h-52 w-full overflow-hidden @3xl:h-72 @3xl:rounded-b-[18px]" data-bio-cover={cover ? "image" : "gradient"}>
-    {cover ? <img src={cover} alt="" className="size-full object-cover" /> : <CalmCover seed={seed} crop="middle" />}
+    {cover ? <img src={cover} alt="" className="size-full object-cover" /> : <CalmCover seed={seed} />}
     {shareUrl && <>
       <button type="button" onClick={() => setOpen(true)} aria-label={t("share")}
         className="absolute end-4 top-4 grid size-11 place-items-center rounded-full bg-background/90 text-foreground shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Share className="size-5" aria-hidden="true" /></button>
