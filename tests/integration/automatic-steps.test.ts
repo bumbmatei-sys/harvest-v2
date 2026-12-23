@@ -1,0 +1,81 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { hc13Fixture } from "./hc13-fixture";
+import { getAutomaticSteps, runAutomaticSteps, setAutomaticStep, stopAutomaticSteps, type AutomaticWords } from "../../src/server/automatic-steps";
+import { listTasks } from "../../src/server/crm-tasks";
+import { taskQuery } from "../../src/lib/crm-tasks";
+
+vi.mock("server-only", () => ({}));
+const words: AutomaticWords = { followUpTask: "Follow up with a new person", reportTitle: (name) => `Report: ${name}`, reportOutline: "What happened\n\nNext steps" };
+let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
+const db = () => ctx.f.db;
+const run = (user = "d-owner") => runAutomaticSteps(db(), user, ctx.tenantA, words);
+const state = () => getAutomaticSteps(db(), "d-owner", ctx.tenantA);
+const count = async (table: string, where = "true") => (await ctx.f.admin.query(`select count(*)::int as n from ${table} where tenant_id=$1 and ${where}`, [ctx.tenantA])).rows[0].n as number;
+const status = (promise: Promise<unknown>) => promise.then(() => 200, (error: { status?: number }) => error.status ?? 500);
+const day = (add: number) => new Date(Date.now() + add * 86_400_000).toISOString().slice(0, 10);
+
+beforeAll(async () => { ctx = await hc13Fixture(); }, 240_000);
+afterAll(async () => { vi.unstubAllEnvs(); await ctx?.f.close(); });
+
+describe("automatic steps (U07)", () => {
+  it("is off until an owner or admin turns it on, and nobody else may see or switch it", async () => {
+    expect((await state()).steps).toEqual([{ step: "followup_task", enabled: false }, { step: "project_report", enabled: false }]);
+    await ctx.seedCase();
+    await run();
+    expect(await count("crm_tasks")).toBe(0);
+    for (const person of ["d-member", "d-other"]) {
+      expect(await status(getAutomaticSteps(db(), person, ctx.tenantA))).toBe(403);
+      expect(await status(setAutomaticStep(db(), person, ctx.tenantA, { step: "followup_task", enabled: true }))).toBe(403);
+      expect(await status(stopAutomaticSteps(db(), person, ctx.tenantA))).toBe(403);
+    }
+    expect(await status(setAutomaticStep(db(), "d-owner", ctx.tenantA, { step: "send_message", enabled: true }))).toBe(500);
+  });
+
+  it("gives each new follow-up one task, leaves older ones alone, and never twice", async () => {
+    await setAutomaticStep(db(), "d-admin", ctx.tenantA, { step: "followup_task", enabled: true });
+    const fresh = await ctx.seedCase();
+    // A member's screen makes nothing.
+    await run("d-member");
+    expect(await count("crm_tasks")).toBe(0);
+    await Promise.all([run(), run("d-admin")]);
+    await run();
+    expect(await count("crm_tasks")).toBe(1);
+    const [task] = (await listTasks(db(), "d-owner", ctx.tenantA, taskQuery.parse({ assignee: "any" }))).tasks;
+    expect(task).toMatchObject({ title: "Follow up with a new person", contactId: fresh.contactId });
+    const made = (await state()).runs;
+    expect(made).toHaveLength(1);
+    expect(made[0]).toMatchObject({ step: "followup_task", record: { title: "Follow up with a new person" } });
+  });
+
+  it("prepares one private report draft, linked to the project, once it has finished", async () => {
+    await setAutomaticStep(db(), "d-owner", ctx.tenantA, { step: "project_report", enabled: true });
+    const project = (await ctx.f.admin.query("select id, name from campaigns where tenant_id=$1 limit 1", [ctx.tenantA])).rows[0];
+    // Ended before the step was switched on: left alone.
+    await ctx.f.admin.query("update campaigns set start_date=$2, end_date=$2 where id=$1", [project.id, day(-10)]);
+    await run();
+    expect(await count("docs")).toBe(0);
+    // Switched on three days ago, ended yesterday.
+    await ctx.f.admin.query("update automation_steps set enabled_at=now() - interval '3 days' where tenant_id=$1 and step='project_report'", [ctx.tenantA]);
+    await ctx.f.admin.query("update campaigns set end_date=$2 where id=$1", [project.id, day(-1)]);
+    await run();
+    await run();
+    const rows = (await ctx.f.admin.query("select d.title, d.visibility, l.campaign_id from docs d join campaign_links l on l.doc_id=d.id where d.tenant_id=$1", [ctx.tenantA])).rows;
+    expect(rows).toEqual([{ title: `Report: ${project.name}`, visibility: "private", campaign_id: project.id }]);
+  });
+
+  it("shows a removed record as removed, without its title", async () => {
+    await ctx.f.admin.query("update crm_tasks set archived_at=now() where tenant_id=$1", [ctx.tenantA]);
+    expect((await state()).runs.find((made) => made.step === "followup_task")!.record).toBeNull();
+  });
+
+  it("stops everything at once, and a step turned on again starts from then", async () => {
+    expect((await stopAutomaticSteps(db(), "d-admin", ctx.tenantA)).steps.map((step) => step.enabled)).toEqual([false, false]);
+    await ctx.seedCase();
+    await run();
+    expect(await count("crm_tasks")).toBe(1);
+    await setAutomaticStep(db(), "d-owner", ctx.tenantA, { step: "followup_task", enabled: true });
+    await run();
+    expect(await count("crm_tasks")).toBe(1);
+    expect(await count("audit_logs", "action like 'automation.%'")).toBeGreaterThanOrEqual(4);
+  });
+});

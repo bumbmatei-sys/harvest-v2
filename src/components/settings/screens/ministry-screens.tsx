@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Kanban, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound, Hash, Search, Church } from "lucide-react";
+import { Building2, CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Kanban, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound, Hash, Search, Church, Workflow } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -136,6 +136,7 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
     <SettingsList groups={[{ id: "regional", label: t("regional"), rows: [
       { id: "locations", kind: "open", icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") },
       { id: "general", kind: "open", icon: Globe, label: t("screens.general"), value: ministry.timeZone ?? "UTC", onSelect: () => onOpen("ministry/general") },
+      { id: "automatic", kind: "open", icon: Workflow, label: t("screens.automatic"), onSelect: () => onOpen("ministry/automatic") },
     ] }]} />
     <SettingsList groups={[{ id: "administration", label: t("administration"), rows: [
       { id: "ministry-id", kind: "copy" as const, icon: Hash, label: t("ministryId"), value: ministry.tenantId },

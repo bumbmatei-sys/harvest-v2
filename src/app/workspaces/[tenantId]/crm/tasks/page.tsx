@@ -5,6 +5,7 @@ import { ListChecks } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
+import { runDueSteps } from "@/server/automatic-words";
 import { listTasks, taskBucketCounts } from "@/server/crm-tasks";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
@@ -37,6 +38,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
   const db = getDb();
   const workspace = await getWorkspace(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace) return <AccessState />;
+  await runDueSteps(db, session.user.id, tenantId, workspace.role);
   const result = await listTasks(db, session.user.id, tenantId, query).catch((error: unknown) => {
     if (error instanceof AccessError && error.status === 400) return listTasks(db, session.user.id, tenantId, taskQuery.parse({})).then((data) => ({ ...data, notice: true }));
     throw error;

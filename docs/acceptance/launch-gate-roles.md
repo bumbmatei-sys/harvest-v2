@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 901 |
-| Role matrix | 793 |
+| Explicit API methods | 905 |
+| Role matrix | 797 |
 | Not covered by ministry roles | 108 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -340,6 +340,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/start` | POST, OPTIONS | POST |
 | `/api/workspaces/[tenantId]/assistant/usage` | GET, OPTIONS | GET |
 | `/api/workspaces/[tenantId]/audience` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/automatic-steps` | GET, POST, PUT, DELETE | GET, POST, PUT, DELETE |
 | `/api/workspaces/[tenantId]/blog` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/blog/destinations` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/blog/destinations/[connectionId]` | POST | POST |

@@ -1,0 +1,129 @@
+import "server-only";
+import { and, desc, eq, inArray, isNull, gte, lt, notInArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database, Transaction } from "../db/client";
+import { auditLogs, automationRuns, automationSteps, campaignLinks, campaigns, crmTasks, docs, followUpCases } from "../db/schema";
+import { automaticSteps, type AutomaticState, type AutomaticStep } from "../lib/automatic-steps";
+import { taskInput } from "../lib/crm-tasks";
+import { zonedIsoDate } from "../lib/time-zone";
+import { createTaskInTenant } from "./crm-tasks";
+import { createDocInTenant } from "./docs";
+import { docsEnabled } from "./docs-access";
+import { ministryTimeZone } from "./ministry-time-zone";
+import { AccessError } from "./permissions";
+import { withTenant } from "./tenancy";
+
+/** U07: automatic steps. Owners and admins only, checked again in the transaction that makes each record; one record per source. */
+const stepInput = z.object({ step: z.enum(automaticSteps), enabled: z.boolean() }).strict();
+const PER_RUN = 20;
+/** The words a step writes into what it makes, in the language of whoever's screen ran it. */
+export type AutomaticWords = { followUpTask: string; reportTitle: (project: string) => string; reportOutline: string };
+
+const owners = <T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenantId: string, access: string) => Promise<T>) =>
+  withTenant(db, user, tenant, "settings:write", (tx, tenantId, _role, access) => run(tx, tenantId, access));
+
+export function getAutomaticSteps(db: Database, user: string, tenant: string): Promise<AutomaticState> {
+  return owners(db, user, tenant, async (tx, tenantId) => {
+    const on = await tx.select().from(automationSteps).where(eq(automationSteps.tenantId, tenantId));
+    const runs = await tx.select().from(automationRuns).where(eq(automationRuns.tenantId, tenantId)).orderBy(desc(automationRuns.ranAt), desc(automationRuns.id)).limit(50);
+    const made = runs.flatMap((run) => (run.recordId ? [run.recordId] : []));
+    const titles = new Map<string, string>();
+    if (made.length) {
+      for (const row of await tx.select({ id: crmTasks.id, title: crmTasks.title }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), inArray(crmTasks.id, made), isNull(crmTasks.archivedAt)))) titles.set(row.id, row.title);
+      for (const row of await tx.select({ id: docs.id, title: docs.title }).from(docs).where(and(eq(docs.tenantId, tenantId), inArray(docs.id, made), isNull(docs.deletedAt)))) titles.set(row.id, row.title);
+    }
+    return {
+      steps: automaticSteps.map((step) => ({ step, enabled: on.some((row) => row.step === step && row.enabled) })),
+      runs: runs.map((run) => {
+        const title = run.recordId ? titles.get(run.recordId) : undefined, step = run.step as AutomaticStep;
+        const href = step === "followup_task" ? `/workspaces/${tenantId}/crm/tasks?assignee=any` : `/workspaces/${tenantId}/docs/${run.recordId}`;
+        return { id: run.id, step, ranAt: run.ranAt.toISOString(), record: title === undefined ? null : { title, href } };
+      }),
+    };
+  });
+}
+
+/** Turning a step on starts from now: what already happened is left alone. */
+export async function setAutomaticStep(db: Database, user: string, tenant: string, raw: unknown) {
+  const input = stepInput.parse(raw);
+  await owners(db, user, tenant, async (tx, tenantId) => {
+    const enabledAt = input.enabled ? new Date() : null;
+    await tx.insert(automationSteps).values({ tenantId, step: input.step, enabled: input.enabled, enabledAt })
+      .onConflictDoUpdate({ target: [automationSteps.tenantId, automationSteps.step],
+        set: { enabled: input.enabled, enabledAt: input.enabled ? sql`case when ${automationSteps.enabled} then ${automationSteps.enabledAt} else ${enabledAt!.toISOString()}::timestamptz end` : null } });
+    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: input.enabled ? "automation.step.on" : "automation.step.off", targetId: tenantId, metadata: { step: input.step } });
+  });
+  return getAutomaticSteps(db, user, tenant);
+}
+
+export async function stopAutomaticSteps(db: Database, user: string, tenant: string) {
+  await owners(db, user, tenant, async (tx, tenantId) => {
+    await tx.update(automationSteps).set({ enabled: false, enabledAt: null }).where(eq(automationSteps.tenantId, tenantId));
+    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "automation.stop_all", targetId: tenantId, metadata: {} });
+  });
+  return getAutomaticSteps(db, user, tenant);
+}
+
+/** The step's row, held until the record is made, so "Stop all" waits for it or stops it. */
+async function switchedOn(tx: Transaction, tenantId: string, step: AutomaticStep) {
+  const [row] = await tx.select().from(automationSteps).where(and(eq(automationSteps.tenantId, tenantId), eq(automationSteps.step, step))).for("share");
+  return row?.enabled ? row.enabledAt : null;
+}
+const ran = (tenantId: string, step: AutomaticStep) => sql`(select ${automationRuns.sourceId} from ${automationRuns} where ${automationRuns.tenantId} = ${tenantId} and ${automationRuns.step} = ${step})`;
+
+/** Claims the source and makes its record in one transaction: a failure leaves no claim, a second run finds it taken. */
+async function once(tx: Transaction, tenantId: string, step: AutomaticStep, sourceId: string, make: () => Promise<string>) {
+  const [claim] = await tx.insert(automationRuns).values({ tenantId, step, sourceId }).onConflictDoNothing().returning({ id: automationRuns.id });
+  if (!claim) return;
+  const recordId = await make();
+  await tx.update(automationRuns).set({ recordId }).where(and(eq(automationRuns.tenantId, tenantId), eq(automationRuns.id, claim.id)));
+}
+
+async function waiting(tx: Transaction, tenantId: string, step: AutomaticStep): Promise<string[]> {
+  const since = await switchedOn(tx, tenantId, step);
+  if (!since) return [];
+  if (step === "followup_task") {
+    return (await tx.select({ id: followUpCases.id }).from(followUpCases)
+      .where(and(eq(followUpCases.tenantId, tenantId), gte(followUpCases.createdAt, since), notInArray(followUpCases.state, ["closed", "withdrawn"]), sql`${followUpCases.id} not in ${ran(tenantId, step)}`))
+      .orderBy(followUpCases.createdAt).limit(PER_RUN)).map((row) => row.id);
+  }
+  // Finished: the last day has passed on the ministry's calendar, on or after the day the step was switched on.
+  const zone = await ministryTimeZone(tx, tenantId);
+  return (await tx.select({ id: campaigns.id }).from(campaigns)
+    .where(and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt), lt(campaigns.endDate, zonedIsoDate(new Date(), zone)), gte(campaigns.endDate, zonedIsoDate(since, zone)), sql`${campaigns.id} not in ${ran(tenantId, step)}`))
+    .orderBy(campaigns.endDate, campaigns.id).limit(PER_RUN)).map((row) => row.id);
+}
+
+async function runOne(db: Database, user: string, tenant: string, step: AutomaticStep, sourceId: string, words: AutomaticWords) {
+  await owners(db, user, tenant, async (tx, tenantId, access) => {
+    if (!await switchedOn(tx, tenantId, step)) return;
+    if (step === "followup_task") {
+      // The application role may read only these columns of a case.
+      const [found] = await tx.select({ contactId: followUpCases.contactId, assigneeId: followUpCases.assigneeId }).from(followUpCases).where(and(eq(followUpCases.tenantId, tenantId), eq(followUpCases.id, sourceId), notInArray(followUpCases.state, ["closed", "withdrawn"])));
+      if (!found) return;
+      await once(tx, tenantId, step, sourceId, async () => (await createTaskInTenant(tx, user, tenantId,
+        taskInput.parse({ title: words.followUpTask, contactId: found.contactId, assigneeUserId: found.assigneeId ?? undefined }), access)).id);
+      return;
+    }
+    const [project] = await tx.select({ name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, sourceId), isNull(campaigns.archivedAt)));
+    if (!project) return;
+    await once(tx, tenantId, step, sourceId, async () => {
+      const doc = await createDocInTenant(tx, user, tenantId, { title: words.reportTitle(project.name).slice(0, 200), details: words.reportOutline });
+      await tx.insert(campaignLinks).values({ tenantId, campaignId: sourceId, docId: doc.id, createdBy: user });
+      return doc.id;
+    });
+  });
+}
+
+/**
+ * Makes what the switched-on steps owe. Run when an owner or admin opens Tasks, Docs or the steps screen (there is no background worker). Anyone else
+ * changes nothing. One that cannot be made (a full ministry) is left for the next time and does not stop the others.
+ */
+export async function runAutomaticSteps(db: Database, user: string, tenant: string, words: AutomaticWords) {
+  const due = await owners(db, user, tenant, async (tx, tenantId) => {
+    const list: { step: AutomaticStep; sourceId: string }[] = [];
+    for (const step of automaticSteps) if (step !== "project_report" || docsEnabled()) for (const sourceId of await waiting(tx, tenantId, step)) list.push({ step, sourceId });
+    return list;
+  }).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; });
+  for (const { step, sourceId } of due) await runOne(db, user, tenant, step, sourceId, words).catch((error: unknown) => { console.error("automatic_step_failed", { step, message: error instanceof Error ? error.name : "unknown" }); });
+}

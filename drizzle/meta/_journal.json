@@ -2059,6 +2059,13 @@
       "when": 1798000000300,
       "tag": "0318_home_groups_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1798062620388,
+      "tag": "0338_automatic_steps",
+      "breakpoints": true
     }
   ]
 }

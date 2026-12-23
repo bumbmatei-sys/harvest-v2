@@ -415,6 +415,8 @@ const tablesWithoutClassifiedUserColumns = [
   "ads_results",
   "ads_rule_runs",
   "ads_webhook_events",
+  "automation_runs",
+  "automation_steps",
   "bio_clicks",
   "bio_gallery_cleanup_runs",
   "bio_page_views",

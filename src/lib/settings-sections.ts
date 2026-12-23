@@ -76,7 +76,7 @@ export const settingsParam = "settings";
 export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
-  ministry: ["public", "branding", "locations", "general", "social", "church"],
+  ministry: ["public", "branding", "locations", "general", "social", "church", "automatic"],
   help: ["faq", "start", "soon"],
   privacy: ["data"],
   modules: ["crm", "projects", "finance", "giving", "events", "communities", "courses", "store", "social", "publishing", "newsletter", "connect", "chat", "volunteers", "files", "website"],
