@@ -129,6 +129,7 @@ export const signInLink = (returnTo?: string) => appLink("/sign-in", returnTo ? 
 export const campaignInvitationLink = (token: string) => appLink(`/campaign-invitations/${segment(token)}`);
 /** The ministry invitation page. The token stays in the fragment: browsers never send it to the server, a log or a Referer. */
 export const workspaceInvitationLink = (token: string) => `${appLink("/invitations/accept")}#${new URLSearchParams({ token })}`;
+export const servingLink = (token: string) => `${appLink("/account/serving")}#${new URLSearchParams({ invitation: token })}`;
 export const connectClaimLink = (token: string) => `${appLink("/connect/claim")}#${new URLSearchParams({ token })}`;
 export const connectLinks = (link: Parameters<typeof publicLinkUrls>[1]) => publicLinkUrls(appOrigin(), link);
 export const blogLink = (handle: string, slug?: string) => appLink(blogPath(handle, slug));
@@ -138,6 +139,8 @@ export { bioPath };
 export const bioLink = (handle: string) => new URL(bioPath(handle), marketingOrigin()).href;
 /** The address a creator page or a catalogue item is shared at. With no configured app address (a local run) the path alone is returned, so a screen still has something to show. */
 const shareable = (path: string) => (appOriginIfConfigured() ? appLink(path) : path);
+/** The Serving page a leader passes on while invitation mail is off. It carries no token. */
+export const servingPageLink = () => shareable("/account/serving");
 export const creatorLink = (tenant: string) => shareable(`/creators/${segment(tenant)}`);
 export const authorLink = (tenant: string, author: string) => shareable(`/creators/${segment(tenant)}/authors/${segment(author)}`);
 export const catalogLink = (kind: "course" | "download", slug: string) => shareable(`/${kind === "course" ? "courses" : "products"}/${segment(slug)}`);
