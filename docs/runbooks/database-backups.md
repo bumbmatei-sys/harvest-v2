@@ -64,6 +64,12 @@ The founder, or an engineer the founder names. Use a Neon API key scoped to the 
 - Sign in once on the restored copy before switching traffic to it.
 - **Before anything sends again:** re-import the mail provider's bounce and complaint list into the restored copy. If you cannot get that list, **sending stays off** (newsletters, community email, automatic messages) and you tell the founder.
 
+## Drill checks
+
+- **Contents:** `DRILL_SOURCE_URL=... DRILL_RESTORED_URL=... npm run restore-drill:compare` gives rows and a checksum for every table, and each sequence's position, and lists what differs. It reads only, and accepts databases on this machine only; load both copies locally (`pg_dump` and `pg_restore`), with synthetic data. Connect as a role that sees every row, or it fails rather than count a part.
+- **Stored files (by hand):** list both buckets (names, sizes, checksums), compare the lists, open one file of each kind.
+- **Old copies:** save the branch list from the provider (console or API) to a file and run `npm run restore-drill:branch-ages -- <file>`. It lists every branch other than `prod` and `dev` with the days it has left, and exits with an error when one is past 30 days. It calls nothing and deletes nothing.
+
 ## Drill log
 
 | Date (UTC) | Source | Restore time | Result | Time taken |
