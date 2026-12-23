@@ -97,7 +97,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const holds = (yes: unknown, ...keys: ModuleKey[]) => (yes ? keys : []);
   const used = [
     ...holds(allTasks.length || boardsView?.milestones.length, "tasks_boards"),
-    ...holds(team?.departments.some((department) => department.placements.length), "departments_teams", "volunteer_management"),
+    ...holds(team?.departments.some((department) => department.placements.length) || team?.invitations.some((invitation) => invitation.state === "pending"), "departments_teams", "volunteer_management"),
     ...holds(budgetView?.categories.some((entry) => entry.planned || entry.spentCents !== "0"), "budget_expenses"),
     ...holds(campaignEvents?.events.length, "events_checkin"),
     ...holds(fundraising?.fundraising, "fundraising_donations"),

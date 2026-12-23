@@ -1945,13 +1945,12 @@
       "lost": "Stopped"
     },
     "stageColors": {
-      "neutral": "Neutral",
-      "primary": "Primary",
-      "success": "Success",
-      "warning": "Warning",
-      "destructive": "Alert"
+      "neutral": "Gray",
+      "primary": "Blue",
+      "success": "Green",
+      "warning": "Amber",
+      "destructive": "Red"
     },
-    "stageDialogHelp": "Completed and Stopped close a journey card.",
     "pipelineDialogHelp": "New pipelines start with the standard stages, which you can rename and reorder.",
     "stageName": "Stage name",
     "pipelineName": "Pipeline name",
@@ -10430,9 +10429,9 @@
       "DATES_REQUIRED": "Set the start and end dates.",
       "TIME_ZONE_REQUIRED": "Choose a time zone.",
       "COUNTRY_REQUIRED": "Enter a country.",
-      "FUNDRAISING_MODULE_OFF": "Turn on Fundraising & Donations in Campaign Features to use fundraising.",
-      "QR_MODULE_OFF": "Turn on QR Code Response Forms in Campaign Features to use the response QR.",
-      "REGISTRATION_MODULE_OFF": "Turn on Registration Forms in Campaign Features to use registration."
+      "FUNDRAISING_MODULE_OFF": "Turn on Fundraising in Campaign Features to use fundraising.",
+      "QR_MODULE_OFF": "Turn on QR forms in Campaign Features to use the response QR.",
+      "REGISTRATION_MODULE_OFF": "Turn on Registration forms in Campaign Features to use registration."
     },
     "activate": {
       "button": "Activate",
@@ -10466,24 +10465,24 @@
       "transportation_hospitality": "Transportation & Hospitality"
     },
     "modules": {
-      "tasks_boards": "Tasks & Kanban Boards",
-      "departments_teams": "Departments & Teams",
-      "events_checkin": "Events & Check-In",
-      "volunteer_management": "Volunteer Management",
-      "church_partnerships": "Church Partnerships",
-      "church_maps": "Church Location Maps",
-      "outreach_planning": "Outreach Planning",
-      "social_marketing": "Social Media & Marketing",
-      "budget_expenses": "Budget & Expenses",
-      "fundraising_donations": "Fundraising & Donations",
-      "registration_forms": "Registration Forms",
-      "qr_response_forms": "QR Code Response Forms",
-      "discipleship_follow_up": "Discipleship & Follow-Up",
-      "campaign_calendar": "Campaign Calendar",
-      "documents_files": "Documents & File Management",
-      "communications": "Communications",
-      "campaign_analytics": "Campaign Analytics",
-      "ai_copilot": "AI Campaign Copilot"
+      "tasks_boards": "Tasks",
+      "departments_teams": "Teams",
+      "events_checkin": "Events",
+      "volunteer_management": "Volunteers",
+      "church_partnerships": "Partner churches",
+      "church_maps": "Church map",
+      "outreach_planning": "Outreach",
+      "social_marketing": "Social media",
+      "budget_expenses": "Budget",
+      "fundraising_donations": "Fundraising",
+      "registration_forms": "Registration forms",
+      "qr_response_forms": "QR forms",
+      "discipleship_follow_up": "Follow-up",
+      "campaign_calendar": "Calendar",
+      "documents_files": "Files",
+      "communications": "Messages",
+      "campaign_analytics": "Project analytics",
+      "ai_copilot": "AI copilot"
     },
     "teams": {
       "owner": "Campaign Owner",
@@ -10591,8 +10590,8 @@
         "NEEDS_REGISTRATION_OR_RESPONSE": "Turn on registration or the response form first.",
         "NEEDS_ACCOUNT_INVITES": "Turn on account invitations first."
       },
-      "needsRegistrationTool": "Needs Registration Forms in Campaign Features.",
-      "needsQrTool": "Needs QR Code Response Forms in Campaign Features.",
+      "needsRegistrationTool": "Needs Registration forms in Campaign Features.",
+      "needsQrTool": "Needs QR forms in Campaign Features.",
       "toolsMissing": "Some of these need a tool that is off in Campaign Features.",
       "goToTools": "Go to Campaign Features",
       "nothingPublished": "Nothing is published or sent yet."
@@ -10607,7 +10606,7 @@
       "no": "No",
       "needsFundraising": "Turn on campaign fundraising first.",
       "amountProblem": "Enter a plain number with up to {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}.",
-      "toolMissing": "Fundraising needs Fundraising & Donations turned on in Campaign Features.",
+      "toolMissing": "Fundraising needs Fundraising turned on in Campaign Features.",
       "goToTools": "Go to Campaign Features",
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
     }
@@ -13202,7 +13201,6 @@
     "pending": "{count} invitation pending",
     "aMember": "A ministry member",
     "noDepartments": "No departments were included.",
-    "noConfiguration": "This project was not created with the setup wizard, so there is no configuration to show.",
     "notYet": "Not tracked yet",
     "notYetDescription": "No figure is shown for these yet.",
     "budgetStat": "Budget spent",

@@ -145,7 +145,7 @@ function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Ed
   }
   return <PhoneSheet open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
     <PhoneSheetContent fit title={title} closeLabel={t("cancel")} className="overflow-y-auto">
-      <p className="mb-4 text-center text-xs text-muted-foreground">{isStage ? t("stageDialogHelp") : t("pipelineDialogHelp")}</p>
+      {!isStage && <p className="mb-4 text-center text-xs text-muted-foreground">{t("pipelineDialogHelp")}</p>}
       <form onSubmit={submit} className="space-y-4">
         {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
         <Field className="gap-2"><FieldLabel htmlFor="settings-name">{isStage ? t("stageName") : t("pipelineName")}</FieldLabel>

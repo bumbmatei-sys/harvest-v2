@@ -90,6 +90,17 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       await tapTargets(page, size.width);
 
       // Overview: four figures (2x2 on a phone) and the upcoming milestones.
+      if (size.width < 640) {
+        // Nothing moves once the screen is there: the header keeps its height when its menu button arrives.
+        await page.reload();
+        await expect(page.locator("[data-project-metrics]")).toBeVisible();
+        const tops = await page.evaluate(async () => {
+          const seen = new Set<number>();
+          for (let i = 0; i < 20; i++) { seen.add(Math.round(document.querySelector("main")!.getBoundingClientRect().top)); await new Promise((resolve) => setTimeout(resolve, 50)); }
+          return [...seen];
+        });
+        expect(tops).toHaveLength(1);
+      }
       const metrics = page.locator("[data-project-metrics]");
       await expect(metrics.locator("[data-metric=tasks]")).toContainText("2 of 4");
       await expect(metrics.locator("[data-metric=team]")).toContainText("1");
@@ -189,7 +200,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     await page.getByRole("button", { name: "Project options" }).click();
     await page.getByRole("button", { name: "Tools" }).click();
     const sheet = page.locator("[data-project-sheet]");
-    await expect(sheet.getByRole("switch", { name: "Budget & Expenses" })).toBeDisabled();
+    await expect(sheet.getByRole("switch", { name: "Budget", exact: true })).toBeDisabled();
     await expect(sheet.getByText("Has data, stays shown").first()).toBeVisible();
     await page.keyboard.press("Escape");
     expect((await page.request.put(`${capi}/tools`, { headers: { origin }, data: { modules: [] } })).status()).toBe(200);
@@ -200,6 +211,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     const second = await fresh.json();
     let next = await step2(second, "basics", { name: "Synthetic autumn outreach", description: null, mission: null });
     next = await step2(second, "place", { country: "Chile", cityRegion: "Santiago", startDate: "2027-09-01", endDate: "2027-09-02", timeZone: "America/Santiago", structure: "single" }, next);
+    expect((await post(page, `${drafts}/${second.id}/invitations`, { department: "volunteers", role: "member", email: "synthetic-invitee@example.test" })).status()).toBe(201);
     const made = await post(page, `${drafts}/${second.id}/finish`, { version: next });
     const secondId = (await made.json()).campaignId as string;
     for (const size of sizes) {
@@ -209,7 +221,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       const budgetTool = async (on: boolean) => {
         await page.getByRole("button", { name: "Project options" }).click();
         await page.getByRole("button", { name: "Tools" }).click();
-        const toggle = sheet.getByRole("switch", { name: "Budget & Expenses" });
+        const toggle = sheet.getByRole("switch", { name: "Budget", exact: true });
         await expect(toggle).toHaveAttribute("aria-checked", String(!on));
         await toggle.click();
         if (on) await page.screenshot({ path: `${shots}/${size.name}-tools.png` });
@@ -226,9 +238,19 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     await page.goto(`${root}/campaigns/${secondId}`);
     await expect(page.locator("[data-project-summary]").getByRole("progressbar")).toHaveCount(0);
     await expect(page.locator("[data-project-milestones]")).toHaveCount(0);
-    await expect(page.locator("[data-metric=tasks], [data-metric=team], [data-metric=events]")).toHaveCount(0);
-    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText(["Overview", "Budget"]);
+    await expect(page.locator("[data-metric=tasks], [data-metric=events]")).toHaveCount(0);
+    // An open invitation is something the team holds, so its tab stays.
+    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText(["Overview", "Team", "Budget"]);
     await clean(page);
+    // Everything off and nothing recorded: no lone "Overview" pill and no empty setup block.
+    const bare = (await (await post(page, `${api}/campaigns`, { name: "Synthetic bare project", type: "custom_project" }, { "Idempotency-Key": randomUUID() })).json()).id as string;
+    expect((await page.request.put(`${api}/campaigns/${bare}/tools`, { headers: { origin }, data: { modules: [] } })).status()).toBe(200);
+    await page.goto(`${root}/campaigns/${bare}`);
+    await expect(page.locator("[data-project-summary]")).toBeVisible();
+    await expect(page.locator("[data-project-tabs-bar]")).toHaveClass(/sr-only/);
+    await expect(page.getByRole("heading", { name: "Project setup" })).toHaveCount(0);
+    await clean(page);
+    await page.screenshot({ path: `${shots}/phone-bare.png`, fullPage: true });
     // The three project types on the start screen, for the record.
     for (const size of sizes) {
       await page.setViewportSize({ width: size.width, height: size.height });
