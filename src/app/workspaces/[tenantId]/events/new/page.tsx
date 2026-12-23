@@ -6,6 +6,7 @@ import { orNotFound, requireEvents, serverNow } from "@/server/event-page";
 import { eventJoinLink, getEvent } from "@/server/events";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
+import { timeZoneOrDefault } from "@/lib/time-zone";
 import { AccessState } from "@/components/access-state";
 import { EventBuilder } from "@/components/events/event-builder";
 import { duplicateFields, emptyFields } from "@/lib/event-form";
@@ -20,7 +21,7 @@ export default async function NewEventPage({ params, searchParams }: { params: P
   if (!workspace || !can(workspace.role, "communities:manage")) return <AccessState />;
   // ?title= is the name first-run onboarding carries here; it fills the title field and nothing else.
   const now = serverNow(), query = await searchParams, title = (query.title ?? "").trim().slice(0, 200);
-  let fields = { ...emptyFields("UTC", new Date(now)), title }, copiedJoinLink: string | undefined;
+  let fields = { ...emptyFields(timeZoneOrDefault(workspace.timeZone), new Date(now)), title }, copiedJoinLink: string | undefined;
   // ?from= is Duplicate: the other event's details with a new date and time (the cover and replies are not copied).
   if (uuidInput.safeParse(query.from).success) {
     const source = await orNotFound(getEvent(getDb(), session.user.id, tenantId, query.from!)) as EventItem;

@@ -1,6 +1,6 @@
 /** One event on one screen (founder's drawing, docs/design/reference/events): cover, title and text in place, rows that open drawers, and the visitor's view beside them from 1024px. Built from the shared builder parts (phone sheet, round buttons, choices, autosave) and the installed shadcn parts. */
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
@@ -35,6 +35,7 @@ import { latestUntil, monthlyParts, seriesDays, seriesFrequencies, type SeriesFr
 import { fromLocalInput, toLocalInput, type EventItem } from "@/lib/event-view";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { tapArea } from "@/lib/tap-area";
+import { browserTimeZone } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 import type { SeriesImpact, SeriesInfo } from "@/server/events";
 import type { EventPublicPage } from "@/server/public-events";
@@ -43,6 +44,7 @@ type SaveResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
 type SeriesChange = { event: EventItem; created: string[]; changed?: number };
 type Panel = "cover" | "when" | "repeat" | "place" | "who" | "linked" | "posts" | "preview" | null;
 const same = (a: EventFields, b: EventFields) => (Object.keys(a) as (keyof EventFields)[]).every((key) => a[key] === b[key]);
+const never = () => () => {};
 const hidden: EventPublicPage = { listed: false, online: false, showLocation: false, slug: null };
 
 function Row({ icon, tone, title, detail, value, onClick, id }: { icon: LucideIcon; tone: PhoneTone; title: string; detail?: string; value?: string; onClick: () => void; id: string }) {
@@ -229,6 +231,8 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   }, [eventRecord, shut, tenantId, request]);
   const what = (values: string[]) => (behind ? joinParts(values) || t("nothingYet") : undefined);
 
+  // The zone is named only to someone whose own clock is somewhere else.
+  const readerZone = useSyncExternalStore(never, browserTimeZone, () => undefined);
   const starts = fromLocalInput(fields.startsAt, fields.timeZone), ends = fromLocalInput(fields.endsAt, fields.timeZone), zone = fields.timeZone;
   const clock = (at: string) => format.dateTime(new Date(at), { hour: "numeric", minute: "2-digit", timeZone: zone });
   const day = starts ? format.dateTime(new Date(starts), { weekday: "long", day: "numeric", month: "long", timeZone: zone }) : t("noDate");
@@ -344,7 +348,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
           : autosave.failed && <Button type="button" variant="outline" className="min-h-11" onClick={autosave.retry}>{t("retry")}</Button>}</AlertDescription></Alert>}
         {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
         <ul className={eventCard}>
-          <Row id="when" icon={Clock} tone="rose" title={day} detail={hours} onClick={() => setPanel("when")} />
+          <Row id="when" icon={Clock} tone="rose" title={day} detail={hours && (readerZone && readerZone !== zone ? `${hours} · ${zone}` : hours)} onClick={() => setPanel("when")} />
           <Row id="repeat" icon={Repeat} tone="violet" title={repeatTitle} detail={repeatDetail} onClick={() => setPanel("repeat")} />
           <Row id="place" icon={MapPin} tone="orange" title={place || t("addPlace")} detail={!fields.location.trim() ? undefined : page.listed && page.showLocation ? t("placePublic") : t("placePrivate")} onClick={() => setPanel("place")} />
         </ul>

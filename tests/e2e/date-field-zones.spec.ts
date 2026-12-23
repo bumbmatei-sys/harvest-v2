@@ -32,3 +32,22 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) {
     });
   });
 }
+
+test.describe("a new event", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  for (const [timeZone, named] of [["Europe/Bucharest", true], ["America/Los_Angeles", false]] as const) {
+    test(`starts in the ministry's time zone (${timeZone}), named only to a reader elsewhere`, async ({ page }) => {
+      test.setTimeout(300_000);
+      await signIn(page, `datezone-${randomUUID()}@example.invalid`);
+      const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Date Church", audience: "church", timeZone } })).json()).tenantId as string;
+      await page.goto(`/workspaces/${tenant}/events/new`);
+      const row = page.locator("[data-event-builder] [data-event-row=when]");
+      await expect(row).toBeVisible();
+      if (named) await expect(row).toContainText(timeZone); else await expect(row).not.toContainText(timeZone);
+      await page.locator("#event-title").fill("Prayer evening");
+      await expect(page).toHaveURL(/\/events\/[0-9a-f-]+\/edit$/);
+      const id = page.url().split("/").at(-2)!;
+      expect(await (await page.request.get(`/api/workspaces/${tenant}/events/${id}`)).json()).toMatchObject({ timeZone });
+    });
+  }
+});
