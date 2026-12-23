@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
 
 // The first time a tool is empty it shows its drawing with buttons of one size (founder, 23 Dec 2026): People, Files and Events, phone and desktop.
 test("People, Files and Events show their drawing, with one button size", async ({ page }) => {
@@ -13,6 +14,12 @@ test("People, Files and Events show their drawing, with one button size", async 
     for (const [path, drawing] of [["crm/people", "emptyPeople"], ["files", "emptyFiles"], ["events", "emptyEvents"]]) {
       await page.goto(`/workspaces/${tenant}/${path}`);
       await expect(empty.locator(`svg[data-illustration="${drawing}"]`), `${path} ${width}`).toBeVisible();
+      // Events: the same shared empty state as the others, with no grid of tilted cards behind it.
+      if (path === "events") for (const mode of ["light", "dark"] as const) {
+        await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+        await settleForAxe(page);
+        await page.screenshot({ path: `audit-shots/events-empty-${width}-${mode}.png` });
+      }
       if (width !== 390) continue;
       const found = await empty.locator('[data-slot="empty-content"] :is(a, button)').evaluateAll((nodes) => nodes.map((node) => `${Math.round(node.getBoundingClientRect().height)} ${getComputedStyle(node).fontSize}`));
       expect(found.length, path).toBeGreaterThan(0);
