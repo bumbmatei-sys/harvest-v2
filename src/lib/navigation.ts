@@ -575,7 +575,8 @@ export type FreeRailItem = { id: FreeRailId; label: NavLabelKey | `phoneApps.${"
 export const freeRail: readonly FreeRailItem[] = [
   { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
-  { id: "connect", label: "phoneApps.connect", icon: MessageSquareText, href: "/account/connect", gate: "connect" },
+  // Chats and Communities are one entry with two chips (founder, 23 Dec 2026).
+  { id: "connect", label: "phoneApps.connect", icon: MessageSquareText, href: "/account/connect", also: ["/account/communities"], gate: "connect" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
   // Courses and resources are one entry with two chips (founder, 22 Dec 2026); /account/library opens the right one.
   { id: "library", label: "phoneLibrary", icon: Library, href: "/account/library", also: ["/account/learning", "/account/resources"], gate: "tools" },
@@ -584,7 +585,6 @@ export const freeRail: readonly FreeRailItem[] = [
   { id: "calendar", label: "phoneApps.calendar", icon: Calendar, href: "/account/calendar", also: ["/account/events"] },
   { id: "prayer", label: "phoneApps.prayer", icon: HandHeart, href: "/account/prayer", gate: "tools" },
   { id: "churches", label: "phoneApps.churches", icon: Church, href: "/account/churches", also: ["/account/ministers"], gate: "churches" },
-  { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities", gate: "communities" },
   { id: "serving", label: "phoneApps.serving", icon: HeartHandshake, href: "/account/serving", gate: "serving" },
   // Saved and Settings are rows on the profile page.
   { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", also: ["/account/saved", "/account/preferences"], end: true },

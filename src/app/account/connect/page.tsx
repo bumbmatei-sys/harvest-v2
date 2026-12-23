@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
+import { communitiesEnabled } from "@/server/communities-mode";
 import { communityChatEnabled } from "@/server/community-chat";
 import { pageSession } from "@/server/page-session";
 import { personalChats } from "@/server/personal-connect";
@@ -27,6 +28,6 @@ export default async function Connect() {
   return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <ConnectChats rows={chats.rows} communities={chats.canMessage} />
+    <ConnectChats rows={chats.rows} communities={chats.canMessage} views={communitiesEnabled()} />
   </DiscoverFrame>;
 }

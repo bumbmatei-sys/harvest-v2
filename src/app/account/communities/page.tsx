@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageChips } from "@/components/shell/page-chips";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -68,15 +69,17 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   const row = (key: string, name: string, extra: React.ReactNode, action: React.ReactNode) => <li key={key} className="flex flex-wrap items-center justify-between gap-3 py-3">
     <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-medium break-words">{name}</span>{extra}</div><div className="w-full sm:w-auto">{action}</div></li>;
   // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities", title: p("title"), create: await freeCreateOptions(getDb(), session.user.id) };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities", title: personalAppGates().connect ? (await getTranslations("FreeShell"))("pageTitle.connect") : p("title"), create: await freeCreateOptions(getDb(), session.user.id) };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   // Desktop: the free app's rail with Communities current.
-  return <DiscoverFrame signedIn tab="communities" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+  return <DiscoverFrame signedIn tab="connect" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-4 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    {personalAppGates().connect && <div className="relative z-10 mb-4 lg:hidden"><PageChips pair="connect" current="communities" phone /></div>}
     <div data-phone-shell="list" data-density="compact" data-unified-phone={phone.unified ? "" : undefined} className="[--phone-list-top:calc(env(safe-area-inset-top)+57px)]"><PhoneListHead className="space-y-6" data-my-communities="">
       <div className="flex flex-wrap items-center justify-between gap-3 max-lg:contents">
-        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{personalAppGates().connect ? (await getTranslations("FreeShell"))("pageTitle.connect") : t("title")}</h1>
+        {personalAppGates().connect && <div className="ms-auto"><PageChips pair="connect" current="communities" /></div>}
         <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button>
       </div>
       <form role="search" aria-label={p("search")} action="/account/communities" method="get" className="lg:hidden" {...phoneListSlot("lead")}>

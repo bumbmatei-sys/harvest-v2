@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/empty-state";
 import { HomeGroup } from "@/components/home/home-group";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { PageChips } from "@/components/shell/page-chips";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { avatarTone } from "@/lib/avatar-tone";
@@ -27,7 +28,7 @@ type Filter = "all" | "direct" | "unread" | "community";
  * person's communities (coloured initials; the time as an accent badge while unread). Each row opens the community's own private message or chat screen; a new private
  * message goes through the communities' own dialog, and Mark all read uses their own read routes. Times are in the viewer's zone.
  */
-export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[]; communities: { slug: string; name: string }[] }) {
+export function ConnectChats({ rows: initial, communities, views = false }: { /** Communities is the other view of Connect (off: chats alone). */ views?: boolean; rows: HarvestRow[]; communities: { slug: string; name: string }[] }) {
   const t = useTranslations("MyConnect"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), router = useRouter();
   const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all"), [picking, setPicking] = useState(false), [slug, setSlug] = useState<string | null>(null);
   const [text, setText] = useState(""), [open, setOpen] = useState(true), [readFailed, setReadFailed] = useState(false);
@@ -58,8 +59,12 @@ export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[
   ];
   // The list screens' header (founder rule): the search stays pinned in the band under the title.
   return <div className="space-y-4 [--phone-list-top:calc(env(safe-area-inset-top)+57px)]" data-phone-shell="list" data-unified-phone="">
+    {views && <PageChips pair="connect" current="chats" phone />}
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("pageTitle")}</h1>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 max-lg:contents">
+        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("pageTitle")}</h1>
+        {views && <PageChips pair="connect" current="chats" />}
+      </div>
       <div role="search" className="min-w-0" {...phoneListSlot("lead")}>
           <InputGroup className="h-11 rounded-[12px]">
             <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>

@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { AppFrame } from "@/components/shell/app-frame";
-import { IconRailSidebar, RailFace, railEntry, type RailItem } from "@/components/shell/icon-rail";
+import { cn } from "@/lib/utils";
+import { IconRailSidebar, RailFace, railEntry, railEntryRoomy, type RailItem } from "@/components/shell/icon-rail";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { ProfileIcon, SignOutIcon } from "@/lib/phone-icons";
 import { signOut } from "@/lib/sign-out";
@@ -27,7 +28,7 @@ function RailSignOut() {
     } catch { /* The button stays, so the person can try again. */ } finally { setBusy(false); }
   }
   return <SidebarMenu className="items-stretch px-0"><SidebarMenuItem>
-    <SidebarMenuButton disabled={busy} onClick={() => void leave()} data-rail-sign-out="" className={railEntry}><RailFace icon={<SignOutIcon aria-hidden="true" />} name={t("signOut")} /></SidebarMenuButton>
+    <SidebarMenuButton disabled={busy} onClick={() => void leave()} data-rail-sign-out="" className={cn(railEntry, railEntryRoomy)}><RailFace icon={<SignOutIcon aria-hidden="true" />} name={t("signOut")} /></SidebarMenuButton>
   </SidebarMenuItem></SidebarMenu>;
 }
 
@@ -46,14 +47,15 @@ export function FreeMemberShell({ tab, gates, serves: answer, children }: { tab:
     answer.then((value) => { if (live) setServes(value); }, () => undefined);
     return () => { live = false; };
   }, [answer]);
-  const shown = freeRail.filter((def: FreeRailItem) => !def.gate || (def.gate === "serving" ? serves : gates[def.gate]));
+  // Connect stays while either of its views is open: chats, or the person's communities.
+  const shown = freeRail.filter((def: FreeRailItem) => !def.gate || (def.gate === "serving" ? serves : def.id === "connect" ? gates.connect || gates.communities : gates[def.gate]));
   // The page's own address decides what is open; a page outside the list (a course, a creator) marks the tab it was opened under.
   const under = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const active = shown.find((def) => (def.href && under(def.href)) || def.also?.some(under))?.id ?? (tab === "events" ? "calendar" : tab);
   // Each entry is drawn with the phone's icon for the same thing (the app grid's one map); the profile has its own.
   const rail = (end: boolean) => shown.filter((def) => Boolean(def.end) === end).map((def): RailItem => {
     const icon = def.id === "profile" ? ProfileIcon : phoneAppPresentation(def.id).icon;
-    const href = def.id === "calendar" && !gates.tools ? "/account/events" : def.href;
+    const href = def.id === "calendar" && !gates.tools ? "/account/events" : def.id === "connect" && !gates.connect ? "/account/communities" : def.href;
     return href ? { id: def.id, icon, href } : { id: def.id, icon, soon: true as const };
   });
   const free = useTranslations("FreeApp");
@@ -61,7 +63,7 @@ export function FreeMemberShell({ tab, gates, serves: answer, children }: { tab:
   const label = (item: RailItem) => item.id === "profile" ? free("profile") : nav(freeRail.find((def) => def.id === item.id)!.label as never) as string;
   return <AppFrame scroll="page" open persist={false} className="min-h-dvh max-lg:[&_[data-slot=sidebar]]:hidden" style={{ "--sidebar-width": "calc(var(--spacing) * 24)" } as React.CSSProperties}>
     <IconRailSidebar variant="inset" items={rail(false)} endItems={rail(true)} isActive={(item) => item.id === active} label={label} home={{ href: "/account/welcome", label: t("home") }}
-      footer={<RailSignOut />} labels={{ navigation: t("navigation"), endNavigation: t("account"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: "99+", badge: () => "" }} />
+      roomy footer={<RailSignOut />} labels={{ navigation: t("navigation"), endNavigation: t("account"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: "99+", badge: () => "" }} />
     <SidebarInset className="min-w-0 max-lg:overflow-x-clip lg:overflow-hidden">{children}</SidebarInset>
   </AppFrame>;
 }

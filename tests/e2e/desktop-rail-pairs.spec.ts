@@ -28,6 +28,25 @@ test("desktop rail: two entries with chips, and Saved on the profile", async ({ 
   await expect(rail.getByRole("link")).not.toHaveCount(0);
   await expect(page.locator('[data-slot="sidebar-content"] [data-scroll-fade]')).not.toHaveAttribute("data-fade-end", "true");
 
+  // Communities is Connect's second view, not an entry of its own.
+  await expect(rail.getByRole("link", { name: "Communities" })).toHaveCount(0);
+  await page.goto("/account/connect");
+  await current("Connect");
+  await chips.getByRole("link", { name: "Communities" }).click();
+  await expect(page).toHaveURL(/\/account\/communities$/);
+  await current("Connect");
+  await expect(chips.getByRole("link", { name: "Communities" })).toHaveAttribute("aria-current", "page");
+  // The entries stand apart: 4px from circle to name, at least 12px to the next circle, on a low window too.
+  for (const height of [900, 768]) {
+    await page.setViewportSize({ width: 1024, height });
+    const gaps = await page.locator('[data-slot="sidebar-content"] [data-scroll-fade] li').evaluateAll((items) => items.slice(1).map((item, index) => {
+      const name = items[index].querySelector("a > span:last-of-type, [aria-disabled] > span:nth-of-type(2)")!.getBoundingClientRect();
+      return item.querySelector("span")!.getBoundingClientRect().top - name.bottom;
+    }));
+    expect(Math.min(...gaps), `gap at ${height}`).toBeGreaterThanOrEqual(12);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   // A low window: an entry that already shows with the list at the top leaves it there.
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("/account/churches");
@@ -40,4 +59,16 @@ test("desktop rail: two entries with chips, and Saved on the profile", async ({ 
   await page.locator("[data-profile-shortcuts]").getByRole("link", { name: "Saved" }).click();
   await expect(page).toHaveURL(/\/account\/saved$/);
   await current("Profile");
+
+  // Pictures for review (never committed): the rail at 1440 and on a low window, and Connect's two views on the phone.
+  for (const [name, width, height, path] of [["rail-1440", 1440, 900, "/account/connect"], ["rail-1024", 1024, 768, "/account/communities"], ["connect-390", 390, 844, "/account/connect"], ["communities-390", 390, 844, "/account/communities"]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(path);
+    await expect(page.locator("main").first()).toBeVisible();
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, scheme);
+      await page.screenshot({ path: `audit-shots/rail/${name}-${scheme}.png`, animations: "disabled" });
+    }
+  }
 });
