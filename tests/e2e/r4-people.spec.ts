@@ -62,7 +62,7 @@ test("People on phones: chips with Follow-ups, flat rows, the filter behind •�
 
   await page.goto(`${root}/crm/people`);
   const chips = main.getByRole("navigation", { name: "Show" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Follow-ups", "Starred"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Members", "Visitors", "Donors", "Follow-ups", "Starred"]);
   // No filter button beside the search; the ••• sheet has Sort & filter.
   await expect(main.getByRole("button", { name: "Filters", exact: true })).toHaveCount(0);
   await expect(main.locator("[data-phone-rows]")).toBeVisible();
