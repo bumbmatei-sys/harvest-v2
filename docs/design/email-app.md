@@ -35,3 +35,13 @@ Documented by the provider: list and search (unread, starred and attachment filt
 4. Links to project and task, attachments to and from Files, signature and send later.
 
 No new kit item: the existing inbox frame, chips, rows, sheets, editor and buttons. A migration (0323) is needed only if a signature or the new links need storing.
+
+## Before a real mailbox is switched on
+
+Found in review of the demo build; each must be fixed and tested before the real adapter may send.
+
+- `updateDraft` must always send the Cc and Bcc lists, also when empty. Otherwise a removed person can stay on the draft and receive the message.
+- A reply draft must keep its link to the conversation (the real adapter does not pass `mode` and `messageRef` on).
+- A connection lost during Send can lead to the message being sent twice: a new review gives a new idempotency key. One key must follow the message.
+- Reply must honour Reply-To.
+- Reply all must leave out the mailbox's own address, which needs the provider to give it.

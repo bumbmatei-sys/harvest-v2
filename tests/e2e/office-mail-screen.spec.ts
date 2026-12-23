@@ -13,6 +13,8 @@ const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const shots = process.env.OFFICE_MAIL_SHOTS ?? "docs/screenshots/office-mail";
 const off = process.env.HARVEST_SHELL_MODES === "disabled";
+/** The demo mailbox can send only on the development server; every production build keeps Send off. */
+const sends = process.env.E2E_SERVER !== "production";
 const subject = "Planning tomorrow’s meeting";
 /** Conversations in the synthetic demo inbox. */
 const inbox = 22;
@@ -121,7 +123,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await expect(rows.first()).toHaveAttribute("data-unread", "true");
   const overview = await (await page.request.get(`${api}/office`)).json() as { connections: { id: string; kind: string; platform: string; health: string; send?: string }[] };
   const connection = overview.connections.find((item) => item.kind === "mail")!;
-  expect(connection).toMatchObject({ platform: "google", health: "healthy", send: "disabled" });
+  expect(connection).toMatchObject({ platform: "google", health: "healthy", send: sends ? "available" : "disabled" });
 
   // ---- Folders, the contextual sidebar and the back arrow -------------------------------------------------------------------------------------------
   const pane = await folderPane(page);
@@ -226,8 +228,11 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   const message = composer.getByRole("textbox", { name: "Message" });
   await expect(message).toBeFocused();
   await message.fill("Yes, the agenda works for me.");
-  await expect(page.getByTestId("send")).toBeDisabled();
-  await expect(page.getByTestId("send")).toHaveAccessibleDescription(/Sending is not switched on yet/);
+  if (sends) await expect(page.getByTestId("send")).toBeEnabled();
+  else {
+    await expect(page.getByTestId("send")).toBeDisabled();
+    await expect(page.getByTestId("send")).toHaveAccessibleDescription(/Sending is not switched on yet/);
+  }
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("delete-draft")).toBeVisible();
   await audit(page, "composer", async () => { await expect(composer).toBeVisible(); }, async () => {
@@ -246,7 +251,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await expect(page.getByTestId("composer-close")).toBeVisible();
   await composer.getByLabel("To", { exact: true }).fill("not-an-address");
   await page.getByTestId("save-draft").click();
-  await expect(page.getByTestId("composer-error")).toContainText("valid email");
+  await expect(page.getByTestId("composer-error")).toContainText("not-an-address is not a valid email address");
   await composer.getByRole("button", { name: "Remove not-an-address" }).click();
   await page.getByTestId("composer-close").click();
   await page.getByRole("button", { name: "Discard" }).click();
@@ -498,4 +503,19 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
   await expect(composer).toBeVisible();
   await expect(chips).toHaveAttribute("data-address", "pat@example.test");
   expect(sent.at(-1)).toEqual({ action: "cancelSend", input: { scheduledRef: "s1" } });
+
+  // A half-typed address is never left out: a wrong one is named and nothing leaves, a right one goes with the message.
+  await composer.getByTestId("composer-close").click();
+  await page.getByTestId("forward").click();
+  await composer.getByLabel("To", { exact: true }).fill("lee@example.test,");
+  await composer.getByRole("button", { name: "Cc, Bcc" }).click();
+  await composer.getByLabel("Cc", { exact: true }).fill("kim-at-example");
+  await composer.getByTestId("send").click();
+  await expect(composer.getByTestId("composer-error")).toContainText("kim-at-example is not a valid email address");
+  expect(sent.filter((entry) => entry.action === "sendMail")).toHaveLength(1);
+  await composer.getByRole("button", { name: "Remove kim-at-example" }).click();
+  await composer.getByLabel("Cc", { exact: true }).fill("kim@example.test");
+  await composer.getByTestId("send").click();
+  await expect(composer).toHaveCount(0);
+  expect(sent.at(-1)?.input).toMatchObject({ content: { to: ["lee@example.test"], cc: ["kim@example.test"] } });
 });

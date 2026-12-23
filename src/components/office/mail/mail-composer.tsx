@@ -84,37 +84,56 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   useEffect(() => { if (loading === "ready" && !answering) first.current?.focus(); }, [loading, answering]);
 
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
-  const edit = <T,>(set: (value: T) => void) => (value: T) => { set(value); setDirty(true); if (status !== "saving" && status !== "sending") setStatus("idle"); setError(null); };
+  // Counts changes, so a save that finishes after more typing does not call the newer text saved.
+  const edits = useRef(0);
+  // The fields are locked while the message leaves or the composer closes, and Send waits for files still being read.
+  const [closing, setClosing] = useState(false), [attaching, setAttaching] = useState(false);
+  const locked = status === "sending" || closing;
+  const edit = <T,>(set: (value: T) => void) => (value: T) => { edits.current += 1; set(value); setDirty(true); if (status !== "saving" && status !== "sending") setStatus("idle"); setError(null); };
 
   const text = doc ? plainText(doc) : "";
-  const content = (): DraftContent => ({ to, subject, body: text, ...(cc.length && { cc }), ...(bcc.length && { bcc }), ...(doc && text && { doc }), ...(link.mode && { mode: link.mode }),
+  /** The chips and whatever is still half typed in To, Cc or Bcc: a person typed there is never left out. */
+  const recipients = () => {
+    const merge = (list: string[], pending: string) => [...list, ...pending.split(/[,;\s]+/).filter((value) => value && !list.some((item) => item.toLowerCase() === value.toLowerCase()))];
+    return { to: merge(to, typing.to), cc: merge(cc, typing.cc), bcc: merge(bcc, typing.bcc) };
+  };
+  /** Makes the half-typed addresses into chips, or says which one is not an address. */
+  const takeRecipients = () => {
+    const lists = recipients(), all = [...lists.to, ...lists.cc, ...lists.bcc];
+    const wrong = all.find((value) => !validEmail(value));
+    if ([lists.to, lists.cc, lists.bcc].some((list) => list.length > 20)) { setError(c("recipientsMax")); return null; }
+    if (wrong) { setError(c("recipientInvalid", { value: wrong })); return null; }
+    setTo(lists.to); setCc(lists.cc); setBcc(lists.bcc); setTyping({ to: "", cc: "", bcc: "" });
+    return lists;
+  };
+  const content = ({ to, cc, bcc } = recipients()): DraftContent => ({ to, subject, body: text, ...(cc.length && { cc }), ...(bcc.length && { bcc }), ...(doc && text && { doc }), ...(link.mode && { mode: link.mode }),
     ...(link.messageRef && { messageRef: link.messageRef }), ...(files.length && { attachments: files.map((file) => file.value) }) });
   const empty = !to.length && !cc.length && !bcc.length && !typing.to.trim() && !typing.cc.trim() && !typing.bcc.trim() && !subject.trim() && !text.trim() && !files.length;
-  const recipientsProblem = () => {
-    if ([to, cc, bcc].some((list) => list.length > 20)) return c("recipientsMax");
-    return [...to, ...cc, ...bcc].some((value) => !validEmail(value)) ? c("recipientsInvalid") : null;
-  };
-
   async function save(): Promise<boolean> {
-    const problem = recipientsProblem();
-    if (problem) { setError(problem); return false; }
+    const lists = takeRecipients();
+    if (!lists) return false;
     setStatus("saving"); setError(null);
+    const at = edits.current, message = content(lists);
     try {
-      const result = ref && version ? await api.updateDraft(connectionId, ref, version, content()) : ref ? await api.draft(connectionId, ref).then((current) => current.state === "available" && current.data.version ? api.updateDraft(connectionId, ref, current.data.version, content()) : current) : await api.createDraft(connectionId, content(), requestId.current);
+      const result = ref && version ? await api.updateDraft(connectionId, ref, version, message) : ref ? await api.draft(connectionId, ref).then((current) => current.state === "available" && current.data.version ? api.updateDraft(connectionId, ref, current.data.version, message) : current) : await api.createDraft(connectionId, message, requestId.current);
       if (result.state === "reconnect_needed") { onReconnect(); return false; }
       if (result.state !== "available") { setStatus("failed"); return false; }
-      const saved = result.data as Draft;
-      setRef(saved.ref); setVersion(saved.version ?? null); setDirty(false); setStatus("saved"); onSaved(saved);
-      return true;
+      const saved = result.data as Draft, unchanged = edits.current === at;
+      setRef(saved.ref); setVersion(saved.version ?? null); onSaved(saved);
+      // Text typed while the save was on its way is not in the mailbox yet.
+      setStatus(unchanged ? "saved" : "idle"); if (unchanged) setDirty(false);
+      return unchanged;
     } catch (failure) { setStatus(failure instanceof OfficeApiError && failure.conflict ? "conflict" : "failed"); return false; }
   }
 
   async function send() {
-    const problem = recipientsProblem() ?? (!to.length ? c("needRecipient") : !subject.trim() ? c("needSubject") : !text.trim() && !files.length && link.mode !== "forward" ? c("needBody") : null);
+    const lists = takeRecipients();
+    if (!lists) return;
+    const problem = !lists.to.length ? c("needRecipient") : !subject.trim() ? c("needSubject") : !text.trim() && !files.length && link.mode !== "forward" ? c("needBody") : null;
     if (problem) return setError(problem);
     setStatus("sending"); setError(null);
     try {
-      const outgoing = { ...content(), sendAt: new Date(Date.now() + undoMilliseconds).toISOString() };
+      const outgoing = { ...content(lists), sendAt: new Date(Date.now() + undoMilliseconds).toISOString() };
       const review = await api.reviewMail(connectionId, outgoing);
       if (review.state === "reconnect_needed") return onReconnect();
       if (review.state !== "available") return setStatus("sendFailed");
@@ -128,6 +147,10 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   }
 
   async function attach(list: FileList | null) {
+    setAttaching(true);
+    try { await read(list); } finally { setAttaching(false); }
+  }
+  async function read(list: FileList | null) {
     const added = await Promise.all(Array.from(list ?? []).map(async (file) => ({ name: file.name.slice(0, 200) || "file", size: file.size, value: { name: file.name.slice(0, 200) || "file", mimeType: /^[\w.+-]+\/[\w.+-]+$/.test(file.type) ? file.type : "application/octet-stream", data: await base64(file) } })));
     const next = [...files, ...added];
     if (next.length > 10 || next.reduce((total, file) => total + ("data" in file.value ? file.value.data.length : 0), 0) > maxAttachmentData) return setError(c("attachmentsTooLarge"));
@@ -144,15 +167,16 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   // Closing keeps what was written as a draft and says so. Where it cannot be saved (nothing to save, a wrong address, a failure) it asks instead.
   const close = () => {
     if (!dirty) return onClose();
-    if (empty || recipientsProblem()) return setDiscard(true);
-    void save().then((kept) => { if (kept) { notify.success(c("saved")); onClose(); } });
+    if (empty || [...recipients().to, ...recipients().cc, ...recipients().bcc].some((value) => !validEmail(value))) return setDiscard(true);
+    setClosing(true);
+    void save().then((kept) => { setClosing(false); if (kept) { notify.success(c("saved")); onClose(); } });
   };
   const discardNow = () => { if (dirty) setDiscard(true); else onClose(); };
   const heading = link.mode === "forward" ? c("forwardTitle") : link.mode === "replyAll" ? c("replyAllTitle") : link.mode === "reply" ? c("replyTitle") : c("title");
-  const sendButton = <Button type="button" className="h-11 rounded-full px-5" disabled={!canSend || status === "sending"} aria-describedby={canSend ? undefined : "send-off"} onClick={() => void send()} data-testid="send">
+  const sendButton = <Button type="button" className="h-11 rounded-full px-5" disabled={!canSend || status === "sending" || attaching || closing} aria-describedby={canSend ? undefined : "send-off"} onClick={() => void send()} data-testid="send">
     {status === "sending" ? <Spinner /> : <Send aria-hidden="true" />}{status === "sending" ? c("sending") : c("send")}</Button>;
   const top = <header className="flex shrink-0 items-center gap-3 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 lg:pt-4">
-    <Button type="button" variant="outline" size="icon" className="size-11 rounded-full shadow-soft" aria-label={c("close")} onClick={close} data-testid="composer-close"><X aria-hidden="true" /></Button>
+    <Button type="button" variant="outline" size="icon" className="size-11 rounded-full shadow-soft" aria-label={c("close")} disabled={locked} onClick={close} data-testid="composer-close"><X aria-hidden="true" /></Button>
     <h2 className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold">{heading}</h2>
     {phone ? sendButton : <span className="grid size-11 place-items-center"><ListToggleSlot /></span>}
   </header>;
@@ -185,7 +209,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
 
   return <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }} data-testid="composer" aria-label={heading}>
     {top}
-    <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 lg:px-6">
+    <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 lg:px-6" inert={locked}>
       <div className="min-h-full rounded-[22px] border bg-card px-4 pb-4 shadow-soft">
         <RecipientField tenantId={tenantId} label={c("to")} values={to} onChange={edit(setTo)} text={typing.to} onText={type("to")} known={known} inputRef={first} trailing={toggle} />
         {copies && <>
@@ -206,7 +230,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
       <div className="space-y-2 pt-2">{notices}</div>
     </div>
     <input ref={picker} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="attach-input" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
-    <footer className="shrink-0 space-y-2 px-3.5 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:px-6">
+    <footer className="shrink-0 space-y-2 px-3.5 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:px-6" inert={locked}>
       {sendOff}
       {saved}
       <div className="flex items-center gap-3">

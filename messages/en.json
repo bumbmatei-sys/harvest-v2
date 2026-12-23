@@ -8538,7 +8538,7 @@
       "close": "Close",
       "send": "Send",
       "sendOff": "Sending is not switched on yet. Your draft is kept.",
-      "recipientsInvalid": "Enter valid email addresses.",
+      "recipientInvalid": "{value} is not a valid email address.",
       "recipientsMax": "Add up to 20 recipients.",
       "loading": "Loading draft",
       "loadFailed": "Could not open this draft.",
