@@ -171,8 +171,15 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         await expect(who.page.locator("[data-project-metrics] [data-metric=tasks]")).toContainText("2 of 4");
         await expect(who.page.getByRole("button", { name: /Activate|Return to draft/ })).toHaveCount(canManage && size.width >= 1024 ? 1 : 0);
         await who.page.getByRole("button", { name: "Project options" }).click();
-        await expect(who.page.getByRole("button", { name: "Change status" })).toHaveCount(canManage ? 1 : 0);
-        await expect(who.page.getByRole("link", { name: "Back to projects" }).last()).toBeVisible();
+        // From 1024px a menu (the status choices under their label); below it, a sheet with a Change status row.
+        if (size.width >= 1024) {
+          const menu = who.page.locator("[data-project-menu]");
+          await expect(menu.getByRole("menuitem", { name: "Back to projects" })).toBeVisible();
+          await expect(menu.getByText("Change status")).toHaveCount(canManage ? 1 : 0);
+        } else {
+          await expect(who.page.getByRole("button", { name: "Change status" })).toHaveCount(canManage ? 1 : 0);
+          await expect(who.page.getByRole("link", { name: "Back to projects" }).last()).toBeVisible();
+        }
         await who.page.keyboard.press("Escape");
       }
     }
