@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import sharp from "sharp";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { discoverAdmin } from "./helpers/discover";
 
 // The course page as drawn (docs/design/reference/learning): one tree for phone and computer. Synthetic data only. Pictures at double sharpness go
 // to COURSE_SHOTS.
@@ -39,6 +40,11 @@ test("a course page: facts, lessons without ids, teacher, one free action; a pri
     await send("put", `${api}/catalog/${more.id}/author`, { authorUserId: me });
   }
 
+  // Listed in Discover, so the computer card offers Share and Save side by side.
+  const listings = (await (await page.request.get(`${api}/discover/listings`)).json()) as { items: { id: string; version: number }[] };
+  expect((await page.request.patch(`${api}/discover/listings/course/${course.id}`, { headers: { origin }, data: { version: listings.items.find((entry) => entry.id === course.id)?.version ?? 0, optIn: true, category: "discipleship", language: "en" } })).status()).toBeLessThan(300);
+  const reviewer = await discoverAdmin();
+  try { expect(await reviewer.decide("course", course.id, "approve")).toBe("approved"); } finally { await reviewer.end(); }
   const errors: string[] = [];
   for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], [1440, 900, "light"], [1440, 900, "dark"]] as const) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: scheme, reducedMotion: "reduce" });
@@ -55,17 +61,22 @@ test("a course page: facts, lessons without ids, teacher, one free action; a pri
     await expect(anon.getByRole("link", { name: "Start for free" })).toBeVisible();
     const html = await anon.content();
     expect(html).not.toContain(tenantId);
-    expect(html).not.toContain(course.id);
     if (width === 390) {
       await expect(anon.locator("[data-course-facts] li")).toHaveText(["3lessons", "23 minin total"]);
       // The last section scrolls clear of the docked button, and no photo means the calm landscape.
       await anon.evaluate(() => scrollTo(0, document.body.scrollHeight));
       const bar = (await anon.locator("[data-course-footer]").boundingBox())!, last = (await anon.locator("[data-course-page] > div").nth(1).boundingBox())!;
       expect(last.y + last.height, "clear of the button").toBeLessThanOrEqual(bar.y - 20);
+      // Scrolled, the header band with Back, the course's name and Share stays.
+      await expect(anon.locator("[data-course-header]")).toContainText("Foundations of faith");
+      await anon.screenshot({ path: `${shots}/course-390-${scheme}-scrolled.png` });
       await anon.evaluate(() => scrollTo(0, 0));
       await expect(anon.locator("[data-course-page] [data-calm-cover]").first()).toBeAttached();
       expect(await anon.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    } else await expect(anon.locator("[data-course-card]")).toContainText("3 lessons, 23 minutes");
+    } else {
+      await expect(anon.locator("[data-course-card]")).toContainText("3 lessons, 23 minutes");
+      await expect(anon.locator("[data-course-card]").getByRole("link", { name: "Save" })).toBeVisible();
+    }
     await anon.evaluate(() => document.fonts.ready);
     await anon.screenshot({ path: `${shots}/course-${width}-${scheme}.png` });
     await anon.screenshot({ path: `${shots}/course-${width}-${scheme}-full.png`, fullPage: true });

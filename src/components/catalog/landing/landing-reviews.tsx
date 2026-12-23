@@ -26,11 +26,11 @@ export function LandingReviews({ reviews, rating, form, compact }: { reviews: La
             {r("title")}
           </h2>
         </header>
-        <div className="mb-6 empty:hidden"><LandingRatingSummary rating={rating} /></div>
+        {!compact && <div className="mb-6 empty:hidden"><LandingRatingSummary rating={rating} /></div>}
 
         {reviews.length === 0 ? <p className="text-muted-foreground">{r("empty")}</p> : <div className={compact ? "grid gap-3" : "grid gap-4 md:grid-cols-2"}>
           {reviews.slice(0, shown).map((review, i) => (
-            <LandingReviewCard key={i} review={review} />
+            <LandingReviewCard key={i} review={review} compact={compact} />
           ))}
         </div>}
         {reviews.length > shown && <div className="mt-4 text-center">

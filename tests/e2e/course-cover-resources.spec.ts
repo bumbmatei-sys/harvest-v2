@@ -141,7 +141,8 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   await signIn(learner);
   await learner.goto(`/courses/${slug}`);
   await expect(learner.locator("[data-course-page] img[data-catalog-cover-image]").first()).toBeVisible();
-  await expect(learner.locator("[data-course-about] img")).toBeVisible();
+  // The about photo is the second picture of the swipe.
+  await expect(learner.locator("[data-course-pictures] img")).toHaveCount(2);
   for (const target of [slug, plainSlug]) expect((await learner.request.post(`/api/catalog/${target}/enrolment`, { headers: { origin } })).status()).toBe(200);
   await learner.goto(`/courses/${slug}/learn`);
   await expect(learner.locator("img[data-catalog-cover-image]")).toBeVisible();

@@ -75,8 +75,8 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   // Enrolling again is the same result; the public page now offers the lessons instead.
   expect((await learner.request.post(`/api/catalog/${courseSlug}/enrolment`, { headers: { origin } })).status()).toBe(200);
   await learner.goto(`/courses/${courseSlug}`);
-  await expect(learner.locator("[data-course-card]").getByRole("link", { name: "Open lessons" })).toBeVisible();
-  await expect(learner.locator("[data-course-progress]")).toContainText("You are enrolled.");
+  await expect(learner.locator("[data-course-card]").getByRole("link", { name: "Continue", exact: true })).toBeVisible();
+  await expect(learner.locator("[data-course-progress]")).toContainText("0 of 2 lessons");
 
   // The download lists its files after enrolment and opens the authorised same-origin stream.
   await learner.goto(`/products/${downloadSlug}`);

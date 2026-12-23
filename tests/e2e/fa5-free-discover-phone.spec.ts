@@ -122,8 +122,8 @@ test("phone Discover rows, filters sheet, compact product page and creator page;
   expect((await phone.request.put(`/api/catalog/faith-${stamp}/review`, { headers: { origin }, data: { rating: 5, body: "Gentle and clear." } })).status()).toBe(200);
   await phone.goto(`/courses/faith-${stamp}`);
   await hydrated(phone);
-  await expect(footer.getByRole("link", { name: "Open lessons" })).toBeVisible();
-  await expect(product.getByText("0% complete")).toBeVisible();
+  await expect(footer.getByRole("link", { name: "Continue", exact: true })).toBeVisible();
+  await expect(product.locator("[data-course-progress]")).toContainText("0%");
   await expect(product.getByText("Gentle and clear.")).toBeVisible();
   await phoneAudit(phone, "product-reviews");
 

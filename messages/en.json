@@ -18889,6 +18889,11 @@
     "textMinutes": "Text, {count} min",
     "shareAuthor": "Share this page",
     "authorCourses": "Courses",
-    "authorProducts": "Products"
+    "authorProducts": "Products",
+    "save": "Save",
+    "saved": "Saved",
+    "saveFailed": "Try again",
+    "continue": "Continue",
+    "lessonsDone": "{done} of {total} lessons"
   }
 }

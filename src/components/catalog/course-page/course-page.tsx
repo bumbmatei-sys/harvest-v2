@@ -14,6 +14,7 @@ import type { OutlineLesson } from "@/server/catalog-landing";
 import type { DiscoverCard } from "@/server/discover/public";
 import { Stars } from "../landing/landing-review-card";
 import { HeroPictures } from "./hero-pictures";
+import { ScrollHeader } from "./scroll-header";
 import { initials, noPhoto } from "./no-photo";
 import { CourseBackButton, CourseShareButton } from "./share-button";
 
@@ -37,9 +38,10 @@ export type CoursePageProps = {
   link: string; backHref: string; reviewForm?: React.ReactNode;
   /** The one action: start, continue, or the line that paid courses are not open. Drawn twice, once per width. */ action: React.ReactNode;
   progress?: React.ReactNode;
+  /** Save, where the course is listed in Discover. */ save?: React.ReactNode;
 };
 
-export async function CoursePage({ slug, landing, lessons, hasCover, price, more, link, backHref, reviewForm, action, progress }: CoursePageProps) {
+export async function CoursePage({ slug, landing, lessons, hasCover, price, more, link, backHref, reviewForm, action, progress, save }: CoursePageProps) {
   const t = await getTranslations("CoursePage"), l = await getTranslations("CatalogLanding");
   const cover = hasCover ? publicCoverSrc(slug) : null, author = landing.shownAuthor ?? null;
   const pictures = [...(cover ? [cover] : []), ...(landing.about.photo ? [`/api/catalog/${slug}/photo`] : [])];
@@ -61,6 +63,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
   const hasAbout = Boolean(about.heading || about.body || about.photo);
 
   return <div className="min-w-0 pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-0" data-slot="catalog-landing" data-course-page="">
+    <ScrollHeader title={landing.title} back={t("back")} share={t("share")} shareTitle={t("shareTitle")} link={link} fallback={backHref} />
     <div className="relative max-lg:-mx-4 max-lg:-mt-[calc(0.25rem+env(safe-area-inset-top))]">
       {pictures.length > 1 ? <HeroPictures images={pictures} className="h-72 lg:h-80 lg:rounded-3xl" /> : <Picture cover seed={slug} src={cover} className="h-72 lg:h-80 lg:rounded-3xl" />}
       <div className="absolute inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 flex justify-between lg:hidden">
@@ -141,12 +144,15 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
             <p className="text-2xl font-semibold">{price === "free" ? t("free") : t("closedTitle")}</p>
             <ul className="space-y-2">{checks.map((item) => <li key={item} className="flex items-start gap-2 text-sm"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item}</li>)}</ul>
             {action}
-            <CourseShareButton link={link} title={t("shareTitle")} label={t("share")} />
+            <div className={save ? "grid grid-cols-2 gap-3" : ""}>
+              <CourseShareButton link={link} title={t("shareTitle")} label={t("share")} />
+              {save}
+            </div>
           </div>
         </div>
       </aside>
     </div>
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md [&_[data-slot=button]]:rounded-full lg:hidden" data-course-footer="">{action}</div>
+    <div className="fixed inset-x-0 bottom-0 z-30 bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md [&_[data-slot=button]]:rounded-full lg:hidden" data-course-footer="">{action}</div>
   </div>;
 }
 

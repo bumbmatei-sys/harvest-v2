@@ -1,0 +1,37 @@
+/** Harvest-owned: Save on the course page, with Discover's own saving (/api/discover/saves). Installed shadcn Button; no kit code. */
+"use client";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { Bookmark, BookmarkCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+const look = "shadow-soft min-h-11 w-full rounded-full bg-card";
+
+/** Signed out it goes to sign-in and comes back to `?save=1`, which saves once. */
+export function CourseSaveButton({ id, saved: initial, signInHref }: { id: string; saved: boolean; /** Set for a visitor only. */ signInHref: string | null }) {
+  const t = useTranslations("CoursePage");
+  const [saved, setSaved] = useState(initial), [failed, setFailed] = useState(false);
+  const asked = useRef(false);
+  async function set(value: boolean) {
+    setSaved(value); setFailed(false);
+    try {
+      const response = await fetch("/api/discover/saves", { method: value ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type: "course", id }) });
+      if (!response.ok) throw new Error("SAVE");
+    } catch { setSaved(!value); setFailed(true); }
+  }
+  useEffect(() => {
+    if (signInHref || asked.current) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("save") !== "1") return;
+    asked.current = true;
+    url.searchParams.delete("save");
+    window.history.replaceState(null, "", url);
+    void Promise.resolve().then(() => set(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the way back from sign-in
+  }, [signInHref]);
+  if (signInHref) return <Button asChild variant="outline" className={look}><Link href={signInHref} prefetch={false}><Bookmark aria-hidden="true" />{t("save")}</Link></Button>;
+  return <Button type="button" variant="outline" aria-pressed={saved} className={look} onClick={() => void set(!saved)} data-course-save="">
+    {saved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}{t(failed ? "saveFailed" : saved ? "saved" : "save")}
+  </Button>;
+}

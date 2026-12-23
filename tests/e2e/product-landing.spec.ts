@@ -41,24 +41,10 @@ async function shots(page: Page, name: string, scope = "main") {
   await scheme(page, "light");
   await page.setViewportSize({ width: 1440, height: 900 });
 }
-/** The rating summary: total, average and one bar per star (5 down to 1); null bars means only the total is checked. */
-async function expectBars(page: Page, total: number, average: string | null, bars: number[] | null) {
-  const summary = page.locator("[data-slot=landing-rating-summary]");
-  await expect(summary).toBeVisible();
-  await expect(summary.getByText("Total reviews")).toBeVisible();
-  await expect(summary.locator(".text-3xl").first()).toHaveText(String(total));
-  if (average) await expect(summary.locator(".text-3xl").nth(1)).toHaveText(average);
-  if (!bars) return;
-  const list = summary.getByRole("list", { name: "Reviews by stars" });
-  await expect(list.getByRole("listitem")).toHaveCount(5);
-  const max = Math.max(...bars);
-  for (const [index, count] of bars.entries()) {
-    const stars = 5 - index, row = list.locator(`li[data-stars="${stars}"]`);
-    await expect(row).toHaveAttribute("data-count", String(count));
-    await expect(row).toContainText(`${stars} ${stars === 1 ? "star" : "stars"}: ${count} ${count === 1 ? "review" : "reviews"}`);
-    const width = await row.locator("div > div").evaluate((bar) => (bar as HTMLElement).style.width);
-    expect(width, `${stars} stars bar`).toBe(`${max ? Math.round((count / max) * 100) : 0}%`);
-  }
+/** The course page's rating line: the average over every visible review and their number (no star bars on this page). */
+async function expectRating(page: Page, total: number, average: string | null) {
+  await expect(page.getByText(new RegExp(`${average ? average.replace(".", "\\.") : "\\d\\.\\d"} out of 5 · ${total} reviews?$`)).filter({ visible: true })).toBeVisible();
+  await expect(page.locator("[data-slot=landing-rating-summary]")).toHaveCount(0);
 }
 async function person(browser: Browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", deviceScaleFactor: 2 }), page = await context.newPage();
@@ -164,8 +150,7 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await anon.reload();
   await expect(anon.getByText("Clear, gentle and practical. I pray every morning now.").first()).toBeVisible();
   await expect(anon.getByText("4.5 out of 5 · 2 reviews").first()).toBeVisible();
-  // The star bars (customer-reviews6): 5 down to 1 with counts, empty bars at zero.
-  await expectBars(anon, 2, "4.5", [1, 1, 0, 0, 0]);
+  await expectRating(anon, 2, "4.5");
   await hydrated(anon);
   await shots(anon, "course-free");
 
@@ -189,7 +174,7 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(reviews.getByText("Hidden", { exact: true })).toHaveCount(1);
   await anon.goto(`/courses/${slug}`);
   await expect(anon.getByText(/out of 5 · 1 review$/).first()).toBeVisible();
-  await expectBars(anon, 1, null, null);
+  await expectRating(anon, 1, null);
 
   // More than 30 reviews: the page lists the latest 30 cards, and the total, average and bars count every visible review.
   const admin = await discoverAdmin();
@@ -202,7 +187,7 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   } finally { await admin.end(); }
   await anon.goto(`/courses/${paidSlug}`);
   await hydrated(anon);
-  await expectBars(anon, 33, "4.3", [20, 10, 0, 0, 3]);
+  await expectRating(anon, 33, "4.3");
   const section = anon.locator("#reviews");
   for (let i = 0; i < 4; i += 1) { const more = section.getByRole("button", { name: "Load more" }); if (await more.count()) await more.click(); }
   await expect(section.getByText(/^Synthetic review \d+$/)).toHaveCount(30);
@@ -238,6 +223,15 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(anon.getByRole("heading", { name: "Pastor Ruth Example", level: 1 })).toBeVisible();
   // The older address answers for the same yes.
   expect((await anon.goto(authorPage))?.status()).toBe(200);
+  // Save, with Discover's saving: a visitor is sent to sign in and back; a person saves and it stays.
+  await anon.goto(`/courses/${slug}`);
+  await expect(anon.locator("[data-course-card]").getByRole("link", { name: "Save" })).toHaveAttribute("href", `/sign-in?personal=1&next=${encodeURIComponent(`/courses/${slug}?save=1`)}`);
+  await outsider.page.setViewportSize({ width: 1440, height: 900 });
+  await outsider.page.goto(`/courses/${slug}?save=1`);
+  await expect(outsider.page.locator("[data-course-save]")).toHaveAttribute("aria-pressed", "true");
+  await outsider.page.reload();
+  await expect(outsider.page.locator("[data-course-save]")).toHaveAttribute("aria-pressed", "true");
+  await expect(outsider.page).not.toHaveURL(/save=1/);
   for (const context of [visitor, one.context, two.context, outsider.context]) await context.close();
   expect(errors).toEqual([]);
 });

@@ -10,6 +10,10 @@ import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { publicLanding, publicOutline } from "@/server/catalog-landing";
 import { moreFromCreator } from "@/server/creator-page";
 import { CoursePage } from "@/components/catalog/course-page/course-page";
+import { CourseSaveButton } from "@/components/catalog/course-page/save-button";
+import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
+import { searchDiscover } from "@/server/discover/public";
+import { listDiscoverSaveKeys } from "@/server/discover/saves";
 import { appOrigin } from "@/lib/site-address";
 import { publicAuthor } from "@/server/authors";
 import { authorPagePath } from "@/components/catalog/author-page";
@@ -92,7 +96,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const brand = (await getTranslations("Invitations"))("personalBrand");
   const reviewForm = landing.viewer.canReview || landing.viewer.review ? <ReviewForm slug={slug} initial={landing.viewer.review} signInHref={null} /> : !session ? <ReviewForm slug={slug} initial={null} signInHref={signIn} /> : undefined;
   const page = <div className="space-y-16" data-slot="catalog-landing">
-    <LandingHero landing={landing} kind={kind} cta={cta} ctaHref={ctaHref} compact={Boolean(base)} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
+    <LandingHero landing={landing} kind={kind} note={closed ? price : undefined} cta={cta} ctaHref={ctaHref} compact={Boolean(base)} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10">
       {landing.body && <section aria-labelledby="landing-text" className="min-w-0 space-y-4">
         <h2 id="landing-text" className="text-2xl font-semibold tracking-tight">{l("salesText", { kind: kind === "course" ? "course" : "download" })}</h2>
@@ -124,14 +128,26 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     const [outline, others] = await Promise.all([publicOutline(getDb(), slug, session?.user.id), moreFromCreator(getDb(), slug, { limit: "4" }).catch(missing)]);
     // One action: go on for someone who has it, start for a free course, and one plain line for a priced one (selling is off: no price, no buy button).
     const start = done
-      ? <Button asChild className="min-h-12 w-full rounded-full"><Link href={done.href}>{t(done.started ? "continue" : "start")}</Link></Button>
+      ? <Button asChild className="min-h-12 w-full rounded-full"><Link href={done.href}>{cp("continue")}</Link></Button>
       : paid ? <p className="py-2 text-center text-sm text-muted-foreground" role="note">{cp("closed")}</p>
         : <div className="[&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:rounded-full"><EnrolButton slug={slug} kind="course" signedIn={Boolean(session)} signInHref={signIn} /></div>;
+    // Save uses Discover's own saving, so it is offered where the course is listed there; the search applies Discover's visibility rule.
+    let save: React.ReactNode;
+    if (discoverGateOpen()) {
+      const viewer = session?.user.id ?? null;
+      const listed = await searchDiscover(getDb(), new URLSearchParams({ q: landing.title.slice(0, 80), type: "course" }), discoverRouteDeps(), viewer)
+        .then((page) => page.items.find((entry) => entry.slug === slug)).catch(() => undefined);
+      if (listed) {
+        const kept = viewer ? await listDiscoverSaveKeys(getDb(), viewer, discoverRouteDeps()).catch(() => []) : [];
+        save = <CourseSaveButton id={listed.id} saved={kept.includes(`course:${listed.id}`)} signInHref={session ? null : `/sign-in?personal=1&next=${encodeURIComponent(`${here}?save=1`)}`} />;
+      }
+    }
     const course = <CoursePage slug={slug} landing={landing} lessons={outline} hasCover={Boolean(item.hasCover)} price={paid ? "closed" : "free"} more={others?.items ?? []}
       link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} reviewForm={reviewForm} action={start}
-      progress={done ? <div className="space-y-2" data-course-progress=""><p className="text-sm text-muted-foreground">{t("enrolled")}</p>
+      save={save}
+      progress={done ? <div className="space-y-2" data-course-progress="">
+        <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums"><span>{cp("lessonsDone", { done: done.done, total: done.total })}</span><span>{done.percent}%</span></p>
         <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} />
-        <p className="text-sm font-medium tabular-nums">{t("percentComplete", { percent: done.percent })}</p>
         <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button></div> : undefined} />;
     if (base) return <div className="min-w-0" data-catalog-ministry="">{course}</div>;
     return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
@@ -169,7 +185,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
 /** Where a learner continues and how far they are: the share of published lessons done and the next lesson (or the first). */
 function progressOf(slug: string, lessons: { id: string }[], completed: string[]) {
   const done = lessons.filter((lesson) => completed.includes(lesson.id)).length, next = continueLesson(lessons, completed);
-  return { percent: percentComplete(done, lessons.length), started: done > 0, href: `/courses/${slug}/learn${next ? `?lesson=${next}` : ""}` };
+  return { done, total: lessons.length, percent: percentComplete(done, lessons.length), started: done > 0, href: `/courses/${slug}/learn${next ? `?lesson=${next}` : ""}` };
 }
 
 /** The enrolled learner's stored progress: a percentage of published lessons and a link to where they left off (or to the first lesson). */

@@ -11,6 +11,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useRequest } from "@/hooks/use-request";
+import { noPhoto } from "@/components/catalog/course-page/no-photo";
 import type { AuthorChoices } from "@/server/authors";
 
 export function useItemAuthor(tenantId: string, itemId: string | null) {
@@ -35,7 +36,7 @@ export type ItemAuthor = ReturnType<typeof useItemAuthor>;
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("");
 export function AuthorAvatar({ name, userId }: { name: string; userId: string | null }) {
-  return <Avatar aria-hidden="true" className="size-10">{userId && <AvatarImage src={`/api/account/photo/${encodeURIComponent(userId)}`} alt="" />}<AvatarFallback>{initials(name)}</AvatarFallback></Avatar>;
+  return <Avatar aria-hidden="true" className="size-10">{userId && <AvatarImage src={`/api/account/photo/${encodeURIComponent(userId)}`} alt="" />}<AvatarFallback className={noPhoto}>{initials(name)}</AvatarFallback></Avatar>;
 }
 
 export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor; ministry: string; editable: boolean }) {
