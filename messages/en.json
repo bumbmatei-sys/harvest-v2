@@ -17898,7 +17898,9 @@
     "loading": "Loading…",
     "noImages": "No uploaded images yet.",
     "noFiles": "No uploaded files yet.",
-    "openStorage": "Open Harvest Storage"
+    "openStorage": "Open Harvest Storage",
+    "upload": "Upload a picture",
+    "uploading": "Uploading…"
   },
   "MyServing": {
     "title": "Serving",

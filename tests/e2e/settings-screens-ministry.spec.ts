@@ -503,3 +503,19 @@ test("desktop: a side-list link goes straight there when nothing is unsaved", as
   await dialog(page).getByRole("link", { name: "Delete account" }).click();
   await expect(page).toHaveURL(/\/account\/delete/);
 });
+
+test("church profile: a picture is uploaded from the phone and chosen at once", async ({ page }) => {
+  test.setTimeout(120_000);
+  const tenant = await ministry(page);
+  // A signed upload from the browser must not carry the sign-in helper's forwarded-for header (CORS preflight).
+  await page.context().setExtraHTTPHeaders({});
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, tenant, "ministry/church");
+  const card = content(page).locator('[data-church-picture="cover"]');
+  await card.getByRole("button").first().click();
+  const picker = page.getByRole("dialog", { name: /cover/i });
+  await picker.locator('input[type="file"]').setInputFiles({ name: "hall.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+  await expect(picker).toHaveCount(0, { timeout: 60_000 });
+  await expect(card.locator("img")).toBeVisible();
+  await expect.poll(async () => Boolean((await profile(page, tenant)).settings?.cover?.value)).toBe(true);
+});

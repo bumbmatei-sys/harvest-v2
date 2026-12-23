@@ -2136,3 +2136,7 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 - "© OpenStreetMap contributors" (ODbL), also shown on every map.
 - "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
 - **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
+
+## Picture upload in the image picker (U05, 23 December 2026)
+
+No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
