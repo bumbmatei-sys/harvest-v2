@@ -85,7 +85,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     // Both public names published; B listed and verified (staff verification is an ops step, done on the privileged connection); A and B linked.
     await publish(page, a, grace);
     await publish(bPage, b, hope);
-    expect((await bPage.request.put(`/api/workspaces/${b}/church-directory`, { headers, data: { optedIn: true } })).ok()).toBe(true);
+    expect((await bPage.request.put(`/api/workspaces/${b}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
     await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [b]);
     const link = await (await page.request.post(`/api/workspaces/${a}/church-network`, { headers, data: { childId: b } })).json() as { id: string };
     expect((await bPage.request.patch(`/api/workspaces/${b}/church-network/${link.id}`, { headers, data: { accept: true } })).ok()).toBe(true);

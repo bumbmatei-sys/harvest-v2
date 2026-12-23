@@ -76,7 +76,7 @@ test("church network: request, refusal without a public name, accept, outreach c
     const hope = `Hope Chapel ${b.slice(0, 6)}`;
     // B: a published public name, listed in the directory and verified (staff verification is an ops step; done here on the privileged connection).
     await publish(bPage, b, hope, "Lincoln");
-    expect((await bPage.request.put(`/api/workspaces/${b}/church-directory`, { headers, data: { optedIn: true } })).ok()).toBe(true);
+    expect((await bPage.request.put(`/api/workspaces/${b}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
     await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [b]);
     // One active local outreach campaign in B, plus a draft that does not count.
     const [{ id: bOwner }] = await admin.q<{ id: string }>("select user_id as id from workspace_members where tenant_id = $1 and role_id = 'owner'", [b]);
