@@ -411,7 +411,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-glass-on][data-glass-on] :is([data-chip], [data-slot="toggle-group-item"]):is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-checked="true"], [data-state="on"]),
 [data-glass-on][data-glass-on] :is([data-chip], [data-slot="toggle-group-item"]):is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-checked="true"], [data-state="on"])::before { background: transparent !important; }
 [data-glass-on] [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: transparent !important; }
-[data-glass-on] > [data-dock-chosen] { background-image: none !important; box-shadow: none !important; }
+[data-glass-on] > [data-dock-chosen] { background-image: none !important; }
+/* Never the keyboard ring, which is a box-shadow. */
+[data-glass-on] > [data-dock-chosen]:not(:focus-visible) { box-shadow: none !important; }
+/* In dark the material would lift the bar and the round + to grey: keep the lit edge and the gliding selection, and the mockup's near-black fill. */
+:is([data-theme="dark"], .dark) [data-glass-rim] .lg-glass { background-color: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 [data-glass-on][data-glass-on] :is([aria-current]:not([aria-current="false"]), [data-state="on"]) [data-glass-target] { background: transparent !important; box-shadow: none !important; }
 /* While a tapped link's page loads, its item reads as chosen and the one being left reads as not. */
 [data-glass-moving][data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) { color: var(--hv-dock-icon) !important; }

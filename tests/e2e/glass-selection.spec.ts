@@ -170,6 +170,11 @@ test("buttons keep their focus ring with motion on: dialog buttons and both halv
   await page.goto(`/workspaces/${tenant}/home`);
   const halves = page.locator(".phone-actions > *");
   await expect(halves).toHaveCount(2);
+  // The chosen item of the bottom bar, under the glass, keeps its ring too.
+  const chosen = page.locator("[data-phone-tabs] > [data-dock-chosen]");
+  await expect(page.locator("[data-phone-tabs][data-glass-on]")).toBeAttached({ timeout: 60_000 });
+  await tabTo(chosen);
+  await expect.poll(ring, { message: "chosen bar item" }).toMatch(/0px 0px 0px 3px/);
   // The bell is a button of its own; the avatar half is the button.
   for (const half of [halves.nth(0), halves.nth(1)]) {
     await tabTo(half);

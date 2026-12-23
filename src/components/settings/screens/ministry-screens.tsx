@@ -338,17 +338,18 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
     setHandle(next); typedRef.current = next;
     if (timer.current) clearTimeout(timer.current);
     const local = handleProblem(next);
-    if (local) { handleSave.cancel(); setCheck({ value: next, problem: local, checking: false }); return; }
-    if (bio !== null && bio !== "error" && next === bio.handle) { handleSave.cancel(); setCheck(null); return; }
-    // Waiting from the first keystroke, so leaving before the check answers still sends it (the server refuses a taken one).
-    handleSave.schedule(next);
+    if (local) { setCheck({ value: next, problem: local, checking: false }); return; }
+    if (bio !== null && bio !== "error" && next === bio.handle) { setCheck(null); return; }
     timer.current = setTimeout(async () => {
       setCheck({ value: next, problem: null, checking: true });
       const result = await request<{ problem: HandleProblem | "taken" | null }>(`${endpoint}/handle?handle=${encodeURIComponent(next)}`, { method: "GET" });
       if (typedRef.current !== next) return;
-      const found = result.ok ? result.data.problem : null;
+      // A check that did not answer confirms nothing (also the one cut off by leaving the page), so nothing is sent.
+      if (!result.ok) { setCheck(null); return; }
+      const found = result.data.problem;
       setCheck({ value: next, problem: found, checking: false });
-      if (found) handleSave.cancel(); else handleSave.flush();
+      // Only an address shown as available is ever sent (it changes a public address), and at once, so leaving right after cannot lose it.
+      if (!found) { handleSave.schedule(next); handleSave.flush(); }
     }, 350);
   }
   const shown = check?.value === handle ? check : null, address = `${bio !== "error" ? bio.publicOrigin : ""}${bioPath(handle)}`;
