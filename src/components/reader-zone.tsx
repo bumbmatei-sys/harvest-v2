@@ -7,13 +7,16 @@ import { takesPlace, zoneCookie } from "@/lib/reader-zone";
 
 const Zone = createContext<string | undefined>(undefined);
 
-/** Holds the reader's time zone: what the cookie said on the server, then what the browser says. */
-export function ReaderZoneProvider({ initial, children }: { initial: string | undefined; children: React.ReactNode }) {
+/**
+ * Holds the reader's time zone: what the cookie said on the server, then what the browser says. The cookie is written only for a signed-in person
+ * (`remember`): a guest's visit to a public page sets no cookie.
+ */
+export function ReaderZoneProvider({ initial, remember, children }: { initial: string | undefined; remember: boolean; children: React.ReactNode }) {
   // The server and the first browser render agree on the cookie's zone; after that the browser's own zone is the truth.
   const hydrated = useHydrated(), own = hydrated ? browserTimeZone() : undefined, zone = own ?? initial;
   useEffect(() => {
-    if (own && own !== initial) document.cookie = `${zoneCookie}=${encodeURIComponent(own)}; path=/; max-age=31536000; samesite=lax`;
-  }, [own, initial]);
+    if (remember && own && own !== initial) document.cookie = `${zoneCookie}=${encodeURIComponent(own)}; path=/; max-age=31536000; samesite=lax`;
+  }, [own, initial, remember]);
   return <Zone.Provider value={zone}>{children}</Zone.Provider>;
 }
 
