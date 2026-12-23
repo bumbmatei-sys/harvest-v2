@@ -10659,6 +10659,9 @@
       "website": "Website"
     },
     "blocks": {
+      "text": "Text",
+      "textTitle": "Heading",
+      "textBody": "Text",
       "about": "About",
       "services": "Service times",
       "suggested": "Add suggested sections",

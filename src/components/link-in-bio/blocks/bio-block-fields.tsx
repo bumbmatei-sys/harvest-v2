@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import type { BioChoices } from "@/server/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
 
-type NewBlock = Extract<BioBlock, { type: "catalog" | "files" | "form" | "video" | "contact" | "location" | "live" | "testimonials" | "gallery" | "share" | "countdown" | "about" | "services" | "locations" | "contacts" }>;
+type NewBlock = Extract<BioBlock, { type: "catalog" | "files" | "form" | "video" | "contact" | "location" | "live" | "testimonials" | "gallery" | "share" | "countdown" | "text" | "about" | "services" | "locations" | "contacts" }>;
 
 /** The editor fields of the block types added by the link in bio rework (PR 2). The older types keep their fields in the editor itself. */
 export function BioBlockFields({ block, patch, choices, issue, endpoint, galleryUrls }: { block: NewBlock; patch: (change: Record<string, unknown>) => void; choices: BioChoices; issue?: "url" | "required";
@@ -28,6 +28,12 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
   const id = (name: string) => `${name}-${block.id}`;
   switch (block.type) {
     case "gallery": return <GalleryFields block={block} patch={patch} endpoint={endpoint} urls={galleryUrls} />;
+    case "text": return <>
+      <Field><FieldLabel htmlFor={id("txt")}>{t("textTitle")}</FieldLabel>
+        <Input id={id("txt")} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
+      <Field className="sm:col-span-2" data-invalid={issue === "required" || undefined}><FieldLabel htmlFor={id("txb")}>{t("textBody")}</FieldLabel>
+        <Textarea id={id("txb")} rows={4} maxLength={bioLimits.textBody} value={block.body} aria-invalid={issue === "required" || undefined} onChange={(e) => patch({ body: e.target.value })} /></Field>
+    </>;
     case "share": return <Field data-invalid={issue === "required" || undefined}><FieldLabel htmlFor={id("sh")}>{t("buttonText")}</FieldLabel>
       <Input id={id("sh")} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={issue === "required" || undefined} onChange={(e) => patch({ title: e.target.value })} /></Field>;
     case "countdown": return <>

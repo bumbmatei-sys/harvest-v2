@@ -397,6 +397,7 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
         return factBlock(block, { ...facts.data?.fields, denomination: facts.data?.fields.tradition, locations: facts.data?.locations, socials: factSocials(facts.data?.fields.socialLinks) });
       case "gallery": { const ready = block.fileIds.filter((id) => row.result!.gallery?.includes(id)); return ready.length ? [{ type: "gallery", id: block.id, title: block.title, fileIds: ready }] : []; }
       case "share": return [{ type: "share", id: block.id, title: block.title }];
+      case "text": return block.body.trim() ? [{ type: "text", id: block.id, title: block.title, body: block.body }] : [];
       case "countdown": return [{ type: "countdown", id: block.id, title: block.title, at: block.at, url: block.url }];
     }
   };

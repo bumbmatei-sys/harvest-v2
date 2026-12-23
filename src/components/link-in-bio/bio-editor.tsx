@@ -42,7 +42,7 @@ import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-s
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
 import { followSettings, liveSettings, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 import { bioHandleLocked, bioIcons, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
-  factBlock, isFactBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
+  factBlock, isFactBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
 import type { BioChoices, BioOwnerView } from "@/server/link-in-bio";
@@ -54,7 +54,6 @@ type Fields = { handle: string; definition: BioDefinition };
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The sections a kind of ministry usually starts with. */
-const suggestedBlocks = (audience: Audience | null): ("about" | "services")[] => audience === "church" ? ["about", "services"] : ["about"];
 
 /** The preview's data: the draft as a visitor would see it (hidden blocks, details and tabs left out), with the owner's own community names. */
 export function draftView(definition: BioDefinition, choices: BioChoices, ministryName: string, brandTheme: string | null, hasPhoto: boolean, hasCover: boolean, facts?: BioFacts | null): BioView {
@@ -79,6 +78,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "testimonials": return [{ type: "testimonials", id: block.id, items: block.items.map((x) => ({ ...x, quote: x.quote || "…", name: x.name || "…" })) }];
       case "gallery": return [{ type: "gallery", id: block.id, title: block.title, fileIds: block.fileIds }];
       case "share": return [{ type: "share", id: block.id, title: block.title || "…" }];
+      case "text": return [{ type: "text", id: block.id, title: block.title, body: block.body || "…" }];
       case "about": case "services": case "locations": case "contacts": return factBlock(block, facts);
       case "countdown": return Number.isNaN(Date.parse(block.at)) ? [] : [{ type: "countdown", id: block.id, title: block.title || "…", at: block.at, url: block.url }];
     }
@@ -222,6 +222,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     { type: "form", disabled: forms.length ? undefined : "noForms", make: (id) => ({ type: "form", id, hidden: false, tab: firstTab, title: forms[0].title.slice(0, bioLimits.messageTitle), slug: forms[0].slug }) },
     { type: "video", make: (id) => ({ type: "video", id, hidden: false, tab: firstTab, title: "", provider: "youtube", videoId: "" }) },
     { type: "contacts", make: (id) => ({ type: "contacts", id, hidden: false, tab: firstTab, title: t("blocks.contacts") }) },
+    { type: "text", make: (id) => ({ type: "text", id, hidden: false, tab: firstTab, title: "", body: "" }) },
     { type: "about", make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
     { type: "services", make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
     { type: "locations", make: (id) => ({ type: "locations", id, hidden: false, tab: firstTab, title: t("blocks.locations") }) },
@@ -234,11 +235,20 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   ];
 
   // U05-03: a starting layout per kind of ministry. It only adds what is missing, and everything it adds can be moved or removed.
-  const suggested = suggestedBlocks(audience).filter((type) => !definition.blocks.some((block) => block.type === type));
+  const suggested = suggestedBlockTypes(audience, { catalog: catalog.length > 0, community: choices.communities.length > 0, signup: choices.signups.length > 0 })
+    .filter((type) => !definition.blocks.some((block) => block.type === type));
+  // Some are added from the menu's own entries rather than from the list of new blocks.
+  const suggestedBlock = (type: (typeof suggested)[number], id: string): BioBlock => {
+    if (type === "message") return { type, id, hidden: false, tab: secondTab, title: t("blocks.message") };
+    if (type === "giving") return { type, id, hidden: false, tab: secondTab, title: t("blocks.giving") };
+    if (type === "community") return { type, id, hidden: false, tab: firstTab, communityId: choices.communities[0].id };
+    if (type === "newsletter") return { type, id, hidden: false, tab: secondTab, slug: choices.signups[0].slug };
+    return newBlocks.find((item) => item.type === type)!.make(id);
+  };
   function addSuggested() {
     setBlocks((blocks) => {
       const used = blocks.map((block) => block.id);
-      return [...blocks, ...suggested.map((type) => { const block = newBlocks.find((item) => item.type === type)!.make(newBlockId(used)); used.push(block.id); return block; })];
+      return [...blocks, ...suggested.map((type) => { const block = suggestedBlock(type, newBlockId(used)); used.push(block.id); return block; })];
     });
   }
   const contentIssue = Object.keys(issues).some((key) => !key.startsWith("social:"));

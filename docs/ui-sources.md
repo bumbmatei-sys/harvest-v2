@@ -2140,3 +2140,7 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 ## Picture upload in the image picker (U05, 23 December 2026)
 
 No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
+
+## Text block and suggested sections per ministry type (U05, 23 December 2026)
+
+No new kit item. The text block reuses the About card in `bio-facts.tsx` and the shared `Field`, `Input` and `Textarea`.
