@@ -15,6 +15,7 @@ import { EventCoverPicker, type CoverChange } from "@/components/events/event-co
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { bioIconStyles, bioLimits, bioNetworks, bioPhotoAligns, type BioDefinition } from "@/lib/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
+import { useCrmRequest } from "@/components/crm/request";
 import { pictureMissing, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 
 /** A label-left row (stacked on a phone): the name of the setting, then its control. */
@@ -25,13 +26,20 @@ function ProfileRow({ title, htmlFor, children }: { title: string; htmlFor?: str
   </div>;
 }
 
+/** Back to following Settings after "Use another". */
+function UseProfile({ onClick, busy }: { onClick: () => void; busy?: boolean }) {
+  const t = useTranslations("LinkInBio.profile");
+  return <Button type="button" variant="outline" className="min-h-11 self-start" disabled={busy} onClick={onClick} data-bio-use-profile>{t("useProfile")}</Button>;
+}
+
 /** "From your ministry profile": what the page follows, with the way to replace it for this page. */
 function FromProfile({ children, onUseAnother }: { children: ReactNode; onUseAnother: () => void }) {
   const t = useTranslations("LinkInBio.profile");
-  return <div className="flex flex-wrap items-center gap-3" data-bio-from-profile>
-    {children}
-    <span className="text-sm text-muted-foreground">{t("fromProfile")}</span>
-    <Button type="button" variant="outline" className="min-h-11" onClick={onUseAnother}>{t("useAnother")}</Button>
+  // One line on a desktop: the value shrinks and wraps inside its own space.
+  return <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap" data-bio-from-profile>
+    <div className="min-w-0 break-words">{children}</div>
+    <span className="shrink-0 text-sm text-muted-foreground">{t("fromProfile")}</span>
+    <Button type="button" variant="outline" className="min-h-11 shrink-0 sm:ms-auto" onClick={onUseAnother}>{t("useAnother")}</Button>
   </div>;
 }
 
@@ -46,7 +54,21 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
   onBusyChange: (busy: boolean) => void; touched: boolean; issues: Record<string, string>; settings: BioSettingsIdentity;
 }) {
   const t = useTranslations("LinkInBio");
-  const [own, setOwn] = useState({ name: false, photo: false, cover: false });
+  const [own, setOwn] = useState({ name: false, photo: false, cover: false, bio: false, socials: false });
+  const request = useCrmRequest(), [clearing, setClearing] = useState(false), [clearFailed, setClearFailed] = useState("");
+  const followsBio = !own.bio && definition.bio === "" && settings.bio !== null;
+  const followsSocials = !own.socials && definition.socials.length === 0 && settings.socials.length > 0;
+  // A picture uploaded for this page is taken off it, so the page follows Settings again.
+  async function takeProfilePicture(key: "photo" | "cover", picture: Picture) {
+    if (picture.fileId) {
+      setClearing(true); setClearFailed("");
+      const result = await request<CoverChange>(`${endpoint}/${key === "cover" ? "banner" : "photo"}/cover`, { method: "PUT", body: { fileId: null, version } });
+      setClearing(false);
+      if (!result.ok) { setClearFailed(result.error); return; }
+      picture.onChange(result.data);
+    }
+    setOwn((previous) => ({ ...previous, [key]: false }));
+  }
   const followsName = !own.name && settings.name !== null && definition.name === "";
   const followsPhoto = !own.photo && !photo.fileId && settings.logo !== null, followsCover = !own.cover && !cover.fileId && settings.cover !== null;
   const nameMissing = touched && !definition.name.trim() && settings.name === null, photoMissing = touched && pictureMissing(photo.fileId, settings);
@@ -61,12 +83,15 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
             {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
             <img src={settings.cover!} alt="" className="size-16 rounded-md border object-cover" /></FromProfile>}
           {definition.cover && !followsCover && <EventCoverPicker variant="square" namespace="LinkInBio.banner" endpoint={`${endpoint}/banner`} saved coverFileId={cover.fileId} version={version} url={cover.url} onUrlFailed={cover.failed} onChange={cover.onChange} onBusyChange={onBusyChange} />}
+          {definition.cover && !followsCover && settings.cover !== null && <UseProfile busy={clearing} onClick={() => void takeProfilePicture("cover", cover)} />}
         </ProfileRow>
         <ProfileRow title={t("profile.photoRow")}>
           {followsPhoto ? <FromProfile onUseAnother={() => setOwn({ ...own, photo: true })}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
             <img src={settings.logo!} alt="" className="size-16 rounded-full border object-cover" /></FromProfile>
             : <EventCoverPicker variant="square" invalid={photoMissing} namespace="LinkInBio.cover" endpoint={`${endpoint}/photo`} saved coverFileId={photo.fileId} version={version} url={photo.url} onUrlFailed={photo.failed} onChange={photo.onChange} onBusyChange={onBusyChange} />}
+          {!followsPhoto && settings.logo !== null && <UseProfile busy={clearing} onClick={() => void takeProfilePicture("photo", photo)} />}
+          {clearFailed && <p className="text-sm text-destructive" role="alert">{clearFailed}</p>}
           {photoMissing && <p className="text-sm text-destructive" role="alert">{t("publishing.checkPhoto")}</p>}
           <RadioGroup value={definition.photoAlign} onValueChange={(value) => setDefinition({ photoAlign: value as BioDefinition["photoAlign"] })} className="grid grid-cols-2 gap-2" aria-label={t("profile.photoAlign")}>
             {bioPhotoAligns.map((value) => <Label key={value} htmlFor={`bio-align-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
@@ -78,12 +103,13 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
             : <><Field data-invalid={nameMissing || undefined}>
               <Input id="bio-name" className="min-h-11" maxLength={bioLimits.name} placeholder={settings.name ?? undefined} value={definition.name} aria-invalid={nameMissing || undefined} onChange={(e) => setDefinition({ name: e.target.value })} />
               {nameMissing && <FieldError>{t("publishing.checkName")}</FieldError>}</Field>
-              {settings.name !== null && <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => { setOwn({ ...own, name: false }); setDefinition({ name: "" }); }}>{t("profile.useProfile")}</Button>}</>}
+              {settings.name !== null && <UseProfile onClick={() => { setOwn({ ...own, name: false }); setDefinition({ name: "" }); }} />}</>}
         </ProfileRow>
-        <ProfileRow title={t("profile.bio")} htmlFor="bio-bio">
-          <Input id="bio-bio" className="min-h-11" maxLength={bioLimits.bioLine} value={definition.bio} onChange={(e) => setDefinition({ bio: e.target.value.replace(/[\r\n]+/g, " ") })} />
-          {!definition.bio && settings.bio && <p className="break-words text-sm text-muted-foreground" data-bio-followed-bio>{t("profile.fromProfileValue", { value: settings.bio })}</p>}
-          <p className="text-xs text-muted-foreground" aria-live="polite">{t("profile.bioCount", { count: definition.bio.length, max: bioLimits.bioLine })}</p>
+        <ProfileRow title={t("profile.bio")} htmlFor={followsBio ? undefined : "bio-bio"}>
+          {followsBio ? <FromProfile onUseAnother={() => setOwn({ ...own, bio: true })}><span className="text-sm font-medium" data-bio-followed-bio>{settings.bio}</span></FromProfile>
+            : <><Input id="bio-bio" className="min-h-11" maxLength={bioLimits.bioLine} value={definition.bio} onChange={(e) => setDefinition({ bio: e.target.value.replace(/[\r\n]+/g, " ") })} />
+              <p className="text-xs text-muted-foreground" aria-live="polite">{t("profile.bioCount", { count: definition.bio.length, max: bioLimits.bioLine })}</p>
+              {settings.bio !== null && <UseProfile onClick={() => { setOwn({ ...own, bio: false }); setDefinition({ bio: "" }); }} />}</>}
         </ProfileRow>
       </div>
     </FormSection>
@@ -92,7 +118,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
         {bioIconStyles.map((value) => <Label key={value} htmlFor={`bio-icons-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
           <RadioGroupItem id={`bio-icons-${value}`} value={value} className={tapArea.box} /><NetworkMark network="instagram" colored={value === "color"} />{t(`profile.iconStyles.${value}`)}</Label>)}
       </RadioGroup>
-      {!definition.socials.length && settings.socials.length > 0 && <p className="text-sm text-muted-foreground" data-bio-followed-socials>{t("profile.fromProfileValue", { value: settings.socials.map((social) => t(`networks.${social.network}`)).join(", ") })}</p>}
+      {followsSocials ? <FromProfile onUseAnother={() => setOwn({ ...own, socials: true })}><span className="text-sm font-medium" data-bio-followed-socials>{settings.socials.map((social) => t(`networks.${social.network}`)).join(", ")}</span></FromProfile> : <>
       <ul className="space-y-3">{definition.socials.map((social, index) => { const bad = touched && issues[`social:${social.network}`]; return <li key={social.network} className="grid items-end gap-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto]" data-bio-social={social.network}>
         <Field><FieldLabel htmlFor={`sn-${index}`}>{t("links.network")}</FieldLabel>
           <NativeSelect id={`sn-${index}`} className="min-h-11 w-full" value={social.network} onChange={(e) => updateSocial(index, { network: e.target.value as typeof social.network })}>
@@ -103,6 +129,8 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("links.removeSocial", { network: t(`networks.${social.network}`) })} onClick={() => setDefinition({ socials: definition.socials.filter((_, i) => i !== index) })}><Trash2 aria-hidden="true" /></Button>
       </li>; })}</ul>
       <div><Button type="button" variant="outline" className="min-h-11" disabled={definition.socials.length >= bioLimits.socials} onClick={() => { const next = bioNetworks.find((n) => !taken.includes(n)); if (next) setDefinition({ socials: [...definition.socials, { network: next, url: "https://" }] }); }}><Plus aria-hidden="true" />{t("links.addSocial")}</Button></div>
+      {settings.socials.length > 0 && <UseProfile onClick={() => { setOwn({ ...own, socials: false }); setDefinition({ socials: [] }); }} />}
+      </>}
     </FormSection>
   </>;
 }

@@ -296,6 +296,8 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
 }
 
 type Bio = { publicOrigin: string; handle: string; handleLocked: boolean; status: "draft" | "published"; version: number; draft: unknown };
+/** A ministry that has no public page yet: looking at this screen creates none (choosing a handle or opening the editor does). */
+const noPage: Bio = { publicOrigin: "", handle: "", handleLocked: false, status: "draft", version: 0, draft: null };
 /**
  * Ministry profile → Public identity: the handle (permanent once published, with the copyable /@handle address), the page's status, which fields appear on the public
  * page (each switch is that field's visibility; contact email and phone only an owner can make public) and a row to the public page editor for its sections.
@@ -308,12 +310,24 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
   useEffect(() => {
     if (!ministry.linkInBio) return;
     let cancelled = false;
-    void (async () => { const result = await request<Bio>(endpoint, { method: "GET" }); if (cancelled) return; if (result.ok) { bioRef.current = result.data; setBio(result.data); setHandle(result.data.handle); } else setBio("error"); })();
+    void (async () => {
+      const peek = await request<{ handle: string | null }>(`${endpoint}?peek=1`, { method: "GET" });
+      if (cancelled) return;
+      if (peek.ok && peek.data.handle === null) { bioRef.current = noPage; setBio(noPage); return; }
+      const result = peek.ok ? await request<Bio>(endpoint, { method: "GET" }) : peek;
+      if (cancelled) return;
+      if (result.ok) { bioRef.current = result.data; setBio(result.data); setHandle(result.data.handle); } else setBio("error");
+    })();
     return () => { cancelled = true; };
   }, [endpoint, ministry.linkInBio, request]);
   const handleSave = useSettingsAutosave<string>(async (value) => {
-    const current = bioRef.current;
+    let current = bioRef.current;
     if (!current) return false;
+    if (current === noPage) {
+      const made = await request<Bio>(endpoint, { method: "GET" });
+      if (!made.ok) return false;
+      bioRef.current = current = made.data;
+    }
     const result = await request<Bio>(endpoint, { method: "PUT", body: { version: current.version, handle: value, definition: current.draft } });
     if (!result.ok) return false;
     bioRef.current = result.data; setBio(result.data);
@@ -354,7 +368,7 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
       <div className="px-4 pb-2 pt-1"><p id="ministry-handle-status" role="status" className="text-xs" style={{ color: shown?.problem ? "var(--st-red)" : "var(--st-muted)" }}>
         {locked ? problems("handleLocked") : shown?.problem ? problems(`problems.${shown.problem}`) : shown?.checking ? problems("handleChecking") : shown ? problems("handleAvailable") : t("handleHint")}</p></div>
       <div className="st-linkbox"><span data-testid="public-address" data-full-address={address}>{address.replace(/^https?:\/\//, "")}</span>
-        <button type="button" className="st-round" aria-label={t("copyAddress")} onClick={() => { void navigator.clipboard.writeText(address).then(() => notify.success(t("copied")), () => notify.error(t("copyFailed"))); }}><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
+        <button type="button" className="st-round" aria-label={t("copyAddress")} disabled={!handle || bio === noPage} onClick={() => { void navigator.clipboard.writeText(address).then(() => notify.success(t("copied")), () => notify.error(t("copyFailed"))); }}><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
     </FieldCard>}
     <SettingsList groups={[
       { id: "page", label: t("publicPage"), rows: [

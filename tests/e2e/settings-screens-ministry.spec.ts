@@ -77,6 +77,11 @@ test("public identity: the address shows /@handle, can be changed before publica
   await content(page).getByLabel("Description").fill("Public words.");
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe("Public words.");
   await open(page, tenant, "ministry/public");
+  // Looking creates no public page; choosing a handle does.
+  const peek = async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json()).handle as string | null;
+  await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue("");
+  expect(await peek()).toBeNull();
+  await expect(content(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
   await expect(content(page).getByText("Your unique Harvest address is shared across your public pages, events and giving links.")).toBeVisible();
   await expect(content(page).getByRole("button", { name: "Preview public page" })).toBeVisible();
   await expect(content(page).getByTestId("public-address")).toContainText("/@");
@@ -89,6 +94,8 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect(content(page).getByTestId("public-address")).toContainText(`/@${next}`);
   await content(page).getByRole("switch", { name: "Show ministry description" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.visibility).toBe("public");
+  await expect.poll(peek).toBe(next);
+  await expect(content(page).getByRole("button", { name: /^Copy/ })).toBeEnabled();
   await page.reload();
   await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
 });
@@ -374,6 +381,19 @@ test("church profile: a picture is added from storage, shown as a thumbnail and 
   await page.getByRole("button", { name: "second-cover.png" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.cover?.value).not.toBe(first);
   await audit(page, "church-profile-cover", "light");
+
+  // Your page follows that cover; after a real upload of its own, "Use ministry profile" goes back to following.
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator("[data-bio-edit]").click();
+  const followed = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img") });
+  await expect(followed).toHaveCount(1);
+  await followed.getByRole("button", { name: "Use another" }).click();
+  await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });
+  const back = page.locator("[data-bio-use-profile]").first();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null, { timeout: 60_000 }).not.toBeNull();
+  await back.click();
+  await expect(followed).toHaveCount(1);
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null).toBeNull();
 });
 
 for (const [width, height] of [[1280, 800], [1440, 900]] as const) {

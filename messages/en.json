@@ -803,7 +803,8 @@
     "phone": "Phone width",
     "desktop": "Desktop width",
     "editThis": "Edit this",
-    "closePreview": "Close preview"
+    "closePreview": "Close preview",
+    "closeSteps": "Close"
   },
   "ComponentsWizardLayout": {
     "back": "Back",
@@ -10493,7 +10494,7 @@
     "title": "Your page",
     "pageTitle": "Your page",
     "typeLabel": "Your page",
-    "back": "Your page",
+    "back": "Home",
     "stepsLabel": "Link in bio steps",
     "preview": "Preview",
     "previewHeading": "Page preview",
@@ -10854,7 +10855,8 @@
       "qrTitle": "QR code for {name}",
       "directions": "Directions",
       "website": "Website",
-      "serviceLine": "{day} {time} · {name}"
+      "serviceLine": "{day} {time} · {name}",
+      "shareClose": "Close"
     },
     "mode": {
       "unavailable": "Link in bio is not available in this environment."

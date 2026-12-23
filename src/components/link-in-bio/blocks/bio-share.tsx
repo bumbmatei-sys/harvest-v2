@@ -1,11 +1,12 @@
 /** Derived from Shadcn UI Kit item dashboard-modal2 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Link in bio rework). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Download, Share2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { CopyButton } from "@/components/copy-button";
@@ -18,12 +19,12 @@ export function BioShare({ title, handle, preview, shareUrl }: { title: string; 
   const t = useTranslations("LinkInBio.public");
   const [address, setAddress] = useState(""), [canShare, setCanShare] = useState(false), [drawn, setDrawn] = useState("");
   const qr = `/@${encodeURIComponent(handle)}/qr`;
-  // The configured page address comes from the server; the share sheet is read when the dialog opens (it exists only in the browser).
-  const opened = (open: boolean) => { if (open) { setAddress(shareUrl); setCanShare(typeof navigator.share === "function"); } };
-  return <Dialog onOpenChange={opened}>
-    <DialogTrigger asChild><Button type="button" variant="outline" className="min-h-11 w-full" tabIndex={preview ? -1 : undefined} disabled={preview} data-bio-share><Share2 aria-hidden="true" />{title}</Button></DialogTrigger>
-    {!preview && <DialogContent className="sm:max-w-md" data-bio-share-dialog>
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("shareHint")}</DialogDescription></DialogHeader>
+  // The configured page address comes from the server; the share sheet is read when it opens (it exists only in the browser).
+  // A drawer on a phone, a dialog on a desktop: decided as it opens and kept, so turning the screen never remounts it.
+  const [open, setOpen] = useState(false), [phone, setPhone] = useState(false), trigger = useRef<HTMLButtonElement>(null);
+  const show = () => { setAddress(shareUrl); setCanShare(typeof navigator.share === "function"); setPhone(window.matchMedia("(max-width: 767px)").matches); setOpen(true); };
+  const back = (event: Event) => { event.preventDefault(); trigger.current?.focus(); };
+  const body = <>
       <Field><FieldLabel htmlFor="bio-share-link" className="sr-only">{t("shareLink")}</FieldLabel>
         <div className="flex items-center gap-2"><Input id="bio-share-link" readOnly value={address} className="min-h-11" onFocus={(event) => event.currentTarget.select()} /><CopyButton value={address} label={t("shareCopy")} /></div></Field>
       {canShare && <Button type="button" variant="outline" className="min-h-11" onClick={() => { void navigator.share({ url: address, title }).catch(() => undefined); }}><Share2 aria-hidden="true" />{t("shareDevice")}</Button>}
@@ -35,6 +36,13 @@ export function BioShare({ title, handle, preview, shareUrl }: { title: string; 
         </span>
         <Button asChild variant="outline" className="min-h-11"><a href={`${qr}?format=png&download=1`} download><Download aria-hidden="true" />{t("qrDownload")}</a></Button>
       </div>
-    </DialogContent>}
-  </Dialog>;
+  </>;
+  return <>
+    <Button ref={trigger} type="button" variant="outline" className="min-h-11 w-full" aria-haspopup="dialog" tabIndex={preview ? -1 : undefined} disabled={preview} onClick={show} data-bio-share><Share2 aria-hidden="true" />{title}</Button>
+    {!preview && (phone
+      ? <PhoneSheet open={open} onOpenChange={setOpen}><PhoneSheetContent title={title} closeLabel={t("shareClose")} className="overflow-y-auto" onCloseAutoFocus={back} data-bio-share-dialog="">
+        <div className="flex flex-col gap-3"><p className="text-sm text-muted-foreground">{t("shareHint")}</p>{body}</div></PhoneSheetContent></PhoneSheet>
+      : <Dialog open={open} onOpenChange={setOpen}><DialogContent className="sm:max-w-md" onCloseAutoFocus={back} data-bio-share-dialog="">
+        <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("shareHint")}</DialogDescription></DialogHeader>{body}</DialogContent></Dialog>)}
+  </>;
 }

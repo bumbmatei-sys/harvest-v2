@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { Check, Circle, Ellipsis, ExternalLink, Eye, Inbox, LayoutList, Pencil, Plus, Landmark, Sparkles } from "lucide-react";
+import { Check, Circle, Ellipsis, EyeOff, ExternalLink, Eye, Inbox, LayoutList, Pencil, Plus, Landmark, Sparkles } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
@@ -254,13 +254,13 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     {phone && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} className="lg:hidden" data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>
         <DropdownMenuItem asChild className="min-h-11"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></DropdownMenuItem>
-        {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}>{t("unpublish")}</DropdownMenuItem>}
+        {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}><EyeOff aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>}
     <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></Button>
     {published && <Button type="button" variant="outline" className="min-h-11 max-lg:hidden" disabled={busy} onClick={() => setConfirmUnpublish(true)}>{t("unpublish")}</Button>}
     <Button type="button" className="min-h-11" disabled={busy || (published && !dirty && !data.unpublishedChanges)} onClick={() => void run("publish")}>{published ? t("publishChanges") : t("publish")}</Button>
   </>;
-  const sidebar = { typeLabel: t("typeLabel"), status: { kind: published ? "live" as const : "draft" as const, label: t(`status.${phase}`) }, back: { href: `/workspaces/${tenantId}/home`, label: t("back") }, dirty,
+  const sidebar = { status: { kind: published ? "live" as const : "draft" as const, label: t(`status.${phase}`) }, back: { href: `/workspaces/${tenantId}/home`, label: t("back") }, dirty,
     openPage: published ? { href: path, label: t("openPage") } : undefined };
 
   // The preview shows what the page will: its own value, else the Settings one.
@@ -299,6 +299,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           <div className="flex min-w-0 items-center justify-between gap-2">
             <span className="min-w-0 truncate text-sm text-muted-foreground" dir="ltr">{bioPath(fields.handle)}</span>{status}
           </div>
+          {published && <BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} />}
           <div className="grid grid-cols-2 gap-2">
             <Button type="button" className="min-h-11" onClick={() => setEditing(true)} data-bio-edit><Pencil aria-hidden="true" />{t("phone.edit")}</Button>
             <Button type="button" variant="outline" className="min-h-11" onClick={() => setPreviewOpen(true)} data-bio-preview-open><Eye aria-hidden="true" />{t("preview")}</Button>
@@ -432,13 +433,13 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />
           {/* The share sheet visitors see: the link, the device share and a QR code to download (13 Dec fix 5). */}
           <div><BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} /></div></div>}
-        <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.checklist")}</p>
+        {!(published && !checklist.length && !Object.keys(issues).length) && <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.checklist")}</p>
           <ul className="space-y-1 text-sm text-muted-foreground" data-bio-checklist>
             <li className="flex items-center gap-2">{checklist.includes("name") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkName")}</span></li>
             <li className="flex items-center gap-2">{checklist.includes("photo") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkPhoto")}</span></li>
             <li className="flex items-center gap-2">{checklist.includes("empty") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkBlock")}</span></li>
             <li className="flex items-center gap-2">{Object.keys(issues).length ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkFields")}</span></li>
-            <li className="flex items-center gap-2">{dirty ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkSaved")}</span></li></ul></div>
+            <li className="flex items-center gap-2">{dirty ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkSaved")}</span></li></ul></div>}
       </FormSection>}
     </WizardLayout>
     <StickySaveBar guard={false} dirty={dirty} busy={busy && dirty} onSave={() => void run("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />

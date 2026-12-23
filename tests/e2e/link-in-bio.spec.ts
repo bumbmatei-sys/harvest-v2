@@ -269,6 +269,31 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await audit(flat, "public-single", "[data-bio-page]");
   await single.close();
 
+  // Unlisted: the page still opens by its link, search engines are told to leave it out, and there is no sitemap that could carry it.
+  const origins = { headers: { origin } };
+  const tenantId = new URL(editor, origin).pathname.split("/")[2];
+  const setVisibility = async (visibility: "public" | "unlisted") => expect((await page.request.put(`/api/workspaces/${tenantId}/link-in-bio/visibility`, { ...origins, data: { visibility } })).ok()).toBe(true);
+  await setVisibility("unlisted");
+  const unlisted = await browser.newContext({ baseURL: origin });
+  const hidden = await unlisted.newPage();
+  expect((await hidden.goto(`/l/${handle}`))?.status()).toBe(200);
+  await expect(hidden.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  expect((await hidden.request.get("/sitemap.xml")).status()).toBe(404);
+  await unlisted.close();
+  await setVisibility("public");
+
+  // On a phone, Share sits on the first screen of a published page and opens as a drawer from the bottom.
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(editor);
+  await page.locator("[data-bio-summary] [data-bio-share]").click();
+  await expect(page.locator('[data-slot="phone-sheet"][data-bio-share-dialog]')).toBeVisible();
+  await expect.poll(() => page.locator("[data-bio-share-qr]").evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
+  await page.screenshot({ caret: "initial", path: "audit-shots/page-share-drawer-390.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-bio-share-dialog]")).toHaveCount(0);
+  await page.setViewportSize(desktop);
+
   // Unpublish: the public address is an honest 404 and the draft is kept.
   await page.goto(editor);
   await page.getByRole("button", { name: "Unpublish", exact: true }).first().click();
